@@ -69,6 +69,11 @@ export type FactorySpec = {
    */
   labelValues?: string;
   /**
+   * The label keys every card of a factory made from the template carries, words apart by whitespace, often a parameter's value: a card
+   * filed without one is filed all the same and answers a warning. None where it renders empty.
+   */
+  requiredLabels?: string;
+  /**
    * The files a branch changes that the team wants shown at decide, each a list of globs apart by whitespace, often a parameter's value:
    * `agentFacing` (read by its agents as instructions), `checkAffecting` (change what its checks judge) and `lessons` (keep what was
    * learned). A list none is named for renders empty and flags nothing.
@@ -380,6 +385,7 @@ const SPECS: Readonly<Record<Exclude<DocumentFile['kind'], 'Lock'>, Shape>> = {
         },
       },
       labelValues: 'string',
+      requiredLabels: 'string',
       radius: { fields: { agentFacing: 'string', checkAffecting: 'string', lessons: 'string' } },
       firstWorkflow: 'string',
       imports: { list: 'not-yet' },

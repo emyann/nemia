@@ -111,6 +111,11 @@
       "type": "LabelValueRule"
     },
     {
+      "term": "Required labels",
+      "meaning": "the label keys every card of a factory carries (`requiredLabels`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.requiredLabels`, keys apart by whitespace, often a parameter's value (`requiredLabelsOf`, in `packages/agent-orchestrator/src/label-spelling/label-spelling.ts`); a key no label can take is refused where the list is set. A card that lacks one is filed, written and labelled all the same and answers a warning, `status.labelsMissing` on the Card and `labelsMissing` on a label edit, each key with the values the factory takes for it (`labelsMissing`, proved by `packages/agent-orchestrator/contracts/label-required.contract.ts`), worked out on every read and never written on the card. Served on the factory's `spec.requiredLabels`.",
+      "type": "LabelMissing"
+    },
+    {
       "term": "Radius",
       "meaning": "the files a branch changes that a factory's team wants shown at `nemia decide`, three lists of globs (`radius`: `agentFacing`, `checkAffecting`, `lessons`): kept in its own file, or in its tree's wiring where it is made from a template, rendered from the manifest's `spec.radius`, each list whitespace-apart words, often a parameter's value (`renderedSettings`, in `packages/agent-orchestrator/src/factory/applied/render.ts`). A factory that sets none flags nothing: the core names no file. Served on the factory's `spec.radius`; `?sensitive=` overrides `checkAffecting` for one call.",
       "type": "Factory"

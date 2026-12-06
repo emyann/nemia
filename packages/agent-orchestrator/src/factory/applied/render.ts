@@ -22,7 +22,7 @@ import { renderStep } from '../../workflow/index.ts';
 import { interpolated, substitute, type Params } from './params.ts';
 import { checkFailurePolicyOf, checksOf } from '../../check/index.ts';
 import { selectorsRefusal } from '../../watch/selector.ts';
-import { labelValuesOf } from '../../label-spelling/label-spelling.ts';
+import { labelValuesOf, requiredLabelsOf } from '../../label-spelling/label-spelling.ts';
 
 /**
  * A checked template as the store hands it in: its folder as read, the text of one of its files by its path, and the lines of a file of
@@ -37,8 +37,9 @@ export type TemplateRead = {
 /**
  * The wiring a factory made from a template is given: every workflow it holds, by name, who fills each `<workflow>/<step>`, and whether
  * its runs follow merged revisions, where the manifest says (`spec.revisions`), and the values each label key it names takes, where the
- * manifest's `spec.labelValues` renders any (`renderedLabelValues`), the globs of its radius (`renderedSettings`) and the workflow its
- * first card runs in, where the manifest names them.
+ * manifest's `spec.labelValues` renders any (`renderedLabelValues`), the label keys every card carries, where `spec.requiredLabels`
+ * renders any (`renderedRequiredLabels`), the globs of its radius (`renderedSettings`) and the workflow its first card runs in, where the
+ * manifest names them.
  */
 export type Wiring = {
   workflows: string[];
@@ -46,6 +47,7 @@ export type Wiring = {
   revisions?: RevisionsPolicy;
   triggers?: Record<string, { selector: string; target: { kind: 'Workflow'; name: string }; since: string }>;
   labelValues?: Readonly<Record<string, readonly string[]>>;
+  requiredLabels?: readonly string[];
   programs?: Record<string, { run: string; writes: string[] }>;
   radius?: { agentFacing: string[]; checkAffecting: string[]; lessons: string[] };
   firstWorkflow?: string;
@@ -153,6 +155,28 @@ function renderedLabelValues(labelValues: unknown, written: unknown) {
     wiring: Object.keys(parsed.values).length ? { labelValues: parsed.values } : {},
     refused: [],
   };
+  return out;
+}
+
+/**
+ * The label keys every card of a factory made from a template carries, its parameters rendered (`requiredLabelsOf`): none where it
+ * renders empty. A word that is no key a person's label can take is refused naming the parameters the manifest's text reads.
+ * @param requiredLabels The manifest's `requiredLabels`, parameters substituted.
+ * @param written The manifest's `requiredLabels` as the template writes it, which names the parameters it reads.
+ */
+function renderedRequiredLabels(requiredLabels: unknown, written: unknown) {
+  const parsed = requiredLabelsOf(typeof requiredLabels === 'string' ? requiredLabels : '');
+  const out: { wiring: Pick<Wiring, 'requiredLabels'>; refused: string[] } = { wiring: {}, refused: [] };
+  if ('refused' in parsed) {
+    const raw = typeof written === 'string' ? written : '';
+    const named = [...raw.matchAll(/\$\{\{\s*parameters\.([\w-]+)\s*\}\}/g)].map((m) => m[1]);
+    const fix = named.length
+      ? `set ${named.map((p) => `--set ${p}=<value>`).join(' and ')} to label keys apart by spaces, as the parameter's description says`
+      : 'mend spec.requiredLabels in nemia.yaml to label keys apart by spaces';
+    out.refused.push(`nemia.yaml: requiredLabels, as rendered, is refused: ${parsed.refused}. ${fix}, and apply again.`);
+    return out;
+  }
+  if (parsed.keys.length) out.wiring = { requiredLabels: parsed.keys };
   return out;
 }
 
@@ -527,15 +551,22 @@ export function renderFactory(read: TemplateRead, params: Params) {
   const writtenSpec = (read.folder.documents.get('nemia.yaml') as { spec?: Spec } | null)?.spec;
   const triggers = renderedTriggers(manifest.triggers, writtenSpec?.triggers);
   const labelValues = renderedLabelValues(manifest.labelValues, writtenSpec?.labelValues);
+  const requiredLabels = renderedRequiredLabels(manifest.requiredLabels, writtenSpec?.requiredLabels);
   const wiring: Wiring = {
     workflows,
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...triggers.wiring,
     ...labelValues.wiring,
+    ...requiredLabels.wiring,
     ...renderedSettings(manifest),
   };
-  const out: Rendered = { files: [], copies: [], wiring, refusals: [...triggers.refused, ...labelValues.refused] };
+  const out: Rendered = {
+    files: [],
+    copies: [],
+    wiring,
+    refusals: [...triggers.refused, ...labelValues.refused, ...requiredLabels.refused],
+  };
   const agents = new Map(namesOf(read, 'agents', 'agent.yaml').map((name) => [name, specAt(read, `agents/${name}/agent.yaml`, params)]));
   const substituted: TemplateRead = {
     text: read.text,

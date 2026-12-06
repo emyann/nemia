@@ -90,13 +90,14 @@ const bodyOf = (l: InboxListing, text: string, readOf: ReadOf) => {
 };
 
 /**
- * What the listed card `l`'s status says of the queue: its place, the triggers that queue it, those that clash on it, and the cards of its
- * `after:` not released that keep it out of the queue (`waitingOn`).
+ * What the listed card `l`'s status says of the queue: its place, the triggers that queue it, those that clash on it, the label keys its
+ * factory requires that it lacks, and the cards of its `after:` not released that keep it out of the queue (`waitingOn`).
  */
 const queueStatusOf = (l: InboxListing) => ({
   ...(l.queued !== undefined && l.queued.place !== null ? { place: l.queued.place } : {}),
   ...(l.queued?.by !== undefined ? { queuedBy: [...l.queued.by] } : {}),
   ...(l.clash !== undefined ? { clash: [...l.clash] } : {}),
+  ...(l.labelsMissing?.length ? { labelsMissing: l.labelsMissing.map((m) => ({ key: m.key, takes: [...m.takes] })) } : {}),
   ...(l.waits?.length ? { waitingOn: l.waits.map((w) => ({ ...w, ...(w.cycle === undefined ? {} : { cycle: [...w.cycle] }) })) } : {}),
 });
 

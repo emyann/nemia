@@ -11,6 +11,7 @@
 import type { LabelKeyShape } from '../../contracts/label-key.contract.ts';
 import type { LabelChange, Labels } from '../../contracts/labels.contract.ts';
 import type { LabelValuesRefused } from '../../contracts/label-values.contract.ts';
+import type { LabelsMissing } from '../../contracts/label-required.contract.ts';
 import type { ClosedFeedLabels } from '../feed/index.ts';
 
 /**
@@ -195,6 +196,18 @@ export const labelValuesRefused: LabelValuesRefused = (rules, given) =>
   });
 
 /**
+ * Which of the keys a factory requires the labels of a card give no value, each once with the values the factory takes for it (none
+ * where it lists none). Pure, and proved by `contracts/label-required.contract.ts`.
+ * @param keys The keys the factory requires.
+ * @param rules The keys the factory names, each with the values it takes.
+ * @param labels The labels the card carries.
+ */
+export const labelsMissing: LabelsMissing = (keys, rules, labels) =>
+  [...new Set(keys)]
+    .filter((key) => !labels.some((label) => label.key === key && label.value !== ''))
+    .map((key) => ({ key, takes: rules.find((rule) => rule.key === key)?.values ?? [] }));
+
+/**
  * The values each key takes that `text` states, as `key=value` words apart by whitespace, each key its values in the order first written
  * and each once; none for no word. Or the refusal of the first word that is no label a person may set with a value (`labelRefusal`), or
  * no `key=value` at all. Pure: what a factory's template writes as its `labelValues`.
@@ -219,4 +232,29 @@ export function labelValuesOf(text: string) {
   return { values } satisfies { readonly values: Readonly<Record<string, readonly string[]>> } | { readonly refused: string } as
     | { readonly values: Readonly<Record<string, readonly string[]>> }
     | { readonly refused: string };
+}
+
+/**
+ * The first of `keys` no label of a person can take (`labelKeyRefusal`), in words that name the fix, or undefined where each can. Pure.
+ * @param keys The label keys a factory requires.
+ */
+export function requiredLabelsRefusal(keys: readonly string[]) {
+  for (const key of keys) {
+    const refused = labelKeyRefusal(key);
+    if (refused !== undefined) return `${refused}: a required label key is one a person's label can take, as in team`;
+  }
+  return undefined;
+}
+
+/**
+ * The label keys `text` states, words apart by whitespace, each once in the order first written; or the refusal of the first that is
+ * no key a person's label can take (`requiredLabelsRefusal`). Pure: what a factory's template writes as its `requiredLabels`.
+ * @param text The words as written.
+ */
+export function requiredLabelsOf(text: string) {
+  const keys = [...new Set(text.split(/\s+/).filter((w) => w !== ''))];
+  const refused = requiredLabelsRefusal(keys);
+  return refused === undefined
+    ? ({ keys } satisfies { readonly keys: readonly string[] } as { readonly keys: readonly string[] } | { readonly refused: string })
+    : ({ refused } satisfies { readonly refused: string } as { readonly keys: readonly string[] } | { readonly refused: string });
 }

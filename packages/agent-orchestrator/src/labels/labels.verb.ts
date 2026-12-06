@@ -17,7 +17,7 @@ import { CardName } from '../inbox/inbox.model.ts';
 import { inboxNameRefusal, labelledText, noCardLine, parseInboxCard } from '../inbox/index.ts';
 import { inboxCards } from '../inbox/inbox.store.ts';
 import { tried } from '../runtime-client.ts';
-import { labelValuesJudged } from '../factory/door/factories.store.ts';
+import { labelsMissingOf, labelValuesJudged } from '../factory/door/factories.store.ts';
 
 /** The labels of `labels` whose value is not the one `was` holds: what an edit gives, never a value that stands. */
 const changedOf = (was: Labels, labels: Labels) => Object.fromEntries(Object.entries(labels).filter(([key, value]) => was[key] !== value));
@@ -62,7 +62,8 @@ export const labelRun = Effect.fn('labelRun')(function* (id: string, edits: read
  * a card the inbox does not have (`Missing`, naming `nemia get cards` and the cards there are), a card that does not read (`tried`, its
  * reader's refusal as the failure), and an edit
  * `parseLabelEdits` or `labelEdits` refuses (`Invalid`), and a value it sets that the card's factory does not take for its key
- * (`labelValuesJudged`, `Invalid`).
+ * (`labelValuesJudged`, `Invalid`). A required key of the card's factory it leaves without a value is written all the same and answered on
+ * `labelsMissing`.
  */
 export const labelCard = Effect.fn('labelCard')(function* (name: string, edits: readonly string[], overwrite = false) {
   const command = `nemia label cards/${name}`;
@@ -80,6 +81,7 @@ export const labelCard = Effect.fn('labelCard')(function* (name: string, edits: 
   const labels = yield* edited(command, was, edits, overwrite);
   yield* labelValuesJudged(card.factory, changedOf(was, labels), 'Nothing was labelled.');
   yield* door.cards.rewrite(card$, yield* tried(() => labelledText(card, labels)));
-  const out: Labelled = { kind: 'Card', name, labels, was };
+  const missing = yield* labelsMissingOf(card.factory, labels);
+  const out: Labelled = { kind: 'Card', name, labels, was, ...(missing.length ? { labelsMissing: missing } : {}) };
   return out;
 });

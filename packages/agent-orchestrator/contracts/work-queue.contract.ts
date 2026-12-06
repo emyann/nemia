@@ -9,6 +9,12 @@
  * ("it is allowed for an item to be reenqueued while it is being processed. In this case it will be processed again"); and keys are taken
  * in the order they were added ("fair"). Adding after a delay and backing off are the shell's (`workqueue.store.ts`), which add here when
  * their timer falls; how long a backoff waits is `retry-delay.contract.ts`'s.
+ *
+ * What a move keeps of the queue's shape — every queued key marked, none queued and held, a key waiting at most once, the key a take hands
+ * held and no longer queued nor marked, no take handing a key already held — is proved of each move on its own
+ * (`work-queue-moves.contract.ts`: `addKey`, `takeKey`, `doneKey`, and `without` beneath them): stated over the three moves at once, each
+ * of those laws ran the solver out of work, over arrays of keys in the three sets. This step is their dispatch, and its laws are the ones
+ * that read which move was made.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -73,6 +79,37 @@ const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>
       condition: ({ input: [, m], output }) => (m.kind === 'add' ? output.taken === null : true),
     },
     takeIsFair: {
+      description: 'A take hands the worker the key that has waited longest',
+      condition: ({ input: [s, m], output }) => (m.kind === 'take' && s.queued.length > 0 ? output.taken === (s.queued.at(0) ?? '') : true),
+    },
+    takeOfNothingWaits: {
+      description: 'A take from an empty queue hands nothing and changes nothing',
+      condition: ({ input: [s, m], output }) =>
+        m.kind === 'take' && s.queued.length === 0 ? output.taken === null && unchanged(s, output.state) : true,
+    },
+    doneOfAMarkedKeyRunsAgain: {
+      description: 'A key added while it was held is queued again once its worker is done, and is held no more',
+      condition: ({ input: [s, m], output }) =>
+        m.kind === 'done' && has(s.dirty, m.key)
+          ? last(output.state.queued) === m.key && !has(output.state.processing, m.key)
+          : true,
+    },
+    doneOfAnUnmarkedKeyLetsItGo: {
+      description: 'A key nobody added while it was held is neither queued nor held once its worker is done',
+      condition: ({ input: [s, m], output }) =>
+        m.kind === 'done' && !has(s.dirty, m.key)
+          ? !has(output.state.queued, m.key) && !has(output.state.processing, m.key)
+          : true,
+    },
+    doneHandsNothing: {
+      description: 'A done hands no worker a key',
+      condition: ({ input: [, m], output }) => (m.kind === 'done' ? output.taken === null : true),
+    },
+  },
+});
+
+/** `workQueueStep`'s type, which `src/workqueue/workqueue.ts` takes. */
+export type WorkQueueStep = Implementation<typeof workQueueSpec>;    takeIsFair: {
       description: 'A take hands the worker the key that has waited longest',
       condition: ({ input: [s, m], output }) => (m.kind === 'take' && s.queued.length > 0 ? output.taken === (s.queued.at(0) ?? '') : true),
     },

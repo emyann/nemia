@@ -37,6 +37,30 @@ const namedUnder = (key: string) => {
   return null;
 };
 
+const firstSegmentSpec = spec<(rest: string) => string>({
+  ensures: {
+    holdsNoSlash: {
+      description: 'The first segment of a path holds no slash',
+      condition: ({ output }) => output.indexOf('/') < 0,
+    },
+    isItsStart: {
+      description: 'The first segment of a path is what the path starts with',
+      condition: ({ input: [rest], output }) => rest.startsWith(output),
+    },
+    aPathWithNoSlashIsItsOwn: {
+      description: 'A path with no slash is its own first segment',
+      condition: ({ input: [rest], output }) => (rest.includes('/') ? true : output === rest),
+    },
+    endsAtTheSlash: {
+      description: 'A path with a slash continues, after its first segment, with that slash',
+      condition: ({ input: [rest], output }) => (rest.indexOf('/') < 0 ? true : rest.charAt(output.length) === '/'),
+    },
+  },
+});
+
+/** `firstSegment`'s type, which `src/runs/run-keys.ts` takes. */
+export type FirstSegment = Implementation<typeof firstSegmentSpec>;
+
 const runOfKeySpec = spec<(key: string) => string | null>({
   ensures: {
     aRunsKeyNamesIt: {
@@ -46,6 +70,10 @@ const runOfKeySpec = spec<(key: string) => string | null>({
     ownStatusNamesNone: {
       description: "A run's observed status, which the run controller alone writes, wakes no run",
       condition: ({ input: [key], output }) => (key.startsWith(OWN_STATUS_PREFIX) ? output === null : true),
+    },
+    aNameIsOneSegment: {
+      description: 'A run named is never empty and holds no slash: it is an id, never a path',
+      condition: ({ output }) => (output === null ? true : output.length > 0 && !output.includes('/')),
     },
     otherKeysNameNone: {
       description: 'A key under none of the prefixes that name a run (a card, a claim, a proposal, a factory) names no run',

@@ -4,6 +4,7 @@
  * blocking take, is `workqueue.store.ts`. Pure.
  */
 import type { QueueMove, QueueState, QueueStepped, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
+import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
 
 export type { QueueMove, QueueState, QueueStepped } from '../../contracts/work-queue.contract.ts';
@@ -18,28 +19,60 @@ export const RETRY_MAX_MS = 30000;
 export const EMPTY_QUEUE = { queued: [], dirty: [], processing: [] } satisfies QueueState as QueueState;
 
 /**
+ * The keys without `key`: what `contracts/work-queue-moves.contract.ts` proves.
+ * @param keys The keys.
+ * @param key The key to leave out.
+ */
+export const without: Without = (keys, key) => keys.filter((k) => k !== key);
+
+/**
+ * The queue after a key is added: marked, and queued unless it was marked already or a worker holds it: what
+ * `contracts/work-queue-moves.contract.ts` proves.
+ * @param state The queue before the add.
+ * @param key The key added.
+ */
+export const addKey: AddKey = (state, key) => {
+  if (state.dirty.includes(key)) return state;
+  const dirty = [...state.dirty, key];
+  if (state.processing.includes(key)) return { ...state, dirty };
+  return { ...state, dirty, queued: [...state.queued, key] };
+};
+
+/**
+ * The queue after the next key is taken: the head leaves the queue and the marks and is held, and nothing changes where none waits:
+ * what `contracts/work-queue-moves.contract.ts` proves.
+ * @param state The queue before the take.
+ */
+export const takeKey: TakeKey = (state) => {
+  const [next, ...queued] = state.queued;
+  if (next === undefined) return { state, taken: null };
+  return {
+    state: { queued, dirty: without(state.dirty, next), processing: [...state.processing, next] },
+    taken: next,
+  };
+};
+
+/**
+ * The queue after a worker is done with a key: no longer held, and queued again where it was marked meanwhile: what
+ * `contracts/work-queue-moves.contract.ts` proves.
+ * @param state The queue before the done.
+ * @param key The key the worker held.
+ */
+export const doneKey: DoneKey = (state, key) => {
+  const processing = without(state.processing, key);
+  if (state.dirty.includes(key)) return { ...state, processing, queued: [...state.queued, key] };
+  return { ...state, processing };
+};
+
+/**
  * The queue after one move, and the key the move handed a worker: what `contracts/work-queue.contract.ts` proves.
  * @param state The queue before the move.
  * @param move A key added, the next key taken, or a key a worker is done with.
  */
 export const workQueueStep: WorkQueueStep = (state, move) => {
-  if (move.kind === 'add') {
-    if (state.dirty.includes(move.key)) return { state, taken: null };
-    const dirty = [...state.dirty, move.key];
-    if (state.processing.includes(move.key)) return { state: { ...state, dirty }, taken: null };
-    return { state: { ...state, dirty, queued: [...state.queued, move.key] }, taken: null };
-  }
-  if (move.kind === 'take') {
-    const [next, ...queued] = state.queued;
-    if (next === undefined) return { state, taken: null };
-    return {
-      state: { queued, dirty: state.dirty.filter((k) => k !== next), processing: [...state.processing, next] },
-      taken: next,
-    };
-  }
-  const processing = state.processing.filter((k) => k !== move.key);
-  if (state.dirty.includes(move.key)) return { state: { ...state, processing, queued: [...state.queued, move.key] }, taken: null };
-  return { state: { ...state, processing }, taken: null };
+  if (move.kind === 'add') return { state: addKey(state, move.key), taken: null };
+  if (move.kind === 'take') return takeKey(state);
+  return { state: doneKey(state, move.key), taken: null };
 };
 
 /**

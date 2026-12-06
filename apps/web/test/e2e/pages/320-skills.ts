@@ -86,8 +86,8 @@ export default {
       );
       await expectCount(scratch.getByRole('button'), 0, 'and nothing to press');
       const builtIn = sheet.locator('section[aria-label="Built into Nemia"]');
-      await expectCount(builtIn.locator('[data-offered-skill]'), 3, "Nemia's three builtin skills are listed in their own group");
-      for (const name of ['create-an-agent', 'grill-me', 'grilling'])
+      await expectCount(builtIn.locator('[data-offered-skill]'), 4, "Nemia's four builtin skills are listed in their own group");
+      for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
         await expectVisible(
           builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Copy ${name} to my library and add` }),
           `${name} is offered as a copy into your library`,

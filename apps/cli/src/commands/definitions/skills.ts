@@ -36,6 +36,7 @@ export async function skillsAdd(args: Args) {
     `${made.metadata.name}  installed from ${installed?.source ?? source}  ${installed?.ref ?? ''}@${short(installed?.commit ?? '')}`,
     license ? `license: ${license}` : 'no license found: check you may use it before you give it to a factory',
     `add it to a factory: nemia library add skill ${made.metadata.name} --factory <factory>`,
+    "written for a person at a terminal? have an agent follow Nemia's skill adapt-a-skill to say what a step gives it: nemia get skills adapt-a-skill -o yaml",
   ]);
   return 0;
 }

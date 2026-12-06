@@ -32,6 +32,7 @@ test('an install is pinned; an update with no name only says what would change; 
   const added = await store.nemia(['skills', 'add', repo, '--skill', 'tidy']);
   assert.equal(added.code, 0, added.err);
   assert.match(added.out, /tidy/);
+  assert.match(added.out, /nemia get skills adapt-a-skill/);
   assert.match(lock(), new RegExp(first));
 
   write(SKILL, '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it better.\n');

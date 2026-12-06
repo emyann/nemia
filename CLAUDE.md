@@ -192,7 +192,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
 - What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its skill, and its code, given as
   `gitPlaceLayer`), the skills the api lists as builtin
-  (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, and `grilling` and `grill-me`, Iris's interview, vendored
+  (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, `adapt-a-skill`, and `grilling` and `grill-me`, Iris's interview, vendored
   unchanged, pinned in the package's `skills-lock.json` and credited in its `THIRD_PARTY_NOTICES.md`), which a step that names one finds
   last, after every place and the place's skills, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
   `packages/agent-orchestrator/servers/`), and Nemia's own agent once the Nemia slices build it. A person's

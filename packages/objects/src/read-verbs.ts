@@ -101,6 +101,8 @@ export const UNLINKED_READS: { readonly [K in ApiGetName]?: string } = {
   'upgrades.upgradeOf':
     'no kind, an upgrade read by the id its start answered: `nemia server upgrade` follows its own, and the result shows in `nemia server --include upgrades`',
   'readiness.turnOf': 'a check turn read by the id `readiness.turn` answered, and no verb starts one',
+  'factories.commandsAll':
+    "every factory's command lines at once, for the board's Home: `nemia factory commands <factory>` reads one factory's, which is the same lines",
   'folders.list': "no kind, the person's alone, as its endpoint says: the board's folder picker",
   'nemia.chat': "Nemia's chat with the person, which her own session is the other side of",
   'skills.files': SKILL_FILES,

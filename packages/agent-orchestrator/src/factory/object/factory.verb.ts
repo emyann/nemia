@@ -20,6 +20,7 @@ import { Effect } from 'effect';
 import {
   API_VERSION,
   COMMAND_WORDS,
+  type AllFactoryCommands,
   DEFAULT_NAMESPACE,
   type Factory as FactoryObject,
   type FactoryHome,
@@ -308,10 +309,16 @@ const named = (name: string) => {
  * The lines a person types for the factory `name`: its object edited and written whole, its record removed and filed again, a workflow
  * scheduled or a card trigger written from a file, its places trusted again, a volume mounted; and of the factory's own parts, each
  * schedule taken back, by its workflow, and each volume unmounted, by its name.
- * @param factory The factory as its parts read it.
+ * @param factory The factory's name and its volumes.
  * @param schedules The workflows the factory schedules, each by its folder name.
  */
-export const factoryCommands = (factory: FiledFactory, schedules: readonly string[]) => {
+export const factoryCommands = (
+  factory: {
+    readonly metadata: { readonly name: string };
+    readonly spec: { readonly volumes: readonly { name?: string; path: string }[] };
+  },
+  schedules: readonly string[],
+) => {
   const name = factory.metadata.name;
   return {
     attach: `nemia edit factories/${name}`,
@@ -347,14 +354,61 @@ const homeLine = (name: string) => {
  */
 export const factoryCommandsOf = Effect.fn('factoryCommandsOf')(function* (home: string, name: string) {
   const { factory, listing } = yield* factoryFiled(home, name);
-  const scheduled = listing === undefined || 'error' in listing ? [] : Object.keys(listing.schedules).sort(byText);
-  const tree = listing === undefined || 'error' in listing ? undefined : listing.tree;
-  const commands = { ...factoryCommands(factory, scheduled), ...(homeAt(tree) === undefined ? {} : { home: homeLine(name) }) };
-  const template = listing === undefined || 'error' in listing ? undefined : listing.template;
-  if (template === undefined) return commands;
-  const declared = yield* declaredAt(template.source).pipe(Effect.orElseSucceed(() => ({})));
-  const follow = followOf(name, template.version, declared);
-  return follow === undefined ? commands : { ...commands, follow };
+  return yield* commandsBuilt(factory, listing, (source) => declaredAt(source).pipe(Effect.orElseSucceed(() => ({}))));
+});
+
+/**
+ * The lines of one factory, off its filed parts and its listing, the parameters its template declares read by `declaredOf`.
+ * @param factory The factory's name and its volumes.
+ * @param listing The factory's listing in the store, none for the default factory.
+ * @param declaredOf Reads the parameters the template at a source declares, by name.
+ */
+const commandsBuilt = <E>(
+  factory: Parameters<typeof factoryCommands>[0],
+  listing: FactoryListing | undefined,
+  declaredOf: (source: string) => Effect.Effect<Readonly<Record<string, Parameter>>, E>,
+) =>
+  Effect.gen(function* () {
+    const name = factory.metadata.name;
+    const scheduled = listing === undefined || 'error' in listing ? [] : Object.keys(listing.schedules).sort(byText);
+    const tree = listing === undefined || 'error' in listing ? undefined : listing.tree;
+    const commands = { ...factoryCommands(factory, scheduled), ...(homeAt(tree) === undefined ? {} : { home: homeLine(name) }) };
+    const template = listing === undefined || 'error' in listing ? undefined : listing.template;
+    if (template === undefined) return commands;
+    const declared = yield* declaredOf(template.source);
+    const follow = followOf(name, template.version, declared);
+    return follow === undefined ? commands : { ...commands, follow };
+  });
+
+/**
+ * The lines of every factory (`AllFactoryCommands`), read now at the store `home`: the default factory and each of the store's
+ * factories, by name as `factoryList` gives them, the store listed once and each template's declared parameters read once however many
+ * factories it makes. Each factory's lines are what `factoryCommandsOf` answers for it.
+ */
+export const factoryCommandsAll = Effect.fn('factoryCommandsAll')(function* (home: string) {
+  const { factories } = yield* factoriesListed(home);
+  const declared = new Map<string, Readonly<Record<string, Parameter>>>();
+  const declaredOnce = (source: string) =>
+    Effect.gen(function* () {
+      const known = declared.get(source);
+      if (known !== undefined) return known;
+      const read: Readonly<Record<string, Parameter>> = yield* declaredAt(source).pipe(Effect.orElseSucceed(() => ({})));
+      declared.set(source, read);
+      return read;
+    });
+  const items: { name: string; commands: Effect.Success<ReturnType<typeof commandsBuilt>> }[] = [];
+  items.push({
+    name: DEFAULT_NAMESPACE,
+    commands: yield* commandsBuilt({ metadata: { name: DEFAULT_NAMESPACE }, spec: { volumes: [] } }, undefined, declaredOnce),
+  });
+  for (const listing of factories) {
+    const volumes = 'error' in listing ? [] : factoryVolumesNamed(listing);
+    items.push({
+      name: listing.name,
+      commands: yield* commandsBuilt({ metadata: { name: listing.name }, spec: { volumes } }, listing, declaredOnce),
+    });
+  }
+  return { items: items.sort((a, b) => byText(a.name, b.name)) } satisfies AllFactoryCommands;
 });
 
 /**

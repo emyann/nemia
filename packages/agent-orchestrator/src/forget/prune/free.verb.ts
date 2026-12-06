@@ -27,6 +27,8 @@ import {
 } from './prune.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { endLeftBehind, LEFT_GRACE } from './left-behind.verb.ts';
+import { RunDoor } from '../../runs/runs.store.ts';
+import type { FreeLeft } from '../../../contracts/free-turn.contract.ts';
 
 /** The sweep's pace when it is given none. */
 const FREE_EVERY: Duration.Input = '5 seconds';
@@ -35,14 +37,20 @@ const FREE_EVERY: Duration.Input = '5 seconds';
 export const FREE_A_SWEEP = 4;
 
 /**
- * What the sweeps of one daemon remember, to order their work and say a thing once, and never to decide: the candidates judged since
- * it started (`judged`), what was last said of each run left (`said`), and how many sweeps there were (`turn`). Lost at a restart, every
- * candidate is judged again and each standing refusal said once more.
+ * How long a judgement of a run left stands, whatever its stamp says: the backstop for what no write of the store reports, a merge on
+ * the base or a person cleaning a worktree. A run left is judged again at once when its stamp moves, and else after this.
  */
-export type FreeMemory = { judged: Set<string>; said: Map<string, string>; turn: number };
+export const FREE_AGAIN = 10 * 60 * 1000;
+
+/**
+ * What the sweeps of one daemon remember: each candidate judged and not freed, with the stamp of its run and the time it was judged
+ * (`left`), which a sweep reads to leave a judgement that still stands alone (`freeTurn`), and what was last said of each run left
+ * (`said`), to say a thing once. Lost at a restart, every candidate is judged again and each standing refusal said once more.
+ */
+export type FreeMemory = { left: Map<string, FreeLeft>; said: Map<string, string> };
 
 /** What a daemon's sweeps remember when it starts: nothing. */
-export const freshFreeMemory = () => ({ judged: new Set(), said: new Map(), turn: 0 }) satisfies FreeMemory;
+export const freshFreeMemory = () => ({ left: new Map(), said: new Map() }) satisfies FreeMemory;
 
 /** What one sweep did: each run it freed, as its prune answered, and each line it said of a run it left. */
 type Freed = { readonly freed: readonly Pruning[]; readonly said: readonly string[] };
@@ -101,7 +109,7 @@ const afterWords = (p: Pruning) => {
 /** The memory without what it holds of a run that is no candidate any more, nor left untaken: freed, or no longer finished. */
 function forgotten(memory: FreeMemory, candidates: readonly string[]) {
   const standing = new Set(candidates);
-  for (const id of memory.judged) if (!standing.has(id)) memory.judged.delete(id);
+  for (const id of memory.left.keys()) if (!standing.has(id)) memory.left.delete(id);
   for (const id of memory.said.keys()) if (!standing.has(id)) memory.said.delete(id);
 }
 
@@ -130,7 +138,9 @@ const saidOnce = Effect.fnUntraced(function* (left: ReadonlyArray<{ id: string; 
  *   no other run is asked anything, of its place or of the engine;
  * - a candidate whose worktree another process works in (a person's shell, another run's session) is left this sweep, and said once
  *   while the same processes hold it (`heldWords`): it is not judged, so nothing is removed under a process at work;
- * - the sweep takes `FREE_A_SWEEP` of them not judged yet, or one already judged in its turn (`freeTurn`);
+ * - the sweep takes `FREE_A_SWEEP` of them not judged yet, or, once every one was, the one whose judgement no longer stands: a run left
+ *   keeps its judgement while its stamp (`runs.stamps()`) is the one it was judged at and `FREE_AGAIN` has not passed, and costs no
+ *   judgement, no `inventory` and no walk (`freeTurn`);
  * - each is judged as `nemia prune <id>` judges it, with no flag (`judging`), and sized when ready (`sized`), side by side;
  * - those ready are removed by one `remove` a repository (`freedByRepo`), repositories side by side;
  * - each run freed is said (`freedLine`), and a run left is said once while its words stand (`freeSaid`): a held, off-branch or
@@ -138,8 +148,8 @@ const saidOnce = Effect.fnUntraced(function* (left: ReadonlyArray<{ id: string; 
  * - a finished run the pass did not find at rest for a reason only a person ends (`untaken`: held, or a record that froze no
  *   workflow), its folder on disk, is said once while its words stand (`untakenWords`), and nothing is asked of its place.
  *
- * Level-triggered: a run freed has no folder left and is no candidate; one that is not freed is judged again on a later sweep, by what
- * the store and the place say then.
+ * Level-triggered: a run freed has no folder left and is no candidate; one that is not freed is judged again on a later sweep once
+ * what it read moved or the backstop came, by what the store and the place say then.
  */
 export const freeOnce = Effect.fn('freeOnce')(function* (
   answers: readonly Answered[],
@@ -161,19 +171,23 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
     return why && fs.existsSync(path.join(home, 'worktrees', a.run.id)) ? [{ id: a.run.id, words: untakenWords(a.run, why) }] : [];
   });
   forgotten(memory, [...candidates, ...untakenLeft.map((u) => u.id)]);
+  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const now = yield* Clock.currentTimeMillis;
   const turn = freeTurn(
-    candidates.filter((id) => !holds.has(id)),
-    memory.judged,
+    candidates.filter((id) => !holds.has(id)).map((id) => ({ id, stamp: stamps.get(id) ?? null })),
+    [...memory.left.values()],
     FREE_A_SWEEP,
-    memory.turn++,
+    now,
+    FREE_AGAIN,
   );
   const judged = yield* Effect.forEach(turn, swept, { concurrency: FREE_A_SWEEP });
-  for (const id of turn) memory.judged.add(id);
 
   const ready = judged.flatMap((j) => ('ready' in j ? [j.ready] : []));
   const removed = (yield* freedByRepo(ready, FREE_A_SWEEP)).flatMap(freedTogether);
 
   const freed = removed.filter((p) => p.kind === 'pruned' && p.worktrees.length > 0);
+  for (const id of turn) memory.left.set(id, { id, stamp: stamps.get(id) ?? null, at: now });
+  for (const p of freed) memory.left.delete(p.id);
   const left = [
     ...untakenLeft,
     ...heldLeft,

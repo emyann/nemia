@@ -3,8 +3,10 @@
  * kinds inside each part (`DISK_KINDS`) and the kind of a name by its parent's (`kindAt`, `kindIn`), which run a name under a part kept
  * by run is (`runOf`), a walk's answers summed into a reading by part, factory and kind (`readingOf`), what the
  * runtime keeps by task laid over it (`withKept`), the runs that take the most (`largestOf`), and the label sets said before that a
- * reading no longer has (`vanished`). The listing is `disk.store.ts`'s and the sweep `disk.verb.ts`'s.
+ * reading no longer has (`vanished`) and which roots a sweep walks again (`diskWalked`). The listing is `disk.store.ts`'s and the
+ * sweep `disk.verb.ts`'s.
  */
+import type { DiskWalked } from '../../contracts/disk-walked.contract.ts';
 
 /**
  * The parts a reading is said by: the runs' worktrees, their records and files, the folder handed to the runtime, `sessions`, the
@@ -357,3 +359,27 @@ export const vanished = (said: ReadonlySet<string>, entries: readonly DiskEntry[
  */
 export const unreadByPart = (entries: readonly DiskEntry[]) =>
   DISK_PARTS.map((part) => ({ part, unread: entries.reduce((n, entry) => n + (entry.part === part ? entry.unread : 0), 0) }));
+
+/**
+ * The roots a sweep walks, by path, in their order: every root but one of a run at rest whose stamp is the one its kept tally was
+ * walked at, less than `again` milliseconds ago (`contracts/disk-walked.contract.ts`). Pure. A root of no run, of a run at work,
+ * never walked, or whose stamp cannot be read, is walked on every sweep.
+ * @param roots The roots of the sweep, each with its run, its run's stamp now and whether the run is at rest.
+ * @param kept The tallies an earlier sweep kept, each with the stamp it was walked at and when.
+ * @param now The time now, in milliseconds.
+ * @param again How long a tally answers for a root, in milliseconds, whatever the stamp says.
+ */
+export const diskWalked: DiskWalked = (roots, kept, now, again) =>
+  roots
+    .filter((root) => {
+      const tally = kept.find((k) => k.path === root.path);
+      return !(
+        root.run !== null &&
+        root.atRest &&
+        root.stamp !== null &&
+        tally !== undefined &&
+        tally.stamp === root.stamp &&
+        now - tally.at < again
+      );
+    })
+    .map((root) => root.path);

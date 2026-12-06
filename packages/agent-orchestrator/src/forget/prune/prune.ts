@@ -15,6 +15,7 @@ import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
 import { engineWords, type EngineForgetting } from '../forgetting/forgetting.ts';
 import type { Untaken, UntakenWhy } from '../../../contracts/sweep-untaken.contract.ts';
+import type { FreeCandidate, FreeTurn } from '../../../contracts/free-turn.contract.ts';
 import type { LeftBehindOf } from '../../../contracts/left-behind.contract.ts';
 import { runOver } from '../../run-ending/run-ending.ts';
 import type { RunStatusWord } from 'objects';
@@ -271,20 +272,28 @@ export const freeable = (answers: readonly Answered[]) =>
   answers.filter((a) => a.feed.atRest === true && runOver(a.status) && isRepositoryRun(a.run)).map((a) => a.run.id);
 
 /**
- * The candidates one sweep judges: up to `bound` of those not judged yet, in order; and once every one has been, one of them, each in
- * its turn (`turn` counts the sweeps). Pure. So a store with many finished runs is freed `bound` a sweep, and a run that stays — one
- * awaiting its merge, a worktree a person must see to — costs a judgement a sweep at most, whatever their number.
- * @param candidates The runs the daemon may free, by id, in order (`freeable`).
- * @param judged The ids an earlier sweep has judged already.
+ * The candidates one sweep judges: up to `bound` of those never judged, in order; and once every one has been, the one whose judgement
+ * no longer stands, the one judged longest ago. A judgement stands while the run's stamp is the one it was judged at and less than
+ * `again` milliseconds have passed (`contracts/free-turn.contract.ts`). Pure. So a store with many finished runs is freed `bound` a
+ * sweep, and a run that stays — one awaiting its merge, a worktree a person must see to — costs no judgement while nothing it read moved.
+ * @param candidates The runs the daemon may free, in order (`freeable`), each with its stamp now, or null where the store gives none.
+ * @param left The runs an earlier sweep judged and did not free, each with the stamp it was judged at and when.
  * @param bound The most candidates one sweep judges.
- * @param turn How many sweeps have run, which picks the one taken once every candidate was judged.
+ * @param now The time now, in milliseconds.
+ * @param again How long a judgement stands, in milliseconds, whatever the stamp says.
  */
-export function freeTurn(candidates: readonly string[], judged: ReadonlySet<string>, bound: number, turn: number) {
-  const fresh = candidates.filter((id) => !judged.has(id)).slice(0, Math.max(0, bound));
-  if (fresh.length || !candidates.length || bound < 1) return fresh;
-  const next = candidates[turn % candidates.length];
-  return next === undefined ? [] : [next];
-}
+export const freeTurn: FreeTurn = (candidates, left, bound, now, again) => {
+  const kept = (id: string) => left.find((l) => l.id === id);
+  const fresh = candidates.filter((c) => kept(c.id) === undefined).slice(0, Math.max(0, Math.floor(bound)));
+  if (fresh.length || bound < 1) return fresh.map((c) => c.id);
+  const owed = candidates.filter((c) => {
+    const k = kept(c.id);
+    return k !== undefined && !(c.stamp !== null && k.stamp === c.stamp && now - k.at < again);
+  });
+  const atOf = (c: FreeCandidate) => kept(c.id)?.at ?? 0;
+  const next = owed.find((c) => owed.every((o) => atOf(c) <= atOf(o)));
+  return next === undefined ? [] : [next.id];
+};
 
 /**
  * What the daemon says of a run it judged and did not free — or null, when the refusal is the rule's own boundary and nothing is to be

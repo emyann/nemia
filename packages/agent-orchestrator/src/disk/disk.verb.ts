@@ -6,7 +6,8 @@
  */
 import { paced } from '../forget/prune/free.verb.ts';
 import { runNamespace } from '../run-list/index.ts';
-import { Effect, Metric, type Duration } from 'effect';
+import { Clock, Effect, Metric, type Duration } from 'effect';
+import { RunDoor } from '../runs/runs.store.ts';
 import { rootSpan } from '../meter/meter.verb.ts';
 import { runTasks } from '../record/record.ts';
 import { EngineService, HARNESSES, tried, type KeptReport } from '../runtime-client.ts';
@@ -21,8 +22,10 @@ import {
   largestOf,
   readingOf,
   unreadByPart,
+  runOf,
   vanished,
   withKept,
+  diskWalked,
   type DiskReading,
   type DiskRoot,
   type DiskKind,
@@ -32,6 +35,13 @@ import { StoreRoot } from '../config/root.store.ts';
 
 /** The sweep's pace, which no caller shortens: the disk moves slowly, and a sweep walks the whole store. */
 export const DISK_EVERY: Duration.Input = '10 minutes';
+
+/**
+ * How long a tally kept of a root of a run at rest answers for it, in milliseconds, whatever its stamp says: the backstop for what no
+ * write of the store reports, files a process writes under the run's folders. A resting run's roots are walked again when its stamp
+ * moves, and else after this.
+ */
+export const DISK_REST_EVERY = 60 * 60 * 1000;
 
 /**
  * The metrics of the store's disk, in the registry of whoever runs the sweep: the bytes a kind of a part holds (`disk.bytes`, by `part`
@@ -55,13 +65,25 @@ export const DISK_SPAN = 'disk.run';
 export const DISK_SPAN_KEYS = ['run', 'value'] as const;
 
 /**
- * What the sweeps of one daemon remember, to say a thing once and never to decide: the label sets of `disk.bytes` they said (`said`),
- * so one that is gone is said at zero. Lost at a restart, nothing is said of what went while the daemon was down.
+ * What the sweeps of one daemon remember: the label sets of `disk.bytes` they said (`said`), so one that is gone is said at zero, and
+ * what each root of a run at rest read when it was last walked, with the stamp of its run and the time (`tallies`, by path), which
+ * a later sweep answers the root from while the stamp stands (`diskWalked`). Lost at a restart, every root is walked again.
  */
-export type DiskMemory = { said: Set<string> };
+export type DiskMemory = { said: Set<string>; tallies: Map<string, DiskTally> };
+
+/** What one walk read of one root, kept with the stamp of its run and when it was walked: `bytes`, `kinds`, `unread` and `read` as `Walked` has them. */
+type DiskTally = {
+  readonly path: string;
+  readonly stamp: string | null;
+  readonly at: number;
+  readonly bytes: number;
+  readonly kinds: Record<string, number> | undefined;
+  readonly unread: number;
+  readonly read: boolean;
+};
 
 /** What a daemon's sweeps remember when it starts: nothing. */
-export const freshDiskMemory = () => ({ said: new Set() }) satisfies DiskMemory;
+export const freshDiskMemory = () => ({ said: new Set(), tallies: new Map() }) satisfies DiskMemory;
 
 /** What one sweep answers: the reading, the runs it named, and what the walk cost, the names it read and the bursts it yielded. */
 type Measured = { reading: DiskReading; largest: DiskRun[]; names: number; bursts: number };
@@ -143,13 +165,17 @@ const keptAsked = Effect.gen(function* () {
  *   engine's folder is said by factory, what belongs to no run answered left in the part alone, and the records its sessions left
  *   outside the store are the part `sessions` (`withKept`); a runtime that keeps no record of a session answers none, and none is said;
  * - the store's root is listed (`storeRoots`, or `given` where a caller listed it), each name under a part kept by run a root of its own;
- * - every root is walked in one walk (`walk`), a burst of names at a time, so a file with two names in the store is counted once, and
+ * - the roots to walk are those of no run, of a run at work, or whose run's stamp (`runs.stamps()`) moved since the root was walked or
+ *   whose tally is `DISK_REST_EVERY` old (`diskWalked`); a root of a run at rest that has not moved is answered from the tally its last
+ *   walk kept, and no folder of it is listed;
+ * - those roots are walked in one walk (`walk`), a burst of names at a time, so a file with two names in the store is counted once, and
  *   one with a name outside it not at all, each name of its kind (`kindIn`) from its root's (`DiskRoot.kind`);
  * - each root of a run answered is its factory's, or the default factory's; a name of no run answered is its part's alone;
  * - the reading goes into the gauges (`DISK_METRICS`), and each of the largest runs into a span (`DISK_SPAN`), which may carry a run.
  *
  * A name that does not read is counted unread and in no byte, and an entry none of whose roots read has no bytes: never zero.
- * Level-triggered: every sweep reads the whole store again.
+ * Level-triggered: a sweep reads what moved again, and a restart reads every root once. A file hardlinked between a root walked and one
+ * answered from its tally counts in neither, so the reading stays a floor (`walk`).
  *
  * Dies of what `storeRoots` or `storeFree` threw: a store whose root does not read has no reading.
  *
@@ -161,7 +187,22 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
   const roots = given ?? (yield* tried(() => storeRoots(home)));
   const factories = new Map(answers.map((a) => [a.run.id, runNamespace(a.run.factory)]));
   const runs = { ids: new Set(factories.keys()), factoryOf: (id: string) => factories.get(id) };
-  const walking = roots.flatMap((root, k) => (root.own === undefined ? [{ root, k }] : []));
+  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const now = yield* Clock.currentTimeMillis;
+  const resting = new Set(answers.filter((a) => a.feed.atRest === true).map((a) => a.run.id));
+  const owner = (root: DiskRoot) => (root.name === undefined ? undefined : runOf(root.name, runs.ids));
+  const asked = roots.flatMap((root) => {
+    const run = root.own === undefined ? (owner(root) ?? null) : undefined;
+    return run === undefined
+      ? []
+      : [{ path: root.path, run, stamp: run === null ? null : (stamps.get(run) ?? null), atRest: run !== null && resting.has(run) }];
+  });
+  const toWalk = new Set(diskWalked(asked, [...memory.tallies.values()], now, DISK_REST_EVERY));
+  const walking = roots.flatMap((root, k) => (root.own === undefined && toWalk.has(root.path) ? [{ root, k }] : []));
+  const answered = roots.flatMap((root, k) => {
+    const tally = root.own === undefined && !toWalk.has(root.path) ? memory.tallies.get(root.path) : undefined;
+    return tally === undefined ? [] : [{ k, tally }];
+  });
   const walked = yield* walk(
     walking.map(({ root }) => root.path),
     { kinds: walking.map(({ root }) => root.kind), kindIn: (kind, name) => kindIn(kind as DiskKind, name) },
@@ -178,6 +219,27 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     read.unread[k] = walked.unread[at] ?? 0;
     read.read[k] = walked.read[at] ?? false;
   }
+  for (const { k, tally } of answered) {
+    read.bytes[k] = tally.bytes;
+    read.kinds[k] = tally.kinds;
+    read.unread[k] = tally.unread;
+    read.read[k] = tally.read;
+  }
+  memory.tallies.clear();
+  for (const [at, { k, root }] of walking.entries()) {
+    const run = asked.find((a) => a.path === root.path);
+    if (run?.run == null || !run.atRest) continue;
+    memory.tallies.set(root.path, {
+      path: root.path,
+      stamp: run.stamp,
+      at: now,
+      bytes: read.bytes[k] ?? 0,
+      kinds: read.kinds[k],
+      unread: read.unread[k] ?? 0,
+      read: walked.read[at] ?? false,
+    });
+  }
+  for (const { tally } of answered) memory.tallies.set(tally.path, tally);
   const at = new Date().toISOString();
   const tasks = new Map(answers.flatMap((a) => runTasks(a.run).map((taskId) => [taskId, runNamespace(a.run.factory)])));
   const walkedReading = readingOf(roots, read, runs, yield* tried(() => storeFree(home)), at);
@@ -185,7 +247,7 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
   const largest = largestOf(roots, read, runs);
   yield* gauged(reading, memory);
   for (const run of largest) yield* named(run, at);
-  yield* Effect.annotateCurrentSpan({ names: walked.names, bursts: walked.bursts, roots: roots.length });
+  yield* Effect.annotateCurrentSpan({ names: walked.names, bursts: walked.bursts, roots: roots.length, walked: walking.length });
   return { reading, largest, names: walked.names, bursts: walked.bursts } satisfies Measured;
 });
 

@@ -8,11 +8,11 @@
  * no record, then each kept); the loop's rest, on a steered clock, stays a test of its own. The kinds, parts and sums as tables are in
  * `disk.test.ts`.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Fiber, Logger, Metric, Tracer } from 'effect';
+import { Clock, Effect, Fiber, Layer, Logger, Metric, Tracer } from 'effect';
 import { testEngine, until, WAITED } from 'agent-runtime/testing';
 import { eachTest } from '../../test/placed.ts';
 import { story } from '../../test/story.ts';
@@ -28,9 +28,10 @@ import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { samplesOf } from '../series/series.ts';
 import { PHASES } from '../meter/meter.ts';
 import { storeRoots } from './disk.store.ts';
-import { disk, DISK_METRICS, DISK_SPAN, DISK_SPAN_KEYS, diskOnce, freshDiskMemory } from './disk.verb.ts';
+import { disk, DISK_METRICS, DISK_REST_EVERY, DISK_SPAN, DISK_SPAN_KEYS, diskOnce, freshDiskMemory } from './disk.verb.ts';
 import { engineOf, HARNESSES, over as overEngine } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { plantRecord, runKey } from '../../testing.ts';
 
 const BASE = scratch('wf-disk-');
 const ROOT = path.join(BASE, 'store');
@@ -642,3 +643,45 @@ test(
     assert.deepEqual(kept, ['18 entries', undefined, undefined, '18 entries'], 'and measures again once the store reads');
   },
 );
+
+/** A clock that reads `time.now` and sleeps as the real one does. */
+const clockAt = (time: { now: number }) =>
+  Layer.effect(Clock.Clock)(
+    Effect.map(Clock.Clock, (real) => ({
+      ...real,
+      currentTimeMillis: Effect.sync(() => time.now),
+      currentTimeMillisUnsafe: () => time.now,
+    })),
+  );
+
+test('a second sweep with nothing written walks no root of a run at rest, and reads what the first did; a run at work is walked each time, and the backstop walks the rest again', async () => {
+  planted();
+  plantRecord(ROOT, runKey('a'), '{}');
+  plantRecord(ROOT, runKey('b'), '{}');
+  const answers = [{ ...answered('a', 'nemia'), feed: { atRest: true as const } }, answered('b', 'pipao'), answered('c')];
+  const time = { now: 0 };
+  const memory = freshDiskMemory();
+  const sweep = () => over(registryOf(), diskOnce(answers, memory).pipe(Effect.provide(clockAt(time)))).then((r) => r.value);
+  const first = await sweep();
+  const listing = vi.spyOn(fs, 'readdirSync');
+  try {
+    const second = await sweep();
+    const listed = (id: string, part: string) =>
+      listing.mock.calls.filter(([at]) => String(at).startsWith(path.join(ROOT, part, id))).length;
+    assert.equal(listed('a', 'worktrees') + listed('a', 'runs'), 0, 'the run at rest: none of its folders is listed');
+    assert.ok(listed('b', 'worktrees') > 0, 'a run not at rest is walked again');
+    assert.deepEqual(second.reading.entries, first.reading.entries, "and the reading is the first sweep's");
+    time.now = DISK_REST_EVERY;
+    listing.mockClear();
+    await sweep();
+    assert.ok(listed('a', 'worktrees') > 0, 'past the backstop, the run at rest is walked again');
+  } finally {
+    listing.mockRestore();
+  }
+  file('worktrees/a/design/new.bin', 64);
+  plantRecord(ROOT, runKey('a'), '{"moved":true}');
+  const moved = await sweep();
+  const bytesOf = (r: Awaited<ReturnType<typeof sweep>>) =>
+    r.reading.entries.find((e) => e.part === 'worktrees' && e.factory === 'nemia')?.bytes;
+  assert.ok((bytesOf(moved) ?? 0) > (bytesOf(first) ?? 0), 'a stamp that moved: the run is walked again at once, and its new file counted');
+});

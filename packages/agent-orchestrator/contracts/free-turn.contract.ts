@@ -39,11 +39,18 @@ const atOf = (left: readonly FreeLeft[], c: FreeCandidate) => keptOf(left, c.id)
 /** Whether `ids` holds `id`. */
 const holds = (ids: readonly string[], id: string) => ids.some((one) => one === id);
 
+/** Whether `n` is a whole number of milliseconds or of runs well inside what a double holds exactly, so a difference of two is exact. */
+const whole = (n: number) => Number.isInteger(n) && Math.abs(n) <= 2 ** 50;
+
 const freeTurnSpec = spec<
   (candidates: readonly FreeCandidate[], left: readonly FreeLeft[], bound: number, now: number, again: number) => readonly string[]
 >({
-  /** Each candidate and each judgement kept names its run once. */
-  requires: ({ input: [candidates, left] }) =>
+  /** Each candidate and each judgement kept names its run once, and every number is a whole one, as the clock and the bound give. */
+  requires: ({ input: [candidates, left, bound, now, again] }) =>
+    whole(bound) &&
+    whole(now) &&
+    whole(again) &&
+    left.every((l) => whole(l.at)) &&
     candidates.every((a, i) => candidates.every((b, j) => i === j || a.id !== b.id)) &&
     left.every((a, i) => left.every((b, j) => i === j || a.id !== b.id)),
   ensures: {

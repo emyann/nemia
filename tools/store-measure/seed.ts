@@ -93,11 +93,17 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
 
 const AGENT = '---\ndescription: Use this when a measure needs a node that runs a command.\n---\nYou run the command.\n';
 
+/**
+ * About 48 KB of node text. A real finished build run's record is 196 KB at the median (read off the live store, 2026-12-06), nearly all of
+ * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much.
+ */
+const NODE_TEXT = 'The node says what the step is for, what it reads, what it writes and when it is done. '.repeat(550);
+
 /** The step of the finished run's workflow, as a record holds it. */
 const sessionStep = (name: string, after: string[], retries?: number) => ({
   name,
   after,
-  body: `Do the ${name} of the change and say what you did.`,
+  body: `Do the ${name} of the change and say what you did.\n\n${NODE_TEXT}`,
   harness: 'claude',
   workspace: 'folder',
   permissionMode: 'dontAsk',

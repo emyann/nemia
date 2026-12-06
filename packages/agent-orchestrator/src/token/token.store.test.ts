@@ -97,7 +97,7 @@ test('a token file of before the keyspace is imported and moved aside, and is un
     path.join(home, 'person-tokens', `${digest}.json`),
     JSON.stringify({ name: 'old', createdAt: '2026-01-01T00:00:00.000Z' }),
   );
-  assert.equal(standingTokenOf(home, digest), undefined, 'a record that says no user is not a standing token');
+  assert.equal(standingTokenOf(home, digest), null, 'a record that says no user is not a standing token');
   const unmoved = Effect.runSync(Effect.flatMap(TokenDoor, (door) => door.standing.unmoved()).pipe(Effect.provide(tokenDoorAt(home))));
   assert.deepEqual(
     unmoved.map((record) => record.name),

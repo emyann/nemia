@@ -1417,17 +1417,6 @@ Its arguments:
 
 - name (<name> at a shell): The name of the token to retire.
 
-## auth_whoami
-
-```text
-  nemia auth whoami
-    the user you are, as the api knows you: your name and groups
-```
-
-Answers who the api takes the caller to be: its name and groups, as Kubernetes' SelfSubjectReview does. A GET where Kubernetes creates one, since it writes nothing. Answers SelfSubjectReview.
-
-Calls `GET /api/selfsubjectreview`.
-
 ## pairings_ls
 
 ```text

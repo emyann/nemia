@@ -185,8 +185,7 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                on the port: token_ls
   nemia auth whoami
                                the user you are, as the api knows you: your name and groups
-                               each tool's words: tools.md#auth_whoami
-                               on the port: auth_whoami
+                               CLI only: it answers who the caller of the api is, which the command line prints; a session has no use for the words
   nemia pairings ls
                                the pairings the store keeps, newest first: the client that asked, and
                                whether it waits for your approval, is approved, was claimed or lapsed.

@@ -16,8 +16,8 @@ export type Profile = HeapProfiler.SamplingHeapProfile;
 
 /**
  * What `HeapProfiler.startSampling` takes: Node's typed `samplingInterval`, and the two flags that make the profile count the objects a
- * major or a minor collection already freed, which the DevTools Protocol defines (the HeapProfiler domain's command `startSampling`, js_protocol.pdl) and
- * Node's types do not list. Without them the profile reports only the objects alive when it stops.
+ * major or a minor collection already freed, which the DevTools Protocol defines (the HeapProfiler domain's command `startSampling`,
+ * js_protocol.pdl) and Node's types do not list. Without them the profile reports only the objects alive when it stops.
  */
 type Sampling = HeapProfiler.StartSamplingParameterType & {
   includeObjectsCollectedByMajorGC?: boolean;

@@ -11,6 +11,18 @@
   ],
   "terms": [
     {
+      "term": "Installed skill",
+      "meaning": "a skill fetched from its source into the store's library with `nemia skills add`, whole and pinned at one commit: its folder, its scripts and its license, and where it came from. It changes only when the person says so (`nemia skills update`), and an edit made in the library is never written over unseen.",
+      "see": {
+        "label": "Skills",
+        "href": "/agents/#skills"
+      }
+    },
+    {
+      "term": "Skills lock",
+      "meaning": "`skills-lock.json` in the store's library: for each installed skill, its source, ref, commit, path, folder digest, license and each file's digest, in the shape of the `skills` CLI's lock (version 2) with `ref`, `license` and `files` added so an update can name what changed."
+    },
+    {
       "term": "Agent",
       "meaning": "who does a step's work: its instructions, its tools, its fence and its skills, written once and named by the steps it works on.",
       "type": "Agent",

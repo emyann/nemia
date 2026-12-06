@@ -106,6 +106,8 @@ test('each command of the group says its class, and only an ask is asked of the 
     'policy confirm': 'ask',
     'policy rm': 'ask',
     'policy reach': 'read',
+    'skills add': 'act',
+    'skills update': 'act',
     'workflows keys': 'read',
   });
   assert.deepEqual(

@@ -1,18 +1,21 @@
 /**
- * The store's library on disk, beside what a factory added from it. Three files, each read and written whole through a hidden file
+ * The store's library on disk, beside what a factory added from it. Four files, each read and written whole through a hidden file
  * renamed over it:
  *
  * - `$WF_ROOT/factories/<name>/library.json`, a factory's adds: a per-factory folder file, as `servers.json` is, legal for `default` too,
  *   whose record is no file. Absent, the factory is *unrecorded*: its adds are those its workflows resolve today, and nothing is migrated.
  * - `$WF_ROOT/workflows/mcpservers.json`, the person's library servers, in the shape of a factory's `servers.json`.
  * - `$WF_ROOT/workflows/copies.json`, the digest of each builtin the person copied, at the copy, by `<kind>/<name>`.
+ * - `$WF_ROOT/workflows/skills-lock.json`, the skills installed from a source (`nemia skills add`), pinned, by name, in the shape of the
+ *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia adds
+ *   `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched).
  *
  * Every function takes the store's root first, as a required `home: string`, as `servers.store.ts` does.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
-import { LIBRARY_KINDS } from 'objects';
+import { LIBRARY_KINDS, SKILL_SOURCE_TYPES } from 'objects';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -32,6 +35,30 @@ const AddsSchema = Schema.StructWithRest(Schema.Struct({ adds: Schema.Array(AddS
 
 /** The builtin copies' digests as the file holds them. */
 const CopiesSchema = Schema.StructWithRest(Schema.Struct({ copies: Schema.Record(Schema.String, Schema.String) }), [...REST]);
+
+/** One installed skill as the lock holds it, and the rest a newer writer may add. */
+const InstallSchema = Schema.StructWithRest(
+  Schema.Struct({
+    source: Schema.String,
+    sourceType: Schema.Literals(SKILL_SOURCE_TYPES),
+    sourceUrl: Schema.String,
+    ref: Schema.String,
+    commit: Schema.String,
+    skillPath: Schema.String,
+    computedHash: Schema.String,
+    license: Schema.Struct({ name: Schema.NullOr(Schema.String), file: Schema.NullOr(Schema.String) }),
+    files: Schema.Record(Schema.String, Schema.String),
+  }),
+  [...REST],
+);
+
+/** The lock as the file holds it. */
+const LockSchema = Schema.StructWithRest(Schema.Struct({ version: Schema.Number, skills: Schema.Record(Schema.String, InstallSchema) }), [
+  ...REST,
+]);
+
+/** What the lock holds of one installed skill. */
+export type SkillInstall = typeof InstallSchema.Type;
 
 /**
  * The file the factory `name`'s adds are kept in, under the store `home`. Refused (`Invalid`): a name that is no factory's.
@@ -166,4 +193,43 @@ export function addedOf(home: string, name: string | undefined) {
   if (recorded === undefined) return undefined;
   const of = (kind: LibraryKind) => new Set(recorded.filter((a) => a.kind === kind).map((a) => a.name));
   return { agents: of('Agent'), skills: of('Skill') };
+}
+
+/** The lock's file under the store `home`. */
+const lockFile = (home: string) => path.join(libraryDir(home), 'skills-lock.json');
+
+/**
+ * The skills installed from a source, by name, each as the lock pins it; `{}` where none was installed.
+ * @param home The store's root.
+ */
+export const installedSkills = (home: string) =>
+  readJson(lockFile(home), LockSchema, 'remove it to forget every install, or install the skills again with nemia skills add')?.skills ??
+  {};
+
+/** The lock written whole, keeping every key but `skills` the file held. */
+function writeLock(home: string, skills: Readonly<Record<string, SkillInstall>>) {
+  const file = lockFile(home);
+  const { skills: _gone, ...rest } = readJson(file, LockSchema, '') ?? { version: 2, skills: {} };
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const sorted = Object.fromEntries(Object.entries(skills).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  writeWhole(file, `${JSON.stringify({ ...rest, version: 2, skills: sorted }, null, 2)}\n`);
+}
+
+/**
+ * Pins the skill `name` as installed now, keeping every other install.
+ * @param home The store's root.
+ * @param name The skill's name.
+ * @param entry What the install pins.
+ */
+export const recordInstall = (home: string, name: string, entry: SkillInstall) =>
+  writeLock(home, { ...installedSkills(home), [name]: entry });
+
+/**
+ * Forgets the pin of the skill `name`, where it has one, and keeps every other install.
+ * @param home The store's root.
+ * @param name The skill's name.
+ */
+export function forgetInstall(home: string, name: string) {
+  const { [name]: gone, ...kept } = installedSkills(home);
+  if (gone !== undefined) writeLock(home, kept);
 }

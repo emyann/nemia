@@ -17,6 +17,7 @@ import { remove } from './verbs/remove.ts';
 import { report } from './verbs/report.ts';
 import { root } from './verbs/root.ts';
 import { seal } from './verbs/seal.ts';
+import { snapshot } from './verbs/snapshot.ts';
 import { standing } from './verbs/standing.ts';
 import { trial } from './verbs/trial.ts';
 import { STOP_GRACE_MS, type AskOptions, type Place } from '../../src/place/place.store.ts';
@@ -37,6 +38,7 @@ const VERBS: { readonly [V in PlaceVerb]: (request: PlaceRequests[V]) => Asking<
   export: exported,
   seal,
   clone,
+  snapshot,
   init,
 };
 

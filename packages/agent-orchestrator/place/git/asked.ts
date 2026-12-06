@@ -84,6 +84,12 @@ const each =
   (request: Request) =>
     keys.forEach((key) => check(request, key));
 
+/** Refuses a `ref` of `request` that is neither a string nor null. */
+function refName(request: Request) {
+  if (request.ref !== null && typeof request.ref !== 'string')
+    throw new Malformed(`the request's \`ref\` is ${said(request.ref)}, where a string or null is asked`);
+}
+
 /** What each verb reads of its request, in the order it names what it cannot read. */
 const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[] } = {
   root: [each(text, 'dir')],
@@ -99,6 +105,7 @@ const READS: { readonly [V in PlaceVerb]: readonly ((request: Request) => void)[
   export: [each(text, 'repo', 'tag', 'into')],
   seal: [each(text, 'tree')],
   clone: [each(text, 'url', 'into')],
+  snapshot: [each(text, 'url', 'into'), refName],
   init: [each(text, 'dir')],
 };
 

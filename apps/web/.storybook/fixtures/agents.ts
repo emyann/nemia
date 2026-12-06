@@ -137,6 +137,7 @@ export const skillDetail: SkillDetail = {
   body: 'Read the change, then write its notes.\n',
   users: [{ from: 'user', name: 'scribe' }],
   copyHint: null,
+  installed: null,
 };
 
 /** Your store's folders and lines. */

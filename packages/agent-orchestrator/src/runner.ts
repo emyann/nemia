@@ -536,6 +536,8 @@ export { AGENTS_REMOVE, AGENTS_TRY, AGENTS_WRITE } from './agents/library.verb.t
 export { AGENTS_SOURCES } from './sources/sources.verb.ts';
 export { AGENTS_COPY } from './sources/copy.verb.ts';
 export { SKILLS_LIST, SKILLS_READ, SKILLS_WRITE, skillRemoved } from './skills/skills.verb.ts';
+export { installedOf } from './skills/install.verb.ts';
+export { SKILLS_INSTALL, SKILLS_UPDATE, type SkillInstalled, type SkillUpdated } from './skills/install.verb.ts';
 export { WORKFLOWS_REMOVE, WORKFLOWS_STEP, WORKFLOWS_WRITE } from './workflows/workflows.verb.ts';
 export { CLI, CLI_VERBS, commandBreaks, commandLine, helpOf, leftOut, parseArgv } from './command/command.ts';
 export { toolsOf } from './command/command.ts';
@@ -686,6 +688,6 @@ export {
   libraryServerThere,
   libraryServerWritten,
 } from './library/library-servers.verb.ts';
-export { addedOf, builtinCopies, recordBuiltinCopy } from './library/library.store.ts';
+export { addedOf, builtinCopies, forgetInstall, recordBuiltinCopy } from './library/library.store.ts';
 export { type LibraryRef } from './library/library.ts';
 export { ADMISSION_TABLE } from './admission/table.verb.ts';

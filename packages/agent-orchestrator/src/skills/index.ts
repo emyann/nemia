@@ -10,6 +10,7 @@ export {
   skillFilesRefusal,
   skillReachOf,
   withPreload,
+  withoutAllowedTools,
   type AgentSkill,
   type SkillDraft,
   type SkillOther,

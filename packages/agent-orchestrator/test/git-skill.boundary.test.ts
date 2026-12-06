@@ -519,3 +519,36 @@ test('follow of a checkout clean and only behind moves it by a fast-forward to i
   assert.equal(git(clone, 'rev-parse', 'HEAD'), to);
   assert.equal(git(clone, 'rev-list', '--count', 'HEAD'), '2', 'no merge commit was made');
 });
+
+test('snapshot of a repository with no ref answers its default branch and commit, writes the tree with no .git, and keeps a script executable', () => {
+  const origin = repository();
+  fs.writeFileSync(path.join(origin, 'run.sh'), '#!/bin/sh\n', { mode: 0o755 });
+  git(origin, 'add', '-A');
+  git(origin, 'commit', '-q', '-m', 'script');
+  const into = path.join(scratch('wf-git-skill-snapshot-'), 'tree');
+  const answer = answerOf(run('snapshot', { url: origin, ref: null, into }));
+  assert.deepEqual(answer, { commit: git(origin, 'rev-parse', 'HEAD'), ref: 'main' });
+  assert.equal(fs.readFileSync(path.join(into, 'f'), 'utf8'), 'base\n');
+  assert.equal(fs.existsSync(path.join(into, '.git')), false);
+  assert.ok(fs.statSync(path.join(into, 'run.sh')).mode & 0o100, 'the script keeps its mode');
+});
+
+test('snapshot of a named tag writes that commit, and refuses an unknown ref and a folder that holds something, leaving nothing behind', () => {
+  const origin = repository();
+  git(origin, 'tag', 'v1');
+  fs.writeFileSync(path.join(origin, 'f'), 'later\n');
+  git(origin, 'commit', '-q', '-am', 'later');
+  const parent = scratch('wf-git-skill-snapshot-');
+  const into = path.join(parent, 'tree');
+  const tagged = answerOf(run('snapshot', { url: origin, ref: 'v1', into }));
+  assert.equal(tagged.ref, 'v1');
+  assert.equal(fs.readFileSync(path.join(into, 'f'), 'utf8'), 'base\n');
+
+  const other = path.join(parent, 'other');
+  const unknown = run('snapshot', { url: origin, ref: 'nope', into: other });
+  assert.ok('refused' in unknown, JSON.stringify(unknown));
+  assert.deepEqual(fs.readdirSync(parent).sort(), ['tree'], 'no scratch folder is left');
+
+  const held = run('snapshot', { url: origin, ref: null, into });
+  assert.ok('refused' in held, JSON.stringify(held));
+});

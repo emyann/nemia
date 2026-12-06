@@ -1,0 +1,79 @@
+/**
+ * `nemia skills add` and `nemia skills update`, asked of the api's Skill group, in the person's library: a skill installed from its
+ * source and pinned, and an installed skill updated on the person's word; and the lines each prints of what the api answers.
+ */
+import { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS, type Skill, type SkillUpdated, type Args } from 'objects';
+import { asked } from '../../objects.ts';
+import { pathSent, said, switchArg, textArg } from '../requests.ts';
+
+/** A commit as a person reads it: its first seven characters. */
+const short = (commit: string) => commit.slice(0, 7);
+
+/** A source that names a folder of this machine by a path, to be sent as the daemon reads it. */
+const sourceSent = (typed: string) => (typed.startsWith('.') || typed.startsWith('/') ? pathSent(typed) : typed);
+
+/** The lines naming each file an update changes, under `label`. */
+const filesLines = ({ added, removed, changed }: SkillUpdated['changed']) => [
+  ...added.map((file) => `  added    ${file}`),
+  ...removed.map((file) => `  removed  ${file}`),
+  ...changed.map((file) => `  changed  ${file}`),
+];
+
+/**
+ * `nemia skills add <source>`'s runner: the skill installed, and where it is pinned, with its license and how to add it to a factory.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function skillsAdd(args: Args) {
+  const source = textArg(args, 'source') ?? '';
+  const skill = textArg(args, 'skill');
+  const ref = textArg(args, 'ref');
+  const made = await asked(SKILLS_ADD_WORDS.name, (c) =>
+    c.skills.install({ payload: { source: sourceSent(source), ...(skill !== undefined && { skill }), ...(ref !== undefined && { ref }) } }),
+  );
+  const installed = made.status.installed;
+  const license = installed?.license.name ?? installed?.license.file;
+  said([
+    `${made.metadata.name}  installed from ${installed?.source ?? source}  ${installed?.ref ?? ''}@${short(installed?.commit ?? '')}`,
+    license ? `license: ${license}` : 'no license found: check you may use it before you give it to a factory',
+    `add it to a factory: nemia library add skill ${made.metadata.name} --factory <factory>`,
+  ]);
+  return 0;
+}
+
+/** The line that says where one skill stands: what an update would do and the files it changes or you edited. */
+function standing(update: SkillUpdated) {
+  const head = `${update.name}  ${short(update.from)} -> ${short(update.to)}  ${update.kind}`;
+  return [head, ...(update.kind === 'edited' ? update.edited.map((file) => `  edited   ${file}`) : filesLines(update.changed))];
+}
+
+/**
+ * `nemia skills update [<name>]`'s runner: with a name, the skill updated and the files it changed; with none, each installed skill
+ * of the library and what an update would do, and nothing written.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function skillsUpdate(args: Args) {
+  const name = textArg(args, 'name');
+  if (name !== undefined) {
+    const discardEdits = switchArg(args, 'discardEdits');
+    const done = await asked(SKILLS_UPDATE_WORDS.name, (c) =>
+      c.skills.update({ params: { name }, payload: discardEdits ? { discardEdits } : {} }),
+    );
+    said(done.kind === 'current' ? [`${name}  is current at ${short(done.to)}`] : standing(done));
+    return 0;
+  }
+  const library = await asked(SKILLS_UPDATE_WORDS.name, (c) => c.skills.listLibrary({ query: { origin: 'user' } }));
+  const installed = ('items' in library ? (library.items as readonly Skill[]) : []).filter((skill) => skill.status.installed !== undefined);
+  if (!installed.length) {
+    said(['no skill of your library was installed from a source: nemia skills add <source>']);
+    return 0;
+  }
+  const lines: string[] = [];
+  for (const { metadata } of installed) {
+    const update = await asked(SKILLS_UPDATE_WORDS.name, (c) =>
+      c.skills.update({ params: { name: metadata.name }, payload: { dryRun: true } }),
+    );
+    lines.push(...(update.kind === 'current' ? [`${update.name}  current at ${short(update.to)}`] : standing(update)));
+  }
+  said([...lines, '', 'nothing was written: update one with nemia skills update <name>']);
+  return 0;
+}

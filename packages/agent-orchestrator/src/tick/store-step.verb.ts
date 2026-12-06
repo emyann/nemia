@@ -1,6 +1,6 @@
 /**
  * The step across runs: the decisions that read several runs at once, run on its own trigger over the working set
- * (`working-set.store.ts`) and never over the store's runs. A key that names no run wakes it, and so does a reconcile that filed,
+ * (`working-set.verb.ts`) and never over the store's runs. A key that names no run wakes it, and so does a reconcile that filed,
  * finished, started or changed whether a run is in flight (`Reconciled.signal`), and the daemon's backstop. In this order: a take-over's
  * pause lifted where its command runs no more; the ceilings written; the waiting runs — those with nothing filed that no one called off —
  * judged oldest first under the cap on runs in flight (`waitingJudged`); each assignee that no longer stands ended; the inbox's clashes
@@ -53,9 +53,9 @@ import { ProposalsAct } from '../apply/act.verb.ts';
 import type { RunState } from '../apply/apply.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { freeable } from '../forget/prune/prune.ts';
-import { leavesWorkingSet } from './working-set.ts';
+import { leavesWorkingSet } from '../rest/index.ts';
 import { informedAndObserved, judged, judgingOf, kept } from './reconcile.verb.ts';
-import { openRuns, dropped, type WorkingSet } from './working-set.store.ts';
+import { openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';
 
 /** What a store step is handed from outside: where a queued card with no repository of its own starts, and what the feed says beside it. */
@@ -198,15 +198,15 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
 
 /**
  * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
- * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds. A run that
- * finished keeps its mark until it leaves the working set, and one may still have a stale status for a moment after a retry, so a mark of a
- * finished run is no difference. Dies naming the runs on a difference: a write that named a run without marking it would leave the run
- * unreconciled for good.
+ * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds (one that does not
+ * read, which a pass leaves out, is held, and no record is decoded). A run that finished keeps its mark until it leaves the working set,
+ * and one may still have a stale status for a moment after a retry, so a mark of a finished run is no difference. Dies naming the runs
+ * on a difference: a write that named a run without marking it would leave the run unreconciled for good.
  */
 const marksVerified = Effect.fnUntraced(function* () {
   const door = (yield* RunDoor).runs;
   const marked = new Set(yield* door.opened());
-  const ids = (yield* door.list()).map((r) => r.id);
+  const ids = yield* door.ids();
   const held = yield* runStatusesHeld(ids);
   const unmarked = ids.filter((id) => {
     const outcome = held.get(id)?.record.status.outcome;
@@ -282,8 +282,8 @@ const feedErrorOf = (
 /**
  * Each run of the working set that is finished and owed nothing more taken out of it, its open mark closed while the stamp its record was
  * read at still holds (`leavesWorkingSet`): its status written, its stats tried by the recording sweep at that stamp, its worktrees freed
- * or
- * kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. A write that named the run since leaves the
+ * or kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. Where nothing sweeps (the working set
+ * has no `finished` hub) no stats and no worktree are owed. A write that named the run since leaves the
  * mark open, and the run is reconciled again on that write's account.
  * @param ws The working set.
  * @param feedSaid Whether the feed has said the last words of every run reconciled.
@@ -293,6 +293,7 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
   const home = yield* StoreRoot;
   const keeps = yield* setting('keepWorktrees');
   const door = (yield* RunDoor).runs;
+  const swept = ws.finished !== undefined;
   for (const id of ws.finishing) {
     const run = ws.runs.get(id);
     const advanced = ws.advanced.get(id);
@@ -302,8 +303,8 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
     const leaves = leavesWorkingSet({
       finished: true,
       statusSettled: true,
-      statsSettled: ws.statsTried.get(id) === stamp,
-      worktreeSettled: keeps || !freeing || !fs.existsSync(path.join(home, 'worktrees', id)),
+      statsSettled: !swept || ws.statsTried.get(id) === stamp,
+      worktreeSettled: !swept || keeps || !freeing || !fs.existsSync(path.join(home, 'worktrees', id)),
       feedSaid,
     });
     if (leaves && (yield* door.close(RunId.read(id), stamp))) dropped(ws, id, false);
@@ -340,7 +341,8 @@ export const storeStep = Effect.fn('storeStep')(function* (
     Effect.orElseSucceed(() => undefined),
   );
   const judging = judgingOf(informer);
-  const standing = yield* passStanding(runs, ws.standing);
+  const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));
+  ws.stood = undefined;
   const read = passRead(home, e, runs, config, standing, yield* passRevisions());
   const { counted, waiting } = yield* waitingJudged(e, ws, judging, read, ran.runs);
   kept(ws, judging);

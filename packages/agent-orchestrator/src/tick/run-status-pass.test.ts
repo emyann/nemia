@@ -18,7 +18,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.store.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';

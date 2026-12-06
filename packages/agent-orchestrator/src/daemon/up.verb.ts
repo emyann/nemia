@@ -28,7 +28,7 @@ import { PASS_SERIES } from '../meter/meter.verb.ts';
 import { seriesBorn } from '../telemetry/telemetry.store.ts';
 import { heldLines, pausedWords, RESUMED } from '../pause/pause.ts';
 import { refusalLines, type Pass } from '../tick/tick.verb.ts';
-import { freshWorkingSet, workingSetGiven } from '../tick/working-set.store.ts';
+import { freshWorkingSet, workingSetGiven } from '../tick/working-set.verb.ts';
 import { runController } from '../controller/run.verb.ts';
 import { beat, ceilings, heldServes, heldUrl, passed, releaseStore, stillHeld, takeStore, type TakenStore } from './daemon.store.ts';
 import { Invalid } from '../refusal/refusal.ts';

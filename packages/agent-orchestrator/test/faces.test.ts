@@ -64,7 +64,7 @@ import { isRepositoryRun } from '../src/run.ts';
 import { EngineService as Service, engineOf } from '../src/runtime-client.ts';
 import { Invalid, isRefusal } from '../src/refusal/refusal.ts';
 import { inputsDir, runsDir } from '../src/record/record.store.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PHASES } from '../src/meter/meter.ts';
 import { main } from '../src/cli/main.ts';
 import * as views from '../src/views/views.verb.ts';

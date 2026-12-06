@@ -22,7 +22,7 @@ import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import { engine, startRun, tickRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { gatedJob } from './gated-job.ts';
 

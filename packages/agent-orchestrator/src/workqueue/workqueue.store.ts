@@ -25,7 +25,7 @@ type WorkQueue = {
   failures: (key: string) => Effect.Effect<number>;
   /** The keys marked as needing a reconcile and not yet taken, in the order they will be taken. */
   waiting: Effect.Effect<readonly string[]>;
-  /** Ends the queue: every take answers undefined and an add is ignored, as client-go's `ShutDown`. */
+  /** Ends the queue: every take answers undefined and an add is ignored, as client-go's queue does when shut down. */
   shutdown: Effect.Effect<void>;
 };
 

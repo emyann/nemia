@@ -41,7 +41,7 @@ import { placeOver, unreadBy } from '../../test/place-over.ts';
 import { approveRun, forgetRun, isRepositoryRun, retryRun, startRun } from '../runner.ts';
 import { runsDir } from '../record/record.store.ts';
 import { tickRun, tickStep } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.store.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { feedFile } from '../feed/feed.store.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';

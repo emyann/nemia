@@ -1,5 +1,5 @@
 /**
- * The tick: one step of the daemon over the working set (`working-set.store.ts`): the runtime's own tick, the runs the step names
+ * The tick: one step of the daemon over the working set (`working-set.verb.ts`): the runtime's own tick, the runs the step names
  * reconciled one at a time (`reconcile.verb.ts`), and the decisions across runs (`store-step.verb.ts`). `tickRun` is the step over every
  * run the store marks open, which `nemia tick` and the tests run; the run controller runs a step over the runs a write or the runtime's
  * feed named (`controller/run.verb.ts`). A verb, reaching the runtime through the client (`runtime-client.ts`): an Effect program that
@@ -30,7 +30,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { evictedBy } from '../rest/rest.ts';
 import { reconciled } from './reconcile.verb.ts';
 import { storeStep, type StoreStepped } from './store-step.verb.ts';
-import { workingSetOf, type WorkingSet } from './working-set.store.ts';
+import { workingSetOf, type WorkingSet } from './working-set.verb.ts';
 
 /**
  * One pass: every run advanced, in the store's order, and what the pass did with the queue of inbox cards and with the factories'
@@ -113,6 +113,9 @@ export function refusalLines(refused: readonly RefusedMove[], said: ReadonlySet<
 /** What the runtime's own pass reported (`Engine`'s `tick`). */
 type TickReport = Effect.Success<ReturnType<Engine['tick']>>;
 
+/** The phases of a task that is over, which the runtime does not move again. */
+const TASK_SETTLED: ReadonlySet<string> = new Set(['succeeded', 'failed', 'stopped']);
+
 /**
  * The series kept from the ring after a pass (`keepSeries`), and the time it took, which is measuring's. A failure costs the series, never
  * the pass: it is said on stderr.
@@ -159,7 +162,7 @@ export type TickPlan = { ids: readonly string[] | 'open'; engine: boolean; store
  * What a step answers: the pass as reported, the runs a person's hold, an assignee or a wait keeps from rest (`again`, which only the
  * clock moves), and whether a task of the runtime is not settled (`unsettled`), which the controller ticks the runtime again for.
  */
-export type Stepped = { pass: Pass; again: readonly string[]; unsettled: boolean };
+type Stepped = { pass: Pass; again: readonly string[]; unsettled: boolean };
 
 /**
  * Every run the store marks open, reconciled once after one engine tick, and the step across runs after it: what `nemia tick` and a test
@@ -265,10 +268,11 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   const ids = [...new Set([...(plan.ids === 'open' ? open : plan.ids), ...named])];
   const reconcile = yield* reconciled(e, ws, ids, given.verify);
   const store: StoreStepped = plan.store || reconcile.signal ? yield* storeStep(e, ws, given) : {};
+  ws.stood = undefined;
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));
   ws.reported.clear();
   const pass = { ...passOf(report, runs, ws), ...store } satisfies Pass;
-  const unsettled = ws.views.some((v) => v.phase !== 'succeeded' && v.phase !== 'failed' && v.phase !== 'stopped');
+  const unsettled = ws.views.some((v) => !TASK_SETTLED.has(v.phase));
   return { pass, again: reconcile.again, unsettled } satisfies Stepped;
 });
 

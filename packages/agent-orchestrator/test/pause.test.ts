@@ -54,7 +54,7 @@ import { nowRead } from '../src/pause/pause.verb.ts';
 import { pausedRead } from '../src/list/list.verb.ts';
 import { pauseSaid } from '../src/daemon/up.verb.ts';
 import { currentTasks, pausedWords, RESUMED } from '../src/pause/pause.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { recordMemo } from '../src/rest/index.ts';
 import { metered } from '../src/meter/tally.store.ts';
 import { engineOf } from '../src/runtime-client.ts';

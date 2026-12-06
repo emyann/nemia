@@ -2,13 +2,13 @@
  * The run controller's working set: what the daemon holds in memory of the runs not finished — each run's record as last read, the
  * judgement of it that last reconcile made (`Advanced`), the stamp it was read at, the runs reconciled and the runs gone since the feed
  * last said them, where the engine's feed was last read to, and what the place read last of each result branch (`StandingMemo`). A
- * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `working-set.ts`); it comes back only by a write that names
+ * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `src/rest/rest.ts`); it comes back only by a write that names
  * it. A cache of what the store holds, never a source of truth: nothing is written for it, and a restarted daemon starts with none and
- * loads every run the store marks open. A store: in process memory, reading no file.
+ * loads every run the store marks open. A verb: in process memory, reading no file.
  */
 import { Effect, PubSub } from 'effect';
 import type { Run } from '../record/record.ts';
-import { freshStandingMemo, type StandingMemo } from '../standing/standing.verb.ts';
+import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
 import type { Engine, TaskView } from '../runtime-client.ts';
 import type { Advanced } from './advance.verb.ts';
 
@@ -43,6 +43,8 @@ export type WorkingSet = {
   filed: number;
   /** What the place read last of each result branch. */
   readonly standing: StandingMemo;
+  /** Where the branches stood as the reconcile of this step read them, which the store step of the same step takes as its own. */
+  stood: PassStanding | undefined;
   /** The stamp each finished run's stats were last tried at, by id: what the recording sweep keeps, which a run leaves on. */
   readonly statsTried: Map<string, string>;
   /** Where the daemon says a run reached finished; none where nothing sweeps. */
@@ -70,6 +72,7 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     cursor: undefined,
     filed: 0,
     standing: freshStandingMemo(),
+    stood: undefined,
     statsTried: new Map(),
     finished: hubs.finished,
     settled: hubs.settled,

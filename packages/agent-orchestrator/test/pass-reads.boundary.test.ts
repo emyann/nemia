@@ -60,7 +60,7 @@ import { passRevisions } from '../src/revisions/pin.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { reportedEngine } from '../src/views/views.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { readStanding, standingFile } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { onYouWords, shownNote, shownStatus, standingLine } from '../src/list/list.ts';

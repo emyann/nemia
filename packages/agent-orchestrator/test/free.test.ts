@@ -30,7 +30,7 @@ import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { free, freeOnce, freshFreeMemory, FREE_A_SWEEP, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';

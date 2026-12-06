@@ -1,6 +1,6 @@
 /**
  * A run at rest: one whose pass would read the same things and decide the same nothing until one of its inputs changes — the pure half of
- * the tick's memo of such runs (`restMemo` in tick.verb.ts). What makes a run at rest (`atRest`), which task ids name a run on the engine's
+ * the runs the daemon answers from memory. What makes a run at rest (`atRest`), which task ids name a run on the engine's
  * feed (`evictedBy`). Whether its result branches still stand where it saw them is
  * `tipsSeen`'s, as a full pass asks it.
  *
@@ -17,6 +17,7 @@ import { asksPrefix, runKey, runMarkKey, saidPrefix } from '../runs/run-keys.ts'
 import type { Assessment } from '../tick/assess.ts';
 import type { Informed } from '../../contracts/informed.contract.ts';
 import type { HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
+import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
 
 /**
  * What one pass of a run read and did, as `advance` knows it once it has decided — every fact that says the next pass, with the same
@@ -181,3 +182,11 @@ export const STAMPED_KEYS: Readonly<Record<InputsWatchedBy<'stamp'>, string>> = 
   released: runMarkKey('<id>', 'released'),
   asks: asksPrefix('<id>'),
 };
+
+/**
+ * Whether a run leaves the run controller's working set after its reconcile: finished, and owed nothing more
+ * (`contracts/working-set.contract.ts`).
+ * @param run What the reconcile read of the run.
+ */
+export const leavesWorkingSet: LeavesWorkingSet = (run) =>
+  run.finished && run.statusSettled && run.statsSettled && run.worktreeSettled && run.feedSaid;

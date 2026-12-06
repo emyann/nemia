@@ -32,7 +32,7 @@ import { runGiven, runOver } from '../../test/placed.ts';
 import * as verbs from '../runner.ts';
 import { approveRun, retryRun, startRun } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.store.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { engineOf, runWith as runEngine, storeAdmission } from '../runtime-client.ts';
 import { resumePause, putPause } from '../pause/pause.store.ts';
 import { pausedRead, runsListed } from '../list/list.verb.ts';

@@ -23,7 +23,7 @@ import { plainEngine } from '../../test/promised.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { startRun } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.store.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -155,6 +155,9 @@ const verified = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: MEMO, veri
 const measured = async (memo = MEMO) =>
   (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
 
+/** Whether every run but those in flight has left the working set: finished, and owed nothing more. */
+const resting = () => listRuns(ROOT).every((r) => inFlight.some((f) => f.id === r.id) || !MEMO.runs.has(r.id));
+
 /**
  * Passes until every run but those in flight has finished and the memo answers it: filed, admitted, started, signed, settled, at rest. A
  * session whose name holds one of `blocking` signs blocked.
@@ -164,8 +167,7 @@ const finish = async (blocking: readonly string[] = []) => {
     await verified();
     h.signAll(inFlight, (name) => (blocking.some((id) => name.startsWith(`ae/${id}-`)) ? BLOCKED : undefined));
     const pass = await measured();
-    const finished = listRuns(ROOT).filter((r) => !inFlight.some((f) => f.id === r.id)).length;
-    if (pass.rested === finished) return pass;
+    if (resting()) return pass;
   }
   assert.fail('the store did not come to rest in twelve passes');
 };
@@ -205,7 +207,7 @@ test("a pass starts as many git processes on 10 and on 20 finished runs as on no
     [10, ten],
     [20, twenty],
   ] as const) {
-    assert.equal(c.rested, at, `every finished run of ${at} answered from memory`);
+    assert.ok(resting(), `every finished run of ${at} has left the working set`);
     assert.equal(
       places(c),
       places(none) + ISOLATED_REPOS.length,
@@ -213,10 +215,9 @@ test("a pass starts as many git processes on 10 and on 20 finished runs as on no
     );
     assert.equal(c.spawned, none.spawned + ISOLATED_REPOS.length, `${at} finished runs: no process more than those`);
   }
-  assert.equal(none.rested, 0);
 });
 
-/** The ids of the runs a test has taken with `aResting`, each taken once. */
+/** The ids of the runs a test has taken as resting, each taken once. */
 const touched = new Set<string>();
 
 test('two factories on two repositories ask one place, the instance the pass is given: each question of it a call of the place phase, each git process it starts counted once', async () => {

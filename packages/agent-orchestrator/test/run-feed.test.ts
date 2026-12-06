@@ -50,7 +50,7 @@ import { recordFeed } from '../src/feed/feed.store.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { tryOf } from '../src/record/record.ts';
-import { freshWorkingSet } from '../src/tick/working-set.store.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { runLabels, stepLabels } from '../src/telemetry/telemetry.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { followed } from './factory-planted.ts';

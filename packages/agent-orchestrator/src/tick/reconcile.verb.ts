@@ -1,6 +1,6 @@
 /**
  * The reconcile of runs: each run a key names read from the store as it is now, judged once (`advancePass`) and the judgement kept in the
- * working set (`working-set.store.ts`). It reads the run's present state and acts on that alone, so it is right however it was woken, and
+ * working set (`working-set.verb.ts`). It reads the run's present state and acts on that alone, so it is right however it was woken, and
  * right after a restart with nothing in memory. A verb, reaching the runtime through the client (`runtime-client.ts`).
  *
  * A run whose record is gone leaves the working set and is said gone, to the feed, the informer and the observed status. A run with
@@ -28,7 +28,7 @@ import { judgementOfRead, type ProgramsHeld, sameJudgement } from '../summary/ju
 import { runStatusesObserved } from '../run-status/run-status.verb.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
-import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.store.ts';
+import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.verb.ts';
 
 /**
  * Why a run was left unjudged: a read of one of its tasks' journals was refused (`unreadableJournal`), in the runtime's words, `by` the
@@ -221,6 +221,7 @@ const judgedEach = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, judgi
   const home = yield* StoreRoot;
   const listing = openRuns(ws);
   const standing = yield* passStanding(listing, ws.standing);
+  ws.stood = standing;
   const read = passRead(home, e, listing, yield* StoreConfig, standing, yield* passRevisions());
   let signal = false;
   const again: string[] = [];

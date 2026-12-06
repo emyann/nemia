@@ -52,14 +52,24 @@ import path from 'node:path';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile } from './src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.store.ts';
+import { create } from './src/runs/marks.store.ts';
 import { runFilesOf, runsImported } from './src/runs/records.store.ts';
 import { askKey, askKeyOf, asksPrefix, runKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { FORGETTING_PREFIX, RUNMARKS_PREFIX, RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
+import {
+  FORGETTING_PREFIX,
+  OPENRUNS_PREFIX,
+  openKey,
+  RUNMARKS_PREFIX,
+  RUNSTATS_PREFIX,
+  runMarkKey,
+  runMarksPrefix,
+  type RunMarker,
+} from './src/runs/run-keys.ts';
 import { RUN_MARK_FILES } from './src/runs/marks.store.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
@@ -623,21 +633,28 @@ export const keysUnder = (root: string, prefix: string) => {
 };
 
 /**
- * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it.
+ * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
+ * record with its open mark, as the Run door writes the two together.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
 export const plantRecord = (root: string, key: string, text: string) =>
-  void Effect.runSync(
+  Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
         Effect.flatMap(tx.get(key), (there) =>
-          tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text }),
+          tx
+            .write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text })
+            .pipe(Effect.andThen(() => (key.startsWith(RUNS_PREFIX) ? openedByHand(tx, key.slice(RUNS_PREFIX.length)) : Effect.void))),
         ),
       ),
     ),
   );
+
+/** The open mark of the run `id` put in `tx` where it has none, as the Run door puts it beside a write that names the run. */
+const openedByHand = (tx: KeyTxn, id: string) =>
+  Effect.flatMap(tx.get(openKey(id)), (there) => (there === undefined ? Effect.asVoid(tx.write(openKey(id), create(''))) : Effect.void));
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that
@@ -655,7 +672,15 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
 export const emptyRuns = (root: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return;
-  for (const prefix of [RUNSTATS_PREFIX, '/registry/runs/', '/registry/claims/', '/registry/asks/', RUNMARKS_PREFIX, FORGETTING_PREFIX])
+  for (const prefix of [
+    RUNSTATS_PREFIX,
+    '/registry/runs/',
+    '/registry/claims/',
+    '/registry/asks/',
+    RUNMARKS_PREFIX,
+    FORGETTING_PREFIX,
+    OPENRUNS_PREFIX,
+  ])
     for (const key of Effect.runSync(keyspace.keys(prefix))) dropRecord(root, key);
 };
 
@@ -674,7 +699,10 @@ export const compactedAt = (root: string, windowMs: number, now: number) => Effe
  * @param key The key.
  */
 export const dropRecord = (root: string, key: string) => {
-  if (key.startsWith(RUNS_PREFIX)) dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
+  if (key.startsWith(RUNS_PREFIX)) {
+    dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
+    dropKey(root, openKey(key.slice(RUNS_PREFIX.length)));
+  }
   dropKey(root, key);
 };
 

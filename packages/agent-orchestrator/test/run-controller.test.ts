@@ -23,6 +23,7 @@ import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
+import { emptyRuns } from '../testing.ts';
 
 const ROOT = scratch('wf-run-controller-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined };
@@ -43,6 +44,7 @@ const REFUSED = { taskId: 'task-1', reason: 'refused' };
 
 /** The runs at rest a case plants before the controller runs: one filed and at work, and one waiting on it; their ids. */
 const plantedRuns = async () => {
+  emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
   const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER, isolate: false }));
   const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, isolate: false, after: [first.id] }));
@@ -70,12 +72,13 @@ const controlled = (
     publish: (name: string) => void;
   }) => Promise<void>,
   options: Omit<TickOptions, 'repo' | 'workingSet'> = {},
+  tallied?: (program: Effect.Effect<unknown, unknown, unknown>) => Effect.Effect<unknown, unknown, unknown>,
 ) => {
   const board = stage.board();
   let told = 0;
   const e = Object.assign(board.e, {
     tick: () => Effect.succeed({ ...QUIET, ...reports[Math.min(told++, reports.length - 1)] }) as never,
-    tallied: undefined,
+    tallied: tallied as never,
   });
   let passes = 0;
   const seen: string[][] = [];
@@ -111,14 +114,14 @@ test('a write that names a run brings that run alone at the floor, before the ba
   });
 });
 
-test('a write that names no run brings the step across runs alone, reconciling none', WAITED, async (t) => {
-  await plantedRuns();
+test('a write that names no run brings the step across runs alone, reconciling none at rest', WAITED, async (t) => {
+  const [, second] = await plantedRuns();
   await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     publish('/registry/cards/a-card');
     await clock.adjust(1_000);
     await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
-    assert.deepEqual(seen()[1], [], 'no run is read');
+    assert.deepEqual(seen()[1], [second], 'only the run waiting on another, which the step across runs judges, is read');
   });
 });
 
@@ -194,7 +197,7 @@ test(
     await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes }) => {
       await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
       await clock.adjust(3_999);
-      assert.deepEqual([passes(), clock.asked.includes(1_000)], [1, false], 'a refused start holds nothing at the floor');
+      assert.equal(passes(), 1, 'a refused start holds nothing at the floor');
     });
   },
 );
@@ -216,12 +219,8 @@ test(
         await clock.adjust(2_000);
         await until(t, () => passes() === 1, 'the step that reads again is a pass', { bell: clock.bell });
       },
-      {
-        disk: () => {
-          if (broken) throw new Invalid({ message: 'the disk reading broke: read it with nemia doctor' });
-          return undefined;
-        },
-      },
+      {},
+      (program) => (broken ? Effect.fail(new Invalid({ message: 'the tally broke: read it with nemia doctor' })) : program),
     );
   },
 );

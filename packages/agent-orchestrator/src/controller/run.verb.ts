@@ -26,7 +26,7 @@ import { StoreWrites } from '../pace/pace.store.ts';
 import { AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS_BUILT, RUNSTATUS_PREFIX, runOfKey } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { tickStep, type Pass, type TickOptions } from '../tick/tick.verb.ts';
-import { workingSetOf } from '../tick/working-set.store.ts';
+import { workingSetOf } from '../tick/working-set.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 import { makeWorkQueue } from '../workqueue/workqueue.store.ts';
 

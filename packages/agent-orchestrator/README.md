@@ -4396,7 +4396,7 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
 - **A finished run costs the daemon nothing.** The run controller reconciles one run at a time, from a work queue of run keys
   (`src/workqueue/workqueue.store.ts`): a write that names a run (its record, an ask, a marker: `runOfKey`), the runtime's feed of tasks
   and a thirty-second backstop over every run not finished each put a key on it, and a key taken is one run read and judged
-  (`reconciled`, `src/tick/reconcile.verb.ts`) in the working set (`src/tick/working-set.store.ts`). What decides across runs — the cap's
+  (`reconciled`, `src/tick/reconcile.verb.ts`) in the working set (`src/tick/working-set.verb.ts`). What decides across runs — the cap's
   admission, the queue's starts, the pause, the proposals, the inbox, the feed — is the store step (`src/tick/store-step.verb.ts`), asked by
   a key of its own. A run that is over leaves the working set once nothing more is owed (`leavesWorkingSet`, proved by
   `contracts/working-set.contract.ts`), its open mark (`/registry/openruns/<id>`, written by the Run door beside every write that names the run) is

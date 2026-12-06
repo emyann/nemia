@@ -9,6 +9,12 @@
  * no run: a rule limited to its holder's own run is held only by a writer that holds it unlimited. Kubernetes' `bind` and `escalate` verbs,
  * which let a caller grant what it does not hold, have no counterpart: nothing does. No caller but the user `owner` mints or retires a
  * credential that signs in `owner`, whatever its roles. Pure.
+ *
+ * Proved here: what one permission asks of a writer (`permissionMissingOf`), what a user holds (`userGrantsOf`) and who mints or
+ * retires a credential (`credentialVerdictOf`). Held by `test/escalation.test.ts`, as properties over generated scopes, rules and
+ * holders, with a planted case for each: the four laws of `escalationOf`, over its scopes, rules, resources, verbs and names, and that
+ * `userGrantsOf` gives each binding's own rules, not copies. The reason is the proof's size under tsverify 0.9.2, where the nesting does
+ * not finish in two minutes; the laws go back into this contract when tsverify has `Pure<F>` for a function that answers one permission.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import { OWNER_USER, type RoleRule } from 'objects';
@@ -30,65 +36,44 @@ export type CredentialRefusal = 'owner-credential' | 'escalates';
 /** A credential's mint or retirement: allowed, or refused with its reason. */
 export type CredentialVerdict = { readonly kind: 'allowed' } | { readonly kind: 'refused'; readonly reason: CredentialRefusal };
 
-/** The names a permission of `rule` reaches: each it names, or every name (null) where it names none. */
-const namesOf = (rule: RoleRule) => (rule.resourceNames.length === 0 ? [null] : rule.resourceNames);
-
-/** The request one permission is: `verb` on `resource`, by `name`, at `scope`, in no run. */
-const permissionOf = (verb: RoleRule['verbs'][number], resource: string, name: string | null, scope: string | null) =>
-  ({ verb, resource, subresource: null, name, factory: scope, run: null }) satisfies GrantRequest;
-
 /** Whether `writer`'s roles grant it `request`. */
 const heldBy = (request: GrantRequest, writer: GrantCaller, bound: readonly BoundGrant[]) =>
   grantOf(request, writer, bound).decision === 'granted';
 
-/** Whether `writer` holds every permission of `rule` at `scope`. */
-const ruleHeld = (rule: RoleRule, scope: string | null, writer: GrantCaller, bound: readonly BoundGrant[]) =>
-  rule.resources.every((resource) =>
-    rule.verbs.every((verb) => namesOf(rule).every((name) => heldBy(permissionOf(verb, resource, name, scope), writer, bound))),
-  );
-
-/** Whether `writer` holds every permission `granted` would grant. */
-const everyHeld = (writer: GrantCaller, bound: readonly BoundGrant[], granted: readonly GrantedRules[]) =>
-  granted.every((g) => g.rules.every((rule) => ruleHeld(rule, g.scope, writer, bound)));
-
-/** Whether `request` is one permission `granted` would grant. */
-const isGranted = (request: GrantRequest, granted: readonly GrantedRules[]) =>
-  request.run === null &&
-  request.subresource === null &&
-  granted.some(
-    (g) =>
-      g.scope === request.factory &&
-      g.rules.some(
-        (rule) =>
-          rule.resources.includes(request.resource) &&
-          rule.verbs.includes(request.verb) &&
-          namesOf(rule).some((name) => name === request.name),
-      ),
-  );
-
-const escalationOfSpec = spec<(writer: GrantCaller, bound: readonly BoundGrant[], granted: readonly GrantedRules[]) => Escalation>({
+const permissionMissingOfSpec = spec<
+  (request: GrantRequest, writer: GrantCaller, bound: readonly BoundGrant[]) => GrantRequest | undefined
+>({
   ensures: {
-    withinOnlyWhereEveryPermissionIsHeld: {
-      description: 'A write stays within its writer only where the writer holds every permission it would grant, at the scope it grants it',
-      condition: ({ input: [writer, bound, granted], output }) => output.decision === 'escalates' || everyHeld(writer, bound, granted),
+    noneWhereHeld: {
+      description: 'A permission the writer’s roles grant is not missing',
+      condition: ({ input: [request, writer, bound], output }) => !heldBy(request, writer, bound) || output === undefined,
     },
-    withinWhereEveryPermissionIsHeld: {
-      description: 'A write whose every permission its writer holds, at its scope, stays within: holding them is enough',
-      condition: ({ input: [writer, bound, granted], output }) => !everyHeld(writer, bound, granted) || output.decision === 'within',
+    namedWhereNotHeld: {
+      description: 'A permission the writer’s roles do not grant is named',
+      condition: ({ input: [request, writer, bound], output }) => heldBy(request, writer, bound) || output !== undefined,
     },
-    theMissingIsOneItWouldGrant: {
-      description: 'The permission an escalation names is one the write would grant, at its scope, in no run',
-      condition: ({ input: [, , granted], output }) => output.decision === 'within' || isGranted(output.missing, granted),
-    },
-    theMissingIsNotHeld: {
-      description: 'The permission an escalation names is one the writer’s roles do not grant',
-      condition: ({ input: [writer, bound], output }) => output.decision === 'within' || !heldBy(output.missing, writer, bound),
+    isTheRequest: {
+      description: 'The permission named is the one asked',
+      condition: ({ input: [request], output }) =>
+        output === undefined ||
+        (output.verb === request.verb &&
+          output.resource === request.resource &&
+          output.name === request.name &&
+          output.factory === request.factory &&
+          output.run === request.run &&
+          output.subresource === request.subresource),
     },
   },
 });
 
-/** `escalationOf`'s type, which `src/role/escalation.ts` takes: whether a write grants more than its writer holds. */
-export type EscalationOf = Implementation<typeof escalationOfSpec>;
+/** `permissionMissingOf`'s type, which `src/role/escalation.ts` takes: one permission, where the writer's roles do not grant it. */
+export type PermissionMissingOf = Implementation<typeof permissionMissingOfSpec>;
+
+/**
+ * `escalationOf`'s type, which `src/role/escalation.ts` takes: whether a write grants more than its writer holds. Its four laws are held
+ * by `test/escalation.test.ts`, not proved (see the top of this file).
+ */
+export type EscalationOf = (writer: GrantCaller, bound: readonly BoundGrant[], granted: readonly GrantedRules[]) => Escalation;
 
 /** Whether `grant` holds the user `user`: a User subject of its name, or the group of every caller. */
 const holdsUser = (grant: BoundGrant, user: string) =>

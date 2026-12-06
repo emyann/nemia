@@ -4,7 +4,7 @@
  * no `bind` or `escalate` verb. Pure.
  */
 import type { RoleRule } from 'objects';
-import type { CredentialVerdictOf, EscalationOf, UserGrantsOf } from '../../contracts/escalation.contract.ts';
+import type { CredentialVerdictOf, EscalationOf, PermissionMissingOf, UserGrantsOf } from '../../contracts/escalation.contract.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
 
@@ -17,21 +17,30 @@ export type { CredentialVerdict, Escalation, GrantedRules } from '../../contract
 const namesOf = (rule: RoleRule) => (rule.resourceNames.length === 0 ? [null] : rule.resourceNames);
 
 /**
+ * The permission `request`, where `writer`'s roles do not grant it, or undefined where they do.
+ * @param request One permission, as a request of no run.
+ * @param writer Who writes.
+ * @param bound Every binding of the store, each with its role's rules.
+ */
+export const permissionMissingOf: PermissionMissingOf = (request, writer, bound) =>
+  grantOf(request, writer, bound).decision === 'granted' ? undefined : request;
+
+/**
  * The first permission of `rule` at `scope` that `writer` does not hold, or undefined where it holds each.
  * @param rule The rule a write would grant.
  * @param scope The factory it would grant it in, or null for store-wide.
  * @param writer Who writes.
  * @param bound Every binding of the store, each with its role's rules.
  */
-const missingOf = (rule: RoleRule, scope: string | null, writer: GrantCaller, bound: readonly BoundGrant[]) => {
-  return rule.resources
+const missingOf = (rule: RoleRule, scope: string | null, writer: GrantCaller, bound: readonly BoundGrant[]) =>
+  rule.resources
     .flatMap((resource) =>
       rule.verbs.flatMap((verb) =>
         namesOf(rule).map((name) => ({ verb, resource, subresource: null, name, factory: scope, run: null }) satisfies GrantRequest),
       ),
     )
-    .find((request) => grantOf(request, writer, bound).decision !== 'granted');
-};
+    .map((request) => permissionMissingOf(request, writer, bound))
+    .find((missing) => missing !== undefined);
 
 /**
  * Whether `writer` holds every permission `granted` would grant, or the first it does not.

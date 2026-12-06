@@ -1,7 +1,8 @@
 /**
  * The runs group's handlers (`objects`' `Api`): the runs as a `RunList` (`runList`), across namespaces and in one, or as the `Table` its
  * page prints (`runTable`) where the request asks for one; a run in its namespace (`get`) and across them (`show`), the run object off the
- * app's informer (`runObject`); what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), its record (`recordOf`,
+ * app's informer (`runObject`); what is read beside it — its lines (`runLines`), what it concludes (`concludedOf`), where its
+ * time went (`runTimelineOf`), its record (`recordOf`,
  * raw); its four sub-resources, the entries `tries`, `try`, `closeout` and `told`; a run started (`create`,
  * `runStart`); and the run's named actions, each its body decoded by its endpoint (`objects`' `RunRetry`, `RunApprove`, …) and handed with
  * the path's names to the orchestrator's typed entry `nemia` runs (`RETRY`, `APPROVE`, `ROUTE`, `SAY`, `REFRESH`, `HOLD`, `ASSIGN`,
@@ -41,6 +42,7 @@ import {
   runList,
   runObject,
   runTable,
+  runTimelineOf,
   SAY,
   recordOf,
   verifiesRest,
@@ -410,12 +412,15 @@ export const runsHandlers = readsBounded(Api, 'runs', (handlers) =>
         const parts = partsOf(include, RECORD_PARTS, ['record']);
         const concluded = parts.includes('concluded') ? await s.inRequest(concludedOf(name)) : undefined;
         const run = await found(s.home, name);
+        const clock = parts.includes('timeline') ? await s.inRequest(informed(s, runTimelineOf(run))) : undefined;
+        if (clock !== undefined && 'unjudged' in clock) throw new Unjudged({ error: clock.unjudged });
         return {
           ...(parts.includes('record') ? { record: asJson(await s.inRequest(recordOf(name))) } : {}),
           ...(parts.includes('lines')
             ? { lines: { ...runLines(run), workflowPage: workflowPageOf(run, s.repo, s.home, await treeOf(s, run.factory)) } }
             : {}),
           ...(concluded === undefined ? {} : { concluded }),
+          ...(clock === undefined ? {} : { timeline: clock }),
         };
       });
     })

@@ -21,6 +21,7 @@ import type { Env } from '../config/config.store.ts';
 import { Effect as RunsEffect } from 'effect';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
 import { runObject } from '../object/run.verb.ts';
+import { runTimelineOf } from '../object/timeline.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { EngineService as RunsEngine, engineOf } from '../runtime-client.ts';
 
@@ -176,5 +177,7 @@ test("a run's start and its queue time are each task's filing as its view says i
   );
   assert.ok(!('unjudged' in object), 'the run is judged');
   assert.equal(object.status.startedAt, [build, notes].sort()[0], "the object's start is the first filing");
-  assert.equal(object.status.timeline.run.queuedMs, 4000, 'each task queued from its filing to its spawn, summed');
+  const clock = await runWith(e(), RunsEffect.provideService(runTimelineOf(runRecord(ROOT, id)), StoreRoot, ROOT));
+  assert.ok(!('unjudged' in clock), 'the timeline is judged');
+  assert.equal(clock.run.queuedMs, 4000, 'each task queued from its filing to its spawn, summed');
 });

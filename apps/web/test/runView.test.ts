@@ -59,7 +59,6 @@ const stepStatus = (name: string, extra: Partial<RunObject.RunStepStatus> = {}) 
     message: 'pending',
     verdict: null,
     raise: null,
-    timeline: [],
     current: null,
     filed: null,
     taskId: null,
@@ -130,7 +129,6 @@ const object = () =>
           { from: 'implement', to: 'review', kind: 'input' },
         ],
       },
-      timeline: { rounds: [], run: total, slot: null },
       steps: [
         stepStatus('implement', {
           phase: 'running',
@@ -223,6 +221,16 @@ const lines = () =>
     workflowPage: { from: 'repo', workflow: 'quick', factory: null, repo: null },
   }) satisfies RunLines;
 
+/** The timeline of the sample run: the first step's try on the clock, the second's none. */
+const clock = () => ({
+  rounds: [{ ...total, loop: 'review', round: 1 }],
+  run: total,
+  slot: null,
+  steps: [
+    { name: 'implement', tries: [{ try: 2, round: 1, session: null, sessionOf: null, said: null, check: null, used: null, skills: null }] },
+  ],
+});
+
 const told: RunObject.StepTold = { body: 'Implement it.', told: 'the whole brief', layers: null, taskParts: null };
 
 /** The detail of the sample run: the first step's two tries, the current one last, and what it was told; the second step's none. */
@@ -232,6 +240,7 @@ const view = () =>
     lines(),
     { implement: [tried(1, false, 'the first try'), tried(2, true, 'the current try')], review: [] },
     { implement: told, review: null },
+    clock(),
   );
 
 describe('runDetailOf: the run object, its sub-resources and its lines, as the run page reads them', () => {
@@ -252,6 +261,7 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
       lines(),
       { implement: [], review: [] },
       { implement: told, review: null },
+      clock(),
     );
     assert.equal(ran.steps[1]?.spec, null, 'a step the run froze none of has no spec');
   });
@@ -262,6 +272,12 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
     assert.equal(v.decide, 'nemia decide r-1');
     assert.equal(v.refresh, 'nemia refresh r-1');
     assert.deepEqual(v.workflowPage, lines().workflowPage);
+  });
+  test("the run's timeline is laid into the detail: its rounds and total, and each step's tries by its name, none for one it does not name", () => {
+    const v = view();
+    assert.deepEqual(v.timeline, { rounds: clock().rounds, run: total });
+    assert.deepEqual(v.steps[0]?.timeline, clock().steps[0]?.tries);
+    assert.deepEqual(v.steps[1]?.timeline, []);
   });
   test('the graph holds no `input` edge: the page draws what a step waits on and its loops', () => {
     assert.deepEqual(view().graph.edges, [{ from: 'implement', to: 'review', kind: 'after' }]);
@@ -284,6 +300,7 @@ describe('runDetailOf: the run object, its sub-resources and its lines, as the r
       { ...lines(), fromNote: 'from inbox card c-1' },
       {},
       {},
+      clock(),
     );
     assert.equal(from.fromNote, 'from inbox card c-1');
     assert.deepEqual(from.from, { inbox: 'c-1' });

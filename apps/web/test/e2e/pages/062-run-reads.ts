@@ -14,9 +14,11 @@ const STILL = NEIGHBOUR.steps.filter((step) => step !== MOVES);
 
 export default {
   /**
-   * What the run's page reads, and when: on its load the run object, its lines and every step's tries and told; on a feed event about one
-   * step, the object again and, its stamp having moved, that step's tries and told — nothing of the steps that did not move — and the
-   * lines never again. NEIGHBOUR's draft, whose session runs, is settled by hand as the runtime journals it, and said on the feed; the
+   * What the run's page reads, and when: on its load the run object, its lines, its timeline and every step's tries and told; on
+   * a feed event about one
+   * step, the object again and, its stamp having moved, the timeline and that step's tries and told — nothing of the steps that did not
+   * move — and the lines never again. NEIGHBOUR's draft, whose session runs, is settled by hand as the runtime journals it, and
+   * said on the feed; the
    * page takes it back, draft's task journal, the engine's feed and its run file as seeded, and says draft runs again.
    */
   name: 'run-reads',
@@ -38,6 +40,7 @@ export default {
     };
     const object = `/api/runs/${RUN}`;
     const lines = `/api/runs/${RUN}/record#lines`;
+    const timeline = `/api/runs/${RUN}/record#timeline`;
     const sub = (step: string, what: 'tries' | 'told') => `/api/runs/${RUN}/steps/${step}#${what}`;
     page.on('request', heard);
     try {
@@ -45,7 +48,7 @@ export default {
       await expectVisible(page.locator(`article#step-${MOVES}`), `the run's page draws ${MOVES}'s part in its ledger`);
       await idle(page);
       const loaded = [...asked];
-      for (const read of [object, lines, ...NEIGHBOUR.steps.flatMap((step) => [sub(step, 'tries'), sub(step, 'told')])]) {
+      for (const read of [object, lines, timeline, ...NEIGHBOUR.steps.flatMap((step) => [sub(step, 'tries'), sub(step, 'told')])]) {
         if (!loaded.includes(read)) throw new Refused(`the page reads ${read} as it loads — it read ${loaded.join(', ')}`);
       }
 
@@ -69,16 +72,20 @@ export default {
       fed(RUN, MOVES, 'succeeded');
 
       const moved = () => asked.slice(from);
-      await expectNone(
-        async () =>
-          moved().includes(sub(MOVES, 'tries')) && moved().includes(sub(MOVES, 'told'))
-            ? null
-            : `after the feed's line the page read ${moved().join(', ') || 'nothing'}`,
-        'a step that moved has its tries and told read again',
-      );
+      await expectNone(async () => {
+        if ((await page.locator(`article#step-${MOVES}`).count()) === 0)
+          throw new Refused(
+            `${MOVES}'s part left the page while the timeline and its reads were read again: a step that moves never suspends the page`,
+          );
+        return moved().includes(sub(MOVES, 'tries')) && moved().includes(sub(MOVES, 'told'))
+          ? null
+          : `after the feed's line the page read ${moved().join(', ') || 'nothing'}`;
+      }, 'a step that moved has its tries and told read again');
       await idle(page);
       const after = moved();
       if (!after.includes(object)) throw new Refused(`the feed's line reads the run object again — the page read ${after.join(', ')}`);
+      if (!after.includes(timeline))
+        throw new Refused(`a step that moved reads the run's timeline again — the page read ${after.join(', ')}`);
       const others = after.filter((read) => STILL.some((step) => read === sub(step, 'tries') || read === sub(step, 'told')));
       if (others.length)
         throw new Refused(`a step that did not move is not read again — after ${MOVES} moved the page read ${others.join(', ')}`);

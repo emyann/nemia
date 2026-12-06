@@ -302,7 +302,8 @@ export const workflowsSelector = (agent: Pick<AgentListing, 'usedBy' | 'fills'>)
 };
 
 /**
- * When its last session ended, in epoch ms: the latest end of a session of a step given to the agent in `runs`; null where none ended.
+ * When its last session ended, in epoch ms: the latest end of the current session of a step given to the agent in `runs`
+ * (`attempts.latest.endedAt`); null where none ended.
  * @param runs The runs to read, finished or not.
  * @param agent The agent's name.
  */
@@ -310,7 +311,7 @@ export function lastEndedOf(runs: readonly RunView[], agent: string) {
   const ends = runs.flatMap((run) =>
     run.steps
       .filter((step) => agentOf(step) === agent)
-      .flatMap((step) => step.timeline.flatMap((t) => (t.session?.endedAt ? [Date.parse(t.session.endedAt)] : []))),
+      .flatMap((step) => (step.attempts.latest?.endedAt ? [Date.parse(step.attempts.latest.endedAt)] : [])),
   );
   return ends.length === 0 ? null : Math.max(...ends);
 }

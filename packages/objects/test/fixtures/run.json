@@ -124,28 +124,6 @@
         }
       ]
     },
-    "timeline": {
-      "rounds": [],
-      "run": {
-        "loop": null,
-        "round": null,
-        "tasks": 1,
-        "inFlight": 0,
-        "queuedMs": 1000,
-        "ranMs": 299000,
-        "wallMs": 300000,
-        "queued": "1s",
-        "ran": "4m59s",
-        "wall": "5m",
-        "cost": {
-          "usd": 4.25,
-          "measured": 2,
-          "unmeasured": 0,
-          "said": "$4.25"
-        }
-      },
-      "slot": null
-    },
     "startedAt": "2026-10-14T09:00:00.000Z",
     "cancelledAt": null,
     "pruned": null,
@@ -183,42 +161,6 @@
           ],
           "own": "verified"
         },
-        "timeline": [
-          {
-            "try": 1,
-            "round": 1,
-            "session": {
-              "taskId": "r-1-build",
-              "at": "ended",
-              "filedAt": "2026-10-14T09:00:00.000Z",
-              "spawnedAt": "2026-10-14T09:00:01.000Z",
-              "endedAt": "2026-10-14T09:05:00.000Z",
-              "attempts": 1,
-              "queuedMs": 1000,
-              "ranMs": 299000,
-              "queued": "1s",
-              "ran": "4m59s"
-            },
-            "sessionOf": null,
-            "skills": null,
-            "said": null,
-            "check": null,
-            "used": {
-              "usage": {
-                "inputTokens": 1000,
-                "outputTokens": 200
-              },
-              "used": "1.2k tokens",
-              "cost": "$4.25",
-              "costUsd": 4.25,
-              "apiMs": null,
-              "toolMs": null,
-              "read": null,
-              "peak": null,
-              "rebuilt": 0
-            }
-          }
-        ],
         "current": {
           "try": 2,
           "round": 1,
@@ -267,7 +209,6 @@
         "reason": "Pending",
         "status": "pending",
         "raise": null,
-        "timeline": [],
         "current": null,
         "on": null,
         "via": null,

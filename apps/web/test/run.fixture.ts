@@ -11,9 +11,9 @@ import type { MachineGraph, StepPath, StepTranscript } from '../src/lib/api/step
 import type { StepTry } from '../src/lib/api/tries.ts';
 import type { StepUsed } from '../src/lib/api/usage.ts';
 
-import type { RunLines } from '../src/lib/api/run.ts';
+import { runTimelineQuery, type RunLines } from '../src/lib/api/run.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
-import { stepStamp } from '../src/lib/lifecyclePath.ts';
+import { stepsStamp, stepStamp } from '../src/lib/lifecyclePath.ts';
 
 type Step = StepView;
 type TimelineTotal = RunDetail['timeline']['run'];
@@ -510,7 +510,6 @@ export const listedStep = (name: string, word: Word, i: number, extra: Partial<R
     name,
     ...coded(word),
     raise: null,
-    timeline: [],
     filed: null,
     spec: null,
     taskId: `t-${i}`,
@@ -541,31 +540,12 @@ export const listedStep = (name: string, word: Word, i: number, extra: Partial<R
 /** A step as the run froze it, given the agent `agent`: what `agentOf` reads. */
 export const givenAgent = (agent: string) => ({ ...step().spec!, agent }) satisfies NonNullable<RunStep['spec']>;
 
-/** The tries on the clock of a step whose session started at `at` and still runs: what `sinceOf` reads. */
+/** The attempts of a step whose session started at `at` and still runs: what `sinceOf` reads. */
 export const atWorkSince = (at: string) =>
-  [
-    {
-      try: 1,
-      round: 1,
-      session: {
-        taskId: 't-0',
-        at: 'running',
-        filedAt: at,
-        spawnedAt: at,
-        endedAt: null,
-        attempts: 1,
-        queuedMs: 0,
-        ranMs: 0,
-        queued: '0s',
-        ran: '0s',
-      },
-      sessionOf: null,
-      said: null,
-      skills: null,
-      check: null,
-      used: null,
-    },
-  ] satisfies RunStep['timeline'];
+  ({
+    count: 1,
+    latest: { startedAt: at, ended: null, endedAt: null, reason: null, release: null, harness: null, model: null },
+  }) satisfies RunStep['attempts'];
 
 /**
  * A run as a list answers it, in flight, with one step per `[name, word]` carrying that word's codes (`listedStep`), and `extra` over
@@ -614,10 +594,6 @@ export const summary = (steps: ReadonlyArray<readonly [string, Word]>, extra: Pa
     holding: null,
     assignee: null,
     toDecide: null,
-    timeline: {
-      rounds: [],
-      run: total({ tasks: 0, queuedMs: 0, ranMs: 0, wallMs: null, queued: '0s', ran: '0s', wall: '0s', cost: null }),
-    },
     ...extra,
   }) satisfies RunView;
 
@@ -673,6 +649,7 @@ export function readsOf(view: RunDetail) {
       closeout: _co,
       unreadable: _u,
       tries: _tr,
+      timeline: _tl,
       ...own
     } = s;
     const filed = s.filed;
@@ -697,7 +674,7 @@ export function readsOf(view: RunDetail) {
       context,
       from: from ?? null,
     },
-    status: { ...judged, graph, timeline: { ...timeline, slot: null }, steps: steps.map(statusOf) },
+    status: { ...judged, graph, steps: steps.map(statusOf) },
   } as unknown as RunObject.Run;
   const lines: RunLines = {
     decide,
@@ -706,9 +683,11 @@ export function readsOf(view: RunDetail) {
     steps: Object.fromEntries(steps.map((s) => [s.name, s.commands])),
     workflowPage,
   };
+  const clock = { rounds: timeline.rounds, run: timeline.run, slot: null, steps: steps.map((s) => ({ name: s.name, tries: s.timeline })) };
   return [
     [['runs', id], object],
     [['runs', id, 'lines'], lines],
+    [runTimelineQuery(id, stepsStamp(steps.map(statusOf))).queryKey, clock],
     ...steps.flatMap((s) => {
       const stamp = stepStamp(statusOf(s));
       return [

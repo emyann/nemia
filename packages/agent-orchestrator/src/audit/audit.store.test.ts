@@ -29,7 +29,7 @@ const THREE = [
   entry('d', '2026-12-03T09:00:00.000Z'),
 ];
 
-const on = <A>(program: Effect.Effect<A, unknown, AuditDoor>) =>
+const on = <A>(program: Effect.Effect<A, unknown>) =>
   Effect.runPromise(
     Effect.provide(
       Effect.gen(function* () {

@@ -131,7 +131,7 @@ export const Home: Story = {
   },
 };
 
-/** The account block pressed: its menu of Settings, Setup, Tokens and Roles opens above it, each with its glyph. */
+/** The account block pressed: its menu of Settings, Setup, Tokens, Roles and Audit log opens above it, each with its glyph. */
 export const AccountMenu: Story = {
   args: { path: '/settings' },
   parameters: { at: '/settings' },
@@ -139,8 +139,9 @@ export const AccountMenu: Story = {
     const account = await within(canvasElement).findByRole('button', { name: 'Account' });
     await expect(account).toHaveAttribute('data-sidebar-account', 'lit');
     await userEvent.click(account);
-    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(4));
+    await waitFor(() => expect(screen.getAllByRole('menuitem')).toHaveLength(5));
     await expect(screen.getByRole('menuitem', { name: 'Tokens' })).toHaveAttribute('href', '/tokens');
+    await expect(screen.getByRole('menuitem', { name: 'Audit log' })).toHaveAttribute('href', '/audit');
   },
 };
 

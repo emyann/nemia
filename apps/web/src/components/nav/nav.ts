@@ -27,7 +27,8 @@ type Strip = { readonly label: string; readonly tabs: readonly { readonly to: st
 
 /**
  * The strip of Settings, its tabs in their order: the server's own settings, what the server
- * needs to run its factories, the person's tokens, which reach the store, and the roles that say who may do what in it.
+ * needs to run its factories, the person's tokens, which reach the store, the roles that say who may do what in it, and the audit log
+ * of what was written.
  */
 const SETTINGS: Strip = {
   label: 'Settings',
@@ -36,6 +37,7 @@ const SETTINGS: Strip = {
     { to: '/setup', label: 'Setup' },
     { to: '/tokens', label: 'Tokens' },
     { to: '/roles', label: 'Roles' },
+    { to: '/audit', label: 'Audit log' },
   ],
 };
 

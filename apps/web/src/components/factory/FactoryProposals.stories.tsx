@@ -7,7 +7,7 @@ import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
 
 /** A row of the proposals' list, named `name`, in `phase`. */
 const row = (name: string, phase: ProposalRow['phase'], widens = false) =>
-  ({ name, phase, widens, why: 'the plan needs its notes written', creationTimestamp: '2026-11-15T18:00:00.000Z' }) satisfies ProposalRow;
+  ({ name, phase, widens, title: 'the plan needs its notes written', creationTimestamp: '2026-11-15T18:00:00.000Z' }) satisfies ProposalRow;
 
 /** The proposals of a factory, on its own page: what waits first, each row a link with its phase; and a factory with none. */
 const meta: Meta<typeof FactoryProposals> = {

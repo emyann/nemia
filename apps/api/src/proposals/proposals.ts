@@ -48,6 +48,6 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
       answeredWriteIn(namespace, (s) => s.inRequest(approveProgram(s.caller, namespace, name, placeOf(s)))),
     )
     .handle('decline', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(namespace, name))),
+      answeredWriteIn(namespace, (s) => s.inRequest(declineProgram(s.caller, namespace, name))),
     ),
 );

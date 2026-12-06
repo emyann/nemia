@@ -2,13 +2,15 @@
  * The Proposal: a change of a factory's definitions and wiring, said as the very objects apply takes, each at the `resourceVersion` it was
  * read at, served in the factory's namespace. Any agent of a factory proposes in its own; the person approves, or an agent at `auto`
  * where its roles grant it the approval and every change, and under a rule the person confirmed. Its `spec` is the objects, when it
- * applies (`applyAt`) and why; its `status`
- * is the machinery's: the phase, who proposed and who approved, each change with what it does to access, whether the whole widens
+ * applies (`applyAt`), its title and its body; its `status`
+ * is the machinery's: the phase, who proposed, who approved and who declined,
+ * each change with what it does to access, whether the whole widens
  * access, the objects as they stood before it applied (undo proposes them back), the revisions it made, and a sentence.
  *
  * Beside it, the body a proposal is made with (`ProposalCreate`). Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema, Struct } from 'effect';
+import type { ProposalTitleRefusal } from '../contracts/proposal-title.contract.ts';
 import { API_VERSION, ObjectMeta, describedOne, listOf } from './meta.ts';
 import { ACCESS_CHANGES, APPLY_AT, APPROVED_BY, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_PHASES } from './words.ts';
 
@@ -38,15 +40,50 @@ export const ProposedObject = Schema.Struct({
 });
 export type ProposedObject = typeof ProposedObject.Type;
 
-/** What a proposal asks: its objects, when it applies (absent: at approval), and why, in the proposer's words. */
-export const ProposalSpec = Schema.Struct({
-  objects: Schema.Array(ProposedObject).annotate({ description: 'The objects the proposal applies, each as apply takes it.' }),
-  applyAt: Schema.optionalKey(Schema.Literals(APPLY_AT).annotate({ description: 'When the proposal applies; absent: at approval.' })),
-  why: Schema.optionalKey(Schema.String.annotate({ description: "Why it is proposed, in the proposer's words." })),
-}).annotate({
-  description:
-    "What the proposal asks: the objects it applies, each as apply takes it, when it applies (at approval where absent), and why, in the proposer's words.",
-});
+/** The most a title may hold where a proposal is made, in UTF-16 code units as a string's `length` counts them. */
+export const PROPOSAL_TITLE_MOST = 120;
+
+/**
+ * Why a proposal's title is refused, in words that name the fix, or undefined where it is taken: blank, holding a line break, or (where a
+ * most is given) longer than that most.
+ *
+ * @param title The title asked.
+ * @param most The most it may hold, or undefined for no limit, as a stored title is read.
+ * @public
+ */
+export const proposalTitleRefusal: ProposalTitleRefusal = (title, most) => {
+  if (title.trim() === '') return 'a proposal needs a title: send "title" as one line that says what it changes.';
+  if (title.includes('\n') || title.includes('\r'))
+    return 'a title is one line: take the line breaks out of "title" and put the rest in "body".';
+  if (most !== undefined && title.length > most)
+    return `a title holds ${most} characters at most, and this one holds ${title.length}: shorten "title" and put the rest in "body".`;
+  return undefined;
+};
+
+/** The title field, held to `most` where one is given. */
+const titleHeld = (most: number | undefined) =>
+  Schema.String.annotate({ description: 'The title: one line that says what the proposal changes.' }).check(
+    Schema.makeFilter((title: string) => proposalTitleRefusal(title, most) ?? true),
+  );
+
+/** The struct of what a proposal asks, its title held to `most`. */
+const specOf = (most: number | undefined) =>
+  Schema.Struct({
+    objects: Schema.Array(ProposedObject).annotate({ description: 'The objects the proposal applies, each as apply takes it.' }),
+    applyAt: Schema.optionalKey(Schema.Literals(APPLY_AT).annotate({ description: 'When the proposal applies; absent: at approval.' })),
+    title: titleHeld(most),
+    body: Schema.optionalKey(
+      Schema.String.annotate({
+        description: "What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.",
+      }),
+    ),
+  }).annotate({
+    description:
+      'What the proposal asks: the objects it applies, each as apply takes it, when it applies (at approval where absent), its one-line title and, where it has one, its Markdown body.',
+  });
+
+/** What a proposal asks, as it is stored: its title is held to no most, since a record of before titles is rewritten whole. */
+export const ProposalSpec = specOf(undefined);
 export type ProposalSpec = typeof ProposalSpec.Type;
 
 /** One change a proposal makes, as the machinery reads it: the resource (`workflows`, `agents`, …), the name, the verb, its access. */
@@ -88,8 +125,17 @@ export const ApprovedByOf = Schema.Struct({
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;
 
+/** Who declined: the user or the agent that called, and when. */
+export const DeclinedBy = Schema.Struct({
+  user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that declined it; absent where an agent did.' })),
+  agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that declined it, where one did.' })),
+  at: Schema.String.annotate({ description: 'When it was declined, as an ISO 8601 time.' }),
+});
+export type DeclinedBy = typeof DeclinedBy.Type;
+
 /**
- * The machinery's account of a proposal: its phase, who proposed and approved it, its changes, whether it widens access, the objects as
+ * The machinery's account of a proposal: its phase, who proposed, approved and declined it, its changes, whether it widens access,
+ * the objects as
  * they stood before it applied (absent until it applies, and an object it made absent from it), the revisions it made, the objects it
  * wrote before a write failed (`written`), and a sentence saying why it stands where it does.
  */
@@ -111,6 +157,7 @@ export const ProposalStatus = Schema.Struct({
   ),
   proposedBy: ProposedBy.annotate({ description: 'Who proposed it.' }),
   approvedBy: Schema.optionalKey(ApprovedByOf.annotate({ description: 'Who approved it, and when; absent until it is approved.' })),
+  declinedBy: Schema.optionalKey(DeclinedBy.annotate({ description: 'Who declined it, and when; absent unless it was declined.' })),
   changes: Schema.Array(ProposalChange).annotate({ description: 'Each change it makes, with what it does to access.' }),
   widens: Schema.Boolean.annotate({ description: 'Whether the whole proposal widens access.' }),
   before: Schema.optionalKey(
@@ -154,7 +201,7 @@ export const ProposalListed = Schema.Struct({
     }),
   })).annotate({
     description:
-      "What the proposal asks, its objects without their specs: the objects it applies, when it applies, and why, in the proposer's words.",
+      'What the proposal asks, its objects without their specs: the objects it applies, when it applies, its title and its body.',
   }),
   status: ProposalStatus.mapFields((fields) => ({
     ...fields,
@@ -175,6 +222,9 @@ type ProposalListed = typeof ProposalListed.Type;
 export const ProposalList = listOf('Proposal', ProposalListed);
 export type ProposalList = typeof ProposalList.Type;
 
-/** A proposal made (`POST …/proposals`): its spec; the machinery names it and reads who proposed it from the caller. */
-export const ProposalCreate = ProposalSpec;
+/**
+ * A proposal made (`POST …/proposals`): its spec, its title held to `PROPOSAL_TITLE_MOST`; the machinery names it and reads who proposed it
+ * from the caller.
+ */
+export const ProposalCreate = specOf(PROPOSAL_TITLE_MOST);
 export type ProposalCreate = typeof ProposalCreate.Type;

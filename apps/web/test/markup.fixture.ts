@@ -626,7 +626,7 @@ export const proposalIn = (phase: import('objects').ProposalPhase, widens: boole
     apiVersion: 'nemia/v1',
     kind: 'Proposal',
     metadata: { name: 'nemia-ab12c', namespace: 'acme', resourceVersion: '3', creationTimestamp: '2026-11-06T10:00:00Z' },
-    spec: { objects: [], why: 'the planner reads more', ...(applyAt ? { applyAt } : {}) },
+    spec: { objects: [], title: 'the planner reads more', ...(applyAt ? { applyAt } : {}) },
     status: {
       phase,
       proposedBy: { agent: 'nemia' },

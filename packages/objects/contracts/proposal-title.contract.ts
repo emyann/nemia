@@ -33,8 +33,7 @@ const proposalTitleRefusalSpec = spec<(title: string, most: number | undefined) 
     },
     takenOtherwise: {
       description: 'A title that is one line, not blank and within the most given (or of any length where none is) is taken',
-      condition: ({ input: [title, most], output }) =>
-        blank(title) || breaksLine(title) || overMost(title, most) || output === undefined,
+      condition: ({ input: [title, most], output }) => blank(title) || breaksLine(title) || overMost(title, most) || output === undefined,
     },
     refusalSaysSomething: {
       description: 'A refusal is said in words, never as an empty string',

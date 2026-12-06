@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { API_VERSION, Proposal, LISTED_WITHOUT } from 'objects';
+import { API_VERSION, PROPOSAL_TITLE_MOST, Proposal, ProposalCreate, LISTED_WITHOUT } from 'objects';
 import { answered, listedPage, taken } from './served.ts';
 
 const meta = { name: 'p-7f3a', namespace: 'mill', creationTimestamp: '2026-11-05T00:00:00.000Z', resourceVersion: 'r1' };
@@ -26,7 +26,8 @@ const applied = {
       { kind: 'Workflow', metadata: { name: 'old' }, verb: 'delete' },
     ],
     applyAt: 'run-end',
-    why: 'review needs to propose',
+    title: 'Let review propose',
+    body: 'Review needs to propose.',
   },
   status: {
     phase: 'applied',
@@ -48,7 +49,7 @@ const waiting = {
   apiVersion: API_VERSION,
   kind: 'Proposal',
   metadata: meta,
-  spec: { objects: [{ kind: 'Hire', metadata: { name: 'build.review' }, spec: { agent: 'reviewer' } }] },
+  spec: { objects: [{ kind: 'Hire', metadata: { name: 'build.review' }, spec: { agent: 'reviewer' } }], title: 'Hire the reviewer' },
   status: { phase: 'waiting', proposedBy: {}, changes: [], widens: false },
 } as const;
 
@@ -65,4 +66,36 @@ test('a phase, a verb or a kind outside their closed words is refused at decode'
   assert.throws(() => decode({ ...waiting, status: { ...waiting.status, phase: 'merged' } }));
   assert.throws(() => decode({ ...applied, spec: { objects: [{ kind: 'Agent', metadata: { name: 'a' }, verb: 'patch' }] } }));
   assert.throws(() => decode({ ...applied, spec: { objects: [{ kind: 'Volume', metadata: { name: 'v' } }] } }));
+});
+
+test('a proposal with no title, a blank one or one of two lines is refused, at spec.title', () => {
+  const decode = Schema.decodeUnknownSync(Proposal);
+  const refused = (spec: object) => {
+    try {
+      decode({ ...waiting, spec });
+    } catch (e) {
+      return String(e);
+    }
+    return undefined;
+  };
+  const objects = waiting.spec.objects;
+  for (const spec of [{ objects }, { objects, title: '   ' }, { objects, title: 'a\nb' }, { objects, title: 'a\rb' }]) {
+    assert.match(refused(spec) ?? '', /title/);
+  }
+  assert.match(refused({ objects, why: 'old' }) ?? '', /title/);
+});
+
+test('a title made is held to the most, and one stored is not', () => {
+  const objects = waiting.spec.objects;
+  const made = Schema.decodeUnknownSync(ProposalCreate);
+  assert.equal(made({ objects, title: 'x'.repeat(PROPOSAL_TITLE_MOST) }).title.length, PROPOSAL_TITLE_MOST);
+  assert.throws(() => made({ objects, title: 'x'.repeat(PROPOSAL_TITLE_MOST + 1) }));
+  const stored = Schema.decodeUnknownSync(Proposal)({ ...waiting, spec: { objects, title: 'x'.repeat(300) } });
+  assert.equal(stored.spec.title.length, 300);
+});
+
+test('a declined proposal names who declined it and when', () => {
+  const declinedBy = { user: 'owner', at: '2026-11-05T02:00:00.000Z' };
+  const read = Schema.decodeUnknownSync(Proposal)({ ...waiting, status: { ...waiting.status, phase: 'declined', declinedBy } });
+  assert.deepEqual(read.status.declinedBy, declinedBy);
 });

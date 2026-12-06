@@ -491,8 +491,8 @@ const proposedResolution = Effect.fn('proposedResolution')(function* (
   const owner = ownerOfKey(key);
   const tree = new Map(ours.flatMap((e) => (textIn(e.bytes) === null ? [] : [[e.path, textIn(e.bytes) ?? ''] as const])));
   const objects = yield* tried(() => ownerObjects(factory.name, owner, merge, choices, tree));
-  const why = `the resolution of ${factory.name}'s upgrade to ${to}: ${ownerSaid(key)} as the choices for its conflicts compose it`;
-  return yield* (yield* ResolutionProposer)(factory.name, objects, why);
+  const title = `Upgrade ${factory.name} to ${to}: resolve ${ownerSaid(key)}`;
+  return yield* (yield* ResolutionProposer)(factory.name, objects, title, 'The choices made for its conflicts compose it.');
 });
 
 /**

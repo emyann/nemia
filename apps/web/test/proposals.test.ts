@@ -13,7 +13,7 @@ import { PROPOSAL_WORDS } from '../src/lib/words.ts';
 
 /** A proposal's row named `name` in `phase`, made at `at`. */
 const proposal = (name: string, phase: ProposalPhase, at: string) =>
-  ({ name, phase, widens: false, why: '', creationTimestamp: at }) satisfies ProposalRow;
+  ({ name, phase, widens: false, title: '', creationTimestamp: at }) satisfies ProposalRow;
 
 test('a proposal link is read as its factory and its name, each decoded', () => {
   assert.deepEqual(proposalLinkOf('/factories/acme/proposals/nemia-ab12c'), { factory: 'acme', name: 'nemia-ab12c' });

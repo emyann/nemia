@@ -77,6 +77,7 @@ async function writtenBack(files: ReturnType<typeof filesOf>) {
   const now = (await (await app.request(`/api/namespaces/${FACTORY}/workflows/hired`)).json()) as Workflow;
   const ns = `/api/namespaces/${FACTORY}`;
   const made = await post(`${ns}/proposals`, {
+    title: 'Hire the drafted workflow',
     objects: [
       {
         apiVersion: 'nemia/v1',

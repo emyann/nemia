@@ -11,10 +11,18 @@ import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { acted, doorFrom, settled, walkedOn } from '../../test/door-walks.ts';
-import { aProposal, PROPOSAL_WALKS } from '../../test/proposal-walks.ts';
+import { aProposal, DECLINED_BY, PROPOSAL_WALKS } from '../../test/proposal-walks.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { ProposalDoor, proposalKeyspace, proposalPhasesLayer, proposalsImported, type ProposalDoorShape } from './proposal.store.ts';
+import {
+  ProposalDoor,
+  proposalKeyspace,
+  proposalPhasesLayer,
+  proposalRecords,
+  proposalsImported,
+  proposalsRewritten,
+  type ProposalDoorShape,
+} from './proposal.store.ts';
 import { proposalDoorMemory } from './memory.store.ts';
 
 /** The rooted door at `root`: each method given the store's root, as a program composed at it is. */
@@ -97,7 +105,7 @@ test('a file whose key the keyspace holds is moved aside, and the keyspace keeps
   const door = rootedAt(root);
   const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
   const { phase: _phase, ...status } = made.status;
-  await settled(door.proposals.move(made, 'decline', status));
+  await settled(door.proposals.move(made, 'decline', { ...status, declinedBy: DECLINED_BY }));
   planted(root, 'acme', 'implementer-aaaaa');
   const keyspace = await Effect.runPromise(proposalKeyspace(root));
   assert.equal(await Effect.runPromise(proposalsImported(root, keyspace)), 0);
@@ -168,10 +176,83 @@ test('a read by phase with an index decodes only the records whose revision move
   expect(get).toHaveBeenCalledTimes(1);
   const approved = moved.find((p) => p.metadata.name === 'implementer-aaaaa');
   assert.ok(approved);
-  await settled(door.proposals.move(approved, 'decline', { ...approved.status }));
+  await settled(door.proposals.move(approved, 'decline', { ...approved.status, declinedBy: DECLINED_BY }));
   const left = await settled(door.proposals.inPhases('acme', ['approved']));
   assert.deepEqual(
     left.map((p) => p.metadata.name),
     ['implementer-bbbbb'],
   );
+});
+
+/** A record of a proposal as an older release wrote it: no title, and the reason it may carry as `why`. */
+const oldRecord = (name: string, phase: string, spec: object, status: object = {}) =>
+  JSON.stringify({
+    apiVersion: 'nemia/v1',
+    kind: 'Proposal',
+    metadata: { name, namespace: 'acme', creationTimestamp: '2026-11-01T00:00:00.000Z' },
+    spec: { objects: [{ kind: 'Workflow', metadata: { name: 'dev', resourceVersion: 'abc' }, spec: { steps: [] } }], ...spec },
+    status: {
+      phase,
+      proposedBy: { agent: 'implementer' },
+      changes: [{ resource: 'workflows', name: 'dev', verb: 'update', access: 'same' }],
+      widens: false,
+      ...status,
+    },
+  });
+
+test('records of before titles fail to list, are rewritten once the store is opened through the door, and a second open writes nothing', async () => {
+  const root = scratch('wf-proposal-rewrite-');
+  const raw = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+  const approvedBy = { by: 'person', user: 'owner', at: '2026-11-02T00:00:00.000Z' };
+  const records: [string, string][] = [
+    [
+      'acme/applied-aaaaa',
+      oldRecord('applied-aaaaa', 'applied', { why: 'Plan it. Then write it.' }, { approvedBy, before: [], revisions: ['workflow dev 2'] }),
+    ],
+    ['acme/declined-bbbbb', oldRecord('declined-bbbbb', 'declined', {})],
+    ['acme/failed-ccccc', oldRecord('failed-ccccc', 'failed', { why: 'A reason' }, { approvedBy, written: ['workflow dev'] })],
+    ['zeta/waiting-ddddd', oldRecord('waiting-ddddd', 'waiting', { why: 'First line\nSecond line' })],
+    ['zeta/titled-eeeee', oldRecord('titled-eeeee', 'waiting', { title: 'Already titled' })],
+  ];
+  for (const [key, value] of records)
+    await Effect.runPromise(raw.write(`/registry/proposals/${key}`, { verb: 'create', expected: null, value }));
+  const before = await Effect.runPromise(raw.get('/registry/proposals/zeta/titled-eeeee'));
+  const unrewritten = proposalRecords(Effect.succeed(raw));
+  assert.deepEqual(await acted(unrewritten.proposals.listed('acme')), { refused: 'Invalid' });
+
+  const door = rootedAt(root);
+  const acme = await settled(door.proposals.list('acme'));
+  assert.deepEqual(Object.fromEntries(acme.map((p) => [p.metadata.name, [p.spec.title, p.spec.body]])), {
+    'applied-aaaaa': ['Plan it.', 'Then write it.'],
+    'declined-bbbbb': ['Change Workflow dev', undefined],
+    'failed-ccccc': ['A reason', undefined],
+  });
+  const applied = acme.find((p) => p.metadata.name === 'applied-aaaaa');
+  assert.deepEqual(applied?.status.approvedBy, approvedBy);
+  const zeta = await settled(door.proposals.list('zeta'));
+  assert.deepEqual(zeta.map((p) => p.spec.title).sort(), ['Already titled', 'First line']);
+  const after = await Effect.runPromise(raw.get('/registry/proposals/zeta/titled-eeeee'));
+  assert.equal(after?.revision, before?.revision, 'a record with a title keeps its revision');
+  for (const record of (await Effect.runPromise(raw.list('/registry/proposals/'))).records)
+    assert.equal(record.value.includes('"why"'), false, record.key);
+
+  assert.equal(await Effect.runPromise(proposalsRewritten(raw)), 0, 'a second open writes nothing');
+});
+
+test('a proposal file of before the keyspace that holds a why is imported titled', async () => {
+  const root = scratch('wf-proposal-import-');
+  const old = JSON.parse(oldRecord('implementer-aaaaa', 'waiting', { why: 'Tidy up. Because.' }));
+  planted(root, 'acme', 'implementer-aaaaa', JSON.stringify({ ...old, metadata: { ...old.metadata, resourceVersion: 'sha256-0123' } }));
+  const read = await settled(rootedAt(root).proposals.read('acme', 'implementer-aaaaa'));
+  assert.equal(read?.spec.title, 'Tidy up.');
+  assert.equal(read?.spec.body, 'Because.');
+});
+
+test('REFUSED: a decline whose status names no one is Invalid, and the proposal stays as it was', async () => {
+  const root = scratch('wf-proposal-decline-');
+  const door = rootedAt(root);
+  const made = await settled(door.proposals.create(aProposal('implementer-aaaaa')));
+  const { phase: _phase, ...status } = made.status;
+  assert.deepEqual(await acted(door.proposals.move(made, 'decline', status)), { refused: 'Invalid' });
+  assert.equal((await settled(door.proposals.read('acme', 'implementer-aaaaa')))?.status.phase, 'waiting');
 });

@@ -216,7 +216,10 @@ test('`sessionHeaders`: Bearer WF_SESSION_TOKEN where it holds one, else the rem
 
 test('propose sends every request with the session token, each object at the version served now, absent where none is', async () => {
   const { said, requests } = await sent(() =>
-    nemia(['propose', '-f', '-', '-n', 'f1', '--at', 'run-end', '--why', 'tidy up'], { token: 'tok', stdin: HIRES_FILE }),
+    nemia(['propose', '-f', '-', '-n', 'f1', '--at', 'run-end', '--title', 'Tidy up', '--body', 'It tidies the hires.'], {
+      token: 'tok',
+      stdin: HIRES_FILE,
+    }),
   );
   assert.equal(said.code, 0, said.err);
   assert.ok(requests.length > 0);
@@ -238,7 +241,8 @@ test('propose sends every request with the session token, each object at the ver
       },
     ],
     applyAt: 'run-end',
-    why: 'tidy up',
+    title: 'Tidy up',
+    body: 'It tidies the hires.',
   });
   assert.match(said.out, /^proposals\/implementer-ab12c waiting\b/m);
   assert.match(said.out, /nemia proposals approve implementer-ab12c -n f1$/m, 'a waiting proposal names the line that approves it');
@@ -252,7 +256,9 @@ test('propose --objects: the objects given on the line, as JSON, are proposed as
     metadata: { name: 'tidy.fresh' },
     spec: { workflow: 'tidy', step: 'fresh', agent: 'shipper' },
   });
-  const { said, requests } = await sent(() => nemia(['propose', '--objects', inline, '-n', 'f1', '--at', 'run-end'], { token: 'tok' }));
+  const { said, requests } = await sent(() =>
+    nemia(['propose', '--objects', inline, '--title', 'Hire fresh', '-n', 'f1', '--at', 'run-end'], { token: 'tok' }),
+  );
   assert.equal(said.code, 0, said.err);
   const post = requests.find((r) => r.method === 'POST' && r.path === '/api/namespaces/f1/proposals');
   assert.deepEqual(post?.body, {
@@ -265,13 +271,23 @@ test('propose --objects: the objects given on the line, as JSON, are proposed as
       },
     ],
     applyAt: 'run-end',
+    title: 'Hire fresh',
   });
+});
+
+test('propose with no title is refused before any request; --why is no option', async () => {
+  const none = await sent(() => nemia(['propose', '-f', '-', '-n', 'f1'], { token: 'tok', stdin: HIRES_FILE }));
+  assert.equal(none.said.code, 2);
+  assert.equal(none.requests.length, 0);
+  const why = await sent(() => nemia(['propose', '-f', '-', '-n', 'f1', '--why', 'old'], { token: 'tok', stdin: HIRES_FILE }));
+  assert.equal(why.said.code, 2);
+  assert.equal(why.requests.length, 0);
 });
 
 test('with WF_SESSION_TOKEN unset or empty and no credential in the store, no request carries an Authorization header', async () => {
   for (const token of [undefined, '']) {
     const { said, requests } = await sent(() =>
-      nemia(['propose', '-f', '-', '-n', 'f1'], { ...(token !== undefined ? { token } : {}), stdin: HIRES_FILE }),
+      nemia(['propose', '-f', '-', '-n', 'f1', '--title', 'Tidy up'], { ...(token !== undefined ? { token } : {}), stdin: HIRES_FILE }),
     );
     assert.equal(said.code, 0, said.err);
     assert.ok(requests.length > 0);
@@ -293,7 +309,7 @@ test('propose --undo: the objects as they stood before, at the version served no
       },
       { apiVersion: 'nemia/v1', kind: 'Hire', metadata: { name: 'tidy.made', namespace: 'f1', resourceVersion: '9' }, verb: 'delete' },
     ],
-    why: 'undo implementer-old01',
+    title: 'Undo implementer-old01',
   });
 });
 

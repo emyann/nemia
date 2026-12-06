@@ -32,14 +32,13 @@ const endsAtStop = (text: string) => stopAt(text) < lineEnd(text);
 const endsAtLine = (text: string) => lineEnd(text) <= stopAt(text) && lineEnd(text) < text.length;
 
 /** What follows the first sentence of `text`, untrimmed: after its stop, or after its line break; empty where it is one sentence. */
-const restOf = (text: string) =>
-  endsAtStop(text) ? text.slice(stopAt(text) + 1) : endsAtLine(text) ? text.slice(lineEnd(text) + 1) : '';
+const restOf = (text: string) => (endsAtStop(text) ? text.slice(stopAt(text) + 1) : endsAtLine(text) ? text.slice(lineEnd(text) + 1) : '');
 
 const whyTitledSpec = spec<(why: string) => WhyTitled>({
   requires: ({ input: [why] }) => why.trim() !== '',
   ensures: {
     titleIsFirstSentence: {
-      description: "A reason whose first sentence ends at a stop is titled by that sentence, its stop kept",
+      description: 'A reason whose first sentence ends at a stop is titled by that sentence, its stop kept',
       condition: ({ input: [why], output }) => !endsAtStop(why.trim()) || output.title === why.trim().slice(0, stopAt(why.trim()) + 1),
     },
     titleIsFirstLine: {

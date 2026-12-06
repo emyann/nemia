@@ -203,7 +203,7 @@ async function proposed(page: Page) {
         spec: { workflow: WORKFLOWS.yours.name, step: 'plan', agent: AGENTS.seeded.name },
       },
     ],
-    why: 'the plan needs its notes written',
+    title: 'the plan needs its notes written',
   });
   if (made.status !== 201) throw new Refused(`the api makes the proposal — it answered ${made.status}: ${JSON.stringify(made.answer)}`);
   const name = (made.answer as { metadata: { name: string } }).metadata.name;

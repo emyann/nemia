@@ -2,7 +2,8 @@
  * The programs over a factory's proposals a caller asks of the api: list and read them; approve one (`approveProgram`), the caller's
  * standing read afresh and judged by `proposalApproval` — a user's outright where its roles grant it and every change and it holds every
  * rule the proposal grants, an agent's under a confirmed rule, never its own agent's — then applied at once where it is due
- * (`applyProgram`); decline one, judged by the api's roles (`declineProgram`). Each takes its caller explicitly and the store's
+ * (`applyProgram`); decline one, judged by the api's roles, recording its caller (`declineProgram`).
+ * Each takes its caller explicitly and the store's
  * place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
@@ -130,12 +131,14 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 
 /**
  * The proposal `name` of `factory` declined, written `declined`: what it is after. Refused `Conflict` for a proposal no longer waiting or
- * approved. Who may decline is the api's role gate (`create` on `proposals/decline`).
+ * approved, with who declined it and when as `declinedBy`. Who may decline is the api's role gate (`create` on `proposals/decline`).
+ * @param caller Who declines: the user's name, or the agent's, is recorded.
  * @param factory The proposal's factory.
  * @param name The proposal's name.
  */
-export const declineProgram = Effect.fn('declineProgram')(function* (factory: string, name: string) {
+export const declineProgram = Effect.fn('declineProgram')(function* (caller: ProposalCaller, factory: string, name: string) {
   const proposal = yield* proposalAt(factory, name);
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
-  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, message: 'it was declined.' });
+  const declinedBy = { ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }), at: new Date().toISOString() };
+  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, declinedBy, message: 'it was declined.' });
 });

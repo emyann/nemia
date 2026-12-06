@@ -1,6 +1,8 @@
 /** Who may do what: proposals, roles, request attributes, pairings and tokens. */
 export {
   ApprovedByOf,
+  DeclinedBy,
+  PROPOSAL_TITLE_MOST,
   Proposal,
   ProposalChange,
   ProposalCreate,

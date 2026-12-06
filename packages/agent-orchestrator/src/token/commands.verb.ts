@@ -33,13 +33,13 @@ import { TokenDoor, standingOf, type StandingTokenFiled } from './token.store.ts
 const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? args[key] : undefined);
 
 /** A user's roles, by the user's name: each role a binding that names the user binds, with the factory of a RoleBinding. */
-export type RolesOfUsers = (user: string) => readonly UserRole[];
+type RolesOfUsers = (user: string) => readonly UserRole[];
 
 /**
  * Reads the bindings once, to answer each user's roles: the built-in ClusterRoleBindings (`system:owner` for `owner`), the written
  * ClusterRoleBindings and the RoleBindings of every factory, each that names the user as a `User` subject.
  */
-export const rolesOfUsers = Effect.fnUntraced(function* () {
+const rolesOfUsers = Effect.fnUntraced(function* () {
   const door = yield* RoleDoor;
   const namesUser = (subjects: readonly RoleSubject[], user: string) => subjects.some((s) => s.kind === 'User' && s.name === user);
   const built = builtinClusterRoleBindings(new Date(0).toISOString());
@@ -145,7 +145,7 @@ export const TOKEN_RM: Served<Token> = {
 };
 
 /** `nemia auth whoami`: who the caller is. In process, the program is the owner; the api answers it for the caller it judged. */
-export const AUTH_WHOAMI: Served<SelfSubjectReview> = {
+const AUTH_WHOAMI: Served<SelfSubjectReview> = {
   ...AUTH_WHOAMI_WORDS,
   handler: () => Effect.succeed(reviewOf(OWNER)),
 };

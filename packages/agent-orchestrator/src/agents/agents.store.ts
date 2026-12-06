@@ -91,12 +91,8 @@ export function freezeDependencySkills(plugin: string, found: ReadonlyMap<string
   );
   const copied: string[] = [];
   for (const [name, dir] of names) {
-    try {
-      copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
-      copied.push(name);
-    } catch {
-      fs.rmSync(path.join(plugin, 'skills', name), { recursive: true, force: true });
-    }
+    copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
+    copied.push(name);
   }
   return copied.sort();
 }

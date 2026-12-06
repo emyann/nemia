@@ -252,6 +252,13 @@ describe('a SKILL.md copied into a session without its allowed-tools: every othe
   ];
   for (const [form, line] of FORMS)
     test(`the key is taken out when it is ${form}`, () => assert.equal(withoutAllowedTools('SKILL.md', WITH(line)), WITHOUT));
+  test('a frontmatter Nemia reads no further is cut as text, the key and its indented lines gone', () => {
+    const odd = (line: string) => `---\nname: s\ndescription: Use when: the user asks\n${line}license: MIT\n---\n${BODY}`;
+    const plain = odd('');
+    assert.equal(withoutAllowedTools('SKILL.md', odd('allowed-tools: Bash(*)\n')), plain);
+    assert.equal(withoutAllowedTools('SKILL.md', odd('allowed-tools:\n  - Bash(*)\n  - Read\n')), plain);
+    assert.equal(withoutAllowedTools('SKILL.md', plain), plain);
+  });
   test('a text without the key, or without frontmatter, is returned as it is', () => {
     assert.equal(withoutAllowedTools('SKILL.md', WITHOUT), WITHOUT);
     assert.equal(withoutAllowedTools('SKILL.md', 'No frontmatter.\n'), 'No frontmatter.\n');

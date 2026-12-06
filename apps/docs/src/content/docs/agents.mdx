@@ -146,7 +146,7 @@ Three things control what a session can do:
   repository's `.claude/settings.json` allows. Any other shell call is refused. That fence, not its tool list, is what keeps it
   read-only. The `sdlc` template's reviewer, Agora, is fenced this way (`packages/templates/sdlc/agents/agora/agent.yaml`).
 
-**A skill never widens the fence.** A skill's SKILL.md may carry an `allowed-tools` line, which Claude Code reads as permission to use those tools without asking. Nemia writes every skill it copies into a session without that line, whatever its source, so a skill you install cannot let a step do what its own `allowedTools` does not. Say what a step may run on the step or its agent.
+**A skill never widens the fence.** A skill's SKILL.md may carry an `allowed-tools` line, which Claude Code reads as permission to use those tools without asking. Nemia writes each skill it copies into a session without that line: the skills a step's agent names, whatever their source, and the skills a repository's dependencies ship. So a skill you install cannot let a step do what its own `allowedTools` does not. A skill that sits in the factory's home, or in the run's repository under `.claude/skills/`, is read by Claude Code from where it is, and keeps its `allowed-tools` line. Say what a step may run on the step or its agent.
 
 **Fences only tighten.** A step can narrow its agent's fence, never widen it. A step that tries is rejected when the workflow is read
 (`fenceRefusal`). Its denies add to the agent's, so it can never remove one. Its tools must be ones the agent has, and its permission

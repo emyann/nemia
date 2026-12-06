@@ -125,7 +125,7 @@ function SkillRow({
             {heldWords(skill)}
           </Body>
           {skill.installed !== null && (
-            <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="truncate">
+            <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
               {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
             </Body>
           )}

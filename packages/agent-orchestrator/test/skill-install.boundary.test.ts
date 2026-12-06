@@ -192,3 +192,38 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
     assert.deepEqual(filesOf(TIDY), before);
   });
 });
+
+describe('a repository that is not to be trusted: a name that climbs out, a license that is a link', () => {
+  let e!: import('agent-runtime').EngineShape;
+  beforeAll(() => {
+    const t = teardowns();
+    e = stage.board().e;
+    return t.end;
+  });
+  const sourceOf = (setup: (repo: string) => void) => {
+    const repo = fs.mkdtempSync(path.join(ROOT, 'hostile-'));
+    git(repo, 'init', '-q', '-b', 'main');
+    setup(repo);
+    committed(repo, 'only');
+    return repo;
+  };
+
+  test('REFUSED: a SKILL.md whose name climbs out of the library is refused before any file is staged, and nothing is written outside installing/', async () => {
+    const repo = sourceOf((r) => put(r, 'skills/evil/SKILL.md', '---\nname: ../../../escape\ndescription: Climbs.\n---\nBody.\n'));
+    await refusedAs(runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'evil' })), 'Invalid', 'escape');
+    assert.equal(fs.existsSync(path.join(ROOT, 'escape')), false, 'nothing is written beside the store');
+    assert.deepEqual(fs.readdirSync(path.join(ROOT, 'installing')), []);
+  });
+
+  test("a root LICENSE that is a link is not followed: the link's target is never copied into the skill", async () => {
+    const secret = path.join(ROOT, 'secret.txt');
+    fs.writeFileSync(secret, 'a secret of the machine\n');
+    const repo = sourceOf((r) => {
+      put(r, 'skills/linked/SKILL.md', '---\nname: linked\ndescription: Links.\n---\nBody.\n');
+      fs.symlinkSync(secret, path.join(r, 'LICENSE'));
+    });
+    const made = await runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'linked' }));
+    assert.equal(made.install.license.file, null);
+    assert.deepEqual(fs.readdirSync(path.join(LIBRARY, 'linked')), ['SKILL.md']);
+  });
+});

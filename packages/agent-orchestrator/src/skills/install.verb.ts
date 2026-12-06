@@ -18,6 +18,7 @@ import { PlaceService } from '../place/place.store.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { installedSkills, recordInstall, type SkillInstall } from '../library/library.store.ts';
 import { yourSkillsDir } from '../yours/yours.ts';
+import { skillNameRefusal } from '../agents/agents.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from './skill-door.store.ts';
 import type { SkillCopied } from './skills.store.ts';
@@ -85,6 +86,11 @@ export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
           const found = skillFolderIn(skillFoldersIn(tree), { path: read.path, skill: skill ?? null });
           if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
           const name = found.folder.name;
+          const bad = skillNameRefusal(name);
+          if (bad !== undefined)
+            return yield* Effect.fail(
+              new Invalid({ message: `${bad} Its SKILL.md names it so: fix its name: line, or install another skill.` }),
+            );
           const staged = yield* tried(() => stagedSkill(tree, found.folder, name, path.join(work, 'stage')));
           const copied = yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), yourSkillsDir(root));
           const install = pinOf(read.url, fetched, found.folder.path, staged);
@@ -147,6 +153,8 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
   handler: ({ name, discardEdits = false, dryRun = false }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
+      const bad = skillNameRefusal(name);
+      if (bad !== undefined) return yield* Effect.fail(new Invalid({ message: bad }));
       const pin = installedSkills(root)[name];
       if (pin === undefined)
         return yield* Effect.fail(
@@ -157,6 +165,7 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
       const library = yourSkillsDir(root);
       const dir = path.join(library, name);
       const localFiles = fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) ? filesOf(dir) : null;
+      const held = yield* (yield* SkillDoor).skills.there(SkillName.read(name), library);
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
@@ -194,7 +203,6 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
               }),
             );
           if (kind === 'updated') {
-            const held = yield* (yield* SkillDoor).skills.there(SkillName.read(name), library);
             yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), library, {
               over: held.kind === 'held' ? held.version : undefined,
             });

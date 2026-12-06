@@ -279,20 +279,31 @@ export function withPreload(file: string, text: string, on: boolean) {
 
 /**
  * `text`, a SKILL.md, without its `allowed-tools:` key, in any form it takes (a string, a block list or a flow list): each other key, its
- * form and its comments as written, and the body as it was. A text with no such key, or whose frontmatter does not read, is returned as
- * it is. What a session's plugin is given of a skill, so a skill never grants a session a tool its step's fence does not: the step's own
- * allow list is where its allows are said.
+ * form and its comments as written, and the body as it was. A text with no such key is returned as it is. A frontmatter Nemia's reader
+ * refuses is cut as text, the key's line and those indented under it, so a block that reader does not take still grants nothing. What a
+ * session's plugin is given of a skill, so a skill never grants a session a tool its step's fence does not: the step's own allow list is
+ * where its allows are said.
  * @param file What a refusal calls the SKILL.md.
  * @param text The SKILL.md's text.
  */
 export function withoutAllowedTools(file: string, text: string) {
   const { block } = splitFrontmatter(file, text);
-  const read = block === null ? null : frontmatterOrNull(block);
-  if (block === null || read === null || !read.entries.some(({ key }) => key === 'allowed-tools')) return text;
+  if (block === null) return text;
+  const read = frontmatterOrNull(block);
+  if (read !== null && !read.entries.some(({ key }) => key === 'allowed-tools')) return text;
   const normal = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
   const opened = FRONTMATTER.exec(normal);
   if (opened === null) return text;
-  return `---\n${withKey(file, block, 'allowed-tools', undefined)}---\n${normal.slice(opened[0].length)}`;
+  const rest = normal.slice(opened[0].length);
+  if (read !== null) return `---\n${withKey(file, block, 'allowed-tools', undefined)}---\n${rest}`;
+  const kept: string[] = [];
+  let inKey = false;
+  for (const line of block.replace(/\r\n/g, '\n').split('\n')) {
+    inKey = /^allowed-tools\s*:/.test(line) || (inKey && /^(\s|-\s)/.test(line));
+    if (!inKey) kept.push(line);
+  }
+  const cut = kept.join('\n').replace(/\n*$/, '\n');
+  return cut === block.replace(/\r\n/g, '\n').replace(/\n*$/, '\n') ? text : `---\n${cut}---\n${rest}`;
 }
 
 /**

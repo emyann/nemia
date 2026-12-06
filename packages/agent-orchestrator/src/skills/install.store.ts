@@ -93,7 +93,7 @@ export type StagedSkill = {
 
 /** The name of the file in `dir` that holds a license, or null. */
 const licenseIn = (dir: string) =>
-  fs.readdirSync(dir).find((name) => LICENSE_FILE.test(name) && fs.statSync(path.join(dir, name)).isFile()) ?? null;
+  fs.readdirSync(dir).find((name) => LICENSE_FILE.test(name) && fs.lstatSync(path.join(dir, name)).isFile()) ?? null;
 
 /**
  * The skill `folder` of the fetched repository `root` copied, whole, into `stage/<name>`: with its license beside its SKILL.md, the

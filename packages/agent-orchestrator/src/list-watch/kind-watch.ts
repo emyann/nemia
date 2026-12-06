@@ -95,6 +95,13 @@ const definitionOf = (kind: string) => (rest: string) => {
   return { namespace: scope.startsWith('_') ? null : scope, name: decodeURIComponent(name.join('/')) } satisfies Target;
 };
 
+/**
+ * Every skill, in every namespace, for a catalog's record: a skill installed from a catalog carries the catalog's name and label
+ * (`installedOf`), and which skills are pinned from it is read from the lock, which a key does not name, so a change of any catalog moves
+ * every skill's revision and a watch sends them again.
+ */
+const everySkill = () => ({ namespace: null, name: null }) satisfies Target;
+
 /** The index's record of what a factory's rules and instruction hold, which the Factory is made of: named by the factory's own name. */
 const wordsOfFactory = (rest: string) => {
   const [scope, of] = rest.split('/');
@@ -152,7 +159,10 @@ export const WATCHED_KINDS = {
   ],
   LibraryAdd: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
   Agent: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('agent') }],
-  Skill: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('skill') }],
+  Skill: [
+    { prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('skill') },
+    { prefix: '/registry/catalogs/', own: false, target: everySkill },
+  ],
   Workflow: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('workflow') }],
   Template: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('template') }],
   Run: [

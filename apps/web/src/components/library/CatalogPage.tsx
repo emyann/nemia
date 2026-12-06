@@ -71,7 +71,7 @@ export function CatalogPage({ name }: { name: string }) {
           <Column id="description" className={HEAD}>
             Description
           </Column>
-          <Column id="installed" className={`${HEAD} w-28`}>
+          <Column id="installed" className={`${HEAD} w-36`}>
             Installed
           </Column>
         </TableHeader>

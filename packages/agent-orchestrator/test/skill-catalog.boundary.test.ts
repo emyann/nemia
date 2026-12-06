@@ -31,6 +31,8 @@ import { runOver } from './placed.ts';
 import { staged } from './story.ts';
 import { names } from './assessed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { CatalogDoor } from '../src/skills/catalog.store.ts';
+import { Effect } from 'effect';
 
 const ROOT = scratch('wf-skill-catalog-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -170,6 +172,27 @@ describe('a catalog read from a repository: its items listed, its trust label se
     assert.notEqual(after.status.commit, before.status.commit);
     assert.equal(after.spec.trust, 'official');
     assert.equal(after.metadata.creationTimestamp, before.metadata.creationTimestamp);
+  });
+
+  test("REFUSED: a write over another's, and an add where the name is held, are Conflicts, and the label set while a read was made is not lost", async () => {
+    const doors = await runWith(
+      e,
+      Effect.map(CatalogDoor, (d) => d.catalogs),
+    );
+    const read = await runWith(e, doors.read('skillbox'));
+    assert.ok(read?.revision !== undefined, 'a record read carries the revision it was read at');
+    await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted' }));
+    await refusedAs(
+      runWith(e, doors.write({ ...read, spec: { ...read.spec, trust: 'unreviewed' } })),
+      'Conflict',
+      'nemia get catalog skillbox',
+    );
+    assert.equal((await runWith(e, catalogGet('skillbox'))).spec.trust, 'trusted', 'the stale write changed nothing');
+    const { revision: _held, ...fresh } = read;
+    await refusedAs(runWith(e, doors.write(fresh)), 'Conflict', '--name');
+    const updated = await runWith(e, CATALOGS_UPDATE.handler({ name: 'skillbox' }));
+    assert.equal(updated.spec.trust, 'trusted', 'an update keeps the label held when it writes');
+    await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'official' }));
   });
 
   test('a skill installed from the skill repository shows installed on its item and carries the catalog, whatever its label; removed with the catalog it carries none', async () => {

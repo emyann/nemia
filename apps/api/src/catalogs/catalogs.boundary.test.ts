@@ -46,16 +46,36 @@ const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, body?: unk
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 
+test('a catalog added with a trailing slash is the repository a skill installed without one is from, and is held once', async () => {
+  const sweeps = repository('sweeps', { 'sweep/SKILL.md': '---\nname: sweep\ndescription: Sweeps up.\n---\nSweep.\n' });
+  const added = await send('POST', '/api/catalogs', { source: `${sweeps}/`, trust: 'trusted' });
+  assert.equal(added.status, 201, await added.clone().text());
+  assert.equal(
+    (await send('POST', '/api/catalogs', { source: sweeps })).status,
+    409,
+    'the same repository typed another way is held already',
+  );
+  const installed = await send('POST', '/api/skills/install', { source: sweeps, skill: 'sweep' });
+  assert.equal(installed.status, 201, await installed.clone().text());
+  assert.deepEqual(((await installed.json()) as Skill).status.installed?.catalog, { name: 'sweeps', trust: 'trusted' });
+  const read = (await (await send('GET', '/api/catalogs/sweeps')).json()) as Catalog;
+  assert.deepEqual(
+    read.status.items.map((item) => item.installed),
+    [true],
+  );
+  assert.equal((await send('DELETE', '/api/catalogs/sweeps')).status, 200);
+});
+
 test('a catalog is added, listed, read and given a trust label, which an installed skill then carries, until the catalog is removed', async () => {
   const added = await send('POST', '/api/catalogs', { source: skills, trust: 'trusted' });
-  assert.equal(added.status, 200, await added.clone().text());
+  assert.equal(added.status, 201, await added.clone().text());
   const box = (await added.json()) as Catalog;
   assert.deepEqual([box.kind, box.metadata.name, box.status.shape, box.spec.trust], ['Catalog', 'skillbox', 'skills', 'trusted']);
   assert.deepEqual(
     box.status.items.map((item) => [item.name, item.kind, item.installed]),
     [['tidy', 'skill', false]],
   );
-  assert.equal((await send('POST', '/api/catalogs', { source: market })).status, 200);
+  assert.equal((await send('POST', '/api/catalogs', { source: market })).status, 201);
 
   const listed = (await (await send('GET', '/api/catalogs')).json()) as CatalogList;
   assert.deepEqual(listed.items.map((c) => c.metadata.name).sort(), ['fixture-market', 'skillbox']);

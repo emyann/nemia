@@ -24,7 +24,7 @@ const StoredItem = Schema.Struct({
   path: Schema.NullOr(Schema.String),
   source: Schema.NullOr(Schema.String),
 });
-export type StoredItem = typeof StoredItem.Type;
+type StoredItem = typeof StoredItem.Type;
 
 /** What was read of a catalog's repository, as kept. */
 const StoredRead = Schema.Struct({
@@ -36,11 +36,16 @@ const StoredRead = Schema.Struct({
   readAt: Schema.String,
   items: Schema.Array(StoredItem),
 });
-export type CatalogReadRecord = typeof StoredRead.Type;
+type CatalogReadRecord = typeof StoredRead.Type;
 
-/** A catalog as the store keeps it: its name, when it was added, its spec and what was read. */
+/**
+ * A catalog as the store keeps it: its name, when it was added, its spec and what was read. A record read carries the revision it was
+ * read at, which its write is made at, so a write over another's is refused; a new record carries none, and its write is refused where
+ * the name is held.
+ */
 export type CatalogRecord = {
   readonly name: string;
+  readonly revision?: number;
   readonly since: string;
   readonly spec: CatalogSpec;
   readonly read: CatalogReadRecord;
@@ -62,12 +67,17 @@ const named = (name: string) => {
   if (bad !== undefined) throw new Invalid({ message: bad });
 };
 
-/** A write raced by another between its read and its write, as a refusal. */
-const raced = (err: { readonly key: string }) =>
-  new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
+/** A write refused because the record was written by another since it was read, or the name is held: as a `Conflict` naming the fix. */
+const raced = (name: string, revision: number | undefined) => (err: { readonly key: string }) =>
+  new Conflict({
+    message:
+      revision === undefined
+        ? `a catalog named ${name} is already held: add this one under another name with nemia catalogs add <source> --name <name>.`
+        : `${err.key} was written by another since it was read: read the catalog again with nemia get catalog ${name}, and write it from that.`,
+  }) satisfies Refusal as Refusal;
 
 /** The record `text` holds under `key`, or why it is none, naming the key and the fix. */
-function recordIn(text: string, key: string, name: string) {
+function recordIn(text: string, key: string, name: string, revision: number) {
   const file = Schema.Struct({ since: Schema.String, spec: CatalogSpec, read: StoredRead });
   const fix = 'add the catalog again with nemia catalogs add, after removing it with nemia delete catalog';
   const json = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text);
@@ -77,7 +87,7 @@ function recordIn(text: string, key: string, name: string) {
     const { path: at, words } = firstRefusal(file, json.success);
     throw new Invalid({ message: `the record ${key}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
   }
-  return { name, since: read.success.since, spec: read.success.spec, read: read.success.read } satisfies CatalogRecord;
+  return { name, revision, since: read.success.since, spec: read.success.spec, read: read.success.read } satisfies CatalogRecord;
 }
 
 /**
@@ -86,7 +96,7 @@ function recordIn(text: string, key: string, name: string) {
  * @param open Opens the keyspace the records are held in, refused as opening it is.
  * @param held The keyspace a read reads, or undefined where the store holds none yet; `open` where every read may make it.
  */
-export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
+function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
   return {
     catalogs: {
       list: () =>
@@ -96,7 +106,7 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
           const { records } = yield* keyspace.list(PREFIX);
           const out: CatalogRecord[] = [];
           for (const record of records) {
-            out.push(yield* fromThrow(() => recordIn(record.value, record.key, record.key.slice(PREFIX.length))));
+            out.push(yield* fromThrow(() => recordIn(record.value, record.key, record.key.slice(PREFIX.length), record.revision)));
           }
           return out;
         }),
@@ -105,7 +115,7 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
           yield* fromThrow(() => named(name));
           const keyspace = yield* held;
           const record = keyspace === undefined ? undefined : yield* keyspace.get(`${PREFIX}${name}`);
-          return record === undefined ? undefined : yield* fromThrow(() => recordIn(record.value, record.key, name));
+          return record === undefined ? undefined : yield* fromThrow(() => recordIn(record.value, record.key, name, record.revision));
         }),
       write: (record) =>
         Effect.gen(function* () {
@@ -115,11 +125,13 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
           const value = JSON.stringify({ since: record.since, spec: record.spec, read: record.read });
           yield* keyspace
             .within((tx) =>
-              Effect.flatMap(tx.get(key), (there) =>
-                tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value }),
-              ),
+              tx.write(key, {
+                verb: record.revision === undefined ? 'create' : 'update',
+                expected: record.revision ?? null,
+                value,
+              }),
             )
-            .pipe(Effect.mapError(raced));
+            .pipe(Effect.mapError(raced(record.name, record.revision)));
           return record;
         }),
       remove: (name) =>
@@ -131,10 +143,12 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
           return yield* keyspace
             .within((tx) =>
               Effect.flatMap(tx.get(key), (there) =>
-                there === undefined ? Effect.succeed(false) : Effect.as(tx.write(key, { verb: 'delete', expected: null, value: '' }), true),
+                there === undefined
+                  ? Effect.succeed(false)
+                  : Effect.as(tx.write(key, { verb: 'delete', expected: there.revision, value: '' }), true),
               ),
             )
-            .pipe(Effect.mapError(raced));
+            .pipe(Effect.mapError(raced(name, 0)));
         }),
     },
   } satisfies CatalogDoorShape;
@@ -144,7 +158,7 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
  * The door over `door`: each write's spec checked by its Schema before it is written.
  * @param door The collection as the door's shape, read and written through.
  */
-export function catalogDoorOver(door: CatalogDoorShape) {
+function catalogDoorOver(door: CatalogDoorShape) {
   return {
     catalogs: {
       ...door.catalogs,

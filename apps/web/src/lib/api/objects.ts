@@ -876,8 +876,9 @@ export const proposals = {
     call((c) => c.proposals.decline({ params: { namespace, name } }), write(Proposal, PROPOSAL_JUDGED)),
 };
 
-/** What a write of a role or a binding may have done, and what to look at before writing again. */
+/** What a write of a catalog may have done, and what to look at before writing again. */
 const CATALOG_WRITTEN = 'The catalog may be changed: read the catalogs again before writing one again.';
+/** What a write of a role or a binding may have done, and what to look at before writing again. */
 const ROLE_WRITTEN = 'Roles and bindings may be changed: read them again before writing one again.';
 
 /** A factory's Roles, each written whole by the person alone. */

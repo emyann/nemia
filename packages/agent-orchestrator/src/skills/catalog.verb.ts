@@ -79,7 +79,7 @@ function marketplaceOf(text: string) {
  * @param url The repository's URL, as the source read.
  * @param asked The name the person asked for, null where none.
  */
-export function catalogReadIn(tree: string, url: string, asked: string | null) {
+function catalogReadIn(tree: string, url: string, asked: string | null) {
   const file = path.join(tree, MARKETPLACE_FILE);
   const marketplace = fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ? marketplaceOf(fs.readFileSync(file, 'utf8')) : null;
   const skills =
@@ -94,30 +94,30 @@ export function catalogReadIn(tree: string, url: string, asked: string | null) {
 }
 
 /** What `catalogs add`'s handler takes: the source as typed, and the ref, the name and the trust label where the person gave them. */
-export const CatalogAddInput = Schema.Struct({
+const CatalogAddInput = Schema.Struct({
   source: Schema.String,
   ref: Schema.optionalKey(Schema.String),
   name: Schema.optionalKey(Schema.String),
   trust: Schema.optionalKey(Schema.Literals(CATALOG_TRUSTS)),
 });
-export type CatalogAddInput = typeof CatalogAddInput.Type;
+type CatalogAddInput = typeof CatalogAddInput.Type;
 
 /** What `catalogs update`'s handler takes: the catalog's name. */
-export const CatalogUpdateInput = Schema.Struct({ name: Schema.String });
-export type CatalogUpdateInput = typeof CatalogUpdateInput.Type;
+const CatalogUpdateInput = Schema.Struct({ name: Schema.String });
+type CatalogUpdateInput = typeof CatalogUpdateInput.Type;
 
 /**
  * What `catalogs trust`'s handler takes: the catalog's name and its new label, and, where the write is a spec read before, its source, its
  * ref and the resourceVersion it read, which must be the ones held.
  */
-export const CatalogTrustInput = Schema.Struct({
+const CatalogTrustInput = Schema.Struct({
   name: Schema.String,
   trust: Schema.Literals(CATALOG_TRUSTS),
   source: Schema.optionalKey(Schema.String),
   ref: Schema.optionalKey(Schema.String),
   resourceVersion: Schema.optionalKey(Schema.String),
 });
-export type CatalogTrustInput = typeof CatalogTrustInput.Type;
+type CatalogTrustInput = typeof CatalogTrustInput.Type;
 
 /** The paths of the SKILL.md files the lock pins from the repository `url`. */
 const pinnedFrom = (home: string, url: string) =>
@@ -239,12 +239,6 @@ export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
           }),
         );
       const catalog = yield* readOf(read.url, ref ?? read.ref, name ?? null);
-      if (held.some((record) => record.name === catalog.name))
-        return yield* Effect.fail(
-          new Conflict({
-            message: `a catalog named ${catalog.name} is already held: add this one under another name with nemia catalogs add <source> --name <name>.`,
-          }),
-        );
       const written = yield* door.write({
         name: catalog.name,
         since: new Date().toISOString(),
@@ -256,7 +250,8 @@ export const CATALOGS_ADD: Served<Catalog, CatalogAddInput> = {
 };
 
 /**
- * A catalog read again at the tip of its ref, keeping its spec and when it was added.
+ * A catalog read again at the tip of its ref, keeping its spec and when it was added: the spec kept is the one held when the write is
+ * made, not the one held before the fetch, so a label set meanwhile stays; a write over another's is refused as `Conflict`.
  */
 export const CATALOGS_UPDATE: Served<Catalog, CatalogUpdateInput> = {
   ...CATALOGS_UPDATE_WORDS,
@@ -265,7 +260,8 @@ export const CATALOGS_UPDATE: Served<Catalog, CatalogUpdateInput> = {
     Effect.gen(function* () {
       const record = yield* heldCatalog(name);
       const again = yield* readOf(record.read.url, record.spec.ref ?? null, name);
-      const written = yield* (yield* CatalogDoor).catalogs.write({ ...record, read: again.read });
+      const fresh = yield* heldCatalog(name);
+      const written = yield* (yield* CatalogDoor).catalogs.write({ ...fresh, read: again.read });
       return yield* served(written);
     }),
 };

@@ -16,6 +16,8 @@ const catalogErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Fail
 
 const CatalogObject = Catalog.annotate({ identifier: 'Catalog' });
 const CatalogListObject = CatalogList.annotate({ identifier: 'CatalogList' });
+/** What an add answers: a 201 of the catalog made, as a skill's install does. */
+const CatalogMade = CatalogObject.pipe(Schema.annotate({ httpApiStatus: 201 }));
 
 /** The store's catalogs, which no namespace holds. */
 export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
@@ -27,9 +29,9 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
     OpenApi.Description,
     'Reads one catalog by its name: its source, trust label and the items of the commit last read. Reads no repository. Answers the Catalog.',
   ),
-  HttpApiEndpoint.post('add', '/api/catalogs', { payload: CatalogAdd, success: CatalogObject, error: catalogErrors }).annotate(
+  HttpApiEndpoint.post('add', '/api/catalogs', { payload: CatalogAdd, success: CatalogMade, error: catalogErrors }).annotate(
     OpenApi.Description,
-    "Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers the Catalog.",
+    "Adds a catalog by the person alone: fetches the repository's commit, reads it as a plugin marketplace or a skill repository and keeps its items. Refused where it is neither, or where the name or the repository is held. Answers 201 with the Catalog.",
   ),
   HttpApiEndpoint.put('put', '/api/catalogs/:name', {
     params: catalogParams,

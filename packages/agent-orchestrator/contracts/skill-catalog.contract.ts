@@ -9,6 +9,7 @@
  * no catalog. The name is the one the person asked for, else the marketplace's own, else the repository's last segment.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
+import type { CatalogItemKind, CatalogShape } from 'objects';
 import { repoNameOf as lastSegment } from '../src/skills/catalog/repo-name.ts';
 
 /** A plugin entry of `marketplace.json` as the store read it: its name, its description and its source as words, each null where absent. */
@@ -43,7 +44,7 @@ export type CatalogRead = {
  */
 export type CatalogItemFound = {
   readonly name: string;
-  readonly kind: 'plugin' | 'skill';
+  readonly kind: CatalogItemKind;
   readonly description: string | null;
   readonly path: string | null;
   readonly source: string | null;
@@ -51,7 +52,7 @@ export type CatalogItemFound = {
 
 /** A catalog read: its shape, its name and its items; or the refusal, naming the fix. */
 export type CatalogFound =
-  | { readonly kind: 'marketplace' | 'skills'; readonly name: string; readonly items: readonly CatalogItemFound[] }
+  | { readonly kind: CatalogShape; readonly name: string; readonly items: readonly CatalogItemFound[] }
   | { readonly kind: 'refused'; readonly message: string };
 
 /**

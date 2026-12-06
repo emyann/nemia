@@ -1,7 +1,8 @@
 /**
  * A catalog read from its repository, judged by what is pure (`contracts/skill-catalog.contract.ts` proves `catalogOf`): which shape the
  * fetched tree has, its items and the name it is kept under; and which catalog an installed skill's repository belongs to
- * (`catalogOfInstall`). The fetch and the files are `catalog.store.ts`'s.
+ * (`catalogOfInstall`). The fetch is `snapshot.store.ts`'s and the records are `catalog.store.ts`'s; the files of the fetched tree are read
+ * in `catalog.verb.ts` (`catalogReadIn`), since a store file may not import `install.store.ts`'s SKILL.md folders.
  */
 import { repoNameOf } from './repo-name.ts';
 import type { CatalogFound, CatalogOf, CatalogRead } from '../../../contracts/skill-catalog.contract.ts';

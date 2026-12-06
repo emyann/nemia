@@ -5,6 +5,7 @@ import { CutPress, CutSelect, CutTextField, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Body, Title } from '@/components/ui/ds';
 import { addCatalog, CATALOGS_KEY, catalogsQuery } from '@/lib/api/catalogs';
+import { Instant } from '@/components/time/Instant';
 import { TrustTag } from './TrustTag';
 
 /** The trust choices the add form offers. */
@@ -72,7 +73,7 @@ export function CatalogsPage() {
                 <TrustTag trust={catalog.spec.trust} />
                 <Body size="small" component="span" className="text-on-surface-variant">
                   {catalog.status.shape === 'marketplace' ? 'plugin marketplace' : 'skill repository'}, {catalog.status.items.length}{' '}
-                  {catalog.status.items.length === 1 ? 'item' : 'items'}
+                  {catalog.status.items.length === 1 ? 'item' : 'items'}, read <Instant at={catalog.status.readAt} about="Read" />
                 </Body>
               </Body>
               <Body size="small" component="p" className="font-mono break-all text-on-surface-variant">

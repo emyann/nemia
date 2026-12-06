@@ -17,6 +17,10 @@ export const ALL_READ: ReadonlySet<string> = new Set();
 /** The tasks whose sessions the look found ended, and what a part of the harnesses' look could not read. */
 export type LookReport = { ended: TaskId[]; unobserved: string[] };
 
+/**
+ * `isLive` of `core/session.ts`, written out as the contract states it: tsverify reads no `Set.has`, so the proved function cannot call
+ * that one. A state added to `RUNNING` or `NEEDS_HUMAN` is added here and in the contract.
+ */
 const isLive = (state: SessionState) =>
   state === 'submitted' || state === 'working' || state === 'input-required' || state === 'auth-required';
 

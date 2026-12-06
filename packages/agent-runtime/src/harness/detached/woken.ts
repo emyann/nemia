@@ -6,6 +6,7 @@
 import { Cause, Effect, Queue, Stream } from 'effect';
 import fs from 'node:fs';
 import net from 'node:net';
+import path from 'node:path';
 import { TaskId } from '../../core/model.ts';
 import { EndedRefused } from './ended-refused.ts';
 import { taskOfWake, wakeSocketOf } from './wake.ts';
@@ -23,6 +24,19 @@ const listened = (socket: string) =>
       resolve(false);
     });
   });
+
+/**
+ * What to do about a socket that could not be listened on, by what the error was.
+ * @param e The error `listen` raised.
+ * @param socket The socket's path.
+ */
+const adviceOf = (e: NodeJS.ErrnoException, socket: string) => {
+  if (e.code === 'EADDRINUSE') return `another process holds it: end that subscriber, or remove ${socket} if none runs`;
+  if (e.code === 'ENOENT') return 'the store root does not exist: create it, or point AE_ROOT or WF_ROOT at one that does';
+  if (e.code === 'EACCES') return `the folder cannot be written: give this user write access to ${path.dirname(socket)}`;
+  if (e.code === 'EINVAL' || e.code === 'ENAMETOOLONG') return 'the path is too long for a Unix socket: use a shorter store root';
+  return 'the look still finds every end; check the folder and the store root';
+};
 
 /**
  * The task ids sessions' workers wake the engine under `root` with, one for each line a worker sends, in the order they arrive. Fails with
@@ -64,7 +78,7 @@ export const endedOf = (root: string) =>
       });
       yield* Effect.acquireRelease(
         Effect.callback<void, EndedRefused>((resume) => {
-          server.once('error', (e) => resume(Effect.fail(refused(`${e.message}: use a shorter store root`))));
+          server.once('error', (e) => resume(Effect.fail(refused(`${e.message}: ${adviceOf(e, socket)}`))));
           server.listen(socket, () => {
             server.on('error', (e) => Queue.failCauseUnsafe(queue, Cause.fail(refused(e.message))));
             resume(Effect.void);

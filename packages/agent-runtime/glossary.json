@@ -400,10 +400,6 @@
       }
     },
     {
-      "term": "Wake",
-      "meaning": "the one line a detached worker sends on the engine's socket under the store once it has written its run's end, naming its session: it only says a task has an end to take, and the run file stays the record (`packages/agent-runtime/src/harness/detached/wake.ts`)."
-    },
-    {
       "term": "Task",
       "meaning": "the runtime's unit of work: a brief filed to run on a harness, with its attempts.",
       "see": {
@@ -426,6 +422,10 @@
       "term": "Transcript origin",
       "meaning": "where a harness's transcript event came from, as the harness said it: one of the Agent SDK's words for a message's origin (`ORIGIN_KINDS`: human, channel, peer, task-notification, coordinator, unclassified, observer, auto-continuation, observer-activity), or `unknown` for any word the SDK has not named, never read as a person's (`originOf`).",
       "type": "TranscriptOriginKind"
+    },
+    {
+      "term": "Wake",
+      "meaning": "the one line a detached worker sends on the engine's socket under the store once it has written its run's end, naming its session: it only says a task has an end to take, and the run file stays the record (`packages/agent-runtime/src/harness/detached/wake.ts`)."
     },
     {
       "term": "Lifecycle state",

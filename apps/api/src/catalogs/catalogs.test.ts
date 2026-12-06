@@ -1,7 +1,7 @@
 /**
- * An agent's session token is refused 403 `person-only` on every write of the catalogs, on the stand-ins (the runtime's test engine, the
- * test place): add, trust label, read again and remove, so no agent labels a catalog official, and nothing is written. Statuses and fields
- * are asserted, never a sentence.
+ * An agent's session token is refused 403 `person-only` on every write of the catalogs, on the stand-ins (the runtime's test
+ * engine, the test place): add, trust label, read again, plugin install, plugin update and remove, so no agent labels a catalog
+ * official, and nothing is written. Statuses and fields are asserted, never a sentence.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';
@@ -47,14 +47,16 @@ test("REFUSED: a session's token is refused 403 person-only on each write of a c
     await send('POST', '/api/catalogs', { source: '/nowhere', trust: 'official' }),
     await send('PUT', '/api/catalogs/any', { metadata: {}, spec: { source: '/nowhere', trust: 'official' } }),
     await send('POST', '/api/catalogs/any/update', {}),
+    await send('POST', '/api/catalogs/any/install', { plugin: 'kit' }),
+    await send('POST', '/api/catalogs/any/plugins/kit/update', {}),
     await send('DELETE', '/api/catalogs/any', {}),
   ];
   assert.deepEqual(
     refused.map((r) => r.status),
-    [403, 403, 403, 403],
+    [403, 403, 403, 403, 403, 403],
   );
   const reasons = await Promise.all(refused.map(async (r) => ((await r.json()) as { reason?: string }).reason));
-  assert.deepEqual(reasons, ['person-only', 'person-only', 'person-only', 'person-only']);
+  assert.deepEqual(reasons, Array(6).fill('person-only'));
   const listed = await app().request('/api/catalogs', { headers: { 'content-type': 'application/json' } });
   assert.equal(((await listed.json()) as { items: unknown[] }).items.length, 0);
 });

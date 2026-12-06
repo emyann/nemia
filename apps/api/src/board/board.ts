@@ -8,6 +8,13 @@
  * answers the file it names, else, but under `assets/`, the board's `index.html`, which routes it in the browser. A path that climbs
  * out of the folder, `..` encoded or not, is refused 400; with no board built, a 404 naming the build.
  *
+ * The board's build writes a brotli copy (`<file>.br`) and a gzip copy (`<file>.gz`) beside each compressible file
+ * (`apps/web/precompressed.ts`). A request that accepts one is answered its bytes as they are, by the q-values of its `Accept-Encoding`
+ * (`copyOf`, proved by `apps/api/contracts/board-copy.contract.ts`), with `Content-Encoding`, `Vary: Accept-Encoding`, the file's own type
+ * and cache header; Hono's `compress` leaves an answer that has a `Content-Encoding` alone, so the daemon compresses none of them. A file
+ * with no copy, or a request that accepts none, is sent as it is, and `compress` treats it as it does the api's own answers. A copy is no
+ * page: a path ending `.br` or `.gz` names no file.
+ *
  * A page carries no data of the store, so it needs no token, on any store (`needOf`, caller/caller.ts): the page that
  * asks for one must load. The disk is read through what app.ts hands it (`BoardFiles`), as the OpenAPI page's script is: a reader here
  * touches nothing of the machine.
@@ -15,9 +22,11 @@
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { Handler } from 'hono';
+import { accepts } from 'hono/accepts';
 import { runningRelease } from 'agent-orchestrator';
 import { answered, onPort } from '../caller/index.ts';
 import { ApiConfig, type ApiEnv } from '../layer.ts';
+import type { Coding, CopyOf, Copies, Weights } from '../../contracts/board-copy.contract.ts';
 
 /** The route the board is served on: every path, after the mount, before the api's 404. */
 export const BOARD_ROUTE = '/*';
@@ -74,12 +83,51 @@ export type BoardFiles = {
   readonly read: (file: string) => Promise<Uint8Array<ArrayBuffer>>;
 };
 
-/** `file` sent with its type, read afresh: the board's build replaces its files whole, under new names. */
-const sent = async (c: Parameters<Handler<ApiEnv>>[0], files: BoardFiles, file: string, cache: string) =>
-  c.body(await files.read(file), 200, {
+/**
+ * Which copy of a file answers a request, proved by `apps/api/contracts/board-copy.contract.ts`.
+ * @param weights The q-values of the request's `Accept-Encoding` for br, gzip and `*`.
+ * @param copies Which copies of the file the board's folder holds.
+ */
+export const copyOf: CopyOf = (weights, copies) => {
+  const own = (q: number | undefined) => q ?? weights.any ?? 0;
+  const br = copies.br && own(weights.br) > 0;
+  const gzip = copies.gzip && own(weights.gzip) > 0;
+  if (br && (!gzip || own(weights.br) >= own(weights.gzip))) return 'br';
+  return gzip ? 'gzip' : 'identity';
+};
+
+/** The q-values `Accept-Encoding`'s parsed list gives br, gzip and `*`; the first entry of a coding counts. */
+const weightsOf = (list: readonly { readonly type: string; readonly q: number }[]) => {
+  const q = (type: string) => list.find((accept) => accept.type.toLowerCase() === type)?.q;
+  return { br: q('br'), gzip: q('gzip'), any: q('*') } satisfies Weights;
+};
+
+/** Whether the last segment of `segments` is a copy's name, `.br` or `.gz`: a copy is never a page. */
+const isCopyName = (segments: readonly string[]) => /\.(br|gz)$/i.test(segments.at(-1) ?? '');
+
+/**
+ * `file` sent with its type, read afresh: the board's build replaces its files whole, under new names. Its copy answers where the
+ * request accepts one, with the file's own type and cache header.
+ */
+const sent = async (c: Parameters<Handler<ApiEnv>>[0], files: BoardFiles, file: string, cache: string) => {
+  const [br, gzip] = await Promise.all([files.isFile(`${file}.br`), files.isFile(`${file}.gz`)]);
+  const copies: Copies = { br, gzip };
+  const headers: Record<string, string> = {
     'content-type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
     'cache-control': cache,
-  });
+  };
+  if (!br && !gzip) return c.body(await files.read(file), 200, headers);
+  const coding = accepts(c, {
+    header: 'Accept-Encoding',
+    supports: [],
+    default: 'identity',
+    match: (list) => copyOf(weightsOf(list), copies),
+  }) as Coding;
+  headers['vary'] = 'Accept-Encoding';
+  if (coding === 'identity') return c.body(await files.read(file), 200, headers);
+  headers['content-encoding'] = coding;
+  return c.body(await files.read(`${file}${coding === 'br' ? '.br' : '.gz'}`), 200, headers);
+};
 
 /**
  * The board's handler over `files`: a file of its folder, its `index.html` for a route of the board's own, or the refusals above.
@@ -107,7 +155,7 @@ export const boardOf = (files: BoardFiles) =>
         404,
       );
     const file = path.join(dir, ...segments);
-    if (segments.length > 0 && (await files.isFile(file)))
+    if (segments.length > 0 && !isCopyName(segments) && (await files.isFile(file)))
       return sent(c, files, file, segments[0] === 'assets' ? 'public, max-age=31536000, immutable' : 'no-cache');
     if (segments[0] === 'assets') return c.notFound();
     return sent(c, files, index, 'no-cache');

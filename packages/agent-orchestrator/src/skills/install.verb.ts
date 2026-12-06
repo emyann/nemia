@@ -137,6 +137,12 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
             message: `${name} was not installed from a source: install it with nemia skills add <source>, or update only a skill that was installed that way.`,
           }),
         );
+      if (pin.plugin !== undefined)
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${name} was installed by the plugin ${pin.plugin}, and a plugin is updated whole: nemia plugins update ${pin.plugin}.`,
+          }),
+        );
       const library = yourSkillsDir(root);
       const dir = path.join(library, name);
       const localFiles = fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) ? filesOf(dir) : null;
@@ -210,7 +216,10 @@ export function installedOf(home: string, name: string, catalogs: readonly Catal
   if (pin === undefined) return undefined;
   const dir = path.join(yourSkillsDir(home), name);
   const edited = !fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) || installDigest(filesOf(dir)) !== pin.computedHash;
-  const from = catalogOfInstall(pin.sourceUrl, catalogs);
+  const from =
+    pin.plugin === undefined
+      ? catalogOfInstall(pin.sourceUrl, catalogs)
+      : (catalogs.find((catalog) => catalog.name === pin.plugin?.slice(pin.plugin.lastIndexOf('@') + 1)) ?? null);
   return {
     source: pin.source,
     sourceType: pin.sourceType,
@@ -221,6 +230,7 @@ export function installedOf(home: string, name: string, catalogs: readonly Catal
     license: pin.license,
     digest: pin.computedHash,
     edited,
+    ...(pin.plugin === undefined ? {} : { plugin: pin.plugin }),
     ...(from === null ? {} : { catalog: { name: from.name, trust: from.trust } }),
   };
 }

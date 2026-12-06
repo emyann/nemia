@@ -8,7 +8,7 @@ import { CopyId, CutFrame, CutTag, FRAMED_ROW, FRAMED_TABLE, MeaningTag, TableAt
 import { factoriesQuery } from '@/lib/api/factories';
 import { workflowNameOf } from '@/lib/api/workflows';
 import type { InboxEntry } from '@/lib/api/inbox';
-import { cardTag, clashWords, factoryRepoOf, triedShown, waitWords, type CardRefusal } from '@/lib/inbox';
+import { cardTag, clashWords, factoryRepoOf, labelsMissingSaid, triedShown, waitWords, type CardRefusal } from '@/lib/inbox';
 import { Instant } from '../time/Instant';
 import { CardActions, CardLink } from './CardActions';
 import { Refused, Tried } from './InboxParts';
@@ -64,6 +64,26 @@ function LabelValues({ labels }: { labels: Readonly<Record<string, string>> }) {
   );
 }
 
+/**
+ * The tag a card wears where it lacks label keys its factory requires: the keys, quiet in the colour of what a person weighs, and on
+ * hover the sentence that names the values its factory takes; none where it lacks none. It refuses nothing.
+ */
+function LabelsMissingTag({ entry }: { entry: InboxEntry }) {
+  const said = labelsMissingSaid(entry.labelsMissing);
+  if (said === null) return null;
+  return (
+    <span
+      title={said.sentence}
+      data-card-labels-missing={(entry.labelsMissing ?? []).map(({ key }) => key).join(' ')}
+      className="inline-flex w-fit"
+    >
+      <CutTag>
+        <MeaningTag hue="yours">{said.tag}</MeaningTag>
+      </CutTag>
+    </span>
+  );
+}
+
 /** What a card says under its title: the runs it reads, and what it waits on. */
 function Facts({ entry, compact }: { entry: InboxEntry; compact: boolean }) {
   const waits = (entry.waits ?? []).length > 0;
@@ -97,9 +117,9 @@ function Facts({ entry, compact }: { entry: InboxEntry; compact: boolean }) {
 /**
  * A card of the Inbox in a grid or a chain: a cut frame, in a colour only for a card at work, waiting on you, refused or stuck, with its
  * state's tag, its factory and workflow and when it was filed, its title linked to its page, its name with the control that copies it,
- * its labels, what it reads and what it waits on, the tick's last try where it has one, and its actions (`CardActions`). The compact
- * size, in a chain, leaves the labels and the line of what it waits on out: the chain's wires say it. `chain` is the cards of its
- * chain where the page draws it whole.
+ * its labels and a tag naming the label keys its factory requires that it lacks, what it reads and what it waits on, the tick's last
+ * try where it has one, and its actions (`CardActions`). The compact size, in a chain, leaves the labels, that tag and the line of what
+ * it waits on out: the chain's wires say it. `chain` is the cards of its chain where the page draws it whole.
  */
 export function InboxCard({
   entry,
@@ -137,6 +157,7 @@ export function InboxCard({
         </Body>
         <CopyId id={entry.name} short={compact} of="card" wrap={!compact} />
         {!compact && <LabelValues labels={entry.labels} />}
+        {!compact && <LabelsMissingTag entry={entry} />}
         <Facts entry={entry} compact={compact} />
         {!compact && triedShown(entry) && <TriedHere entry={entry} />}
         {refusal && <Refused refusal={{ ...refusal, entry }} />}
@@ -161,10 +182,11 @@ const FILED_SHOWN = 'hidden @3xl/page:table-cell';
 const WHERE_SHOWN = 'hidden @5xl/page:table-cell';
 
 /**
- * A card of the Inbox as a row of the list: its title linked to its page, its name with the control that copies it, its labels and what
- * it reads under it; its state's tag, or nothing; its factory and workflow; when it was filed; and its actions. The factory folds under
- * the title below the page column's 1024-pixel step, and the filing time below the frame grid's 768-pixel step. The row opens the
- * card's page on a press or Enter, through the board's router; a control inside it does its own thing.
+ * A card of the Inbox as a row of the list: its title linked to its page, its name with the control that copies it, its labels, the
+ * tag naming the label keys its factory requires that it lacks, and what it reads under it; its state's tag, or nothing; its factory
+ * and workflow; when it was filed; and its actions. The factory folds under the title below the page column's 1024-pixel step, and the
+ * filing time below the frame grid's 768-pixel step. The row opens the card's page on a press or Enter, through the board's router; a
+ * control inside it does its own thing.
  */
 function InboxRow({ entry }: { entry: InboxEntry }) {
   const [refusal, setRefusal] = useState<Omit<CardRefusal, 'entry'> | null>(null);
@@ -198,6 +220,7 @@ function InboxRow({ entry }: { entry: InboxEntry }) {
             {filed && <span className="@3xl/page:hidden">{filed}</span>}
           </Body>
           <LabelValues labels={entry.labels} />
+          <LabelsMissingTag entry={entry} />
           <Facts entry={entry} compact={false} />
           {refusal && <Refused refusal={{ ...refusal, entry }} />}
         </span>

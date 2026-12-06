@@ -130,6 +130,29 @@ export const PROPOSAL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { refused: 'Invalid' },
     },
   ],
+  'proposals.inPhases': [
+    { name: 'a factory with none lists none', walk: ({ door }) => settled(door.proposals.inPhases('acme', ['approved'])), says: [] },
+    {
+      name: "a factory's own in the phases asked, by name",
+      walk: async ({ door }) => {
+        await settled(door.proposals.create(aProposal('implementer-bbbbb')));
+        const made = await settled(door.proposals.create(aProposal('shipper-aaaaa')));
+        await settled(door.proposals.move(made, 'approve', kept(made)));
+        await settled(door.proposals.create(aProposal('implementer-ccccc', 'other')));
+        return {
+          approved: (await settled(door.proposals.inPhases('acme', ['approved']))).map((p) => p.metadata.name),
+          both: (await settled(door.proposals.inPhases('acme', ['approved', 'waiting']))).map((p) => p.metadata.name).sort(),
+          none: await settled(door.proposals.inPhases('acme', [])),
+        };
+      },
+      says: { approved: ['shipper-aaaaa'], both: ['implementer-bbbbb', 'shipper-aaaaa'], none: [] },
+    },
+    {
+      name: 'REFUSED: a name that is no factory is Invalid',
+      walk: ({ door }) => acted(door.proposals.inPhases('No Factory', ['approved'])),
+      says: { refused: 'Invalid' },
+    },
+  ],
   'proposals.read': [
     { name: 'none where none is made', walk: ({ door }) => settled(door.proposals.read('acme', 'implementer-aaaaa')), says: undefined },
     {

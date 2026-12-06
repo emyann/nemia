@@ -597,6 +597,7 @@ export {
 export type { InformerMemo } from './rest/informer.verb.ts';
 export { statusIndexLayer } from './run-status/run-status.store.ts';
 export { stampIndexLayer } from './runs/records.store.ts';
+export { proposalPhasesLayer } from './proposal/proposal.store.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';
 export type { PauseRuns } from './pause/pause.ts';

@@ -4,25 +4,30 @@
  * store's root can be asked: the import of the proposal files of before the keyspace, moved aside once imported, a key the keyspace holds
  * kept, a file that does not read left where it is.
  */
-import { test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { acted, doorFrom, settled, walkedOn } from '../../test/door-walks.ts';
 import { aProposal, PROPOSAL_WALKS } from '../../test/proposal-walks.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { ProposalDoor, proposalKeyspace, proposalsImported, type ProposalDoorShape } from './proposal.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { ProposalDoor, proposalKeyspace, proposalPhasesLayer, proposalsImported, type ProposalDoorShape } from './proposal.store.ts';
 import { proposalDoorMemory } from './memory.store.ts';
 
 /** The rooted door at `root`: each method given the store's root, as a program composed at it is. */
-function rootedAt(root: string) {
+function rootedAt(root: string, index?: ReturnType<typeof proposalPhasesLayer>) {
   const door = Effect.runSync(ProposalDoor);
+  const kept = index === undefined ? undefined : Effect.runSync(Effect.scoped(Layer.build(index)));
   const given = Object.fromEntries(
     Object.entries(door.proposals).map(([name, method]) => [
       name,
-      (...args: never[]) => Effect.provideService((method as (...a: never[]) => Effect.Effect<unknown>)(...args), StoreRoot, root),
+      (...args: never[]) => {
+        const run = Effect.provideService((method as (...a: never[]) => Effect.Effect<unknown>)(...args), StoreRoot, root);
+        return kept === undefined ? run : Effect.provideContext(run, kept);
+      },
     ]),
   );
   return { proposals: given } as unknown as ProposalDoorShape;
@@ -130,4 +135,43 @@ test('a store with no keyspace and no proposal file is read as holding no propos
   assert.deepEqual(await settled(door.proposals.factories()), []);
   assert.equal(await settled(door.proposals.read('acme', 'implementer-aaaaa')), undefined);
   assert.deepEqual(fs.readdirSync(root), []);
+});
+
+test('a read by phase with an index decodes only the records whose revision moved', async () => {
+  const root = scratch('wf-proposal-phases-');
+  const door = rootedAt(root, proposalPhasesLayer());
+  const names = ['implementer-aaaaa', 'implementer-bbbbb', 'implementer-ccccc'];
+  for (const name of names) await settled(door.proposals.create(aProposal(name)));
+  const made = await settled(door.proposals.read('acme', 'implementer-aaaaa'));
+  assert.ok(made);
+  await settled(door.proposals.move(made, 'approve', { ...made.status }));
+  const keyspace = Effect.runSync(keyspaceAt(keyspaceFile(root)));
+  const get = vi.spyOn(keyspace, 'get');
+  const list = vi.spyOn(keyspace, 'list');
+  const first = await settled(door.proposals.inPhases('acme', ['approved']));
+  assert.deepEqual(
+    first.map((p) => p.metadata.name),
+    ['implementer-aaaaa'],
+  );
+  expect(get).toHaveBeenCalledTimes(3);
+  get.mockClear();
+  const again = await settled(door.proposals.inPhases('acme', ['approved']));
+  assert.deepEqual(again, first);
+  expect(get).not.toHaveBeenCalled();
+  expect(list).not.toHaveBeenCalled();
+  const other = await settled(door.proposals.read('acme', 'implementer-bbbbb'));
+  assert.ok(other);
+  await settled(door.proposals.move(other, 'approve', { ...other.status }));
+  get.mockClear();
+  const moved = await settled(door.proposals.inPhases('acme', ['approved']));
+  assert.deepEqual(moved.map((p) => p.metadata.name).sort(), ['implementer-aaaaa', 'implementer-bbbbb']);
+  expect(get).toHaveBeenCalledTimes(1);
+  const approved = moved.find((p) => p.metadata.name === 'implementer-aaaaa');
+  assert.ok(approved);
+  await settled(door.proposals.move(approved, 'decline', { ...approved.status }));
+  const left = await settled(door.proposals.inPhases('acme', ['approved']));
+  assert.deepEqual(
+    left.map((p) => p.metadata.name),
+    ['implementer-bbbbb'],
+  );
 });

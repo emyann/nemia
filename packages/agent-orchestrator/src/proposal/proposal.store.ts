@@ -21,8 +21,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Context, Effect, Option, Result, Schema, Semaphore } from 'effect';
-import { Proposal, type ProposalStatus } from 'objects';
+import { Context, Effect, Layer, Option, Result, Schema, Semaphore } from 'effect';
+import { Proposal, type ProposalPhase, type ProposalStatus } from 'objects';
 import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
@@ -30,6 +30,22 @@ import { firstPiece } from '../piece/piece.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
+
+/** What a process keeps of a proposal's record (`ProposalPhases`): the revision it was read at, its phase and, where it was wanted, the proposal. */
+type PhaseRow = { readonly revision: number; readonly phase: ProposalPhase; readonly proposal?: Proposal };
+
+/**
+ * The index of the proposals' phases this process keeps, a `Context.Reference` whose default is none: each proposal's record by its key,
+ * as it stood at the revision it was read at, so a read by phase (`inPhases`) decodes only the records whose revision moved. A row is
+ * checked against its key's current revision on every read, so the index never answers for a write it did not see; in memory alone, empty
+ * after a restart. A process given none decodes each record it reads.
+ */
+export const ProposalPhases = Context.Reference<Map<string, PhaseRow> | undefined>('agent-orchestrator/ProposalPhases', {
+  defaultValue: () => undefined,
+});
+
+/** One index of the proposals' phases for a process, made by its layer: the api gives one per app. */
+export const proposalPhasesLayer = () => Layer.sync(ProposalPhases, () => new Map<string, PhaseRow>());
 
 /** The process that applies a proposal: its pid, and when it started where the machine says, as `thisProcess` names it. */
 export type ProposalHolder = { readonly pid: number; readonly procStart?: number };
@@ -43,6 +59,7 @@ type ProposalRecordsShape = {
     readonly factories: () => Effect.Effect<readonly string[], Refusal>;
     readonly list: (factory: string) => Effect.Effect<readonly Proposal[], Refusal>;
     readonly listed: (factory: string) => Effect.Effect<{ readonly items: readonly Proposal[]; readonly revision: number }, Refusal>;
+    readonly inPhases: (factory: string, phases: readonly ProposalPhase[]) => Effect.Effect<readonly Proposal[], Refusal>;
     readonly read: (factory: string, name: string) => Effect.Effect<Proposal | undefined, Refusal>;
     readonly create: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
     readonly update: (proposal: Proposal) => Effect.Effect<Proposal, Refusal>;
@@ -59,6 +76,7 @@ export type ProposalDoorShape = {
     readonly factories: ProposalRecordsShape['proposals']['factories'];
     readonly list: ProposalRecordsShape['proposals']['list'];
     readonly listed: ProposalRecordsShape['proposals']['listed'];
+    readonly inPhases: ProposalRecordsShape['proposals']['inPhases'];
     readonly read: ProposalRecordsShape['proposals']['read'];
     readonly create: (proposal: ProposalMade) => Effect.Effect<Proposal, Refusal>;
     readonly move: (
@@ -221,6 +239,39 @@ export function proposalRecords(open: Effect.Effect<Keyspace, Refusal>, held: Ef
       for (const record of records) items.push(yield* fromThrow(() => proposalOf(record)));
       return { items, revision };
     });
+  const inPhases = (factory: string, phases: readonly ProposalPhase[]) =>
+    Effect.gen(function* () {
+      yield* fromThrow(() => {
+        const bad = factoryNameRefusal(factory);
+        if (bad !== undefined) throw new Invalid({ message: bad });
+      });
+      const keyspace = yield* held;
+      if (keyspace === undefined) return [] as Proposal[];
+      const index = yield* ProposalPhases;
+      if (index === undefined) return (yield* listed(factory)).items.filter((p) => phases.includes(p.status.phase));
+      const prefix = factoryPrefix(factory);
+      const revisions = yield* keyspace.revisions(prefix);
+      for (const key of index.keys()) if (key.startsWith(prefix) && !revisions.has(key)) index.delete(key);
+      const found: Proposal[] = [];
+      for (const [key, revision] of revisions) {
+        const row = index.get(key);
+        const wanted = row !== undefined && row.revision === revision && (row.proposal !== undefined || !phases.includes(row.phase));
+        if (wanted) {
+          if (row.proposal !== undefined && phases.includes(row.phase)) found.push(row.proposal);
+          continue;
+        }
+        const record = yield* keyspace.get(key);
+        if (record === undefined) {
+          index.delete(key);
+          continue;
+        }
+        const proposal = yield* fromThrow(() => proposalOf(record));
+        const acts = phases.includes(proposal.status.phase);
+        index.set(key, { revision: record.revision, phase: proposal.status.phase, ...(acts ? { proposal } : {}) });
+        if (acts) found.push(proposal);
+      }
+      return found;
+    });
   const written = (proposal: Proposal, verb: 'create' | 'update') =>
     Effect.gen(function* () {
       const factory = yield* fromThrow(() => factoryOf(proposal));
@@ -242,6 +293,7 @@ export function proposalRecords(open: Effect.Effect<Keyspace, Refusal>, held: Ef
         }),
       list: (factory) => Effect.map(listed(factory), (l) => l.items),
       listed,
+      inPhases,
       read: (factory, name) =>
         Effect.gen(function* () {
           yield* fromThrow(() => proposalNamed(factory, name));

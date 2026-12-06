@@ -406,6 +406,20 @@
       "type": "RoleRule"
     },
     {
+      "term": "Audit event",
+      "meaning": "one request that wrote, recorded once at the api's door in the shape of Kubernetes' audit Event: who made it (a user, or an agent's session, and the token it used), when, the endpoint and verb, the object's resource, name and factory, and how it was answered; read by user and since when (`AuditEvent`, `packages/objects/src/audit.ts`).",
+      "type": "AuditEvent"
+    },
+    {
+      "term": "Audit outcome",
+      "meaning": "how the api answered a write it recorded: `Success` for a 2xx status, `Failure` for any other (`AuditOutcome`, `packages/objects/src/words.ts`).",
+      "type": "AuditOutcome",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of one HTTP status, made once when the request is answered"
+      }
+    },
+    {
       "term": "Event request",
       "meaning": "the call an Ungranted Event is of: who made it, its verb, resource, sub-resource, name, factory and command word (`EventRequest`, `packages/objects/src/event.ts`).",
       "type": "EventRequest"

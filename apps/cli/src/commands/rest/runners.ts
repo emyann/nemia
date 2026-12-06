@@ -6,6 +6,7 @@
 import type { RestCommand } from 'objects';
 import type { Runner } from '../runner.ts';
 import { access } from './access.ts';
+import { audit } from './audit.ts';
 import { authWhoami } from './auth.ts';
 import { series } from './meters.ts';
 import { status } from './nemia.ts';
@@ -30,5 +31,6 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   'token ls': tokenLs,
   'token rm': tokenRm,
   'auth whoami': authWhoami,
+  audit,
   access,
 };

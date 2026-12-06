@@ -36,6 +36,7 @@ const ACCOUNT_ITEMS = [
   { id: 'setup', label: 'Setup', href: '/setup', glyph: 'setup' },
   { id: 'tokens', label: 'Tokens', href: '/tokens', glyph: 'tokens' },
   { id: 'roles', label: 'Roles', href: '/roles', glyph: 'roles' },
+  { id: 'audit', label: 'Audit log', href: '/audit', glyph: 'audit' },
 ] as const;
 
 /** The fold button's glyph, the drawing's own: a window with its sidebar marked. */
@@ -258,7 +259,7 @@ function FactoryLine({
   );
 }
 
-/** The account block's menu: Settings, Setup, Tokens and Roles, each a link with its glyph, under Account. */
+/** The account block's menu: Settings, Setup, Tokens, Roles and Audit log, each a link with its glyph, under Account. */
 function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
   return (
     <Menu

@@ -468,6 +468,12 @@ kept saying a harness's word for good (`HARNESS_KEPT`, rule 4) are no debt and d
 
 Nothing here moves until its own card; a change elsewhere does not move it on the side.
 
+**The record of writes.** The api records every write it takes, once, at its door past the caller gate (`apps/api/src/audit`), and hands it
+to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the `auditevents` records, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
+append-only record in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
+time; `nemia audit` and the board's Audit log read it. Each entry carries the command that takes the write back where one exists
+(`writeTakeBack`); no new take-back is built for it.
+
 ## The controllers
 
 A **controller** is a control loop in Kubernetes' sense: it owns a kind the api serves, reads its objects as declared, acts until the world matches, and writes the object's status (or the record that status is read from). Each lives in `packages/agent-orchestrator/src/controller/<kind>.verb.ts`, holding the loop and its pace alone; its pass stays in its kind's folder. `up` (`src/daemon/up.verb.ts`) starts them, and `test/boundary.test.ts` holds the folder (every file a verb, and `up` alone imports one).

@@ -49,7 +49,7 @@ export const sidebarPlaceLitOf = (page: Page) => sidebarOf(page).locator('a[data
 /** The control at the end of the open factory's line, which opens its Settings. */
 export const settingsOf = (page: Page) => sidebarOf(page).locator('a[data-sidebar-settings]') satisfies Locator;
 
-/** The account block at the sidebar's foot, which opens the menu of Settings, Setup, Tokens and Roles. */
+/** The account block at the sidebar's foot, which opens the menu of Settings, Setup, Tokens, Roles and Audit log. */
 export const accountOf = (page: Page) => sidebarOf(page).locator('[data-sidebar-account]') satisfies Locator;
 
 /** The account block lit: the page is one of the Settings tabs. */

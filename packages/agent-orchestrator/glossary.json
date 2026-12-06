@@ -1014,6 +1014,11 @@
       "type": "UngrantedRecord"
     },
     {
+      "term": "Audit door",
+      "meaning": "the one writer of the record of writes, `/registry/auditevents/<day>/…`: one entry for each request the api took that wrote, kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
+      "type": "AuditDoor"
+    },
+    {
       "term": "Token subject",
       "meaning": "what a session token was minted for, the subject its roles are bound to: an agent (a session, or a command that runs as one), a step (a command node or check whose step names no agent) or a program (`TokenSubject`, `packages/agent-orchestrator/contracts/session-caller.contract.ts`).",
       "type": "TokenSubject"

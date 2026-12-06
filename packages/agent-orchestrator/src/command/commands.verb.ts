@@ -36,6 +36,7 @@ import { STATUS } from '../nemia/status.verb.ts';
 import { ACCESS } from '../role/access.verb.ts';
 import { MEMORY } from '../nemia/memory.verb.ts';
 import { SERVICE_COMMANDS } from '../service/restart.verb.ts';
+import { AUDIT_COMMANDS } from '../audit/commands.verb.ts';
 import { TOKEN_COMMANDS } from '../token/commands.verb.ts';
 import { PAIRING_COMMANDS } from '../pairing/commands.verb.ts';
 import { NEEDS_COMMANDS } from '../needs/commands.verb.ts';
@@ -95,6 +96,7 @@ export const COMMANDS: readonly (Command | Served)[] = [
   ...SERVICE_COMMANDS,
   ...NEEDS_COMMANDS,
   ...TOKEN_COMMANDS,
+  ...AUDIT_COMMANDS,
   ...PAIRING_COMMANDS,
   ...CLAUDE_TOKEN_COMMANDS,
   ...RELEASES,

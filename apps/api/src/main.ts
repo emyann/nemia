@@ -123,6 +123,7 @@ const listening = Effect.acquireRelease(
  */
 const tickedIn = repoOf(process.env, (at) => fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() ?? false, running) ?? process.cwd();
 
+const daemonAsk = daemonQuota(asker, (name) => engineRead('quota', e.quota(name)));
 const asked = args;
 const informer = Context.get(services, Informer);
 if (asked.ticks && informer !== undefined) awaitingFirstPass(informer);
@@ -134,7 +135,7 @@ else
       repo: tickedIn,
       holder: 'api',
       series: [STEP_FOLLOWS],
-      quota: (name) => Effect.promise(() => daemonQuota(asker, name, () => engineRead('quota', e.quota(name)))()),
+      quota: (name) => Effect.promise(() => daemonAsk(name)),
       onTaken: () =>
         Effect.map(listening, (served) => void holdUrl(Context.get(services, StoreRoot), `http://${leaseHostOf(host)}:${served.port}`)),
     }).pipe(

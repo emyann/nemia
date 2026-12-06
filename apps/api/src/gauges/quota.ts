@@ -448,29 +448,39 @@ export const QUOTA_DAEMON_WAIT_MS = 30_000;
 
 /**
  * A board's quota as the runtime words an answer: a `fresh` one's windows, as the board shows them, keys the board does not know left out;
- * any other state an answer with no windows, which the daemon records nothing of — and so is a token's windows its sessions heard
- * (`heard`), a reading of a turn gone by and no ask's answer, which the daemon records nothing of either, as before. Pure.
+ * any other state an answer with no windows, which the daemon records nothing of. A token's windows its sessions heard (`heard`) are
+ * answered as an ask's are, once per hearing: a hearing no newer than `recorded`, the last one answered, is answered with no windows, and
+ * so is a window whose reset has passed since, its percent being of a window that is over. Pure.
  * @param q The board's quota, as quotaOf judges it.
+ * @param recorded When the hearing last answered with windows was received (`heard.at`), or null where none was.
  */
-export function harnessQuotaOf(q: Quota) {
+export function harnessQuotaOf(q: Quota, recorded: string | null = null) {
   if (q.state !== 'fresh') return { kind: 'unknown', what: `the board's quota is ${q.state}` } satisfies HarnessQuota;
-  if (q.heard) return { kind: 'unknown', what: "the board's quota is what a token's sessions heard" } satisfies HarnessQuota;
-  const limits = q.windows.map(({ key, usedPercentage, resetsAt }) => ({ key, usedPercentage, resetsAt }));
+  if (q.heard && recorded !== null && Date.parse(q.heard.at) <= Date.parse(recorded))
+    return { kind: 'unknown', what: `the hearing of ${q.heard.at} is recorded already` } satisfies HarnessQuota;
+  const windows = q.heard ? q.windows.filter((w) => !w.reset) : q.windows;
+  if (!windows.length) return { kind: 'unknown', what: 'every window its sessions heard has reset since' } satisfies HarnessQuota;
+  const limits = windows.map(({ key, usedPercentage, resetsAt }) => ({ key, usedPercentage, resetsAt }));
   return { kind: 'windows', limits, subscription: q.subscription } satisfies HarnessQuota;
 }
 
 /**
- * The daemon's ask of `harness`'s quota, through `read`, the asker the boards read (`QuotaAsker`), so a board and the daemon reading the
+ * The daemon's ask of a harness's quota, through `read`, the asker the boards read (`QuotaAsker`), so a board and the daemon reading the
  * same harness share one keep, one backoff and one ask in flight: `ask` reaches the engine only when the asker would for a board, and
- * its read waits `QUOTA_DAEMON_WAIT_MS`.
+ * its read waits `QUOTA_DAEMON_WAIT_MS`. It holds, for each harness, the hearing it last answered with windows, so a token's reading is
+ * answered once per hearing (`harnessQuotaOf`); one for a daemon.
  * @param read The asker the boards read.
- * @param harness The harness whose quota is asked, by its name.
- * @param ask The engine's ask of the quota, made only when the asker would make it for a board.
+ * @param ask The engine's ask of a harness's quota, by its name, made only when the asker would make it for a board.
  */
-export const daemonQuota =
-  (read: ReadQuota, harness: string, ask: () => Promise<HarnessQuota>) =>
-  (env: NodeJS.ProcessEnv = process.env) =>
-    read({ ask, harness, env, waitMs: QUOTA_DAEMON_WAIT_MS }).then(harnessQuotaOf) satisfies Promise<HarnessQuota>;
+export function daemonQuota(read: ReadQuota, ask: (harness: string) => Promise<HarnessQuota>) {
+  const recorded = new Map<string, string>();
+  return async (harness: string, env: NodeJS.ProcessEnv = process.env) => {
+    const q = await read({ ask: () => ask(harness), harness, env, waitMs: QUOTA_DAEMON_WAIT_MS });
+    const answer = harnessQuotaOf(q, recorded.get(harness) ?? null);
+    if (answer.kind === 'windows' && q.heard) recorded.set(harness, q.heard.at);
+    return answer satisfies HarnessQuota;
+  };
+}
 
 /** The quota asker every board's read shares, one for an app (`live`, a fresh `makeQuota`): a test gives its own with `layer`. */
 export class QuotaAsker extends Context.Service<QuotaAsker, ReadQuota>()('api/QuotaAsker') {

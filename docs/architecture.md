@@ -305,7 +305,7 @@ and words the board's answer (`test/writers-cli.test.ts`, `apps/api/src/agents/w
 
 **A proposal is how a factory's definitions change by an agent's hand**, and each layer owns one part of it. The kinds are
 `objects`'s (`Proposal`, `packages/objects/src/proposal.ts`, its words closed in `words.ts`:
-`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`, `PERSON_APPROVED_RESOURCES`), and so are the routes that
+`PROPOSAL_PHASES`, `APPLY_AT`, `CHANGE_VERBS`, `PROPOSABLE_KINDS`, `PROPOSAL_REFUSALS`, `TOKEN_REFUSALS`, `ROLE_REF_KINDS`, `ROLE_ORIGINS`), and so are the routes that
 serve them (`ProposalsGroup`, `packages/objects/src/proposal-api.ts`) and the two refusals by who calls, `Forbidden`
 (403, with its `reason`) and `Unauthorized` (401). The judgement is the orchestrator's, pure and proved, each typed by its contract under
 `packages/agent-orchestrator/contracts/`: who may propose (`mayPropose`: any agent, in its own factory) and who may approve
@@ -368,26 +368,37 @@ level-triggered, so a board in use never meets the page; it ends with Settings' 
 cookie and leaves its `board-<day>` token to `nemia token rm`) or with the token retired, refused `unknown-token`, which clears it.
 What is not weakened: every route the api answers still needs a credential on every store, loopback included (`needOf` and
 `token-need.contract.ts` unchanged), since a web page open in the person's browser can send requests to a local port, and its
-`SameSite=Strict` cookie and the unchanged write guard are what keep such a page from starting a run or approving a gate. Only the
-person mints a link (`personOnly` and the floor keep `links.mint` from an agent's token, `nemia open` is class `none`), a link's claim
-mints a person's token alone, and renewal sets again only a person's token the browser already sent, by the cookie, on a read: no
+`SameSite=Strict` cookie and the unchanged write guard are what keep such a page from starting a run or approving a gate. Only a
+user mints a link (the roles judge it, and a session, which has no user, is refused `no-user`; `nemia open` is class `none`), a link's claim
+mints a token that signs in the user who minted it, and renewal sets again only a person's token the browser already sent, by the cookie, on a read: no
 agent's token is minted or renewed by any of it, and a session's or an agent's token kept in a browser lapses with its cookie. One risk
 is left as the installer leaves it: the link is on the opener's command line for a moment, where another user of a shared Linux
 machine could read it with `ps` and claim it first. Who acted stays readable (`actorWords`, objects): a write from the person's browser
 is `the person, on board-<day>`; from their terminal, `the person, on local`; from an agent's standing token, `<agent>, by its token
 <name>` (`the token <name>` where the agent is named after it); from an agent's session, `<agent>, of <run>/<step>`.
 
+**Roles judge access, and no caller grants more than it holds.** There is no route the person alone reaches: `admin` opens every route the
+old owner-only guard closed, and the built-in `edit` and `view` grant none of them (the access resources, `ACCESS_RESOURCES`, and
+the writes of the machine, `MACHINE_RESOURCES`, in `objects`' `request-attributes.ts`); the api refuses such a call at every access mode
+unless a role grants it (`adminAlone`). Kubernetes' rule against escalation holds beside it, in the orchestrator's pure
+`escalationOf` (`contracts/escalation.contract.ts`): a Role, ClusterRole or binding is written only by a caller that holds every rule
+it would grant, at its scope; a token is minted for a user only by a caller that holds every permission that user holds; a proposal is
+approved only by a caller whose roles grant the approval and every change and who holds every rule of each Role and RoleBinding it
+writes (`escalates`, 403). No caller but `owner` mints or retires a credential that signs in `owner` (`owner-credential`). Nemia has no
+`bind` or `escalate` verb. A user approves outright, its own proposals among them; an agent only under a rule a user confirmed, in its
+own factory, and never its own agent's proposal. The MCP port lists to each caller only the tools its roles grant somewhere
+(`grantedSomewhere`), since the MCP specification has no field to mark a tool unavailable; a call is still judged by the roles.
+
 **The person's folder listing names folders, under the store's roots alone** (a security change, reviewed as one, 2026-11-19). The
 board's "Where is the work?" helps a path field by `GET /api/folders?path=<typed>` (`foldersNamed`,
 `packages/agent-orchestrator/src/factory/folders/folders.verb.ts`), which lets the person read folder names on the machine the daemon
-runs on. It is bounded four ways. Who: the person alone (`personOnly`): an agent's token, standing or a session's, is refused 403
-`person-only`. Where: only under the roots the store names, `WF_FOLDER_ROOTS` (absolute paths, split by the path delimiter), else the
+runs on. It is bounded four ways. Who: `admin` alone (`folders` is among the access resources, and the api refuses a call no role grants at every
+access mode): a caller whose roles do not grant it is refused 403 `ungranted`. Where: only under the roots the store names, `WF_FOLDER_ROOTS` (absolute paths, split by the path delimiter), else the
 home of the user the daemon runs as, judged after `fs.realpath`, so a link out of a root is judged where it leads, and never inside a
 store, `WF_ROOT` or the runtime's `AE_ROOT` (`folderReach`, proved by `packages/agent-orchestrator/contracts/folder-reach.contract.ts`).
 What: names of folders, and whether the typed folder is a git repository; never a file, a size, a time or a byte of contents, a hidden
 folder only when the typed name opens with a dot, at most 50 names with a word that more were left out (`folderNamesShown`,
-`packages/agent-orchestrator/contracts/folder-names.contract.ts`). How much: one folder a request. The two writes it serves are the
-person's alone too: `POST /api/folders/repository` makes a folder under the roots a git repository with one empty first commit, adding
+`packages/agent-orchestrator/contracts/folder-names.contract.ts`). How much: one folder a request. The two writes it serves are `admin`'s alone too (`MACHINE_RESOURCES`): `POST /api/folders/repository` makes a folder under the roots a git repository with one empty first commit, adding
 none of its files, and `POST /api/repositories` makes an empty repository under `<WF_ROOT>/repositories/`, both through the place's
 `init` verb. A path outside the roots can still be given as a volume by its whole path: it only gets no help. The residual risk: a page
 open in the person's browser cannot read the listing (the board's cookie is `SameSite=Strict`, and the api answers no CORS), but

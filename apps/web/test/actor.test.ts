@@ -113,7 +113,7 @@ test('the tokens are read by GET /api/tokens, decoded as objects says them', asy
 });
 
 test('REFUSED: an agent reading the tokens is refused 403, rejected as the read refusal it is', async (t) => {
-  answering(t, { error: 'the person alone lists tokens', reason: 'person-only' }, 403);
+  answering(t, { error: 'no role grants listing tokens', reason: 'ungranted' }, 403);
   await assert.rejects(
     async () => tokensQuery.queryFn!({} as never),
     (err: unknown) => err instanceof ReadRefusal && err.status === 403,

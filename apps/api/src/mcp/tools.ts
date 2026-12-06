@@ -6,8 +6,8 @@
  * is added here: the hints of its verb's class and its endpoint's method (`toolHints`), and a card's files given inline (`inlineInput`,
  * files.ts). What `toolWordsOf` throws is thrown as the tools are built.
  */
-import { type CommandSpec } from 'agent-orchestrator';
-import { type DescribedApi, type GeneralWords, type LinkWords, toolDescriptionOf, toolWordsOf } from 'objects';
+import { type CommandSpec, type GrantReach } from 'agent-orchestrator';
+import { type DescribedApi, type GeneralWords, type LinkWords, REQUEST_ATTRIBUTES, toolDescriptionOf, toolWordsOf } from 'objects';
 import type { ToolHints } from '../../contracts/tool-hints.contract.ts';
 import { fileKeysOf, inlineInput } from './files.ts';
 import { classWordOf, toolHints } from './hints.ts';
@@ -51,4 +51,18 @@ export function portTools(table: readonly PortVerb[], verbs: readonly PortVerb[]
       ...described,
     } satisfies PortLinkTool;
   });
+}
+
+/**
+ * What a tool reaches, as a role rule names it: the verb, resource and sub-resource of the endpoint a link tool calls, and of every
+ * endpoint a general tool's command word names (`get` reaches each list and read, `delete` each removal). The port lists a tool to a caller
+ * whose roles grant some of these, somewhere (`grantedSomewhere`).
+ * @param tool The tool, as `portTools` makes it.
+ */
+export function reachOf(tool: PortTool) {
+  const rows: readonly { readonly verb: GrantReach['verb']; readonly resource: string; readonly subresource: string | null }[] =
+    tool.kind === 'link'
+      ? [REQUEST_ATTRIBUTES[tool.endpoint]]
+      : Object.values(REQUEST_ATTRIBUTES).filter((row) => row.command === tool.entry);
+  return rows.map(({ verb, resource, subresource }) => ({ verb, resource, subresource }) satisfies GrantReach);
 }

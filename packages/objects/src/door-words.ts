@@ -108,7 +108,7 @@ export type {
   LibraryKind,
 } from './words.ts';
 export { WATCH_EVENT_TYPES, type WatchEventType, RESOURCE_VERBS, type ResourceVerb, QUEUED_TASKS, type QueuedTask } from './words.ts';
-export { PERSON_APPROVED_RESOURCES, ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
+export { ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';
 export {
   PROPOSAL_PHASES,
   PROPOSAL_OFFERS,

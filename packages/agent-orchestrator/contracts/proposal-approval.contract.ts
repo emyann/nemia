@@ -1,24 +1,21 @@
 /**
- * Whether a caller's approval of a proposal goes on (agent-orchestrator, src/approval/approval.ts, `proposalApproval`), and by what: the
- * user `owner`'s outright, where the person's stood; or any other caller's — another user, held as an agent's standing token was, or an
- * agent's session — under a rule the owner confirmed and within what its roles grant. In what follows, "an agent" is any caller but the
- * owner, and "the person" the owner. Any agent of a factory may propose;
- * approving is held as Kubernetes holds an escalation: an agent approves only where the roles bound to it grant the approval of the
- * proposal (`create` on `proposals/approve`, as the api's request for it reads) and also grant every change the proposal makes (its
- * verb on its resource and name), each judged by the roles' one judgement (`grantOf`), so no agent grants by an approval what it does not
- * hold itself, and since the built-in `edit` grants no answer, only a role that answers (`admin`, or one written so) approves; only under
- * one of its confirmed rules that covers every change, and that says outright it takes a widening where the proposal widens access; never
- * a proposal its own agent made, from any session of it; and never one that changes a role or a role binding, which grant access: those
- * the person alone approves, whatever an agent's roles or rules. The approver is judged as its agent, the subject its rules are confirmed
- * for, in the proposal's factory: never
- * by the step or run of the session that asks, which an approval's record does not keep. The person approves any proposal still
- * waiting. Each
- * fact read here is the machinery's — the changes, `widens` (`accessChange`), the proposer, the bindings — never an agent's
- * claim. Called at approval, and again at apply on an agent's approval (`proposalApply`). Its reason is the api's answer; its words are
- * nobody's law. Pure.
+ * Whether a caller's approval of a proposal goes on (agent-orchestrator, src/approval/approval.ts, `proposalApproval`), and by what: a
+ * user's outright, an agent's session's under a rule a user confirmed for its agent. Every caller is judged by its roles alone, the user
+ * `owner` as any other, granted by the built-in `system:owner`; approving is held as Kubernetes holds an escalation: a caller approves
+ * only where the roles bound to it grant the approval of the proposal (`create` on `proposals/approve`, as the api's request for it
+ * reads), grant every change the proposal makes (its verb on its resource and name), each judged by the roles' one judgement
+ * (`grantOf`), and hold every rule of each Role and RoleBinding the proposal writes, at the proposal's factory (`escalationOf`,
+ * `escalation.contract.ts`), so no caller grants by an approval what it does not hold itself; since the built-in `edit` grants no answer,
+ * only a role that answers (`admin`, or one written so) approves. A user approves outright, its own proposals among them. An agent
+ * approves only in its own factory (a store-wide session in any), only under one of its confirmed rules that covers every change and
+ * says outright it takes a widening where the proposal widens access, and never a proposal its own agent made, from any session of it.
+ * The approver is judged as its agent, the subject its rules are confirmed for, in the proposal's factory: never by the step or run of
+ * the session that asks, which an approval's record does not keep. Each fact read here is the machinery's — the changes, `widens`
+ * (`accessChange`), the proposer, the bindings — never an agent's claim. Called at approval, and again at apply on an agent's approval
+ * (`proposalApply`). Its reason is the api's answer; its words are nobody's law. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import { OWNER_USER, type ApprovedBy, type CallerKind, type ChangeVerb as ObjectsChangeVerb, type ProposalRefusal } from 'objects';
+import { type ApprovedBy, type CallerKind, type ChangeVerb as ObjectsChangeVerb, type ProposalRefusal } from 'objects';
 import { grantOf } from '../src/role/grant.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from './role-grant.contract.ts';
 
@@ -55,14 +52,8 @@ export type Caller =
       readonly factory: string | null;
     };
 
-/**
- * Whether `caller` is the user `owner`, who approves what waits until the guard's removal judges every user by its roles alone: the one
- * user that stands where the person stood.
- */
-const isOwner = (caller: Caller) => caller.kind === 'user' && caller.name === OWNER_USER;
-
-/** The name `caller`'s proposals are made under and its rules are confirmed for: a user's, or its agent's. */
-const nameOf = (caller: Caller) => (caller.kind === 'user' ? caller.name : caller.agent);
+/** Whether `caller` is an agent's session, `name`'s: the one kind never-its-own holds. */
+const isAgentNamed = (caller: Caller, name: string | null) => caller.kind === 'agent' && caller.agent === name;
 
 /** Whether `caller` acts in `factory`: a user in any, a factory's session in its own, a store-wide session in any. */
 const actsIn = (caller: Caller, factory: string) => caller.kind === 'user' || caller.factory === null || caller.factory === factory;
@@ -93,16 +84,17 @@ export type ProposalFacts = {
 };
 
 /**
- * What the roles bound to the calling agent grant of one proposal, as `approvalGranted` and `changesGranted` judge them: whether they
- * grant the approval (`create`
- * on `proposals/approve`, by the proposal's name) and whether they grant every change it makes (each as the write it would be).
+ * What the roles bound to the caller grant of one proposal, as `approvalGranted` and `changesGranted` judge them: whether they grant the
+ * approval (`create` on `proposals/approve`, by the proposal's name), whether they grant every change it makes (each as the write it
+ * would be), and whether the caller holds every rule of each Role and RoleBinding the proposal writes, at its factory (`access`:
+ * `escalationOf` answered `within`; true for a proposal that writes none).
  */
-export type RolesGrant = { readonly approval: boolean; readonly changes: boolean };
+export type RolesGrant = { readonly approval: boolean; readonly changes: boolean; readonly access: boolean };
 
 /**
- * What the calling agent stands on in the proposal's factory: its confirmed rules, and what its roles grant of this proposal
- * (`approvalGranted` and `changesGranted`, read from every binding that could hold it there: the factory's RoleBindings and every
- * ClusterRoleBinding).
+ * What the caller stands on in the proposal's factory: its confirmed rules (an agent's; a user approves under none), and what its roles
+ * grant of this proposal (`approvalGranted`, `changesGranted` and `escalationOf`, read from every binding that could hold it there: the
+ * factory's RoleBindings and every ClusterRoleBinding, the built-in ones among them).
  */
 export type Standing = {
   readonly rules: readonly ProposalRule[];
@@ -110,12 +102,12 @@ export type Standing = {
 };
 
 /**
- * Why an approval is refused: any refusal of a proposal, `person-only` among them for an agent's approval of a change of access (a role
- * or a role binding), which the person alone approves, and `ungranted` where the agent's roles do not grant the approval or a change.
+ * Why an approval is refused: any refusal of a proposal, `ungranted` where the caller's roles do not grant the approval or a change, and
+ * `escalates` where the proposal writes a Role or a RoleBinding that grants a rule the caller does not hold.
  */
 export type ApprovalRefusedReason = ProposalRefusal;
 
-/** An approval: the person's, an agent's under the rule named, or refused with its reason. */
+/** An approval: a user's outright (`person`, the word the record keeps), an agent's under the rule named, or refused with its reason. */
 export type ApprovalVerdict =
   | { readonly kind: 'approved'; readonly by: Extract<ApprovedBy, 'person'> }
   | { readonly kind: 'approved'; readonly by: Extract<ApprovedBy, 'rule'>; readonly rule: string }
@@ -182,14 +174,8 @@ const ruleTakes = (rule: ProposalRule, p: ProposalFacts) =>
 /** Whether some rule of `rules` takes the proposal. */
 const someRuleTakes = (rules: readonly ProposalRule[], p: ProposalFacts) => rules.some((rule) => ruleTakes(rule, p));
 
-/**
- * The resources whose change grants access, as a proposal's changes name them: a factory's roles and role bindings, and the store-wide
- * ones beside them, the plurals objects' `RESOURCE_PLURALS` serves the four kinds by.
- */
-const ROLE_RESOURCES: readonly string[] = ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'];
-
-/** Whether the proposal changes access: some change of it is of a role or a role binding. */
-const changesAccess = (p: ProposalFacts) => p.changes.some((change) => ROLE_RESOURCES.includes(change.resource));
+/** Whether the caller's roles grant the approval and every change, and it holds every rule the proposal's roles and bindings grant. */
+const rolesHold = (standing: Standing) => standing.roles.approval && standing.roles.changes && standing.roles.access;
 
 const approvalGrantedSpec = spec<(caller: Caller, proposal: ProposalFacts, bound: readonly BoundGrant[]) => boolean>({
   ensures: {
@@ -223,59 +209,57 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
       description: 'A proposal no longer waiting (approved, applied, declined, stale or dropped) is approved by no one',
       condition: ({ input: [, p], output }) => p.waiting || (output.kind === 'refused' && output.reason === 'not-waiting'),
     },
-    ownerApprovesWhatWaits: {
-      description: 'The user owner approves any proposal that waits, whoever proposed it',
-      condition: ({ input: [caller, p], output }) =>
-        !(isOwner(caller) && p.waiting) || (output.kind === 'approved' && output.by === 'person'),
-    },
-    onlyTheOwnerApprovesOutright: {
-      description: 'No caller but the user owner approves outright: any other user, and every agent, approves under a rule or not at all',
-      condition: ({ input: [caller], output }) => isOwner(caller) || !(output.kind === 'approved' && output.by === 'person'),
-    },
     ownFactoryAlone: {
       description: "An agent's session approves nothing of another factory's",
       condition: ({ input: [caller, p], output }) => actsIn(caller, p.factory) || output.kind === 'refused',
     },
-    neverItsOwn: {
-      description:
-        'No caller but the owner approves a proposal made under its own name: a user its own, an agent its own agent’s, from any session of it',
-      condition: ({ input: [caller, p], output }) => isOwner(caller) || p.proposedBy !== nameOf(caller) || output.kind === 'refused',
+    neverItsOwnAgents: {
+      description: 'No agent approves a proposal its own agent made, from any session of it',
+      condition: ({ input: [caller, p], output }) => !isAgentNamed(caller, p.proposedBy) || output.kind === 'refused',
     },
     grantedTheApproval: {
       description:
-        "A caller other than the owner approves only where its roles grant it the approval of proposals, create on proposals/approve, in the proposal's factory",
-      condition: ({ input: [caller, , standing], output }) => isOwner(caller) || standing.roles.approval || output.kind === 'refused',
+        "No caller, the owner included, approves where its roles do not grant it the approval of proposals, create on proposals/approve, in the proposal's factory",
+      condition: ({ input: [, , standing], output }) => standing.roles.approval || output.kind === 'refused',
     },
     grantedEveryChange: {
       description:
-        'A caller other than the owner approves only where its roles grant it every change the proposal makes, its verb on its resource and name: no one grants what they do not hold',
-      condition: ({ input: [caller, , standing], output }) => isOwner(caller) || standing.roles.changes || output.kind === 'refused',
+        'No caller approves where its roles do not grant it every change the proposal makes, its verb on its resource and name: no one grants what they do not hold',
+      condition: ({ input: [, , standing], output }) => standing.roles.changes || output.kind === 'refused',
     },
-    underARuleThatTakesIt: {
+    neverPastWhatItHolds: {
       description:
-        'An approval by a caller other than the owner names a confirmed rule that covers every change, takes its proposer, and says outright it takes a widening where the proposal widens',
+        'No caller approves a proposal that writes a role or a role binding granting a rule the caller does not hold at the proposal’s factory',
+      condition: ({ input: [, , standing], output }) => standing.roles.access || output.kind === 'refused',
+    },
+    aUserApprovesOutright: {
+      description: 'A user’s approval is outright, never under a rule',
+      condition: ({ input: [caller], output }) => caller.kind === 'agent' || output.kind === 'refused' || output.by === 'person',
+    },
+    anAgentApprovesUnderARuleThatTakesIt: {
+      description:
+        'An agent’s approval names a confirmed rule that covers every change, takes its proposer, and says outright it takes a widening where the proposal widens',
       condition: ({ input: [caller, p, standing], output }) =>
-        isOwner(caller) ||
+        caller.kind === 'user' ||
         output.kind === 'refused' ||
         (output.by === 'rule' && standing.rules.some((rule) => rule.id === output.rule && ruleTakes(rule, p))),
     },
-    neverAccessByAnother: {
+    aUserApprovesWhatItsRolesHold: {
       description:
-        'No caller but the owner approves a proposal that changes a role or a role binding, whatever its roles or its rules, until the guard part judges access changes by roles',
-      condition: ({ input: [caller, p], output }) => isOwner(caller) || !changesAccess(p) || output.kind === 'refused',
+        'A user approves a waiting proposal, its own among them, wherever its roles grant the approval and every change and it holds every rule the proposal grants',
+      condition: ({ input: [caller, p, standing], output }) =>
+        !(caller.kind === 'user' && p.waiting && rolesHold(standing)) || (output.kind === 'approved' && output.by === 'person'),
     },
-    anotherApprovesWhenAllHold: {
+    anAgentApprovesWhenAllHold: {
       description:
-        'A user other than the owner, or an agent of the factory, approves a waiting proposal it did not make, that changes no role or role binding, where its roles grant the approval and every change, under a rule that takes it, with no level beside them',
+        'An agent of the factory approves a waiting proposal its agent did not make, where its roles grant the approval and every change, it holds every rule the proposal grants, and a rule takes it',
       condition: ({ input: [caller, p, standing], output }) =>
         !(
-          !isOwner(caller) &&
+          caller.kind === 'agent' &&
           p.waiting &&
-          !changesAccess(p) &&
           actsIn(caller, p.factory) &&
-          p.proposedBy !== nameOf(caller) &&
-          standing.roles.approval &&
-          standing.roles.changes &&
+          !isAgentNamed(caller, p.proposedBy) &&
+          rolesHold(standing) &&
           someRuleTakes(standing.rules, p)
         ) || output.kind === 'approved',
     },

@@ -103,7 +103,7 @@ export const accessSet = (factory: string, mode: AccessMode, dryRun: boolean) =>
 
 /**
  * `nemia access <factory> record|refuse [--dry-run]`, an entry of the command table: a factory's access mode switched, or previewed.
- * Served by the api's `factories.setAccess`, whose handler takes the person's token alone (`personOnly`) before it calls `accessSet`.
+ * Served by the api's `factories.setAccess`, which the api's roles judge (`admin`'s alone) before it calls `accessSet`.
  */
 export const ACCESS: Served<FactoryAccess> = {
   ...ACCESS_WORDS,

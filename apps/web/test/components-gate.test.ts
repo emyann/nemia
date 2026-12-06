@@ -1028,6 +1028,21 @@ test('a proposal shows its phase, its widens mark, its changes and the buttons i
   assert.doesNotMatch(applied, /yours/, 'judged, nothing of it says it waits on you');
 });
 
+test('a proposal one user proposed and approved shows both by that user, outright: proposed by operator, approved by operator', async () => {
+  const { ProposalCard } = await import('../src/components/gate/ProposalCard.tsx');
+  const own = {
+    ...proposalIn('applied', false),
+    status: {
+      ...proposalIn('applied', false).status,
+      proposedBy: { user: 'operator' },
+      approvedBy: { by: 'person' as const, user: 'operator', at: '2026-11-06T10:05:00Z' },
+    },
+  };
+  const html = await withProposal(own, createElement(ProposalCard, { factory: 'acme', name: 'nemia-ab12c' }));
+  assert.match(html, /data-proposal-by[^>]*>operator</);
+  assert.match(html, /data-proposal-approver[^>]*>operator</);
+});
+
 test('a parts field is drawn as the ordered list of its parts, each with the parts it needs; a value that is no list of parts falls to its JSON', () => {
   const parts = [
     { name: 'objects', title: 'objects: Serve it', brief: 'b', after: [] },

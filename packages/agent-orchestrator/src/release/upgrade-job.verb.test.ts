@@ -4,7 +4,7 @@
  * typed on the machine is building, another start is refused; a tag below the store's floor is refused before anything is filed; the
  * upgrade's phase, output and exit code are read off its task as it settles, and its follow sends the output from its first byte, then
  * its end. The read says the release going back goes to, with the floor's words where it refuses it. Who may start one is the api's
- * concern (`personOnly`), not this layer's.
+ * concern (the api's roles), not this layer's.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

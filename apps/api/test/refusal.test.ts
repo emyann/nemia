@@ -55,7 +55,7 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
       new Missing({ message: 'm' }),
       new Conflict({ message: 'c' }),
       new Invalid({ message: 'i' }),
-      new Forbidden({ message: 'f', reason: 'person-only' }),
+      new Forbidden({ message: 'f', reason: 'escalates' }),
       new Unauthorized({ message: 'u', reason: 'unknown-token' }),
     ];
     for (const thrown of kinds) assert.equal((await answered(thrown)).status, declared(thrown._tag), thrown._tag);
@@ -76,9 +76,9 @@ describe('answerError: what each thrown thing is answered with, a refusal by its
     );
   });
   test('a caller refused is answered by its kind, its reason beside its words: Forbidden 403, Unauthorized 401', async () => {
-    const forbidden = await answered(new Forbidden({ message: 'f', reason: 'person-only' }));
+    const forbidden = await answered(new Forbidden({ message: 'f', reason: 'owner-credential' }));
     assert.equal(forbidden.status, 403);
-    assert.equal((forbidden.body as { reason?: string }).reason, 'person-only');
+    assert.equal((forbidden.body as { reason?: string }).reason, 'owner-credential');
     const unauthorized = await answered(new Unauthorized({ message: 'u', reason: 'session-ended' }));
     assert.equal(unauthorized.status, 401);
     assert.equal((unauthorized.body as { reason?: string }).reason, 'session-ended');

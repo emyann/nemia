@@ -6,8 +6,8 @@
  *
  * - `POST /api/upgrades` — `nemia upgrade <tag>` filed on the engine as a command task (`startUpgrade`), answered as it is filed
  *   (`pending`), under the app's one permit (`UpgradeStarts`). Refused 422 (`Invalid`) for a tag no release folder is named by; 409
- *   (`Conflict`) while an upgrade is at work and for a tag older than the oldest release that reads the store; 403 (`Forbidden`) for a
- *   session's token, since an upgrade restarts the daemon outside any step's fence (`personOnly`).
+ *   (`Conflict`) while an upgrade is at work and for a tag older than the oldest release that reads the store; 403 (`Forbidden`) unless the
+ *   caller's roles grant it (`admin`'s alone), since an upgrade restarts the daemon outside any step's fence.
  * - `GET /api/upgrades/:id` — the upgrade as it stands (`upgradeOf`): its phase, the tail of what it printed, its exit code once ended.
  *   404 for an id no upgrade was started under.
  * - `GET /api/upgrades/:id/output` — what the upgrade prints, followed, as server-sent events (`followUpgrade`): an `output` event a chunk
@@ -20,7 +20,6 @@ import { followUpgrade, startUpgrade, upgradeOf, type UpgradeFollowed } from 'ag
 import { Api, type UpgradeStreamEvent } from 'objects';
 import { readsBounded } from '../objects/answer-bound.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
-import { personOnly } from '../caller/index.ts';
 import { UpgradeStarts } from './starts.ts';
 
 /**
@@ -35,10 +34,7 @@ const eventOf = (followed: UpgradeFollowed) =>
 export const upgradesHandlers = readsBounded(Api, 'upgrades', (handlers) =>
   handlers
     .handle('start', ({ payload }) =>
-      answeredWrite((s) => {
-        personOnly(s, 'POST /api/upgrades', `\`nemia upgrade ${payload.tag}\``);
-        return s.inRequest(Effect.flatMap(UpgradeStarts, (starts) => starts.withPermits(1)(startUpgrade(payload))));
-      }),
+      answeredWrite((s) => s.inRequest(Effect.flatMap(UpgradeStarts, (starts) => starts.withPermits(1)(startUpgrade(payload))))),
     )
     .handle('upgradeOf', ({ params }) => answeredWrite((s) => s.inRequest(upgradeOf(params.id))))
     .handle('output', ({ params }) =>

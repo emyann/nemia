@@ -1,7 +1,9 @@
 /**
- * `nemia token add`, `nemia token ls` and `nemia token rm`, entries of the command table: the standing tokens, minted by the owner under a
- * name for a user (`--user`), printed once, listed by name with the roles bound to each user, and retired by name, a request presenting
- * one refused as unknown from then on. Served by the api's `tokens` group, whose handlers take the owner's token alone (`personOnly`)
+ * `nemia token add`, `nemia token ls` and `nemia token rm`, entries of the command table: the standing tokens, minted under a
+ * name for a user (`--user`), by a caller that holds every permission the user does, printed once, listed by name with the
+ * roles bound to each user, and retired by name, a request presenting
+ * one refused as unknown from then on. Served by the api's `tokens` group, whose handlers judge the caller's roles and the
+ * escalation rule (`mintJudged`, `retireJudged`)
  * before they call these; out of an agent's reach (class `none`) but for the list, a read of names. The in-process CLI serves none of
  * them: a token is minted through the api, where the caller is judged.
  */

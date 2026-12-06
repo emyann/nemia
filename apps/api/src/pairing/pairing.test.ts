@@ -9,14 +9,22 @@
  * On the stand-ins: the runtime's test engine, a session's task filed on it and left working (its token live), and the test place; the
  * tokens minted through the package's `TokenDoor` under the harness's store.
  */
-import { NO_TOKEN, root } from '../../test/harness.ts';
+import { NO_TOKEN, root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
 import { boardBase, storeConfigLayer, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { TOKEN_COOKIE, type LinkClaimed, type Pairing, type PairingAsked, type PairingClaimed, type PairingList } from 'objects';
+import {
+  TOKEN_COOKIE,
+  type LinkClaimed,
+  type Pairing,
+  type PairingAsked,
+  type PairingClaimed,
+  type PairingList,
+  type SelfSubjectReview,
+} from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { ApiConfig } from '../layer.ts';
 
@@ -115,7 +123,34 @@ test('a full pairing: asked, waiting, approved by the person, claimed once, and 
   assert.equal((await send('GET', '/api/runs', undefined, claimed.token)).status, 200, 'the api takes the token the claim minted');
 });
 
-test('a first-visit link: made by the person alone, claimed with no token into the HttpOnly cookie, once', async () => {
+test("the token a pairing's claim mints signs in the user who approved it, an admin user's included, and a session refuses no-user", async () => {
+  const admin = userToken('pairing-admin-token', 'pairing-admin', 'admin');
+  const pairing = await asked('tablet');
+  const approved = await send('POST', '/api/pairings/approve', { code: pairing.code }, admin);
+  assert.equal(approved.status, 200, await approved.clone().text());
+  const claimed = (await (await send('POST', `/api/pairings/${pairing.id}/claim`, { secret: pairing.secret })).json()) as PairingClaimed;
+  assert.equal(claimed.phase, 'claimed');
+  const who = await send('GET', '/api/selfsubjectreview', undefined, claimed.token);
+  assert.equal(((await who.json()) as SelfSubjectReview).status.userInfo.username, 'pairing-admin');
+
+  sessionRunning();
+  const rules = { rules: [{ resources: ['pairings/approve', 'links'], resourceNames: [], verbs: ['create'] }] };
+  const put = (url: string, body: unknown) =>
+    exposed().request(url, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', authorization: `Bearer ${personToken}` },
+      body: JSON.stringify(body),
+    });
+  assert.equal((await put('/api/clusterroles/pairing-approver', rules)).status, 200);
+  const binds = { roleRef: { kind: 'ClusterRole', name: 'pairing-approver' }, subjects: [{ kind: 'Agent', name: 'nemia' }] };
+  assert.equal((await put('/api/clusterrolebindings/pairing-approver', binds)).status, 200);
+  const other = await asked('phone');
+  const bySession = await send('POST', '/api/pairings/approve', { code: other.code }, sessionToken);
+  assert.equal(bySession.status, 403);
+  assert.equal(((await bySession.json()) as { reason?: string }).reason, 'no-user');
+});
+
+test('a first-visit link: made by a user whose roles grant it, claimed with no token into the HttpOnly cookie, once', async () => {
   sessionRunning();
   assert.equal((await send('POST', '/api/links', { base: 'http://127.0.0.1:8787' }, sessionToken)).status, 403, "a session's token");
   assert.equal((await send('POST', '/api/links', { base: 'ftp://nowhere' }, personToken)).status, 422, 'a base that is no http url');

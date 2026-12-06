@@ -2,7 +2,7 @@
  * A proposal's phases as a state machine: `proposalMove`, the one pure function that says what an event does to a proposal in a phase
  * (typed by `contracts/proposal-machine.contract.ts`, which proves every answer it gives). The Proposal door
  * (`proposal.store.ts`) asks it before each write and writes the phase it answers; no program writes a phase. Proposed, a proposal
- * waits; the person, or an agent whose roles let it, approves it or the person declines it; approved, a pass applies it (it claims it,
+ * waits; a user or an agent whose roles let it approves it or declines it; approved, a pass applies it (it claims it,
  * `applying`, before it writes an object, so a decline can no longer land among the objects' writes), leaves it waiting on its run,
  * marks it stale, sends it back to the person or drops it (`proposalApply`); a write refused midway, or a claim whose process ended,
  * leaves it failed. `proposalDiagram` prints it for the package's README, between `diagram:proposal` markers, by asking

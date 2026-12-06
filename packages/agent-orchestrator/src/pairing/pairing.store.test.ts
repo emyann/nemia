@@ -65,7 +65,7 @@ test('a pairing asked, approved by its code and claimed answers a token of the p
     pairingsListed(home, T0 + 1).pairings.map((p) => [p.id, p.client, p.phase]),
     [[asked.id, 'laptop', 'waiting']],
   );
-  const approved = pairingApproved(home, asked.code.toLowerCase().replace('-', ''), T0 + 2);
+  const approved = pairingApproved(home, asked.code.toLowerCase().replace('-', ''), 'owner', T0 + 2);
   assert.equal(approved.phase, 'claimable', 'matched in lower case and with no dash');
   const claimed = claimedNow(home, asked.id, asked.secret, T0 + 3);
   assert.equal(claimed.phase, 'claimed');
@@ -95,7 +95,7 @@ test("a client's name already a token's is made unique with -2, -3", () => {
   mintStandingToken(home, 'laptop');
   const names = [1, 2].map((i) => {
     const asked = pairingAsked(home, 'laptop', T0 + i);
-    pairingApproved(home, asked.code, T0 + i);
+    pairingApproved(home, asked.code, 'owner', T0 + i);
     const claimed = claimedNow(home, asked.id, asked.secret, T0 + i);
     return 'name' in claimed ? claimed.name : claimed.phase;
   });
@@ -108,13 +108,13 @@ test('REFUSED: an unknown pairing, a wrong secret, a claim past its time, an app
   refusedAs(() => claimedNow(home, 'nosuch', asked.secret, T0), Missing);
   refusedAs(() => claimedNow(home, '../x', asked.secret, T0), Missing);
   refusedAs(() => claimedNow(home, asked.id, `${asked.secret}x`, T0), Missing);
-  refusedAs(() => pairingApproved(home, 'AAAA-AAAA', T0), Missing);
-  refusedAs(() => pairingApproved(home, 'not a code', T0), Missing);
-  refusedAs(() => pairingApproved(home, asked.code, T0 + PAIRING_TTL_MS), Conflict);
+  refusedAs(() => pairingApproved(home, 'AAAA-AAAA', 'owner', T0), Missing);
+  refusedAs(() => pairingApproved(home, 'not a code', 'owner', T0), Missing);
+  refusedAs(() => pairingApproved(home, asked.code, 'owner', T0 + PAIRING_TTL_MS), Conflict);
   assert.equal(pairingsListed(home, T0 + PAIRING_TTL_MS).pairings[0]?.phase, 'expired');
 
   const late = pairingAsked(home, 'phone', T0);
-  pairingApproved(home, late.code, T0 + 1);
+  pairingApproved(home, late.code, 'owner', T0 + 1);
   refusedAs(() => claimedNow(home, late.id, late.secret, T0 + PAIRING_TTL_MS), Conflict);
   for (const name of ['', 'a b', '-x', 'x'.repeat(57)]) refusedAs(() => pairingAsked(home, name, T0), Invalid);
   assert.deepEqual(standingTokens(home), [], 'no token was minted');
@@ -122,7 +122,7 @@ test('REFUSED: an unknown pairing, a wrong secret, a claim past its time, an app
 
 test('a first-visit link is claimed once within its time, its token named board-<day>; the store keeps its digest alone', () => {
   const home = aStore();
-  const minted = linkMinted(home, 'http://100.64.0.7:8787/', T0);
+  const minted = linkMinted(home, 'http://100.64.0.7:8787/', 'owner', T0);
   const url = new URL(minted.url);
   assert.equal(url.origin, 'http://100.64.0.7:8787');
   const secret = url.searchParams.get('link') ?? '';
@@ -130,13 +130,13 @@ test('a first-visit link is claimed once within its time, its token named board-
   assert.equal(minted.expiresAt, new Date(T0 + LINK_TTL_MS).toISOString());
   assert.ok(!textsUnder(linksDir(home)).some((t) => t.includes(secret)), 'no secret at rest');
   refusedAs(() => linkNow(home, 'nosuch', T0), Missing);
-  for (const base of ['box:8787', 'ftp://box', 'not a url']) refusedAs(() => linkMinted(home, base, T0), Invalid);
+  for (const base of ['box:8787', 'ftp://box', 'not a url']) refusedAs(() => linkMinted(home, base, 'owner', T0), Invalid);
   const claimed = linkNow(home, secret, T0 + 1);
   assert.equal(claimed.name, 'board-2026-11-12');
   assert.equal(standingTokenOf(home, tokenDigest(claimed.token))?.name, 'board-2026-11-12');
   assert.ok(!textsUnder(linksDir(home)).some((t) => t.includes(claimed.token)), 'no token at rest');
   refusedAs(() => linkNow(home, secret, T0 + 2), Conflict);
-  const lapsed = new URL(linkMinted(home, 'http://127.0.0.1:8787', T0).url).searchParams.get('link') ?? '';
+  const lapsed = new URL(linkMinted(home, 'http://127.0.0.1:8787', 'owner', T0).url).searchParams.get('link') ?? '';
   refusedAs(() => linkNow(home, lapsed, T0 + LINK_TTL_MS), Conflict);
   assert.deepEqual(
     standingTokens(home).map((t) => t.name),
@@ -147,10 +147,10 @@ test('a first-visit link is claimed once within its time, its token named board-
 test('a ticket past its time by more than a day is swept as the next is made', () => {
   const home = aStore();
   pairingAsked(home, 'old', T0);
-  linkMinted(home, 'http://127.0.0.1:8787', T0);
+  linkMinted(home, 'http://127.0.0.1:8787', 'owner', T0);
   const later = T0 + PAIRING_TTL_MS + 24 * 60 * 60_000;
   pairingAsked(home, 'new', later);
-  linkMinted(home, 'http://127.0.0.1:8787', later);
+  linkMinted(home, 'http://127.0.0.1:8787', 'owner', later);
   assert.deepEqual(
     pairingsListed(home, later).pairings.map((p) => p.client),
     ['new'],
@@ -170,11 +170,11 @@ const refusingMint = (home: string) => {
 test('a claim whose mint is refused spends its ticket: claimed, no token, and a second claim refused', () => {
   const home = aStore();
   const asked = pairingAsked(home, 'laptop', T0);
-  pairingApproved(home, asked.code, T0 + 1);
+  pairingApproved(home, asked.code, 'owner', T0 + 1);
   refusedAs(() => Effect.runSync(Effect.provide(pairingClaimed(home, asked.id, asked.secret, T0 + 2), refusingMint(home))), Conflict);
   assert.equal(pairingsListed(home, T0 + 3).pairings[0]?.phase, 'claimed');
   refusedAs(() => claimedNow(home, asked.id, asked.secret, T0 + 4), Conflict);
-  const { url } = linkMinted(home, 'http://127.0.0.1:8787', T0);
+  const { url } = linkMinted(home, 'http://127.0.0.1:8787', 'owner', T0);
   const secret = new URL(url).searchParams.get('link') ?? '';
   refusedAs(() => Effect.runSync(Effect.provide(linkClaimed(home, secret, T0 + 2), refusingMint(home))), Conflict);
   refusedAs(() => linkNow(home, secret, T0 + 3), Conflict);
@@ -187,7 +187,7 @@ function pairingIn(home: string, state: TicketState) {
   const held = { id: asked.id, code: asked.code, secret: asked.secret };
   if (state === 'waiting') return { ...held, readAt: T0 + 1 };
   if (state === 'expired') return { ...held, readAt: T0 + PAIRING_TTL_MS };
-  pairingApproved(home, asked.code, T0 + 1);
+  pairingApproved(home, asked.code, 'owner', T0 + 1);
   if (state === 'claimable') return { ...held, readAt: T0 + 2 };
   pairingMarked(home, asked.id, asked.secret, T0 + 2);
   return { ...held, readAt: T0 + 3 };
@@ -204,7 +204,7 @@ describe('the store writes the moves its machine makes and no other: each event 
         const move = ticketMove(from, event);
         const bring = () =>
           event === 'approve'
-            ? pairingApproved(home, held.code, held.readAt)
+            ? pairingApproved(home, held.code, 'owner', held.readAt)
             : event === 'claim'
               ? pairingMarked(home, held.id, held.secret, held.readAt)
               : undefined;
@@ -231,7 +231,7 @@ describe('a first-visit link is never waiting: a claim of it in each state it re
   for (const from of LINK_STATES)
     test(`claim on a link in ${from}`, () => {
       const home = aStore();
-      const secret = secretOfLink(linkMinted(home, 'http://box:8787', T0).url);
+      const secret = secretOfLink(linkMinted(home, 'http://box:8787', 'owner', T0).url);
       const readAt = from === 'expired' ? T0 + LINK_TTL_MS : from === 'claimed' ? T0 + 2 : T0 + 1;
       if (from === 'claimed') linkMarked(home, secret, T0 + 1);
       const marks = marksIn(home);
@@ -244,7 +244,7 @@ describe('a first-visit link is never waiting: a claim of it in each state it re
         assert.equal(marksIn(home), marks, 'a refused claim writes no mark');
         return;
       }
-      assert.deepEqual(linkMarked(home, secret, readAt), { name: 'board-2026-11-12' });
+      assert.deepEqual(linkMarked(home, secret, readAt), { name: 'board-2026-11-12', user: 'owner' });
       assert.equal(marksIn(home), marks + 1);
     });
 });

@@ -3795,9 +3795,10 @@ it reads.
 A factory's definitions and wiring — its tree's Workflows, Agents and Skills, its Hires and McpServers, and the Factory's attached
 workflows, rules and instruction — change through a Proposal (its store and machine `src/proposal/`, made in `src/propose/`,
 approved in `src/approval/` and applied in `src/apply/`, its caller `src/caller/`): the very objects apply takes, each at the
-`resourceVersion` it was read at, never the person's settings. Any agent of a factory proposes in its own (`mayPropose`); the person
-approves, or, at `auto` alone, an agent whose roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes, as Kubernetes holds
-that no one grants what they do not hold, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
+`resourceVersion` it was read at, never the person's settings. Any agent of a factory proposes in its own (`mayPropose`); a user
+approves outright, its own proposals among them, where its roles grant it the approval (`create` on `proposals/approve`) and every change the proposal makes and it
+holds every rule of each Role and RoleBinding the proposal writes (`escalationOf`, refused `escalates`), as Kubernetes holds
+that no one grants what they do not hold; or, at `auto` alone, an agent on the same terms, and under a rule for auto the person confirmed (`approve-proposal`, `nemia policy confirm`, refused where it reaches past the agent's roles:
 `proposalRuleReach`), never its own agent's proposal (`proposalApproval`). An approved proposal applies at approval, or at its run's
 successful end (`applyAt: run-end`), checked again as it applies (`proposalApply`): an object moved makes it stale, a lapsed approval sends
 it back to the person, a run called off drops it, and a failed run, which can be retried, leaves it approved. An apply claims the proposal (`applying`, naming its process as `applyingBy`)

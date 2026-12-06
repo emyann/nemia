@@ -15,13 +15,16 @@
  *   cookie, as `POST /api/session` sets it (`cookieSent`, server/session.ts), answered `{ cookie: 'set', name }`, never the token. 404
  *   for an unknown secret, 409 for one claimed already or lapsed.
  *
- * The person's side, which needs a token on every store, loopback included, as every other route does:
+ * The user's side, which needs a token on every store, loopback included, as every other route does:
  * - `GET /api/pairings` — the pairings the store keeps, newest first, never a code or a secret.
  * - `POST /api/pairings/approve` — the pairing the short code in its body names approved, the code read in either case, with or without
- *   its dash. 403 (`Forbidden`) unless the caller is the person (a token they hold, by the bearer or the board's cookie): a
- *   session's token never lets another client in. 404 for no pairing under the code, 409 for one lapsed or claimed.
+ *   its dash. The token the client claims signs in the approving user. 403 (`Forbidden`, `ungranted`) where the caller's roles do not grant
+ *   it, and `no-user` for a session's token, which has no user to sign in. 404 for no pairing under the code, 409 for one
+ * lapsed or claimed.
  * - `POST /api/links` — a first-visit link minted under `base`, else the board's own address (`boardBase`: the address the api ticking
- *   the store leased, else the one it listens on). 403 unless the caller is the person; 422 (`Invalid`) for a base that is no http(s) url.
+ *   the store leased, else the one it listens on), whose claim signs in the minting user. 403 `ungranted` where the caller's
+ * roles do not grant it,
+ *   and `no-user` for a session's token; 422 (`Invalid`) for a base that is no http(s) url.
  */
 import { Clock, Effect } from 'effect';
 import { readsBounded } from '../objects/answer-bound.ts';
@@ -35,15 +38,27 @@ import {
   pairingClaimed,
   pairingsListed,
 } from 'agent-orchestrator';
-import { Api } from 'objects';
+import { Api, Forbidden } from 'objects';
 import type { Served } from '../layer.ts';
-import { personOnly } from '../caller/index.ts';
 import { answeredWrite } from '../objects/refused.ts';
 import { cookieSent, overHttps } from '../server/session.ts';
 
 /** `work` over the request's services at the time the clock reads now, read once for the request; a refusal answered by the one map. */
 const ticketed = <A>(work: (s: Served, nowMs: number) => A | Promise<A>) =>
   Effect.flatMap(Clock.currentTimeMillis, (nowMs) => answeredWrite(async (s) => work(s, nowMs)));
+
+/**
+ * The user who calls, for a ticket's token to sign in: refused `Forbidden`, `no-user`, for a session's token, which has none.
+ * @param s The request's services and its caller.
+ * @param instead What the caller types with their own nemia.
+ */
+const userOf = (s: Served, instead: string) => {
+  if (s.caller.kind === 'user') return s.caller.name;
+  throw new Forbidden({
+    reason: 'no-user',
+    error: `a session has no user for the token to sign in: a user types ${instead} with their own nemia, which sends a token they hold.`,
+  });
+};
 
 /** The url the api ticking the store `home` serves at, as its lease says; none where no api ticks it. */
 const leasedUrl = (home: string) => {
@@ -58,8 +73,7 @@ export const pairingsHandlers = readsBounded(Api, 'pairings', (handlers) =>
     .handle('list', () => ticketed((s, nowMs) => pairingsListed(s.home, nowMs)))
     .handle('approve', ({ payload }) =>
       ticketed((s, nowMs) => {
-        personOnly(s, 'POST /api/pairings/approve', `\`nemia pairings approve ${payload.code}\``);
-        return pairingApproved(s.home, payload.code, nowMs);
+        return pairingApproved(s.home, payload.code, userOf(s, `\`nemia pairings approve ${payload.code}\``), nowMs);
       }),
     ),
 );
@@ -68,8 +82,7 @@ export const linksHandlers = readsBounded(Api, 'links', (handlers) =>
   handlers
     .handle('mint', ({ payload }) =>
       ticketed((s, nowMs) => {
-        personOnly(s, 'POST /api/links', '`nemia open`');
-        return linkMinted(s.home, payload.base ?? boardBase(leasedUrl(s.home), s.env), nowMs);
+        return linkMinted(s.home, payload.base ?? boardBase(leasedUrl(s.home), s.env), userOf(s, '`nemia open`'), nowMs);
       }),
     )
     .handle('claim', ({ payload, request }) =>

@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
 import { Body, Button, DatePicker, Label, Title } from '@/components/ui/ds';
 import { CopyId, CutPress, CutTextField, RadioTile, RadioTileGroup } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
-import { mintToken, tokensQuery } from '@/lib/api/tokens';
+import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';
 
 /** The expiry choices the form offers, as its tiles' values. */
 const EXPIRIES = ['30d', '90d', 'date', 'never'] as const;
@@ -81,7 +81,8 @@ function ExpiresField(props: {
 
 /**
  * The form that creates a token for a caller outside Nemia's runs, an operator's session or a program that uses the api
- * (`POST /api/tokens`): a name, the user it signs in (`owner` for your own device; another user holds only the roles bound to it) and when
+ * (`POST /api/tokens`): a name, the user it signs in (you, to start with: another user holds only the roles bound to it, and a
+ * token of `owner` is minted by `owner` alone) and when
  * it expires (30 days unless said). Once made, the token is shown once with a Copy and a Done, held in this component's state alone:
  * never in a query, in storage or in the address, and gone when it is dismissed or the page is left. A refusal is said in the api's
  * words. The list is read again once a token is made. `about` is the line beside the heading.
@@ -90,7 +91,10 @@ function ExpiresField(props: {
 export function NewToken({ about = "for a caller outside Nemia's runs" }: { about?: string }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
-  const [user, setUser] = useState(OWNER_USER);
+  const me = useQuery(whoamiQuery).data?.status.userInfo.username;
+  const [typed, setTyped] = useState<string>();
+  const user = typed ?? me ?? OWNER_USER;
+  const setUser = setTyped;
   const [expiry, setExpiry] = useState<Expiry>('30d');
   const [date, setDate] = useState<CalendarDate | null>(null);
   const [made, setMade] = useState<TokenMinted>();

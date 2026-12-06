@@ -6,7 +6,7 @@
  * and `test/refusal.test.ts` pins how many modules they load. A reader of `exitCode === 2` needs no change, since each class carries it.
  */
 import { TaggedError } from 'effect/Data';
-import type { ProposalRefusal } from 'objects';
+import type { AccessRefusal, ProposalRefusal } from 'objects';
 
 /** What is asked of is not there: no run by that id. */
 export class Missing extends TaggedError('Missing')<{ readonly message: string }> {
@@ -27,14 +27,15 @@ export class Invalid extends TaggedError('Invalid')<{ readonly message: string }
 }
 
 /**
- * Who asks may not do what it asks of a proposal: a session proposing in another factory, an agent approving what the
- * machinery does not let it (`proposalApproval`'s reason), an agent declining one, which is the person's alone
- * (`person-only`), or a step's own session writing a condition its step waits on (`own-step`). Its `reason` is the one `objects`'
+ * Who asks may not do what it asks of a proposal: a session proposing in another factory, a caller approving what the
+ * machinery does not let it (`proposalApproval`'s reason, `escalates` where it would grant past what the caller holds), a credential of
+ * `owner` minted or retired by another (`owner-credential`), a call that needs a user made by a session (`no-user`), or a
+ * step's own session writing a condition its step waits on (`own-step`). Its `reason` is the one `objects`'
  * `Forbidden` answers with.
  */
 export class Forbidden extends TaggedError('Forbidden')<{
   readonly message: string;
-  readonly reason: ProposalRefusal | 'own-step' | 'unwritten';
+  readonly reason: ProposalRefusal | AccessRefusal | 'own-step' | 'unwritten';
 }> {
   readonly exitCode = 2;
 }

@@ -207,7 +207,7 @@ test("on the store's own machine, the person's `nemia` presents the store's cred
   const added = await nemia(['inbox', 'add', 'a card from this machine'], env);
   assert.equal(added.code, 0, `the credential is presented, no token typed: ${added.err}`);
   const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], env);
-  assert.equal(minted.code, 0, `a person-only verb takes the credential as the person: ${minted.err}`);
+  assert.equal(minted.code, 0, `a verb of the tokens takes the credential as the owner: ${minted.err}`);
   const listed = await nemia(['token', 'ls'], env);
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /\blocal\b/, 'the credential is the person-held token named local');

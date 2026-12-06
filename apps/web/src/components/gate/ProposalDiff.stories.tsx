@@ -6,7 +6,7 @@ import { ProposalDiff } from './ProposalDiff';
 import { FACTORY, definitionsNow, hireMade, hireRemoved, proposal, reviewGrown, seeded } from '../../../.storybook/fixtures/proposals';
 
 /** A story's args: the proposal and its first change. */
-const argsOf = (p: Proposal) => ({ factory: FACTORY, proposal: p, change: p.status.changes[0] as ProposalChange });
+const argsOf = (p: Proposal) => ({ factory: FACTORY, proposal: p, change: p.status.changes[0] });
 
 /** The diff `args` asks for, the definitions it changes seeded as they stand unless `unread`. */
 const drawn = (args: { factory: string; proposal: Proposal; change: ProposalChange }, unread = false) => (

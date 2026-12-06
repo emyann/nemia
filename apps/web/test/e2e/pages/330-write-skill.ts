@@ -262,10 +262,12 @@ export default {
       await page.goto(new URL('/agents/skills/builtin/grilling', page.url()).href, { waitUntil: 'load' });
       await idle(page);
       await expectVisible(page.getByRole('heading', { name: 'grilling', level: 1 }), 'the builtin skill has a page');
-      await expectVisible(page.locator('[data-copy-hint]', { hasText: 'Nemia ships it' }), 'it says an agent that names it is given it');
+      await expectVisible(page.locator('[data-copy-hint]', { hasText: 'as Nemia has it' }), 'it says an agent that names it is given it');
       await expectCount(page.getByRole('button', { name: 'Save', disabled: false }), 0, 'it is read here, not written');
       await settled(page);
       await photograph(page, path.join(OUT, `write-skill-builtin-${await themeOf(page)}.png`), { fullPage: true });
+      await page.goto(new URL('/agents', page.url()).href, { waitUntil: 'load' });
+      await idle(page);
     } finally {
       fs.writeFileSync(agentFile, was);
       fs.rmSync(skillDir, { recursive: true, force: true });

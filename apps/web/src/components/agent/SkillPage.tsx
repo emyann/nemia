@@ -218,7 +218,7 @@ function Elsewhere({ detail }: { detail: SkillDetail }) {
         {from === 'factory' && <span data-way="factory">A factory&apos;s own skills are read here, not written: {FACTORY_WAY}.</span>}
         {from === 'builtin' && (
           <>
-            Built into Nemia, and read here. An agent or a step that names it is given it as Nemia ships it, unless your library or this
+            Built into Nemia, and read here. An agent or a step that names it is given it as Nemia has it, unless your library or this
             repository has a skill of the same name. To change it, copy it into your library with Copy, in an agent&apos;s Add a skill.
           </>
         )}

@@ -108,10 +108,11 @@ export default {
       await expectCount(offered.getByRole('button'), 0, `${mine} is given now, and offers nothing to press`);
       if (fs.readFileSync(agentFile, 'utf8') !== was)
         throw new Refused(`adding a skill writes nothing: agents/${seeded.name}.md is as it was until Save`);
+      const beforeBuiltin = fs.readdirSync(library).sort();
       await builtIn.getByRole('button', { name: 'Add grilling' }).click();
       await expectVisible(builtIn.locator('[data-offered-skill="grilling"]', { hasText: 'given' }), 'grilling is given by name');
       if (fs.readFileSync(agentFile, 'utf8') !== was) throw new Refused('adding a builtin skill by name writes nothing until Save');
-      if (JSON.stringify(fs.readdirSync(library).sort()) !== JSON.stringify(had))
+      if (JSON.stringify(fs.readdirSync(library).sort()) !== JSON.stringify(beforeBuiltin))
         throw new Refused('adding a builtin skill by name copies nothing into your library');
       await builtIn.getByRole('button', { name: 'Copy grill-me' }).click();
       await expectVisible(

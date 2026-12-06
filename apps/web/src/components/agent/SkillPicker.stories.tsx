@@ -48,11 +48,11 @@ export const BuiltinGiven: Story = {
   args: { skills: 'grill-me', given: [] },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await expect(await page.findByText('built into Nemia')).toBeVisible();
+    await waitFor(() => expect(page.getByText('built into Nemia')).toBeVisible());
     await expect(canvasElement.querySelector('[data-given-error]')).toBeNull();
     await userEvent.click(page.getByRole('button', { name: 'Add a skill' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
-    await expect(within(sheet).getByRole('button', { name: 'Copy grill-me' })).toBeVisible();
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Copy grill-me' })).toBeVisible());
     await expect(within(sheet).queryByRole('button', { name: 'Add grill-me' })).toBeNull();
   },
 };

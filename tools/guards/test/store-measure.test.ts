@@ -764,6 +764,8 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
   const copy = scratch('store-measure-content-');
   const file = path.join(copy, 'one.json');
   fs.writeFileSync(file, '{}');
+  const outside = path.join(scratch('store-measure-outside-'), 'two.json');
+  fs.writeFileSync(outside, '{}');
   const db = new DatabaseSync(path.join(copy, 'state.db'));
   db.exec('CREATE TABLE kine (name TEXT)');
   for (const name of ['/registry/runs/measure-done-00001', '/registry/runstatus/measure-open-01', '/registry/factories/x'])
@@ -774,6 +776,7 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
     db.prepare('SELECT name FROM kine').all();
     fence.arm('read');
     fs.readFileSync(file);
+    fs.readFileSync(outside);
     db.prepare('SELECT name FROM kine').all();
     db.prepare('SELECT name FROM kine WHERE name = ?').get('/registry/factories/x');
     for (const _row of db.prepare('SELECT name FROM kine').iterate()) void _row;
@@ -787,6 +790,11 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
   assert.equal(fence.reads.get(`read ${file}`), 1, 'the read made while armed is counted once');
   assert.equal(fence.rows.get('/registry/runs/measure-done-00001'), 2, 'a row answered by all and by iterate, armed, is counted each time');
   assert.equal(fence.rows.get('/registry/factories/x'), 3, 'and one answered by get too');
+  assert.equal(fence.reads.get(`read ${outside}`), 1, 'a read outside the copy is counted by path');
+  const ofCopy = (fence.reads.get(`read ${file}`) ?? 0) + (fence.reads.get(`open ${file}`) ?? 0);
+  assert.equal(fence.totals.store.reads, ofCopy, 'and is no read of the store: only the reads of the copy are');
+  assert.equal(fence.totals.finished.rows, 2);
+  assert.equal(fence.totals.store.rows, 3);
   assert.equal(readClassOf('/registry/runs/measure-done-00001'), 'finished');
   assert.equal(readClassOf('/registry/runstatus/measure-open-01'), 'open');
   assert.equal(readClassOf('ae/tasks/measure-probe-ab12-probe.jsonl'), 'probe');
@@ -870,7 +878,7 @@ test("a small seed is read by the daemon's own code as its counts say, and nothi
   assert.deepEqual(record.counts, { finished: 12, open: 2, batch: 5 });
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
-  assert.ok(record.bytes.wf > 0 && record.bytes.ae >= 0 && record.bytes.volume > 0);
+  assert.ok(record.bytes.wf > 0 && record.bytes.engine > 0 && record.bytes.volume > 0);
   assert.deepEqual(fs.readdirSync(out).sort(), ['ae', 'seed.json', 'volume', 'wf']);
   const tmp = scratch('store-measure-seeded-tmp-');
   const json = path.join(scratch('store-measure-seeded-json-'), 'start.json');
@@ -906,6 +914,7 @@ test("on a small seed a start runs the daemon's own loop and classes what it rea
     assert.ok(Number.isFinite(written.startReads?.[c].rows), `${c} rows`);
   }
   assert.ok((written.startReads?.open.rows ?? 0) > 0, 'the keyspace rows of a run in flight are counted');
+  assert.ok((written.startReads?.finished.rows ?? 0) > 0, 'and those of a finished run, so a seed whose ids are not classed fails');
   assert.deepEqual(
     written.bars.map((b) => b.id),
     [1, 2, 3, 4, 5, 6, 7],
@@ -951,7 +960,7 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
   assert.equal(d?.sessions?.spawned, 1, 'the run in flight has its session');
   const programs = Object.keys(d?.spawned ?? {}).map((c) => c.split(' ')[0] ?? '');
   assert.ok(
-    programs.every((p) => ['git', 'sh', 'nice', 'node', 'systemd-run', 'claude'].includes(p) || p.startsWith('/')),
+    programs.every((p) => ['git', 'sh', 'nice', 'node', 'systemd-run', 'claude'].includes(p)),
     `the daemon spawned: ${programs.join(', ')}`,
   );
   assert.deepEqual(written.refusals, []);

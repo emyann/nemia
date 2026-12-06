@@ -247,6 +247,8 @@ export type Fence = {
   readonly reads: Map<string, number>;
   /** How many rows of the keyspace each key was read in while armed, by the row's `name` (`node:sqlite`'s statements). */
   readonly rows: Map<string, number>;
+  /** The reads and rows of each class so far: a read counts only where its path is under the folders the fence guards, a row always. */
+  readonly totals: ClassTotals;
   uninstall: () => void;
 };
 
@@ -320,6 +322,8 @@ type FenceState = {
   spawned: Spawned[];
   reads: Map<string, number>;
   rows: Map<string, number>;
+  roots: string[];
+  totals: ClassTotals;
   started: Set<number>;
   undo: (() => void)[];
 };
@@ -401,6 +405,25 @@ function fenceWrites(state: FenceState, allowed: readonly string[]) {
       );
 }
 
+/** How many disk reads and keyspace rows were counted for each class of read (`readClassOf`). */
+export type ClassTotals = Record<ReadClass, { reads: number; rows: number }>;
+
+/** Totals of no read. */
+export const emptyTotals = () =>
+  ({
+    finished: { reads: 0, rows: 0 },
+    open: { reads: 0, rows: 0 },
+    probe: { reads: 0, rows: 0 },
+    store: { reads: 0, rows: 0 },
+  }) satisfies ClassTotals;
+
+/** One read of `file` counted under `key`, and into its class's total where `file` is under the folders the fence guards. */
+function tallied(state: FenceState, key: string, file: string) {
+  state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+  const at = path.resolve(file);
+  if (state.roots.some((root) => at === root || at.startsWith(`${root}${path.sep}`))) state.totals[readClassOf(at)].reads += 1;
+}
+
 /** Each call of `READS` counted by its path while the fence is armed, and made as it was. */
 function fenceReads(state: FenceState) {
   for (const name of READS)
@@ -412,8 +435,7 @@ function fenceReads(state: FenceState) {
         function (this: unknown, ...args: unknown[]) {
           const file = state.mode === undefined ? undefined : pathOf(args[0]);
           if (file !== undefined) {
-            const key = `${name.replace('Sync', '')} ${file}`;
-            state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+            tallied(state, `${name.replace('Sync', '')} ${file}`, file);
           }
           return original.apply(this, args);
         },
@@ -447,8 +469,7 @@ function fenceContent(state: FenceState) {
   const counted = (call: string, file: unknown) => {
     const at = state.mode === undefined ? undefined : pathOf(file);
     if (at === undefined) return;
-    const key = `${call} ${at}`;
-    state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+    tallied(state, `${call} ${at}`, at);
   };
   replace(
     state,
@@ -487,7 +508,9 @@ function fenceRows(state: FenceState) {
   const statement = Object.getPrototypeOf(new DatabaseSync(':memory:').prepare('SELECT 1')) as object;
   const counted = (row: unknown) => {
     const name = state.mode === undefined ? undefined : (row as { name?: unknown } | undefined)?.name;
-    if (typeof name === 'string') state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
+    if (typeof name !== 'string') return;
+    state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
+    state.totals[readClassOf(name)].rows += 1;
   };
   for (const call of ['all', 'get'])
     replace(
@@ -534,7 +557,17 @@ function fenceSignals(state: FenceState) {
  * made, as a refused call of the system would, and is kept in `refusals`.
  */
 export function installFence(roots: readonly string[]) {
-  const state: FenceState = { mode: undefined, refusals: [], spawned: [], reads: new Map(), rows: new Map(), started: new Set(), undo: [] };
+  const state: FenceState = {
+    mode: undefined,
+    refusals: [],
+    spawned: [],
+    reads: new Map(),
+    rows: new Map(),
+    roots: roots.flatMap((r) => [path.resolve(r), real(r)]),
+    totals: emptyTotals(),
+    started: new Set(),
+    undo: [],
+  };
   fenceSpawns(state);
   fenceReads(state);
   fenceContent(state);
@@ -554,6 +587,7 @@ export function installFence(roots: readonly string[]) {
     spawned: state.spawned,
     reads: state.reads,
     rows: state.rows,
+    totals: state.totals,
     uninstall: () => {
       state.mode = undefined;
       for (const put of state.undo.reverse()) put();

@@ -2,7 +2,7 @@
  * A store of finished runs and runs in flight to measure the daemon on: `node --max-old-space-size=8192 tools/store-measure/seed.ts --out
  * <dir> [--finished 10000] [--open 10] [--batch 500]`. It writes `<dir>/wf` (the workflows' store), `<dir>/ae` (the runtime's),
  * `<dir>/volume` (the one folder the factory `measure` works on, with the workflows `measure-seed` and `measure-probe`) and
- * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each store).
+ * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and of a finished run).
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { installFence } from './fence.ts';
+import { installFence, SEEDED } from './fence.ts';
 import { commitHere, copyEnvOf, machineNow } from './report.ts';
 import { passOf, serving } from './served.ts';
 
@@ -39,10 +39,10 @@ export const SEED_WORKFLOW = 'measure-seed';
 export const PROBE_WORKFLOW = 'measure-probe';
 
 /** The id of the n-th finished run of the seed, from 1. */
-export const finishedId = (n: number) => `measure-done-${String(n).padStart(5, '0')}`;
+export const finishedId = (n: number) => `${SEEDED.finished}${String(n).padStart(5, '0')}`;
 
 /** The id of the n-th run in flight of the seed, from 1. */
-export const openId = (n: number) => `measure-open-${String(n).padStart(2, '0')}`;
+export const openId = (n: number) => `${SEEDED.open}${String(n).padStart(2, '0')}`;
 
 /** Whether `inner` is `outer` or under it. */
 const under = (inner: string, outer: string) => {
@@ -193,7 +193,19 @@ function bytesUnder(dir: string): number {
   return total;
 }
 
-/** What `seed.json` holds. */
+/** A finished run's bytes: its record, and its share of the store's two folders. */
+function perRun(sizes: { wf: number; engine: number }, finished: number, record: object) {
+  return {
+    record: Buffer.byteLength(JSON.stringify(record)),
+    wf: Math.round(sizes.wf / finished),
+    engine: Math.round(sizes.engine / finished),
+  };
+}
+
+/**
+ * What `seed.json` holds: `bytes` of the store's folders (`engine` is the runtime's, kept inside `wf`, and not counted in `wf`), and what
+ * a finished run weighs, the folders' bytes shared over the finished runs.
+ */
 export type SeedRecord = {
   commit: string;
   date: string;
@@ -202,7 +214,8 @@ export type SeedRecord = {
   finished: { first: string; last: string } | null;
   open: string[];
   seconds: number;
-  bytes: { wf: number; ae: number; volume: number };
+  bytes: { wf: number; engine: number; volume: number };
+  perFinishedRun: { record: number; wf: number; engine: number } | null;
 };
 
 /** Create the seeded factory, through the Factory door.
@@ -286,6 +299,8 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         await create(openRecord(openId(n), now - (asked.open - n) * 1000, wf, volume));
       }
       progress(`open ${asked.open}`);
+      const engine = bytesUnder(ae);
+      const sizes = { wf: bytesUnder(wf) - engine, engine, volume: bytesUnder(volume) };
       const record: SeedRecord = {
         commit: commitHere(),
         date: new Date().toISOString(),
@@ -294,7 +309,8 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         finished: asked.finished === 0 ? null : { first: finishedId(1), last: finishedId(asked.finished) },
         open,
         seconds: (performance.now() - started) / 1000,
-        bytes: { wf: bytesUnder(wf), ae: bytesUnder(ae), volume: bytesUnder(volume) },
+        bytes: sizes,
+        perFinishedRun: asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume)),
       };
       fs.writeFileSync(path.join(root, 'seed.json'), `${JSON.stringify(record, null, 2)}\n`);
       return record;

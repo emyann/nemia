@@ -30,7 +30,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Effect, Layer } from 'effect';
 import { boardsReading, type BoardsRead } from './board.ts';
 import type { Figures } from './bars.ts';
-import { installFence, readClassOf, type Fence, type ReadClass, type Refusal } from './fence.ts';
+import { emptyTotals, installFence, type ClassTotals, type Fence, type ReadClass, type Refusal } from './fence.ts';
 import { spreadOf, type Spread } from './loop.ts';
 import { FINISHED, getJson } from './report.ts';
 import { gapOf, watchResident, type Resident } from './sample.ts';
@@ -47,27 +47,17 @@ export const POLL_MS = 50;
 const SPAWN_WAIT_MS = 60_000;
 
 /** How many disk reads and keyspace rows were counted for each class of read (`readClassOf`). */
-export type Totals = Record<ReadClass, { reads: number; rows: number }>;
+export type Totals = ClassTotals;
 
 const CLASSES = ['finished', 'open', 'probe', 'store'] as const satisfies readonly ReadClass[];
 
-const emptyTotals = () =>
-  ({
-    finished: { reads: 0, rows: 0 },
-    open: { reads: 0, rows: 0 },
-    probe: { reads: 0, rows: 0 },
-    store: { reads: 0, rows: 0 },
-  }) satisfies Totals;
-
 /**
- * What the fence has counted so far, by class: each call on a path under its class's reads, each row by its key under its class's rows.
+ * What the fence has counted so far, by class: each read of a path under the copy, and each row by its key. Reads of paths outside the
+ * copy (the factory's volume, `node_modules`) are not the store's and are not counted here.
  * @param fence The fence over the child.
  */
-export function totalsOf(fence: Pick<Fence, 'reads' | 'rows'>) {
-  const totals = emptyTotals();
-  for (const [key, n] of fence.reads) totals[readClassOf(key.slice(key.indexOf(' ') + 1))].reads += n;
-  for (const [key, n] of fence.rows) totals[readClassOf(key)].rows += n;
-  return totals;
+export function totalsOf(fence: Pick<Fence, 'totals'>) {
+  return structuredClone(fence.totals);
 }
 
 /**
@@ -439,12 +429,12 @@ async function sessionsPhase(c: Child, open: readonly string[]) {
 /** The idle phase: `idle` seconds of nothing, each second's processor time, resident memory and reads written down. */
 async function idlePhase(c: Child) {
   const seconds: IdleSecond[] = [];
-  let was = totalsOf(c.fence);
   let cpuWas = c.cpu();
+  let was = totalsOf(c.fence);
   for (let i = 0; i < c.asked.idle; i++) {
     await c.within(sleep(1000));
-    const now = totalsOf(c.fence);
     const cpuNow = c.cpu();
+    const now = totalsOf(c.fence);
     seconds.push({ cpuMs: cpuNow - cpuWas, rssMb: process.memoryUsage.rss() / 1e6, reads: totalsSince(now, was) });
     was = now;
     cpuWas = cpuNow;
@@ -461,11 +451,18 @@ async function finishedAt(c: Child, id: string, queued: number) {
     };
     if (FINISHED.has(run.status.status)) return Date.now();
     if (Date.now() - queued > SPAWN_WAIT_MS)
-      throw new Error(`probe ${id} was not finished ${SPAWN_WAIT_MS / 1000} s after it was started: ${stepsSaid(run.status)}`);
+      throw new Error(
+        `probe ${id} was not finished ${SPAWN_WAIT_MS / 1000} s after it was started: ${stepsSaid(run.status)}. Run again with fewer --probes, or --probes 0, and name the step that held it.`,
+      );
   }
 }
 
-/** One probe: a run of the probe workflow started, followed to its end, and what it cost the daemon written down. */
+/**
+ * One probe: a run of the probe workflow started, followed to its end, and what it cost the daemon written down. The folder the
+ * run's command node works in (`wf/runs/<id>/work`) is made by hand after the request, since the daemon does not make it for a run
+ * whose only node is a command: without it the task is refused as unstartable (`cwd is not a directory`) and the probe never runs.
+ * That is a gap of the product the measure steps over, not one it measures; the sign-off names it.
+ */
 async function probePhase(c: Child) {
   const was = totalsOf(c.fence);
   const cpuWas = c.cpu();
@@ -477,14 +474,20 @@ async function probePhase(c: Child) {
   });
   const res = await c.within(Promise.resolve(request));
   const text = await res.text();
-  if (res.status !== 201) throw new Error(`starting a probe answered ${res.status}: ${text.slice(0, 300)}`);
+  if (res.status !== 201)
+    throw new Error(
+      `starting a probe answered ${res.status}: ${text.slice(0, 300)}. Run again with --probes 0 to measure without probes, and name this answer in the report.`,
+    );
   const id = (JSON.parse(text) as { id: string }).id;
   fs.mkdirSync(path.join(c.root, 'wf', 'runs', id, 'work'), { recursive: true });
   const acted = await finishedAt(c, id, queued);
   const journal = journalOf(c, `${id}-probe`);
   const spawnedAt = timeOf(journal, 'spawned');
   const endedAt = timeOf(journal, 'ended');
-  if (spawnedAt === null || endedAt === null) throw new Error(`probe ${id}'s journal holds no spawned and ended: ${journal.slice(0, 300)}`);
+  if (spawnedAt === null || endedAt === null)
+    throw new Error(
+      `probe ${id}'s journal holds no spawned and ended: ${journal.slice(0, 300)}. Run again with --probes 0 to measure without probes, and name this journal in the report.`,
+    );
   c.append({
     kind: 'probe',
     queuedToStartedMs: spawnedAt - queued,
@@ -552,7 +555,9 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
       s.orch.awaitingFirstPass(s.informer);
       upExit = upRunning(s, root, control.signal);
       const failedEarly = upExit.then((exit) => {
-        throw new Error(`the daemon (up) ended before the measure did: ${JSON.stringify(exit).slice(0, 400)}`);
+        throw new Error(
+          `the daemon (up) ended before the measure did: ${JSON.stringify(exit).slice(0, 400)}. Run the measure again; if it ends the same way, read the daemon's own log in the copy's daemon.jsonl.`,
+        );
       });
       const within = <T>(work: Promise<T>) => Promise.race([work, failedEarly]) as Promise<T>;
       const c: Child = { root, ae: path.join(root, 'wf', 'engine'), fence, s, asked, append, cpu, within };

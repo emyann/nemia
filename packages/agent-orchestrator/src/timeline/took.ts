@@ -6,6 +6,7 @@
  * cost, and the board adds the time since a task still running started, which only it can count second by second.
  */
 import { runTasks, type Run } from '../record/record.ts';
+import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
 import { sessionTasks } from '../status/status.ts';
 import { count, type Consumed } from '../usage/usage.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -184,7 +185,7 @@ const msBetween = (from: string | null, to: string) => (from ? Math.max(0, Date.
  * @param t The try approved, on the timeline.
  */
 export function gateWaitOf(run: Pick<Run, 'approvals'>, tl: Timeline, step: Pick<StepSpec, 'name' | 'after'>, t: TimelineTry) {
-  const approval = run.approvals?.find((a) => a.step === step.name && a.try === t.try);
+  const approval = gateApproval(run, gateWait(run, step.name, t.try));
   if (!approval) return null;
   const end = tryEndOf(t);
   if (end && end <= approval.at) return msBetween(end, approval.at);

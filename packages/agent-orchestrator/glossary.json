@@ -1418,6 +1418,11 @@
     {
       "term": "Factory rules read",
       "meaning": "the permission rules of the `.claude/settings.json` of a factory's home and of each volume, each with its effect, where it is held and its file, and which sessions read each file (`factoryRulesOf`, `packages/agent-orchestrator/src/rules/read.store.ts`); only the shared settings file, which a run's folders carry. Which sessions read a file and whether its rules hold for a step are proved by `packages/agent-orchestrator/contracts/rules-reach.contract.ts`."
+    },
+    {
+      "term": "Wait point",
+      "meaning": "the one place a gate, a hold and a release are read (`waitState`, `packages/agent-orchestrator/src/wait-point/wait-point.ts`) and completed (`WaitPoint`, `packages/agent-orchestrator/src/wait-point/wait-point.store.ts`), shaped like Effect's DurableDeferred: a named wait, a token naming one wait of one run, and a result that code outside the run completes.",
+      "type": "WaitPointName"
     }
   ]
 }

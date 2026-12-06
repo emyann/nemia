@@ -199,10 +199,13 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  *
  * `agent-orchestrator/run` is one more for `needs/job.ts`, the one reader of a fix's and an upgrade's phase, which the needs folder's
  * face exports: pure, importing nothing but types, and touching no disk.
+ *
+ * `agent-orchestrator/run` and `agent-orchestrator/workflow` are one more for `wait-point/wait-point.ts`, where a gate, a hold and a
+ * release are read: pure, importing nothing but types and `record/record.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 228, effect: 15 },
-  'agent-orchestrator/workflow': { all: 166, effect: 15 },
+  'agent-orchestrator/run': { all: 229, effect: 15 },
+  'agent-orchestrator/workflow': { all: 167, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

@@ -42,6 +42,8 @@ import { withStandings, type RunRead } from './told.verb.ts';
 import { readAndAdopt } from '../adopt/run-adopt.verb.ts';
 import { closeHeld, stopAsked } from './held.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { dropHold, holdOf, holdWait } from '../wait-point/wait-point.ts';
+import { WaitPoint } from '../wait-point/wait-point.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 
@@ -423,12 +425,13 @@ const handedOffBy = Effect.fnUntraced(function* (place: Place, workspace: string
  */
 const liftHold = Effect.fnUntraced(function* (e: Engine, run: Run, parents: Parents) {
   const nothing: { notes: string[]; lifted?: string } = { notes: [] };
-  if (!run.hold || run.cancelledAt || !run.hold.until.length) return nothing;
+  const held = holdOf(run);
+  if (!held || run.cancelledAt || !held.until.length) return nothing;
   let landed = true;
-  for (const id of run.hold.until) if (!(landed = (yield* keptParent(id, parents.read).pipe(over(e))).standing.kind === 'released')) break;
-  if (!landed || !(yield* (yield* RunDoor).holds.lift(RunId.read(run.id), run.hold.at))) return nothing;
-  const { until, at } = run.hold;
-  delete run.hold;
+  for (const id of held.until) if (!(landed = (yield* keptParent(id, parents.read).pipe(over(e))).standing.kind === 'released')) break;
+  if (!landed || !(yield* (yield* WaitPoint).lift(holdWait(run), { at: held.at }))) return nothing;
+  const { until, at } = held;
+  dropHold(run);
   return {
     notes: [
       `the hold is lifted: ${until.length > 1 ? `${until.slice(0, -1).join(', ')} and ${until.at(-1)} have` : `${until[0]} has`} succeeded or been released`,

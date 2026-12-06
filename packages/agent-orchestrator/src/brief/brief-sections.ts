@@ -18,18 +18,8 @@ import {
 } from '../record/record.ts';
 import { declaredOutput, type Closeout } from '../closeout/index.ts';
 import { HANDED_CLOSEOUT } from '../artifacts/artifacts.ts';
-import {
-  acceptanceOf,
-  approvalOf,
-  capOf,
-  hasGate,
-  owesReplies,
-  roundOf,
-  sendBackTo,
-  standing,
-  type Round,
-  type SpendOf,
-} from '../status/status.ts';
+import { acceptanceOf, capOf, hasGate, owesReplies, roundOf, sendBackTo, standing, type Round, type SpendOf } from '../status/status.ts';
+import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import { modeWord, type Retry, type RetryAsk, type RetryMode } from '../retry/index.ts';
@@ -816,8 +806,9 @@ export function gateLines(
         lines[step.name] = neverApproved(run.pruned);
         continue;
       }
-      if (run.hold) {
-        lines[step.name] = `awaiting approval:  ${heldLater(run.hold, 'its approval')}`;
+      const held = holdOf(run);
+      if (held) {
+        lines[step.name] = `awaiting approval:  ${heldLater(held, 'its approval')}`;
         continue;
       }
       const back = sendBackTo(step, run)

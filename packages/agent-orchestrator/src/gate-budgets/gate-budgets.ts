@@ -7,7 +7,8 @@
  */
 import type { Closeout } from '../closeout/index.ts';
 import type { Run } from '../record/record.ts';
-import { approvalOf, budgetOf, hasGate, runSpend, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
+import { budgetOf, hasGate, runSpend, spentWord, stepSpend, type SpendOf } from '../status/status.ts';
+import { approvalOf } from '../wait-point/wait-point.ts';
 import { dollars } from '../money/money.ts';
 import type { StepSpec } from '../step/step.ts';
 import { aboveTheWorkflow, budgetRefusals, ceilingsOf, pastTheLine, proposedBudgets } from '../budget/budget.ts';

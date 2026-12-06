@@ -12,6 +12,7 @@
  * runtime.
  */
 import type { Run } from '../record/record.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { asksPrefix, runKey, runMarkKey, saidPrefix } from '../runs/run-keys.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { Informed } from '../../contracts/informed.contract.ts';
@@ -70,7 +71,7 @@ export const holdKeepsOut: HoldKeepsOut = (run) => run.held && !run.cancelled;
  * @param run The run's record: its hold, its assignee and whether it was called off.
  */
 const personFilesOut = (run: RestFacts['run']) => [
-  ...(holdKeepsOut({ held: Boolean(run.hold), cancelled: Boolean(run.cancelledAt) }) ? ['hold'] : []),
+  ...(holdKeepsOut({ held: holdOf(run) !== undefined, cancelled: Boolean(run.cancelledAt) }) ? ['hold'] : []),
   ...(run.assignee && !run.cancelledAt ? ['assignee'] : []),
 ];
 

@@ -5,6 +5,7 @@
  * `branchStandings`.
  */
 import type { Settings } from '../config/config.store.ts';
+import { holdOf, unheldOf } from '../wait-point/wait-point.ts';
 import { Clock, Effect } from 'effect';
 import type { Actor, QueuedFor, QueuedTask, RunAssignee } from 'objects';
 
@@ -234,9 +235,10 @@ function runWaitingOf(run: Run, waits: readonly Wait[]) {
  * @param holds The holds the reading found on it; empty where nobody holds it.
  */
 function holdingOf(run: Run, holds: readonly Wait[]) {
-  if (!run.hold || run.cancelledAt) return null;
+  const held = holdOf(run);
+  if (!held || run.cancelledAt) return null;
   return {
-    at: run.hold.at,
+    at: held.at,
     runs: holds.map((w) => ({
       run: w.run,
       missing: Boolean(w.missing),
@@ -244,12 +246,12 @@ function holdingOf(run: Run, holds: readonly Wait[]) {
       failed: Boolean(w.failed),
       released: Boolean(w.released),
     })),
-    word: holdWord(holds, run.hold),
+    word: holdWord(holds, held),
     advice: holdAdvice(run, holds),
     waitingOnYou: holdNeedsYou(holds),
-    ...(run.hold.why ? { why: run.hold.why } : {}),
-    ...(run.hold.by ? { by: run.hold.by } : {}),
-    ...(run.hold.actor ? { actor: run.hold.actor } : {}),
+    ...(held.why ? { why: held.why } : {}),
+    ...(held.by ? { by: held.by } : {}),
+    ...(held.actor ? { actor: held.actor } : {}),
   };
 }
 
@@ -624,7 +626,7 @@ export const judge = Effect.fn('judge')(function* (
   const { status, ready, check, retry, round } = read.assessed;
   const waiting = runWaitingOf(run, read.waiting);
   const holding = holdingOf(run, read.holding ?? []);
-  const { hold: _, ...unheld } = run;
+  const unheld = unheldOf(run);
   const lifts = holding !== null && holding.runs.length > 0 && !holding.waitingOnYou;
   const due = lifts ? read.assessOf(unheld) : { ready, check, retry, round };
   const tickReads = Boolean(run.workflow ?? folder);

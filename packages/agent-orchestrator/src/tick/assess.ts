@@ -3,6 +3,7 @@
  * whether the run is finished and what stopped it (`stoppedOnWord`). Pure; the tick acts on it, and the verbs and the screens ask it.
  */
 import { retriesDue, type CheckKillOf, type Retry, type RetryAsk, type TipOf } from '../retry/index.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { roundSpans, standing, type BranchStanding, type Round, type RoundAsk, type SpendOf } from '../status/status.ts';
 import { toDecide, type ToDecide } from '../ending/ending.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -181,7 +182,8 @@ export function assess(read: AssessRead) {
       ? stoppedOnWord(steps.flatMap((s) => wordsOf(status.get(s.name), stood.get(s.name))))
       : 'running';
 
-  if (run.hold) return { ...nothing, unreachable, status: 'running', holdUntil: [...run.hold.until] } satisfies Assessment;
+  const held = holdOf(run);
+  if (held) return { ...nothing, unreachable, status: 'running', holdUntil: [...held.until] } satisfies Assessment;
   const waitingOnNeeds = needsWaited(hasStarted(run), read.needs ?? []);
   if (waitingOnNeeds.length) return { ...nothing, unreachable, status: 'running', waitingOnNeeds } satisfies Assessment;
   const decide = toDecide(steps, run, overall, (name) => status.get(name) ?? 'pending', standings);

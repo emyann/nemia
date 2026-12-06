@@ -5,6 +5,7 @@
  * what the run's place reads of its repository is handed in.
  */
 import type { StepSpec } from '../step/step.ts';
+import { holdOf, unheldOf } from '../wait-point/wait-point.ts';
 import { andList, checkTasksOf, type CloseoutAsked, type RepositoryRun, type Run, type TaskPhase } from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import type { Verdict } from '../check/index.ts';
@@ -205,7 +206,8 @@ type Facts = Forgetting & {
 /** `forgetRefusal`'s facts of a run, among the store's `others`: a cancelled run's steps and asks are not judged. */
 function factsOf(f: Forgetting, others: readonly Run[]) {
   const { steps, run, id } = f;
-  const { hold, ...free } = run;
+  const hold = holdOf(run);
+  const free = unheldOf(run);
   const live = liveTasks(run, f.phaseOf);
   const judged =
     !run.cancelledAt && steps
@@ -241,7 +243,7 @@ function factsOf(f: Forgetting, others: readonly Run[]) {
       .map((o) => o.id)
       .sort(),
     holders: others
-      .filter((o) => o.id !== id && !o.cancelledAt && o.hold?.until.includes(id))
+      .filter((o) => o.id !== id && !o.cancelledAt && holdOf(o)?.until.includes(id))
       .map((o) => o.id)
       .sort(),
     lifts: hold ? `, once the hold lifts — it is ${holdWord(hold.until.map((u) => ({ run: u })))}` : '',
@@ -351,7 +353,7 @@ const gateFiles = (atGates: readonly string[]) => `what waits on ${atGates.lengt
 /** The steps waiting at their gates, and the approvals that file them — once the hold lifts, on a held run. */
 function gatesHeld(c: Facts) {
   const { atGates, run, id, lifts } = c;
-  const { hold } = run;
+  const hold = holdOf(run);
   if (!atGates.length) return undefined;
   const one = atGates.length === 1;
   const files = gateFiles(atGates);
@@ -365,7 +367,7 @@ function dueHeld(c: Facts) {
   const { due, run, lifts, ready, waits } = c;
   if (!due.length) return undefined;
   const many = due.length > 1 || (!waits && ready.length > 1);
-  return run.hold ? `${andList(due)}${lifts}` : `${andList(due)}, and a pass may be filing ${many ? 'them' : 'it'} now`;
+  return holdOf(run) ? `${andList(due)}${lifts}` : `${andList(due)}, and a pass may be filing ${many ? 'them' : 'it'} now`;
 }
 
 /** The asks no pass files as the run stands. */

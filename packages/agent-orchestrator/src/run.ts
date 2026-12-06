@@ -55,7 +55,6 @@ export type {
 export {
   acceptanceOf,
   addSpend,
-  approvalOf,
   askingTry,
   branchWord,
   budgetOf,
@@ -73,13 +72,13 @@ export {
   roundSpans,
   sendBackTo,
   spentAcceptances,
-  spentApprovals,
   stepSpend,
   stepStatus,
   taskSpend,
   triedFrom,
 } from './status/status.ts';
 export type { BranchStanding, Raise, Round, RoundAsk, Spend, SpendOf, TaskSpend } from './status/status.ts';
+export { approvalOf, spentApprovals } from './wait-point/wait-point.ts';
 export {
   afterRefusal,
   gated,

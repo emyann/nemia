@@ -9,6 +9,8 @@
  * what the pass already read — the engine's views, the run's record, the person's answers — and asks the runtime nothing of its own.
  */
 import { listing } from '../list/list.ts';
+import { approvalsOf } from '../wait-point/wait-point.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { feedPhase, feedWords, LINE_WORDS, type FeedCloseout, type FeedDenial, type Once } from './index.ts';
 import { closeoutOf, closeoutTold, saidCount, waitingOf } from '../views/views.verb.ts';
 import { engineWord, killedMemoryOf, parkedOf } from '../views/views-words.ts';
@@ -78,8 +80,8 @@ export function wordFeed(
       acts: [...actsOf(run), ...behindOf(behind)],
       faults: faultsOf(run, r),
       closeouts: closeoutsOf(run, r),
-      ...(run.hold ? { held: run.hold.at } : {}),
-      ...(run.hold?.actor ? { holder: run.hold.actor } : {}),
+      ...(holdOf(run) ? { held: holdOf(run)?.at } : {}),
+      ...(holdOf(run)?.actor ? { holder: holdOf(run)?.actor } : {}),
       ...(run.unheld ? { unheld: run.unheld } : {}),
       ...(lifted !== undefined ? { lifted } : {}),
       ...(run.assignee ? { assignee: run.assignee } : {}),
@@ -103,7 +105,7 @@ export function wordFeed(
  */
 function actsOf(run: Run) {
   return [
-    ...(run.approvals ?? []).map((a) => ({
+    ...approvalsOf(run).map((a) => ({
       step: a.step,
       word: LINE_WORDS.Approved,
       note: `try ${a.try} · at ${a.at}`,

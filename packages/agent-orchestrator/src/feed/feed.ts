@@ -28,6 +28,7 @@
  * and followed — is `feed.store.ts`'s, and the verbs hand the rest of the package what it needs.
  */
 import { onYouWords, shownStatus, type ListedPhase, type Listing } from '../list/list.ts';
+import { holdOf, type Waited } from '../wait-point/wait-point.ts';
 import type { EnginePhase } from '../views/views-words.ts';
 import { type AssigneeEnd, oneLine, type Run } from '../record/record.ts';
 import type { Assessment } from '../tick/assess.ts';
@@ -1315,7 +1316,7 @@ const FEED_WORD: Record<EnginePhase | 'unknown', ListedPhase> = {
 export const feedPhase = (word: EnginePhase | 'unknown') => FEED_WORD[word];
 
 /** The runs a person's hold on `run` waits for, none for a hold that names no run; null where nobody holds it, or it was called off. */
-const holdingOn = (run: Pick<Run, 'hold'>, status: Assessment['status']) => (run.hold && status !== 'cancelled' ? run.hold.until : null);
+const holdingOn = (run: Waited, status: Assessment['status']) => (status !== 'cancelled' ? (holdOf(run)?.until ?? null) : null);
 
 /**
  * What the feed says of a run as a pass judged it: the listing `nemia get runs` prints (`listing`, handed the engine's words through
@@ -1377,8 +1378,8 @@ export function feedWords(
     ...pairedOf(labelled),
     run: {
       word: `${status}${run.pruned ? ' (pruned)' : ''}`,
-      ...(held && run.hold
-        ? { note: holdWord(l.holding ?? [], run.hold) }
+      ...(held && holdOf(run)
+        ? { note: holdWord(l.holding ?? [], holdOf(run)) }
         : waitingWords.length
           ? { note: `waiting on you: ${waitingWords.join(', ')}` }
           : {}),

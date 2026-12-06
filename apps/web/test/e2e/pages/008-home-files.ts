@@ -48,7 +48,10 @@ export default {
         `Home's first load names no run-page part: ${leaked.map(chunkOf).join(', ')} — load it where it opens (\`lazy\`), or keep the route's loader out of the page's file (lib/routeLoads.ts)`,
       );
     const sheets = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].flatMap((tag) => (tag[1] ? [tag[1]] : []));
-    if (!sheets.length) throw new Refused("Home links no stylesheet: its first load is not the built board's, so there is nothing to read");
+    if (!sheets.length)
+      throw new Refused(
+        "Home links no stylesheet, so this is not the built board's first load: build the board first (`npm run build`) and run the page again",
+      );
     for (const sheet of sheets) {
       const css = await (await page.request.get(new URL(sheet, base).href)).text();
       const woff = css.match(/format\(["']?woff["']?\)|url\([^)]*\.woff["']?\)/);

@@ -36,6 +36,7 @@ import type { Engine } from '../runtime-client.ts';
 import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { StampIndex } from '../runs/records.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf } from '../summary/judgement.verb.ts';
 import { followedFeed } from './rest.verb.ts';
@@ -325,7 +326,16 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
   const needsMemo = yield* NeedsMemory;
   const fed = yield* followedFeed(e, memo);
   const readTo = memo.cursor;
-  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const door = (yield* RunDoor).runs;
+  const stamps = yield* door.stamps();
+  if (verify) {
+    const whole = yield* Effect.provideService(door.stamps(), StampIndex, undefined);
+    const wrong = [...new Set([...stamps.keys(), ...whole.keys()])].find((id) => stamps.get(id) !== whole.get(id));
+    if (wrong !== undefined)
+      return yield* Effect.die(
+        new Error(`The stamp index holds a different stamp for ${wrong} than the keyspace does (WF_VERIFY_REST): the changes it replays miss a write.`),
+      );
+  }
   const heads = new Map<string, ReadonlyMap<string, string>>();
   const now = (repo: string) => {
     const at = path.resolve(repo);

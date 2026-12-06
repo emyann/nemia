@@ -10,8 +10,7 @@ import type { Caller, ProposalFacts, ProposalRule } from '../../contracts/propos
 import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
-import { escalationOf, type GrantedRules } from '../role/escalation.ts';
-import { builtinClusterRoles } from '../role/builtin.ts';
+import { builtinClusterRoles, escalationOf, type GrantedRules } from '../role/index.ts';
 import { boundGrantsFor } from '../role/grant.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';

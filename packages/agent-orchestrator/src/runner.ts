@@ -676,6 +676,7 @@ export {
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessModeOf, accessSet } from './role/access.verb.ts';
 export {
+  adminAlone,
   callVerdictOf,
   grantOf,
   grantedSomewhere,
@@ -689,7 +690,6 @@ export {
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { mintJudged, retireJudged } from './role/role.verb.ts';
-export { adminAlone } from './role/builtin.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';

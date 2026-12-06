@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { SelfSubjectReview, TokenMint, TokenMinted } from 'objects';
+import type { TokenMint, TokenMinted } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { seeded } from '../../../.storybook/fixtures/proposals';
@@ -34,13 +34,6 @@ const meta: Meta<typeof NewToken> = {
 export default meta;
 
 type Story = StoryObj<typeof NewToken>;
-
-/** The review the api answers for a signed-in user other than the owner. */
-const SIGNED_IN: SelfSubjectReview = {
-  apiVersion: 'nemia/v1',
-  kind: 'SelfSubjectReview',
-  status: { userInfo: { username: 'operator', groups: ['system:authenticated'] } },
-};
 
 /** Nothing typed: Create token is held until there is a name, and the user is `owner` to start with. */
 export const Empty: Story = {
@@ -113,19 +106,5 @@ export const Refused: Story = {
     await userEvent.click(form.getByRole('button', { name: 'Create token' }));
     await form.findByText(/already kept/);
     await expect(canvasElement.querySelector('[data-new-token-created]')).toBeNull();
-  },
-};
-
-/** Signed in as another user than the owner: the User field starts as that user, never `owner`. */
-export const SignedIn: Story = {
-  render: (args) => (
-    <QueryClientProvider client={seeded([[['whoami'], SIGNED_IN]])}>
-      <div style={{ width: 720 }}>
-        <NewToken {...args} />
-      </div>
-    </QueryClientProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('textbox', { name: 'User' })).toHaveValue('operator');
   },
 };

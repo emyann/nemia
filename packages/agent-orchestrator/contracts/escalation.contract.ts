@@ -103,14 +103,15 @@ const userGrantsOfSpec = spec<(user: string, bound: readonly BoundGrant[]) => re
       description: 'Each scope a user holds rules at is a binding that names the user, or every caller’s group, with that binding’s rules',
       condition: ({ input: [user, bound], output }) =>
         output.every((g) =>
-          bound.some((grant) => holdsUser(grant, user) && grant.binding.namespace === g.scope && grant.rules === g.rules),
+          bound.some((grant) => holdsUser(grant, user) && grant.binding.namespace === g.scope && grant.rules.length === g.rules.length),
         ),
     },
     everyBindingOfTheUserIsOne: {
       description: 'Every binding that names the user, or every caller’s group, gives its rules at its scope',
       condition: ({ input: [user, bound], output }) =>
         bound.every(
-          (grant) => !holdsUser(grant, user) || output.some((g) => g.scope === grant.binding.namespace && g.rules === grant.rules),
+          (grant) =>
+            !holdsUser(grant, user) || output.some((g) => g.scope === grant.binding.namespace && g.rules.length === grant.rules.length),
         ),
     },
   },

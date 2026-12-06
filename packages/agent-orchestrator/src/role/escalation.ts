@@ -40,12 +40,8 @@ const missingOf = (rule: RoleRule, scope: string | null, writer: GrantCaller, bo
  * @param granted What the write would grant, by scope.
  */
 export const escalationOf: EscalationOf = (writer, bound, granted) => {
-  for (const g of granted)
-    for (const rule of g.rules) {
-      const missing = missingOf(rule, g.scope, writer, bound);
-      if (missing !== undefined) return { decision: 'escalates', missing };
-    }
-  return { decision: 'within' };
+  const missing = granted.flatMap((g) => g.rules.map((rule) => missingOf(rule, g.scope, writer, bound))).find((one) => one !== undefined);
+  return missing === undefined ? { decision: 'within' } : { decision: 'escalates', missing };
 };
 
 /**

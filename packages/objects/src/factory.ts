@@ -460,6 +460,21 @@ export const FactoryCommands = Schema.Struct({
 export type FactoryCommands = typeof FactoryCommands.Type;
 
 /**
+ * The lines of every factory by name (`FactoryCommands`), the default factory among them, in the order the factories list gives.
+ */
+export const AllFactoryCommands = Schema.Struct({
+  items: Schema.Array(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: "The factory's name." }),
+      commands: FactoryCommands.annotate({
+        description: 'The lines a person types for the factory, as its own commands read answers them.',
+      }),
+    }).annotate({ description: "One factory's name and its command lines." }),
+  ).annotate({ description: "Every factory's command lines, in the order the factories list gives." }),
+});
+export type AllFactoryCommands = typeof AllFactoryCommands.Type;
+
+/**
  * A template as a request gives it: a builtin's name (`{ name }`), a folder or archive packed as `nemia template pack` packs one, in
  * base64 (`{ archive }`), or a folder or archive of the api's machine by its whole path, read again on every pass (`{ path }`).
  */

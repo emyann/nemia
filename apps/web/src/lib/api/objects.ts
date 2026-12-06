@@ -52,7 +52,7 @@ import {
   type CardStart,
   type CardWrite,
   Factory,
-  FactoryCommands,
+  AllFactoryCommands,
   FactoryPermissions,
   type FactoryCreate,
   FactoryCreated,
@@ -668,8 +668,8 @@ export const factories = {
   create: (body: FactoryCreate) => call((c) => c.factories.create({ payload: body }), write(FactoryCreated, FACTORY_FILED)),
   /** The factory `name`. */
   get: (name: string) => call((c) => c.factories.get({ params: { name } }), read(Factory)),
-  /** The lines a person types for the factory `name`: attach, rm, add, schedule, trust, volume, and each unschedule and volume rm. */
-  commands: (name: string) => call((c) => c.factories.commands({ params: { name } }), read(FactoryCommands)),
+  /** The lines a person types for every factory, by name, the default factory first: `GET /api/factorycommands`. */
+  commandsAll: () => call((c) => c.factories.commandsAll(), read(AllFactoryCommands)),
   /** The permission rules of the factory `name`'s settings files, and what each step of its workflows can reach. */
   permissions: (name: string) => call((c) => c.factories.permissions({ params: { name } }), read(FactoryPermissions)),
   /** The words of the factory `name`: its rules, what every agent hired into it is told, and its instruction, what Nemia is to know. */

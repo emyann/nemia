@@ -30,6 +30,7 @@ import {
   accessSet,
   cloneTarget,
   factoryTable,
+  factoryCommandsAll,
   factoryCommandsOf,
   factoryHomeOf,
   factoryList,
@@ -282,6 +283,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
         return s.inRequest(FACTORY_TRUST.handler({ factory: name }));
       }),
     )
+    .handle('commandsAll', () => answered((s) => s.inRequest(factoryCommandsAll(s.home))))
     .handle('commands', ({ params: { name } }) =>
       answered((s) => {
         factoryNamed(`GET /api/factories/${name}/commands`, name);

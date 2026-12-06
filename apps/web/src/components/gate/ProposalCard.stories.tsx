@@ -6,13 +6,13 @@ import { SnackbarRegion } from '@/components/ui/ds';
 import type { Proposal } from 'objects';
 import { proposalQuery } from '@/lib/api/proposals';
 import { ProposalCard } from './ProposalCard';
-import { FACTORY, proposal, seeded } from '../../../.storybook/fixtures/proposals';
+import { FACTORY, definitionsNow, proposal, reviewGrown, seeded } from '../../../.storybook/fixtures/proposals';
 import { saysReading, Unread } from '../../../.storybook/unread';
 import { snackbarShown } from '../../../.storybook/play';
 
-/** The card of `p`, read from a query client that holds it as its own read. */
+/** The card of `p`, read from a query client that holds it as its own read, and the definitions it changes as they stand. */
 const drawn = (p: Proposal) => (
-  <QueryClientProvider client={seeded([[proposalQuery(FACTORY, p.metadata.name).queryKey, p]])}>
+  <QueryClientProvider client={seeded([[proposalQuery(FACTORY, p.metadata.name).queryKey, p], ...definitionsNow])}>
     <div style={{ width: 560 }}>
       <ProposalCard factory={FACTORY} name={p.metadata.name} />
     </div>
@@ -22,7 +22,8 @@ const drawn = (p: Proposal) => (
 /**
  * A factory's proposal as its page and her chat draw it, one story a phase: waiting with Approve and Decline, waiting and widening
  * access with its mark, approved with Decline alone, and declined, offering nothing; and a decline pressed, which the frame's
- * snackbar names. A judgement reads the factory's proposals again,
+ * snackbar names. Each change shows the diff of its fields: a proposal like grace-m2ml8, waiting, against build as it stands, and
+ * applied, against build as it stood. A judgement reads the factory's proposals again,
  * those that wait among them.
  */
 const meta: Meta<typeof ProposalCard> = {
@@ -108,5 +109,35 @@ export const DeclinePressed: Story = {
     await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Decline' }));
     await expect(await snackbarShown(canvasElement.ownerDocument.body)).toHaveTextContent(args.name);
     await expect(canvasElement.querySelector('[data-proposal-phase="declined"]')).not.toBeNull();
+  },
+};
+
+/** The paths of the fields the card's diff shows, in order. */
+const diffedPaths = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('[data-diff-field]')].map((field) => field.getAttribute('data-diff-field'));
+
+/**
+ * A proposal like grace-m2ml8, waiting: a paragraph added to the review step's body and the implement step's model changed, shown under
+ * their paths against build as it stands, and nothing else.
+ */
+export const ChangesDiffed: Story = {
+  args: { name: 'grace-m2ml8' },
+  render: (args) => drawn(reviewGrown(args.name, 'waiting')),
+  play: async ({ canvasElement }) => {
+    await expect(diffedPaths(canvasElement)).toEqual(['step implement · model', 'step review · body']);
+    const body = canvasElement.querySelector('[data-diff-field="step review · body"]');
+    await expect(body?.querySelectorAll('[data-line="added"]').length).toBe(15);
+    await expect(body?.querySelectorAll('[data-line="removed"]').length).toBe(0);
+    await expect(within(canvasElement).getByText('Set against it as it stands now.')).toBeVisible();
+  },
+};
+
+/** The same proposal applied: its diff reads build as it stood before it applied, which it keeps. */
+export const AppliedDiffed: Story = {
+  args: { name: 'grace-a9p2d' },
+  render: (args) => drawn(reviewGrown(args.name, 'applied')),
+  play: async ({ canvasElement }) => {
+    await expect(diffedPaths(canvasElement)).toEqual(['step implement · model', 'step review · body']);
+    await expect(within(canvasElement).getByText('Set against it as it stood before this applied.')).toBeVisible();
   },
 };

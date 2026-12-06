@@ -16,7 +16,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { Effect } from 'effect';
-import { type Run as RunObject, type RunList, type RunOutcome, type RunState, type RunUnjudged } from 'objects';
+import { RUN_OUTCOMES, RUN_STATES, type Run as RunObject, type RunList, type RunOutcome, type RunState, type RunUnjudged } from 'objects';
 import type { Run } from '../run.ts';
 import type { Engine } from '../runtime-client.ts';
 import { finishedAtOf, kindOf, outcomeOf } from '../run-state/run-state.ts';
@@ -77,6 +77,9 @@ const keptOf = <R extends Listed>(runs: readonly R[], query: RunQuery) => {
   return [...selectedRuns(inNamespace, parseSelectors(selectors))].sort(byName);
 };
 
+/** The words of `words` said as a person lists them: `a, b or c`. */
+const oneOf = (words: readonly string[]) => `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`;
+
 /** The selector `query.fieldSelector` spells, none where it is not given, or `Invalid` naming every form it takes. */
 const fieldSelectorOf = (query: RunQuery) => {
   if (query.fieldSelector === undefined) return undefined;
@@ -84,7 +87,7 @@ const fieldSelectorOf = (query: RunQuery) => {
     runStateSelector(query.fieldSelector) ??
     runOutcomeSelector(query.fieldSelector) ??
     new Invalid({
-      message: `fieldSelector ${JSON.stringify(query.fieldSelector)} is no selector of the runs: pass one term, on the run's state, status.state=<state>, status.state==<state> or status.state!=<state>, the state one of waiting, inFlight or finished, or on a finished run's outcome, status.outcome=<outcome>, status.outcome==<outcome> or status.outcome!=<outcome>, the outcome one of succeeded, failed, cancelled or undecided; or leave fieldSelector out to list every run`,
+      message: `fieldSelector ${JSON.stringify(query.fieldSelector)} is no selector of the runs: pass one term, on the run's state, status.state=<state>, status.state==<state> or status.state!=<state>, the state one of ${oneOf(RUN_STATES)}, or on a finished run's outcome, status.outcome=<outcome>, status.outcome==<outcome> or status.outcome!=<outcome>, the outcome one of ${oneOf(RUN_OUTCOMES)}; or leave fieldSelector out to list every run`,
     })
   );
 };

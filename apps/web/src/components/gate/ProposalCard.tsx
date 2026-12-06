@@ -1,21 +1,13 @@
 /**
  * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a copy.
  * Its phase in the person's words (`PROPOSAL_WORDS`), a *Widens access* mark where the machinery says it widens, each object it changes
- * (resource, name, verb, and what it does to access), why, who proposed it and who approved it, the machinery's message as it comes, and
- * Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`). The board sends no session token, so a click is the person's: the
- * answer is set as the proposal's own read, and the factory's list is read again; a decline, which takes the proposal out of what waits, is
- * said in the frame's snackbar.
+ * (resource, name, verb, and what it does to access) over the diff of its fields (`ProposalDiff`), why, who proposed it and who approved
+ * it, the machinery's message as it comes, and Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`). The board sends no
+ * session token, so a click is the person's: the answer is set as the proposal's own read, and the factory's list is read again; a
+ * decline, which takes the proposal out of what waits, is said in the frame's snackbar.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  PROPOSAL_OFFERS,
-  type AccessChange,
-  type ChangeVerb,
-  type Proposal,
-  type ProposalChange,
-  type ProposalOffers,
-  type ProposalPhase,
-} from 'objects';
+import { PROPOSAL_OFFERS, type AccessChange, type ChangeVerb, type Proposal, type ProposalChange, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Instant } from '@/components/time/Instant';
 import { Pending, CutPress } from '@/components/look';
@@ -25,6 +17,7 @@ import { ink } from '@/lib/meaning';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
 import { sayWritten } from '@/lib/written';
+import { ProposalDiff } from './ProposalDiff';
 import { ProposalTags } from './ProposalTags';
 import { Reading, ReadingLines } from '@/components/look';
 import { Button, Card, CardContent, Skeleton, Title } from '@/components/ui/ds';
@@ -91,6 +84,7 @@ export function ProposalCard({ factory, name }: { factory: string; name: string 
   };
   return (
     <ProposalView
+      factory={factory}
       proposal={proposal}
       judging={judge.isPending ? judge.variables : undefined}
       refused={judge.error?.message ?? null}
@@ -99,21 +93,21 @@ export function ProposalCard({ factory, name }: { factory: string; name: string 
   );
 }
 
-/** One change of a proposal: its object, what it does to it and what it does to access. */
-function ChangeRow({ change, phase }: { change: ProposalChange; phase: ProposalPhase }) {
+/** One change of a proposal: its object, what it does to it and what it does to access, over the diff of its fields (`ProposalDiff`). */
+function ChangeRow({ factory, change, proposal }: { factory: string; change: ProposalChange; proposal: Proposal }) {
+  const phase = proposal.status.phase;
   return (
-    <li
-      data-proposal-change={`${change.resource}/${change.name}`}
-      data-access={change.access}
-      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-medium"
-    >
-      <span>{VERB_WORDS[change.verb]}</span>
-      <code className="font-mono break-all">
-        {change.resource}/{change.name}
-      </code>
-      <span className={cn('text-body-small', change.access === 'widens' ? ink[widensHue(phase)] : 'text-on-surface-variant')}>
-        {ACCESS_WORDS[change.access]}
-      </span>
+    <li data-proposal-change={`${change.resource}/${change.name}`} data-access={change.access} className="flex min-w-0 flex-col gap-2">
+      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-medium">
+        <span>{VERB_WORDS[change.verb]}</span>
+        <code className="font-mono break-all">
+          {change.resource}/{change.name}
+        </code>
+        <span className={cn('text-body-small', change.access === 'widens' ? ink[widensHue(phase)] : 'text-on-surface-variant')}>
+          {ACCESS_WORDS[change.access]}
+        </span>
+      </p>
+      <ProposalDiff factory={factory} proposal={proposal} change={change} />
     </li>
   );
 }
@@ -134,15 +128,17 @@ const approverOf = (proposal: Proposal) => {
 };
 
 /**
- * A proposal as it reads, with the buttons its phase offers, `judging` the judgement still out; a refusal of the last click in the api's
- * words.
+ * A proposal of the factory `factory` as it reads, each change over its diff, with the buttons its phase offers, `judging` the judgement
+ * still out; a refusal of the last click in the api's words.
  */
 function ProposalView({
+  factory,
   proposal,
   judging,
   refused,
   onJudge,
 }: {
+  factory: string;
   proposal: Proposal;
   judging: Judgement | undefined;
   refused: string | null;
@@ -179,9 +175,9 @@ function ProposalView({
           {proposal.spec.why}
         </p>
       )}
-      <ul className="flex flex-col gap-1" aria-label="What it changes">
+      <ul className="flex flex-col gap-4" aria-label="What it changes">
         {changes.map((change) => (
-          <ChangeRow key={`${change.resource}/${change.name}`} change={change} phase={phase} />
+          <ChangeRow key={`${change.resource}/${change.name}`} factory={factory} change={change} proposal={proposal} />
         ))}
       </ul>
       {message && (

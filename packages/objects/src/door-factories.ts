@@ -1,6 +1,7 @@
 /** A factory and the kinds it holds. */
 export {
   Factory,
+  AllFactoryCommands,
   FactoryCommands,
   FactoryCondition,
   FactoryInstruction,

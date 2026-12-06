@@ -81,6 +81,10 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'factories.get': ONE,
   'factories.words': ONE,
   'factories.commands': ONE,
+  'factories.commandsAll': {
+    shape: 'one',
+    why: "every factory's command lines: a handful of lines for each factory the store holds",
+  },
   'factories.export': {
     shape: 'one',
     why: 'one factory whole, its folder packed: a tree of words as small as the factory, its runs left out',

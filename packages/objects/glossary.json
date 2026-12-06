@@ -193,6 +193,11 @@
       "type": "FactoryCommands"
     },
     {
+      "term": "All factory commands",
+      "meaning": "the read at `/api/factorycommands` of every factory's Commands by name, the default factory among them, in the order the factories list gives (`AllFactoryCommands`, `packages/objects/src/factory.ts`).",
+      "type": "AllFactoryCommands"
+    },
+    {
       "term": "Workflow",
       "meaning": "a folder of steps a factory resolves, served in the factory's namespace: its `spec` its steps as their files write them and the folder's other text files (`spec.files`), its `status` its origin, its typed graph, each step resolved (`Workflow`, `packages/objects/src/workflow.ts`).",
       "type": "Workflow"

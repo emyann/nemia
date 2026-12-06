@@ -7,7 +7,7 @@
  * On a store of its own at `ROOT`, given as `ENV`.
  */
 import { emptyRuns, runRecord } from '../../testing.ts';
-import { beforeEach, test } from 'vitest';
+import { beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,11 +18,12 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
 import { freshRestMemo, tickRun } from './tick.verb.ts';
-import { Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
+import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
 const ROOT = scratch('wf-run-status-pass-');
 const ENV: Record<string, string | undefined> = {
@@ -136,4 +137,49 @@ test('a run served from the record the pass wrote is the run judged on demand, i
   await pass(memo);
   assert.deepEqual(unstamped(await listed(informerMemo())), plain);
   assert.deepEqual(unstamped(await listed(informerMemo(), 'status.state=waiting')), byState);
+});
+
+/** A run whose one step is signed and done, advanced until it is finished. */
+const finishedRun = async () => {
+  const run = await atWork();
+  engine().settle(`${run.id}-work`, 'succeeded', { closeout: SIGNED, startedAt: AT, spawnedAt: AT });
+  await runWith(e(), advanceRun(runRecord(ROOT, run.id)));
+  return run;
+};
+
+/** One pass of the daemon through the informer `memo` and the rest memo `rest`, both kept across passes. */
+const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshRestMemo>) =>
+  runWith(e(), tickRun({ repo: ROOT, memo: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
+
+test('a finished run is written once: the passes after read, build and write nothing of it, and what moves it brings it back', async () => {
+  const done = [await finishedRun(), await finishedRun(), await finishedRun()];
+  const open = await atWork();
+  const memo = informerMemo();
+  const rest = freshRestMemo();
+  await passOver(memo, rest);
+  const held = await runPlaced(runStatusesHeld());
+  assert.equal(held.get(done[0]!.id)?.record.status.state, 'finished');
+  assert.equal(held.get(open.id)?.record.status.state, 'inFlight');
+  await passOver(memo, rest);
+  const keyspace = await runPlaced(keyspaceAt(keyspaceFile(ROOT)));
+  const get = vi.spyOn(keyspace, 'get');
+  const txn = vi.spyOn(keyspace, 'txn');
+  const head = await runPlaced(keyspaceHead());
+  await passOver(memo, rest);
+  const readOf = (id: string) => get.mock.calls.filter(([key]) => key.endsWith(id)).length;
+  for (const run of done) assert.equal(readOf(run.id), 0, "a finished run's status is not read");
+  assert.equal(txn.mock.calls.length, 0, 'nothing is written');
+  assert.equal(await runPlaced(keyspaceHead()), head);
+  get.mockRestore();
+  txn.mockRestore();
+  dropInformed(memo, done[0]!.id);
+  const again = vi.spyOn(keyspace, 'get');
+  await passOver(memo, rest);
+  assert.equal(
+    again.mock.calls.filter(([key]) => key.endsWith(done[0]!.id)).length,
+    1,
+    'a run the informer judges again is observed again, its record read once to compare',
+  );
+  assert.equal(again.mock.calls.filter(([key]) => key.endsWith(done[1]!.id)).length, 0, 'its neighbours stay kept');
+  again.mockRestore();
 });

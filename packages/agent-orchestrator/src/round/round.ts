@@ -584,6 +584,12 @@ export function roundDueNote(steps: readonly StepSpec[], r: Round) {
     : `round ${r.round} of ${looping ? capOf(looping) : DEFAULT_ROUNDS} due — ${r.step} asked again, and the next tick files ${r.target}`;
 }
 
+/** What a run held says of a loop that asked again, once the hold lifts: nothing where nobody holds the run. */
+const heldOnce = (run: Run) => {
+  const held = holdOf(run);
+  return held ? heldLater(held, 'once more') : undefined;
+};
+
 /**
  * A loop out of rounds, beside its looping step's line: where it stands, and the command that takes it once more — with `--budget`, past a
  * step's. On a pruned run, where it stands and why there is no more: `nemia retry --round` is refused there (`prunedRefusal`), and a note
@@ -592,11 +598,6 @@ export function roundDueNote(steps: readonly StepSpec[], r: Round) {
  * @param run The run the loop is in: its round, and whether it is pruned or held.
  * @param raise Whether a step of the loop is over its budget, so the command offered carries `--budget`.
  */
-const heldOnce = (run: Run) => {
-  const held = holdOf(run);
-  return held ? heldLater(held, 'once more') : undefined;
-};
-
 export const exhaustedNote = (step: StepSpec, run: Run, raise = false) =>
   `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — ${run.pruned ? noMoreRounds(run.pruned) : (heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round${raise ? ' --budget <amount>' : ''}`)}`;
 

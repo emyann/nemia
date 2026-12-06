@@ -17,8 +17,8 @@ import ts from 'typescript';
 const ROOT = path.join(import.meta.dirname, '..', '..', '..');
 const SRC = 'packages/agent-orchestrator/src';
 
-/** The folders that own the wait: the wait point itself, the run's record, and the Run door over it. */
-const OWN = [SRC + '/wait-point/', SRC + '/record/', SRC + '/runs/'];
+/** The folders that own the wait: the wait point itself, and the run's record, which the Run door composes it from. */
+const OWN = [SRC + '/wait-point/', SRC + '/record/'];
 
 const FIELDS = ['approvals', 'hold', 'released'];
 const COMPLETIONS: Readonly<Record<string, readonly string[]>> = { holds: ['lift', 'stands'], released: ['put'] };
@@ -228,7 +228,7 @@ test('an owner reads and completes as it likes, and an owner that needs none is 
   assert.equal(breaks(one(PASSING[0] ?? '', owned), [SRC + '/wait-point/']).length, 1);
 });
 
-test("no file of the orchestrator's src reads or completes a wait but the record, the Run door and the wait point", () => {
+test("no file of the orchestrator's src reads or completes a wait but the record and the wait point", () => {
   const read = realProgram();
   const files = read.sources.map((s) => rel(s.fileName));
   assert.deepEqual(breaks(read), []);

@@ -1,7 +1,7 @@
 /**
  * Where a wait point stands (agent-orchestrator, src/wait-point/wait-point.ts, `waitState`): the one question a run's reconcile, and
  * every other reader, asks of a gate, a hold or a release — done, or still waiting — answered off the run's own records as the Run door
- * composed them, and carried nowhere. Shaped as Effect's `DurableDeferred` (`effect/workflow`): a named wait (`WaitPointName`), a token
+ * composed them, and carried nowhere. Shaped as Effect's DurableDeferred (`effect/workflow`): a named wait (`WaitPointName`), a token
  * that names one wait of one run (`WaitToken`), and a result that code outside the run completes — `nemia approve` a gate, a person or
  * the pass lifting a hold, `nemia release` a run's waiters (the `WaitPoint` service, src/wait-point/wait-point.store.ts).
  *

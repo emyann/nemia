@@ -1,7 +1,7 @@
 /**
  * The wait point's pure half: where a gate, a hold and a release stand (`waitState`, proved by `contracts/wait-point.contract.ts`), and the
  * readers every other file of the orchestrator reads them by, in place of the run's own `approvals`, `hold` and `released` (which
- * `test/wait-point.test.ts` refuses outside the record, the Run door and this folder). Shaped as Effect's `DurableDeferred`: a named wait,
+ * `test/wait-point.test.ts` refuses outside the record and this folder). Shaped as Effect's DurableDeferred: a named wait,
  * a token that names one wait of one run, and a result that code outside the run completes (`WaitPoint`, `wait-point.store.ts`). Pure.
  */
 import type { GateWait, HoldWait, ReleaseWait, WaitFacts, WaitState, WaitStateOf, WaitToken } from '../../contracts/wait-point.contract.ts';

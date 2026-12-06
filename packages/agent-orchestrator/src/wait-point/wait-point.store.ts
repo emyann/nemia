@@ -46,7 +46,7 @@ export type WaitPointShape = {
 };
 
 /**
- * The wait point, shaped as Effect's `DurableDeferred` (a named wait, a token, a result completed by code outside the run): a gate, a
+ * The wait point, shaped as Effect's DurableDeferred (a named wait, a token, a result completed by code outside the run): a gate, a
  * hold and a release, each named by its token and completed by its result. Its default is over the Run door.
  */
 export const WaitPoint = Context.Reference<WaitPointShape>('agent-orchestrator/WaitPoint', {

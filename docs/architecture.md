@@ -580,7 +580,7 @@ reads `RunDoor` as the Run door does: `nemia approve`, its take-back, `nemia hol
 write the record they wrote before, under the same key. It departs from `DurableDeferred` in two places: a token is a typed object, not a
 string, since no client outside the process holds one; and a gate can be taken back and a hold put again, where a deferred is completed once.
 `test/wait-point.test.ts` refuses any other read of a run's `approvals`, `hold` or `released`, and any other call of the Run door's
-`holds.lift`, `holds.stands`, `released.put` or a gate's ask, outside the record, the Run door and this folder. Putting a hold stays on the
+`holds.lift`, `holds.stands`, `released.put` or a gate's ask, outside the record and this folder. Putting a hold stays on the
 Run door. Moving onto Effect's own `workflow` and `cluster`, tagged unstable in 4.1.5, is weighed again at the gate redesign.
 
 **The Factory door.** A factory — its file, and the level, rules and servers the store keeps beside it — is read and written through

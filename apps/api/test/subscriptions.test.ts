@@ -1,9 +1,9 @@
 /**
  * A subscription to the feed on the api, as `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` put and
  * take it, through their
- * entries of the package's command table: `PUT /api/subscriptions/:name` gives a long-lived task one, 201, with the level its runs'
- * factories are at least at (`atLeast`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
- * above zero and a floor that is no level its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
+ * entries of the package's command table: `PUT /api/subscriptions/:name` gives a long-lived task one, 201, with the agent whose
+ * bindings its runs' factories must carry (`agent`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
+ * above zero and an agent that is no agent's name its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
  * before anything is written; `DELETE /api/subscriptions/:name` takes it away, and a second is its 404; and a page on another site is
  * refused by the guard.
  *
@@ -55,7 +55,7 @@ const held = (name: string) => {
   return rest;
 };
 
-describe('A person subscribes a long-lived task: given by its words or the defaults, an empty selectors list as the default, each refusal writing nothing, and a floor stored with the level it takes', () => {
+describe('A person subscribes a long-lived task: given by its words or the defaults, an empty selectors list as the default, each refusal writing nothing, and a scope stored with the agent it names', () => {
   const s = story(test);
   s.test(
     'a long-lived task is given a subscription, 200, by its words or the defaults; a name taken is a 409; it is taken away, then a 404',
@@ -122,16 +122,16 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     assert.equal(held('b') !== undefined, false, 'nothing written');
   });
   s.test(
-    "a subscription is stored with the floor its runs' factories must be at, and takes the level the package knows alone",
+    "a subscription is stored with the agent its runs' factories must bind, as its scope",
     async () => {
-      const put = await asked('PUT', 'floored', { task: 'nemia', atLeast: 'auto' });
+      const put = await asked('PUT', 'floored', { task: 'nemia', agent: 'nemia' });
       assert.equal(put.status, 200);
       assert.deepEqual(
         (put.body.subscription as { scope?: unknown }).scope,
-        { atLeast: 'auto' },
-        "the body carries the floor as the subscription's scope",
+        { agent: 'nemia' },
+        "the body carries the agent as the subscription's scope",
       );
-      assert.deepEqual((held('floored') as { scope?: unknown }).scope, { atLeast: 'auto' }, "the store's file holds it too");
+      assert.deepEqual((held('floored') as { scope?: unknown }).scope, { agent: 'nemia' }, "the store's file holds it too");
       assert.equal((await asked('DELETE', 'floored')).status, 200);
 
       const none = await asked('PUT', 'open', { task: 'nemia' });
@@ -139,20 +139,20 @@ describe('A person subscribes a long-lived task: given by its words or the defau
       assert.equal(
         (none.body.subscription as { scope?: unknown }).scope,
         undefined,
-        'a subscription asked for with no floor carries none, and every line is in its scope',
+        'a subscription asked for with no agent carries none, and every line is in its scope',
       );
       assert.equal((await asked('DELETE', 'open')).status, 200);
     },
   );
   s.test(
-    "REFUSED: a floor that is no level is a 422 in the package's words, naming --at-least and the levels; one of the wrong type a 400 naming the key",
+    "REFUSED: an agent that is no agent's name is a 422 in the package's words; one of the wrong type a 400 naming the key",
     async () => {
-      const nonsense = await asked('PUT', 'd', { task: 'nemia', atLeast: 'nonsense' });
+      const nonsense = await asked('PUT', 'd', { task: 'nemia', agent: 'Not A Name' });
       assert.equal(nonsense.status, 422);
-      assert.match(String(nonsense.body.error), /^--at-least takes a level, one of .*, and "nonsense" is none/);
-      const numbered = await asked('PUT', 'd', { task: 'nemia', atLeast: 7 });
+      assert.match(String(nonsense.body.error), /the scope's agent/);
+      const numbered = await asked('PUT', 'd', { task: 'nemia', agent: 7 });
       assert.equal(numbered.status, 400);
-      assert.equal(numbered.body.field, 'payload.atLeast');
+      assert.equal(numbered.body.field, 'payload.agent');
       assert.equal(held('d') !== undefined, false, 'nothing written');
     },
   );

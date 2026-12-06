@@ -40,7 +40,7 @@ export const said = (sessionId: string, words: string[], from = 0) => {
 
 /**
  * Her task at work: journalled as filed and spawned, its session's run file (`<engine>/runs/attached/ae_<task>_1.json`) saying it is at
- * work under this process and naming her session's id, its transcript `words`, and her level file naming it; her chat's files none.
+ * work under this process and naming her session's id, its transcript `words`, and her session record naming it; her chat's files none.
  */
 export function withHer(words: string[]) {
   const task = `nemia-${randomUUID().slice(0, 8)}`;
@@ -57,7 +57,7 @@ export function withHer(words: string[]) {
   );
   said(sessionId, words);
   fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'semi-auto', since: at(0), task }));
+  fs.writeFileSync(path.join(root, 'nemia', 'session.json'), JSON.stringify({ tasks: [task] }));
   fs.rmSync(path.join(root, 'nemia', 'chat'), { recursive: true, force: true });
   return { task, sessionId } satisfies { task: string; sessionId: string };
 }

@@ -1,5 +1,5 @@
 /**
- * Nemia's chat on the api, over the app's engine, her task journalled at work in its store and her transcript Claude Code's, and her level
+ * Nemia's chat on the api, over the app's engine, her task journalled at work in its store and her transcript Claude Code's, and her session record
  * file naming it: a page of her history with where she is, a send put in her outbox and refused when empty, a send by the board's cookie
  * the person's over plain http, an agent's by its own token drawn as a peer's, a `from` naming an agent refused, a read mark moved and
  * refused for an event she does not hold, a question of hers answered and refused — one her chat does not hold, one answered already, picks
@@ -309,7 +309,7 @@ describe('REFUSED: a write to her chat before it reaches her — an answer or a 
   });
   test('REFUSED: a stop when she is not answering — no session of hers filed — is a 409, and leaves no Stopped line', async () => {
     withHer(['One.']);
-    fs.rmSync(path.join(root, 'nemia', 'level.json'));
+    fs.rmSync(path.join(root, 'nemia', 'session.json'));
     const stopped = await asked('POST', '/api/nemia/chat/stop', {});
     assert.equal(stopped.status, 409, JSON.stringify(stopped.body));
     const history = (await asked('GET', '/api/nemia/chat')).body as unknown as ChatHistory;

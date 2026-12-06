@@ -5,11 +5,11 @@
  * (`SUBSCRIBE`, `UNSUBSCRIBE`),
  * called by type.
  *
- * - `POST /api/subscriptions/:name` — the body `{ task, selectors?, digestEvery?, atLeast? }` (objects' `SubscriptionWrite`), `selectors`
- *   a list as `-l` given many times, `atLeast` the level a run's factory is at least at for its lines to be carried, stored as the
- *   subscription's `scope`: the daemon's deliverer says the feed to the task from the feed's end. A name that names no file is a 400
+ * - `POST /api/subscriptions/:name` — the body `{ task, selectors?, digestEvery?, agent? }` (objects' `SubscriptionWrite`), `selectors`
+ *   a list as `-l` given many times, `agent` the agent whose bindings scope its lines (a run's lines are carried where a binding names
+ *   that agent in its factory), stored as the subscription's `scope`: the daemon's deliverer says the feed to the task from the feed's end. A name that names no file is a 400
  *   before anything is read; a task never filed on the store's engine a 404 (`Missing`); one not long-lived, a selector the feed's
- *   grammar refuses, minutes not above zero and an `atLeast` that is no level a 422 (`Invalid`), in the package's words; a name Nemia's
+ *   grammar refuses, minutes not above zero and an `agent` that is no name a 422 (`Invalid`), in the package's words; a name Nemia's
  *   own or a task settled a 409 (`Conflict`). Its 201 is `{ name, subscription }`, as written.
  * - `DELETE /api/subscriptions/:name` — the subscription taken away, its file removed; it reads no body. None by that name is a 404
  *   (`Missing`). Its 200 is `{ name }`.

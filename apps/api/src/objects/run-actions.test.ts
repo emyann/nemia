@@ -321,9 +321,7 @@ describe('each write keeps who acted, by the token its request presented, and th
     assert.deepEqual(gate?.approval?.actor, person, "and served on the step's gate");
   });
   test("an agent's standing token, let through by the person's rule: the approval names the agent and its token", async () => {
-    const level = path.join(root, 'nemia', 'level.json');
     const rules = path.join(root, 'auto', 'operator.json');
-    write(level, JSON.stringify({ level: 'auto', since: at(0) }));
     write(
       rules,
       JSON.stringify({ since: at(0), rules: [{ id: 'plans', answer: 'approve', steps: ['plan'], when: [], from: 'proposed' }] }),
@@ -337,7 +335,6 @@ describe('each write keeps who acted, by the token its request presented, and th
       const gate = (await status('ra-by-agent')).steps.find((s) => s.name === 'plan')?.gate;
       assert.deepEqual(gate?.approval?.actor, { kind: 'user', user: 'operator', token: 'ops' });
     } finally {
-      fs.rmSync(level, { force: true });
       fs.rmSync(rules, { force: true });
     }
   });

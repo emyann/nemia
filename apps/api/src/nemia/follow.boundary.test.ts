@@ -119,7 +119,7 @@ const follows = () => Effect.runSync(Metric.value(STEP_FOLLOWS)).count;
 
 test('Two readers of her chat share one upstream of her session, each handed her moments and the person words as they are written', async (t) => {
   fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'semi-auto', since: AT, task: TASK }));
+  fs.writeFileSync(path.join(root, 'nemia', 'session.json'), JSON.stringify({ tasks: [TASK] }));
   fs.rmSync(path.join(root, 'nemia', 'chat'), { recursive: true, force: true });
   const history = [herWords('a', 'One.')];
   const { e, live, follows: asked, closed } = herEngine(history);

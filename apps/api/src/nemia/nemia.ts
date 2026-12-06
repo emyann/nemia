@@ -1,12 +1,12 @@
 /**
  * Nemia, the store's own agent, on the api: the nemia group of `objects`' Api (`NemiaGroup`), each endpoint's handler calling the
- * orchestrator by type — her level read and set (`LEVEL`), the facts she keeps (`MEMORY`), an agent's rules for auto (`POLICY`,
+ * orchestrator by type — where she is and each binding that names her (`STATUS`), the facts she keeps (`MEMORY`), an agent's rules for auto (`POLICY`,
  * `POLICY_PROPOSE`, `POLICY_CONFIRM`, `POLICY_DROP`) and what they reach (`POLICY_REACH`), and her chat (chat.ts). What each takes,
  * answers and refuses is the group's to say (packages/objects/src/nemia-api.ts); a refusal of the orchestrator's is answered
  * by its kind (`answered`, objects/refused.ts).
  */
 import type { Effect } from 'effect';
-import { LEVEL, MEMORY, POLICY, POLICY_CONFIRM, POLICY_DROP, POLICY_PROPOSE, POLICY_REACH } from 'agent-orchestrator';
+import { MEMORY, POLICY, POLICY_CONFIRM, POLICY_DROP, POLICY_PROPOSE, POLICY_REACH, STATUS } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { answered, answeredWrite } from '../objects/refused.ts';
 import { chatAnswer, chatPage, chatRead, chatSend, chatStop, chatStream } from './chat.ts';
@@ -20,8 +20,7 @@ export type PolicyAnswer = Effect.Success<ReturnType<(typeof POLICY)['handler']>
 
 export const nemiaHandlers = readsBounded(Api, 'nemia', (handlers) =>
   handlers
-    .handle('level', () => answered((s) => s.inRequest(LEVEL.handler({}))))
-    .handle('setLevel', ({ payload }) => answeredWrite((s) => s.inRequest(LEVEL.handler(payload))))
+    .handle('status', () => answered((s) => s.inRequest(STATUS.handler({}))))
     .handle('memory', ({ query: { fact } }) => answered((s) => s.inRequest(MEMORY.handler(fact === undefined ? {} : { fact }))))
     .handle('policy', ({ params: { name } }) => answered((s) => s.inRequest(POLICY.handler({ name }))))
     .handle('confirmRule', ({ params: { name, id }, payload: { words } }) =>

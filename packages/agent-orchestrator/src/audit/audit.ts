@@ -17,6 +17,8 @@ export const AUDIT_KEPT_DAYS = 30;
 
 /**
  * Whether an entry is in a read that asks for one user's writes since a time, each left out for every user and every entry.
+ * @param entry The recorded write.
+ * @param asked The user whose writes are read, and the time since, each null for all.
  * @public
  */
 export const auditKept: AuditKeptOf = (entry, asked) =>

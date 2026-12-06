@@ -29,6 +29,7 @@ export const askTakeBackStop: AskTakeBackStopOf = ({ of, known, looping, held, h
  * The take-back a write the api recorded has, where one exists: a try or a round asked of a step (`runs.retry`), a merge of the base asked
  * of a loop (`runs.refresh`) and an approval (`runs.approve`), each by the run and step it names; none for a write that was itself a
  * take-back, one naming no run, or any other endpoint's. Proved by `contracts/audit.contract.ts`.
+ * @param write The write: its endpoint, the run and step it names, and what its body asked.
  * @public
  */
 export const writeTakeBack: WriteTakeBackOf = (write) => {

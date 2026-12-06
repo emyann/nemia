@@ -20,7 +20,7 @@ export const AUDIT_WINDOWS = [
 export type AuditWindow = (typeof AUDIT_WINDOWS)[number]['id'];
 
 /** What the page asks: one user's writes (blank: everyone's) in a window back from now. */
-export type AuditAsked = { readonly user: string; readonly window: AuditWindow };
+type AuditAsked = { readonly user: string; readonly window: AuditWindow };
 
 /** The most entries a page of the record holds. */
 const PAGE = '50';

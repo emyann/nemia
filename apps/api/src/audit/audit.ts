@@ -15,7 +15,10 @@ import type { ApiEnv } from '../layer.ts';
 import { answered } from '../caller/caller.ts';
 import { endpointOf, endpointParams } from '../objects/endpoints.ts';
 
-/** Whether a request whose endpoint has `verb` is recorded: every write, no read, nothing no endpoint serves. */
+/**
+ * Whether a request whose endpoint has `verb` is recorded: every write, no read, nothing no endpoint serves.
+ * @param request The request's endpoint, by its verb.
+ */
 export const auditedOf: AuditedOf = (request) =>
   request.verb === 'create' || request.verb === 'update' || request.verb === 'patch' || request.verb === 'delete';
 

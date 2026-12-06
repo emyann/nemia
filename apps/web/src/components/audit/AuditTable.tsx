@@ -1,4 +1,4 @@
-import { Button, Cell, Column, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Button, Cell, Column, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CopyId, CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Reading, TableAtCut, TextLink } from '@/components/look';
 import { Actor } from '@/components/actor/Actor';
@@ -7,7 +7,7 @@ import type { AuditEvent } from '@/lib/api/audit';
 import { writtenHref } from '@/lib/audit';
 
 /** A column's heading, in the look's small caps. */
-const HEAD = 'text-label-small uppercase';
+const HEAD = 'uppercase';
 
 /** What a write was aimed at, in words: `runs/<name>`, with its step. */
 const objectWords = (event: AuditEvent) => {
@@ -33,19 +33,27 @@ function Written({ event }: { event: AuditEvent }) {
 function AuditRow({ event }: { event: AuditEvent }) {
   return (
     <Row id={event.auditID} data-audit={event.auditID} data-audit-endpoint={event.endpoint} className={FRAMED_ROW}>
-      <Cell data-audit-when className="text-body-small">
-        <Instant at={event.requestReceivedTimestamp} about="Written" />
+      <Cell data-audit-when>
+        <Body size="small" component="span">
+          <Instant at={event.requestReceivedTimestamp} about="Written" />
+        </Body>
       </Cell>
-      <Cell data-audit-who className="text-body-medium">
-        {event.actor === undefined ? <span className="break-words">{event.user.username}</span> : <Actor actor={event.actor} />}
+      <Cell data-audit-who>
+        <Body size="medium" component="span">
+          {event.actor === undefined ? <span className="break-words">{event.user.username}</span> : <Actor actor={event.actor} />}
+        </Body>
       </Cell>
-      <Cell data-audit-what className="font-mono text-body-small break-words">
-        {event.verb} {event.endpoint}
+      <Cell data-audit-what>
+        <Body size="small" component="span" className="font-mono break-words">
+          {event.verb} {event.endpoint}
+        </Body>
       </Cell>
-      <Cell data-audit-object className="text-body-medium">
-        <Written event={event} />
+      <Cell data-audit-object>
+        <Body size="medium" component="span">
+          <Written event={event} />
+        </Body>
       </Cell>
-      <Cell data-audit-outcome className="text-body-small">
+      <Cell data-audit-outcome>
         <span className="inline-flex flex-wrap items-center gap-1">
           {event.responseStatus.code}
           {event.responseStatus.status === 'Failure' && (
@@ -55,7 +63,7 @@ function AuditRow({ event }: { event: AuditEvent }) {
           )}
         </span>
       </Cell>
-      <Cell data-audit-take-back className="text-body-small">
+      <Cell data-audit-take-back>
         {event.takeBack === undefined ? (
           <span className="text-on-surface-variant">None</span>
         ) : (

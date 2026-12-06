@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
+import { DEFAULT_NAMESPACE } from 'objects';
 import type { AuditEvent } from '@/lib/api/audit';
 import { saysReading } from '../../../.storybook/unread';
 import { AuditReading, AuditTable } from './AuditTable';
@@ -17,9 +18,9 @@ const EVENTS: AuditEvent[] = [
     endpoint: 'runs.retry',
     user: { username: 'owner', ...USER },
     actor: { kind: 'user', user: 'owner', token: 'laptop' },
-    objectRef: { resource: 'runs', subresource: 'retry', namespace: 'default', name: 'r-1', step: 'build' },
+    objectRef: { resource: 'runs', subresource: 'retry', namespace: DEFAULT_NAMESPACE, name: 'r-1', step: 'build' },
     responseStatus: { code: 202, status: 'Success' },
-    takeBack: { command: 'nemia retry r-1 build --off' },
+    takeBack: { command: 'retry r-1 build --off' },
   },
   {
     auditID: 'a-2',
@@ -30,7 +31,7 @@ const EVENTS: AuditEvent[] = [
     endpoint: 'runs.labels',
     user: { username: 'implementer', ...USER },
     actor: { kind: 'agent', agent: 'implementer', run: 'r-1', step: 'build' },
-    objectRef: { resource: 'runs', subresource: 'labels', namespace: 'default', name: 'r-1' },
+    objectRef: { resource: 'runs', subresource: 'labels', namespace: DEFAULT_NAMESPACE, name: 'r-1' },
     responseStatus: { code: 200, status: 'Success' },
   },
   {
@@ -42,7 +43,7 @@ const EVENTS: AuditEvent[] = [
     endpoint: 'cards.create',
     user: { username: 'operator', ...USER },
     actor: { kind: 'user', user: 'operator', token: 'ops' },
-    objectRef: { resource: 'cards', namespace: 'default' },
+    objectRef: { resource: 'cards', namespace: DEFAULT_NAMESPACE },
     responseStatus: { code: 403, status: 'Failure' },
   },
   {
@@ -79,10 +80,7 @@ export const Written: Story = {
     const rows = canvasElement.querySelectorAll('tbody tr');
     await expect(rows).toHaveLength(EVENTS.length);
     const first = canvasElement.querySelector('[data-audit="a-1"]');
-    await expect(first?.querySelector('[data-audit-take-back] [data-copy-id]')).toHaveAttribute(
-      'data-copy-id',
-      'nemia retry r-1 build --off',
-    );
+    await expect(first?.querySelector('[data-audit-take-back] [data-copy-id]')).toHaveAttribute('data-copy-id', 'retry r-1 build --off');
     await expect(first?.querySelector('[data-audit-object] a')).toHaveAttribute('href', '/runs/r-1/steps/build');
     await expect(canvasElement.querySelector('[data-audit="a-2"] [data-audit-take-back]')).toHaveTextContent('None');
     await expect(canvasElement.querySelector('[data-audit="a-3"] [data-audit-failure]')).not.toBeNull();

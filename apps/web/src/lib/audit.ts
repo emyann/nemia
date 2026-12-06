@@ -2,9 +2,10 @@
  * Where a recorded write leads on the board (`writtenHref`): the page of what it wrote, where the board has one. Pure.
  */
 import { DEFAULT_NAMESPACE, type AuditObjectRef } from 'objects';
+import { namespaceOf } from './factories.ts';
 
 /** A page of the board, as the router's link takes it. */
-export type WrittenLink =
+type WrittenLink =
   | { readonly to: '/runs/$runId'; readonly params: { readonly runId: string } }
   | { readonly to: '/runs/$runId/steps/$step'; readonly params: { readonly runId: string; readonly step: string } }
   | { readonly to: '/inbox/$name'; readonly params: { readonly name: string } }
@@ -24,7 +25,7 @@ export type WrittenLink =
 export function writtenHref(ref: AuditObjectRef | undefined, verb: string) {
   if (ref === undefined || verb === 'delete') return null;
   const { resource, name, step } = ref;
-  const factory = ref.namespace ?? DEFAULT_NAMESPACE;
+  const factory = namespaceOf(ref.namespace);
   if (resource === 'runs' && name !== undefined)
     return (
       step === undefined

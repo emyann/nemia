@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { Body, Title } from '@/components/ui/ds';
 import { Refusal } from '@/components/gate/Ask';
 import { AuditReading, AuditTable } from '@/components/audit/AuditTable';
 import { CutSelect, CutTextField } from '@/components/look';
@@ -25,10 +26,12 @@ function AuditPage() {
   return (
     <article data-audit-page={read.isError ? 'refused' : read.data ? 'loaded' : 'reading'} className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-title-large">Audit log</h1>
-        <p className="text-body-medium text-on-surface-variant">
+        <Title size="large" component="h1">
+          Audit log
+        </Title>
+        <Body size="medium" component="p" colorRole="on-surface-variant">
           Every write made to this store, by anyone, newest first. Reads are not recorded. Entries are kept 30 days.
-        </p>
+        </Body>
       </header>
       <div className="flex flex-wrap items-end gap-4">
         <CutTextField label="Who" value={user} onChange={setUser} placeholder="owner" className="max-w-xs" />
@@ -45,9 +48,9 @@ function AuditPage() {
       ) : !read.data ? (
         <AuditReading />
       ) : events.length === 0 ? (
-        <p data-audit-none className="text-body-medium text-on-surface-variant">
+        <Body size="medium" component="p" colorRole="on-surface-variant" data-audit-none>
           No writes in this time.
-        </p>
+        </Body>
       ) : (
         <AuditTable
           events={events}

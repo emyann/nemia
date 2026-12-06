@@ -604,6 +604,9 @@ function stubbed(root: string) {
   return file;
 }
 
+/** The sessions at work per pool the owner's daemon allows (`WF_MAX_CONCURRENT=50`), pinned so ten runs in flight all start. */
+const OWNER_CONCURRENT = 50;
+
 /**
  * The environment the child runs in: this process's, less what would reach the person's account or telemetry or a session's own
  * variables, with the home folders of the copy in its place.
@@ -620,6 +623,7 @@ export function childEnvOf(root: string, sessionVariables: readonly string[]) {
     XDG_CONFIG_HOME: path.join(root, 'home', '.config'),
     CLAUDE_CONFIG_DIR: path.join(root, 'claude'),
     NEMIA_RELEASE_CHECK: 'off',
+    WF_MAX_CONCURRENT: String(OWNER_CONCURRENT),
     WF_ROOT: path.join(root, 'wf'),
     AE_ROOT: path.join(root, 'ae'),
     AE_CLAUDE_EXECUTABLE: stubbed(root),

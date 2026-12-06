@@ -266,8 +266,9 @@ export const volumesMovedAt = (home: string) =>
  * @param factory The factory the binding is in.
  * @param role The ClusterRole it gives: `edit` to act and ask, `admin` to answer too.
  * @param agent The agent it names, Nemia by default.
+ * @param inNamespace The namespace its subject names, where it names one: the agent of that factory, not hers.
  */
-export const bindNemia = (home: string, factory = 'acme', role = 'edit', agent = 'nemia') =>
+export const bindNemia = (home: string, factory = 'acme', role = 'edit', agent = 'nemia', inNamespace?: string) =>
   factoriesNow(
     home,
     Effect.flatMap(RoleDoor, (door) =>
@@ -275,7 +276,10 @@ export const bindNemia = (home: string, factory = 'acme', role = 'edit', agent =
         namespace: factory,
         name: agent,
         since: new Date().toISOString(),
-        spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: agent }] },
+        spec: {
+          roleRef: { kind: 'ClusterRole', name: role },
+          subjects: [{ kind: 'Agent', name: agent, ...(inNamespace === undefined ? {} : { namespace: inNamespace }) }],
+        },
       }),
     ),
   );

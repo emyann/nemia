@@ -317,16 +317,19 @@ export type NamingBinding = {
 };
 
 /**
- * Every binding that names the agent `agent`, the factory's first, in order of the factory and the name.
+ * Every binding that names the agent `agent` as `grantOf` holds her, the factory's first, in order of the factory and the name: a subject
+ * that names a namespace of its own counts only in the binding of that namespace.
  * @param agent The agent's name.
  */
 export const bindingsNaming = (agent: string) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
-    const names = (subjects: readonly { readonly kind: string; readonly name: string }[]) =>
-      subjects.some((subject) => subject.kind === 'Agent' && subject.name === agent);
-    const factory = (yield* door.bindings.every()).filter((one) => names(one.spec.subjects));
-    const store = (yield* door.clusterBindings.every()).filter((one) => names(one.spec.subjects));
+    const names = (subjects: readonly { readonly kind: string; readonly name: string; readonly namespace?: string }[], at: string | null) =>
+      subjects.some(
+        (subject) => subject.kind === 'Agent' && subject.name === agent && (subject.namespace === undefined || subject.namespace === at),
+      );
+    const factory = (yield* door.bindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
+    const store = (yield* door.clusterBindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
     return [...factory, ...store]
       .map((one) => ({ factory: one.namespace, name: one.name, role: one.spec.roleRef.name, since: one.since }) satisfies NamingBinding)
       .sort((a, b) => (a.factory ?? '').localeCompare(b.factory ?? '') || a.name.localeCompare(b.name));

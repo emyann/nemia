@@ -9,7 +9,7 @@ import { CopyButton } from '../command/CopyButton';
 import { BridgeWords } from '../step/Facts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
-import { CutTag, MeaningTag, Reading, ReadingLines } from '@/components/look';
+import { CutTag, MeaningTag, Reading, ReadingLines, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -78,7 +78,13 @@ function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
             >
               <span className="flex flex-wrap items-center gap-2">
                 <Body size="medium" component="span" className="font-mono">
-                  {b.factory ?? 'every factory'}
+                  {b.factory === null ? (
+                    'every factory'
+                  ) : (
+                    <TextLink to="/factories/$factory/settings" params={{ factory: b.factory }} className="font-mono">
+                      {b.factory}
+                    </TextLink>
+                  )}
                 </Body>
                 <Tag color="neutral">{isTurnOnRole(b.role) ? roleWord(b.role) : b.role}</Tag>
               </span>

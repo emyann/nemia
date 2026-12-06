@@ -2,7 +2,7 @@
  * The Subscription door at a store's root: the door's walks (`test/subscription-walks.ts`) on a fresh scratch store each, and what only a
  * store's keyspace can be asked — a delivery written today read back whole, every field of its lines kept and a v0 line upgraded; a
  * deliverer's record that does not read; a subscription record that does not read, or whose filter does not, left out with its words,
- * never a stop; a scope's floor; a stored wake list converted on read (`selectorsOfWake`); the files of before the keyspace imported; the
+ * never a stop; a scope's agent; a stored wake list converted on read (`selectorsOfWake`); the files of before the keyspace imported; the
  * default door's root; and no file of `src` on the module's spellings, refused.
  */
 import { test } from 'vitest';

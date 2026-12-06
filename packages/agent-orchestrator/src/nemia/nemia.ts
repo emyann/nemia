@@ -312,7 +312,7 @@ export type NemiaOutside = 'message' | 'bound' | 'unbound' | 'ended';
 const OUTSIDE: Readonly<Record<NemiaOutside, { by: 'person' | 'engine'; on: (seen: Seen) => Seen }>> = {
   message: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, owed: true, heard: true } }) },
   bound: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, bound: true, heard: true } }) },
-  unbound: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, bound: false, heard: true } }) },
+  unbound: { by: 'person', on: (seen) => ({ ...seen, facts: { ...seen.facts, bound: false } }) },
   ended: {
     by: 'engine',
     on: (seen) => (seen.task === undefined ? seen : { ...seen, task: { ...seen.task, settled: true } }),

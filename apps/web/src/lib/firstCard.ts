@@ -85,7 +85,7 @@ export const firstRunOf = (run: Pick<RunView, 'labels' | 'status' | 'steps'>) =>
 };
 
 /**
- * The next steps "You are set" offers, in order: her level and the terminal always, and connecting the host where the first volume was a
+ * The next steps "You are set" offers, in order: Nemia and the terminal always, and connecting the host where the first volume was a
  * folder of this machine and the template follows a host.
  * @param factory Whether the factory's first writable volume was given by its path, and whether its template follows a host.
  */

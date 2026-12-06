@@ -118,4 +118,12 @@ describe("`nemia status` reads her task off the keeper's record, says a stop fro
       [['acme', 'nemia', 'admin']],
     );
   });
+  test("a binding whose subject names another factory's agent nemia is not hers: it is left out", async () => {
+    bindNemia(ROOT, 'quay', 'admin', 'nemia', 'acme');
+    const said = await statusOver(undefined);
+    assert.deepEqual(
+      said.bindings.map((one) => one.factory),
+      ['acme'],
+    );
+  });
 });

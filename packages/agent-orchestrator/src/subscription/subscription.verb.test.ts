@@ -80,7 +80,7 @@ const feed = path.join(ROOT, 'feed.jsonl');
 const handed = async <D extends object>(args: Record<string, unknown>) =>
   (await runWith(e, storeGiven(ROOT, ENV)(SUBSCRIBE.handler(args as never)) as never)) as D;
 
-describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, a floor, and taken away", () => {
+describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, an agent, and taken away", () => {
   test("a long-lived task is subscribed from the feed's end, told by the default selector every 60 minutes unless told otherwise", async () => {
     fs.writeFileSync(feed, '{"at":"2026-10-05T10:00:00.000Z","run":"r-1","word":"running"}\n');
     const asked = await typed<{ name: string; subscription: object }>(SUBSCRIBE, ['watch', 'nemia']);

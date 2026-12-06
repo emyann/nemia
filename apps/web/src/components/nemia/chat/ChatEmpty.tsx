@@ -1,5 +1,5 @@
 /**
- * Nemia's chat with nothing said yet: her face, her greeting, what she is for, the three tags the canvas gives it — her level, how
+ * Nemia's chat with nothing said yet: her face, her greeting, what she is for, the three tags the canvas gives it — her role, how
  * many factories she keeps, how many runs are at work — and the four things a person may start with, each of which, pressed, goes to
  * her outbox as if it had been typed and Entered (the owner's answer at design's gate). The shell it scrolls in is the family's
  * (`conversation/TalkEmpty`), which writes the mark a page of hers selects it by.

@@ -2548,7 +2548,6 @@ stateDiagram-v2
   leaving --> resting: ended (by engine)
   stopped --> due: message (by person)
   stopped --> due: bound (by person)
-  stopped --> resting: unbound (by person)
 ```
 <!-- diagram:nemia:end -->
 

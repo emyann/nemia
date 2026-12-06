@@ -1,6 +1,6 @@
 /**
  * What the judgement of the roles bound to a caller reads of a request of the `Api` (`grantRequestOf`, `grantCallerOf`), beside the
- * floor's reading of the same request (`floor.ts`): the endpoint's verb, resource and sub-resource off objects' table of request
+ * reading of the same request: the endpoint's verb, resource and sub-resource off objects' table of request
  * attributes, the name and factory its path names, and the run it reaches. The judgement is the package's (`grantOf`, proved), run for
  * every endpoint by the wrapper every group is built with (`readsBounded`, objects/answer-bound.ts).
  */

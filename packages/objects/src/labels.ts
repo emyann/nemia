@@ -24,12 +24,27 @@ export const LabelEdit = Schema.Struct({
 }).annotate({ identifier: 'LabelEdit' });
 export type LabelEdit = typeof LabelEdit.Type;
 
+/** A label key a card lacks that its factory requires, and the values the factory takes for it. */
+export const CardLabelMissing = Schema.Struct({
+  key: Schema.String.annotate({ description: 'The label key its factory requires that the card carries no value for.' }),
+  takes: Schema.Array(Schema.String).annotate({
+    description: 'The values its factory takes for the key; empty where it lists none.',
+  }),
+}).annotate({ description: 'A label key a card lacks that its factory requires, and the values its factory takes for it.' });
+export type CardLabelMissing = typeof CardLabelMissing.Type;
+
 /** What an edit did: the run or the card, by its name, its person labels after (`labels`) and before (`was`). */
 export const Labelled = Schema.Struct({
   kind: Schema.Literals(['Run', 'Card']).annotate({ description: 'What was labelled: a run or a card.' }),
   name: Schema.String.annotate({ description: "Its name: the run's id or the card's name." }),
   labels: Labels,
   was: Labels,
+  labelsMissing: Schema.optionalKey(
+    Schema.Array(CardLabelMissing).annotate({
+      description:
+        'On a card only: the label keys its factory requires that the card now carries no value for; the edit was written all the same. Absent where it misses none.',
+    }),
+  ),
 }).annotate({
   identifier: 'Labelled',
   description:

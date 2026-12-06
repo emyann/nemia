@@ -1,7 +1,7 @@
 /**
  * What a proposal changes in one definition, field by field, as its page draws it (`ProposalDiff`): the definition as it stood against it
- * as proposed (`proposedOf`, merged as apply merges it), each field that differs under its path in words (`step review · body`, `agent
- * grace · disallowedTools`), its text diffed line by line with a few lines of context around each change (`fieldChanges`). A definition
+ * as proposed (`proposedOf`, merged as apply merges it), each field that differs under its path in words (`step check · body`, `agent
+ * writer · model`), its text diffed line by line with a few lines of context around each change (`fieldChanges`). A definition
  * the proposal makes has every field added, one it removes every field removed. Pure.
  */
 import type { DiffLine } from './decide.ts';
@@ -148,7 +148,7 @@ const linesOf = (text: string | undefined) => (text === undefined ? [] : text.sp
 /**
  * Each field that differs between `before` and `after`, two specs of the definition `kind` `name`, under its path in words, its lines
  * diffed with CONTEXT_LINES of context; in the order the fields stood, those it adds after. A path that does not open on an item of a
- * list (a step, a file) opens on the definition (`agent grace · disallowedTools`). Undefined for a side is no definition there: every
+ * list (a step, a file) opens on the definition (`agent writer · model`). Undefined for a side is no definition there: every
  * field of the other is added, or removed.
  * @param kind The definition's kind, as a proposal's object names it (`Workflow`, `Agent`, …).
  * @param name The definition's name.

@@ -184,12 +184,12 @@ const BUILD_NOW = buildSpec('opus', REVIEW_BODY);
 
 /**
  * A proposal like grace-m2ml8, in `phase`: build's review step's body grown by a paragraph and its implement step's model changed; once
- * applied, it keeps build as it stood (`status.before`).
+ * applied, which offers its undo, it keeps build as it stood (`status.before`).
  * @param name The proposal's name.
  * @param phase Where it stands.
  */
 export const reviewGrown = (name: string, phase: ProposalPhase) => {
-  const applied = phase === 'applied';
+  const applied = PROPOSAL_OFFERS[phase].undo;
   return {
     apiVersion: 'nemia/v1',
     kind: 'Proposal',

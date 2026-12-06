@@ -1,21 +1,23 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import type { Proposal } from 'objects';
+import type { Proposal, ProposalChange } from 'objects';
 import { ProposalDiff } from './ProposalDiff';
 import { FACTORY, definitionsNow, hireMade, hireRemoved, proposal, reviewGrown, seeded } from '../../../.storybook/fixtures/proposals';
 
-/** The diff of `p`'s first change, the definitions it changes seeded as they stand unless `unread`. */
-const drawn = (p: Proposal, unread = false) => {
-  const change = p.status.changes[0];
-  return (
-    <QueryClientProvider client={seeded(unread ? [] : definitionsNow)}>
-      <div style={{ width: 520 }}>{change && <ProposalDiff factory={FACTORY} proposal={p} change={change} />}</div>
-    </QueryClientProvider>
-  );
-};
+/** A story's args: the proposal and its first change. */
+const argsOf = (p: Proposal) => ({ factory: FACTORY, proposal: p, change: p.status.changes[0] as ProposalChange });
 
-/** The lines of each kind the diff draws. */
+/** The diff `args` asks for, the definitions it changes seeded as they stand unless `unread`. */
+const drawn = (args: { factory: string; proposal: Proposal; change: ProposalChange }, unread = false) => (
+  <QueryClientProvider client={seeded(unread ? [] : definitionsNow)}>
+    <div style={{ width: 520 }}>
+      <ProposalDiff {...args} />
+    </div>
+  </QueryClientProvider>
+);
+
+/** How many lines of `kind` the diff draws. */
 const linesOf = (canvasElement: HTMLElement, kind: string) => canvasElement.querySelectorAll(`[data-line="${kind}"]`).length;
 
 /**
@@ -26,6 +28,8 @@ const linesOf = (canvasElement: HTMLElement, kind: string) => canvasElement.quer
 const meta: Meta<typeof ProposalDiff> = {
   title: 'Factory/ProposalDiff',
   component: ProposalDiff,
+  args: argsOf(reviewGrown('grace-m2ml8', 'waiting')),
+  render: (args) => drawn(args),
 };
 export default meta;
 
@@ -33,7 +37,7 @@ type Story = StoryObj<typeof ProposalDiff>;
 
 /** build's review step grown by a paragraph and its implement step's model changed: each under its path. */
 export const Changed: Story = {
-  render: () => drawn(reviewGrown('grace-m2ml8', 'waiting')),
+  args: argsOf(reviewGrown('grace-m2ml8', 'waiting')),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-diff-field]').length).toBe(2);
     await expect(linesOf(canvasElement, 'hunk')).toBe(1);
@@ -42,7 +46,7 @@ export const Changed: Story = {
 
 /** A hire the proposal makes: every field added, edged in yours as it widens access while it waits. */
 export const Made: Story = {
-  render: () => drawn(hireMade('nemia-m4d3h')),
+  args: argsOf(hireMade('nemia-m4d3h')),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-diff-widens]')).not.toBeNull();
     await expect(linesOf(canvasElement, 'added')).toBe(3);
@@ -52,7 +56,7 @@ export const Made: Story = {
 
 /** A hire the proposal removes: every field it held removed. */
 export const Removed: Story = {
-  render: () => drawn(hireRemoved('nemia-r3m0v')),
+  args: argsOf(hireRemoved('nemia-r3m0v')),
   play: async ({ canvasElement }) => {
     await expect(linesOf(canvasElement, 'removed')).toBe(2);
     await expect(linesOf(canvasElement, 'added')).toBe(0);
@@ -61,7 +65,8 @@ export const Removed: Story = {
 
 /** The hire as it stands still out: the shape of a field's diff. */
 export const Reading: Story = {
-  render: () => drawn(proposal('nemia-k3p9q', 'waiting'), true),
+  args: argsOf(proposal('nemia-k3p9q', 'waiting')),
+  render: (args) => drawn(args, true),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-diff-reading]')).not.toBeNull();
   },

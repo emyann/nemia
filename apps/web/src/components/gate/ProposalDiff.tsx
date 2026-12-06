@@ -103,7 +103,9 @@ function LiveFields({
         <ReadTrouble what={`${object.kind} ${change.name} as it stands`} error={now.error} className="text-on-surface-variant" />
       ) : (
         <Reading label="Reading the definition as it stands…">
-          <ReadingLines widths={['w-1/3', 'w-full', 'w-5/6']} className="text-body-small" />
+          <Body size="small" component="div">
+            <ReadingLines widths={['w-1/3', 'w-full', 'w-5/6']} />
+          </Body>
         </Reading>
       )}
     </div>

@@ -1,0 +1,40 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 7.39
+  },
+  "commit": "6893a7e04ee45fe05f5f4647baa695ce9c4c4b74",
+  "date": "2026-12-06T05:33:54.643Z",
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/engine",
+  "node": {
+    "execArgv": [],
+    "heapLimitMb": 2348.81024
+  },
+  "boards": 2,
+  "ended": "crashed",
+  "completed": false,
+  "exit": {
+    "code": null,
+    "signal": "SIGABRT"
+  },
+  "firstPassMs": null,
+  "peak": {
+    "heapMb": 1833.426552,
+    "rssMb": 2358.276096,
+    "rssAtMs": 21760.389729
+  },
+  "samples": {
+    "count": 14,
+    "blindMs": 6792.155641
+  },
+  "maxRssMb": null,
+  "reads": null,
+  "unanswered": [],
+  "counts": null,
+  "refusals": []
+}

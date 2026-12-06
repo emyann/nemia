@@ -1,0 +1,38 @@
+| warm | now |
+|---|---|
+| heap limit, MB | 4496.3 |
+| runs held (finished, open) | 563 (552, 11) |
+| pass p50, ms (max) | 2354.8 (2419.8) |
+| pass allocated p50, MB (max) | 1722.5 (1727.1) |
+| per run held: KB, ms | 3059.5, 4.183 |
+| resident p50, MB | 2615.9 |
+| resident peak, MB | 4481.6 |
+| used heap p50, peak, MB | 1524.4, 3321.4 |
+| window passes p50, ms (n) | 6617.9 (25) |
+| samples (blind ms) | 996 (4288.0) |
+
+| top sites by nearest code of ours, MB over 5 passes | now |
+|---|---|
+| 1 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 2566.8 MB (29.8%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/shape/shape.ts:23: 762.0 MB (8.9%) |
+| 3 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:75: 651.1 MB (7.6%) |
+| 4 | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 462.5 MB (5.4%) |
+| 5 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:74: 386.0 MB (4.5%) |
+| 6 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 220.8 MB (2.6%) |
+| 7 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 194.3 MB (2.3%) |
+| 8 | parsed packages/agent-orchestrator/src/proposal/proposal.store.ts:159: 186.4 MB (2.2%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 151.5 MB (1.8%) |
+| 10 | recordIn packages/agent-orchestrator/src/run-status/run-status.store.ts:22: 131.9 MB (1.5%) |
+
+| top sites by allocating frame, MB over 5 passes | now |
+|---|---|
+| 1 | join (native): 1335.2 MB (15.5%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 1285.0 MB (14.9%) |
+| 3 | sort (native): 1181.3 MB (13.7%) |
+| 4 | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 555.5 MB (6.5%) |
+| 5 | try node_modules/effect/dist/SchemaGetter.js:947: 427.3 MB (5.0%) |
+| 6 | entries (native): 329.5 MB (3.8%) |
+| 7 | flatMap (native): 239.7 MB (2.8%) |
+| 8 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 220.8 MB (2.6%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 139.0 MB (1.6%) |
+| 10 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 127.7 MB (1.5%) |

@@ -83,14 +83,19 @@ export const tasksIn = (root: string) => {
  * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass
  * of the daemon runs each factory's machine checks (`checkRan`, as the api's own reads do), which a fence armed `pass` refuses as any
  * child but git, and `passEngine` already refuses each verb that would start, answer or stop a session. The one read of a server's
- * state, which opens a Claude Code session, fails as the engine fails a refused one, so the pass goes on.
+ * state, which opens a Claude Code session, fails as the engine fails a refused one, so the pass goes on. A try the pass of the copy
+ * has filed is filed again by the next pass, since the pass sees no session running (`passEngine`'s `tick`) as the daemon's would: the
+ * engine's refusal of a task filed twice is taken as filed, so the passes after the first go on, and write nothing the first did not.
  * @param s The served app whose engine and context the pass runs on.
  * @param fence The fence whose refusals a verb the pass may not call is kept in.
  */
 export function passOf(s: Served, fence: Fence) {
   const { orch } = s;
+  const base = passEngine(s.engine, fence);
+  const filed = base.file as (spec: unknown) => Effect.Effect<unknown, { message?: string }>;
   const pe = {
-    ...passEngine(s.engine, fence),
+    ...base,
+    file: (spec: unknown) => Effect.catch(filed(spec), (err) => (/already filed/.test(err.message ?? '') ? Effect.void : Effect.fail(err))),
     mcpState: () => Effect.fail({ _tag: 'McpStateRefused', message: 'the heap measure opens no Claude Code session to read a server' }),
   };
   const program = orch

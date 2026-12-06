@@ -1,0 +1,18 @@
+| start | now |
+|---|---|
+| ended (completed) | crashed (false) |
+| heap limit, MB | 2348.8 |
+| peak used heap, MB | 1833.4 |
+| peak resident, MB | 2358.3 at 21.8 s |
+| max RSS (whole process), MB | — |
+| first pass, ms | — |
+| samples (blind ms) | 14 (6792.2) |
+| runs (finished, open) | — |
+| boards | 2 |
+| read runList | — |
+| read runFrame | — |
+| read level | — |
+| read readiness | — |
+| read factories | — |
+| read cards | — |
+| reads unanswered | none |

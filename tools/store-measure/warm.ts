@@ -14,12 +14,15 @@
  * - resident memory: for `--seconds`, a pass every `--every` ms with `--boards` boards reading meanwhile (`board.ts`), the used heap and
  *   the current resident memory sampled every 50 ms, reported by p50 and peak.
  *
- * It prints, and with `--json` writes, the report; with `--compare`, each figure beside the earlier report's. It refuses itself, exit 1,
+ * It prints, and with `--json` writes, the report; with `--compare`, each figure beside the earlier report's. The heap limit is Node's, so
+ * a baseline is taken with `--max-old-space-size` as the daemon runs it (about 4 GB on the server): a first pass over a store this size
+ * may not complete under a smaller one, as a start's does not (`start.ts`). It refuses itself, exit 1,
  * where the fence refused anything; exit 2 for what it cannot be called with.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import v8 from 'node:v8';
 import { DEFAULT_EVERY_MS } from 'agent-orchestrator';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
@@ -119,6 +122,7 @@ export type WarmMeasure = {
   date: string;
   from: string;
   engine: string;
+  node: { execArgv: string[]; heapLimitMb: number };
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
   warmup: number;
   samplingIntervalBytes: number;
@@ -207,6 +211,7 @@ const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
  */
 export function warmRendered(report: WarmMeasure, before?: WarmMeasure) {
   const rows: [string, (m: WarmMeasure) => string][] = [
+    ['heap limit, MB', (m) => one(m.node.heapLimitMb)],
     ['runs held (finished, open)', (m) => `${m.counts.runs} (${m.counts.finishedRuns}, ${m.counts.openRuns})`],
     ['pass p50, ms (max)', (m) => `${one(m.pass.ms.p50)} (${one(m.pass.ms.max)})`],
     ['pass allocated p50, MB (max)', (m) => `${mb(m.pass.bytes.p50)} (${mb(m.pass.bytes.max)})`],
@@ -236,8 +241,8 @@ export function warmRendered(report: WarmMeasure, before?: WarmMeasure) {
     );
   return [
     tabled('warm', rows, report, before),
-    site('top sites by nearest code of ours', (m) => m.nemiaSites),
-    site('top sites by allocating frame', (m) => m.sites),
+    site(`top sites by nearest code of ours, MB over ${report.passes.length} passes`, (m) => m.nemiaSites),
+    site(`top sites by allocating frame, MB over ${report.passes.length} passes`, (m) => m.sites),
   ].join('\n\n');
 }
 
@@ -284,6 +289,7 @@ export async function main(args: readonly string[]) {
       date: new Date().toISOString(),
       from: rootAsWritten(asked.from),
       engine: rootAsWritten(asked.engine),
+      node: { execArgv: process.execArgv, heapLimitMb: v8.getHeapStatistics().heap_size_limit / 1e6 },
       counts: numbers.counts,
       warmup: asked.warmup,
       samplingIntervalBytes: SAMPLING_INTERVAL,

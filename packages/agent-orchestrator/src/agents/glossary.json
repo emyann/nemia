@@ -148,17 +148,15 @@
       "see": {
         "label": "Install a plugin",
         "href": "/agents/#install-a-plugin"
-      },
-      "type": "PluginPartKind"
+      }
     },
     {
       "term": "Left out",
-      "meaning": "why a part of a plugin was not installed: the library holds no such kind (not-installed), a server starts a program (local), a server needs a `${…}` value only Claude Code substitutes (variables), or the library's own rule for a server refuses it (refused).",
-      "type": "PluginLeftReason"
+      "meaning": "why a part of a plugin was not installed: the library holds no such kind (not-installed), a server starts a program (local), a server needs a `${…}` value only Claude Code substitutes (variables), or the library's own rule for a server refuses it (refused)."
     },
     {
       "term": "Plugins lock",
-      "meaning": "`plugins-lock.json` in the store's library: for each installed plugin, its catalog, source, ref, commit, folder, digest and license, the digest of each skill and server it brought and each part it left out, so an update knows every part the plugin once brought, one the person later removed among them: `installedPlugins` in `packages/agent-orchestrator/src/library/plugins-lock.store.ts`."
+      "meaning": "plugins-lock.json in the store's library: for each installed plugin, its catalog, source, ref, commit, folder, digest and license, the digest of each skill and server it brought and each part it left out, so an update knows every part the plugin once brought, one the person later removed among them: `installedPlugins` in `packages/agent-orchestrator/src/library/library.store.ts`."
     },
     {
       "term": "Trust label",

@@ -203,6 +203,7 @@ const TYPES: Readonly<Record<KeyKind, { is: (value: unknown) => boolean; said: s
   return {
     steps: strings,
     list: strings,
+    skills: strings,
     step: string,
     choice: string,
     'harness-word': string,

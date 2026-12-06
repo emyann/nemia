@@ -107,7 +107,8 @@ export default {
 
       await offered.getByRole('button', { name: `Add ${mine}` }).click();
       await expectVisible(offered, `${mine} is still listed`);
-      await expectCount(offered.getByRole('button'), 0, `${mine} is given now, and offers nothing to press`);
+      await expectCount(offered.getByRole('button'), 1, `${mine} is given now, and offers only to write its line`);
+      await expectVisible(offered.getByRole('button', { name: 'Write the line' }), `${mine} offers a line that names it, optional`);
       if (fs.readFileSync(agentFile, 'utf8') !== was)
         throw new Refused(`adding a skill writes nothing: agents/${seeded.name}.md is as it was until Save`);
       const beforeBuiltin = fs.readdirSync(library).sort();

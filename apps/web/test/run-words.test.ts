@@ -3,6 +3,7 @@
  * what the rail says, each over a row as the light answer gives it.
  */
 import { describe, test } from 'vitest';
+import { RUN_OUTCOMES } from 'objects';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { StepState } from '../src/lib/status.ts';
@@ -219,7 +220,7 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
     }
     const unknown = summary([['plan', 'running']], { waitingOnYou: ['plan'] });
     assert.doesNotMatch(`${waitSentence(unknown)} ${waitTag(unknown)}`, words);
-    for (const outcome of ['succeeded', 'failed', 'cancelled', 'undecided'] as const) {
+    for (const outcome of RUN_OUTCOMES) {
       assert.doesNotMatch(`${ENDED[outcome].word} ${ENDED[outcome].title}`, words, outcome);
     }
   });
@@ -235,10 +236,9 @@ const PLAIN = /^[ -~]+$/;
 
 describe('ENDED, whenWords, presentWait: how a run ended, and when, in plain words', () => {
   test("how a finished run ended is drawn in its outcome's hue, and a run called off is said as its steps are", () => {
-    const outcomes = ['succeeded', 'cancelled', 'failed', 'undecided'] as const;
     assert.deepEqual(
-      outcomes.map((outcome) => ENDED[outcome].hue),
-      ['sage', 'grey', 'failure', 'yours'],
+      RUN_OUTCOMES.map((outcome) => ENDED[outcome].hue),
+      ['sage', 'failure', 'grey', 'yours', 'grey'],
     );
     assert.equal(ENDED.cancelled.word, PERSON.cancelled.rail);
   });

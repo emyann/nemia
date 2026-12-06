@@ -370,7 +370,7 @@ export default {
       await expectVisible(keys.getByRole('textbox', { name: 'What it is told' }), 'and its body is all it is told');
       await pickIn(crewed, picker, agent);
       const policy = keys.locator('[data-layer="policy"]');
-      const skill = AGENTS.seeded.skill.id;
+      const skill = 'write-a-decision';
       await expectCount(policy.locator('[data-skill-picker]'), 1, "the step's skills are set in its policy layer, with the skill picker");
       await policy.getByRole('button', { name: 'Add a skill' }).click();
       const sheet = crewed.getByRole('dialog', { name: 'Add a skill' });

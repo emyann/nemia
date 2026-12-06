@@ -310,7 +310,9 @@ function Offered({
           )}
         </div>
       </div>
-      {added && <LineOffer name={row.name} description={row.entry?.description ?? null} layer={layer} body={body} onBody={onBody} />}
+      {added && (offer.kind === 'add' || offer.kind === 'given') && (
+        <LineOffer name={row.name} description={row.entry?.description ?? null} layer={layer} body={body} onBody={onBody} />
+      )}
     </li>
   );
 }

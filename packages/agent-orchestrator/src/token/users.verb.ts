@@ -75,10 +75,18 @@ const bound = Effect.fnUntraced(function* (user: string, role: RoleRef, factory:
 });
 
 /**
- * Moves each standing token of before users to a user, writing its bindings first. Answers the names of the tokens it moved.
- * @param _home The store's root, which the doors read off the program; named so the call reads as the daemon's start does.
+ * Whether an agent's user is not its own name: the name `owner` is the owner's, which an agent of that name must never become, and an
+ * agent whose tokens differ in factory or roles would otherwise hold their union.
+ * @param agent The agent's name.
+ * @param shapes The shapes of each agent's tokens, by agent.
  */
-export const usersMoved = Effect.fnUntraced(function* (_home: string) {
+const needsOwnUser = (agent: string, shapes: ReadonlyMap<string, ReadonlySet<string>>) =>
+  agent === OWNER_USER || (shapes.get(agent)?.size ?? 0) > 1;
+
+/**
+ * Moves each standing token of before users to a user, writing its bindings first. Answers the names of the tokens it moved.
+ */
+export const usersMoved = Effect.fnUntraced(function* () {
   const tokens = yield* TokenDoor;
   const old = yield* tokens.standing.unmoved();
   const shapes = new Map<string, Set<string>>();
@@ -89,8 +97,7 @@ export const usersMoved = Effect.fnUntraced(function* (_home: string) {
   const moved: string[] = [];
   for (const record of old) {
     const agent = agentOf(record);
-    const user =
-      agent === undefined ? OWNER_USER : (shapes.get(agent.agent)?.size ?? 0) <= 1 ? agent.agent : `${agent.agent}.${record.name}`;
+    const user = agent === undefined ? OWNER_USER : needsOwnUser(agent.agent, shapes) ? `${agent.agent}.${record.name}` : agent.agent;
     for (const role of agent?.roles ?? []) yield* bound(user, role, agent?.factory ?? null);
     yield* tokens.standing.moved(record.name, user, OWNER_USER);
     moved.push(record.name);

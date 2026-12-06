@@ -487,6 +487,10 @@
         {
           "spelling": "TOKEN_HOLDERS",
           "card": "api: Tokens sign in a user, and the owner is one"
+        },
+        {
+          "spelling": "kind: 'person'",
+          "card": "api: Tokens sign in a user, and the owner is one"
         }
       ]
     },

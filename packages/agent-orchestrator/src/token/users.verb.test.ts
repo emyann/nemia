@@ -62,16 +62,17 @@ test('the old tokens move to users and bindings, and a second run moves nothing'
   plant(home, 'scoped', agent('scribe', 'f', { roles: [{ kind: 'Role', name: 'r' }] }));
   plant(home, 'x-one', agent('x', null, { roles: [{ kind: 'ClusterRole', name: 'view' }] }));
   plant(home, 'x-two', agent('x', 'f', { roles: [{ kind: 'Role', name: 'r' }] }));
+  plant(home, 'own', agent(OWNER_USER, null, { roles: [{ kind: 'ClusterRole', name: 'view' }] }));
   const run = await over(
     home,
     Effect.gen(function* () {
-      const first = yield* usersMoved(home);
+      const first = yield* usersMoved();
       const after = yield* state;
-      const again = yield* usersMoved(home);
+      const again = yield* usersMoved();
       return { first, after, again, final: yield* state };
     }),
   );
-  assert.equal(run.first.length, 8);
+  assert.equal(run.first.length, 9);
   assert.deepEqual(run.after.users, {
     bare: OWNER_USER,
     person: OWNER_USER,
@@ -81,9 +82,11 @@ test('the old tokens move to users and bindings, and a second run moves nothing'
     scoped: 'scribe',
     'x-one': 'x.x-one',
     'x-two': 'x.x-two',
+    own: `${OWNER_USER}.own`,
   });
   assert.deepEqual(run.after.cluster, [
     ['user-actor-edit', 'edit'],
+    ['user-owner.own-view', 'view'],
     ['user-reader-view', 'view'],
     ['user-viewer-view', 'view'],
     ['user-x.x-one-view', 'view'],
@@ -107,7 +110,7 @@ test('the owner’s tokens survive the move: five of them, one named operator, s
   const signedIn = await over(
     home,
     Effect.gen(function* () {
-      yield* usersMoved(home);
+      yield* usersMoved();
       const tokens = yield* TokenDoor;
       const now = Date.now();
       const who: Record<string, unknown> = {};

@@ -38,7 +38,7 @@ function keptByTheOldRelease(name: string) {
 }
 
 /** The daemon's start moving the tokens of before users to users, over the harness's store. */
-const moved = () => Effect.runPromise(usersMoved(root).pipe(Effect.provide(tokenDoorAt(root)), Effect.provideService(StoreRoot, root)));
+const moved = () => Effect.runPromise(usersMoved().pipe(Effect.provide(tokenDoorAt(root)), Effect.provideService(StoreRoot, root)));
 
 /** A run planted as its record alone, one step and nothing of it filed: something a person holds. */
 function planted(id: string) {

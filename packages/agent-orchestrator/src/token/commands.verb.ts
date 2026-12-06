@@ -107,13 +107,14 @@ export const TOKEN_ADD: Served<TokenMinted> = {
         });
       const mintedBy = textOf(args, 'mintedBy') ?? OWNER_USER;
       const door = yield* TokenDoor;
+      const roles = yield* rolesOfUsers();
       const token = yield* door.standing.mint(name, user, mintedBy, new Date(now), expiresAt);
       const kept = (yield* door.standing.list()).find((t) => t.name === name);
       return {
         ...tokenOf(
           kept ?? { name, createdAt: new Date(now).toISOString(), user, mintedBy, ...(expiresAt === undefined ? {} : { expiresAt }) },
           now,
-          yield* rolesOfUsers(),
+          roles,
         ),
         token,
       };
@@ -139,8 +140,9 @@ export const TOKEN_RM: Served<Token> = {
   handler: (args: Args) =>
     Effect.gen(function* () {
       const now = yield* Clock.currentTimeMillis;
-      const roles = yield* rolesOfUsers();
-      return tokenOf(yield* (yield* TokenDoor).standing.revoke(String(args.name ?? '')), now, roles);
+      const revoked = yield* (yield* TokenDoor).standing.revoke(String(args.name ?? ''));
+      const roles = yield* rolesOfUsers().pipe(Effect.orElseSucceed(() => (() => []) satisfies RolesOfUsers));
+      return tokenOf(revoked, now, roles);
     }),
 };
 

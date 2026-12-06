@@ -32,7 +32,12 @@ async function takeBackBody(request: Request) {
     const body: unknown = await request.clone().json();
     if (typeof body !== 'object' || body === null) return none;
     const read = body as Record<string, unknown>;
-    return { off: read.off === true, round: read.round === true, base: read.base === true, step: typeof read.step === 'string' ? read.step : null };
+    return {
+      off: read.off === true,
+      round: read.round === true,
+      base: read.base === true,
+      step: typeof read.step === 'string' ? read.step : null,
+    };
   } catch {
     return none;
   }

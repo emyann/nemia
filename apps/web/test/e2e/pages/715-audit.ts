@@ -9,7 +9,8 @@ import { dropStoredAsks, OUT } from '../world.ts';
 /** A write sent to the api as the board's own person, answered with the status asked. */
 async function writes(page: Page, tail: string, id: string, data: object, status: number) {
   const answered = await page.request.post(new URL(`${await runPath(page, id)}${tail}`, page.url()).href, { data });
-  if (answered.status() !== status) throw new Refused(`the api takes ${tail} of ${id} — it answered ${answered.status()}: ${await answered.text()}`);
+  if (answered.status() !== status)
+    throw new Refused(`the api takes ${tail} of ${id} — it answered ${answered.status()}: ${await answered.text()}`);
 }
 
 /** The row the record keeps of the endpoint `name`. */
@@ -51,7 +52,9 @@ export default {
       await page.getByRole('textbox', { name: 'Who' }).fill('nobody-wrote-this');
       await expectVisible(page.locator('[data-audit-none]'), 'a user who wrote nothing reads as no writes');
     } finally {
-      await page.request.post(new URL(`${await runPath(page, FAKE.id)}/steps/${FAKE.blocked}/retry`, page.url()).href, { data: { off: true } });
+      await page.request.post(new URL(`${await runPath(page, FAKE.id)}/steps/${FAKE.blocked}/retry`, page.url()).href, {
+        data: { off: true },
+      });
       await page.request.post(new URL(`${await runPath(page, LANDED.id)}/labels`, page.url()).href, { data: { labels: ['audit-'] } });
       dropStoredAsks(FAKE.id);
     }

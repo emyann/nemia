@@ -44,7 +44,9 @@ export const auditRead = (asked: AuditAsked) =>
   Effect.gen(function* () {
     const since = asked.since === undefined ? null : Date.parse(asked.since);
     if (since !== null && Number.isNaN(since))
-      return yield* new Invalid({ message: `since ${asked.since} is no time: pass an ISO 8601 time, as since=2026-12-06T08:00:00Z, or leave since out for every entry kept.` });
+      return yield* new Invalid({
+        message: `since ${asked.since} is no time: pass an ISO 8601 time, as since=2026-12-06T08:00:00Z, or leave since out for every entry kept.`,
+      });
     const day = since === null ? null : new Date(since).toISOString().slice(0, 10);
     const found = yield* (yield* AuditDoor).events.since(day);
     const user = asked.user ?? null;

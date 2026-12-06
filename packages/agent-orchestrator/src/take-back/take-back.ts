@@ -33,7 +33,8 @@ export const askTakeBackStop: AskTakeBackStopOf = ({ of, known, looping, held, h
  */
 export const writeTakeBack: WriteTakeBackOf = (write) => {
   if (write.off || write.run === null) return null;
-  if (write.endpoint === 'runs.retry' && write.step !== null) return { of: write.round ? 'round' : 'try', run: write.run, step: write.step };
+  if (write.endpoint === 'runs.retry' && write.step !== null)
+    return { of: write.round ? 'round' : 'try', run: write.run, step: write.step };
   if (write.endpoint === 'runs.approve' && write.step !== null) return { of: 'gate', run: write.run, step: write.step };
   if (write.endpoint === 'runs.refresh' && write.base) return { of: 'base', run: write.run, step: write.step };
   return null;

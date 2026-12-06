@@ -28,7 +28,7 @@ export const AUDIT_WORDS = {
   help: [
     'the writes the api recorded, newest first: who made each, when, the',
     'endpoint, what it was aimed at, how it was answered and its take-back',
-    'where one exists. --user keeps one user\'s writes, --since 12h (s, m,',
+    "where one exists. --user keeps one user's writes, --since 12h (s, m,",
     'h or d) or --since-time <ISO time> keeps the writes after a time.',
     'Reads are not recorded, and nor are the writes of nemia --local',
   ],

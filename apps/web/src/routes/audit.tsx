@@ -49,7 +49,11 @@ function AuditPage() {
           No writes in this time.
         </p>
       ) : (
-        <AuditTable events={events} pending={read.isFetchingNextPage} {...(read.hasNextPage ? { more: () => void read.fetchNextPage() } : {})} />
+        <AuditTable
+          events={events}
+          pending={read.isFetchingNextPage}
+          {...(read.hasNextPage ? { more: () => void read.fetchNextPage() } : {})}
+        />
       )}
     </article>
   );

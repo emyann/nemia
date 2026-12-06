@@ -21,19 +21,27 @@ export type WrittenLink =
  * @param ref What the write was aimed at.
  * @param verb The write's verb: a delete leaves nothing to open.
  */
-export function writtenHref(ref: AuditObjectRef | undefined, verb: string): WrittenLink | null {
+export function writtenHref(ref: AuditObjectRef | undefined, verb: string) {
   if (ref === undefined || verb === 'delete') return null;
   const { resource, name, step } = ref;
   const factory = ref.namespace ?? DEFAULT_NAMESPACE;
   if (resource === 'runs' && name !== undefined)
-    return step === undefined ? { to: '/runs/$runId', params: { runId: name } } : { to: '/runs/$runId/steps/$step', params: { runId: name, step } };
+    return (
+      step === undefined
+        ? { to: '/runs/$runId', params: { runId: name } }
+        : { to: '/runs/$runId/steps/$step', params: { runId: name, step } }
+    ) satisfies WrittenLink;
   if (resource === 'cards' && name !== undefined)
-    return factory === DEFAULT_NAMESPACE
-      ? { to: '/inbox/$name', params: { name } }
-      : { to: '/factories/$factory/inbox/$name', params: { factory, name } };
-  if (resource === 'proposals' && name !== undefined) return { to: '/factories/$factory/proposals/$name', params: { factory, name } };
-  if (resource === 'tokens') return { to: '/tokens' };
-  if (resource === 'roles' || resource === 'rolebindings') return { to: '/factories/$factory/roles', params: { factory } };
-  if (resource === 'clusterroles' || resource === 'clusterrolebindings') return { to: '/roles' };
+    return (
+      factory === DEFAULT_NAMESPACE
+        ? { to: '/inbox/$name', params: { name } }
+        : { to: '/factories/$factory/inbox/$name', params: { factory, name } }
+    ) satisfies WrittenLink;
+  if (resource === 'proposals' && name !== undefined)
+    return { to: '/factories/$factory/proposals/$name', params: { factory, name } } satisfies WrittenLink;
+  if (resource === 'tokens') return { to: '/tokens' } satisfies WrittenLink;
+  if (resource === 'roles' || resource === 'rolebindings')
+    return { to: '/factories/$factory/roles', params: { factory } } satisfies WrittenLink;
+  if (resource === 'clusterroles' || resource === 'clusterrolebindings') return { to: '/roles' } satisfies WrittenLink;
   return null;
 }

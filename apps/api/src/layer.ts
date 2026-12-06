@@ -123,8 +123,8 @@ export type ApiRuntime = ManagedRuntime.ManagedRuntime<Services, never>;
 
 /**
  * The api's Hono environment: the app's runtime on every request, the request's server span (`span`, put there by `saidRequest`,
- * request/request.ts, none before it), and who the request is from (`caller`, by the session token it presents, and `presented`, where that token came from, none for a request that presented none, caller/caller.ts), each
- * put there by app.ts before any router is reached.
+ * request/request.ts, none before it), and who the request is from (`caller`, by the session token it presents, and `presented`, where that
+ * token came from, none for a request that presented none, caller/caller.ts), each put there by app.ts before any router is reached.
  */
 export type ApiEnv = { Variables: { runtime: ApiRuntime; span?: Tracer.Span; caller: ProposalCaller; presented: Presented } };
 

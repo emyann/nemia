@@ -79,7 +79,10 @@ export const Written: Story = {
     const rows = canvasElement.querySelectorAll('tbody tr');
     await expect(rows).toHaveLength(EVENTS.length);
     const first = canvasElement.querySelector('[data-audit="a-1"]');
-    await expect(first?.querySelector('[data-audit-take-back] [data-copy-id]')).toHaveAttribute('data-copy-id', 'nemia retry r-1 build --off');
+    await expect(first?.querySelector('[data-audit-take-back] [data-copy-id]')).toHaveAttribute(
+      'data-copy-id',
+      'nemia retry r-1 build --off',
+    );
     await expect(first?.querySelector('[data-audit-object] a')).toHaveAttribute('href', '/runs/r-1/steps/build');
     await expect(canvasElement.querySelector('[data-audit="a-2"] [data-audit-take-back]')).toHaveTextContent('None');
     await expect(canvasElement.querySelector('[data-audit="a-3"] [data-audit-failure]')).not.toBeNull();

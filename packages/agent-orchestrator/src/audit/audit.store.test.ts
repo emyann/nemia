@@ -53,21 +53,27 @@ test('the entries of three days are read newest first, and a page and its contin
     all.items.map((e) => e.auditID),
     ['d', 'c', 'b', 'a'],
   );
-  assert.deepEqual([...first.items, ...second.items].map((e) => e.auditID), ['d', 'c', 'b', 'a']);
+  assert.deepEqual(
+    [...first.items, ...second.items].map((e) => e.auditID),
+    ['d', 'c', 'b', 'a'],
+  );
   assert.equal(second.metadata.continue, undefined);
 });
 
 test('a user and a time narrow the read, a time that is none is refused', async () => {
   const [mine, since] = await on(
     Effect.gen(function* () {
-      return [
-        yield* auditRead({ user: 'alice', limit: null }),
-        yield* auditRead({ since: '2026-12-02T10:30:00Z', limit: null }),
-      ] as const;
+      return [yield* auditRead({ user: 'alice', limit: null }), yield* auditRead({ since: '2026-12-02T10:30:00Z', limit: null })] as const;
     }),
   );
-  assert.deepEqual(mine.items.map((e) => e.auditID), ['d', 'c', 'a']);
-  assert.deepEqual(since.items.map((e) => e.auditID), ['d', 'c']);
+  assert.deepEqual(
+    mine.items.map((e) => e.auditID),
+    ['d', 'c', 'a'],
+  );
+  assert.deepEqual(
+    since.items.map((e) => e.auditID),
+    ['d', 'c'],
+  );
   const refused = await on(Effect.flip(auditRead({ since: 'yesterday', limit: null })));
   assert.equal(refused._tag, 'Invalid');
 });
@@ -88,5 +94,8 @@ test('the sweep removes the days before the kept ones and keeps the boundary day
     }),
   );
   assert.equal(later.removed, 1);
-  assert.deepEqual(later.left.items.map((e) => e.auditID), ['d', 'c', 'b']);
+  assert.deepEqual(
+    later.left.items.map((e) => e.auditID),
+    ['d', 'c', 'b'],
+  );
 });

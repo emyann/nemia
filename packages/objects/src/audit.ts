@@ -15,13 +15,20 @@ import { AUDIT_OUTCOMES, RESOURCE_VERBS } from './words.ts';
 /** The object a write was aimed at, as Kubernetes' ObjectReference says it, and the step it names where it names one. */
 export const AuditObjectRef = Schema.Struct({
   resource: Schema.String.annotate({ description: 'The plural of what was written (runs, cards, tokens).' }),
-  subresource: Schema.optionalKey(Schema.String.annotate({ description: 'What of it was written (retry, labels); absent for the object itself.' })),
+  subresource: Schema.optionalKey(
+    Schema.String.annotate({ description: 'What of it was written (retry, labels); absent for the object itself.' }),
+  ),
   namespace: Schema.optionalKey(Schema.String.annotate({ description: 'The factory the object is in; absent for one no factory holds.' })),
   name: Schema.optionalKey(Schema.String.annotate({ description: 'The name of the object; absent for a write that names none.' })),
   step: Schema.optionalKey(
-    Schema.String.annotate({ description: "The step of the run the write names. Nemia's addition to Kubernetes' ObjectReference; absent where it names none." }),
+    Schema.String.annotate({
+      description: "The step of the run the write names. Nemia's addition to Kubernetes' ObjectReference; absent where it names none.",
+    }),
   ),
-}).annotate({ identifier: 'AuditObjectRef', description: 'What a write was aimed at: its resource, factory and name, and the step it names.' });
+}).annotate({
+  identifier: 'AuditObjectRef',
+  description: 'What a write was aimed at: its resource, factory and name, and the step it names.',
+});
 export type AuditObjectRef = typeof AuditObjectRef.Type;
 
 /** One recorded write. */
@@ -30,12 +37,18 @@ export const AuditEvent = Schema.Struct({
   requestReceivedTimestamp: Schema.String.annotate({ description: 'When the request reached the api, as an ISO 8601 time.' }),
   stageTimestamp: Schema.String.annotate({ description: 'When the response was complete and the entry made, as an ISO 8601 time.' }),
   requestURI: Schema.String.annotate({ description: "The request's path, its query left off." }),
-  verb: Schema.Literals(RESOURCE_VERBS).annotate({ description: "The write's verb, as Kubernetes names it: create, update, patch or delete." }),
+  verb: Schema.Literals(RESOURCE_VERBS).annotate({
+    description: "The write's verb, as Kubernetes names it: create, update, patch or delete.",
+  }),
   endpoint: Schema.String.annotate({ description: "The endpoint of the api that served it, as <group>.<endpoint>. Nemia's addition." }),
   user: UserInfo.annotate({
     description: 'Who the request was from. A request that presented no token is system:anonymous, in the group system:unauthenticated.',
   }),
-  actor: Schema.optionalKey(Actor.annotate({ description: "The caller with the token it presented or its session's run and step; absent for an anonymous request." })),
+  actor: Schema.optionalKey(
+    Actor.annotate({
+      description: "The caller with the token it presented or its session's run and step; absent for an anonymous request.",
+    }),
+  ),
   objectRef: Schema.optionalKey(
     AuditObjectRef.annotate({ description: 'What the write was aimed at; absent for a request that names nothing.' }),
   ),
@@ -67,7 +80,9 @@ export class AuditGroup extends HttpApiGroup.make('audit').add(
       continue: Schema.optionalKey(
         Schema.String.annotate({ description: 'The token the page before answered, to read the page after it; absent, the first page.' }),
       ),
-      user: Schema.optionalKey(Schema.String.annotate({ description: "Keeps one user's writes, by the username; absent, every caller's." })),
+      user: Schema.optionalKey(
+        Schema.String.annotate({ description: "Keeps one user's writes, by the username; absent, every caller's." }),
+      ),
       since: Schema.optionalKey(
         Schema.String.annotate({ description: 'Keeps the writes made at or after this ISO 8601 time; absent, every write kept.' }),
       ),

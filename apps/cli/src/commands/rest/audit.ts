@@ -47,7 +47,12 @@ export async function audit(args: Args) {
     const limit = String(Math.min(most - lines.length, LIST_PAGE.most));
     const page = await asked(AUDIT_WORDS.name, (c) =>
       c.audit.list({
-        query: { limit, ...(user === undefined ? {} : { user }), ...(since === undefined ? {} : { since }), ...(next === undefined ? {} : { continue: next }) },
+        query: {
+          limit,
+          ...(user === undefined ? {} : { user }),
+          ...(since === undefined ? {} : { since }),
+          ...(next === undefined ? {} : { continue: next }),
+        },
       }),
     );
     lines.push(...page.items.map(lineOf));

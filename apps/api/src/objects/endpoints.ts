@@ -34,8 +34,7 @@ const kindsOf = (ast: SchemaAST.AST): string[] => {
 };
 
 /** A path of the `Api` as a pattern of the paths it serves: each `:name` one segment, captured under its name. */
-const patternOf = (path: string) =>
-  new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:([A-Za-z]+)/g, '(?<$1>[^/]+)')}$`);
+const patternOf = (path: string) => new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:([A-Za-z]+)/g, '(?<$1>[^/]+)')}$`);
 
 /** How many names a path leaves to the request: a path that names a segment (`/api/runs/watch`) is matched before one that takes any. */
 const namesIn = (path: string) => path.match(/:[A-Za-z]+/g)?.length ?? 0;

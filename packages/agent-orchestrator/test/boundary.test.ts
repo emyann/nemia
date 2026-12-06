@@ -572,8 +572,9 @@ function cliBreaks(sources: Sources) {
  * needs read (`src/needs/needs.verb.ts`), which runs each declared check as a short shell command of its own,
  * beside the engine and never on it, and reads the factories and folders; and the revisions of a kind's objects
  * (`src/list-watch/kind-revisions.verb.ts`), read off the keyspace and the definition index alone; and the roles' judgement
- * (`src/role/grant.verb.ts`), the calls no role granted (`src/role/ungranted.verb.ts`), the record of writes (`src/audit/audit.verb.ts`) and a factory's access mode
- * (`src/role/access.verb.ts`), on the Role, Ungranted, Audit and Factory doors alone.
+ * (`src/role/grant.verb.ts`), the calls no role granted (`src/role/ungranted.verb.ts`), the record of writes
+ * (`src/audit/audit.verb.ts`) and a factory's access mode (`src/role/access.verb.ts`), on the Role, Ungranted, Audit and Factory doors
+ * alone.
  * Named one by one, so any other verb that stops reaching the client is still refused.
  */
 const DOORED_ONLY: readonly string[] = [

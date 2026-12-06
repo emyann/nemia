@@ -8,12 +8,18 @@ import assert from 'node:assert/strict';
 import { writtenHref } from '../src/lib/audit.ts';
 
 test('a write leads to the page of what it wrote, where the board has one', () => {
-  assert.deepEqual(writtenHref({ resource: 'runs', name: 'r-1', namespace: 'default' }, 'create'), { to: '/runs/$runId', params: { runId: 'r-1' } });
+  assert.deepEqual(writtenHref({ resource: 'runs', name: 'r-1', namespace: 'default' }, 'create'), {
+    to: '/runs/$runId',
+    params: { runId: 'r-1' },
+  });
   assert.deepEqual(writtenHref({ resource: 'runs', name: 'r-1', step: 'build' }, 'create'), {
     to: '/runs/$runId/steps/$step',
     params: { runId: 'r-1', step: 'build' },
   });
-  assert.deepEqual(writtenHref({ resource: 'cards', name: 'c', namespace: 'default' }, 'update'), { to: '/inbox/$name', params: { name: 'c' } });
+  assert.deepEqual(writtenHref({ resource: 'cards', name: 'c', namespace: 'default' }, 'update'), {
+    to: '/inbox/$name',
+    params: { name: 'c' },
+  });
   assert.deepEqual(writtenHref({ resource: 'cards', name: 'c', namespace: 'kit' }, 'update'), {
     to: '/factories/$factory/inbox/$name',
     params: { factory: 'kit', name: 'c' },

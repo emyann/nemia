@@ -55,7 +55,9 @@ export function auditEventOf(input: AuditInput) {
   const run = input.endpoint.startsWith('runs.') ? (params.name ?? null) : null;
   const step = input.endpoint === 'runs.refresh' ? input.body.step : (params.step ?? null);
   const success = input.code >= 200 && input.code < 300;
-  const back = !success ? null : writeTakeBack({ endpoint: input.endpoint, run, step, off: input.body.off, round: input.body.round, base: input.body.base });
+  const back = !success
+    ? null
+    : writeTakeBack({ endpoint: input.endpoint, run, step, off: input.body.off, round: input.body.round, base: input.body.base });
   return {
     auditID: input.auditID,
     requestReceivedTimestamp: new Date(input.received).toISOString(),
@@ -73,8 +75,6 @@ export function auditEventOf(input: AuditInput) {
       ...(step === null ? {} : { step }),
     },
     responseStatus: { code: input.code, status: success ? 'Success' : 'Failure' },
-    ...(back === null
-      ? {}
-      : { takeBack: { command: takeBackCommand(back.of, back.run, back.step ?? '<step>').replace(' <step>', '') } }),
+    ...(back === null ? {} : { takeBack: { command: takeBackCommand(back.of, back.run, back.step ?? '<step>').replace(' <step>', '') } }),
   } satisfies AuditEventRecord;
 }

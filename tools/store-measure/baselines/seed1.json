@@ -1,0 +1,44 @@
+{
+  "commit": "e1915eade91d8168dd7ca613a599649815a7bd9d",
+  "date": "2026-12-06T18:26:22.949Z",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 3.25
+  },
+  "counts": {
+    "finished": 10000,
+    "open": 10,
+    "batch": 500
+  },
+  "finished": {
+    "first": "measure-done-00001",
+    "last": "measure-done-10000"
+  },
+  "open": [
+    "measure-open-01",
+    "measure-open-02",
+    "measure-open-03",
+    "measure-open-04",
+    "measure-open-05",
+    "measure-open-06",
+    "measure-open-07",
+    "measure-open-08",
+    "measure-open-09",
+    "measure-open-10"
+  ],
+  "seconds": 151.59889535500002,
+  "bytes": {
+    "wf": 2082688387,
+    "engine": 218800813,
+    "volume": 204
+  },
+  "perFinishedRun": {
+    "record": 192935,
+    "wf": 208269,
+    "engine": 21880
+  }
+}

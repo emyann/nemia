@@ -1,0 +1,10 @@
+A seeded run's bytes against a real finished build run's (the real figures read from the live store, read-only, 853 run records)
+
+| | seeded (seed1.json) | real finished build run |
+|---|---|---|
+| run record, median | 192935 bytes | 196081 bytes (p10 140160, max 234889) |
+| run status record, mean | about 9600 bytes | 26918 bytes |
+| runtime journals and feed, per run | 21880 bytes (five journals of about 4 KB closeouts, held in wf/engine) | not compared: a real run's journals hold session transcripts |
+| the store's folders per finished run, wf without engine | 208269 bytes | not compared |
+
+The seeded record is within 2% of the real median: its four nodes carry as much text as a real build run's nodes. Its status record is about a third of a real one's, so a real store's status reads weigh more than the seed's.

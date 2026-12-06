@@ -245,6 +245,10 @@ export type Fence = {
   readonly spawned: Spawned[];
   /** How many times each read of the disk was made while armed, by `<call> <path>` (`READS`). */
   readonly reads: Map<string, number>;
+  /** How many rows of the keyspace each key was read in while armed, by the row's `name` (`node:sqlite`'s statements). */
+  readonly rows: Map<string, number>;
+  /** The reads and rows of each class so far: a read counts only where its path is under the folders the fence guards, a row always. */
+  readonly totals: ClassTotals;
   uninstall: () => void;
 };
 
@@ -317,6 +321,9 @@ type FenceState = {
   refusals: Refusal[];
   spawned: Spawned[];
   reads: Map<string, number>;
+  rows: Map<string, number>;
+  roots: string[];
+  totals: ClassTotals;
   started: Set<number>;
   undo: (() => void)[];
 };
@@ -398,6 +405,25 @@ function fenceWrites(state: FenceState, allowed: readonly string[]) {
       );
 }
 
+/** How many disk reads and keyspace rows were counted for each class of read (`readClassOf`). */
+export type ClassTotals = Record<ReadClass, { reads: number; rows: number }>;
+
+/** Totals of no read. */
+export const emptyTotals = () =>
+  ({
+    finished: { reads: 0, rows: 0 },
+    open: { reads: 0, rows: 0 },
+    probe: { reads: 0, rows: 0 },
+    store: { reads: 0, rows: 0 },
+  }) satisfies ClassTotals;
+
+/** One read of `file` counted under `key`, and into its class's total where `file` is under the folders the fence guards. */
+function tallied(state: FenceState, key: string, file: string) {
+  state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+  const at = path.resolve(file);
+  if (state.roots.some((root) => at === root || at.startsWith(`${root}${path.sep}`))) state.totals[readClassOf(at)].reads += 1;
+}
+
 /** Each call of `READS` counted by its path while the fence is armed, and made as it was. */
 function fenceReads(state: FenceState) {
   for (const name of READS)
@@ -409,12 +435,110 @@ function fenceReads(state: FenceState) {
         function (this: unknown, ...args: unknown[]) {
           const file = state.mode === undefined ? undefined : pathOf(args[0]);
           if (file !== undefined) {
-            const key = `${name.replace('Sync', '')} ${file}`;
-            state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+            tallied(state, `${name.replace('Sync', '')} ${file}`, file);
           }
           return original.apply(this, args);
         },
     );
+}
+
+/** What a read of the copy is classed as, by the seed's ids (`readClassOf`). */
+export type ReadClass = 'finished' | 'open' | 'probe' | 'store';
+
+/**
+ * The prefix of the id of each run the seed writes finished, and of each it leaves in flight; `measure-probe-` begins the id of each run
+ * the warm measure starts.
+ */
+export const SEEDED = { finished: 'measure-done-', open: 'measure-open-', probe: 'measure-probe-' } as const;
+
+/**
+ * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed, an open one, one of the
+ * measure's probes, or anything else of the store. Task ids embed their run's id, so one prefix classes a run's key, record, journal
+ * and files alike.
+ * @param keyOrPath The keyspace key, or the path, that was read.
+ */
+export function readClassOf(keyOrPath: string) {
+  if (keyOrPath.includes(SEEDED.finished)) return 'finished' satisfies ReadClass;
+  if (keyOrPath.includes(SEEDED.open)) return 'open' satisfies ReadClass;
+  if (keyOrPath.includes(SEEDED.probe)) return 'probe';
+  return 'store';
+}
+
+/** Each read of a file's content (`readFileSync`, `fs.promises.readFile`, an `openSync` that reads) counted by its path while armed. */
+function fenceContent(state: FenceState) {
+  const counted = (call: string, file: unknown) => {
+    const at = state.mode === undefined ? undefined : pathOf(file);
+    if (at === undefined) return;
+    tallied(state, `${call} ${at}`, at);
+  };
+  replace(
+    state,
+    fs,
+    'readFileSync',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        counted('read', args[0]);
+        return original.apply(this, args);
+      },
+  );
+  replace(
+    state,
+    fs.promises,
+    'readFile',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        counted('read', args[0]);
+        return original.apply(this, args);
+      },
+  );
+  replace(
+    state,
+    fs,
+    'openSync',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        if (!opensToWrite(args[1])) counted('open', args[0]);
+        return original.apply(this, args);
+      },
+  );
+}
+
+/** Each row the keyspace answers (`node:sqlite`'s `all`, `get` and `iterate`) counted by its `name` column while armed. */
+function fenceRows(state: FenceState) {
+  const statement = Object.getPrototypeOf(new DatabaseSync(':memory:').prepare('SELECT 1')) as object;
+  const counted = (row: unknown) => {
+    const name = state.mode === undefined ? undefined : (row as { name?: unknown } | undefined)?.name;
+    if (typeof name !== 'string') return;
+    state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
+    state.totals[readClassOf(name)].rows += 1;
+  };
+  for (const call of ['all', 'get'])
+    replace(
+      state,
+      statement,
+      call,
+      (original) =>
+        function (this: unknown, ...args: unknown[]) {
+          const answer = original.apply(this, args);
+          for (const row of Array.isArray(answer) ? answer : [answer]) counted(row);
+          return answer;
+        },
+    );
+  replace(
+    state,
+    statement,
+    'iterate',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        const inner = original.apply(this, args) as Iterable<unknown>;
+        return (function* () {
+          for (const row of inner) {
+            counted(row);
+            yield row;
+          }
+        })();
+      },
+  );
 }
 
 /** `process.kill` refused for any signal but 0 to a process the fence did not see started. */
@@ -433,9 +557,21 @@ function fenceSignals(state: FenceState) {
  * made, as a refused call of the system would, and is kept in `refusals`.
  */
 export function installFence(roots: readonly string[]) {
-  const state: FenceState = { mode: undefined, refusals: [], spawned: [], reads: new Map(), started: new Set(), undo: [] };
+  const state: FenceState = {
+    mode: undefined,
+    refusals: [],
+    spawned: [],
+    reads: new Map(),
+    rows: new Map(),
+    roots: roots.flatMap((r) => [path.resolve(r), real(r)]),
+    totals: emptyTotals(),
+    started: new Set(),
+    undo: [],
+  };
   fenceSpawns(state);
   fenceReads(state);
+  fenceContent(state);
+  fenceRows(state);
   fenceWrites(state, [...roots.flatMap((r) => [path.resolve(r), real(r)]), '/dev/null']);
   fenceSignals(state);
   syncBuiltinESMExports();
@@ -450,6 +586,8 @@ export function installFence(roots: readonly string[]) {
     refusals: state.refusals,
     spawned: state.spawned,
     reads: state.reads,
+    rows: state.rows,
+    totals: state.totals,
     uninstall: () => {
       state.mode = undefined;
       for (const put of state.undo.reverse()) put();

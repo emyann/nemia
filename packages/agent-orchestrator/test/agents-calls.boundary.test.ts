@@ -22,7 +22,7 @@ import { until, WAITED, type Waiter } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { runGiven, runOver } from './placed.ts';
 import { engine, startRun, tickRun, runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { gatedJob } from './gated-job.ts';
 
@@ -70,8 +70,8 @@ const fakes = () => {
 
 const fake = fakes();
 let e = engine(ENV);
-let memo = freshRestMemo();
-const pass = () => runWith(e, tickRun({ repo: ROOT, memo }));
+let memo = freshWorkingSet();
+const pass = () => runWith(e, tickRun({ repo: ROOT, workingSet: memo }));
 
 /** The task a run's one step is filed as. */
 const taskOf = (runId: string) => runRecord(ROOT, runId).steps.work.taskId!;
@@ -117,7 +117,7 @@ test('a pass with claude jobs in flight asks `claude agents` nothing, and advanc
 
 test('a job left running across a restart is read at work on the first pass of a fresh engine, off its run file', async () => {
   e = engine(ENV);
-  memo = freshRestMemo();
+  memo = freshWorkingSet();
   const { calls, done } = await counted();
   assert.equal(calls, 0, 'a fresh engine asks Claude Code nothing either');
   assert.equal((await Effect.runPromise(e.view(taskOf(jobRun.id)))).phase, 'working', 'at work — not lost');

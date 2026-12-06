@@ -21,7 +21,8 @@ import { runGiven } from './placed.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { startRun, runWith as runEngine, gitPlaceLayer, withProposalsPass } from '../src/runner.ts';
-import { tickRun, freshRestMemo } from '../src/tick/tick.verb.ts';
+import { tickRun } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
 import { freeOnce, freshFreeMemory, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
@@ -133,10 +134,10 @@ const counting = (asked: Asked) =>
     },
   });
 
-const tick = (memo?: ReturnType<typeof freshRestMemo>) =>
+const tick = (memo?: ReturnType<typeof freshWorkingSet>) =>
   runEngine(
     e,
-    withProposalsPass(tickRun({ repo: ROOT, ...(memo ? { memo } : {}) })).pipe(
+    withProposalsPass(tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) })).pipe(
       Effect.provide(gitPlaceLayer),
       Effect.provide(storeConfigLayer(ENV)),
     ),

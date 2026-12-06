@@ -29,7 +29,8 @@ import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
-import { tickRun, freshRestMemo } from '../src/tick/tick.verb.ts';
+import { tickRun } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { free, freeOnce, freshFreeMemory, FREE_A_SWEEP, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
@@ -135,7 +136,7 @@ const counting = (asked: Asked) =>
     },
   });
 
-const tick = (memo?: ReturnType<typeof freshRestMemo>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { memo } : {}) }));
+const tick = (memo?: ReturnType<typeof freshWorkingSet>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) }));
 
 /** Passes until `ok` holds of one, a dozen at most. */
 async function ticked(ok: (pass: Pass) => boolean, what: string) {
@@ -467,7 +468,7 @@ describe(
       async () => {
         const { id, repo } = await started(ENDING);
         await land(id, repo);
-        const pass = await tick(freshRestMemo());
+        const pass = await tick(freshWorkingSet());
         assert.ok(rests(pass, id, 'succeeded'), 'judged in full by a pass with no memo, it is at rest');
         const done = await sweep(pass, [id], freshFreeMemory());
         assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true]);
@@ -479,7 +480,7 @@ describe(
         const { id } = await merged();
         const wt = lane(id);
         files.runs.prune(id, { at: '2026-10-11T10:00:00.000Z', worktrees: [] });
-        const done = await sweep(await tick(freshRestMemo()), [id], freshFreeMemory());
+        const done = await sweep(await tick(freshWorkingSet()), [id], freshFreeMemory());
         assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true]);
         assert.deepEqual(
           runRecord(ROOT, id).pruned?.worktrees.map((w) => w.path),

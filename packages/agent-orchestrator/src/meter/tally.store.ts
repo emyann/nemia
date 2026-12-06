@@ -13,7 +13,7 @@
  * carried by its async context (`AsyncLocalStorage`): what else in the process reads through these readers while a pass is open (the api's
  * own requests) counts nothing to it, and an Effect pass yields to no other fiber but where it waits (`PreventSchedulerYield`), so their
  * work falls in none of its phases either. A wait is the pass's time, whatever the process did meanwhile, and so is the event loop the
- * pass gives up between two runs it judged in full (`Effect.yieldNow`, `advanceResting`), so the api answers while a long pass runs.
+ * pass gives up between two runs it judged in full (`Effect.yieldNow`, `judged`), so the api answers while a long pass runs.
  * What the runtime reports of its own reads (`addRuntime`) is the pass's alone too: `tickRun` runs the pass in a tally of the runtime's
  * (`talliedIn`).
  *
@@ -150,12 +150,6 @@ export const countSpawn = () => {
 export const countRecord = () => {
   const m = open();
   if (m) m.records++;
-};
-
-/** One run at rest, answered from the tick's memo (`rest.ts`). */
-export const countRested = () => {
-  const m = open();
-  if (m) m.rested++;
 };
 
 /**

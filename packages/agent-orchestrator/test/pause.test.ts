@@ -54,7 +54,7 @@ import { nowRead } from '../src/pause/pause.verb.ts';
 import { pausedRead } from '../src/list/list.verb.ts';
 import { pauseSaid } from '../src/daemon/up.verb.ts';
 import { currentTasks, pausedWords, RESUMED } from '../src/pause/pause.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import { recordMemo } from '../src/rest/index.ts';
 import { metered } from '../src/meter/tally.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -332,7 +332,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
     async () => {
       for (const id of [checkOf('checking'), task('asked')]) b.settle(id, 'stopped');
       await pass();
-      await stage.runWith(b.e, tickRun({ memo: freshRestMemo() }));
+      await stage.runWith(b.e, tickRun({ workingSet: freshWorkingSet() }));
       assert.deepEqual(b.filings, filings, 'nothing filed while paused, nor by a restarted daemon with no memo of runs at rest');
       assert.deepEqual(b.sessionDrains.at(-1), { graceMs: 0 }, "each pass puts the drain again at the pause's timeout, cut to 0");
       const words = pausedWords(await stage.runWith(b.e, pausedRead())) ?? '';

@@ -60,7 +60,7 @@ import { passRevisions } from '../src/revisions/pin.verb.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { reportedEngine } from '../src/views/views.verb.ts';
 import { metered } from '../src/meter/tally.store.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import { readStanding, standingFile } from '../src/standing/standing.store.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { onYouWords, shownNote, shownStatus, standingLine } from '../src/list/list.ts';
@@ -240,7 +240,7 @@ const theStore = () => (built ??= store());
 const onePass = async (b: ReturnType<typeof board>) => {
   b.reads.clear();
   b.writes.clear();
-  const { value, tallies } = await metered(() => runWith(b.e, tickRun({ memo: freshRestMemo() })));
+  const { value, tallies } = await metered(() => runWith(b.e, tickRun({ workingSet: freshWorkingSet() })));
   assert.ok(tallies, 'the pass was metered');
   return { pass: value, tallies };
 };
@@ -540,7 +540,7 @@ row(
     const child = await runPlaced(startRun({ brief: 'after it', repo, workflowDir: oneStep, after: [parent.id] }));
     git(repo, 'merge', '-q', '--no-ff', '-m', 'merge it', parent.steps.implement.branch!);
     const unread = standingUnread('the standing broke');
-    const held = await runWith(b.e, tickRun({ memo: freshRestMemo() }).pipe(Effect.provide(unread)));
+    const held = await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }).pipe(Effect.provide(unread)));
     assert.equal(
       runRecord(ROOT, child.id).steps.implement.taskId ?? undefined,
       undefined,
@@ -550,7 +550,7 @@ row(
     const places = readStanding(ROOT)?.places ?? [];
     assert.ok(places.length > 0 && places.every((p) => 'unread' in p), JSON.stringify(places));
     await runWith(b.e, release(parent.id));
-    await runWith(b.e, tickRun({ memo: freshRestMemo() }));
+    await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }));
     assert.ok(runRecord(ROOT, child.id).steps.implement.taskId, 'filed once its parent is released');
     assert.equal(
       runRecord(ROOT, child.id).baseRef,
@@ -593,7 +593,7 @@ row(
     const work = runRecord(ROOT, run.id).steps.implement;
     fs.writeFileSync(path.join(work.workspace!, 'left.ts'), 'export const left = 1;\n');
     b.settle(`${run.id}-implement`, 'succeeded', SIGNED);
-    await runWith(b.e, tickRun({ memo: freshRestMemo() }));
+    await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }));
     const tip = git(repo, 'rev-parse', work.branch!).trim();
     assert.notEqual(tip, runRecord(ROOT, run.id).baseRef, 'the hand-off committed the work on its branch');
     assert.deepEqual(runRecord(ROOT, run.id).tips, { [work.branch!]: tip }, 'the tip kept is the one git has after the hand-off');
@@ -619,7 +619,7 @@ row(
         },
       }),
     );
-    await runWith(b.e, tickRun({ memo: freshRestMemo() }).pipe(Effect.provide(headless)));
+    await runWith(b.e, tickRun({ workingSet: freshWorkingSet() }).pipe(Effect.provide(headless)));
     assert.ok(runRecord(ROOT, child.id).steps.implement.taskId, 'filed: its parent was released');
     assert.notEqual(git(repo, 'rev-parse', 'main').trim(), child.baseRef, 'the base moved past where the child was started');
     assert.equal(
@@ -646,7 +646,7 @@ test(
     const hung = PlaceService.layer(placeSplit(builtinGitPlace, deaf, ['standing']));
     const clock = steeredClock();
     let ended = false;
-    const pass = runWith(b.e, tickRun({ memo: freshRestMemo() }).pipe(Effect.provide(hung), Effect.provide(clock.layer))).then(
+    const pass = runWith(b.e, tickRun({ workingSet: freshWorkingSet() }).pipe(Effect.provide(hung), Effect.provide(clock.layer))).then(
       () => void (ended = true),
     );
     const drained = async () => {
@@ -680,14 +680,14 @@ test("a pass where no branch moved asks no distance from a run's base: a kept me
   const was = process.env.PATH;
   process.env.PATH = planted.env.PATH;
   try {
-    const columns = async (memo: ReturnType<typeof freshRestMemo>) => {
+    const columns = async (memo: ReturnType<typeof freshWorkingSet>) => {
       const before = planted.said().length;
-      await runWith(b.e, tickRun({ memo }));
+      await runWith(b.e, tickRun({ workingSet: memo }));
       return columnsListed(planted.said().slice(before))
         .filter((n) => n > 0)
         .sort((a, b) => a - b);
     };
-    const kept = freshRestMemo();
+    const kept = freshWorkingSet();
     const cold = await columns(kept);
     const read = readStanding(ROOT)?.places.map((p) => ({ ...p, at: undefined }));
     assert.ok(cold.length > 0 && cold.every((n) => n > 1), `base's column and one for each base of the runs: ${cold}`);
@@ -702,7 +702,7 @@ test("a pass where no branch moved asks no distance from a run's base: a kept me
       read,
       'and the same reading',
     );
-    assert.deepEqual(await columns(freshRestMemo()), cold, 'a restart asks each base once');
+    assert.deepEqual(await columns(freshWorkingSet()), cold, 'a restart asks each base once');
   } finally {
     process.env.PATH = was;
   }

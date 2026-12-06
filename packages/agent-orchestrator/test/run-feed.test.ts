@@ -50,7 +50,7 @@ import { recordFeed } from '../src/feed/feed.store.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { tryOf } from '../src/record/record.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.store.ts';
 import { runLabels, stepLabels } from '../src/telemetry/telemetry.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { followed } from './factory-planted.ts';
@@ -812,7 +812,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
     await ticks(2);
     assert.equal(words(run.id, 'plan').at(-1), 'running', 'the step is at work, and the feed said so');
     deny(task(run, 'plan'), [{ tool: 'Bash', what: 'git push' }]);
-    const pass = await tick({ memo: freshRestMemo() });
+    const pass = await tick({ workingSet: freshWorkingSet() });
     assert.equal(judged(pass).get(run.id)!.atRest, undefined, 'a run with a step at work is not at rest');
     const plan = lines().filter((l) => l.run === run.id && l.step === 'plan');
     assert.deepEqual(
@@ -869,7 +869,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
     assert.equal(words(run.id, 'implement').at(-1), 'pending', 'implement is pending; its task, settled next, is filed');
     settle(task(run, 'implement'), 'succeeded', SIGNED);
     deny(task(run, 'implement'), [{ tool: 'Bash', what: 'git push' }]);
-    for (let i = 0; i < 2; i++) await tick({ memo: freshRestMemo() });
+    for (let i = 0; i < 2; i++) await tick({ workingSet: freshWorkingSet() });
     assert.deepEqual(
       lines()
         .filter((l) => l.run === run.id && l.step === 'implement')
@@ -902,7 +902,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
     for (const r of runs) rewriteRun(ROOT, { ...runRecord(ROOT, r.id), deniedCounted: [{ task: task(r, 'plan'), attempts: 1 }] });
     const quiet = lines().filter((l) => l.reason !== 'ToolDenied').length;
     for (let i = 0; i < 2; i++) {
-      const pass = await tick({ memo: freshRestMemo() });
+      const pass = await tick({ workingSet: freshWorkingSet() });
       for (const r of runs) {
         const judgedOf = judged(pass).get(r.id)!;
         assert.equal(judgedOf.atRest, true, 'the pass found the run at rest');

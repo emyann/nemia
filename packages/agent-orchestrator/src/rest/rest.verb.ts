@@ -1,6 +1,5 @@
 /**
- * A memo of runs brought up to the engine's feed (`followedFeed`): what the tick's memo of runs at rest (`RestMemo` in tick.verb.ts) and
- * the informer of each run's judgement (`InformerMemo` in informer.verb.ts) all read before they answer a run from memory. A verb,
+ * A memo of runs brought up to the engine's feed (`followedFeed`): what the informer of each run's judgement (`InformerMemo` in informer.verb.ts) reads before it answers a run from memory. A verb,
  * reaching the runtime through the client (`runtime-client.ts`): it reads the feed, and writes nothing.
  */
 import { Effect } from 'effect';

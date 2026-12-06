@@ -22,7 +22,8 @@ import { Effect } from 'effect';
 import { plainEngine } from '../../test/promised.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { startRun } from '../runner.ts';
-import { tickRun, freshRestMemo } from './tick.verb.ts';
+import { tickRun } from './tick.verb.ts';
+import { freshWorkingSet } from './working-set.store.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -147,11 +148,11 @@ const TWO = folder('plan', 'work');
 const inFlight: Run[] = [];
 
 /** The memo every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. */
-const MEMO = freshRestMemo();
+const MEMO = freshWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */
-const verified = () => runWith(h.e, tickRun({ repo: ROOT, memo: MEMO, verifyRest: true }));
+const verified = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: MEMO, verifyRest: true }));
 /** A pass as the daemon makes it: the memo trusted. */
-const measured = async (memo = MEMO) => (await runWith(h.e, tickRun({ repo: ROOT, memo, verifyRest: false }))).cost! satisfies PassCost;
+const measured = async (memo = MEMO) => (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
 
 /**
  * Passes until every run but those in flight has finished and the memo answers it: filed, admitted, started, signed, settled, at rest. A
@@ -255,7 +256,7 @@ test('two factories on two repositories ask one place, the instance the pass is 
   };
   const pass = await runWith(
     h.e,
-    tickRun({ repo: ROOT, memo: freshRestMemo(), verifyRest: false }).pipe(Effect.provide(PlaceService.layer(one))),
+    tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }).pipe(Effect.provide(PlaceService.layer(one))),
   );
   const of = (verb: string, repo: string) => asked.filter((a) => a.verb === verb && a.repo === path.resolve(repo)).length;
   assert.deepEqual(

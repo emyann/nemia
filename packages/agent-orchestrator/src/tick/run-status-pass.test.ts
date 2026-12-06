@@ -17,7 +17,8 @@ import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
-import { freshRestMemo, tickRun } from './tick.verb.ts';
+import { tickRun } from './tick.verb.ts';
+import { freshWorkingSet } from './working-set.store.ts';
 import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
@@ -74,7 +75,7 @@ const atWork = async (gates: string[] = []) => {
 
 /** One pass of the daemon over the store, through the informer `memo`. */
 const pass = (memo: InformerMemo) =>
-  runWith(e(), tickRun({ repo: ROOT, memo: freshRestMemo(), verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
+  runWith(e(), tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
 test('a step finishing moves the run, and a watch from before it is handed the run once, MODIFIED', async () => {
   const run = await atWork();
@@ -148,14 +149,14 @@ const finishedRun = async () => {
 };
 
 /** One pass of the daemon through the informer `memo` and the rest memo `rest`, both kept across passes. */
-const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshRestMemo>) =>
-  runWith(e(), tickRun({ repo: ROOT, memo: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
+const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshWorkingSet>) =>
+  runWith(e(), tickRun({ repo: ROOT, workingSet: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
 test('a finished run is written once: the passes after read, build and write nothing of it, and what moves it brings it back', async () => {
   const done = [await finishedRun(), await finishedRun(), await finishedRun()];
   const open = await atWork();
   const memo = informerMemo();
-  const rest = freshRestMemo();
+  const rest = freshWorkingSet();
   await passOver(memo, rest);
   const held = await runPlaced(runStatusesHeld());
   assert.equal(held.get(done[0].id)?.record.status.state, 'finished');

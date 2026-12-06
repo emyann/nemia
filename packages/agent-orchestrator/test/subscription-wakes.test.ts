@@ -595,13 +595,7 @@ describe(
     const handed = () => Effect.runSync(Metric.value(FEED_FOLLOW_LINES)).count;
     const published = (run: string, judged: FeedWords) =>
       rt.runPromise(
-        emitFeed(new Map([[run, judged]]), {
-          unjudged: new Set(
-            done(w.feed.lines.read(0))
-              .lines.filter(isRunLine)
-              .map((l) => l.run),
-          ),
-        }),
+        emitFeed(new Map([[run, judged]]), {}),
       );
     const awaiting = { run: { word: 'awaiting approval', note: 'waiting on you: approve land' }, steps: [] };
     s.test("a gate published to the process's hub is one say, with no beat to wait for", async () => {

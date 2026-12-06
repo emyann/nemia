@@ -203,7 +203,10 @@ export const tickStep = Effect.fn('tickStep')(function* (options: TickOptions, p
     }),
   );
   yield* recordStepMetrics(value.pass.runs.flatMap((advanced) => advanced.facts ?? []));
-  if (!tallies) return value;
+  if (!tallies) {
+    const untallied: Stepped = value;
+    return untallied;
+  }
   const t0 = performance.now();
   const measured = costOf(tallies, ms, io0, io1);
   const cost: PassCost = {

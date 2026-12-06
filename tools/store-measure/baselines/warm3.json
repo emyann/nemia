@@ -1,0 +1,523 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 7.56
+  },
+  "commit": "14ef99bd94cd2ac5ebd7663707432345437ce00b",
+  "date": "2026-12-06T14:06:56.144Z",
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/engine",
+  "node": {
+    "execArgv": [
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4496.293888
+  },
+  "counts": {
+    "runs": 578,
+    "finishedRuns": 573,
+    "openRuns": 5,
+    "tasks": 9734
+  },
+  "warmup": 2,
+  "samplingIntervalBytes": 32768,
+  "passes": [
+    {
+      "ms": 1145.7861540000304,
+      "bytes": 451514152
+    },
+    {
+      "ms": 1241.2355160000152,
+      "bytes": 450568136
+    },
+    {
+      "ms": 1151.3354900000268,
+      "bytes": 451520664
+    },
+    {
+      "ms": 1248.4260229999782,
+      "bytes": 450083256
+    },
+    {
+      "ms": 1288.9632979999878,
+      "bytes": 446855368
+    }
+  ],
+  "pass": {
+    "ms": {
+      "p50": 1241.2355160000152,
+      "p99": 1288.9632979999878,
+      "max": 1288.9632979999878,
+      "count": 5
+    },
+    "bytes": {
+      "p50": 450568136,
+      "p99": 451520664,
+      "max": 451520664,
+      "count": 5
+    }
+  },
+  "perRun": {
+    "bytes": 779529.6470588235,
+    "ms": 2.1474662906574657
+  },
+  "statusStep": {
+    "p50": 86.688082,
+    "p99": 108.877178,
+    "max": 108.877178,
+    "count": 5
+  },
+  "judgedInFull": {
+    "runs": 35,
+    "byClause": {
+      "status": [
+        "api-a-page-lists-what-each-c-ckqd",
+        "api-roles-open-the-person-on-874y",
+        "nemia-roles-replace-the-leve-jsqe",
+        "run-core-a-warm-pass-judges-6wem",
+        "run-core-the-daemon-works-on-wc61"
+      ],
+      "settled": [
+        "api-a-page-lists-what-each-c-ckqd",
+        "api-a-write-through-the-port-2ymp",
+        "api-factories-list-carries-e-ssrn",
+        "board-a-factory-opens-on-its-clhr",
+        "board-a-factory-s-inbox-read-eong",
+        "board-a-harness-whose-instal-x6qa",
+        "board-a-land-step-shows-the-su9y",
+        "board-an-agent-s-page-matche-10uz",
+        "board-factory-mark-and-navig-4q7z",
+        "board-failed-check-and-pause-nsy7",
+        "board-look-the-text-pairs-un-0u3n",
+        "board-mcp-servers-as-a-place-ujc8",
+        "board-one-library-with-tabs-01eh",
+        "board-opening-a-factory-draw-0021",
+        "board-pause-and-feed-words-r-uuzz",
+        "effect-predicate-and-schema-64l4",
+        "factory-a-server-s-sign-in-s-gfly",
+        "factory-upgrades-that-remove-f7l0",
+        "nemia-roles-replace-the-leve-jsqe",
+        "nemia-when-her-keeper-cannot-8p2t",
+        "operations-measure-the-daemo-d6sz",
+        "pairing-a-ticket-whose-token-os2j",
+        "run-core-a-program-s-memory-9ifx",
+        "run-core-a-run-handed-anothe-8rzz",
+        "run-core-a-warm-pass-judges-6wem",
+        "run-core-fix-and-upgrade-job-f9i5",
+        "run-core-proposal-writers-as-4n9v",
+        "run-core-step-status-meaning-sl29",
+        "run-core-wake-the-daemon-s-l-3nhv",
+        "runtime-a-process-the-machin-7qhb",
+        "runtime-a-task-asked-to-stop-aykj",
+        "runtime-finished-tasks-brief-hsi2",
+        "tool-reduction-one-read-and-vszk"
+      ],
+      "due.ready": [
+        "api-roles-open-the-person-on-874y"
+      ],
+      "waiting": [
+        "api-roles-open-the-person-on-874y"
+      ],
+      "inFlight": [
+        "nemia-roles-replace-the-leve-jsqe",
+        "run-core-a-warm-pass-judges-6wem"
+      ],
+      "hold": [
+        "run-core-the-daemon-works-on-wc61"
+      ]
+    }
+  },
+  "sites": [
+    {
+      "functionName": "try",
+      "at": "node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117",
+      "bytes": 193331896,
+      "share": 0.0859046098333444
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/record/record.store.ts:467",
+      "bytes": 124613000,
+      "share": 0.05537022791708692
+    },
+    {
+      "functionName": "entries",
+      "at": "(native)",
+      "bytes": 113054016,
+      "share": 0.05023413795400152
+    },
+    {
+      "functionName": "sort",
+      "at": "(native)",
+      "bytes": 100777288,
+      "share": 0.04477912742190549
+    },
+    {
+      "functionName": "next",
+      "at": "(native)",
+      "bytes": 99335856,
+      "share": 0.04413864514183052
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1542",
+      "bytes": 81992160,
+      "share": 0.03643219075549307
+    },
+    {
+      "functionName": "join",
+      "at": "(native)",
+      "bytes": 78197392,
+      "share": 0.0347460330588445
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:786",
+      "bytes": 68212744,
+      "share": 0.03030947960589909
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:292",
+      "bytes": 66457440,
+      "share": 0.02952953222846837
+    },
+    {
+      "functionName": "join",
+      "at": "node:path:1332",
+      "bytes": 47158400,
+      "share": 0.020954245192757993
+    },
+    {
+      "functionName": "readdirSync",
+      "at": "node:fs:1559",
+      "bytes": 41805024,
+      "share": 0.01857553952604695
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/internal/effect.js:993",
+      "bytes": 38180512,
+      "share": 0.016965032953472528
+    },
+    {
+      "functionName": "set",
+      "at": "(native)",
+      "bytes": 36379248,
+      "share": 0.016164663824899717
+    },
+    {
+      "functionName": "filter",
+      "at": "(native)",
+      "bytes": 35914120,
+      "share": 0.015957990015821863
+    },
+    {
+      "functionName": "try",
+      "at": "node_modules/effect/dist/SchemaGetter.js:947",
+      "bytes": 32966944,
+      "share": 0.014648449222872744
+    },
+    {
+      "functionName": "looseAt",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
+      "bytes": 31778320,
+      "share": 0.014120299015529051
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
+      "bytes": 26583288,
+      "share": 0.011811951524684918
+    },
+    {
+      "functionName": "parseStringIndex",
+      "at": "node_modules/effect/dist/SchemaAST.js:1533",
+      "bytes": 26385152,
+      "share": 0.011723912271327887
+    },
+    {
+      "functionName": "resolve",
+      "at": "node:path:1245",
+      "bytes": 24264576,
+      "share": 0.01078166084944169
+    },
+    {
+      "functionName": "covers",
+      "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
+      "bytes": 24261104,
+      "share": 0.010780118109668727
+    },
+    {
+      "functionName": "fromEntries",
+      "at": "(native)",
+      "bytes": 22602200,
+      "share": 0.010043004866487302
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
+      "bytes": 20450528,
+      "share": 0.009086936325943262
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1661",
+      "bytes": 19233408,
+      "share": 0.00854612427742148
+    },
+    {
+      "functionName": "keys",
+      "at": "(native)",
+      "bytes": 17932184,
+      "share": 0.007967941668454652
+    },
+    {
+      "functionName": "readFileSync",
+      "at": "node:fs:434",
+      "bytes": 17418608,
+      "share": 0.007739740596554081
+    }
+  ],
+  "nemiaSites": [
+    {
+      "functionName": "(no frame of ours)",
+      "at": "(none)",
+      "bytes": 348236712,
+      "share": 0.1547346273064364
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/record/record.store.ts:467",
+      "bytes": 174882272,
+      "share": 0.07770675017291927
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
+      "bytes": 132859208,
+      "share": 0.059034327300070286
+    },
+    {
+      "functionName": "decodeEvents",
+      "at": "packages/agent-runtime/src/core/engine/journal.ts:214",
+      "bytes": 126093872,
+      "share": 0.056028234867854756
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/meter/tally.store.ts:276",
+      "bytes": 96127856,
+      "share": 0.04271321046681254
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:786",
+      "bytes": 68245544,
+      "share": 0.030324053875643665
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:292",
+      "bytes": 66457440,
+      "share": 0.02952953222846837
+    },
+    {
+      "functionName": "walk",
+      "at": "packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244",
+      "bytes": 62359240,
+      "share": 0.027708548317882754
+    },
+    {
+      "functionName": "parsed",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54",
+      "bytes": 54547368,
+      "share": 0.024237440703917038
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
+      "bytes": 50863744,
+      "share": 0.022600668453502944
+    },
+    {
+      "functionName": "entriesIn",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:49",
+      "bytes": 45897360,
+      "share": 0.020393917841578235
+    },
+    {
+      "functionName": "entryOf",
+      "at": "packages/agent-orchestrator/src/cards/cards.store.ts:319",
+      "bytes": 39068088,
+      "share": 0.017359416247460607
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
+      "bytes": 38335712,
+      "share": 0.017033994132263922
+    },
+    {
+      "functionName": "cardWork",
+      "at": "packages/agent-orchestrator/src/inbox/card-work.ts:25",
+      "bytes": 34416568,
+      "share": 0.01529257151568392
+    },
+    {
+      "functionName": "looseAt",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
+      "bytes": 32566416,
+      "share": 0.014470479615791822
+    },
+    {
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:90",
+      "bytes": 31293640,
+      "share": 0.013904937519803456
+    },
+    {
+      "functionName": "isQuestionsSchema",
+      "at": "packages/agent-orchestrator/src/question/question.ts:137",
+      "bytes": 31046968,
+      "share": 0.013795331901924392
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:171",
+      "bytes": 26779768,
+      "share": 0.011899254955154847
+    },
+    {
+      "functionName": "covers",
+      "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
+      "bytes": 24261104,
+      "share": 0.010780118109668727
+    },
+    {
+      "functionName": "markOf",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:168",
+      "bytes": 20497392,
+      "share": 0.009107759758178314
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/skills/read.store.ts:616",
+      "bytes": 18301448,
+      "share": 0.00813201950817904
+    },
+    {
+      "functionName": "readFrontmatter",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:137",
+      "bytes": 13992544,
+      "share": 0.006217411910634261
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/views/views.verb.ts:362",
+      "bytes": 12141840,
+      "share": 0.00539507473644646
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/daemon/daemon.store.ts:607",
+      "bytes": 11690016,
+      "share": 0.005194312393365001
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:95",
+      "bytes": 9868680,
+      "share": 0.004385024522648499
+    }
+  ],
+  "resident": {
+    "seconds": 300,
+    "every": 4000,
+    "boards": 2,
+    "passes": {
+      "p50": 1085.0803900000174,
+      "p99": 7201.204472000012,
+      "max": 7201.204472000012,
+      "count": 74
+    },
+    "rssMb": {
+      "p50": 1429.004288,
+      "peak": 1906.221056
+    },
+    "heapMb": {
+      "p50": 625.612984,
+      "peak": 1409.93308
+    },
+    "samples": 4460,
+    "blindMs": 1796.868810999964,
+    "reads": {
+      "runList": {
+        "answered": 120,
+        "refused": 0,
+        "ms": {
+          "p50": 92.42825300002005,
+          "p99": 2100.2251069999766,
+          "max": 2102.89778400003,
+          "count": 120
+        }
+      },
+      "runFrame": {
+        "answered": 120,
+        "refused": 0,
+        "ms": {
+          "p50": 48.27987900003791,
+          "p99": 1829.127467000042,
+          "max": 2236.273196999973,
+          "count": 120
+        }
+      },
+      "level": {
+        "answered": 120,
+        "refused": 0,
+        "ms": {
+          "p50": 6.205700999998953,
+          "p99": 196.97461199999088,
+          "max": 1707.6615120000206,
+          "count": 120
+        }
+      },
+      "readiness": {
+        "answered": 12,
+        "refused": 0,
+        "ms": {
+          "p50": 2518.2144400000107,
+          "p99": 4078.1185410000035,
+          "max": 4078.1185410000035,
+          "count": 12
+        }
+      },
+      "factories": {
+        "answered": 2,
+        "refused": 0,
+        "ms": {
+          "p50": 3585.674054000003,
+          "p99": 3736.505056999973,
+          "max": 3736.505056999973,
+          "count": 2
+        }
+      },
+      "cards": {
+        "answered": 300,
+        "refused": 0,
+        "ms": {
+          "p50": 14.08674300002167,
+          "p99": 2507.6106159999617,
+          "max": 2757.3358589999843,
+          "count": 300
+        }
+      }
+    },
+    "unanswered": []
+  },
+  "refusals": []
+}

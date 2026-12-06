@@ -56,8 +56,10 @@ const itemNames = (items: unknown) => {
 export const sameSchema = (schema: unknown, known: ReturnType<typeof knownSchemas>) => {
   const fields = fieldsOf(schema);
   if (!fields) return false;
+  const typed = known.filter((one) => one.type === fields.type);
+  if (typed.length === 0) return false;
   const items = itemNames(fields.items);
-  const near = known.filter((one) => one.type === fields.type && one.items === items);
+  const near = typed.filter((one) => one.items === items);
   if (near.length === 0) return false;
   const { description: _, ...rest } = fields;
   const text = canonical(rest);

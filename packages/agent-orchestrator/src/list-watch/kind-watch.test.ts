@@ -56,6 +56,12 @@ test('a factory record names every object of its namespace; a library definition
   assert.deepEqual(changesOf('Agent', 2, [row('/registry/definitions/', '_library/skill/coder', 5, 5)]), [], 'a skill is no agent');
 });
 
+test("a catalog's record moves every skill, which carries the catalog's label, and no other kind", () => {
+  const [skills] = changesOf('Skill', 2, [row('/registry/catalogs/', 'skillbox', 5, 1)]);
+  assert.deepEqual([skills?.namespace, skills?.name, skills?.change], [null, null, 'MODIFIED']);
+  assert.deepEqual(changesOf('Agent', 2, [row('/registry/catalogs/', 'skillbox', 5, 1)]), []);
+});
+
 test('an object is at the highest revision of the records that name it, none of another, and none where none does', () => {
   const held = new Map([
     [

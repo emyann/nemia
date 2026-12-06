@@ -1,0 +1,79 @@
+import { Suspense } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import type { Catalog, CatalogWrite } from 'objects';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { catalogQuery } from '@/lib/api/catalogs';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+import { MARKETPLACE, SKILL_REPOSITORY } from '../../../.storybook/fixtures/catalogs';
+import { CatalogPage } from './CatalogPage';
+
+/** One catalog's page, its read seeded; one story a state: a marketplace, a skill repository with an installed skill, and a label set. */
+const meta: Meta<typeof CatalogPage> = {
+  title: 'Pages/CatalogPage',
+  component: CatalogPage,
+  args: { name: 'my-skills' },
+};
+export default meta;
+
+type Story = StoryObj<typeof CatalogPage>;
+
+/** A story of `catalog`'s page, its read seeded. */
+const of = (catalog: Catalog) => ({
+  args: { name: catalog.metadata.name },
+  render: (args: { name: string }) => (
+    <QueryClientProvider client={seeded([[catalogQuery(catalog.metadata.name).queryKey, catalog]])}>
+      <Suspense>
+        <div style={{ width: 800 }}>
+          <CatalogPage {...args} />
+        </div>
+      </Suspense>
+    </QueryClientProvider>
+  ),
+});
+
+/** A plugin marketplace: its plugins with what each says it is for, none installable here, so no Installed answer. */
+export const Marketplace: Story = {
+  ...of(MARKETPLACE),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-item]')).toHaveLength(2);
+    await expect(canvasElement.querySelector('[data-item="formatter"]')?.textContent).toContain('plugin');
+  },
+};
+
+/** A skill repository: each skill says whether it is installed in the library. */
+export const Skills: Story = {
+  ...of(SKILL_REPOSITORY),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-item="tidy"]')?.textContent).toContain('yes');
+    await expect(canvasElement.querySelector('[data-item="packer"]')?.textContent).toContain('no');
+  },
+};
+
+/** The catalog the api answers a read with: the fixture, until the story's write moves its label. */
+let held: Catalog = SKILL_REPOSITORY;
+
+/** Trusted chosen on a skill repository that was unreviewed: the api is sent the spec whole at the resourceVersion read. */
+export const TrustChanged: Story = {
+  ...of(SKILL_REPOSITORY),
+  tags: ['network'],
+  parameters: {
+    msw: [
+      http.get('/api/catalogs/my-skills', () => HttpResponse.json(held)),
+      http.put('/api/catalogs/my-skills', async ({ request }) => {
+        const sent = (await request.json()) as CatalogWrite;
+        if (sent.metadata.resourceVersion !== '42' || sent.spec.trust !== 'trusted' || sent.spec.source !== '/home/me/skills')
+          return HttpResponse.json({ error: 'the request is not what the page should send' }, { status: 422 });
+        held = { ...SKILL_REPOSITORY, spec: { ...SKILL_REPOSITORY.spec, trust: 'trusted' } };
+        return HttpResponse.json(held);
+      }),
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: /Trust/ }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'trusted' }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-trust="trusted"]')).not.toBeNull());
+  },
+};

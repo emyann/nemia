@@ -794,6 +794,7 @@ export const KINDS = [
   'ClusterRole',
   'RoleBinding',
   'ClusterRoleBinding',
+  'Catalog',
 ] as const;
 export type Kind = (typeof KINDS)[number];
 
@@ -1207,6 +1208,31 @@ export const SKILL_SOURCE_TYPES = ['github', 'git', 'local'] as const;
 
 /** One of `SKILL_SOURCE_TYPES`. */
 export type SkillSourceType = (typeof SKILL_SOURCE_TYPES)[number];
+
+/**
+ * How far the person trusts a catalog, their word and nothing a check made: `official` (the vendor's own), `trusted` (read and
+ * relied on) or `unreviewed` (a repository nobody has looked at, the one every catalog starts as). It is shown on the catalog and on each
+ * skill installed from it, and changes nothing an install does.
+ */
+export const CATALOG_TRUSTS = ['official', 'trusted', 'unreviewed'] as const;
+
+/** One of `CATALOG_TRUSTS`. */
+export type CatalogTrust = (typeof CATALOG_TRUSTS)[number];
+
+/**
+ * The shape a catalog's repository has: a Claude Code plugin marketplace (`marketplace`, `.claude-plugin/marketplace.json` listing
+ * plugins) or a plain skill repository (`skills`, folders of SKILL.md).
+ */
+export const CATALOG_SHAPES = ['marketplace', 'skills'] as const;
+
+/** One of `CATALOG_SHAPES`. */
+export type CatalogShape = (typeof CATALOG_SHAPES)[number];
+
+/** What a catalog's item is: a plugin of a marketplace, or a skill of a skill repository. */
+export const CATALOG_ITEM_KINDS = ['plugin', 'skill'] as const;
+
+/** One of `CATALOG_ITEM_KINDS`. */
+export type CatalogItemKind = (typeof CATALOG_ITEM_KINDS)[number];
 
 /**
  * What an update of an installed skill does or would do: nothing, it is current (`current`); only the pin moves, its folder being the same

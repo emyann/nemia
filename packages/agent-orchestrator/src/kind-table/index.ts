@@ -13,4 +13,5 @@ export {
 export { eventTable, hireTable, libraryAddTable, scheduleTable, subscriptionTable, triggerTable, volumeTable } from './wiring-table.ts';
 export { partialOf } from './table-of.ts';
 export { roleBindingTable, roleTable } from './role-table.ts';
+export { catalogTable } from './catalog-table.ts';
 export { programTable, templateTable, workflowTable } from './definition-table.ts';

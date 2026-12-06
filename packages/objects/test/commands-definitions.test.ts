@@ -99,6 +99,9 @@ test('each command of the group says its class, and only an ask is asked of the 
   assert.deepEqual(classes, {
     'agents card': 'read',
     'agents sources': 'read',
+    'catalogs add': 'act',
+    'catalogs trust': 'act',
+    'catalogs update': 'act',
     'agents custom': { bare: 'read', sets: 'ask', setsBy: ['--file', '--clear'], readsBy: ['--repo'] },
     'agents run': 'act',
     policy: 'read',

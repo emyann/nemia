@@ -29,6 +29,8 @@ import {
   skillRemoved,
   forgetInstall,
   installedOf,
+  catalogsHeld,
+  type CatalogHeld,
   libraryUsers,
   recordBuiltinCopy,
   SKILLS_INSTALL,
@@ -182,8 +184,8 @@ function specOf({ dir, error }: Row, name: string) {
 }
 
 /** The `installed` key of the status of the skill in `dir`, where the library's lock pins it; none for any other skill. */
-const installedStatus = (home: string, dir: string) => {
-  const installed = path.dirname(dir) === librarySkills(home) ? installedOf(home, path.basename(dir)) : undefined;
+const installedStatus = (home: string, dir: string, catalogs: readonly CatalogHeld[]) => {
+  const installed = path.dirname(dir) === librarySkills(home) ? installedOf(home, path.basename(dir), catalogs) : undefined;
   return installed === undefined ? {} : { installed };
 };
 
@@ -197,6 +199,7 @@ const installedStatus = (home: string, dir: string) => {
 export async function skillObjectsOf(s: Served, served: ReturnType<typeof servedOf<Row>>, namespace?: string) {
   const read = served.filter(({ item }) => item.error === null).map(({ item }) => item.dir);
   const revisions = await s.inRequest(definitionRevisionsNow());
+  const catalogs = await s.inRequest(catalogsHeld);
   const shown = new Map(
     await Promise.all(
       read.map(async (dir) => [dir, await skillShownAt(s, dir, revisions.of('Skill', namespace, path.basename(dir)), namespace)] as const),
@@ -216,7 +219,7 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const bare = name.split('@')[0] ?? name;
         const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
         const held = row.held ?? heldOf(origin);
-        const installed = installedStatus(s.home, dir);
+        const installed = installedStatus(s.home, dir, catalogs);
         const off = turnedOff[bare] === 'off' ? ('factory' as const) : homeTurnedOff.has(bare) ? ('home' as const) : null;
         const copyHint =
           origin === 'user'

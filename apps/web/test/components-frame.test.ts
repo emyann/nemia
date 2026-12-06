@@ -69,6 +69,7 @@ test("the Library's pages are drawn under the strip named Library, each a link, 
     { tag: 'a', href: '/library', name: 'Library', selected: false },
     { tag: 'a', href: '/agents', name: 'Agents and skills', selected: false },
     { tag: 'a', href: '/workflows', name: 'Workflows', selected: true },
+    { tag: 'a', href: '/catalogs', name: 'Catalogs', selected: false },
   ]);
 });
 

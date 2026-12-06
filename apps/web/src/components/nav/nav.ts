@@ -46,6 +46,7 @@ const LIBRARY: Strip = {
     { to: '/library', label: 'Library' },
     { to: '/agents', label: 'Agents and skills' },
     { to: '/workflows', label: 'Workflows' },
+    { to: '/catalogs', label: 'Catalogs' },
   ],
 };
 

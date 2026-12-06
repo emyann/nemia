@@ -13,6 +13,17 @@ import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { definitionJudged, definitionKey, definitionRevisionNow, indexSweep } from './definition-index.store.ts';
 
+/** A store of its own, with the library's skill `tidy` in it, swept. */
+const swept = async () => {
+  const s = stored();
+  const dir = path.join(s.home, 'workflows', 'skills', 'tidy');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it.\n');
+  await s.run(indexSweep());
+  const keyspace = () => s.run(keyspaceAt(keyspaceFile(s.home)));
+  return { ...s, keyspace };
+};
+
 /** A store of its own, the library's agents folder in it with the agent `coder`, and what it holds in the index. */
 const stored = () => {
   const home = scratch('nemia-index-');
@@ -79,4 +90,18 @@ test('a writer that names the revision it read is refused Conflict where a hand 
     Effect.flip(definitionJudged('Agent', undefined, 'coder', read, 'write')).pipe(Effect.provide(StoreRoot.layer(s.home))),
   );
   assert.equal(refused._tag, 'Conflict');
+});
+
+test("a catalog's record moves the revision of every skill, a catalog removed by its tombstone's, and no agent's", async () => {
+  const s = await swept();
+  const skill = () => s.run(definitionRevisionNow('Skill', undefined, 'tidy'));
+  const agent = () => s.run(definitionRevisionNow('Agent', undefined, 'coder'));
+  const [skillBefore, agentBefore] = [await skill(), await agent()];
+  const keyspace = await s.keyspace();
+  const made = await Effect.runPromise(keyspace.write('/registry/catalogs/c', { verb: 'create', expected: null, value: '{}' }));
+  assert.equal(await skill(), made.revision, 'a catalog written is the revision the skill stands at');
+  assert.ok(made.revision > skillBefore);
+  assert.equal(await agent(), agentBefore, 'an agent reads no catalog');
+  const gone = await Effect.runPromise(keyspace.write('/registry/catalogs/c', { verb: 'delete', expected: made.revision, value: '' }));
+  assert.equal(await skill(), gone.revision, 'a catalog removed moves the skill again, by its tombstone, so its revision never falls');
 });

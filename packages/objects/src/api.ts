@@ -37,6 +37,7 @@ import {
 } from './api-errors.ts';
 import { namespaceParams, cardParams, templateParams, documentParams, subscriptionParams, eventNameParams } from './api-params.ts';
 import { ProposalsGroup } from './proposal-api.ts';
+import { CatalogsGroup } from './catalog-api.ts';
 import { ClusterRoleBindingsGroup, ClusterRolesGroup, RoleBindingsGroup, RolesGroup } from './role-api.ts';
 import { RunsGroup } from './run-api.ts';
 import { FilesGroup } from './file-api.ts';
@@ -270,6 +271,7 @@ export const RESOURCE_PLURALS = {
   ClusterRole: ClusterRolesGroup.identifier,
   RoleBinding: RoleBindingsGroup.identifier,
   ClusterRoleBinding: ClusterRoleBindingsGroup.identifier,
+  Catalog: CatalogsGroup.identifier,
 } as const satisfies { readonly [K in Kind]: string };
 
 /** Everything the api serves as objects. */
@@ -297,6 +299,7 @@ export const Api = HttpApi.make('nemia')
   .add(ClusterRolesGroup)
   .add(RoleBindingsGroup)
   .add(ClusterRoleBindingsGroup)
+  .add(CatalogsGroup)
   .add(DiscoveryGroup)
   .add(ServerGroup)
   .add(NemiaGroup)

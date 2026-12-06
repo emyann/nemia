@@ -3,6 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 import { Button, Switch } from '@/components/ui/ds';
 import { DefinitionTrail, AgentLink, SkillRefused, SkillSourceBadge } from './AgentParts';
 import { SkillForm } from './SkillForm';
+import { TrustTag } from '@/components/library/TrustTag';
 import { saveSkill, SkillRefusal, skillQuery, switchPreload, type SkillDetail, type SkillDraft, type SkillSaved } from '@/lib/api/skills';
 import { costWords, drawnSkill, preloadWords, reachWords } from '@/lib/skills';
 import { invalidateSkills } from '@/lib/agentWrites';
@@ -186,6 +187,11 @@ function Origin({ detail }: { detail: SkillDetail }) {
       {license === null ? 'No license was found: check you may use it.' : `License: ${license}.`}{' '}
       {installed.edited && <span data-skill-edited>Edited since it was installed: an update keeps your edit unless told otherwise. </span>}
       Update it from the command line: the CLI's skills update takes this skill's name.
+      {installed.catalog !== undefined && (
+        <span data-skill-catalog={installed.catalog.name} className="ml-1 inline-flex items-center gap-1.5 align-middle">
+          Catalog {code(installed.catalog.name)} <TrustTag trust={installed.catalog.trust} />
+        </span>
+      )}
     </p>
   );
 }

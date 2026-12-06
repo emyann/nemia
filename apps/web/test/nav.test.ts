@@ -144,6 +144,8 @@ test("pageNameOf: a page's head names its factory's place, a factory agent's pag
     ['/agents/user/a', 'Library'],
     ['/agents/skills/new', 'Library'],
     ['/library', 'Library'],
+    ['/catalogs', 'Library'],
+    ['/catalogs/my-skills', 'Library'],
     ['/library/x', 'Library'],
     ['/stats', 'Stats'],
     ['/tokens', 'Settings'],
@@ -167,12 +169,12 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
     assert.equal(tabsOf(path)?.label, 'Library', path);
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.label),
-      ['Library', 'Agents and skills', 'Workflows'],
+      ['Library', 'Agents and skills', 'Workflows', 'Catalogs'],
       path,
     );
     assert.deepEqual(
       tabsOf(path)?.tabs.map((tab) => tab.to),
-      ['/library', '/agents', '/workflows'],
+      ['/library', '/agents', '/workflows', '/catalogs'],
       path,
     );
   }

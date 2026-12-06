@@ -182,6 +182,7 @@ const PAGES: Readonly<
   'templates.agents': { url: '/api/templates/sdlc/agents' },
   'templates.skills': { url: '/api/templates/sdlc/skills' },
   'templates.programs': { url: '/api/templates/sdlc/programs' },
+  'catalogs.listAll': { url: '/api/catalogs' },
   'subscriptions.listAll': { url: '/api/subscriptions', planted: SUBSCRIPTIONS },
   'events.listAll': { url: '/api/events', planted: EVENTS },
   'events.list': { url: '/api/namespaces/default/events', planted: EVENTS },

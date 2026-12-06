@@ -21,6 +21,7 @@ import { PRUNE } from '../forget/commands.verb.ts';
 import { TICK, UP } from '../tick/commands.verb.ts';
 import { AGENTS_SOURCES } from '../sources/sources.verb.ts';
 import { SKILLS_INSTALL, SKILLS_UPDATE } from '../skills/install.verb.ts';
+import { CATALOGS_ADD, CATALOGS_TRUST, CATALOGS_UPDATE } from '../skills/catalog.verb.ts';
 import { type Command, type Ran, type Served, tableEntry } from './entry.verb.ts';
 import { AGENTS_CUSTOM } from '../custom/custom.verb.ts';
 import { LIBRARY_ENTRIES } from '../agents/library.verb.ts';
@@ -72,6 +73,9 @@ export const COMMANDS: readonly (Command | Served)[] = [
   AGENTS_CUSTOM,
   SKILLS_INSTALL,
   SKILLS_UPDATE,
+  CATALOGS_ADD,
+  CATALOGS_UPDATE,
+  CATALOGS_TRUST,
   ...LIBRARY_ENTRIES,
   tableEntry(CANCEL),
   tableEntry(HOLD),

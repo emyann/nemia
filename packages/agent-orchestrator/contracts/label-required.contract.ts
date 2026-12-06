@@ -51,9 +51,7 @@ const labelsMissingSpec = spec<
       description:
         'Each key answered says the values the factory takes for it, as its labelValues lists them, and none where it lists none',
       condition: ({ input: [, rules], output }) =>
-        output.every((missing) =>
-          named(rules, missing.key) ? takesOf(rules, missing.key, missing.takes) : missing.takes.length === 0,
-        ),
+        output.every((missing) => (named(rules, missing.key) ? takesOf(rules, missing.key, missing.takes) : missing.takes.length === 0)),
     },
   },
 });

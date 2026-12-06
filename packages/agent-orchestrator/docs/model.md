@@ -232,6 +232,7 @@ erDiagram
     object workflowRepos "optional"
     object triggers "optional"
     object labelValues "optional"
+    object requiredLabels "optional"
     object programs "optional"
     object radius "optional"
     string firstWorkflow "optional"

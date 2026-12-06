@@ -162,6 +162,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
   assert.ok(doc.paths['/api/namespaces/{namespace}/proposals/{name}/approve']?.post, 'and approved');
   assert.ok(doc.paths['/api/namespaces/{namespace}/proposals/{name}/decline']?.post, 'or declined');
   assert.ok(doc.paths['/api/namespaces/{namespace}/skills/{name}/files']?.get, "and a skill's files listed");
+  assert.ok(doc.paths['/api/factorycommands']?.get, "every factory's command lines are got in one read");
   assert.ok(doc.paths['/api/factories/{name}/commands']?.get, "a factory's command lines are got");
   assert.ok(doc.components.schemas['FactoryCommands'], 'FactoryCommands is a component');
   assert.match(JSON.stringify(doc.paths['/api']?.get), /APIResourceList/, 'GET /api is discovery, answering the APIResourceList');

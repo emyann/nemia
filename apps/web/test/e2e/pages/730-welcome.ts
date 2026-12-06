@@ -46,6 +46,13 @@ const NO_FACTORY = { name: 'factory', area: 'factory', state: 'missing', message
 const check = (name: Check['name'], state: Check['state']) =>
   ({ name, state, message: `the ${name} check, ${state}`, fixes: [] }) satisfies Check;
 
+/** Where the factories are listed, which the seeded store fills: the welcome's fresh store files none. */
+const isFactories = (url: URL) => url.pathname === '/api/factories';
+
+/** The factories read as none, so Home waits on readiness as a fresh store's does (`home-at-once`). */
+// oxlint-disable-next-line landmines-testing/no-test-doubles -- the factories planted as none: the seat's store lists its own
+const noFactories = (route: Route) => route.fulfill({ json: { apiVersion: 'nemia/v1', kind: 'FactoryList', metadata: {}, items: [] } });
+
 /** The reads the page answers in place of the api's, by what it is showing: fresh, then the harness's two checks one way or another. */
 const READS = {
   fresh: [install(), signIn('missing'), NO_FACTORY],
@@ -417,12 +424,14 @@ export default {
         : route.fallback();
     await page.route(READINESS_ROUTE, answer);
     await page.route(MILESTONES_ROUTE, milestones);
+    await page.route(isFactories, noFactories);
     const sent: unknown[] = [];
     const unhold = await holdInstall(page, sent);
     try {
       await page.goto(new URL('/', page.url()).href);
       await idle(page);
       if (new URL(page.url()).pathname !== '/welcome') throw new Refused(`a fresh store's / lands on /welcome — it is at ${page.url()}`);
+      await page.unroute(isFactories, noFactories);
       const welcome = page.locator('article[data-welcome]');
       await expectVisible(
         welcome.locator('[data-harness-option="claude"] [data-harness-activate]'),
@@ -459,6 +468,7 @@ export default {
       await page.waitForURL((url) => url.pathname === '/');
       await idle(page);
       await expectVisible(page.locator('[data-setup-banner]'), 'skipped, the board stands under the Setup banner');
+      await page.route(isFactories, noFactories);
       await page.goto(new URL('/', page.url()).href);
       await idle(page);
       if (new URL(page.url()).pathname !== '/') throw new Refused(`skipped in this browser, / stays / — it went to ${page.url()}`);
@@ -469,6 +479,7 @@ export default {
       await page.unroute(MILESTONES_ROUTE, milestones);
       await page.evaluate((key) => localStorage.removeItem(key), HARNESS_SKIP_KEY);
       await unhold();
+      await page.unroute(isFactories, noFactories);
       await page.unroute(READINESS_ROUTE, answer);
     }
     const gone = await asked(page, 'GET', `/api/factories/${MADE}`);

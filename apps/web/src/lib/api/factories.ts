@@ -8,6 +8,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import { SIGN_IN_HELD } from './signInHeld.ts';
+import { askOnMount } from './mounted.ts';
 import {
   type AccessMode,
   DEFAULT_NAMESPACE,
@@ -192,11 +193,13 @@ const viewRead = async (factory: FactoryObject) => factoryViewOf(factory, await 
 
 /**
  * The factories: the default factory first, then each in the store, each with its lines. Not polled: a factory changes when
- * a person runs the CLI's `factory`. Read again on each visit.
+ * a person runs the CLI's `factory`. Read again on each visit, unless a
+ * loader read it a moment before (`askOnMount`).
  */
 export const factoriesQuery = queryOptions({
   queryKey: ['factories'],
   queryFn: async () => Promise.all((await factories.listAll()).items.map(viewRead)),
+  refetchOnMount: askOnMount,
 });
 
 /**

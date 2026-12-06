@@ -129,10 +129,10 @@ function FactoriesFrame() {
 }
 
 /** The empty store: no factory to list, and how to make one from the command line, with the line the api answers (`fileFactory`). */
-function NoFactory() {
+function NoFactory({ waiting }: { waiting: boolean }) {
   const { data: store } = useQuery(storeQuery);
   return (
-    <section aria-label="No factory yet" className="flex flex-col gap-2">
+    <section aria-label="No factory yet" className="flex flex-col gap-2" inert={waiting}>
       <Title size="medium" component="h2">
         No factory yet
       </Title>
@@ -153,13 +153,15 @@ function NoFactory() {
 /**
  * Home: what waits on you across every factory, then each factory the sidebar lists (`useFactoryLines`); with no factory to list, how to
  * make one. The factories are read before the page is drawn (the route's loader), so `No factory yet` is never said before its answer.
+ * It is inert while the welcome may still be asked (`waiting`), so nobody acts on a page they may be sent from.
+ * @param props.waiting Whether the page is inert until the readiness read says whether it stays.
  */
-export function HomePage() {
+export function HomePage({ waiting = false }: { waiting?: boolean }) {
   const { lines } = useFactoryLines(undefined);
   const names = lines[0]?.names ?? [];
-  if (!lines.length) return <NoFactory />;
+  if (!lines.length) return <NoFactory waiting={waiting} />;
   return (
-    <div className="flex flex-col gap-8 pt-5">
+    <div className="flex flex-col gap-8 pt-5" inert={waiting}>
       <WaitingFrame names={names} />
       <FactoriesFrame />
     </div>

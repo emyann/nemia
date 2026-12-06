@@ -4,7 +4,9 @@
  * stream's open, or the api reading the feed again, is `open`; the api unable to read the feed, or the stream failing, is `down`; a
  * follower stopped leaves the status at rest, `connecting`, telling nobody. While a cut feed's response is ending (its grace, before the
  * stream is opened again from the end), neither the api reading again nor the stream failing moves it: the stream is about to be
- * replaced. A move is said to the page when it changes the status, and a follower that begins says where it starts, whatever was held.
+ * replaced. The page reads its polled queries again on a move that changes the status once the feed has been followed — open to down,
+ * down to open — and never on the first open: the page's first reads were made a moment before, and a read hands each query its new pace
+ * only where the pace changes. A follower's beginning and its end read nothing.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { FeedStatus } from '../src/lib/feedStatus.ts';
@@ -16,8 +18,8 @@ import type { FeedStatus } from '../src/lib/feedStatus.ts';
  */
 export type FeedSignal = 'begin' | 'opened' | 'unreadable' | 'readable' | 'failed' | 'stopped';
 
-/** Where the status moves (`to`), and whether the page is told of it (`said`). */
-export type FeedMove = { readonly to: FeedStatus; readonly said: boolean };
+/** Where the status moves (`to`), and whether the page reads its polled queries again on it (`reread`). */
+export type FeedMove = { readonly to: FeedStatus; readonly reread: boolean };
 
 /** The signals that a cut feed's ending holds back: the stream they come from is about to be replaced. */
 const heldWhileEnding = (signal: FeedSignal) => signal === 'readable' || signal === 'failed';
@@ -27,13 +29,13 @@ const bookend = (signal: FeedSignal) => signal === 'begin' || signal === 'stoppe
 
 const feedMoveSpec = spec<(from: FeedStatus, signal: FeedSignal, ending: boolean) => FeedMove>({
   ensures: {
-    beginConnectsAndSays: {
-      description: 'A follower that begins is connecting, and says so to its page whatever status was held',
-      condition: ({ input: [, signal], output }) => (signal === 'begin' ? output.to === 'connecting' && output.said : true),
+    beginConnects: {
+      description: 'A follower that begins is connecting, whatever status was held',
+      condition: ({ input: [, signal], output }) => (signal === 'begin' ? output.to === 'connecting' : true),
     },
-    stopRestsUntold: {
-      description: 'A follower stopped leaves the status at rest, connecting, and tells nobody',
-      condition: ({ input: [, signal], output }) => (signal === 'stopped' ? output.to === 'connecting' && !output.said : true),
+    stopRests: {
+      description: 'A follower stopped leaves the status at rest, connecting',
+      condition: ({ input: [, signal], output }) => (signal === 'stopped' ? output.to === 'connecting' : true),
     },
     openedOpens: {
       description: 'The stream opening makes the feed open',
@@ -52,13 +54,25 @@ const feedMoveSpec = spec<(from: FeedStatus, signal: FeedSignal, ending: boolean
       condition: ({ input: [, signal, ending], output }) => (signal === 'failed' && !ending ? output.to === 'down' : true),
     },
     endingHoldsTheStatus: {
-      description: 'While a cut feed is ending, the api reading again or the stream failing leaves the status where it was, untold',
+      description:
+        'While a cut feed is ending, the api reading again or the stream failing leaves the status where it was, and reads nothing',
       condition: ({ input: [from, signal, ending], output }) =>
-        ending && heldWhileEnding(signal) ? output.to === from && !output.said : true,
+        ending && heldWhileEnding(signal) ? output.to === from && !output.reread : true,
     },
-    saidExactlyOnChange: {
-      description: "Between a follower's beginning and its end, the page is told of a move exactly when it changes the status",
-      condition: ({ input: [from, signal], output }) => (bookend(signal) ? true : output.said === (output.to !== from)),
+    bookendsReadNothing: {
+      description: "A follower's beginning and its end read nothing again",
+      condition: ({ input: [, signal], output }) => (bookend(signal) ? !output.reread : true),
+    },
+    firstOpenReadsNothing: {
+      description:
+        "A move from connecting reads nothing again: the page's first reads were just made, and their pace is already the fast one",
+      condition: ({ input: [from], output }) => (from === 'connecting' ? !output.reread : true),
+    },
+    rereadOnEachChangeOnceFollowed: {
+      description:
+        'Once the feed has been open or down, a move reads the polled queries again exactly when it changes the status: open to down, down to open',
+      condition: ({ input: [from, signal], output }) =>
+        bookend(signal) || from === 'connecting' ? true : output.reread === (output.to !== from),
     },
   },
 });

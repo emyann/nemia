@@ -2,14 +2,16 @@
  * The workflow feed followed (`followFeed`): the queries each event reads again, and how the stream is kept — with streams this file
  * dispatches events on, frames it flushes when it says, and timers it runs by hand.
  */
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
-import { QueryClient, type QueryKey } from '@tanstack/react-query';
+import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query';
 import type { FeedStatus } from '../src/lib/feedStatus.ts';
 import { END_GRACE_MS, type Frames, type StreamLike } from '../src/lib/follow.ts';
+import { feedSinkOf } from '../src/lib/useFeed.ts';
 import {
   FALLBACK_MS,
   type FeedStart,
+  type FeedSink,
   filterOf,
   FLUSH_MS,
   feedNow,
@@ -61,22 +63,23 @@ class Stream implements StreamLike {
 }
 
 /** The feed followed, with every stream opened, the invalidations made, the statuses said, and frames and timers run on demand. */
-function followed() {
+function followed(sinkOf?: FeedSink) {
   const streams: Stream[] = [];
   const invalidated: QueryKey[][] = [];
   const statuses: FeedStatus[] = [];
+  const rereads = { count: 0 };
   let pending: Array<() => void> = [];
   const frames: Frames = { request: (flush) => pending.push(flush), cancel: (frame) => (pending[frame - 1] = () => {}) };
   let clock = 0;
   const timers = new Map<number, { at: number; f: () => void }>();
   let next = 0;
-  const stop = followFeed(
+  const follow = followFeed(
     (start) => {
       const stream = new Stream(start);
       streams.push(stream);
       return stream;
     },
-    { invalidate: (keys) => invalidated.push(keys), status: (s) => statuses.push(s) },
+    sinkOf ?? { invalidate: (keys) => invalidated.push(keys), reread: () => void (rereads.count += 1) },
     frames,
     {
       set: (f, ms) => {
@@ -86,11 +89,18 @@ function followed() {
       clear: (t) => void timers.delete(t as unknown as number),
     },
   );
+  statuses.push(feedNow());
+  const unwatch = subscribeFeed(() => statuses.push(feedNow()));
+  const stop = () => {
+    unwatch();
+    follow();
+  };
   return {
     streams,
     stream: () => streams[streams.length - 1],
     invalidated,
     statuses,
+    rereads,
     stop,
     /** The frame comes: what arrived in it is invalidated, once. */
     frame: () => {
@@ -298,6 +308,7 @@ describe('followFeed: how the stream is kept, opened again, and stopped', () => 
     f.stream().send('readable', {});
     assert.equal(pace(5_000), FALLBACK_MS, 'it reads again');
     assert.deepEqual(f.statuses, ['connecting', 'open', 'down', 'open', 'down', 'open']);
+    assert.equal(f.rereads.count, 4, 'the first open reads nothing again; each move after it does');
 
     f.stop();
     assert.equal(pace(5_000), 5_000, 'stopped: nothing follows');
@@ -316,6 +327,7 @@ describe('followFeed: how the stream is kept, opened again, and stopped', () => 
     assert.equal(f.stream().start, 'end', 'from the feed’s end: the cursor is what the api cannot read from');
     f.stream().opens();
     assert.equal(f.statuses.at(-1), 'open');
+    assert.equal(f.rereads.count, 2, 'a cut feed reread once on down and once on open');
     assert.equal(f.timersSet(), 0, 'no grace left running');
     f.stop();
   });
@@ -406,6 +418,54 @@ describe('followFeed: how the stream is kept, opened again, and stopped', () => 
   });
 });
 
+describe('feedSinkOf: the first open reads nothing again, and a reopen after a drop does', () => {
+  test('the first open reads no active polled query again, each move after a drop does, and a query nobody polls is never read', async () => {
+    const client = new QueryClient();
+    const calls = { runs: 0, factories: 0 };
+    const observe = (queryKey: QueryKey, name: keyof typeof calls) => {
+      client.setQueryData(queryKey, 'first');
+      return new QueryObserver(client, {
+        queryKey,
+        queryFn: () => Promise.resolve(String((calls[name] += 1))),
+        staleTime: Infinity,
+      }).subscribe(() => undefined);
+    };
+    const unsubscribe = [observe(['runs-open'], 'runs'), observe(['factories'], 'factories')];
+    const f = followed(feedSinkOf(client));
+    f.stream().opens();
+    assert.equal(client.isFetching(), 0, 'the first open starts no read');
+    assert.equal(calls.runs, 0, 'the first open reads nothing again');
+    f.stream().drops();
+    await vi.waitFor(() => assert.equal(calls.runs, 1, 'down reads the polled query'));
+    f.stream().opens();
+    await vi.waitFor(() => assert.equal(calls.runs, 2, 'a reopen after a drop reads it again'));
+    assert.equal(calls.factories, 0, 'a query nobody polls is read by no move');
+    f.stop();
+    for (const stop of unsubscribe) stop();
+    client.clear();
+  });
+  test('a stream refused before it ever opened reads nothing, and its reopening after REOPEN_MS reads once', async () => {
+    const client = new QueryClient();
+    let reads = 0;
+    client.setQueryData(['runs-open'], 'first');
+    const stopObserving = new QueryObserver(client, {
+      queryKey: ['runs-open'],
+      queryFn: () => Promise.resolve(String((reads += 1))),
+      staleTime: Infinity,
+    }).subscribe(() => undefined);
+    const f = followed(feedSinkOf(client));
+    f.stream().refused();
+    assert.equal(client.isFetching(), 0);
+    assert.equal(reads, 0, 'refused before it ever opened: nothing to read again');
+    f.pass(REOPEN_MS);
+    f.stream().opens();
+    await vi.waitFor(() => assert.equal(reads, 1, 'its reopening after being down reads once'));
+    f.stop();
+    stopObserving();
+    client.clear();
+  });
+});
+
 describe('followFeed: the status held once a page, and told to whoever watches it', () => {
   test('the one copy is connecting before the stream opens and open after, and each move is told to a watcher', () => {
     const f = followed();
@@ -429,7 +489,8 @@ describe('followFeed: the status held once a page, and told to whoever watches i
     assert.equal(feedNow(), 'connecting');
     assert.deepEqual(f.statuses, ['connecting', 'open']);
     const g = followed();
-    assert.deepEqual(g.statuses, ['connecting'], 'begun at rest, it still says connecting to its page');
+    assert.deepEqual(g.statuses, ['connecting'], 'begun at rest, it starts at connecting');
+    assert.equal(g.rereads.count, 0, 'and reads nothing');
     g.stop();
   });
 });

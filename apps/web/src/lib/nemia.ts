@@ -1,14 +1,14 @@
 /**
- * The board's words for Nemia, the store's own agent, off what the api answers of her (`NemiaLevel`). Pure. Her session's state is the one
- * word the api serves (`NemiaLevel.state`), said through a table, and never judged from other fields or from the runtime's phase, which
+ * The board's words for Nemia, the store's own agent, off what the api answers of her (`NemiaStatus`). Pure. Her session's state is the one
+ * word the api serves (`NemiaStatus.state`), said through a table, and never judged from other fields or from the runtime's phase, which
  * is shown as it came.
  */
-import type { Level, NemiaState } from 'objects';
+import type { NemiaState } from 'objects';
 import type { Hue } from './meaning.ts';
-import type { FactoryLevel, NemiaLevel, Spend } from './api/nemia.ts';
+import type { NemiaBinding, NemiaStatus, Spend } from './api/nemia.ts';
+import type { NemiaTurnOn, TurnOnRole } from '../../contracts/nemia-turn-on.contract.ts';
 import { dollars } from './money.ts';
 import type { Presence } from './presence.ts';
-import { clockWord } from './quota.ts';
 
 /**
  * Each state of her session in the board's own word, as a card's tag says it (`CARD_WORDS`): the word, a sentence for its hover, the
@@ -42,11 +42,11 @@ export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string
   },
   filed: { word: 'starting', title: 'Filed: her session is starting.', hue: 'grey', restart: false },
   kept: { word: 'working', title: 'Her session is open and the keeper keeps her.', hue: 'alive', restart: false },
-  talking: { word: 'talking', title: 'Her session is open at Manual, for your conversation.', hue: 'alive', restart: false },
+  talking: { word: 'talking', title: 'Her session is open for your conversation.', hue: 'alive', restart: false },
   leaving: { word: 'stopping', title: 'The keeper put her session to rest, and it is not settled yet.', hue: 'grey', restart: false },
   stopped: {
     word: 'stopped',
-    title: 'Stopped from outside: your next message or level set starts her again.',
+    title: 'Stopped from outside: your next message starts her again.',
     hue: 'grey',
     restart: true,
   },
@@ -56,63 +56,68 @@ export const NEMIA_STATE_WORDS: Record<NemiaState, { word: string; title: string
 export const OUTDATED_WORDS =
   'Her session runs an older definition than the one built into Nemia. The keeper restarts it with the new one, keeping your conversation, once nothing waits on her.';
 
-/** Whether she is kept: the store's level, or any factory's in force, above Manual. */
-export const anyAbove = ({ level, factories }: Pick<NemiaLevel, 'level' | 'factories'>) =>
-  level !== 'manual' || factories.some((row) => row.level !== 'manual');
+/** The roles a person binds her to, as the board says them: `edit` acts and asks, `admin` also answers under the rules she confirmed. */
+export const TURN_ON_ROLES = ['edit', 'admin'] as const satisfies readonly TurnOnRole[];
 
-/** The stretches a person raises a factory for, as the api takes them, the first offered first. */
-export const RAISE_STRETCHES = ['2h', '8h', '1d', '7d'] as const;
-
-/** Each level as the board says it. */
-const LEVEL_WORDS: Record<Level, string> = { manual: 'Manual', 'semi-auto': 'Semi-auto', auto: 'Auto' };
+/** Each role she may be bound to, as the board says it. */
+const ROLE_WORDS: Record<TurnOnRole, string> = { edit: 'Edit', admin: 'Admin' };
 
 /**
- * A level as the board says it.
- * @param level The level to say.
+ * A role as the board says it.
+ * @param role The role to say.
  */
-export const levelWord = (level: Level) => LEVEL_WORDS[level];
+export const roleWord = (role: TurnOnRole) => ROLE_WORDS[role];
 
 /**
- * The line under her name in the sidebar: her level and whether her session is up, down or resting, as `Semi-auto · up`; the sidebar
- * draws it in capitals.
- * @param level Her level, the store's.
+ * What she does where she holds `role`, in a sentence.
+ * @param role The role a binding gives her.
+ */
+export const roleLine = (role: TurnOnRole) =>
+  role === 'edit' ? 'Edit: she works and asks you.' : 'Admin: she also answers under your rules.';
+
+/**
+ * Whether a binding's role is one of the two she is turned on with.
+ * @param role The role a binding names.
+ */
+export const isTurnOnRole = (role: string): role is TurnOnRole => TURN_ON_ROLES.some((each) => each === role);
+
+/**
+ * What a press of Turn on writes (`contracts/nemia-turn-on.contract.ts`): one binding of the role to each factory chosen, once each, and
+ * nothing where none is chosen.
+ * @param chosen The factories the person chose, in the order chosen.
+ * @param role The role the person chose.
+ */
+export const nemiaTurnOn: NemiaTurnOn = (chosen, role) => {
+  const factories = [...new Set(chosen)];
+  return factories.length === 0 ? { kind: 'none-chosen' } : { kind: 'write', bindings: factories.map((factory) => ({ factory, role })) };
+};
+
+/**
+ * Her widest role among her bindings as the board says it: `Admin`, else `Edit`, else the first
+ * binding's own role name, `Off` while none names her.
+ * @param bindings The bindings that name her.
+ */
+export const roleWordOf = (bindings: readonly NemiaBinding[]) => {
+  if (bindings.some((b) => b.role === 'admin')) return 'Admin';
+  if (bindings.some((b) => b.role === 'edit')) return 'Edit';
+  return bindings[0]?.role ?? 'Off';
+};
+
+/**
+ * The word under her name in the sidebar: her widest role among her bindings and whether her session is up, down or resting, as `Edit ·
+ * up`;
+ * `Off` while no binding names her. The sidebar draws it in capitals.
+ * @param bindings The bindings that name her.
  * @param presence Her presence, whose `down` and `resting` say her session.
  */
-export const herLine = (level: Level, presence: Pick<Presence, 'down' | 'resting'>) =>
-  `${levelWord(level)} · ${presence.down ? 'down' : presence.resting ? 'resting' : 'up'}`;
+export const herLine = (bindings: readonly NemiaBinding[], presence: Pick<Presence, 'down' | 'resting'>) => {
+  const role = roleWordOf(bindings);
+  return `${role} · ${presence.down ? 'down' : presence.resting ? 'resting' : 'up'}`;
+};
 
 /**
- * A factory's level in words at `now`, named the store's own when it is the default factory (`byDefault`): a raise with its end, said as
- * `clockWord` says a time, and the default after it; else whose default it is.
- * @param row The factory's row: its own level, its default and its raise, if any.
- * @param byDefault Whether the factory is the default one, whose level is the store's.
- * @param now The instant it is now, against which the raise's end is said.
- */
-export function factoryWords(row: FactoryLevel, byDefault: boolean, now: Date) {
-  const whose = byDefault ? "the store's level, for runs in no factory" : row.own === null ? "the store's" : 'its own';
-  if (row.raise !== null) return `Raised until ${clockWord(new Date(row.raise.until), now)}, then ${levelWord(row.default)} (${whose}).`;
-  return `${levelWord(row.default)} by default (${whose}).`;
-}
-
-/** The levels a person picks among, lowest first. */
-export { LEVELS } from 'objects';
-
-/**
- * The level a fresh session is asked at, from `level`, hers: that level where above Manual, else Semi-auto.
- * @param level Her level now.
- */
-export const freshLevel = (level: Level) => (level === 'manual' ? 'semi-auto' : level);
-
-/**
- * The levels a factory is raised to over its default `level`, lowest first: none over Auto.
- * @param level The factory's default level.
- */
-export const raisesOver = (level: Level) =>
-  (level === 'manual' ? ['semi-auto', 'auto'] : level === 'semi-auto' ? ['auto'] : []) satisfies readonly Level[];
-
-/**
- * What her sessions cost, as her level's own line says it (`status.ts` in the orchestrator): each counted as it ends, her open one not yet.
- * A copy that stays: `GET /api/level` answers the spend's facts (`objects`' `NemiaLevel.spend`), not the line, and the board says the
+ * What her sessions cost, as her status line says it (`status.ts` in the orchestrator): each counted as it ends, her open one not yet.
+ * A copy that stays: `GET /api/nemia` answers the spend's facts (`objects`' `NemiaStatus.spend`), not the line, and the board says the
  * dollars in its own money words (`dollars`).
  */
 export const spendWords = ({ usd, measured, unmeasured }: Spend) =>
@@ -131,7 +136,7 @@ export const PRUNE_WORDS =
  * @param nemia What the api answers of her, or undefined while it is unread.
  * @param presence Where she is: down, answering, or with a message not sent.
  */
-export function chatHeaderLine(nemia: NemiaLevel | undefined, presence: Presence) {
+export function chatHeaderLine(nemia: NemiaStatus | undefined, presence: Presence) {
   const spent = nemia?.spend ? ` · ${dollars(nemia.spend.usd)}` : '';
   if (presence.down) return `${presence.cannotStart === null ? 'Down' : 'Stuck'}${spent}`;
   if (presence.resting) return `Resting${spent}`;

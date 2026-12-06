@@ -7,7 +7,6 @@ import { lackedOf, tryOf, type CloseoutAsked, type Run, type StepStatus, type Ta
 import type { Closeout } from '../closeout/index.ts';
 import {
   aboveWord,
-  approvalOf,
   budgetRefusal,
   capOf,
   gateWords,
@@ -18,6 +17,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
+import { approvalOf } from '../wait-point/wait-point.ts';
 import { budgetWord } from '../money/money.ts';
 import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
 import type { Verdict } from '../check/index.ts';

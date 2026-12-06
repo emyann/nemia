@@ -5,7 +5,7 @@
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`, read through `readOnlyPlace`), builds the api over
  * the copy, and runs `--passes` passes of the tick (`withProposalsPass(tickRun(…))`, over `passEngine`, whose runtime pass sees nothing)
  * with the app's own context given, its informer among it, as the daemon's pass is, `--every` ms apart. While they run it records the
- * event loop's delay (`monitorEventLoopDelay`, at a 10 ms resolution) and asks the app in this process for `GET /api/level` every
+ * event loop's delay (`monitorEventLoopDelay`, at a 10 ms resolution) and asks the app in this process for `GET /api/nemia` every
  * `READ_EVERY_MS`, timing each answer from when it was due to be sent, as a client that sent it then would wait: no network, the server's
  * time alone, a pass that holds the loop when a read is due among it. The first pass, over memos that hold nothing, is timed
  * apart and neither its delay nor the reads during it are counted: a daemon runs warm.
@@ -133,7 +133,7 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
       sent = Math.max(sent + READ_EVERY_MS, performance.now());
       const wait = sent - performance.now();
       if (wait > 0) await sleep(wait);
-      await getJson(built.app, '/api/level', token);
+      await getJson(built.app, '/api/nemia', token);
       if (counting) reads.push(performance.now() - sent);
     }
   })();
@@ -179,7 +179,7 @@ export function loopRendered(report: LoopMeasure, before?: LoopMeasure) {
     ['cold pass', (m) => `${m.passes.cold.toFixed(1)} ms`],
     ['warm passes', (m) => said(m.passes.warm)],
     ['event loop delay', (m) => said(m.delay)],
-    ['GET /api/level', (m) => said(m.level)],
+    ['GET /api/nemia', (m) => said(m.level)],
   ];
   const head = before ? '| | before | now |\n|---|---|---|' : '| | now |\n|---|---|';
   return [head, ...rows.map(([name, of]) => `| ${name} | ${before ? `${of(before)} | ` : ''}${of(report)} |`)].join('\n');

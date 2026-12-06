@@ -1,10 +1,10 @@
 /**
- * Auto rules deciding an approval, told as a person's stories on the stage (`story.ts`) over a scratch store: her floor, `nemia admit
- * --at-least`, reading each run a call names off its record for its factory, and each factory for its level, at the moment of the call —
- * a call acting on a factory below the floor denied, one above it answered as with no floor, a run that does not read asked; then an
- * agent's rules for `auto` on disk — a proposal touching the proposal's file alone, the first confirm seeding the person's list with
- * the rule that ships beside the one confirmed — and `nemia admit --auto` giving an approval unasked for a run of a factory at auto
- * where all agree, and asking where a fact fails, at semi-auto, for a cap raised, once the person dropped the rule, and once their list
+ * Auto rules deciding an approval, told as a person's stories on the stage (`story.ts`) over a scratch store: `nemia admit` reading each
+ * run
+ * a call names off its record at the moment of the call, a run that does not read asked; then an
+ * agent's rules on disk — a proposal touching the proposal's file alone, the first confirm seeding the person's list with
+ * the rule that ships beside the one confirmed — and `nemia admit --auto` giving an approval unasked for a run
+ * where all agree, and asking where a fact fails, for a cap raised, once the person dropped the rule, and once their list
  * does not read; a proposal stale once the custom instruction it was read from changes. And the tables of what `nemia admit` and the
  * rules' store refuse, each writing nothing.
  *
@@ -26,8 +26,6 @@ import type { Run } from '../src/record/record.ts';
 import { ADMIT, admitted } from '../src/admission/admit.verb.ts';
 import { ADMISSION_TABLE as TABLE } from '../src/admission/table.verb.ts';
 import { addFactoryAt } from '../testing.ts';
-import { writeFactoryLevel } from '../testing.ts';
-import { writeLevel } from '../src/nemia/level.store.ts';
 import { customInstructionsFile } from '../src/agents/read.store.ts';
 import { DEFAULT_POLICY, ruleWords } from '../src/auto/auto.ts';
 import { BUDGETS_SCHEMA } from '../src/budget/budget.ts';
@@ -137,65 +135,38 @@ const settled = (id: string, closeout?: unknown, exitCode = 0) => {
   stage.board().settle(id, 'succeeded', closeout, exitCode);
 };
 
-/** Admission's decision for the shell line `command` at the floor `semi-auto`, or none. */
-const decided = async (command: string, floor: 'semi-auto' | 'none' = 'semi-auto') =>
+/** Admission's decision for the shell line `command` with no rules handed, or none. */
+const decided = async (command: string) =>
   (
     await stage.runWith(
       stage.board().e,
-      Effect.provide(
-        admitted(ROOT, JSON.stringify({ tool: 'Bash', input: { command }, cwd: '/w' }), TABLE, floor === 'none' ? undefined : floor),
-        door(),
-      ),
+      Effect.provide(admitted(ROOT, JSON.stringify({ tool: 'Bash', input: { command }, cwd: '/w' }), TABLE), door()),
     )
   )?.decision;
 
-/** Admission's decision for the shell line `command` with nemia's rules at auto, or none. */
+/** Admission's decision for the shell line `command` with nemia's rules in force, or none. */
 const decidedAtAuto = async (command: string) =>
   (
     await stage.runWith(
       stage.board().e,
-      Effect.provide(admitted(ROOT, JSON.stringify({ tool: 'Bash', input: { command }, cwd: '/w' }), TABLE, undefined, 'nemia'), door()),
+      Effect.provide(admitted(ROOT, JSON.stringify({ tool: 'Bash', input: { command }, cwd: '/w' }), TABLE, 'nemia'), door()),
     )
   )?.decision;
 
-/** Admission's decision for `given`, handed as JSON with no floor, or none. */
+/** Admission's decision for `given`, handed as JSON with no rules, or none. */
 const decidedOn = async (given: unknown) =>
   (await stage.runWith(stage.board().e, Effect.provide(admitted(ROOT, JSON.stringify(given), TABLE), door())))?.decision;
 
-describe('Her floor: a call on a run or a factory left at manual is denied, one raised is hers, an unread run asked; the store raised raises every factory', () => {
+describe('A call that is no call is asked', () => {
   const s = story(test);
-  s.test(
-    'REFUSED: a call on a run of a factory at manual, or on the factory, is denied; one raised is hers; an unread run is asked',
-    async () => {
-      for (const name of ['pipao', 'hkb']) factory(name);
-      await plantRun('r-pipao', 'pipao');
-      await plantRun('r-hkb', 'hkb');
-      await plantRun('r-default');
-      writeFactoryLevel(ROOT, 'hkb', {
-        since: '2026-10-06T08:00:00.000Z',
-        raise: { level: 'semi-auto', until: '2099-01-01T00:00:00.000Z' },
-      });
-      assert.equal(await decided('nemia record r-pipao'), 'deny');
-      assert.equal(await decided('nemia start ./brief.md --factory pipao'), 'deny');
-      assert.equal(await decided('nemia record r-default'), 'deny', "the default factory follows the store's level, manual where unset");
-      assert.equal(await decided('nemia record r-hkb'), undefined, 'a factory raised above manual is hers');
-      assert.equal(await decided('nemia record r-gone'), 'ask');
-      assert.equal(await decided('nemia record r-pipao', 'none'), undefined, 'no floor, no scope');
-    },
-  );
   s.test('REFUSED: a call with no cwd, or whose input is no map, is no call, and is asked', async () => {
     assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia record r-default' }, cwd: '/w' }), undefined);
     assert.equal(await decidedOn({ tool: 'Bash', input: { command: 'nemia record r-default' } }), 'ask');
     assert.equal(await decidedOn({ tool: 'Bash', input: [], cwd: '/w' }), 'ask');
   });
-  s.test("the store's level raised raises the default factory, and every factory without its own", async () => {
-    writeLevel(ROOT, { level: 'semi-auto', since: '2026-10-06T08:00:00.000Z' });
-    assert.equal(await decided('nemia record r-default'), undefined, "the store's level raises the default factory");
-    assert.equal(await decided('nemia record r-pipao'), undefined, 'and every factory without its own');
-  });
 });
 
-describe('Auto rules decide an approval: proposed, confirmed beside the default, given unasked at auto, asked otherwise, dropped, and a proposal gone stale', () => {
+describe('Auto rules decide an approval: proposed, confirmed beside the default, given unasked, asked otherwise, dropped, and a proposal gone stale', () => {
   const s = story(test);
   s.test("a proposal writes the agent's file alone; the person's list is none, and the default stays in force", async () => {
     writeProposed(ROOT, 'nemia', { at: NOW.toISOString(), ...proposalOf(PROPOSAL), digest: null });
@@ -231,118 +202,98 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
     writeProposed(ROOT, 'nemia', { at: NOW.toISOString(), ...proposalOf(PROPOSAL.replace('20', '30')), digest: null });
     assert.deepEqual(fs.readFileSync(confirmedFile(ROOT, 'nemia')), before, "the person's list is no proposal's to write");
   });
-  s.test(
-    'at auto, an approval the default allows is given unasked; at semi-auto, on a refused check, an unread run, or a cap raised, asked',
-    async () => {
-      for (const name of ['auto', 'semi']) factory(name);
-      writeFactoryLevel(ROOT, 'auto', {
-        since: '2026-10-06T08:00:00.000Z',
-        raise: { level: 'auto', until: '2099-01-01T00:00:00.000Z' },
+  s.test('an approval the default allows is given unasked; on a refused check, an unread run, or a cap raised, asked', async () => {
+    factory('auto');
+    const GATED = [{ name: 'build', after: [], body: 'Build it.', harness: 'codex', gate: true, check: 'npm test' }];
+    for (const [id, at] of [
+      ['g-auto', 'auto'],
+      ['g-refused', 'auto'],
+    ] as const)
+      await plantRun(id, at, GATED, { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } });
+    for (const id of ['g-auto', 'g-refused']) settled(`${id}-build`, { outcome: 'done', summary: 'Built.', artifacts: [] });
+    settled('g-auto-check', undefined, 0);
+    settled('g-refused-check', undefined, 1);
+    assert.equal(await decided('nemia approve g-auto build'), 'ask', 'no rules handed, the approval is asked');
+    assert.equal(await decidedAtAuto('nemia approve g-auto build'), undefined);
+    assert.equal(await decidedAtAuto('nemia approve g-refused build'), 'ask', 'its check refused');
+    assert.equal(await decidedAtAuto('nemia approve g-gone build'), 'ask', 'a run that does not read');
+    const IMPLEMENT = { name: 'implement', after: [], body: 'Build it.', harness: 'codex', check: 'npm test' };
+    await plantRun('g-tries', 'auto', [{ ...IMPLEMENT, gate: true }], {
+      implement: { taskId: 'g-tries-implement', check: { taskId: 'g-tries-check' } },
+    });
+    settled('g-tries-implement', { outcome: 'done', summary: 'Built.', artifacts: [] });
+    settled('g-tries-check', undefined, 0);
+    assert.equal(await decidedAtAuto('nemia retry g-tries implement'), undefined, '`tries` allows a try of implement, its check passed');
+    assert.equal(
+      await decidedAtAuto('nemia retry g-tries implement --budget 5'),
+      'ask',
+      "the same try raising the step's cap, whatever the rules allow",
+    );
+    await plantRun('g-free', 'auto', [IMPLEMENT], {
+      implement: { taskId: 'g-free-implement', check: { taskId: 'g-free-check' } },
+    });
+    settled('g-free-implement', { outcome: 'done', summary: 'Built.', artifacts: [] });
+    settled('g-free-check', undefined, 0);
+    assert.equal(await decidedAtAuto('nemia retry g-free implement'), undefined, 'a try of a step that waits on no one');
+    assert.equal(await decidedAtAuto('nemia retry g-free implement --budget 5'), 'ask', 'is asked once it raises the cap');
+  });
+  s.test("REFUSED: a gate whose step proposes a cap above a step's own budget is asked; one within it is given unasked", async () => {
+    const schema = { type: 'object', properties: { budgets: BUDGETS_SCHEMA }, required: ['budgets'], additionalProperties: false };
+    const PROPOSING = [
+      {
+        name: 'build',
+        after: [],
+        body: 'Build it.',
+        harness: 'codex',
+        gate: true,
+        check: 'npm test',
+        output: { file: 'b.json', schema },
+      },
+      { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
+    ];
+    for (const [id, usd] of [
+      ['g-above', 60],
+      ['g-within', 30],
+    ] as const) {
+      await plantRun(id, 'auto', PROPOSING, { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } });
+      settled(`${id}-build`, { outcome: 'done', summary: 'Built.', artifacts: [], budgets: [{ step: 'land', usd, why: 'p90 of land' }] });
+      settled(`${id}-check`, undefined, 0);
+    }
+    assert.equal(await decidedAtAuto('nemia approve g-above build'), 'ask', "$60 for land, above the workflow's $40");
+    assert.equal(await decidedAtAuto('nemia approve g-within build'), undefined, '$30 for land, within it');
+  });
+  s.test("REFUSED: a gate whose caps pass the run's cost line is asked; one whose caps stay under it is given unasked", async () => {
+    const schema = { type: 'object', properties: { budgets: BUDGETS_SCHEMA }, required: ['budgets'], additionalProperties: false };
+    const PROPOSING = [
+      {
+        name: 'build',
+        after: [],
+        body: 'Build it.',
+        harness: 'codex',
+        gate: true,
+        check: 'npm test',
+        output: { file: 'b.json', schema },
+      },
+      { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
+    ];
+    for (const [id, costLine] of [
+      ['g-past', 25],
+      ['g-under', 50],
+    ] as const) {
+      const steps = { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } };
+      await plantRun(id, 'auto', PROPOSING, steps, { costLine });
+      settled(`${id}-build`, {
+        outcome: 'done',
+        summary: 'Built.',
+        artifacts: [],
+        budgets: [{ step: 'land', usd: 30, why: 'p90 of land' }],
       });
-      writeFactoryLevel(ROOT, 'semi', {
-        since: '2026-10-06T08:00:00.000Z',
-        raise: { level: 'semi-auto', until: '2099-01-01T00:00:00.000Z' },
-      });
-      const GATED = [{ name: 'build', after: [], body: 'Build it.', harness: 'codex', gate: true, check: 'npm test' }];
-      for (const [id, at] of [
-        ['g-auto', 'auto'],
-        ['g-semi', 'semi'],
-        ['g-refused', 'auto'],
-      ] as const)
-        await plantRun(id, at, GATED, { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } });
-      for (const id of ['g-auto', 'g-semi', 'g-refused']) settled(`${id}-build`, { outcome: 'done', summary: 'Built.', artifacts: [] });
-      settled('g-auto-check', undefined, 0);
-      settled('g-semi-check', undefined, 0);
-      settled('g-refused-check', undefined, 1);
-      assert.equal(await decided('nemia approve g-auto build', 'none'), 'ask', 'no rules handed, the approval is asked');
-      assert.equal(await decidedAtAuto('nemia approve g-auto build'), undefined);
-      assert.equal(await decidedAtAuto('nemia approve g-semi build'), 'ask', 'the same state at semi-auto');
-      assert.equal(await decidedAtAuto('nemia approve g-refused build'), 'ask', 'its check refused');
-      assert.equal(await decidedAtAuto('nemia approve g-gone build'), 'ask', 'a run that does not read');
-      const IMPLEMENT = { name: 'implement', after: [], body: 'Build it.', harness: 'codex', check: 'npm test' };
-      await plantRun('g-tries', 'auto', [{ ...IMPLEMENT, gate: true }], {
-        implement: { taskId: 'g-tries-implement', check: { taskId: 'g-tries-check' } },
-      });
-      settled('g-tries-implement', { outcome: 'done', summary: 'Built.', artifacts: [] });
-      settled('g-tries-check', undefined, 0);
-      assert.equal(await decidedAtAuto('nemia retry g-tries implement'), undefined, '`tries` allows a try of implement, its check passed');
-      assert.equal(
-        await decidedAtAuto('nemia retry g-tries implement --budget 5'),
-        'ask',
-        "the same try raising the step's cap, whatever the rules allow",
-      );
-      await plantRun('g-free', 'auto', [IMPLEMENT], {
-        implement: { taskId: 'g-free-implement', check: { taskId: 'g-free-check' } },
-      });
-      settled('g-free-implement', { outcome: 'done', summary: 'Built.', artifacts: [] });
-      settled('g-free-check', undefined, 0);
-      assert.equal(await decidedAtAuto('nemia retry g-free implement'), undefined, 'a try of a step that waits on no one');
-      assert.equal(await decidedAtAuto('nemia retry g-free implement --budget 5'), 'ask', 'is asked once it raises the cap');
-    },
-  );
-  s.test(
-    "REFUSED: at auto, a gate whose step proposes a cap above a step's own budget is asked; one within it is given unasked",
-    async () => {
-      const schema = { type: 'object', properties: { budgets: BUDGETS_SCHEMA }, required: ['budgets'], additionalProperties: false };
-      const PROPOSING = [
-        {
-          name: 'build',
-          after: [],
-          body: 'Build it.',
-          harness: 'codex',
-          gate: true,
-          check: 'npm test',
-          output: { file: 'b.json', schema },
-        },
-        { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
-      ];
-      for (const [id, usd] of [
-        ['g-above', 60],
-        ['g-within', 30],
-      ] as const) {
-        await plantRun(id, 'auto', PROPOSING, { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } });
-        settled(`${id}-build`, { outcome: 'done', summary: 'Built.', artifacts: [], budgets: [{ step: 'land', usd, why: 'p90 of land' }] });
-        settled(`${id}-check`, undefined, 0);
-      }
-      assert.equal(await decidedAtAuto('nemia approve g-above build'), 'ask', "$60 for land, above the workflow's $40");
-      assert.equal(await decidedAtAuto('nemia approve g-within build'), undefined, '$30 for land, within it');
-    },
-  );
-  s.test(
-    "REFUSED: at auto, a gate whose caps pass the run's cost line is asked; one whose caps stay under it is given unasked",
-    async () => {
-      const schema = { type: 'object', properties: { budgets: BUDGETS_SCHEMA }, required: ['budgets'], additionalProperties: false };
-      const PROPOSING = [
-        {
-          name: 'build',
-          after: [],
-          body: 'Build it.',
-          harness: 'codex',
-          gate: true,
-          check: 'npm test',
-          output: { file: 'b.json', schema },
-        },
-        { name: 'land', after: ['build'], body: 'Land it.', harness: 'codex', budget: 40 },
-      ];
-      for (const [id, costLine] of [
-        ['g-past', 25],
-        ['g-under', 50],
-      ] as const) {
-        const steps = { build: { taskId: `${id}-build`, check: { taskId: `${id}-check` } } };
-        await plantRun(id, 'auto', PROPOSING, steps, { costLine });
-        settled(`${id}-build`, {
-          outcome: 'done',
-          summary: 'Built.',
-          artifacts: [],
-          budgets: [{ step: 'land', usd: 30, why: 'p90 of land' }],
-        });
-        settled(`${id}-check`, undefined, 0);
-      }
-      assert.equal(await decidedAtAuto('nemia approve g-past build'), 'ask', '$30 for land passes the line of $25');
-      assert.equal(await decidedAtAuto('nemia approve g-under build'), undefined, '$30 for land, under the line of $50');
-    },
-  );
-  s.test('REFUSED: a confirm of a rule is asked every time, at auto', async () => {
+      settled(`${id}-check`, undefined, 0);
+    }
+    assert.equal(await decidedAtAuto('nemia approve g-past build'), 'ask', '$30 for land passes the line of $25');
+    assert.equal(await decidedAtAuto('nemia approve g-under build'), undefined, '$30 for land, under the line of $50');
+  });
+  s.test('REFUSED: a confirm of a rule is asked every time', async () => {
     assert.equal(await decidedAtAuto('nemia policy confirm nemia default'), 'ask');
   });
   s.test('a proposal read from a custom instruction is stale once its words change, and one proposed from none is stale', async () => {
@@ -394,13 +345,7 @@ describe('Auto rules decide an approval: proposed, confirmed beside the default,
   });
 });
 
-describe('`nemia admit` refuses a floor that is no level and an --auto naming no agent', () => {
-  test('REFUSED: a floor that is no level, naming the flags', () => {
-    names(ADMIT.check?.({ atLeast: 'on' }), '"on" is no level', 'nemia admit', '--at-least manual|semi-auto|auto', '--auto <agent>');
-  });
-  test('a floor that is a level', () => {
-    assert.equal(ADMIT.check?.({ atLeast: 'semi-auto' }), null);
-  });
+describe('`nemia admit` refuses an --auto naming no agent', () => {
   test('REFUSED: --auto naming no agent', () => {
     const said = ADMIT.check?.({ auto: '../x' });
     names(said, "`../x` is not an agent's name:");

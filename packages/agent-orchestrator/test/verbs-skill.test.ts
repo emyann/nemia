@@ -103,10 +103,9 @@ test('the verbs the api serves beside the table are said once, each with its cla
 
 test('a command that reads bare is listed as a read, with the words that make it prompt the person', () => {
   const reads = sectionOf(verbsSkill(), 'Reads');
-  assert.ok(lists(reads, 'level'), 'level is a read');
-  assert.match(reads, /reads bare; prompts the person given manual, semi-auto/);
+  assert.ok(lists(reads, 'status'), 'status is a read');
   assert.match(reads, /reads bare; prompts the person given --path, --store, --clear/);
-  assert.ok(!lists(sectionOf(verbsSkill(), 'Prompts the person'), 'level'), 'and not listed with what prompts');
+  assert.ok(!lists(sectionOf(verbsSkill(), 'Prompts the person'), 'status'), 'and not listed with what prompts');
 });
 
 test('a class the person answers is listed with what it answers, and the skill that brings it first', () => {

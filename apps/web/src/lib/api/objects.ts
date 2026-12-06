@@ -941,6 +941,9 @@ export const roleBindings = {
   /** The RoleBinding `name` of the factory `namespace` written whole as `spec`: answers it as it then reads. */
   put: (namespace: string, name: string, spec: RoleBindingSpec) =>
     call((c) => c.rolebindings.put({ params: { namespace, name }, payload: spec }), write(RoleBinding, ROLE_WRITTEN)),
+  /** The RoleBinding `name` of the factory `namespace` removed: answers it as it was. */
+  remove: (namespace: string, name: string) =>
+    call((c) => c.rolebindings.delete({ params: { namespace, name } }), write(RoleBinding, ROLE_WRITTEN)),
 };
 
 /** The ClusterRoleBindings, each written whole by the person alone. */

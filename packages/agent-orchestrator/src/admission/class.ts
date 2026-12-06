@@ -57,8 +57,8 @@ export const classReadOf = (c: CommandClass) =>
  * The class a call of a command is judged by, proved by `contracts/call-class.contract.ts`: a call that writes what an agent proposes
  * instead out of reach; else a plain class its own; a setter a read where
  * the call does not set and its `sets` where it does; a write that reads under its dry-run flag a read where the call says a dry run in
- * plain words, and asked of the person otherwise. Every reader of a class judges by it: admission from a shell line's words, both floors
- * from a request's method and query.
+ * plain words, and asked of the person otherwise. Every reader of a class judges by it: admission from a shell line's words, the roles'
+ * judgement from a request's method and query.
  * @param cls The command's class, as `classReadOf` says it.
  * @param said What the call says: whether it sets, whether it writes what an agent proposes instead (which is out of reach), whether it
  *   says a dry run, and whether its words read as the shell passes them.
@@ -73,7 +73,7 @@ export const callClassOf: CallClassOf = (cls, said) => {
 /**
  * The class of `entry` for an agent's request, judged by `callClassOf`: a request sets by any method but GET, proposes where it is no GET
  * and its body holds a field its command's row of `PROPOSED_INSTEAD` names, says a dry run by `?dryRun=All`, and is always plain, its
- * query decoded. The floor of a standing token and the api's floor judge by it.
+ * query decoded. A standing token and the api's roles judge by it.
  * @param entry The table's entry: its name and its own class.
  * @param request The request: its HTTP method, its decoded query and its decoded body, where it has them.
  */

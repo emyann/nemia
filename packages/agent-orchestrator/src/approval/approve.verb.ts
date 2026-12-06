@@ -100,7 +100,7 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
   const facts = factsOf(proposal, PROPOSAL_OFFERS[proposal.status.phase].approve);
   const standing =
     caller.kind === 'user' && caller.name === OWNER_USER
-      ? { level: 'manual' as const, rules: [], roles: { approval: false, changes: false } }
+      ? { rules: [], roles: { approval: false, changes: false } }
       : yield* standingOf(place.home, caller, facts);
   const verdict = proposalApproval(caller, facts, standing);
   if (verdict.kind === 'refused')

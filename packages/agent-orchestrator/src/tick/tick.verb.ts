@@ -42,10 +42,8 @@ import { emitFeed } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { auditSwept } from '../audit/audit.verb.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
-import { levelsNow } from '../level/levels.verb.ts';
 import { conflictsNow } from '../factory/applied/applied.verb.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
-import type { FactoryLevel } from '../level/level.ts';
 import {
   freshStandingMemo,
   headsFor,
@@ -299,11 +297,11 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  *   records and their revisions move exactly when a run's status does.
  * - then the tasks of runs `nemia delete runs` removed that had not settled are forgotten (`finishForgetting`), and what it
  * says is the pass's.
- * - last, and apart, the feed is written where it changed, each factory's level in force, its conflicts pending and its library adds
+ * - last, and apart, the feed is written where it changed, each factory's conflicts pending and its library adds
  * missing among it, read beside
- * the pause (`levelsNow`, `conflictsNow`, `addsMissingNow`), and the store's readiness as the daemon's sweep last read it (`readiness`): a
+ * the pause (`conflictsNow`, `addsMissingNow`), and the store's readiness as the daemon's sweep last read it (`readiness`): a
  * feed that
- *   cannot be written costs the report (`feedError`), never the pass, and levels or conflicts that do not read cost their lines alone.
+ *   cannot be written costs the report (`feedError`), never the pass, and conflicts that do not read cost their lines alone.
  *
  * A run a read of whose task journal is refused (`unreadableJournal`), or that froze no workflow and whose folder does not load
  * (`unloadedFolder`), is left unjudged, out of the feed's `removed` and counted in flight (`judged`); a pause's reads leave it out
@@ -329,7 +327,6 @@ const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verif
   if (resting) forgotten(memo, runs);
   noteSeen({ runs: runs.length });
   const pause = yield* tried(() => readPause(home));
-  const levels = yield* levelsNow().pipe(Effect.orElseSucceed(() => undefined));
   const conflicts = yield* conflictsNow().pipe(Effect.orElseSucceed(() => undefined));
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
   yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
@@ -369,7 +366,7 @@ const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verif
       runs,
       judging,
       queue,
-      yield* feedErrorOf(home, runs, judging, pause, { levels, conflicts, missing, readiness, nemia, ungranted, ...inbox }),
+      yield* feedErrorOf(home, runs, judging, pause, { conflicts, missing, readiness, nemia, ungranted, ...inbox }),
     ),
     ...(scheduled ? { scheduled } : {}),
     ...(forgetting.length ? { forgetting } : {}),
@@ -590,7 +587,7 @@ const feedOf = <F>(id: string, judged: { feed: F } | undefined) => (judged ? [[i
 
 /**
  * Why the feed could not be written with what the pass judged (`emitFeed`), the store's pause it read at its start (`pause`, whose
- * put and lift the feed says), each factory's level in force it read beside it (`levels`, whose changes the feed says) and each
+ * put and lift the feed says), each
  * factory's `ConflictsPending` condition (`conflicts`, whose turns the feed says), each recorded factory's library adds (`missing`, whose
  * missing adds the feed says), each card the triggers of its factory clash on (`clashes`, whose clashes begun and ended the feed says)
  * and the store's readiness the daemon last read, and the calls no role granted (`ungranted`, whose records the feed says once each)
@@ -604,7 +601,6 @@ const feedErrorOf = (
   { done, unjudged }: Judging,
   pause: Pause | null,
   {
-    levels,
     conflicts,
     missing,
     readiness,
@@ -614,7 +610,6 @@ const feedErrorOf = (
     ungranted,
   }: {
     ungranted: readonly UngrantedRecord[] | undefined;
-    levels: readonly FactoryLevel[] | undefined;
     conflicts: FeedConflicts | undefined;
     missing: FeedMissing | undefined;
     readiness: (() => FeedReadiness | undefined) | undefined;
@@ -628,7 +623,6 @@ const feedErrorOf = (
       unjudged: new Set(unjudged.keys()),
       pause,
       ...resumedOf(home),
-      ...(levels === undefined ? {} : { levels }),
       ...(conflicts === undefined ? {} : { conflicts }),
       ...(missing === undefined ? {} : { missing }),
       ...(clashes === undefined ? {} : { clashes }),

@@ -1,6 +1,6 @@
 /**
  * A user is a name a token proves, and the owner is one: a token of `operator`, bound only to `view`, reads and is refused 403
- * (`ungranted`) a write its binding does not grant, and who-am-I (`GET /api/selfsubjectreview`, a read no floor judges) answers its name;
+ * (`ungranted`) a write its binding does not grant, and who-am-I (`GET /api/selfsubjectreview`, a read no role judges) answers its name;
  * the owner's token is granted by the built-in binding `system:owner`, which cannot be written nor removed; and another user mints no
  * token, which is the owner's alone (`person-only`). Statuses and refusal words are asserted, never a sentence.
  *

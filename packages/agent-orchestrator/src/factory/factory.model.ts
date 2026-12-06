@@ -161,7 +161,7 @@ export type Factory = typeof Factory.Type;
 /**
  * The default factory as the door answers it (`DefaultFactory`): the one that holds every run and card naming no factory. It is no file,
  * so it has no repository, workflow, hire or schedule of its own; its `kind` is what tells it from a filed `Factory`, which has none. The
- * door refuses every write of it (`Conflict`) and answers its level as the store's.
+ * door refuses every write of it (`Conflict`).
  */
 export const DefaultFactory = Schema.Struct({
   kind: Schema.Literal('default'),

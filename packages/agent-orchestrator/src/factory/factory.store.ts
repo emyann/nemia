@@ -554,7 +554,7 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
  * What a write back of the factory `factory` into the store `held` writes: its record's text, every key the model does not name kept
  * (`fileContentOf`), and, made from a template, its workflows, hires and revisions policy into its tree's wiring (`factory.json`), every
  * other key of that kept — written here, since a tree is files; its generation one more where the write changes its spec, the tree's
- * wiring included, or `counted` says a change of it was made beside the record, its level (`generationWritten`). A record or a wiring
+ * wiring included, or `counted` says a change of it was made beside the record, its access mode (`generationWritten`). A record or a wiring
  * that says what it said already is not written again: `text` is then undefined. Answers the key of what changed — the tree's wiring
  * where that did, else the factory's record — and the text to write. Refused: a factory with no record (`Missing`, then `notDone`), a
  * record or a tree's wiring that does not read (`Invalid`), and a tree's wiring to change before the tree is rendered (`Conflict`). The
@@ -562,7 +562,7 @@ function treeRewired(home: string, factory: Factory, notDone: string) {
  * @param held What the store holds of its factories.
  * @param factory The factory to write back.
  * @param notDone What the caller did not do, said at the end of a refusal; `Nothing was written.` by default.
- * @param counted Whether a change of the factory's spec was made beside its record (its level); false by default.
+ * @param counted Whether a change of the factory's spec was made beside its record (its access mode); false by default.
  */
 export function rewriteFactoryAt(held: FactoryHeld, factory: Factory, notDone = 'Nothing was written.', counted = false) {
   const { name } = factory;

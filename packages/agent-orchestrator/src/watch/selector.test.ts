@@ -271,7 +271,7 @@ describe('selects and selectableOf: what a signed line offers a selector, and th
     });
     for (const typed of ['kind=Factory', 'reason=ConflictsPending', 'factory=acme', 'kind=Factory,reason=ConflictsPending'])
       assert.equal(selects(parseSelectors([typed]), pending), true, typed);
-    for (const typed of ['kind=Store', 'reason=LevelChanged', 'waits', 'type=Warning'])
+    for (const typed of ['kind=Store', 'reason=ToolDenied', 'waits', 'type=Warning'])
       assert.equal(selects(parseSelectors([typed]), pending), false, typed);
   });
   test('AND within one selector, OR across two', () => {

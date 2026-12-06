@@ -2,7 +2,7 @@
  * The Subscription door at a store's root: the door's walks (`test/subscription-walks.ts`) on a fresh scratch store each, and what only a
  * store's keyspace can be asked — a delivery written today read back whole, every field of its lines kept and a v0 line upgraded; a
  * deliverer's record that does not read; a subscription record that does not read, or whose filter does not, left out with its words,
- * never a stop; a scope's floor; a stored wake list converted on read (`selectorsOfWake`); the files of before the keyspace imported; the
+ * never a stop; a scope's agent; a stored wake list converted on read (`selectorsOfWake`); the files of before the keyspace imported; the
  * default door's root; and no file of `src` on the module's spellings, refused.
  */
 import { test } from 'vitest';
@@ -103,16 +103,15 @@ test('a subscription that does not read is left out with its words, naming its k
   names(left[1]?.words, subscriptionKey('torn'), 'is not JSON');
 });
 
-test('REFUSED: a scope whose floor is no level leaves the subscription out, with its words; a floor that is one round-trips', () => {
-  const { door, plant } = store();
-  done(door.subscriptions.put(nameOf('floored'), { ...SUB, scope: { atLeast: 'semi-auto' } }));
-  plant('unfloored', JSON.stringify({ ...SUB, scope: { atLeast: 'on' } }));
+test('a scope that names an agent round-trips', () => {
+  const { door } = store();
+  done(door.subscriptions.put(nameOf('scoped'), { ...SUB, scope: { agent: 'nemia' } }));
   const { listed, left } = done(door.subscriptions.list());
   assert.deepEqual(
     listed.map(({ name, subscription }) => ({ name, subscription })),
-    [{ name: 'floored', subscription: { ...SUB, scope: { atLeast: 'semi-auto' } } }],
+    [{ name: 'scoped', subscription: { ...SUB, scope: { agent: 'nemia' } } }],
   );
-  names(left[0]?.words, subscriptionKey('unfloored'), 'scope.atLeast');
+  assert.deepEqual(left, []);
 });
 
 test('a record that holds the former wake key is converted on read, the record left as it is', () => {

@@ -20,7 +20,7 @@ import { FORMER_TEAM } from './team-names.baseline.ts';
 import { DENIED, feedLineWords, upgraded } from '../src/feed/index.ts';
 import { skillFolders, skillRead } from '../src/skills/skills.store.ts';
 import { WAITS_ON_PERSON } from '../src/retry/waits.ts';
-import { SHIPPED_NEMIA, nemiaDefinition } from '../src/nemia/level.store.ts';
+import { SHIPPED_NEMIA, nemiaDefinition } from '../src/nemia/nemia.store.ts';
 
 const SHIPPED = path.join(import.meta.dirname, '..', 'nemia');
 

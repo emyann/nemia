@@ -5,7 +5,7 @@
 import { ExternalLinkIcon, XIcon } from 'lucide-react';
 import { IconButton } from '@/components/ui/ds';
 import { chatHeaderLine, spendWords } from '@/lib/nemia';
-import type { NemiaLevel } from '@/lib/api/nemia';
+import type { NemiaStatus } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';
 import { NemiaFace } from '../NemiaFace';
 import { routeLink } from '../../nav/routeLink';
@@ -25,7 +25,7 @@ export function ChatHeader({
   mode,
   onClose,
 }: {
-  nemia: NemiaLevel | undefined;
+  nemia: NemiaStatus | undefined;
   presence: Presence;
   mode: ChatMode;
   onClose: () => void;

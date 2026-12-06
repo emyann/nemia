@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import type { NemiaLevel } from '@/lib/api/nemia';
+import type { NemiaStatus } from '@/lib/api/nemia';
 import { unreadChat } from '@/lib/chatFollowing';
 import { UP } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
@@ -31,10 +31,8 @@ const CHAT: NemiaChat = {
   markRead: () => undefined,
 };
 
-/** Where she is: Manual, no task of hers open, a message to wake her. */
-const RESTING: NemiaLevel = {
-  level: 'manual',
-  since: '2026-10-15T12:00:00.000Z',
+/** Where she is: no binding names her, no task of hers open, a message to wake her. */
+const RESTING: NemiaStatus = {
   task: null,
   phase: null,
   sessionId: null,
@@ -44,7 +42,7 @@ const RESTING: NemiaLevel = {
   outdated: false,
   spend: null,
   allows: [],
-  factories: [],
+  bindings: [],
   untrusted: null,
   unkept: null,
 };

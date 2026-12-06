@@ -24,7 +24,6 @@ const templated = {
     harnessSettings: { claude: { model: 'opus' } },
     revisions: 'follow',
     template: { source: 'sdlc', version: '1.2.0', params: { repo: '/repo', strict: true, cap: 3 } },
-    level: 'semi-auto',
     costLines: { build: 80 },
     workflowRepos: { build: 'repo' },
   },
@@ -115,14 +114,13 @@ test("the Api's commands answer the old route's lines, with unschedule by workfl
   assert.deepEqual(answered('factories', 'commands', homed), homed);
 });
 
-test('REFUSED: a condition, a status, a reason, a level or a revisions policy off its words, and another kind', () => {
+test('REFUSED: a condition, a status, a reason or a revisions policy off its words, and another kind', () => {
   const decode = Schema.decodeUnknownSync(Factory);
   const condition = templated.status.conditions[0];
   const withCondition = (c: object) => ({ ...templated, status: { ...templated.status, conditions: [{ ...condition, ...c }] } });
   assert.throws(() => decode(withCondition({ type: 'Ready' })));
   assert.throws(() => decode(withCondition({ status: 'Unknown' })));
   assert.throws(() => decode(withCondition({ reason: 'Because' })));
-  assert.throws(() => decode({ ...templated, spec: { ...templated.spec, level: 'full' } }));
   assert.throws(() => decode({ ...templated, spec: { ...templated.spec, revisions: 'latest' } }));
   assert.throws(() => decode({ ...templated, kind: 'Card' }));
   assert.throws(() => Schema.decodeUnknownSync(FactoryCommands)({ attach: 'x' }));

@@ -541,8 +541,8 @@ resume); bring each gate with what the step proposes in its own words, what was 
 what follows a decision from what is the person's call (scope, cost, meaning, taste); empower the agents; turn a conversation into cards
 in the person's words, filed into the inbox of the factory best suited and chained; send an intent-sized change to the intake; order work
 that collides; fold small fixes into rounds that happen anyway; judge output by its consequence, not its label; tell verified from
-claimed; pace by the quota; pause before a host restarts; re-read the world after any gap; keep a durable log. The levels: Manual is
-Nemia off, Semi-auto stops at every gate, Auto is what the person's custom instruction says it is
+claimed; pace by the quota; pause before a host restarts; re-read the world after any gap; keep a durable log. Her roles: with no binding she is
+off, `edit` stops at every gate, `admin` is what the person's custom instruction says it is
 (`amend-the-nemia-intent-again-87em`).
 
 **For this factory's instruction (building Nemia):** the layers and `docs/architecture.md`; trial merges against main and every landing

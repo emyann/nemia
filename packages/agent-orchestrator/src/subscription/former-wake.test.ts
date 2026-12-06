@@ -42,16 +42,16 @@ describe('selectorsOfWake converts a stored wake list to what each word was sele
       'and the reasons of one list are one selector, in the table’s order whatever the order they were typed in',
     );
   });
-  test('the two lists a store holds today convert to the selectors the package ships, but her level and conflicts lines, which no wake word named', () => {
+  test('the two lists a store holds today convert to the selectors the package ships, but her conflicts line, which no wake word named', () => {
     assert.deepEqual(selectorsOfWake(FORMER_DEFAULT_WAKE), { selectors: [...DEFAULT_SELECTORS], unconverted: [] });
     assert.deepEqual(selectorsOfWake(FORMER_NEMIA_WAKE), {
-      selectors: NEMIA_SELECTORS.filter((s) => s !== 'reason=LevelChanged' && s !== 'reason=ConflictsPending'),
+      selectors: NEMIA_SELECTORS.filter((s) => s !== 'reason=ConflictsPending'),
       unconverted: [],
     });
     assert.deepEqual(
       [...NEMIA_SELECTORS],
-      ['waits=person', 'reason=ToolDenied', 'reason=LevelChanged', 'reason=ConflictsPending'],
-      'her record reads as the intent words it; one converted lacks the level and conflicts lines, and the keeper puts it again (`nemia.test.ts`)',
+      ['waits=person', 'reason=ToolDenied', 'reason=ConflictsPending'],
+      'her record reads as the intent words it; one converted lacks the conflicts line, and the keeper puts it again (`nemia.test.ts`)',
     );
   });
   test('a word the table does not know converts to nothing and is said; the rest of its list still converts', () => {

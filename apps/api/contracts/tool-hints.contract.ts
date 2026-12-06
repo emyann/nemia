@@ -2,7 +2,7 @@
  * What a tool of the MCP port says of itself (apps/api, src/mcp/hints.ts, `toolHints`): MCP's `readOnlyHint` and `destructiveHint`
  * annotations, from the class of the verb the tool is named from (the command table's `class`, `CommandClass`) and the method of the
  * endpoint of `objects`' `Api` it calls. The port forces no ask: whether the host asks the person before a call is the person's own host
- * settings, which read these hints, as a factory's level decides for the inside seat. So a hint never says less than the verb is: a call
+ * settings, which read these hints, as a factory's roles decide for the inside seat. So a hint never says less than the verb is: a call
  * that writes nothing is read-only, and one whose verb asks the person inside (`ask`), is out of an agent's reach there (`none`), or is the
  * setting form of a verb that reads bare, is destructive. Pure.
  */

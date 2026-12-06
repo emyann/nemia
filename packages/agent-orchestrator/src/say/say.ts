@@ -4,6 +4,7 @@
  * `nemia get runs` and `nemia decide` show them (`saidWord`, `saidBeforeWord`, `saidLines`). Pure.
  */
 import type { StepSpec } from '../step/step.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { fenced, prunedWords, tryOf, type Run, type TaskPhase } from '../record/record.ts';
 import { holdWord } from '../wait/wait.ts';
 import type { SaidAfter } from 'objects';
@@ -72,8 +73,9 @@ export function sayRefusal(steps: readonly StepSpec[], run: Run, name: string, p
   if (phase === 'succeeded' || phase === 'failed' || phase === 'stopped') {
     const settled = `${name} is not running: try ${tryOf(run, name)}'s task settled \`${phase}\`, so no session of it is there to hear anything.`;
     if (run.pruned) return `${settled} Nor is it tried again: ${run.id} was ${prunedWords(run.pruned)}.`;
-    if (run.hold)
-      return `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(run.hold.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
+    const held = holdOf(run);
+    if (held)
+      return `${settled} Words for the step go into its next try's brief, and no try is filed while ${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))}: say them once the hold lifts, or lift it first: nemia hold ${run.id} --off.`;
     return `${settled} Words for the step go into its next try's brief, where it may be tried again (nemia decide ${run.id} says): nemia retry ${run.id} ${name} --message "<words>".`;
   }
   return null;

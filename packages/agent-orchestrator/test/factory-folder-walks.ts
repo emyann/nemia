@@ -14,19 +14,16 @@ type Walk = DoorWalk<FactoryDoorShape>;
 
 const nameOf = (name: string) => FactoryName.read(name) satisfies FactoryName;
 
-const since = '2026-11-01T00:00:00.000Z';
-
 /** A file of a factory's folder, at `path`, holding `text`. */
 const aFile = (path: string, text: string) => ({ path, mode: 0o644, bytes: new TextEncoder().encode(text) }) satisfies TreeFile;
 
 /**
- * A factory's folder as a store keeps one: its tree and its base, its level, servers and rules, and what stays with the store — a
+ * A factory's folder as a store keeps one: its tree and its base, servers and rules, and what stays with the store — a
  * proposal.
  */
 const AFOLDER: readonly TreeFile[] = [
   aFile('tree/factory.json', '{"workflows":[],"hires":{}}\n'),
   aFile('applied/factory.json', '{"workflows":[],"hires":{}}\n'),
-  aFile('level.json', `${JSON.stringify({ level: 'auto', since })}\n`),
   aFile('servers.json', `${JSON.stringify({ servers: { docs: { type: 'http', url: 'https://docs.example/mcp' } } })}\n`),
   aFile('RULES.md', 'Say what you changed.\n'),
   aFile('proposals/p-1.json', '{}\n'),
@@ -50,27 +47,25 @@ export const FOLDER_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { files: [], stays: [] },
     },
     {
-      name: 'every file placed, its tree, its base, its level, servers and rules, and nothing under proposals/, which it names as staying',
+      name: 'every file placed, its tree, its base, servers and rules, and nothing under proposals/, which it names as staying',
       walk: ({ door }) => {
         done(door.folder.place(nameOf('acme'), AFOLDER));
         const { files, stays } = done(door.folder.read(nameOf('acme')));
-        return { paths: pathsOf(files), stays, tree: textAt(files, 'tree/factory.json'), level: done(door.level.read(nameOf('acme'))) };
+        return { paths: pathsOf(files), stays, tree: textAt(files, 'tree/factory.json') };
       },
       says: {
-        paths: ['RULES.md', 'applied/factory.json', 'level.json', 'servers.json', 'tree/factory.json'],
+        paths: ['RULES.md', 'applied/factory.json', 'servers.json', 'tree/factory.json'],
         stays: ['proposals'],
         tree: '{"workflows":[],"hires":{}}\n',
-        level: { level: 'auto', since },
       },
     },
     {
-      name: 'a level and servers written through the door are in it',
+      name: 'servers written through the door are in it',
       walk: ({ door }) => {
-        done(door.level.write(nameOf('acme'), { level: 'auto', since }));
         done(door.servers.write(nameOf('acme'), { docs: { type: 'http', url: 'https://docs.example/mcp' } }));
         return pathsOf(done(door.folder.read(nameOf('acme'))).files);
       },
-      says: ['level.json', 'servers.json'],
+      says: ['servers.json'],
     },
     {
       name: 'REFUSED: the default factory, which has no folder to move, is a Conflict',
@@ -116,17 +111,16 @@ export const FOLDER_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   ],
   'folder.remove': [
     {
-      name: 'removed whole, its level with it, then nothing to remove',
+      name: 'removed whole, then nothing to remove',
       walk: ({ door }) => {
         done(door.folder.place(nameOf('acme'), AFOLDER));
         return {
           first: done(door.folder.remove(nameOf('acme'))),
           paths: pathsOf(done(door.folder.read(nameOf('acme'))).files),
-          level: done(door.level.read(nameOf('acme'))) ?? 'none',
           second: done(door.folder.remove(nameOf('acme'))),
         };
       },
-      says: { first: true, paths: [], level: 'none', second: false },
+      says: { first: true, paths: [], second: false },
     },
     {
       name: 'REFUSED: the default factory is a Conflict',

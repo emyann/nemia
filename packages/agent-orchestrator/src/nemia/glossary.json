@@ -1,11 +1,10 @@
 {
   "context": "nemia",
   "title": "Nemia and chat",
-  "about": "The store's own agent, how much she is handed, and what keeps her session.",
+  "about": "The store's own agent, the roles that bind her, and what keeps her session.",
   "paths": [
     "packages/agent-orchestrator/src/nemia",
     "packages/agent-orchestrator/src/chat",
-    "packages/agent-orchestrator/src/level",
     "packages/agent-orchestrator/nemia"
   ],
   "terms": [
@@ -26,19 +25,10 @@
     },
     {
       "term": "Keeper",
-      "meaning": "the Nemia controller (`packages/agent-orchestrator/src/controller/nemia.verb.ts`), the daemon's part that files Nemia's session while any factory is above `manual` or a message of the person's waits in her chat, keeps it operating while a factory's level asks it, and at `manual` puts her to rest once the conversation is quiet.",
+      "meaning": "the Nemia controller (`packages/agent-orchestrator/src/controller/nemia.verb.ts`), the daemon's part that files Nemia's session while a RoleBinding or ClusterRoleBinding names her or a message of the person's waits in her chat, keeps it operating while one does, and with none puts her to rest once the conversation is quiet.",
       "see": {
         "label": "The keeper",
         "href": "/nemia/#the-keeper"
-      }
-    },
-    {
-      "term": "Level",
-      "meaning": "how much a factory hands over to Nemia: `manual`, `semi-auto` or `auto`.",
-      "type": "Level",
-      "see": {
-        "label": "Her levels",
-        "href": "/nemia/#her-levels"
       }
     },
     {
@@ -93,7 +83,7 @@
     },
     {
       "term": "Unkept",
-      "meaning": "where Nemia is when a filing is owed and the keeper's last beat failed (`NemiaState` `unkept`): the keeper tried to file or keep her and was refused. Its words and the time its beats began to fail are in `nemia level`'s `unkept` and her chat's `whyNot`, and the feed carries one `NemiaUnkept` line where the failing began; the keeper tries again each beat.",
+      "meaning": "where Nemia is when a filing is owed and the keeper's last beat failed (`NemiaState` `unkept`): the keeper tried to file or keep her and was refused. Its words and the time its beats began to fail are in `nemia status`'s `unkept` and her chat's `whyNot`, and the feed carries one `NemiaUnkept` line where the failing began; the keeper tries again each beat.",
       "type": "NemiaState"
     },
     {

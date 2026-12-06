@@ -172,7 +172,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'server.paused': ONE,
   'server.wait': ONE,
   'server.feed': { shape: 'stream', why: 'sent one line at a time, never built as one answer' },
-  'nemia.level': ONE,
+  'nemia.status': ONE,
   'nemia.memory': { shape: 'one', why: "Nemia's memory, its facts' names, or one fact read with its words" },
   'nemia.policy': ONE,
   'nemia.reach': ONE,

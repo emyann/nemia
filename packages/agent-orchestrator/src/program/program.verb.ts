@@ -21,7 +21,7 @@ import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
-import { ownBin } from '../nemia/level.store.ts';
+import { ownBin } from '../nemia/nemia.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
   PROGRAM_RESOURCES,

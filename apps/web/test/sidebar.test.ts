@@ -78,9 +78,10 @@ describe('sidebarRunsOf: what each run of the store-wide read counts as', () => 
   });
 });
 
-test('herLine: her level and her session, up unless she is down or resting', () => {
+test('herLine: her role and her session, up unless she is down or resting', () => {
   const up = { down: false, resting: false };
-  assert.equal(herLine('semi-auto', up), 'Semi-auto · up');
-  assert.equal(herLine('manual', { down: true, resting: false }), 'Manual · down');
-  assert.equal(herLine('auto', { down: false, resting: true }), 'Auto · resting');
+  const edit = [{ factory: 'mill', binding: 'nemia', role: 'edit' }];
+  assert.equal(herLine(edit, up), 'Edit · up');
+  assert.equal(herLine([], { down: true, resting: false }), 'Off · down');
+  assert.equal(herLine([{ ...edit[0], role: 'admin' }], { down: false, resting: true }), 'Admin · resting');
 });

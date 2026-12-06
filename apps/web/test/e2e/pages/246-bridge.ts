@@ -17,9 +17,9 @@ const WHY =
   `its registration's \`bridgeSessionId\` is ${MALFORMED.slice(0, 60)}\u2026, not \`session_\` and letters and digits, so no link is` +
   ' built from it: run a Claude Code whose registration this runtime reads.';
 
-/** Where the run's object is read, and Nemia's level. */
+/** Where the run's object is read, and Nemia's status. */
 const isDetail = (url: URL) => url.pathname === `/api/runs/${FAKE.id}`;
-const isLevel = (url: URL) => url.pathname === '/api/level';
+const isStatus = (url: URL) => url.pathname === '/api/nemia';
 
 /** The api's answer to `route`, its JSON changed by `change`: a bridge the e2e's sessions cannot raise, the rest as the api says it. */
 const answered = (change: (body: Record<string, unknown>) => Record<string, unknown>) => async (route: Route) => {
@@ -45,10 +45,9 @@ const bridgedStep = (bridge: typeof UP | typeof DOWN) => (body: Record<string, u
   };
 };
 
-/** Her level with her session up and bridged, its bridge `bridge`: the attach line, then her link or why not, as the api says them. */
-const bridgedLevel = (bridge: typeof UP | typeof DOWN) => (body: Record<string, unknown>) => ({
+/** Her status with her session up and bridged, its bridge `bridge`: the attach line, then her link or why not, as the api says them. */
+const bridgedStatus = (bridge: typeof UP | typeof DOWN) => (body: Record<string, unknown>) => ({
   ...body,
-  level: 'semi-auto',
   task: 'nemia-20261006T080000Z',
   phase: 'working',
   sessionId: '0123456789abcdef',
@@ -116,9 +115,9 @@ async function expectStep(page: Page) {
   }
 }
 
-/** Nemia's section, her level answered with `bridge`: her reach, once read. */
+/** Nemia's section, her status answered with `bridge`: her reach, once read. */
 async function onSettings(page: Page, bridge: typeof UP | typeof DOWN) {
-  await page.route(isLevel, answered(bridgedLevel(bridge)));
+  await page.route(isStatus, answered(bridgedStatus(bridge)));
   await page.reload({ waitUntil: 'load' });
   await idle(page);
   return page.locator('[data-nemia-page] [data-nemia-reach]');

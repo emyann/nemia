@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { UP } from '@/lib/presence';
-import type { NemiaLevel } from '@/lib/api/nemia';
+import type { NemiaStatus } from '@/lib/api/nemia';
 import { ChatEmpty } from './ChatEmpty';
 
 /** Her chat with nothing said yet: her face, her greeting, her tags, and the four chips a person may start with. */
@@ -10,10 +10,8 @@ export default meta;
 /** Where her greeting stands in its story: her side sheet's width, on its ground. */
 const SHEET = { width: 400, padding: 16, background: 'var(--md-sys-color-background)' };
 
-/** Where she is: Semi-auto, keeping two factories. */
-const NEMIA: NemiaLevel = {
-  level: 'semi-auto',
-  since: '2026-10-15T12:00:00.000Z',
+/** Where she is: bound to Edit in two factories. */
+const NEMIA: NemiaStatus = {
   task: null,
   phase: null,
   sessionId: null,
@@ -23,7 +21,10 @@ const NEMIA: NemiaLevel = {
   outdated: false,
   spend: null,
   allows: [],
-  factories: [],
+  bindings: [
+    { factory: 'mill', binding: 'nemia', role: 'edit' },
+    { factory: 'quay', binding: 'nemia', role: 'edit' },
+  ],
   untrusted: null,
   unkept: null,
 };

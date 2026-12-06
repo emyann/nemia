@@ -427,14 +427,10 @@ export const defaultFactoryRefusal = (verb: FactoryWrite) =>
   `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and is read, never written, so ${WRITTEN_BY[verb]} does not take it. ${INSTEAD[verb]}`;
 
 /**
- * The Factory door's refusal of a write of the default factory that no verb refused first: its spec written back (`spec`), or its level,
- * which is the store's (`level`).
- * @param what What was to be written: the default factory's spec (`spec`), or its level (`level`).
+ * The Factory door's refusal of a write of the default factory that no verb refused first: its spec written back.
  */
-export const defaultWriteRefusal = (what: 'spec' | 'level') =>
-  what === 'level'
-    ? `the default factory's level is the store's own: set it with no --factory, nemia level <level>. Nothing was written.`
-    : `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and is read, never written. Write to a factory nemia get factories lists. Nothing was written.`;
+export const defaultWriteRefusal = () =>
+  `\`${DEFAULT_NAMESPACE}\` is the default factory: it holds every run and card that names no factory, and is read, never written. Write to a factory nemia get factories lists. Nothing was written.`;
 
 /**
  * Why `workflow` cannot name a workflow, or undefined: a workflow is named by its folder, which is not empty, not hidden, holds no slash,

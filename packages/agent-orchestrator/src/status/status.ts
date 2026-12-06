@@ -31,6 +31,7 @@ import {
   type TaskPhase,
 } from '../record/record.ts';
 import type { OwnStatus, WhereAStepStands } from '../../contracts/standing.contract.ts';
+import { approvalOf } from '../wait-point/wait-point.ts';
 import { waitFiled } from '../wait-node/index.ts';
 import { satisfiesAfter, stepMeaningOf, takesATry } from '../step-meaning/step-meaning.ts';
 
@@ -50,26 +51,12 @@ export const hasGate = (step: Pick<StepSpec, 'name' | 'gate'>, run: Pick<Run, 'g
 export const gatesOf = (steps: readonly StepSpec[], run: Pick<Run, 'gates'>) => steps.filter((s) => hasGate(s, run)).map((s) => s.name);
 
 /**
- * The approval of the try a step is on, if a person gave one (`nemia approve`). One for an earlier try was spent by the try after it. Pure.
- * @param run The run's record.
- * @param step The step's name.
- */
-export const approvalOf = (run: Run, step: string) => run.approvals?.find((a) => a.step === step && a.try === tryOf(run, step));
-
-/**
  * Whether a step's sessions are filed held open (the runtime's `holdOpen`): its harness, `DEFAULT_HARNESS` where it names none, declares
  * it keeps a session open (`keepsOpen`; agent-runtime's open issue 28). A step on any other is filed to settle when it signs, and a
  * person's word to it is a try of its own. Never a check.
  * @param step The step, its harness among it, `DEFAULT_HARNESS` where it names none.
  */
 export const holdsOpenOn = (step: Pick<StepSpec, 'harness'>) => declarationOf(step.harness)?.can.includes('keepsOpen') === true;
-
-/**
- * The approvals a later try of their step has spent: each names a try the step is past. The tick consumes these, as it does a spent ask.
- * Pure.
- * @param run The run's record.
- */
-export const spentApprovals = (run: Run) => (run.approvals ?? []).filter((a) => a.try < tryOf(run, a.step));
 
 /**
  * What a person accepted of a loop on the try its looping step is on (`nemia approve`). One for an earlier try was spent by the try after

@@ -5,7 +5,7 @@ import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
 import { factoryInboxQuery } from '@/lib/api/inbox';
-import { levelQuery } from '@/lib/api/nemia';
+import { nemiaQuery } from '@/lib/api/nemia';
 import { waitingProposalsQuery } from '@/lib/api/proposals';
 import { type OpenRuns, openRunsQuery } from '@/lib/api/runs';
 import { sidebarCookie } from '@/lib/frameFold';
@@ -13,7 +13,7 @@ import { NemiaChatProvider } from '@/lib/useNemiaChat';
 import { frameRunsQuery } from '../nav/nav';
 import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 import { Sidebar } from './Sidebar';
-import { nemiaLevel } from '../../../.storybook/fixtures/agents';
+import { nemiaStatus } from '../../../.storybook/fixtures/agents';
 import { quietChat, restingChat } from '../../../.storybook/fixtures/frame';
 import { factoryView, openRuns, seeded } from '../../../.storybook/fixtures/proposals';
 import { DRAWN_RUNS, waits } from '../../../.storybook/fixtures/sidebar';
@@ -38,7 +38,7 @@ const drawn = ({ path, factories, open, keptOpen }: Args) => {
           factory === undefined ? open : openRuns(open.waiting.filter((run) => run.factory === factory).length),
         ],
         [openRunsQuery(DEFAULT_NAMESPACE).queryKey, openRuns(open.waiting.filter((run) => run.factory === null).length)],
-        [levelQuery.queryKey, nemiaLevel('semi-auto')],
+        [nemiaQuery.queryKey, nemiaStatus('edit')],
         ...(factory === undefined
           ? []
           : ([
@@ -98,14 +98,14 @@ export const FactoryRuns: Story = {
     await expect(bar.getByRole('link', { name: /MCP/ })).toHaveAttribute('href', '/factories/nemia/mcp');
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();
-    await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-level]')).toHaveTextContent('Semi-auto · up'));
+    await waitFor(() => expect(canvasElement.querySelector('[data-sidebar-role]')).toHaveTextContent('Edit · up'));
     const her = bar.getByRole('link', { name: /^Nemia's page: / });
     await expect(her).toHaveAttribute('href', '/nemia');
     await expect(her).not.toHaveAttribute('aria-current');
   },
 };
 
-/** On her page: her level line is a link to it and lit; no store line and not the account block is. */
+/** On her page: her role line is a link to it and lit; no store line and not the account block is. */
 export const NemiaPage: Story = {
   args: { path: '/nemia' },
   parameters: { at: '/nemia' },
@@ -145,12 +145,12 @@ export const AccountMenu: Story = {
   },
 };
 
-/** Her longest line, `Semi-auto · resting`: it wraps under her name and is read whole. */
+/** Her longest line, `Edit · resting`: it wraps under her name and is read whole. */
 export const HerLineResting: Story = {
   parameters: { at: '/factories/nemia/runs', msw: restingChat },
   play: async ({ canvasElement }) => {
-    const line = canvasElement.querySelector<HTMLElement>('[data-sidebar-level]')!;
-    await waitFor(() => expect(line).toHaveTextContent('Semi-auto · resting'));
+    const line = canvasElement.querySelector<HTMLElement>('[data-sidebar-role]')!;
+    await waitFor(() => expect(line).toHaveTextContent('Edit · resting'));
     await expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
   },
 };

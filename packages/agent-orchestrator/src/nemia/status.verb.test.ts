@@ -1,9 +1,9 @@
 /**
- * How `nemia level` says a person reaches her session, off her task's view as the runtime answers it: the attach line, then her web link
+ * How `nemia status` says a person reaches her session, off her task's view as the runtime answers it: the attach line, then her web link
  * where its bridge is up, why not where it was asked and is not, nothing more where it was not asked; and nothing at all once her task is
- * settled. Read through `bridgeOf`, which every task's view answers the same. Her task read off the keeper's record, or adopted from an
- * older store's level file; where she is, as the one word `state`; and a level set that names no task. On a store
- * of its own at `ROOT`, given as `ENV`.
+ * settled. Read through `bridgeOf`, which every task's view answers the same. Her task read off the keeper's record; where she is, as the
+ * one word `state`, a binding written after she was seen stopped lifting it; and
+ * each binding that names her. On a store of its own at `ROOT`, given as `ENV`.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -14,9 +14,9 @@ import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runOver } from '../../test/placed.ts';
 import type { Env } from '../config/config.store.ts';
-import { LEVEL } from './level.verb.ts';
-import { readLevel, sessionFile, writeLevel, writeSession } from './level.store.ts';
-import fs from 'node:fs';
+import { STATUS } from './status.verb.ts';
+import { writeSession } from './nemia.store.ts';
+import { bindNemia, unbindNemia } from '../../testing.ts';
 import { bridgeOf } from '../views/views.verb.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { engineOf, runWith as runEngine } from '../runtime-client.ts';
@@ -43,30 +43,31 @@ const engineWith = (bridge: TaskView['bridge'], settled: string | null = null) =
     } as unknown as TaskView),
 });
 
-/** `nemia level`, bare, over `engineWith(bridge, settled)`. */
-const levelOver = (bridge: TaskView['bridge'], settled: string | null = null) => runWith(engineWith(bridge, settled), LEVEL.handler({}));
+/** `nemia status` over `engineWith(bridge, settled)`. */
+const statusOver = (bridge: TaskView['bridge'], settled: string | null = null) => runWith(engineWith(bridge, settled), STATUS.handler({}));
 
-describe("`nemia level`'s reach: the attach line, then her web link off her task's view, or why not, and nothing once she is settled", () => {
+describe("`nemia status`'s reach: the attach line, then her web link off her task's view, or why not, and nothing once she is settled", () => {
   beforeAll(() => {
-    writeLevel(ROOT, { level: 'semi-auto', since: '2026-10-06T08:00:00.000Z', task: TASK });
+    writeSession(ROOT, { tasks: [TASK] });
+    bindNemia(ROOT);
   });
   test('her bridge up: the attach line first, then the link', async () => {
-    const up = await levelOver({ url: LINK });
+    const up = await statusOver({ url: LINK });
     assert.deepEqual(up.reach, [ATTACH, LINK], 'the attach line first, then the link');
     assert.deepEqual(up.bridge, { url: LINK, why: null });
   });
   test('her bridge asked and not up: why not, never a promise', async () => {
-    const down = await levelOver({ url: null, why: 'its bridge is not up yet.' });
+    const down = await statusOver({ url: null, why: 'its bridge is not up yet.' });
     assert.deepEqual(down.reach, [ATTACH, 'her web link is not up: its bridge is not up yet.'], 'why not, never a promise');
     assert.deepEqual(down.bridge, { url: null, why: 'its bridge is not up yet.' });
   });
   test('no bridge asked: the attach line alone', async () => {
-    const unasked = await levelOver(undefined);
+    const unasked = await statusOver(undefined);
     assert.deepEqual(unasked.reach, [ATTACH], 'not asked: no web line at all');
     assert.equal(unasked.bridge, null);
   });
   test("a settled task's reach is nothing and its bridge null, whatever its view holds", async () => {
-    const ended = await levelOver({ url: LINK }, 'stopped');
+    const ended = await statusOver({ url: LINK }, 'stopped');
     assert.deepEqual(ended.reach, []);
     assert.equal(ended.bridge, null);
   });
@@ -84,44 +85,45 @@ describe("`nemia level`'s reach: the attach line, then her web link off her task
   });
 });
 
-describe("`nemia level` reads her task off the keeper's record, says a stop from outside apart from a rest, and a set names no task", () => {
+describe("`nemia status` reads her task off the keeper's record, says a stop from outside apart from a rest, and names each binding", () => {
   beforeAll(() => {
-    writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z', task: TASK });
-    fs.rmSync(sessionFile(ROOT), { force: true });
-  });
-  test("an older store's level file names her task: it is hers, with no record of the keeper's", async () => {
-    assert.equal((await levelOver(undefined)).task, TASK);
+    writeSession(ROOT, { tasks: [TASK] });
   });
   test('open: not stopped, not resting', async () => {
-    const open = await levelOver(undefined);
+    const open = await statusOver(undefined);
+    assert.equal(open.task, TASK);
     assert.ok(['filed', 'kept', 'talking'].includes(open.state), 'her task is open');
   });
-  test("ended with no rest of the keeper's: stopped, at manual too, and resting, so a message starts her", async () => {
-    const ended = await levelOver(undefined, 'stopped');
+  test('ended with no rest of the keeper: stopped', async () => {
+    const ended = await statusOver(undefined, 'stopped');
     assert.equal(ended.state, 'stopped');
   });
-  test('put to rest by the keeper: resting, never stopped', async () => {
+  test('put to rest by the keeper, no binding naming her: resting, never stopped', async () => {
+    unbindNemia(ROOT);
     writeSession(ROOT, { tasks: ['nemia-1', TASK], rested: '2026-10-06T09:00:00.000Z' });
-    const rested = await levelOver(undefined, 'stopped');
+    const rested = await statusOver(undefined, 'stopped');
     assert.deepEqual([rested.task, rested.state], [TASK, 'resting']);
   });
-  test('a level set after the keeper saw her stopped lifts it: she rests, no longer stopped', async () => {
+  test('a binding written after the keeper saw her stopped lifts it: she rests, no longer stopped', async () => {
     writeSession(ROOT, { tasks: ['nemia-1', TASK], stoppedSeen: '2026-10-06T09:00:00.000Z' });
-    writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z', asked: '2026-10-06T10:00:00.000Z', task: TASK });
-    const heard = await levelOver(undefined, 'stopped');
+    bindNemia(ROOT, 'acme', 'admin');
+    const heard = await statusOver(undefined, 'stopped');
     assert.notEqual(heard.state, 'stopped');
-    writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z', asked: '2026-10-06T08:30:00.000Z', task: TASK });
-    const silent = await levelOver(undefined, 'stopped');
-    assert.equal(silent.state, 'stopped', 'a level set before the mark is no word after the end');
   });
-  test('a level set writes when the person set it, and names no task of hers', async () => {
-    fs.rmSync(sessionFile(ROOT), { force: true });
-    writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z' });
-    await runWith(engineWith(undefined), LEVEL.handler({ level: 'semi-auto' }));
-    const file = readLevel(ROOT);
-    assert.equal(file?.level, 'semi-auto');
-    assert.ok(file?.asked !== undefined, 'when the person set it');
-    assert.equal(file?.task, undefined, 'no task named: the keeper names her tasks');
-    assert.equal(fs.existsSync(sessionFile(ROOT)), false, "the keeper's record is the keeper's");
+  test('each binding that names her is said with its factory and its role', async () => {
+    bindNemia(ROOT, 'acme', 'admin');
+    const said = await statusOver(undefined);
+    assert.deepEqual(
+      said.bindings.map((one) => [one.factory, one.binding, one.role]),
+      [['acme', 'nemia', 'admin']],
+    );
+  });
+  test("a binding whose subject names another factory's agent nemia is not hers: it is left out", async () => {
+    bindNemia(ROOT, 'quay', 'admin', 'nemia', 'acme');
+    const said = await statusOver(undefined);
+    assert.deepEqual(
+      said.bindings.map((one) => one.factory),
+      ['acme'],
+    );
   });
 });

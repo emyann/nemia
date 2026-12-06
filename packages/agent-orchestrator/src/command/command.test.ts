@@ -249,11 +249,10 @@ test("the help of the commands this CLI still serves — the machine's and those
       '                               nemia up --stats: what the last pass cost, phase by phase — read, not',
       '                               run, so it fits while a daemon holds the store; where none does,',
       '                               nemia tick --stats',
-      '  nemia admit [--at-least <level>] [--auto <agent>]',
+      '  nemia admit [--auto <agent>]',
       "                               a call's admission: the call a session is about to make, on stdin, answered",
       '                               ask where it answers what waits on you;',
-      '                               --at-least: deny a call acting on a run or a factory below the level;',
-      "                               --auto: let through, for a run of a factory at auto, an answer the agent's",
+      "                               --auto: let through an answer the agent's",
       '                               rules you confirmed allow in the run as it stands (nemia policy <agent>)',
     ].join('\n'),
   );

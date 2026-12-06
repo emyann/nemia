@@ -70,7 +70,7 @@ export function removedVerb(argv: readonly string[]) {
           task,
           ...(selectors.length ? { selectors } : {}),
           ...(flags['digest-every'] === undefined ? {} : { digestEvery: Number(flags['digest-every']) }),
-          ...(flags['at-least'] === undefined ? {} : { atLeast: flags['at-least'] }),
+          ...(flags['agent'] === undefined ? {} : { agent: flags['agent'] }),
         }),
     };
   }

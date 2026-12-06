@@ -19,8 +19,6 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { stepsOf } from '../steps/steps.verb.ts';
 import { hasGate } from '../status/status.ts';
-import { levelOfFactory } from '../level/levels.verb.ts';
-import type { Level } from '../level/level.ts';
 import { seenOf } from '../admission/seen.verb.ts';
 import { factsOf, gateRules, listInForce, ruleWords, type Facts, type PolicyRule } from '../auto/index.ts';
 import { readConfirmed, readProposed } from '../auto/auto.store.ts';
@@ -33,7 +31,7 @@ export type WordedRule = PolicyRule & { words: string };
 type Unloaded = { workflow: string; message: string };
 
 /**
- * What an agent's rules reach: the agent; the factory read, and the run where one was named; the factory's level now; the reach of the
+ * What an agent's rules reach: the agent; the factory read, and the run where one was named; the reach of the
  * rules in force over the steps at their gate (`all`, `some`, `none`); a row for each such step; the rules suggested for the steps no rule
  * reaches, each with its words; the whole proposal to propose them by (`proposal`), since a proposal replaces the last one: what the
  * agent proposed already, rules and guidance, with the suggestions added, each over a proposed rule of its id; and each attached
@@ -43,7 +41,6 @@ export type PolicyReach = {
   agent: string;
   factory: string;
   run: string | null;
-  level: Level;
   reach: Reach;
   gates: GateReach[];
   suggested: WordedRule[];
@@ -149,7 +146,6 @@ const reachOf = Effect.fnUntraced(function* (home: string, { name: agent, factor
     agent,
     factory,
     run: runId ?? null,
-    level: yield* levelOfFactory(read.factory),
     reach,
     gates: rows,
     suggested: suggested.map((rule) => ({ ...rule, words: ruleWords(rule) })),

@@ -70,7 +70,7 @@ export default {
       await photograph(page, path.join(OUT, `chat-down-waiting-${await themeOf(page)}.png`), { fullPage: true });
       back();
 
-      const stopping = herChat({ level: 'manual', session: 'up' });
+      const stopping = herChat({ session: 'up' });
       try {
         await page.reload({ waitUntil: 'load' });
         await idle(page);

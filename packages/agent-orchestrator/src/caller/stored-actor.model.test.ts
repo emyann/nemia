@@ -6,7 +6,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Schema } from 'effect';
-import { StoredActor } from './stored-actor.ts';
+import { StoredActor } from './stored-actor.model.ts';
 
 const read = Schema.decodeUnknownSync(StoredActor);
 

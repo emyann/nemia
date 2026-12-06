@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
 import { Actor, refusedIn } from 'objects';
-import { StoredActor } from '../caller/stored-actor.ts';
+import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
   CARDS_FOLDER,

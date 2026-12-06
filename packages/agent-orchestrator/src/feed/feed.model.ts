@@ -5,7 +5,7 @@
  * write through `Subscription`, `Delivery` and `FeedLine`, pattern on create, nominal on read.
  */
 import { Schema } from 'effect';
-import { StoredActor } from '../caller/stored-actor.ts';
+import { StoredActor } from '../caller/stored-actor.model.ts';
 import { brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { RunId, StepName, TaskId, TryNumber } from '../record/record.model.ts';

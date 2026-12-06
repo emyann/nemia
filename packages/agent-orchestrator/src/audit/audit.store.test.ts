@@ -1,0 +1,92 @@
+/**
+ * The Audit door over a keyspace in memory: entries of several days are read newest first, a page and its `continue` skip and repeat none
+ * across a day, `since` and `user` narrow the read, and the sweep removes the days before the kept ones and keeps the boundary day.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { Effect } from 'effect';
+import type { AuditEventRecord } from './audit.model.ts';
+import { auditDoorMemory } from './memory.store.ts';
+import { AuditDoor } from './audit.store.ts';
+import { auditRead, auditSwept } from './audit.verb.ts';
+
+const entry = (auditID: string, at: string, username = 'alice') =>
+  ({
+    auditID,
+    requestReceivedTimestamp: at,
+    stageTimestamp: at,
+    requestURI: '/api/x',
+    verb: 'create',
+    endpoint: 'runs.labels',
+    user: { username, groups: ['system:authenticated'] },
+    responseStatus: { code: 200, status: 'Success' },
+  }) satisfies AuditEventRecord;
+
+const THREE = [
+  entry('a', '2026-12-01T10:00:00.000Z'),
+  entry('b', '2026-12-02T10:00:00.000Z', 'bob'),
+  entry('c', '2026-12-02T11:00:00.000Z'),
+  entry('d', '2026-12-03T09:00:00.000Z'),
+];
+
+const on = <A>(program: Effect.Effect<A, unknown, AuditDoor>) =>
+  Effect.runPromise(
+    Effect.provide(
+      Effect.gen(function* () {
+        for (const e of THREE) yield* (yield* AuditDoor).events.record(e);
+        return yield* program;
+      }),
+      auditDoorMemory(),
+    ),
+  );
+
+test('the entries of three days are read newest first, and a page and its continue skip and repeat none', async () => {
+  const [all, first, second] = await on(
+    Effect.gen(function* () {
+      const everything = yield* auditRead({ limit: null });
+      const one = yield* auditRead({ limit: 3 });
+      const two = yield* auditRead({ limit: 3, continue: one.metadata.continue });
+      return [everything, one, two] as const;
+    }),
+  );
+  assert.deepEqual(
+    all.items.map((e) => e.auditID),
+    ['d', 'c', 'b', 'a'],
+  );
+  assert.deepEqual([...first.items, ...second.items].map((e) => e.auditID), ['d', 'c', 'b', 'a']);
+  assert.equal(second.metadata.continue, undefined);
+});
+
+test('a user and a time narrow the read, a time that is none is refused', async () => {
+  const [mine, since] = await on(
+    Effect.gen(function* () {
+      return [
+        yield* auditRead({ user: 'alice', limit: null }),
+        yield* auditRead({ since: '2026-12-02T10:30:00Z', limit: null }),
+      ] as const;
+    }),
+  );
+  assert.deepEqual(mine.items.map((e) => e.auditID), ['d', 'c', 'a']);
+  assert.deepEqual(since.items.map((e) => e.auditID), ['d', 'c']);
+  const refused = await on(Effect.flip(auditRead({ since: 'yesterday', limit: null })));
+  assert.equal(refused._tag, 'Invalid');
+});
+
+test('the sweep removes the days before the kept ones and keeps the boundary day', async () => {
+  const swept = await on(
+    Effect.gen(function* () {
+      const removed = yield* auditSwept(new Date('2026-12-02T00:00:00.000Z'));
+      return { removed, left: yield* auditRead({ limit: null }) };
+    }),
+  );
+  assert.equal(swept.removed, 0);
+  assert.equal(swept.left.items.length, 4);
+  const later = await on(
+    Effect.gen(function* () {
+      const removed = yield* auditSwept(new Date('2027-01-01T12:00:00.000Z'));
+      return { removed, left: yield* auditRead({ limit: null }) };
+    }),
+  );
+  assert.equal(later.removed, 1);
+  assert.deepEqual(later.left.items.map((e) => e.auditID), ['d', 'c', 'b']);
+});

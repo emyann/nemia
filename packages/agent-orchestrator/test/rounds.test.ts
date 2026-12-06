@@ -31,7 +31,7 @@ import {
   roundDueNote,
   roundRun,
   sayRun,
-  PERSON,
+  OWNER,
   startRun,
   runWith,
 } from '../src/runner.ts';
@@ -177,7 +177,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
   s.test('round 1: implement is filed and told something while it works; `nemia retry --round` refuses a round still running', async () => {
     id = await startedLoop(looped('', '', { ship: ['gate: true'] }));
     stage.board().settle(`${id}-implement`, 'working');
-    await over(sayRun(id, 'implement', 'Leave the parser alone.', { caller: PERSON }));
+    await over(sayRun(id, 'implement', 'Leave the parser alone.', { caller: OWNER }));
     await assert.rejects(
       over(roundRun(id)),
       refusedAs('Conflict', "round 1 of review's loop is still running", `nemia get runs ${id}`, `nemia cancel ${id}`),

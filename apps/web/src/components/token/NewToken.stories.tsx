@@ -3,16 +3,15 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { TokenMint, TokenMinted } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { factoryPlacesQuery } from '@/lib/api/factories';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 import { NewToken } from './NewToken';
 
 /** The token the api answers once, as the story's mint is made. */
 const MADE: TokenMinted = {
   name: 'ops-laptop',
-  holder: 'agent',
-  agent: 'ops-laptop',
-  roles: [{ kind: 'ClusterRole', name: 'view' }],
+  user: 'operator',
+  mintedBy: 'owner',
+  userRoles: [{ kind: 'ClusterRole', name: 'view' }],
   createdAt: '2026-12-04T10:00:00.000Z',
   expiresAt: '2027-01-03T10:00:00.000Z',
   expired: false,
@@ -26,15 +25,7 @@ const meta: Meta<typeof NewToken> = {
   args: { about: "for a caller outside Nemia's runs" },
   render: (args) => (
     <QueryClientProvider
-      client={seeded([
-        [
-          factoryPlacesQuery.queryKey,
-          [
-            { name: 'nemia', default: true },
-            { name: 'acme', default: false },
-          ],
-        ],
-      ])}
+      client={seeded([])}
     >
       <div style={{ width: 720 }}>
         <NewToken {...args} />
@@ -46,27 +37,27 @@ export default meta;
 
 type Story = StoryObj<typeof NewToken>;
 
-/** Nothing picked: Create token is held until there is a name and a role. */
+/** Nothing typed: Create token is held until there is a name, and the user is `owner` to start with. */
 export const Empty: Story = {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('button', { name: 'Create token' })).toBeDisabled();
   },
 };
 
-/** A name, the view role and every factory picked, the 30 days left as they are. */
+/** A name and a user typed, the 30 days left as they are. */
 export const Filled: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop');
-    await userEvent.click(form.getByRole('radio', { name: /Every factory/ }));
-    await userEvent.click(form.getByRole('checkbox', { name: /view/ }));
+    await userEvent.clear(form.getByRole('textbox', { name: 'User' }));
+    await userEvent.type(form.getByRole('textbox', { name: 'User' }), 'operator');
     await expect(form.getByRole('radio', { name: /In 30 days/ })).toBeChecked();
     await expect(form.getByRole('button', { name: 'Create token' })).toBeEnabled();
   },
 };
 
 /**
- * Create pressed: the api is sent the name, every factory's absence, the role and an expiry 30 days on, and the
+ * Create pressed: the api is sent the name, the user and an expiry 30 days on, and the
  * token is shown once with its Copy.
  */
 export const Created: Story = {
@@ -76,7 +67,7 @@ export const Created: Story = {
       http.post('/api/tokens', async ({ request }) => {
         const sent = (await request.json()) as TokenMint;
         const days = (Date.parse(sent.expiresAt ?? '') - Date.now()) / 86_400_000;
-        if (sent.name !== 'ops-laptop' || sent.factory !== undefined || days < 29 || days > 31)
+        if (sent.name !== 'ops-laptop' || sent.user !== 'operator' || days < 29 || days > 31)
           return HttpResponse.json({ error: 'the request is not what the form should send' }, { status: 422 });
         return HttpResponse.json(MADE, { status: 201 });
       }),
@@ -85,8 +76,8 @@ export const Created: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop');
-    await userEvent.click(form.getByRole('radio', { name: /Every factory/ }));
-    await userEvent.click(form.getByRole('checkbox', { name: /view/ }));
+    await userEvent.clear(form.getByRole('textbox', { name: 'User' }));
+    await userEvent.type(form.getByRole('textbox', { name: 'User' }), 'operator');
     await userEvent.click(form.getByRole('button', { name: 'Create token' }));
     await form.findByText('Your token, shown once:');
     await expect(canvasElement.querySelector('[data-copy-id]')?.getAttribute('data-copy-id')).toBe(MADE.token);
@@ -114,7 +105,6 @@ export const Refused: Story = {
   play: async ({ canvasElement }) => {
     const form = within(canvasElement);
     await userEvent.type(form.getByRole('textbox', { name: 'Name' }), 'ops-laptop');
-    await userEvent.click(form.getByRole('checkbox', { name: /view/ }));
     await userEvent.click(form.getByRole('button', { name: 'Create token' }));
     await form.findByText(/already kept/);
     await expect(canvasElement.querySelector('[data-new-token-created]')).toBeNull();

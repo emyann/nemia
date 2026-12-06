@@ -672,7 +672,7 @@ describe("a wordless `nemia retry` asked while a gated step's harness blocked it
   s.test('`nemia retry --off` takes the ask back, set aside with who and when, and the approval files what follows', async () => {
     const back = await handled(
       RETRY,
-      { runId: id, step: 'plan', off: true, actor: { kind: 'person', token: 'laptop' } },
+      { runId: id, step: 'plan', off: true, actor: { kind: 'user', user: 'owner', token: 'laptop' } },
       { e: b.e, env: ENV },
     );
     assert.deepEqual([back.try, back.takenBack?.actor?.token, back.stray], [2, 'laptop', undefined]);

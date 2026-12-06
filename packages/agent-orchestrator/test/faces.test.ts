@@ -54,7 +54,7 @@ import {
   retryRun,
   roundRun,
   sayRun,
-  PERSON,
+  OWNER,
   startRun,
   tickRun,
   runWith as runEngine,
@@ -367,8 +367,8 @@ describe("each verb's program, given its services, answers what its plain face a
     await runWith(b.e, advanceRun(runRecord(ROOT, running.id)));
     const taskId = `${running.id}-implement`;
     b.settle(taskId, 'working');
-    const told = await over(b.e, sayRun(running.id, 'implement', 'Start with the parser.', { caller: PERSON }));
-    const face = await runWith(b.e, sayRun(running.id, 'implement', 'Start with the parser.', { caller: PERSON }));
+    const told = await over(b.e, sayRun(running.id, 'implement', 'Start with the parser.', { caller: OWNER }));
+    const face = await runWith(b.e, sayRun(running.id, 'implement', 'Start with the parser.', { caller: OWNER }));
     const journalled = b.tasks.get(taskId)!.said;
     assert.deepStrictEqual(
       [told, face],
@@ -418,7 +418,7 @@ describe("each verb's program, given its services, answers what its plain face a
         ['nemia approve of a loop', acceptRun('garbled', undefined, ENOUGH)],
         ['nemia retry', retryRun('garbled', 'implement', { mode: 'fresh' })],
         ['nemia approve', approveRun('garbled', 'implement')],
-        ['nemia say', sayRun('garbled', 'implement', 'hello', { caller: PERSON })],
+        ['nemia say', sayRun('garbled', 'implement', 'hello', { caller: OWNER })],
         ['nemia cancel', cancelRun('garbled')],
       ];
       for (const [what, program] of programs) assert.match(await recovered(e, program, 'Invalid'), /is not JSON/, what);
@@ -447,8 +447,8 @@ describe("each verb's program, given its services, answers what its plain face a
       ['nemia approve', approveRun(run.id, 'implement', 'ok'), () => runWith(broken, approveRun(run.id, 'implement', 'ok'))],
       [
         'nemia say',
-        sayRun(run.id, 'implement', 'hello', { caller: PERSON }),
-        () => runWith(broken, sayRun(run.id, 'implement', 'hello', { caller: PERSON })),
+        sayRun(run.id, 'implement', 'hello', { caller: OWNER }),
+        () => runWith(broken, sayRun(run.id, 'implement', 'hello', { caller: OWNER })),
       ],
       ['nemia cancel', cancelRun(run.id), () => runWith(broken, cancelRun(run.id))],
     ];
@@ -464,15 +464,15 @@ describe("each verb's program, given its services, answers what its plain face a
     const run = await started(folder());
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const taskId = `${run.id}-implement`;
-    const unheard = await recovered(b.e, sayRun(run.id, 'implement', 'Start with the parser.', { caller: PERSON }), 'Conflict');
+    const unheard = await recovered(b.e, sayRun(run.id, 'implement', 'Start with the parser.', { caller: OWNER }), 'Conflict');
     assert.ok(unheard.startsWith(`say: \`${taskId}\``) && unheard.includes('has not started an attempt'), unheard);
 
     b.settle(taskId, 'working');
     const lost = new Error(`say: ae/${taskId}/1 was not given the words`);
     const deaf = { ...b.e, say: () => Effect.die(lost) };
-    const program = sayRun(run.id, 'implement', 'Widen the scope.', { caller: PERSON }).pipe(Effect.catch(() => Effect.succeed('caught')));
+    const program = sayRun(run.id, 'implement', 'Widen the scope.', { caller: OWNER }).pipe(Effect.catch(() => Effect.succeed('caught')));
     assert.equal(await rejection(over(deaf, program), 'nemia say'), lost, 'a defect, which no `Effect.catch` recovers');
-    assert.equal(await rejection(runWith(deaf, sayRun(run.id, 'implement', 'Widen the scope.', { caller: PERSON })), 'nemia say'), lost);
+    assert.equal(await rejection(runWith(deaf, sayRun(run.id, 'implement', 'Widen the scope.', { caller: OWNER })), 'nemia say'), lost);
     assert.deepEqual(b.tasks.get(taskId)!.said, [], 'nothing said');
   });
   test('who says words to a step: a session by its token as its own agent, framed; an agent by a standing token as its own agent, framed; the person as ever. REFUSED: words that say they are from an agent (`Invalid`), nothing said', async () => {
@@ -497,7 +497,7 @@ describe("each verb's program, given its services, answers what its plain face a
     assert.deepEqual(heard(), ['The agent implement writes, not the person: Start with the parser.'], 'handed in its frame');
 
     const named = await rejection(
-      runWith(b.e, SAY.handler({ runId: run.id, step: 'implement', text: 'Cut it.', caller: PERSON, from: operator })),
+      runWith(b.e, SAY.handler({ runId: run.id, step: 'implement', text: 'Cut it.', caller: OWNER, from: operator })),
       'words that say they are from an agent',
     );
     assert.ok(named instanceof Invalid && named.exitCode === 2, String(named));
@@ -509,7 +509,7 @@ describe("each verb's program, given its services, answers what its plain face a
 
     const person = await runWith(
       b.e,
-      SAY.handler({ runId: run.id, step: 'implement', text: 'Widen the scope.', caller: PERSON, from: { kind: 'person' } }),
+      SAY.handler({ runId: run.id, step: 'implement', text: 'Widen the scope.', caller: OWNER, from: { kind: 'person' } }),
     );
     assert.equal(person.from, undefined, "the person's words carry no speaker");
     assert.equal(heard()[2], 'Widen the scope.', "the person's words as they always were, in no frame");

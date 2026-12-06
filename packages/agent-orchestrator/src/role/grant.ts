@@ -1,15 +1,12 @@
 /**
- * Whether the roles bound to a caller grant a request (`grantOf`), proved by `contracts/role-grant.contract.ts`: the person is
- * granted everything, as the built-in `admin` holds them; a subject, where one rule of one binding that holds it covers the request.
- * Pure.
+ * Whether the roles bound to a caller grant a request (`grantOf`), proved by `contracts/role-grant.contract.ts`: nobody is granted but
+ * by a binding that holds the caller (a User subject the user of its name, the built-in `system:owner` the user `owner`), where one rule of
+ * one binding covers the request. Pure.
  */
 import type { RoleRule, RoleSubject } from 'objects';
 import type { BoundGrant, GrantBinding, GrantCaller, GrantOf, GrantRequest } from '../../contracts/role-grant.contract.ts';
-import type { TokenGrantsOf } from '../../contracts/token-grants.contract.ts';
 
 export type { BoundGrant, GrantAnswer, GrantBy, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
-
-type Subject = Extract<GrantCaller, { readonly kind: 'subject' }>;
 
 /**
  * The resource a rule names for `request`: its resource, and `<resource>/<sub-resource>` where it has one.
@@ -23,7 +20,7 @@ const resourceOf = (request: GrantRequest) =>
  * @param subject A subject of the binding.
  * @param binding The binding.
  */
-const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' }>, binding: GrantBinding) =>
+const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' | 'User' }>, binding: GrantBinding) =>
   subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
 /**
@@ -33,8 +30,10 @@ const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' }>, 
  * @param binding The binding.
  * @param caller The caller.
  */
-const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: Subject) => {
+const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: GrantCaller) => {
   if (subject.kind === 'Group') return subject.name === 'system:authenticated';
+  if (subject.kind === 'User') return caller.kind === 'user' && subject.name === caller.name;
+  if (caller.kind === 'user') return false;
   const namespace = namespaceOf(subject, binding);
   if (namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;
@@ -47,7 +46,7 @@ const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: Subject) 
  * @param grant One binding with its rules.
  * @param caller The caller.
  */
-const holds = (grant: BoundGrant, caller: Subject) => grant.subjects.some((subject) => isCaller(subject, grant.binding, caller));
+const holds = (grant: BoundGrant, caller: GrantCaller) => grant.subjects.some((subject) => isCaller(subject, grant.binding, caller));
 
 /**
  * Whether `grant`'s binding covers `request`'s factory: a ClusterRoleBinding every one, a RoleBinding its own.
@@ -63,11 +62,11 @@ const inScope = (grant: BoundGrant, request: GrantRequest) =>
  * @param request The request.
  * @param caller The caller.
  */
-const covers = (rule: RoleRule, request: GrantRequest, caller: Subject) =>
+const covers = (rule: RoleRule, request: GrantRequest, caller: GrantCaller) =>
   rule.resources.includes(resourceOf(request)) &&
   rule.verbs.includes(request.verb) &&
   (rule.resourceNames.length === 0 || (request.name !== null && rule.resourceNames.includes(request.name))) &&
-  (rule.ownRun !== true || (request.run !== null && request.run === caller.run));
+  (rule.ownRun !== true || (request.run !== null && caller.kind === 'subject' && request.run === caller.run));
 
 /**
  * Whether the roles bound to `caller` grant `request`, and by what.
@@ -76,34 +75,9 @@ const covers = (rule: RoleRule, request: GrantRequest, caller: Subject) =>
  * @param bound Every binding that could hold the caller, each with its role's rules.
  */
 export const grantOf: GrantOf = (request, caller, bound) => {
-  if (caller.kind === 'person') return { decision: 'granted', by: { kind: 'person' } };
   const grant = bound.find((one) => holds(one, caller) && inScope(one, request) && one.rules.some((rule) => covers(rule, request, caller)));
   const rule = grant?.rules.find((candidate) => covers(candidate, request, caller));
   if (grant === undefined || rule === undefined) return { decision: 'ungranted' };
-  return { decision: 'granted', by: { kind: 'binding', binding: grant.binding, role: grant.role, rule } };
+  return { decision: 'granted', by: { binding: grant.binding, role: grant.role, rule } };
 };
 
-/**
- * Whether `grant` holds the group of every caller (`system:authenticated`).
- * @param grant One binding with its rules.
- */
-const holdsEveryCaller = (grant: BoundGrant) =>
-  grant.subjects.some((subject) => subject.kind === 'Group' && subject.name === 'system:authenticated');
-
-/**
- * The grants a caller presenting an agent's standing token is judged by: each role the token holds, bound by the token to the agent it was
- * minted for alone, in its factory (store-wide where it has none), and of what the store binds only the bindings of the
- * group of every caller.
- * @param token The token: its name, the agent it was minted for and its factory.
- * @param roles Each role it holds with its rules as the store keeps them.
- * @param bound Every binding that could hold the caller, each with its role's rules.
- */
-export const tokenGrantsOf: TokenGrantsOf = (token, roles, bound) => [
-  ...roles.map((held) => ({
-    binding: { kind: 'Token' as const, name: token.name, namespace: token.factory },
-    subjects: [{ kind: 'Agent' as const, name: token.agent }],
-    role: held.role,
-    rules: held.rules,
-  })),
-  ...bound.filter((grant) => grant.binding.kind !== 'Token' && holdsEveryCaller(grant)),
-];

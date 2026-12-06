@@ -58,9 +58,10 @@ export const ProposalChange = Schema.Struct({
 });
 export type ProposalChange = typeof ProposalChange.Type;
 
-/** Who proposed: the agent of the session that called, and its run and step where it was a run's (all absent: the person). */
+/** Who proposed: the agent of the session that called, and its run and step where it was a run's, or the user (all absent: the user `owner`). */
 export const ProposedBy = Schema.Struct({
-  agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent of the session that called; absent for the person.' })),
+  user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that proposed it; absent for an agent, and for the owner on a record that names none.' })),
+  agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent of the session that called; absent for a user.' })),
   run: Schema.optionalKey(
     Schema.String.annotate({ description: "The id of the run the session was a step of; absent where it was no run's." }),
   ),
@@ -68,17 +69,12 @@ export const ProposedBy = Schema.Struct({
 });
 export type ProposedBy = typeof ProposedBy.Type;
 
-/** Who approved: the person, or an agent under the rule named. */
+/** Who approved: the person outright, or a user or an agent under the rule named. */
 export const ApprovedByOf = Schema.Struct({
   by: Schema.Literals(APPROVED_BY).annotate({ description: 'Who approved it: the person, or an agent under a rule.' }),
+  user: Schema.optionalKey(Schema.String.annotate({ description: 'The user that approved it: owner for an approval outright, or the user whose bindings judged the rule.' })),
   agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent that approved it, where one did.' })),
   rule: Schema.optionalKey(Schema.String.annotate({ description: 'The id of the rule the agent approved it under.' })),
-  token: Schema.optionalKey(
-    Schema.String.annotate({
-      description:
-        'The name of the standing token the agent approved it with, where it presented one: its roles judge the approval, then and later.',
-    }),
-  ),
   at: Schema.String.annotate({ description: 'When it was approved, as an ISO 8601 time.' }),
 });
 export type ApprovedByOf = typeof ApprovedByOf.Type;

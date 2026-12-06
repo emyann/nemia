@@ -7,7 +7,7 @@
  * decline, which takes the proposal out of what waits, is said in the frame's snackbar.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PROPOSAL_OFFERS, type AccessChange, type ChangeVerb, type Proposal, type ProposalChange, type ProposalOffers } from 'objects';
+import { OWNER_USER, PROPOSAL_OFFERS, type AccessChange, type ChangeVerb, type Proposal, type ProposalChange, type ProposalOffers } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Instant } from '@/components/time/Instant';
 import { Pending, CutPress } from '@/components/look';
@@ -112,10 +112,10 @@ function ChangeRow({ factory, change, proposal }: { factory: string; change: Pro
   );
 }
 
-/** Who proposed `proposal`, in words: the agent, of a run's step where one made it, else the person. */
+/** Who proposed `proposal`, in words: the agent, of a run's step where one made it, else the user (`owner` where the record names none). */
 const proposerOf = (proposal: Proposal) => {
   const by = proposal.status.proposedBy;
-  const who = by.agent ?? 'you';
+  const who = by.agent ?? by.user ?? OWNER_USER;
   return by.run ? `${who}, in ${by.step ? `${by.step} of ` : ''}${by.run}` : who;
 };
 
@@ -123,8 +123,8 @@ const proposerOf = (proposal: Proposal) => {
 const approverOf = (proposal: Proposal) => {
   const by = proposal.status.approvedBy;
   if (!by) return null;
-  if (by.by === 'person') return 'you';
-  return `${by.agent ?? 'an agent'}, under ${by.rule ? `the rule ${by.rule}` : 'a rule you confirmed'}`;
+  if (by.by === 'person') return by.user ?? OWNER_USER;
+  return `${by.agent ?? by.user ?? 'an agent'}, under ${by.rule ? `the rule ${by.rule}` : 'a rule you confirmed'}`;
 };
 
 /**

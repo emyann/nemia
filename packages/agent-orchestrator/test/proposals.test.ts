@@ -23,12 +23,12 @@ import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
-import { mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
+import { mintStandingToken, revokeStandingToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
 import { plantFactory, writeFactoryLevel, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
@@ -121,8 +121,6 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
     run: runId ?? null,
     workflow: null,
     step: runId === undefined ? null : 'design',
-    token: null,
-    roles: null,
     asks: false,
   };
   return answered satisfies Caller;
@@ -142,7 +140,7 @@ async function devChanged(factoryName: string, body: string) {
 /** A Role of `factory` for `agent`, written by the person and bound to it: the approval of proposals, and `resources` with `verbs`. */
 const bound = async (factoryName: string, agent: string, resources: string[], verbs: ('create' | 'update' | 'delete')[]) => {
   await run(
-    rolePut(PERSON, factoryName, `${agent}-approves`, {
+    rolePut(OWNER, factoryName, `${agent}-approves`, {
       rules: [
         { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
         { resources, resourceNames: [], verbs },
@@ -150,7 +148,7 @@ const bound = async (factoryName: string, agent: string, resources: string[], ve
     }),
   );
   await run(
-    roleBindingPut(PERSON, factoryName, `${agent}-approves`, {
+    roleBindingPut(OWNER, factoryName, `${agent}-approves`, {
       roleRef: { kind: 'Role', name: `${agent}-approves` },
       subjects: [{ kind: 'Agent', name: agent }],
     }),
@@ -187,7 +185,7 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
     assert.equal(planIn(tree), was, 'nothing is written while it waits');
   });
   test('approved by the person: applied at once, the tree written, a revision named, and what the workflow held before kept', async () => {
-    applied = await run(approveProgram(PERSON, 'story', proposed.metadata.name, PLACE));
+    applied = await run(approveProgram(OWNER, 'story', proposed.metadata.name, PLACE));
     assert.equal(applied.status.phase, 'applied', applied.status.message);
     assert.equal(applied.status.approvedBy?.by, 'person');
     assert.match(planIn(tree), /Plan it twice\./);
@@ -197,18 +195,18 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
     assert.equal(before.steps.find((s) => s.name === 'plan')?.body.trim(), 'Plan the change.');
   });
   test('undone: a new proposal of the workflow as it stood, approved and applied, the tree back as it was', async () => {
-    const undo = await run(undoProgram(PERSON, 'story', applied.metadata.name, PLACE));
+    const undo = await run(undoProgram(OWNER, 'story', applied.metadata.name, PLACE));
     assert.equal(undo.status.phase, 'waiting');
     assert.notEqual(undo.metadata.name, applied.metadata.name);
-    const back = await run(approveProgram(PERSON, 'story', undo.metadata.name, PLACE));
+    const back = await run(approveProgram(OWNER, 'story', undo.metadata.name, PLACE));
     assert.equal(back.status.phase, 'applied');
     assert.equal(planIn(tree), was);
   });
   test('REFUSED: an undo of what was not applied (Conflict), a decline of what is applied (Conflict)', async () => {
-    const waiting = await run(proposeProgram(PERSON, 'story', { objects: [await devChanged('story', 'Again.\n')] }, PLACE));
-    assert.equal((await refusalOf(undoProgram(PERSON, 'story', waiting.metadata.name, PLACE)))._tag, 'Conflict');
-    assert.equal((await refusalOf(declineProgram(PERSON, 'story', applied.metadata.name)))._tag, 'Conflict');
-    const declined = await run(declineProgram(PERSON, 'story', waiting.metadata.name));
+    const waiting = await run(proposeProgram(OWNER, 'story', { objects: [await devChanged('story', 'Again.\n')] }, PLACE));
+    assert.equal((await refusalOf(undoProgram(OWNER, 'story', waiting.metadata.name, PLACE)))._tag, 'Conflict');
+    assert.equal((await refusalOf(declineProgram(OWNER, 'story', applied.metadata.name)))._tag, 'Conflict');
+    const declined = await run(declineProgram(OWNER, 'story', waiting.metadata.name));
     assert.equal(declined.status.phase, 'declined');
   });
 });
@@ -219,10 +217,10 @@ test('REFUSED stale: the workflow written between propose and approve leaves the
     proposeProgram(agentOf('implementer', 'stale'), 'stale', { objects: [await devChanged('stale', 'Mine.\n')] }, PLACE),
   );
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nSomeone else wrote this.\n');
-  const after = await run(approveProgram(PERSON, 'stale', proposed.metadata.name, PLACE));
+  const after = await run(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE));
   assert.equal(after.status.phase, 'stale');
   assert.match(planIn(tree), /Someone else wrote this\./);
-  assert.equal((await refusalOf(approveProgram(PERSON, 'stale', proposed.metadata.name, PLACE))).reason, 'not-waiting');
+  assert.equal((await refusalOf(approveProgram(OWNER, 'stale', proposed.metadata.name, PLACE))).reason, 'not-waiting');
 });
 
 /** A file of the `dev` workflow of `tree`, by its name, or undefined where it is not there. */
@@ -257,13 +255,13 @@ describe("a Workflow proposal carries its folder's scripts: applied whole, undon
     fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'logo.png'), picture);
     proposed = await run(
       proposeProgram(
-        PERSON,
+        OWNER,
         'scripts',
         { objects: [await devFiles('scripts', [{ path: 'check.ts', text: 'process.exit(1);\n' }])] },
         PLACE,
       ),
     );
-    applied = await run(approveProgram(PERSON, 'scripts', proposed.metadata.name, PLACE));
+    applied = await run(approveProgram(OWNER, 'scripts', proposed.metadata.name, PLACE));
   });
   test("applied: the tree's script holds the proposal's text, one the spec leaves out is gone, a picture is left", () => {
     assert.equal(applied.status.phase, 'applied', applied.status.message);
@@ -277,20 +275,20 @@ describe("a Workflow proposal carries its folder's scripts: applied whole, undon
       { path: 'check.ts', text: 'process.exit(0);\n' },
       { path: 'old.ts', text: 'export {};\n' },
     ]);
-    const undo = await run(undoProgram(PERSON, 'scripts', applied.metadata.name, PLACE));
-    const back = await run(approveProgram(PERSON, 'scripts', undo.metadata.name, PLACE));
+    const undo = await run(undoProgram(OWNER, 'scripts', applied.metadata.name, PLACE));
+    const back = await run(approveProgram(OWNER, 'scripts', undo.metadata.name, PLACE));
     assert.equal(back.status.phase, 'applied', back.status.message);
     assert.equal(devFile(tree, 'check.ts'), 'process.exit(0);\n');
     assert.equal(devFile(tree, 'old.ts'), 'export {};\n');
   });
   test('REFUSED stale: a script edited after the read leaves the proposal stale at approval, and is refused Conflict at propose', async () => {
     const read = await devFiles('scripts', [{ path: 'check.ts', text: 'process.exit(2);\n' }]);
-    const waiting = await run(proposeProgram(PERSON, 'scripts', { objects: [read] }, PLACE));
+    const waiting = await run(proposeProgram(OWNER, 'scripts', { objects: [read] }, PLACE));
     fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'check.ts'), 'process.exit(3);\n');
-    const after = await run(approveProgram(PERSON, 'scripts', waiting.metadata.name, PLACE));
+    const after = await run(approveProgram(OWNER, 'scripts', waiting.metadata.name, PLACE));
     assert.equal(after.status.phase, 'stale');
     assert.equal(devFile(tree, 'check.ts'), 'process.exit(3);\n');
-    assert.equal((await refusalOf(proposeProgram(PERSON, 'scripts', { objects: [read] }, PLACE)))._tag, 'Conflict');
+    assert.equal((await refusalOf(proposeProgram(OWNER, 'scripts', { objects: [read] }, PLACE)))._tag, 'Conflict');
   });
 });
 
@@ -310,9 +308,9 @@ test('an Agent proposal carries its result schema: accepted, applied with the sc
     metadata: { name: 'grader' },
     spec: { keys: { output: output.file }, output, instructions: 'Grade the change.\n' },
   };
-  const proposed = await run(proposeProgram(PERSON, 'graded', { objects: [object] }, PLACE));
+  const proposed = await run(proposeProgram(OWNER, 'graded', { objects: [object] }, PLACE));
   assert.equal(proposed.status.phase, 'waiting');
-  const applied = await run(approveProgram(PERSON, 'graded', proposed.metadata.name, PLACE));
+  const applied = await run(approveProgram(OWNER, 'graded', proposed.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.equal(fs.readFileSync(path.join(tree, 'workflows', 'agents', output.file), 'utf8'), GRADES);
   const now = await run(currentOf(PLACE, 'graded', 'Agent', 'grader'));
@@ -333,8 +331,8 @@ test("an Agent's `overridable:` line is served in its spec and written by a prop
       spec: { ...(now.spec as object), overridable },
     }) satisfies ProposedObject;
 
-  const offered = await run(proposeProgram(PERSON, 'offered', { objects: [offering(read, 'output, fence')] }, PLACE));
-  assert.equal((await run(approveProgram(PERSON, 'offered', offered.metadata.name, PLACE))).status.phase, 'applied');
+  const offered = await run(proposeProgram(OWNER, 'offered', { objects: [offering(read, 'output, fence')] }, PLACE));
+  assert.equal((await run(approveProgram(OWNER, 'offered', offered.metadata.name, PLACE))).status.phase, 'applied');
   assert.match(fs.readFileSync(file, 'utf8'), /^overridable: output, fence$/m);
   const now = await run(currentOf(PLACE, 'offered', 'Agent', 'implementer'));
   assert.equal((now.spec as { overridable?: unknown }).overridable, 'output, fence');
@@ -346,12 +344,12 @@ test("an Agent's `overridable:` line is served in its spec and written by a prop
     metadata: { name: 'implementer', resourceVersion: kept.version ?? undefined },
     spec: { ...without, instructions: 'Design it well.\n' },
   };
-  const left = await run(proposeProgram(PERSON, 'offered', { objects: [instructed] }, PLACE));
-  assert.equal((await run(approveProgram(PERSON, 'offered', left.metadata.name, PLACE))).status.phase, 'applied');
+  const left = await run(proposeProgram(OWNER, 'offered', { objects: [instructed] }, PLACE));
+  assert.equal((await run(approveProgram(OWNER, 'offered', left.metadata.name, PLACE))).status.phase, 'applied');
   assert.match(fs.readFileSync(file, 'utf8'), /^overridable: output, fence$/m, 'a spec that leaves it out keeps the line');
 
-  const undone = await run(undoProgram(PERSON, 'offered', offered.metadata.name, PLACE));
-  assert.equal((await run(approveProgram(PERSON, 'offered', undone.metadata.name, PLACE))).status.phase, 'applied');
+  const undone = await run(undoProgram(OWNER, 'offered', offered.metadata.name, PLACE));
+  assert.equal((await run(approveProgram(OWNER, 'offered', undone.metadata.name, PLACE))).status.phase, 'applied');
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /^overridable:/m, 'the undo puts back no line, as it was');
 
   const misspelt: ProposedObject = {
@@ -362,7 +360,7 @@ test("an Agent's `overridable:` line is served in its spec and written by a prop
     },
     spec: { overrideable: 'output' },
   };
-  const refused = await refusalOf(proposeProgram(PERSON, 'offered', { objects: [misspelt] }, PLACE));
+  const refused = await refusalOf(proposeProgram(OWNER, 'offered', { objects: [misspelt] }, PLACE));
   assert.equal(refused._tag, 'Invalid');
   assert.match(refused.message ?? '', /`overrideable`/);
 });
@@ -411,7 +409,7 @@ describe("a Skill proposal carries its folder's other text files: read at any de
       spec: { ...(now.spec as object), files },
     };
     applied = await run(
-      approveProgram(PERSON, 'skilled', (await run(proposeProgram(PERSON, 'skilled', { objects: [object] }, PLACE))).metadata.name, PLACE),
+      approveProgram(OWNER, 'skilled', (await run(proposeProgram(OWNER, 'skilled', { objects: [object] }, PLACE))).metadata.name, PLACE),
     );
     assert.equal(applied.status.phase, 'applied', applied.status.message);
     assert.equal(tidyFile(tree, 'ref/new.md'), 'New.\n');
@@ -420,8 +418,8 @@ describe("a Skill proposal carries its folder's other text files: read at any de
     assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(dir, 'logo.png'))), picture);
   });
   test('undone: the files as they stood', async () => {
-    const undo = await run(undoProgram(PERSON, 'skilled', applied.metadata.name, PLACE));
-    const back = await run(approveProgram(PERSON, 'skilled', undo.metadata.name, PLACE));
+    const undo = await run(undoProgram(OWNER, 'skilled', applied.metadata.name, PLACE));
+    const back = await run(approveProgram(OWNER, 'skilled', undo.metadata.name, PLACE));
     assert.equal(back.status.phase, 'applied', back.status.message);
     assert.equal(tidyFile(tree, 'notes/old.md'), 'Old.\n');
     assert.equal(tidyFile(tree, 'run.sh'), 'echo one\n');
@@ -434,7 +432,7 @@ describe("a Skill proposal carries its folder's other text files: read at any de
       metadata: { name: 'tidy', resourceVersion: read.version ?? undefined },
       spec: { ...(read.spec as object), files: [{ path: '../escape.md', text: 'x' }] },
     };
-    assert.equal((await refusalOf(proposeProgram(PERSON, 'skilled', { objects: [out] }, PLACE)))._tag, 'Invalid');
+    assert.equal((await refusalOf(proposeProgram(OWNER, 'skilled', { objects: [out] }, PLACE)))._tag, 'Invalid');
     assert.equal(fs.existsSync(path.join(tree, 'workflows', 'skills', 'escape.md')), false);
   });
 });
@@ -463,7 +461,7 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
       spec: { ...(now.spec as object), description: 'Home two.' },
     };
     applied = await run(
-      approveProgram(PERSON, 'homed', (await run(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE))).metadata.name, PLACE),
+      approveProgram(OWNER, 'homed', (await run(proposeProgram(OWNER, 'homed', { objects: [object] }, PLACE))).metadata.name, PLACE),
     );
     assert.equal(applied.status.phase, 'applied', applied.status.message);
     assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home two\./);
@@ -481,7 +479,7 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
       metadata: { name: 'solo', resourceVersion: read.version ?? undefined },
       spec: { ...(read.spec as object), description: 'Solo two.' },
     };
-    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [object] }, PLACE)))._tag, 'Conflict');
+    assert.equal((await refusalOf(proposeProgram(OWNER, 'homed', { objects: [object] }, PLACE)))._tag, 'Conflict');
   });
   test("a create of a name the home holds is Conflict, and of a name neither holds lands in the tree's skills", async () => {
     const create = (name: string) =>
@@ -490,12 +488,12 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
         metadata: { name },
         spec: { name, description: 'New one.', body: 'Body.\n' },
       }) satisfies ProposedObject;
-    assert.equal((await refusalOf(proposeProgram(PERSON, 'homed', { objects: [create('board')] }, PLACE)))._tag, 'Conflict');
+    assert.equal((await refusalOf(proposeProgram(OWNER, 'homed', { objects: [create('board')] }, PLACE)))._tag, 'Conflict');
     const made = await run(
       approveProgram(
-        PERSON,
+        OWNER,
         'homed',
-        (await run(proposeProgram(PERSON, 'homed', { objects: [create('fresh')] }, PLACE))).metadata.name,
+        (await run(proposeProgram(OWNER, 'homed', { objects: [create('fresh')] }, PLACE))).metadata.name,
         PLACE,
       ),
     );
@@ -504,8 +502,8 @@ describe("a Skill of the factory's home is read, proposed, approved and undone w
     assert.equal(fs.existsSync(path.join(tree, 'home', '.claude', 'skills', 'fresh')), false);
   });
   test("undone: the home's skill as it stood", async () => {
-    const undo = await run(undoProgram(PERSON, 'homed', applied.metadata.name, PLACE));
-    const back = await run(approveProgram(PERSON, 'homed', undo.metadata.name, PLACE));
+    const undo = await run(undoProgram(OWNER, 'homed', applied.metadata.name, PLACE));
+    const back = await run(approveProgram(OWNER, 'homed', undo.metadata.name, PLACE));
     assert.equal(back.status.phase, 'applied', back.status.message);
     assert.match(fs.readFileSync(path.join(home, 'SKILL.md'), 'utf8'), /Home one\./);
   });
@@ -533,7 +531,7 @@ test('a Factory proposal read and approved with nothing moved between applies it
   const tree = factory('wired');
   const object = await factoryChanged('wired', { rules: 'Ours.' });
   const proposed = await run(proposeProgram(agentOf('implementer', 'wired'), 'wired', { objects: [object] }, PLACE));
-  assert.equal((await run(approveProgram(PERSON, 'wired', proposed.metadata.name, PLACE))).status.phase, 'applied');
+  assert.equal((await run(approveProgram(OWNER, 'wired', proposed.metadata.name, PLACE))).status.phase, 'applied');
   assert.equal(fs.readFileSync(path.join(tree, 'RULES.md'), 'utf8').trim(), 'Ours.');
   const before = await factoryChanged('wired', { rules: 'Theirs.' });
   await personRules('wired', 'The person wrote these.');
@@ -555,7 +553,7 @@ test("REFUSED stale: the rules or the instruction written after the Factory was 
     await write();
     const written = factoryParts(tree);
     assert.notDeepEqual(written, was, part);
-    const after = await run(approveProgram(PERSON, 'edited', proposed.metadata.name, PLACE));
+    const after = await run(approveProgram(OWNER, 'edited', proposed.metadata.name, PLACE));
     assert.equal(after.status.phase, 'stale', part);
     assert.deepEqual(factoryParts(tree), written, `the person's ${part} stands`);
   }
@@ -572,7 +570,7 @@ test("a status move alone leaves a Factory proposal fresh: its version is its ge
     conditions: [{ type: 'Applied', status: 'True', reason: 'Rendered', message: 'ok', lastTransitionTime: '2026-11-09T00:00:00.000Z' }],
     observedGeneration: 1,
   });
-  assert.equal((await run(approveProgram(PERSON, 'moving', proposed.metadata.name, PLACE))).status.phase, 'applied');
+  assert.equal((await run(approveProgram(OWNER, 'moving', proposed.metadata.name, PLACE))).status.phase, 'applied');
 });
 
 test('REFUSED as it is written: a workflow the Workflow door refuses leaves the proposal failed, naming nothing written, and the tree as it was', async () => {
@@ -581,8 +579,8 @@ test('REFUSED as it is written: a workflow the Workflow door refuses leaves the 
   const object = await devChanged('failing', 'x\n');
   const spec = object.spec as { steps: { name: string; keys: Record<string, unknown>; body: string }[] };
   const placeless = { ...object, spec: { ...spec, steps: spec.steps.map((st) => ({ ...st, keys: { budget: 5 } })) } };
-  const p = await run(proposeProgram(PERSON, 'failing', { objects: [placeless] }, PLACE));
-  const after = await run(approveProgram(PERSON, 'failing', p.metadata.name, PLACE));
+  const p = await run(proposeProgram(OWNER, 'failing', { objects: [placeless] }, PLACE));
+  const after = await run(approveProgram(OWNER, 'failing', p.metadata.name, PLACE));
   assert.equal(after.status.phase, 'failed');
   assert.deepEqual(after.status.written, []);
   assert.equal(planIn(tree), was);
@@ -603,7 +601,7 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
     );
   const p = await make('At the end.\n');
   assert.deepEqual(p.status.proposedBy, { agent: 'implementer', run: 'r1', step: 'design' });
-  const approved = await run(approveProgram(PERSON, 'runend', p.metadata.name, PLACE));
+  const approved = await run(approveProgram(OWNER, 'runend', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved', 'its run is read on a pass, not at approval');
   for (const state of ['running', 'waiting', 'failed', undefined] as const) {
     assert.deepEqual(await run(proposalsPass(PLACE, () => state)), [], `${state ?? 'unread'}: nothing moves`);
@@ -615,7 +613,7 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
   assert.match(planIn(tree), /At the end\./);
 
   const q = await make('Never.\n');
-  await run(approveProgram(PERSON, 'runend', q.metadata.name, PLACE));
+  await run(approveProgram(OWNER, 'runend', q.metadata.name, PLACE));
   await run(proposalsPass(PLACE, () => 'cancelled'));
   assert.equal((await run(proposalGet('runend', q.metadata.name))).status.phase, 'dropped');
   assert.doesNotMatch(planIn(tree), /Never/);
@@ -632,7 +630,7 @@ async function approvedRunEnd(factoryName: string, runId: string) {
       PLACE,
     ),
   );
-  await run(approveProgram(PERSON, factoryName, p.metadata.name, PLACE));
+  await run(approveProgram(OWNER, factoryName, p.metadata.name, PLACE));
   return p.metadata.name;
 }
 
@@ -646,7 +644,7 @@ test('a decline made while an apply is under way leaves the proposal declined wi
       name,
       PLACE,
       () =>
-        Effect.flatMap(declineProgram(PERSON, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
+        Effect.flatMap(declineProgram(OWNER, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
     ),
   );
   assert.equal(after?.status.phase, 'declined');
@@ -662,7 +660,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   const { phase: _phase, ...status } = read.status;
   const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   assert.equal(claimed.status.phase, 'applying');
-  assert.equal((await refusalOf(declineProgram(PERSON, 'claimed', name)))._tag, 'Conflict');
+  assert.equal((await refusalOf(declineProgram(OWNER, 'claimed', name)))._tag, 'Conflict');
   assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
   for (const held of ['same', 'unknown'] as const) {
     assert.deepEqual(
@@ -752,7 +750,7 @@ test('an agent approves at auto where its roles grant the approval and the chang
   const approved = await run(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved');
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
-  await run(roleBindingRemove(PERSON, 'deleg', 'reviewer-approves'));
+  await run(roleBindingRemove(OWNER, 'deleg', 'reviewer-approves'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('deleg', p.metadata.name));
   assert.equal(back.status.phase, 'waiting');
@@ -761,11 +759,18 @@ test('an agent approves at auto where its roles grant the approval and the chang
   assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'ungranted');
 });
 
-test("an agent approving under a standing token is judged by the token's roles alone, and the approval holds only while the token does", async () => {
+test('a user other than the owner approving is judged by the bindings that name it alone, and the approval holds only while its binding does', async () => {
   const tree = factory('tokapp', 'auto');
   await plantRun('r6', 'tokapp');
-  await bound('tokapp', 'reviewer', ['workflows'], ['update']);
-  await ruleConfirmed('reviewer', {
+  await run(
+    rolePut(OWNER, 'tokapp', 'approver', {
+      rules: [
+        { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
+        { resources: ['workflows'], resourceNames: [], verbs: ['update'] },
+      ],
+    }),
+  );
+  await ruleConfirmed('reviewer-ops', {
     factory: 'tokapp',
     resources: ['workflows'],
     resourceNames: [],
@@ -773,50 +778,31 @@ test("an agent approving under a standing token is judged by the token's roles a
     widens: false,
     proposedBy: [],
   });
-  await run(
-    rolePut(PERSON, 'tokapp', 'approver', {
-      rules: [
-        { resources: ['proposals/approve'], resourceNames: [], verbs: ['create'] },
-        { resources: ['workflows'], resourceNames: [], verbs: ['update'] },
-      ],
-    }),
-  );
-  const holding = (token: string, roles: Caller['roles']) => ({ ...agentOf('reviewer', 'tokapp'), token, roles }) satisfies Caller;
-  mintPersonToken(ROOT, 'reviewer-view', new Date(), {
-    kind: 'agent',
-    agent: 'reviewer',
-    factory: 'tokapp',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
-  });
-  mintPersonToken(ROOT, 'reviewer-ops', new Date(), {
-    kind: 'agent',
-    agent: 'reviewer',
-    factory: 'tokapp',
-    roles: [{ kind: 'Role', name: 'approver' }],
-  });
+  const asUser = (name: string) => ({ kind: 'user', name, token: name }) satisfies Caller;
   const p = await run(
     proposeProgram(
       agentOf('implementer', 'tokapp', 'r6'),
       'tokapp',
-      { objects: [await devChanged('tokapp', 'Approved by a token.\n')], applyAt: 'run-end' },
+      { objects: [await devChanged('tokapp', 'Approved by a user.\n')], applyAt: 'run-end' },
       PLACE,
     ),
   );
-  const view = holding('reviewer-view', [{ kind: 'ClusterRole', name: 'view' }]);
   assert.equal(
-    (await refusalOf(approveProgram(view, 'tokapp', p.metadata.name, PLACE))).reason,
+    (await refusalOf(approveProgram(asUser('reviewer-ops'), 'tokapp', p.metadata.name, PLACE))).reason,
     'ungranted',
-    'the agent’s binding is not the token’s',
+    'a user no binding names holds nothing',
   );
-  const ops = holding('reviewer-ops', [{ kind: 'Role', name: 'approver' }]);
-  const approved = await run(approveProgram(ops, 'tokapp', p.metadata.name, PLACE));
-  assert.deepEqual(
-    [approved.status.phase, approved.status.approvedBy?.agent, approved.status.approvedBy?.token],
-    ['approved', 'reviewer', 'reviewer-ops'],
+  await run(
+    roleBindingPut(OWNER, 'tokapp', 'reviewer-ops-approves', {
+      roleRef: { kind: 'Role', name: 'approver' },
+      subjects: [{ kind: 'User', name: 'reviewer-ops' }],
+    }),
   );
+  const approved = await run(approveProgram(asUser('reviewer-ops'), 'tokapp', p.metadata.name, PLACE));
+  assert.deepEqual([approved.status.phase, approved.status.approvedBy?.user], ['approved', 'reviewer-ops']);
   await run(proposalsPass(PLACE, () => 'succeeded'));
-  assert.equal((await run(proposalGet('tokapp', p.metadata.name))).status.phase, 'applied', 'the token still holds');
-  assert.match(planIn(tree), /Approved by a token/);
+  assert.equal((await run(proposalGet('tokapp', p.metadata.name))).status.phase, 'applied', 'the binding still holds');
+  assert.match(planIn(tree), /Approved by a user/);
   const q = await run(
     proposeProgram(
       agentOf('implementer', 'tokapp', 'r6'),
@@ -825,11 +811,11 @@ test("an agent approving under a standing token is judged by the token's roles a
       PLACE,
     ),
   );
-  await run(approveProgram(ops, 'tokapp', q.metadata.name, PLACE));
-  revokePersonToken(ROOT, 'reviewer-ops');
+  await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
+  await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-approves'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('tokapp', q.metadata.name));
-  assert.equal(back.status.phase, 'waiting', 'the token retired, the approval goes back to the person');
+  assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
   assert.doesNotMatch(planIn(tree), /Second/);
 });
 
@@ -858,9 +844,9 @@ test('REFUSED ungranted: an agent whose roles grant the approval and workflows a
   assert.equal((await run(proposalGet('reach', both.metadata.name))).status.phase, 'waiting');
   assert.doesNotMatch(planIn(tree), /Reach/);
 
-  await run(rolePut(PERSON, 'reach', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
+  await run(rolePut(OWNER, 'reach', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
   await run(
-    roleBindingPut(PERSON, 'reach', 'updates-only', {
+    roleBindingPut(OWNER, 'reach', 'updates-only', {
       roleRef: { kind: 'Role', name: 'updates-only' },
       subjects: [{ kind: 'Agent', name: 'closer' }],
     }),
@@ -928,7 +914,7 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
     [['agents', 'widens']],
   );
   assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'widen'), 'widen', p.metadata.name, PLACE))).reason, 'no-rule');
-  const applied = await run(approveProgram(PERSON, 'widen', p.metadata.name, PLACE));
+  const applied = await run(approveProgram(OWNER, 'widen', p.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied');
   assert.match(fs.readFileSync(path.join(tree, 'workflows', 'agents', 'implementer.md'), 'utf8'), /git diff/);
 
@@ -960,9 +946,9 @@ test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one 
   const refused = await refusalOf(POLICY_CONFIRM.handler({ name: 'shipper', id: 'too-far', words: ruleWords(past) }));
   assert.deepEqual([refused._tag, refused.exitCode], ['Invalid', 2]);
   assert.equal(fs.existsSync(confirmedFile(ROOT, 'shipper')), false, 'nothing is confirmed');
-  await run(rolePut(PERSON, 'confirm', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
+  await run(rolePut(OWNER, 'confirm', 'updates-only', { rules: [{ resources: ['workflows'], resourceNames: [], verbs: ['update'] }] }));
   await run(
-    roleBindingPut(PERSON, 'confirm', 'drifter-updates', {
+    roleBindingPut(OWNER, 'confirm', 'drifter-updates', {
       roleRef: { kind: 'Role', name: 'updates-only' },
       subjects: [{ kind: 'Agent', name: 'drifter' }],
     }),
@@ -1000,30 +986,30 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     spec: { volumes: [{ path: '/x', readOnly: false }] },
     verb: 'update',
   };
-  assert.equal((await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [settings] }, PLACE)))._tag, 'Invalid');
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [settings] }, PLACE)))._tag, 'Invalid');
   const level: ProposedObject = { ...settings, spec: { level: 'auto' } };
-  assert.equal((await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [level] }, PLACE)))._tag, 'Invalid');
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [level] }, PLACE)))._tag, 'Invalid');
   const lined: ProposedObject = { ...settings, spec: { costLines: { build: 80 } } };
-  const costLines = await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [lined] }, PLACE));
+  const costLines = await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [lined] }, PLACE));
   assert.equal(costLines._tag, 'Invalid');
   assert.ok(costLines.message?.includes('nemia edit factories/'), costLines.message);
   const shapeless: ProposedObject = { ...object, spec: { steps: 'none' } };
-  assert.equal((await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [shapeless] }, PLACE)))._tag, 'Invalid');
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [shapeless] }, PLACE)))._tag, 'Invalid');
   for (const apart of [{ needs: [] }, { description: 'Build it.' }]) {
     const resolved: ProposedObject = { ...object, spec: { ...(object.spec as object), ...apart } };
-    const refused = await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [resolved] }, PLACE));
+    const refused = await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [resolved] }, PLACE));
     assert.equal(refused._tag, 'Invalid', `a Workflow's spec with ${Object.keys(apart).join()} apart, which its README says`);
     assert.ok(refused.message?.includes('nemia get workflows'), refused.message);
   }
   const moved: ProposedObject = { ...object, metadata: { ...object.metadata, resourceVersion: 'not-it' } };
-  assert.equal((await refusalOf(proposeProgram(PERSON, 'refuse', { objects: [moved] }, PLACE)))._tag, 'Conflict');
-  assert.equal((await refusalOf(proposeProgram(PERSON, 'default', { objects: [object] }, PLACE)))._tag, 'Invalid');
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [moved] }, PLACE)))._tag, 'Conflict');
+  assert.equal((await refusalOf(proposeProgram(OWNER, 'default', { objects: [object] }, PLACE)))._tag, 'Invalid');
   const p = await run(proposeProgram(agentOf('implementer', 'refuse'), 'refuse', { objects: [object] }, PLACE));
   const decline = await refusalOf(declineProgram(agentOf('reviewer', 'refuse'), 'refuse', p.metadata.name));
   assert.deepEqual([decline._tag, decline.reason], ['Forbidden', 'person-only']);
   plantFactory(ROOT, 'plain', JSON.stringify({ volumes: [{ path: scratch('wf-proposals-plain-'), readOnly: false }] }));
   const untemplated = await refusalOf(
-    proposeProgram(PERSON, 'plain', { objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
+    proposeProgram(OWNER, 'plain', { objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
   );
   assert.equal(untemplated._tag, 'Invalid', 'a factory made from no template has no tree a proposal writes');
   assert.doesNotMatch(String(untemplated.message), /nemia propose yours/, 'it names no command that is not there');
@@ -1058,7 +1044,7 @@ test('a Role and a RoleBinding are proposed, and only the person approves them: 
   await bound('access', 'reviewer', ['roles', 'rolebindings'], ['update']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
   assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'person-only']);
-  const applied = await run(approveProgram(PERSON, 'access', filed.metadata.name, PLACE));
+  const applied = await run(approveProgram(OWNER, 'access', filed.metadata.name, PLACE));
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
   assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);

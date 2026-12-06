@@ -33,7 +33,7 @@ import { appliedDir, digestOf, entriesIn, replaceBase, resolutionsFile, swapTree
 import { factoryText, plantKey, readStatus, recordText } from '../testing.ts';
 import { appliedKey } from '../src/factory/door/index.ts';
 import { approveProgram, declineProgram } from '../src/approval/approve.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { mintToken } from '../src/token/token.store.ts';
 import { factoryTyped } from './factory-typed.ts';
 import type { StartedAnswer } from './typed.ts';
@@ -372,10 +372,10 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
   s.test(
     'the person approves both proposals, and they apply: the tree holds the workflow and the rules as the choices composed them',
     async () => {
-      const applied = await stage.runWith(stage.board().e, approveProgram(PERSON, 'crew', proposal, PLACE));
+      const applied = await stage.runWith(stage.board().e, approveProgram(OWNER, 'crew', proposal, PLACE));
       assert.equal(applied.status.phase, 'applied');
       await reconciled(factory('crew'));
-      const factoryApplied = await stage.runWith(stage.board().e, approveProgram(PERSON, 'crew', rules, PLACE));
+      const factoryApplied = await stage.runWith(stage.board().e, approveProgram(OWNER, 'crew', rules, PLACE));
       assert.equal(factoryApplied.status.phase, 'applied', "a pass between them leaves the Factory's proposal fresh");
       assert.equal(textIn(tree(), RULES), 'Never push on a Friday, nor on a weekend.\n\nWrite the tests first, always.\n');
       assert.match(textIn(tree(), REVIEW), /^budget: 9$/m);
@@ -452,7 +452,7 @@ describe("a workflow's resolution declined: the status says to resolve again, an
     assert.deepEqual(await proposalsOf('refused'), [first]);
   });
   s.test('declined, the conflict carries its phase, and the status says to resolve it again', async () => {
-    await stage.runWith(stage.board().e, declineProgram(PERSON, 'refused', first));
+    await stage.runWith(stage.board().e, declineProgram(OWNER, 'refused', first));
     const status = await reconciled(factory('refused'));
     assert.deepEqual(
       status.upgrade?.conflicts.map((c) => [c.at, c.proposal]),
@@ -576,7 +576,7 @@ describe('a workflow whose step writes checkFailurePolicy as a block map: a conf
     });
   });
   s.test('approved, the upgrade applies, and the applied implement.md keeps its map as it was written', async () => {
-    const approved = await stage.runWith(stage.board().e, approveProgram(PERSON, name, proposed, PLACE));
+    const approved = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
     assert.equal(approved.status.phase, 'applied');
     const merged = await reconciled(factory(name));
     assert.deepEqual([merged.version, merged.conditions[0].reason], ['0.2.0', 'Upgraded']);
@@ -630,7 +630,7 @@ describe("an upgrade onto a version whose step writes named checks: the tree's o
     assert.equal('check' in implement.keys, false, "the tree's `check:` gone, as the template's side has it");
   });
   s.test("approved, the upgrade applies, and the applied implement runs the template's checks", async () => {
-    const approved = await stage.runWith(stage.board().e, approveProgram(PERSON, name, proposed, PLACE));
+    const approved = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
     assert.equal(approved.status.phase, 'applied', approved.status.message);
     const merged = await reconciled(factory(name));
     assert.deepEqual([merged.version, merged.conditions[0].reason], ['0.2.0', 'Upgraded']);
@@ -705,7 +705,7 @@ describe("a tree edited after its apply: the resolution is proposed on the tree 
     );
   });
   s.test('approved, the upgrade applies, and the applied dev keeps the added file and the changed step', async () => {
-    const approved = await stage.runWith(stage.board().e, approveProgram(PERSON, name, proposed, PLACE));
+    const approved = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
     assert.equal(approved.status.phase, 'applied', approved.status.message);
     const merged = await reconciled(factory(name));
     assert.deepEqual([merged.version, merged.conditions[0].reason], ['0.2.0', 'Upgraded']);
@@ -727,7 +727,7 @@ describe('a tree written between the resolve and the approval: the approval is r
     fs.writeFileSync(path.join(treeDir(ROOT, name), PICTURES), 'export const pictures = false;\n');
   });
   s.test('approved, it is stale: nothing written, its message the resolve line of the conflict, the upgrade still waiting', async () => {
-    const after = await stage.runWith(stage.board().e, approveProgram(PERSON, name, proposed, PLACE));
+    const after = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
     assert.equal(after.status.phase, 'stale');
     assert.ok(after.status.message?.includes(`nemia factory resolve ${name} '${SCRIPT_LINE}'`), after.status.message);
     assert.equal(textIn(treeDir(ROOT, name), SCRIPT), SCRIPT_AT.ours);
@@ -751,7 +751,7 @@ describe("a tree whose step carries a harness's block: the resolution's proposal
     assert.deepEqual(implement.keys.disallowedTools, ['Bash(*:4318*)', 'Bash(*:4317*)']);
   });
   s.test('approved, the upgrade applies, and the applied implement keeps its block', async () => {
-    const approved = await stage.runWith(stage.board().e, approveProgram(PERSON, name, proposed, PLACE));
+    const approved = await stage.runWith(stage.board().e, approveProgram(OWNER, name, proposed, PLACE));
     assert.equal(approved.status.phase, 'applied', approved.status.message);
     const merged = await reconciled(factory(name));
     assert.deepEqual([merged.version, merged.conditions[0].reason], ['0.2.0', 'Upgraded']);

@@ -1028,7 +1028,7 @@ const PINNED: Record<string, string[]> = {
     'kindsTakenUp',
     'knownAt',
     'credentialKeptNow',
-    'mintPersonToken',
+    'mintStandingToken',
     'addFactoryAt',
     'attachWorkflowAt',
     'clearFactories',

@@ -235,6 +235,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.list': at('list', 'tokens', null, 'token ls'),
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
+  'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
   'session.signIn': at('create', 'session', null, null),
   'session.signOut': at('delete', 'session', null, null),
   'roles.list': at('list', 'roles', null, 'get'),

@@ -2,7 +2,7 @@
  * The session token, as a run meets it: a step's session is filed a token of its try's own in its environment (`SESSION_TOKEN`), the
  * store keeps only its digest's record, and the api's question — who a request is from (`sessionCaller`) — answers the step's agent while
  * the try is the live one, `session-ended` once it settled or a later try replaced it, `unknown-token` for one the store never minted,
- * and the person for none. Nemia's session is filed one too, in no factory. A standing token is its holder — the person, or an agent —
+ * and the person for none. Nemia's session is filed one too, in no factory. A standing token is its user — the owner, or another —
  * whatever the route needs, until it is retired by name; none, where the route needs one, is refused. `nemia token add`, `ls` and `rm` as
  * the api calls them. A step's check and a command node are filed a token of their own, their agent's, refused once their task settled.
  * Kinds are asserted, never sentences.
@@ -24,7 +24,7 @@ import { artifactsDir } from '../src/record/record.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { sessionCaller } from '../src/token/caller.verb.ts';
 import type { TokenNeed } from '../src/token/token.ts';
-import { tokenDigest, mintToken, mintPersonToken, revokePersonToken } from '../src/token/token.store.ts';
+import { tokenDigest, mintToken, mintStandingToken, revokeStandingToken } from '../src/token/token.store.ts';
 import { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from '../src/token/commands.verb.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -129,7 +129,7 @@ describe('a step is filed a session token, which names its agent while its try i
     });
   });
   s.test('a program presenting none, to what needs none, is the person under no token', async () => {
-    assert.deepEqual(await callerBy(undefined), { kind: 'person', token: null });
+    assert.deepEqual(await callerBy(undefined), { kind: 'user', name: 'owner', token: null });
   });
   s.test('once its try settled, the token is refused session-ended', async () => {
     stage.board().settle(`${id}-implement`, 'failed', { outcome: 'blocked', summary: 'stuck', artifacts: [], needs: null });
@@ -204,11 +204,6 @@ describe('a command node is filed once its parent signed off, its line run on th
   s.test('a request presenting its token is the agent it names, at the node', async () => {
     const caller = await callerBy(tokenOf(node()));
     assert.deepEqual(caller.kind === 'agent' ? [caller.agent, caller.run, caller.step] : caller, ['implementer', id, 'file-notes']);
-    assert.equal(
-      caller.kind === 'agent' ? caller.token : 'not an agent',
-      null,
-      "no standing token: the api judges no verb's class for it, a removal included",
-    );
   });
   s.test('once it settled, its token is refused session-ended', async () => {
     const token = tokenOf(node());
@@ -251,51 +246,24 @@ describe("a session that is no run's is live while its task has not settled, in 
 
 describe('a standing token is its holder whatever the route needs, until retired by name; none is refused where a route needs one', () => {
   test('no token: the person where the route needs none, refused token-required where it needs any', async () => {
-    assert.deepEqual(await callerBy(undefined, 'none'), { kind: 'person', token: null });
+    assert.deepEqual(await callerBy(undefined, 'none'), { kind: 'user', name: 'owner', token: null });
     for (const need of ['token', 'standing'] as const)
       assert.deepEqual(await callerBy(undefined, need), { kind: 'refused', reason: 'token-required' }, need);
   });
   test("a person's token is the person under its name, on a route that needs none, any token, or a standing one", async () => {
-    const token = mintPersonToken(ROOT, 'laptop');
+    const token = mintStandingToken(ROOT, 'laptop');
     for (const need of ['none', 'token', 'standing'] as const)
-      assert.deepEqual(await callerBy(token, need), { kind: 'person', token: 'laptop' }, need);
-    revokePersonToken(ROOT, 'laptop');
+      assert.deepEqual(await callerBy(token, need), { kind: 'user', name: 'owner', token: 'laptop' }, need);
+    revokeStandingToken(ROOT, 'laptop');
     for (const need of ['none', 'token', 'standing'] as const)
       assert.deepEqual(await callerBy(token, need), { kind: 'refused', reason: 'unknown-token' }, `${need}, once removed`);
   });
-  test('a token minted before holders were said, a record with no holder, is the person under its name', async () => {
-    const token = mintPersonToken(ROOT, 'old-laptop');
-    const key = `/registry/persontokens/${tokenDigest(token)}`;
-    assert.deepEqual(Object.keys(JSON.parse(recordText(ROOT, key) ?? '{}') as object).sort(), ['createdAt', 'name']);
-    plantRecord(ROOT, key, JSON.stringify({ name: 'old-laptop', createdAt: '2026-01-01T00:00:00.000Z' }));
-    assert.deepEqual(await callerBy(token, 'standing'), { kind: 'person', token: 'old-laptop' });
-  });
-  test("an agent's token is its agent under the token's name, in the factory it is bound to, holding its roles, in no run", async () => {
-    const token = mintPersonToken(ROOT, 'ops', new Date(), {
-      kind: 'agent',
-      agent: 'operator',
-      factory: 'a',
-      roles: [{ kind: 'ClusterRole', name: 'edit' }],
-    });
+  test("a token of another user is that user under the token's name, whatever the route needs, holding what its bindings give", async () => {
+    const token = mintStandingToken(ROOT, 'ops', new Date(), 'operator');
     for (const need of ['token', 'standing'] as const)
-      assert.deepEqual(
-        await callerBy(token, need),
-        {
-          kind: 'agent',
-          agent: 'operator',
-          holds: 'agent',
-          factory: 'a',
-          run: null,
-          workflow: null,
-          step: null,
-          token: 'ops',
-          roles: [{ kind: 'ClusterRole', name: 'edit' }],
-          asks: false,
-        },
-        need,
-      );
+      assert.deepEqual(await callerBy(token, need), { kind: 'user', name: 'operator', token: 'ops' }, need);
   });
-  test("a live session's token is refused person-token-required where the route needs a standing one", async () => {
+  test("a live session's token is refused user-token-required where the route needs a standing one", async () => {
     const task = 'nemia-person-need';
     const token = mintToken(ROOT, {
       agent: 'nemia',
@@ -309,7 +277,7 @@ describe('a standing token is its holder whatever the route needs, until retired
     });
     await Effect.runPromise(stage.board().e.file({ id: task, brief: 'be on', cwd: ROOT, restartPolicy: 'Always' }));
     assert.equal((await callerBy(token, 'token')).kind, 'agent');
-    assert.deepEqual(await callerBy(token, 'standing'), { kind: 'refused', reason: 'person-token-required' });
+    assert.deepEqual(await callerBy(token, 'standing'), { kind: 'refused', reason: 'user-token-required' });
   });
 });
 
@@ -394,13 +362,8 @@ describe("`nemia say` from a step's session says its words as its agent's, by th
     assert.deepEqual(heard(), ['The agent implement writes, not the person: Start with the parser.']);
   });
   s.test("an agent's standing token frames them under its agent; the person's token says them as ever", async () => {
-    const ops = mintPersonToken(ROOT, 'say-ops', new Date(), {
-      kind: 'agent',
-      agent: 'operator',
-      factory: null,
-      roles: [{ kind: 'ClusterRole', name: 'edit' }],
-    });
-    const laptop = mintPersonToken(ROOT, 'say-laptop');
+    const ops = mintStandingToken(ROOT, 'say-ops', new Date(), 'operator');
+    const laptop = mintStandingToken(ROOT, 'say-laptop');
     await sayAs(id, ops, 'Cut', 'it.');
     await sayAs(id, laptop, 'Widen', 'it.');
     assert.deepEqual(heard().slice(1), ['The agent operator writes, not the person: Cut it.', 'Widen it.']);

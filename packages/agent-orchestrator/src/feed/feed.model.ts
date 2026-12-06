@@ -5,7 +5,7 @@
  * write through `Subscription`, `Delivery` and `FeedLine`, pattern on create, nominal on read.
  */
 import { Schema } from 'effect';
-import { Actor } from 'objects';
+import { StoredActor } from '../caller/stored-actor.ts';
 import { brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { RunId, StepName, TaskId, TryNumber } from '../record/record.model.ts';
@@ -87,7 +87,7 @@ export const RunLine = Schema.Struct({
   note: Schema.optional(Schema.String),
   ...signed,
   try: Schema.optional(TryNumber.OnRead),
-  actor: Schema.optional(Actor),
+  actor: Schema.optional(StoredActor),
 }).annotate({ identifier: 'RunLine' });
 export type RunLine = typeof RunLine.Type;
 
@@ -113,7 +113,7 @@ export const StoreLine = Schema.Struct({
   by: Schema.optional(Schema.String),
   why: Schema.optional(Schema.String),
   ...signed,
-  actor: Schema.optional(Actor),
+  actor: Schema.optional(StoredActor),
 }).annotate({ identifier: 'StoreLine' });
 export type StoreLine = typeof StoreLine.Type;
 

@@ -140,6 +140,12 @@ export type ClusterRole = typeof ClusterRole.Type;
 export const ClusterRoleList = listOf('ClusterRole', ClusterRole);
 export type ClusterRoleList = typeof ClusterRoleList.Type;
 
+/**
+ * The name of the user that holds everything: an in-process program is this user, and so is any standing token minted for it. Its power
+ * is the built-in ClusterRoleBinding `system:owner`, which binds `admin` to it, as Kubernetes binds `cluster-admin` to `system:masters`.
+ */
+export const OWNER_USER = 'owner';
+
 const SubjectNamespace = Schema.optionalKey(
   Schema.String.annotate({
     description:
@@ -148,9 +154,9 @@ const SubjectNamespace = Schema.optionalKey(
 );
 
 /**
- * Who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller (`system:authenticated`, which
+ * Who a binding grants to: a user, an agent, one step of a workflow, a program, or the group of every caller (`system:authenticated`, which
  * Kubernetes' `system:discovery` is bound to). Where it departs from Kubernetes' subjects (User, Group, ServiceAccount): Nemia has no
- * User or ServiceAccount, its one Group is that of every caller, and a subject names no namespace where the binding's scope says it.
+ * ServiceAccount, its User is a name a standing token proves (no stored object), its one Group is that of every caller, and a subject names no namespace where the binding's scope says it.
  */
 export const RoleSubject = Schema.Union([
   Schema.Struct({
@@ -170,12 +176,16 @@ export const RoleSubject = Schema.Union([
     namespace: SubjectNamespace,
   }),
   Schema.Struct({
+    kind: Schema.Literal('User').annotate({ description: 'A user, by the name a standing token signs in.' }),
+    name: Schema.String.annotate({ description: "The user's name." }),
+  }),
+  Schema.Struct({
     kind: Schema.Literal('Group').annotate({ description: 'A group of callers.' }),
     name: Schema.Literal('system:authenticated').annotate({
       description: 'The group of every caller of the api, as Kubernetes names its group of every authenticated user.',
     }),
   }),
-]).annotate({ description: 'Who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller.' });
+]).annotate({ description: 'Who a binding grants to: a user, an agent, one step of a workflow, a program, or the group of every caller.' });
 export type RoleSubject = typeof RoleSubject.Type;
 
 const roleRefOf = <const Kinds extends readonly ['Role', 'ClusterRole'] | readonly ['ClusterRole']>(kinds: Kinds) =>

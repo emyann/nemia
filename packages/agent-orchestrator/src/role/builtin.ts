@@ -3,7 +3,7 @@
  * (`builtinGrants`, proved by `contracts/builtin-roles.contract.ts`) and the ClusterRoles it makes of them, computed over objects' rule
  * vocabulary so an endpoint the api gains is covered the day it is served. Served read-only.
  */
-import { ACCESS_RESOURCES, RULE_VOCABULARY, type ClusterRole, type ClusterRoleBinding, API_VERSION, type RoleRule } from 'objects';
+import { ACCESS_RESOURCES, OWNER_USER, RULE_VOCABULARY, type ClusterRole, type ClusterRoleBinding, API_VERSION, type RoleRule } from 'objects';
 import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
 
 /** The built-in roles' names, in the order they are served. */
@@ -35,8 +35,14 @@ const rulesOf = (role: BuiltinRoleName) =>
 /** The name of Nemia's built-in ClusterRole and ClusterRoleBinding that grant discovery and health to every caller (`system:discovery`). */
 export const DISCOVERY_NAME = 'system:discovery';
 
-/** What `system:discovery` grants: reading the api's discovery and its health, which every caller may. */
-const DISCOVERY_RULES = [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }] as const satisfies readonly RoleRule[];
+/**
+ * What `system:discovery` grants: reading the api's discovery and its health, and who the caller is (`selfsubjectreview`, which Kubernetes
+ * grants every user through `system:basic-user`), which every caller may.
+ */
+const DISCOVERY_RULES = [
+  { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
+  { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
+] as const satisfies readonly RoleRule[];
 
 /**
  * The built-in ClusterRoles, `view`, `edit` and `admin`, then `system:discovery`, with origin `builtin`.
@@ -57,14 +63,28 @@ export const builtinClusterRoles = (at: string) =>
 /** The name of the built-in ClusterRoleBinding that grants Nemia's agent the commands the person asks first (`system:nemia`). */
 export const NEMIA_BINDING_NAME = 'system:nemia';
 
+/** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to `cluster-admin`. */
+export const OWNER_BINDING_NAME = 'system:owner';
+
 /**
- * The built-in ClusterRoleBindings: `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
+ * The built-in ClusterRoleBindings: `system:owner`, which binds `admin` to the user `owner`, so the owner is granted as any user is, by a
+ * binding; `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
  * binds its `system:discovery` to `system:authenticated`; and `system:nemia`, which binds `edit` to the agent `nemia`, so what her chat
  * asks the person first (and the person said yes to) is a call a role grants, as Kubernetes binds its own components.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>
   [
+    {
+      apiVersion: API_VERSION,
+      kind: 'ClusterRoleBinding',
+      metadata: { name: OWNER_BINDING_NAME, creationTimestamp: at, resourceVersion: '0' },
+      spec: {
+        roleRef: { kind: 'ClusterRole', name: 'admin' },
+        subjects: [{ kind: 'User', name: OWNER_USER }],
+      },
+      status: { origin: 'builtin' },
+    },
     {
       apiVersion: API_VERSION,
       kind: 'ClusterRoleBinding',

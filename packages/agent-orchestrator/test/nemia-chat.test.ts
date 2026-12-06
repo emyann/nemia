@@ -69,7 +69,7 @@ const filed = async (name: string, phase?: EnginePhase) => {
 };
 
 /** The person, under the token the board's cookie carries. */
-const PERSON = { kind: 'person', token: 'board' } as const;
+const PERSON = { kind: 'user', name: 'owner', token: 'board' } as const;
 
 /** The operator, an agent speaking as itself. */
 const OPERATOR = { kind: 'agent', name: 'operator' } as const;
@@ -285,7 +285,7 @@ describe("She is written to: the person's words kept while she is down, said onc
       const said = saidTo(id).map((one) => one.text);
       assert.deepEqual(said, [framedFor(OPERATOR, 'Cut'), framedFor(OPERATOR, 'I approved the gate.')]);
       assert.ok(
-        said.every((text) => !text.startsWith(framedFor(PERSON, ''))),
+        said.every((text) => !text.startsWith(framedFor({ kind: 'person' }, ''))),
         "never in the person's frame",
       );
     },

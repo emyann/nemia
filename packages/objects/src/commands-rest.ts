@@ -11,6 +11,7 @@ import { LOGS_WORDS, MEMORY_WORDS, SERIES_WORDS } from './commands-rest-reads.ts
 import { SERVER_READ_WORDS } from './commands-rest-server.ts';
 import { STATS_WORDS } from './commands-rest-stats.ts';
 import { REST_ACCESS_WORDS } from './commands-rest-access.ts';
+import { AUTH_WHOAMI_WORDS } from './commands-rest-auth.ts';
 import { REST_TOKEN_WORDS } from './commands-rest-tokens.ts';
 
 /** The group's words, in the order the help lists them. */
@@ -23,5 +24,6 @@ export const REST_WORDS = [
   MEMORY_WORDS,
   ...REST_PAIRING_WORDS,
   ...REST_TOKEN_WORDS,
+  AUTH_WHOAMI_WORDS,
   ...REST_ACCESS_WORDS,
 ] as const satisfies readonly CommandWords[];

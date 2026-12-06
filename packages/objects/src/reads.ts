@@ -182,7 +182,8 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'upgrades.upgradeOf': { shape: 'one', why: 'its output is the tail the orchestrator keeps of it, never the whole' },
   'upgrades.output': { shape: 'stream', why: 'sent one chunk at a time, never built as one answer' },
   'pairings.list': { shape: 'one', why: 'the tickets a person asked for, each short-lived: a handful at once' },
-  'tokens.list': { shape: 'one', why: 'the tokens the person minted, each named by hand or for a client it paired: a handful' },
+  'tokens.list': { shape: 'one', why: 'the tokens the owner minted, each named by hand or for a client it paired: a handful' },
+  'auth.whoami': { shape: 'one', why: 'one name and its groups' },
 };
 
 /** The query keys an endpoint takes, read off its query Schema's fields; none for one with no query. */

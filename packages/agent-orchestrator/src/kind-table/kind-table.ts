@@ -251,9 +251,9 @@ const whyCell = (why: string | undefined) => {
   return line.length > WHY_CELL_MOST ? `${line.slice(0, WHY_CELL_MOST - 1)}…` : line;
 };
 
-/** Who proposed, as a cell: `person`, or the agent, with `(run/step)` where it was a run's. */
+/** Who proposed, as a cell: the user (`owner` where the record names none), or the agent, with `(run/step)` where it was a run's. */
 const proposedByCell = ({ status: { proposedBy } }: ProposalListed) => {
-  if (proposedBy.agent === undefined) return 'person';
+  if (proposedBy.agent === undefined) return proposedBy.user ?? 'owner';
   return proposedBy.run === undefined ? proposedBy.agent : `${proposedBy.agent} (${proposedBy.run}/${proposedBy.step ?? ''})`;
 };
 

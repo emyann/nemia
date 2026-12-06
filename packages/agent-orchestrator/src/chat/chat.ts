@@ -12,7 +12,7 @@ import type { FromRefusal, Speaker, SpeakerRefusal } from '../../contracts/speak
 import type { FramedForStep, StepSpeaker } from '../../contracts/step-speaker.contract.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { blockedWord, type EnginePhase } from '../views/views-words.ts';
-import type { CallState, ChatFrom, SaidAfter } from 'objects';
+import { OWNER_USER, type CallState, type ChatFrom, type SaidAfter } from 'objects';
 import { framedFor } from './framed.ts';
 import { speakerNameRefusal } from './speaker-name.ts';
 
@@ -244,7 +244,12 @@ export const fromRefusal: FromRefusal = (from) =>
  * speaks as its own agent, under the name its token proves; the person, under any token of theirs, as the person. Pure.
  * @param caller Who calls, as the request's token says: the person, or an agent by its name.
  */
-export const stepSpeaker: StepSpeaker = (caller) => (caller.kind === 'agent' ? { kind: 'agent', name: caller.agent } : { kind: 'person' });
+export const stepSpeaker: StepSpeaker = (caller) =>
+  caller.kind === 'agent'
+    ? { kind: 'agent', name: caller.agent }
+    : caller.name === OWNER_USER
+      ? { kind: 'person' }
+      : { kind: 'agent', name: caller.name };
 
 /**
  * The words `text` from `speaker` are handed to a step's session in: the person's as they always were, in no frame; an agent's in the

@@ -217,7 +217,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
   test("a person's act says who acted where the record says, and who acted is no part of what counts it", () => {
     emptyStore();
     const memo = freshFeedMemo();
-    const person = { kind: 'person', token: 'laptop' } as const;
+    const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
     const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
     const acts = withOnce({
       acts: [
@@ -446,7 +446,7 @@ describe("recordFeed writes a one-shot once per occurrence, counted off the feed
     });
     test('a pause lifted by a caller the api resolved says who lifted it, paired by the moment of the pause it lifted', () => {
       const lifted = '2026-10-16T05:00:00.000Z';
-      const person = { kind: 'person', token: 'laptop' } as const;
+      const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
       pass({ at: lifted, by: 'yrnd1' });
       for (let i = 0; i < 3; i++) recordFeed(ROOT, new Map(), { at: AT, memo, pause: null, resumed: { since: lifted, actor: person } });
       const [put, lift] = storeLines().slice(-2);

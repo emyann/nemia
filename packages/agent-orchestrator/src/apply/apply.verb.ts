@@ -11,13 +11,13 @@ import { RESOURCE_PLURALS, type Proposal, type ProposedObject } from 'objects';
 import type { ApplyAction } from '../../contracts/proposal-apply.contract.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { proposalApproval } from '../approval/index.ts';
+import type { Caller } from '../../contracts/proposal-approval.contract.ts';
 import { thisProcess } from '../daemon/daemon.store.ts';
 import { EVENT_OF_ACTION, PROPOSAL_PASS } from '../proposal/index.ts';
 import { proposalApply, proposingRunOf, type RunState } from './apply.ts';
 import { currentOf, readFresh, type ProposalPlace } from '../propose/current.verb.ts';
 import { verbOf } from '../propose/propose.verb.ts';
 import { factsOf, standingOf } from '../approval/standing.verb.ts';
-import { holderOf, TokenDoor } from '../token/token.store.ts';
 import { objectWritten } from './write.verb.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { readResolutions } from '../factory/applied/applied.store.ts';
@@ -39,27 +39,19 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
   );
 
 /**
- * Whether an agent's approval of `proposal` still holds, `proposalApproval` asked again as if it waited; the person's always does. An
- * approval made under a standing token is judged by that token's own roles, read again, and no longer holds where the token is retired.
+ * Whether a rule's approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or agent that approved
+ * it; the owner's outright approval always does.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
     const by = proposal.status.approvedBy;
-    if (by === undefined || by.by === 'person' || by.agent === undefined) return true;
+    if (by === undefined || by.by === 'person') return true;
     const facts = factsOf(proposal, true);
-    const kept = by.token === undefined ? [] : yield* (yield* TokenDoor).persons.list().pipe(Effect.provideService(StoreRoot, place.home));
-    const token = kept.find((record) => record.name === by.token);
-    const holder = token === undefined ? undefined : holderOf(token);
-    if (by.token !== undefined && (holder === undefined || holder.kind !== 'agent' || holder.agent !== by.agent)) return false;
-    const standing = yield* standingOf(
-      place.home,
-      by.agent,
-      facts,
-      by.token === undefined || holder === undefined || holder.kind !== 'agent'
-        ? undefined
-        : { name: by.token, factory: holder.factory, roles: holder.roles },
-    );
-    return proposalApproval({ kind: 'agent', agent: by.agent, factory }, facts, standing).kind === 'approved';
+    const caller: Caller | undefined =
+      by.agent !== undefined ? { kind: 'agent', agent: by.agent, factory } : by.user === undefined ? undefined : { kind: 'user', name: by.user };
+    if (caller === undefined) return true;
+    const standing = yield* standingOf(place.home, caller, facts);
+    return proposalApproval(caller, facts, standing).kind === 'approved';
   });
 
 /** `proposal`'s status without its phase and its claim, which the door writes, changed by `status`. */

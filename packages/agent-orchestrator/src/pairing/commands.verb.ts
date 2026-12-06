@@ -8,7 +8,7 @@
  * tickets have marked the claim.
  */
 import { Effect } from 'effect';
-import { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
+import { OPEN_WORDS, OWNER_USER, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from 'objects';
 import type { LinkMinted, Pairing, PairingClaimed, PairingList } from 'objects';
 import type { Args } from '../command/command.ts';
 import type { Served } from '../command/entry.verb.ts';
@@ -22,14 +22,14 @@ import { fromThrow } from '../door/door.store.ts';
 import { linkMarked, linkMinted, pairingApproved, pairingMarked, pairingsListed, type Marked } from './pairing.store.ts';
 
 /**
- * A person's token minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a mint that is
+ * A token for the user `owner` minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a mint that is
  * refused answers a `Conflict` saying the ticket is spent, naming `next`.
  * @param marked The claim the store marked, whose name the token takes.
  * @param nowMs The time of the claim, in ms since the epoch.
  * @param next The step that gets a new ticket, as a person is told it.
  */
 const mintedFor = (marked: Marked, nowMs: number, next: string) =>
-  Effect.flatMap(TokenDoor, (door) => door.persons.mintFree(marked.name, new Date(nowMs))).pipe(
+  Effect.flatMap(TokenDoor, (door) => door.standing.mintFree(marked.name, OWNER_USER, OWNER_USER, new Date(nowMs))).pipe(
     Effect.mapError(() => new Conflict({ message: `no token could be minted for this claim, and its ticket is spent: ${next}.` })),
   );
 

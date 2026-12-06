@@ -46,7 +46,7 @@ export const AtAGate: Story = {
 
 /** At work: nothing is asked, so nothing is timed. */
 export const AtWork: Story = {
-  args: { assignee: { ...BARE, comesBackAt: null, actor: { kind: 'person', token: 'laptop' } } },
+  args: { assignee: { ...BARE, comesBackAt: null, actor: { kind: 'user', user: 'owner', token: 'laptop' } } },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-assignee-who]')).toHaveTextContent(NOW_WORDS.notTimed);
     await expect(canvasElement.querySelector('[data-assignee-by] [data-actor="person"]')).not.toBeNull();

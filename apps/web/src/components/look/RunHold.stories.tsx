@@ -21,7 +21,7 @@ const meta: Meta<typeof HoldLine> = {
   title: 'Look/HoldLine',
   component: HoldLine,
   args: {
-    holding: { ...BARE, why: 'merge conflicts with 1sw7’s schema change', by: 'ann', actor: { kind: 'person', token: 'laptop' } },
+    holding: { ...BARE, why: 'merge conflicts with 1sw7’s schema change', by: 'ann', actor: { kind: 'user', user: 'owner', token: 'laptop' } },
   },
   render: (args) => (
     <div style={{ width: 360, padding: 16 }}>

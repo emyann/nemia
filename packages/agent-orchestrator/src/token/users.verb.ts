@@ -1,0 +1,90 @@
+/**
+ * The one-time move of the standing tokens of before users (`usersMoved`), run at the daemon's start (`up`), before the credential is put in
+ * place: a token with no holder, or the person's, signs in the user `owner`; an agent's, which held roles (or, older, `narrowed`: `read` is the
+ * built-in `view`, any other `edit`), signs in a user named after its agent, bound to the same roles by a ClusterRoleBinding (a store-wide
+ * token) or a RoleBinding in its factory. Where one agent holds tokens that differ in factory or roles, one user would hold the union of
+ * both, so each of them signs in the user `<agent>.<token>` instead and widens nothing. Each moves through its own door, the Role door for
+ * bindings (written first, under names that repeat, so a crash between the two writes repeats nothing) and the Token door for the record
+ * (`standing.moved`). Level-triggered: a start moves every record still of the old shape, and none is read afterwards.
+ */
+import { Effect } from 'effect';
+import { OWNER_USER, type RoleRef } from 'objects';
+import { RoleDoor } from '../role/role.store.ts';
+import { TokenDoor, type UnmovedRecord } from './token.store.ts';
+
+/** What an old record's holder said of the roles and factory of an agent's token: the holder's agent, its factory, and the roles it held. */
+type OldAgent = { readonly agent: string; readonly factory: string | null; readonly roles: readonly RoleRef[] };
+
+/** A record's holder read as an agent's token, or undefined where it names none or the person. */
+function agentOf(record: UnmovedRecord): OldAgent | undefined {
+  const holder = record.holder;
+  if (typeof holder !== 'object' || holder === null || Reflect.get(holder, 'kind') !== 'agent') return undefined;
+  const agent = Reflect.get(holder, 'agent');
+  if (typeof agent !== 'string') return undefined;
+  const factory = Reflect.get(holder, 'factory');
+  const roles: unknown = Reflect.get(holder, 'roles');
+  const held: RoleRef[] = Array.isArray(roles)
+    ? roles.flatMap((role: unknown) => {
+        const kind: unknown = typeof role === 'object' && role !== null ? Reflect.get(role, 'kind') : undefined;
+        const name: unknown = typeof role === 'object' && role !== null ? Reflect.get(role, 'name') : undefined;
+        return (kind === 'Role' || kind === 'ClusterRole') && typeof name === 'string' ? [{ kind, name }] : [];
+      })
+    : [{ kind: 'ClusterRole', name: Reflect.get(holder, 'narrowed') === 'read' ? 'view' : 'edit' }];
+  return { agent, factory: typeof factory === 'string' ? factory : null, roles: held };
+}
+
+/** What two agent tokens share when they hold the same factory and the same roles. */
+const shapeOf = (old: OldAgent) =>
+  JSON.stringify([old.factory, old.roles.map((role) => `${role.kind}/${role.name}`).sort((a, b) => a.localeCompare(b))]);
+
+/**
+ * The binding name a user's role is kept under: `user-<user>-<role>`, in lower case.
+ * @param user The user the binding names.
+ * @param role The role it binds.
+ */
+const bindingNameOf = (user: string, role: RoleRef) => `user-${user}-${role.name}`.toLowerCase();
+
+/**
+ * Moves each standing token of before users to a user, writing its bindings first. Answers the names of the tokens it moved.
+ * @param _home The store's root, which the doors read off the program; named so the call reads as the daemon's start does.
+ */
+export const usersMoved = Effect.fnUntraced(function* (_home: string) {
+  const tokens = yield* TokenDoor;
+  const roles = yield* RoleDoor;
+  const old = yield* tokens.standing.unmoved();
+  const shapes = new Map<string, Set<string>>();
+  for (const record of old) {
+    const agent = agentOf(record);
+    if (agent !== undefined) shapes.set(agent.agent, (shapes.get(agent.agent) ?? new Set<string>()).add(shapeOf(agent)));
+  }
+  const moved: string[] = [];
+  for (const record of old) {
+    const agent = agentOf(record);
+    const user = agent === undefined ? OWNER_USER : (shapes.get(agent.agent)?.size ?? 0) <= 1 ? agent.agent : `${agent.agent}.${record.name}`;
+    for (const role of agent?.roles ?? []) {
+      const name = bindingNameOf(user, role);
+      const subjects = [{ kind: 'User', name: user }] as const;
+      if (agent?.factory === null || agent === undefined) {
+        if ((yield* roles.clusterBindings.read(null, name)) === undefined)
+          yield* roles.clusterBindings.write({
+            namespace: null,
+            name,
+            since: new Date().toISOString(),
+            spec: { roleRef: { kind: 'ClusterRole', name: role.name }, subjects },
+            origin: 'user',
+          });
+      } else if ((yield* roles.bindings.read(agent.factory, name)) === undefined) {
+        yield* roles.bindings.write({
+          namespace: agent.factory,
+          name,
+          since: new Date().toISOString(),
+          spec: { roleRef: role, subjects },
+          origin: 'user',
+        });
+      }
+    }
+    yield* tokens.standing.moved(record.name, user, OWNER_USER);
+    moved.push(record.name);
+  }
+  return moved;
+});

@@ -6,6 +6,7 @@
  * each read afresh on each request; then the floor's answer (`agentFloor`). The person's own calls are never judged here.
  */
 import { Effect, Result } from 'effect';
+import { OWNER_USER } from 'objects';
 import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { levelOfFactory, runFactory } from '../level/levels.verb.ts';
@@ -86,7 +87,7 @@ const levelRead = (factory: string) =>
  * one; every read is made on this request, none kept.
  */
 export const agentFloor = Effect.fnUntraced(function* (caller: ProposalCaller, entry: AdmissionEntry, request: FloorRequest) {
-  if (caller.kind !== 'agent') return undefined;
+  if (caller.kind === 'user' && caller.name === OWNER_USER) return undefined;
   const named = namedBy(request);
   const ran = named.run === undefined ? undefined : yield* Effect.result(runFactory(named.run));
   const factory = ran !== undefined && Result.isSuccess(ran) ? ran.success : (named.factory ?? null);
@@ -103,9 +104,9 @@ export const agentFloor = Effect.fnUntraced(function* (caller: ProposalCaller, e
     const wait = named.run === undefined || named.step === undefined ? undefined : yield* Effect.result(waitRead(named.run, named.step));
     const waitOf = () => (wait === undefined ? undefined : Result.isSuccess(wait) ? wait.success : `is not there: ${wait.failure.message}`);
     waits = askedOf(typed, waitOf) !== undefined;
-    ruled = waits && policyAllows(typed, [entry], yield* policyReadOf([typed], [entry], caller.agent, yield* StoreRoot));
+    ruled = waits && policyAllows(typed, [entry], yield* policyReadOf([typed], [entry], caller.kind === 'agent' ? caller.agent : caller.name, yield* StoreRoot));
   }
-  const own = !caller.token && caller.factory !== null && factory === caller.factory;
+  const own = caller.kind === 'agent' && caller.factory !== null && factory === caller.factory;
   const call: FloorCall = { class: resolved, level, least: own ? 'manual' : FLOOR_LEAST, waits, ruled };
-  return floorOf(call, { asks: caller.asks ?? false }) satisfies FloorAnswer;
+  return floorOf(call, { asks: caller.kind === 'agent' && (caller.asks ?? false) }) satisfies FloorAnswer;
 });

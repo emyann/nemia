@@ -18,15 +18,14 @@ const { Actor } = await import('../src/components/actor/Actor.tsx');
 const { Approved } = await import('../src/components/gate/Gate.tsx');
 const { PartSaid } = await import('../src/components/step/part/PartSaid.tsx');
 const { RunWait } = await import('../src/components/run/RunWait.tsx');
-const { holderWord, reachWord } = await import('../src/lib/tokens.ts');
 const { retireToken, tokensQuery } = await import('../src/lib/api/tokens.ts');
 const { ReadRefusal, WriteRefusal } = await import('../src/lib/api/read.ts');
 
 /** The actors a write can carry: the person on a token, the person in-process, an agent by its token, a session. */
 const ACTORS = [
-  { kind: 'person', token: 'laptop' },
-  { kind: 'person' },
-  { kind: 'agent', agent: 'operator', token: 'ops' },
+  { kind: 'user', user: 'owner', token: 'laptop' },
+  { kind: 'user', user: 'owner' },
+  { kind: 'user', user: 'operator', token: 'ops' },
   { kind: 'agent', agent: 'review', run: 'r-1', step: 'plan' },
 ] as const;
 
@@ -49,7 +48,7 @@ test("an actor is drawn in objects' words, its kind marked, whole on hover; none
 test("a gate's approval says who approved it, and an approval of an older record says no one", () => {
   const approval = { try: 1, at, message: null, actor: ACTORS[0] };
   const html = renderToStaticMarkup(createElement(Approved, { step: 'plan', approval }));
-  assert.deepEqual(actorsIn(html), [['person', 'the person, on laptop']]);
+  assert.deepEqual(actorsIn(html), [['user', 'owner, on laptop']]);
   const older = renderToStaticMarkup(createElement(Approved, { step: 'plan', approval: { try: 1, at, message: null } }));
   assert.deepEqual(actorsIn(older), []);
 });
@@ -75,15 +74,8 @@ test('a hold says who put it, where its file says', async () => {
     waitingOnYou: false,
   };
   const held = await routedWith(createElement(RunWait, { label: 'Held', wait, actor: ACTORS[2] }));
-  assert.deepEqual(actorsIn(held), [['agent', 'operator, by its token ops']]);
+  assert.deepEqual(actorsIn(held), [['user', 'operator, on ops']]);
   assert.deepEqual(actorsIn(await routedWith(createElement(RunWait, { label: 'Held', wait }))), []);
-});
-
-test("a token's holder and reach in the board's words: yours or the agent's name, its factory or store-wide", () => {
-  assert.equal(holderWord({ holder: 'person' }), 'yours');
-  assert.equal(holderWord({ holder: 'agent', agent: 'operator' }), 'operator');
-  assert.equal(reachWord({}), 'store-wide');
-  assert.equal(reachWord({ factory: 'nemia' }), 'nemia');
 });
 
 /** What a request was sent as: its method and its path. */
@@ -101,15 +93,15 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
 
 const LISTED = {
   name: 'ops',
-  holder: 'agent',
-  agent: 'operator',
-  roles: [{ kind: 'ClusterRole', name: 'view' }],
+  user: 'operator',
+  mintedBy: 'owner',
+  userRoles: [{ kind: 'ClusterRole', name: 'view' }],
   createdAt: at,
   expired: false,
 } as const;
 
 test('the tokens are read by GET /api/tokens, decoded as objects says them', async (t) => {
-  const sent = answering(t, { tokens: [LISTED, { name: 'laptop', holder: 'person', createdAt: at, expired: false }] });
+  const sent = answering(t, { tokens: [LISTED, { name: 'laptop', user: 'owner', mintedBy: 'owner', userRoles: [], createdAt: at, expired: false }] });
   const list = await tokensQuery.queryFn!({} as never);
   assert.deepEqual(
     list.tokens.map((token) => token.name),

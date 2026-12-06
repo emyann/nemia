@@ -8,6 +8,7 @@
 import { Effect } from 'effect';
 import {
   API_VERSION,
+  OWNER_USER,
   type ClusterRole,
   type ClusterRoleBinding,
   type ClusterRoleBindingSpec,
@@ -77,7 +78,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       }),
     put: (caller: ProposalCaller, namespace: string | null, name: string, spec: Spec) =>
       Effect.gen(function* () {
-        if (caller.kind !== 'person') return yield* Effect.fail(personOnly(serving.what, name));
+        if (caller.kind !== 'user' || caller.name !== OWNER_USER) return yield* Effect.fail(personOnly(serving.what, name));
         if (builtinNamed(name))
           return yield* Effect.fail(
             new Invalid({
@@ -95,7 +96,7 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       }),
     remove: (caller: ProposalCaller, namespace: string | null, name: string) =>
       Effect.gen(function* () {
-        if (caller.kind !== 'person') return yield* Effect.fail(personOnly(serving.what, name));
+        if (caller.kind !== 'user' || caller.name !== OWNER_USER) return yield* Effect.fail(personOnly(serving.what, name));
         if (builtinNamed(name))
           return yield* Effect.fail(
             new Invalid({

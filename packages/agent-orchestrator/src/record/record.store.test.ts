@@ -390,7 +390,7 @@ describe("an ask a verb would not write is refused in that verb's words, reason 
 });
 
 describe('who acted reads off each file a person writes where it says, and a file written before actors were said reads with none', () => {
-  const person = { kind: 'person', token: 'laptop' } as const;
+  const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
   const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
   test('an approval, an acceptance, a retry and a round each read with the actor their file names, and with none where it names none', () => {
     assert.deepEqual(approvalIn(ask('by-a1', { at: AT, actor: person }), 'plan', 1), { step: 'plan', try: 1, at: AT, actor: person });

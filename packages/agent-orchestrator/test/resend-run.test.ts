@@ -33,7 +33,7 @@ const ENV: Env = {
 const stage = staged({ runWith: runEngine, main: told, engineOf, env: ENV });
 
 const SIGNED = { outcome: 'done', summary: 'the plan: parse the flag', artifacts: [], needs: null };
-const ACTOR = { kind: 'person', token: 'laptop' } as const;
+const ACTOR = { kind: 'user', user: 'owner', token: 'laptop' } as const;
 
 /** A repository with `workflows/deliver`, plan then implement. */
 const aRepo = () => {

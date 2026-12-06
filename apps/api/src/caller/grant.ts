@@ -43,12 +43,12 @@ export const grantRequestOf = (endpoint: string, params: unknown, query: unknown
 };
 
 /**
- * The caller as the judgement reads it: the person, or the subject an agent's token was minted for.
+ * The caller as the judgement reads it: a user by its name, or the subject an agent's token was minted for.
  * @param caller Who calls.
  */
 export const grantCallerOf = (caller: ProposalCaller) =>
-  (caller.kind === 'person'
-    ? { kind: 'person' }
+  (caller.kind === 'user'
+    ? { kind: 'user', name: caller.name }
     : {
         kind: 'subject',
         holds: caller.holds ?? 'agent',
@@ -92,24 +92,18 @@ export const ungrantedWords = (
 };
 
 /**
- * The words of a call refused because the standing token the caller presented holds no role that grants it (`Forbidden`, reason
- * `ungranted`): the route, what the request asked, the token and the agent it was minted for, and how to reach it: the person mints a token
- * that holds a role granting it and retires this one. A token is held to its roles whatever its factory's access mode.
+ * The words of a call refused because no role bound to the user that made it grants it (`Forbidden`, reason `ungranted`): the route, what
+ * the request asked, the user, and how to reach it: the owner binds the user a role that grants it. A user is held to its bindings
+ * whatever its factory's access mode.
  * @param route The method and path of the request.
  * @param request What the request asks, in the words a role rule names it.
  * @param command The command word that reaches its endpoint, or null where none does.
- * @param token The standing token presented: its name, the agent it was minted for and the factory it is bound to (null: store-wide).
+ * @param user The name of the user that called.
  */
-export const tokenUngrantedWords = (
-  route: string,
-  request: GrantRequest,
-  command: string | null,
-  token: { readonly name: string; readonly agent: string; readonly factory: string | null },
-) => {
+export const userUngrantedWords = (route: string, request: GrantRequest, command: string | null, user: string) => {
   const resource = request.subresource === null ? request.resource : `${request.resource}/${request.subresource}`;
   const asked = `${request.verb} ${resource}${request.name === null ? '' : ` ${request.name}`}${command === null ? '' : ` (nemia ${command})`}`;
-  const scope = token.factory === null ? '' : ` --factory ${token.factory}`;
-  return `${route} asks to ${asked}, and no role the token ${token.name} holds grants it to the agent ${token.agent}: a token is held to its roles whatever its factory's access mode. The person mints a token that reaches it, \`nemia token add <name> --agent ${token.agent}${scope} --clusterrole <role>\` (\`nemia get clusterroles\` lists the roles), then \`nemia token rm ${token.name}\`.`;
+  return `${route} asks to ${asked}, and no role bound to the user ${user} grants it: a user is held to its bindings whatever its factory's access mode. The owner binds it a role that does, a ClusterRoleBinding or a RoleBinding naming the User ${user}, written in a file and sent with \`nemia apply -f <file>\` (\`nemia get clusterroles\` lists the roles), or on the board's Roles page.`;
 };
 
 /**
@@ -118,5 +112,5 @@ export const tokenUngrantedWords = (
  * @param route The method and path of the request.
  * @param who The subject that called.
  */
-export const heldUnnamedWords = (route: string, who: Extract<GrantCaller, { readonly kind: 'subject' }>) =>
-  `${route} is a command the person keeps, and no role can grant it to the ${who.holds} ${who.name}: the person does it with their own nemia, or the board.`;
+export const heldUnnamedWords = (route: string, who: GrantCaller) =>
+  `${route} is a command the person keeps, and no role can grant it to the ${who.kind === 'user' ? 'user' : who.holds} ${who.name}: the person does it with their own nemia, or the board.`;

@@ -67,6 +67,7 @@ import {
   type FrontmatterPair,
 } from '../frontmatter/frontmatter.ts';
 import { labelRefusal, labelsText, type Labels } from '../labels/labels.ts';
+import { labelsMissing } from '../label-spelling/label-spelling.ts';
 import { FILE_ID_PREFIX } from 'objects';
 import { cardTriggered, matchingTriggers, triggerCardOf, type SelectingTrigger } from './triggered.ts';
 import { cardWork, workRuns, type Worked } from './card-work.ts';
@@ -479,6 +480,8 @@ export type InboxListing = {
    * a selector or its labels change.
    */
   clash?: string[];
+  /** On a card whose factory requires label keys it carries no value for: each key with the values the factory takes. */
+  labelsMissing?: { key: string; takes: string[] }[];
   /**
    * On a queued card only, whose start the tick tried and did not make, as the card stands (`MissedStart`): when, on which repository, why,
    * and whether the package refused it or something else failed.
@@ -673,6 +676,7 @@ export function cardsListed(
         ...(card.files !== undefined ? { files: card.files } : {}),
         factoryRepo: factoryRepoOf({ workflow: card.workflow ?? null, factory: card.factory ?? null }, factories),
         error: null,
+        ...missingOf(card.factory, card.labels ?? {}, factories),
         ...(card.queued !== undefined ? { queued: { at: card.queued, place: null }, ...triedOf(name, text) } : {}),
         ...waitsOf(name, card.after, startedAs, waiting, afterOf),
       };
@@ -813,8 +817,27 @@ export const queueOrder = <L extends Pick<CardListing, 'name' | 'queued' | 'star
     .sort((a, b) => a.at.localeCompare(b.at) || a.l.name.localeCompare(b.l.name))
     .map(({ l }) => l);
 
-/** A factory as a card's placement reads it: its repositories and the repository its wiring names each workflow. */
-export type WiredFactory = Pick<Factory, 'volumes' | 'workflowRepos'>;
+/** A factory as a card's placement reads it: its repositories, the repository its wiring names each workflow, its required label keys. */
+export type WiredFactory = Pick<Factory, 'volumes' | 'workflowRepos' | 'labelValues' | 'requiredLabels'>;
+
+/**
+ * The label keys a card's factory requires that the card carries no value for (`labelsMissing`), each with the values the factory takes;
+ * none for a card of the default factory, one whose factory is not among `factories`, or that misses none. Pure.
+ * @param factory The factory the card names, none for the default one.
+ * @param labels The card's labels.
+ * @param factories The store's factories that read, by name.
+ */
+function missingOf(factory: string | undefined, labels: Readonly<Record<string, string>>, factories: ReadonlyMap<string, WiredFactory>) {
+  const wired = factory === undefined ? undefined : factories.get(factory);
+  if (wired?.requiredLabels === undefined) return {};
+  const rules = Object.entries(wired.labelValues ?? {}).map(([key, values]) => ({ key, values }));
+  const missing = labelsMissing(
+    wired.requiredLabels,
+    rules,
+    Object.entries(labels).map(([key, value]) => ({ key, value })),
+  );
+  return missing.length ? { labelsMissing: missing.map((m) => ({ key: m.key, takes: [...m.takes] })) } : {};
+}
 
 /**
  * The repository a card's factory works on for the card's workflow (`workflowRepo`): the one its wiring names, else its only one. Null

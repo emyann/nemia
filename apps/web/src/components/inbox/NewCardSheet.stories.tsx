@@ -1,13 +1,20 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { http, HttpResponse } from 'msw';
 import { expect, waitFor, within } from 'storybook/test';
+import type { Card, CardList } from 'objects';
+import { SnackbarRegion } from '@/components/ui/ds';
 import { factoriesQuery } from '@/lib/api/factories';
 import { inboxPageQuery } from '@/lib/api/inbox';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
+import { snackbarShown } from '../../../.storybook/play';
 import { NewCard, NewCardForm } from './NewCardSheet';
 
-/** The page's New card over a store that holds the factory `nemia` and two labels in use. */
-const drawn = (factory?: string, form = false) => (
+/**
+ * The page's New card over a store that holds the factory `nemia` and two labels in use; `form` draws the sheet's form alone, and
+ * `said` the snackbar the frame hosts beside it.
+ */
+const drawn = (factory?: string, form = false, said = false) => (
   <QueryClientProvider
     client={seeded([
       [factoriesQuery.queryKey, [factoryView(FACTORY)]],
@@ -33,6 +40,7 @@ const drawn = (factory?: string, form = false) => (
     ) : (
       <NewCard factory={factory} />
     )}
+    {said && <SnackbarRegion />}
   </QueryClientProvider>
 );
 
@@ -79,5 +87,62 @@ export const Form: Story = {
     await expect(form.getByRole('combobox', { name: 'Run it after' })).toBeVisible();
     await expect(form.getByRole('combobox', { name: 'Labels' })).toBeVisible();
     await expect(form.getByRole('button', { name: 'File card' })).toBeDisabled();
+  },
+};
+
+/** The card the stand-in api files, which lacks the two label keys its factory requires: `team`, which takes two values, and `area`. */
+const lacking = {
+  apiVersion: 'nemia/v1',
+  kind: 'Card',
+  metadata: { name: 'decode-the-reads', namespace: FACTORY, creationTimestamp: '2026-11-18T10:00:00.000Z', resourceVersion: '1' },
+  spec: { body: 'Decode the reads' },
+  status: {
+    state: 'filed',
+    runs: [],
+    inPlay: true,
+    phase: 'notStarted',
+    followedBy: [],
+    chained: false,
+    title: 'Decode the reads',
+    file: 'decode-the-reads.md',
+    labelsMissing: [
+      { key: 'team', takes: ['core', 'web'] },
+      { key: 'area', takes: [] },
+    ],
+  },
+} satisfies Card;
+
+/** The labels in use read again once a card is filed, which the inbox's every read is: the same two labels, and no card listed. */
+const readAgain = http.get('/api/cards', () =>
+  HttpResponse.json({
+    apiVersion: 'nemia/v1',
+    kind: 'CardList',
+    metadata: {
+      counts: { notStarted: 0, blocked: 0, waiting: 0, working: 0, done: 0, failed: 0, cancelled: 0 },
+      labelsInUse: [
+        { key: 'area', value: 'board', cards: 4 },
+        { key: 'work', value: 'feature', cards: 2 },
+      ],
+    },
+    items: [],
+  } satisfies CardList),
+);
+
+/**
+ * Filed without the labels its factory requires: the card is filed all the same, and the snackbar the frame hosts names it and each key
+ * it lacks, with the values its factory takes.
+ */
+export const FiledLabelsMissing: Story = {
+  args: { factory: FACTORY },
+  parameters: { msw: [http.post('/api/namespaces/:namespace/cards', () => HttpResponse.json(lacking, { status: 201 })), readAgain] },
+  render: (args) => drawn(args.factory, true, true),
+  play: async ({ canvasElement, userEvent }) => {
+    const form = within(canvasElement);
+    await waitFor(() => expect(form.getByRole('textbox', { name: 'Title' })).toBeVisible());
+    await userEvent.type(form.getByRole('textbox', { name: 'Title' }), 'Decode the reads');
+    await userEvent.click(form.getByRole('button', { name: 'File card' }));
+    const said = await snackbarShown(canvasElement.ownerDocument.body);
+    await expect(said).toHaveTextContent('decode-the-reads');
+    await expect(said).toHaveTextContent('team (core, web), area');
   },
 };

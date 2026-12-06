@@ -19,6 +19,7 @@ import {
   type LabelChange,
   type ParentLabels,
 } from './labels.ts';
+import { requiredLabelsOf, requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 
 /** The edits `texts` spell, which the test means to be taken. */
 const edits = (...texts: string[]) => {
@@ -113,6 +114,15 @@ describe('labelValuesOf: a factory states the values each key takes as key=value
       assert.ok('refused' in parsed, row.text);
       names(parsed.refused, row.named);
     });
+});
+
+describe('requiredLabelsOf: a factory states the keys every card carries as words apart by whitespace', () => {
+  test('each key once, in the order first written', () =>
+    assert.deepEqual(requiredLabelsOf('team  stage\n team'), { keys: ['team', 'stage'] }));
+  for (const text of ['', '  ']) test(`none: ${JSON.stringify(text)}`, () => assert.deepEqual(requiredLabelsOf(text), { keys: [] }));
+  for (const text of ['kind', 'factory', 'Bad/x/y', 'team -x'])
+    test(`refused: ${text}`, () => assert.ok('refused' in requiredLabelsOf(text), text));
+  test('requiredLabelsRefusal is none for keys a label can take', () => assert.equal(requiredLabelsRefusal(['team']), undefined));
 });
 
 describe('labelEdits: the map after the edits, every key no edit names kept', () => {

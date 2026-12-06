@@ -11,6 +11,7 @@ import type { Handled } from '../command/entry.verb.ts';
 import type { Factory, RevisionsPolicy } from './factory.ts';
 import { FactoryDoor, filedFactory, refuseName, wiringChecked } from './door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
 import { costLineRefusal } from './cost-line/cost-line.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
@@ -38,6 +39,8 @@ function putRefusal(
   const refusal = factoryApplyRefusal(served === null ? null : served.spec, spec);
   if (refusal !== null)
     return refusal.kind === 'Missing' ? new Missing({ message: refusal.message }) : new Invalid({ message: refusal.message });
+  const wrongRequired = requiredLabelsRefusal(spec.requiredLabels ?? []);
+  if (wrongRequired !== undefined) return new Invalid({ message: `requiredLabels: ${wrongRequired}. Nothing was changed.` });
   if (served !== null && resourceVersion !== undefined && resourceVersion !== served.metadata.resourceVersion)
     return new Conflict({
       message: `${name} changed since it was read at ${resourceVersion}: read it again, nemia get factories/${name} -o yaml, and write that. Nothing was written.`,
@@ -54,6 +57,7 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       costLines: _c,
       skillOverrides: _o,
       labelValues: _l,
+      requiredLabels: _q,
       radius: _d,
       firstWorkflow: _f,
       ...kept
@@ -126,6 +130,7 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
         ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
         ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),
+        ...(spec.requiredLabels === undefined || spec.requiredLabels.length === 0 ? {} : { requiredLabels: spec.requiredLabels }),
         ...(spec.radius === undefined ? {} : { radius: spec.radius }),
         ...(spec.firstWorkflow === undefined ? {} : { firstWorkflow: spec.firstWorkflow }),
       };

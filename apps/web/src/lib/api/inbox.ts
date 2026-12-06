@@ -11,6 +11,7 @@ import {
   CARD_KEYS,
   type CardKey,
   type CardFileStatus,
+  type CardLabelMissing,
   type CardList,
   type CardPhase,
   type CardSpec,
@@ -90,6 +91,11 @@ export type InboxEntry = {
   factoryRepo: string | null;
   /** The card's own labels (its frontmatter's `labels:`), `{}` for none. */
   labels: Record<string, string>;
+  /**
+   * The label keys its factory requires that the card carries no value for (`status.labelsMissing`), each with the values the factory
+   * takes: a warning, never a refusal; absent where it misses none.
+   */
+  labelsMissing?: CardLabelMissing[];
 };
 
 /**
@@ -128,6 +134,7 @@ export const entryOf = (card: CardList['items'][number]) => {
     ...(status.lastStart !== undefined ? { tried: { ...status.lastStart } } : {}),
     factoryRepo: null,
     labels: { ...metadata.labels },
+    ...(status.labelsMissing?.length ? { labelsMissing: status.labelsMissing.map((m) => ({ key: m.key, takes: [...m.takes] })) } : {}),
   };
   return entry;
 };
@@ -400,7 +407,8 @@ export const cardFileUrl = (card: Pick<InboxEntry, 'factory'>, file: string) =>
 /**
  * File an idea as a card, as the CLI's `inbox add "<idea>" --workflow <name> --factory <name>` does: in `factory`'s namespace when it
  * names one, else in that of the factory the idea's own `factory:` line names, else in `default` (`filedNamespace`, the Card's `create`).
- * Never a repository nor an origin: the factory places the card's run and finds its workflow by name. Resolves with the card's name;
+ * Never a repository nor an origin: the factory places the card's run and finds its workflow by name. Resolves with the card's name,
+ * and the label keys its factory requires that it was filed without (`labelsMissing`), where it misses any;
  * rejects with the api's refusal in full — the package's words for an idea with nothing in it or a factory the store does not have, or the
  * api's own about the request or a workflow it has none of. `label`, where given, are the labels the card is filed with, each `key=value`,
  * which its run is started with too; `after`, the cards it waits on, by name; `given`, the files it carries, each uploaded first to its
@@ -431,7 +439,11 @@ export const fileCard = async ({
     ...(after === undefined || after.length === 0 ? {} : { after }),
     ...(carried.length === 0 ? {} : { files: carried }),
   });
-  return { name: filed.metadata.name };
+  const missing = filed.status.labelsMissing ?? [];
+  return {
+    name: filed.metadata.name,
+    ...(missing.length === 0 ? {} : { labelsMissing: missing.map((m) => ({ key: m.key, takes: [...m.takes] })) }),
+  };
 };
 
 /**

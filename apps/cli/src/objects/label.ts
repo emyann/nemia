@@ -1,12 +1,14 @@
 /**
  * `nemia label <resource>/<name> <key=value|key->... [--overwrite] [-n <namespace>]`: a run's or a card's person labels edited, as
  * `kubectl label` spells it, through the kind's own labels (`KIND_CALLS`), in the namespace the object is in. What an edit did is
- * printed a line per key it named, then the labels as they stand.
+ * printed a line per key it named, then the labels as they stand, then a warning on stderr for each key a card's factory requires that it
+ * lacks.
  */
 import type { Labelled } from 'objects';
 import { asked } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { namespaceOf, oneNamed } from './one.ts';
+import { missingLines, warned } from '../commands/inbox/card-lines.ts';
 
 const LABEL_HELP = `nemia label <resource>/<name> <key=value|key->... [--overwrite] [-n <namespace>]
 
@@ -60,6 +62,8 @@ export async function label(args: readonly string[]) {
   const call = calls.label?.in(namespace, name, { labels: edits, ...(overwrite ? { overwrite } : {}) });
   if (call === undefined)
     throw new Refused(`nemia label: ${resource.name} take no labels from label: see \`nemia explain ${resource.name}\``);
-  for (const line of labelledLines(await asked('label', call), edits)) process.stdout.write(`${line}\n`);
+  const labelled = await asked('label', call);
+  for (const line of labelledLines(labelled, edits)) process.stdout.write(`${line}\n`);
+  warned(missingLines(labelled.name, labelled.labelsMissing));
   return 0;
 }

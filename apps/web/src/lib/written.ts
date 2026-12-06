@@ -19,7 +19,9 @@ const WRITTEN: Record<Written, (name: string) => string> = {
  * @param written Which write succeeded.
  * @param name The run's id, the card's or the proposal's name.
  * @param open Opens the thing's page, offered as Open; none where it has no page to go to.
+ * @param note A sentence said after it, where the write came with a warning: a card filed without a label its factory requires.
  */
-export function sayWritten(written: Written, name: string, open?: () => void) {
-  snackbar(WRITTEN[written](name), open ? { action: { label: 'Open', onPress: open } } : {});
+export function sayWritten(written: Written, name: string, open?: () => void, note?: string) {
+  const said = note === undefined ? WRITTEN[written](name) : `${WRITTEN[written](name)}. ${note}`;
+  snackbar(said, open ? { action: { label: 'Open', onPress: open } } : {});
 }

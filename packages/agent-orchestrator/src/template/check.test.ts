@@ -332,6 +332,12 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assertRefused(values('work=a:b'), 'nemia.yaml', ['spec', 'labelValues'], '"a:b"');
     assertRefused(values('work'), 'nemia.yaml', ['spec', 'labelValues'], '"work"');
   });
+  test("the required label keys written whole that no label can take are refused; a parameter's are read once rendered", () => {
+    const keys = (requiredLabels: string) => refusalsOf((d) => (d['nemia.yaml'].spec.requiredLabels = requiredLabels));
+    assert.deepEqual(keys('team stage'), []);
+    assert.deepEqual(keys('${{ parameters.check }}'), []);
+    assertRefused(keys('kind'), 'nemia.yaml', ['spec', 'requiredLabels'], 'kind');
+  });
   test('a firstWorkflow naming no workflow of the template is refused, one a parameter writes is read once rendered', () => {
     const first = (name: string) => refusalsOf((d) => (d['nemia.yaml'].spec.firstWorkflow = name));
     assert.deepEqual(first('dev'), []);

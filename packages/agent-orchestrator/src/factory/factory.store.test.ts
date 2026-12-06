@@ -473,6 +473,15 @@ describe('the values each label key takes: a hand-made factory reads its record,
     assert.deepEqual(fileOf('mill').labelValues, { work: ['feature', 'fix'] });
     assert.deepEqual(readFactoryAt(ROOT, 'mill').labelValues, { work: ['feature', 'fix'] });
   });
+  test("a hand-made factory's record states the label keys every card carries, and a verb that writes it back keeps them", () => {
+    const repo = fresh();
+    addFactoryAt(ROOT, { name: 'mill', volumes: [`${repo}:rw`] });
+    plantFactory(ROOT, 'mill', JSON.stringify({ ...fileOf('mill'), requiredLabels: ['team', 'stage'] }));
+    assert.deepEqual(readFactoryAt(ROOT, 'mill').requiredLabels, ['team', 'stage']);
+    attachWorkflowAt(ROOT, { factory: 'mill', workflow: 'build' });
+    assert.deepEqual(fileOf('mill').requiredLabels, ['team', 'stage']);
+    assert.deepEqual(readFactoryAt(ROOT, 'mill').requiredLabels, ['team', 'stage']);
+  });
   test("a hand-made factory's record states its radius and first workflow, and a verb that writes it back keeps them", () => {
     const repo = fresh();
     addFactoryAt(ROOT, { name: 'mill', volumes: [`${repo}:rw`] });

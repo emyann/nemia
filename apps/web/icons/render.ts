@@ -1,7 +1,7 @@
 /**
  * Draws the board's PNG icons from `icons/icon.svg`, the one source of the mark: `npm run icons`, from `apps/web`.
- * `public/favicon.svg` is the same mark cropped and simplified by hand for 16 px: redraw it with `icon.svg`, since this script does not. It writes
- * `public/icon-192.png`, `public/icon-512.png` and `public/apple-touch-icon.png` (180) with Playwright's Chromium, and the files are
+ * `public/favicon.svg` is the same mark cropped and simplified by hand for 16 px: redraw it with `icon.svg`, since this script
+ * does not. It writes `public/icon-192.png`, `public/icon-512.png` and `public/apple-touch-icon.png` (180) with Playwright's Chromium, and the files are
  * committed, so a build draws nothing. Run it again when the icon changes, and edit no PNG by hand.
  */
 import { readFile, writeFile } from 'node:fs/promises';

@@ -20,12 +20,14 @@ const SKILL_FILE = 'SKILL.md';
 
 /**
  * The skills the Skill tool loaded in a try's session, one row each. Typed by its contract.
+ * @public
  * @param tool The skills the Skill tool loaded, by bare name, each once.
  */
 export const toolRowsOf: ToolRowsOf = (tool) => tool.map((skill) => ({ skill, by: 'tool' as const, file: null }));
 
 /**
  * The skills a try's session read the SKILL.md of and did not load by the tool, one row each. Typed by its contract.
+ * @public
  * @param tool The skills the Skill tool loaded.
  * @param read The SKILL.md files the session read, each skill once.
  */
@@ -52,6 +54,7 @@ export const loadedRowsOf = (tool: readonly string[], read: readonly SkillRead[]
 
 /**
  * The deepest of the places that hold a file, the longest folder; null where none does. Typed by its contract.
+ * @public
  * @param holding The places of a run that hold the file, deepest first.
  */
 export const deepestRootOf: DeepestRootOf = (holding) => holding.at(0) ?? null;
@@ -59,6 +62,7 @@ export const deepestRootOf: DeepestRootOf = (holding) => holding.at(0) ?? null;
 /**
  * Where a skill is held, in a place: the place's own word, a repository's skill beneath its `node_modules` being its dependencies'. Typed
  * by its contract.
+ * @public
  * @param root The place that holds the skill.
  * @param carried Whether the skill is beneath a `node_modules` folder of the place.
  */

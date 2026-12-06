@@ -40,6 +40,12 @@ export function originRootsOf(home: string, run: Run) {
   return ended.filter((r, i) => ended.findIndex((q) => q.path === r.path) === i);
 }
 
+/**
+ * Where a start finds a skill it copies into a step's plugin, in its order: the factory's, the repository's, the volumes', the
+ * library's, Nemia's own.
+ */
+const FOUND_FIRST: readonly SkillHeldIn[] = ['factory', 'repository', 'shared', 'library', 'builtin', 'home', 'dependency'];
+
 /** A row a session loaded, before its origin: the skill, how, and the SKILL.md it read where it read it by path. */
 type Loaded = { skill: string; by: 'tool' | 'path'; file: string | null };
 
@@ -56,8 +62,13 @@ export function loadedSkillsOf(home: string, run: Run, step: StepSpec, tries: Re
   const roots = originRootsOf(home, run);
   const own = step.agent === undefined ? undefined : `${agentFilesDir(home, run, step.name)}/`;
   const sourceOf = (skill: string) =>
-    roots
-      .flatMap((r) => [path.join(REPOSITORY_HOLDER, 'skills'), 'skills'].map((folder) => path.join(r.path, folder, skill, 'SKILL.md')))
+    [...roots]
+      .sort((a, b) => FOUND_FIRST.indexOf(a.heldIn) - FOUND_FIRST.indexOf(b.heldIn))
+      .flatMap((r) =>
+        (r.heldIn === 'builtin' ? [''] : [path.join(REPOSITORY_HOLDER, 'skills'), 'skills']).map((folder) =>
+          path.join(r.path, folder, skill, 'SKILL.md'),
+        ),
+      )
       .find((file) => fs.existsSync(file));
   const memo = new Map<string, SkillHeldIn | null>();
   const originOf = (row: Loaded) => {

@@ -737,6 +737,29 @@ test("the Decide section says why a step past its budget is held — `wf decide`
   assert.match(none, /<dt[^>]*>every try<\/dt><dd[^>]*>—<\/dd>/, 'nothing ended yet: a dash, not $0');
 });
 
+test("the Decide section says the brief names a skill no session loaded, in the decision's own words — and no line where it names none", () => {
+  const said = 'The brief names tsverify, which no session of this run loaded.';
+  const decision: Decidable = {
+    standings: [],
+    touched: [],
+    lesson: { said: 'nothing written where the next agent reads', state: 'nothing' },
+    sensitive: [],
+    used: {},
+    total: UNMEASURED,
+    cost: null,
+    overBudget: null,
+    skills: [],
+    unloaded: { skills: ['tsverify'], said },
+    collisions: null,
+    commands: [],
+    awaiting: null,
+  };
+  const html = renderToStaticMarkup(createElement(DecideSection, { runId: 'r-1', decision }));
+  assert.match(html, /<p [^>]*data-unloaded-skills[^>]*>The brief names tsverify, which no session of this run loaded\.<\/p>/);
+  const none = renderToStaticMarkup(createElement(DecideSection, { runId: 'r-1', decision: { ...decision, unloaded: null } }));
+  assert.doesNotMatch(none, /data-unloaded-skills/);
+});
+
 test('the Decide section shows its trial merges: the runs in flight and each it collides with — and none where the decision read no trial', async () => {
   const decision: Decidable = {
     standings: [],

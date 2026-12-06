@@ -306,7 +306,21 @@ describe('quotaOf and harnessQuotaOf: what the board and the daemon are shown of
       'REFUSED: a reading with no window the board shows is none yet, not an empty fresh',
     );
     assert.equal(quotaOf(heard(plan()), null, NOW).heard, undefined, "a sign-in's own windows carry no heard at all");
-    assert.notEqual(harnessQuotaOf(q).kind, 'windows', 'REFUSED: the daemon records nothing of a reading heard, as before');
+    assert.deepEqual(
+      harnessQuotaOf(q),
+      { kind: 'windows', limits: [{ key: 'seven_day', usedPercentage: 40, resetsAt: '2026-11-18T11:00:00.000Z' }], subscription: null },
+      'the daemon records a reading heard as it does an ask',
+    );
+    assert.equal(harnessQuotaOf(q, '2026-09-19T09:00:00.000Z').kind, 'windows', 'a newer hearing than the one recorded is recorded');
+    assert.notEqual(harnessQuotaOf(q, HEARD_AT).kind, 'windows', 'REFUSED: the same hearing is recorded once');
+    const over = quotaOf(heard(tokenHeard(), NOW), null, Date.parse('2026-11-18T11:00:00.000Z'));
+    assert.equal(over.state, 'fresh', 'the board still shows it, marked reset');
+    assert.notEqual(harnessQuotaOf(over).kind, 'windows', 'REFUSED: a window whose reset has passed is not recorded');
+    assert.equal(
+      harnessQuotaOf(quotaOf(heard(plan()), null, Date.parse('2026-09-19T12:00:00.048Z')), '2026-09-20T00:00:00.000Z').kind,
+      'windows',
+      "an ask's answer is recorded as before, whatever was heard",
+    );
   });
   test("the daemon's answer is the board's: a fresh quota's windows the board shows, and no windows for any other state", () => {
     assert.deepEqual(harnessQuotaOf(quotaOf(heard(plan()), null, NOW)), {
@@ -502,7 +516,8 @@ describe('The board polls the quota: one ask through the harness, kept, asked ag
         fake.asked += 1;
         return fake.next;
       };
-      const daemon = daemonQuota((opts) => readQuota({ ...opts, now, mono }), 'board', counting);
+      const daemonAsk = daemonQuota((opts) => readQuota({ ...opts, now, mono }), counting);
+      const daemon = () => daemonAsk('board');
       assert.equal((await read({ now, mono, harness: 'board' })).state, 'fresh', 'a board reads');
       clock += QUOTA_KEEP_MS - 1;
       assert.equal((await daemon()).kind, 'windows', 'the daemon reads what the board asked for');
@@ -515,9 +530,20 @@ describe('The board polls the quota: one ask through the harness, kept, asked ag
       await read({ now, mono, harness: 'board' });
       assert.equal(fake.asked, before + 2, 'inside the backoff neither asks');
       fake.next = plan();
-      const other = await daemonQuota((opts) => readQuota({ ...opts, now, mono }), 'another', counting)();
+      const other = await daemonAsk('another');
       assert.equal(other.kind, 'windows', "REFUSED: another harness is never answered from the board's harness's held answer");
       assert.equal(fake.asked, before + 3, 'another harness asks for itself');
+      const later = (at: string) => {
+        const made = tokenHeard([{ key: 'seven_day', usedPercentage: 41, resetsAt: '2099-01-01T00:00:00.000Z', status: 'allowed' }]);
+        return { ...made, heard: { ...made.heard, at } } satisfies HarnessQuota;
+      };
+      fake.next = later(HEARD_AT);
+      assert.equal((await daemonAsk('token')).kind, 'windows', 'a hearing is recorded');
+      clock += QUOTA_KEEP_MS;
+      assert.notEqual((await daemonAsk('token')).kind, 'windows', 'REFUSED: the same hearing asked again is recorded once');
+      fake.next = later('2026-09-19T10:30:00.000Z');
+      clock += QUOTA_KEEP_MS;
+      assert.equal((await daemonAsk('token')).kind, 'windows', 'a newer hearing is recorded');
     },
   );
   s.test(

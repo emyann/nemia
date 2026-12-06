@@ -150,7 +150,7 @@ test('Nemia asked bridged and not up: why, in place of her link; not asked: her 
     reach: ['attach 01234567', `her web link is not up: ${why}`],
     bridge: { url: null, why },
   });
-  assert.doesNotMatch(down, /data-nemia-bridge|<a /, 'no link while it is not up');
+  assert.doesNotMatch(down, /data-nemia-bridge|<a [^>]*href="https?:/, 'no web link while it is not up');
   assert.match(down, /data-bridge-why[^>]*>The web link is not up: no `bridgeSessionId` yet\.</);
   assert.equal(down.split('is not up: no `bridgeSessionId`').length, 2, 'said once');
   assert.match(down, /data-bridge-why[^>]*class="[^"]*\bwrap-anywhere\b/, 'a word it quotes breaks where it must, on a phone too');

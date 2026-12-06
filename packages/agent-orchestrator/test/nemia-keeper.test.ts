@@ -1,20 +1,20 @@
 /**
- * Nemia kept, let go and talked to, told as a person's stories on the stage (`story.ts`): `nemia level` written while her folder is not
- * trusted and the keeper trusting it and filing her in one beat, and a harness's file that does not read leaving her unfiled, in words
+ * Nemia kept, let go and talked to, told as a person's stories on the stage (`story.ts`): a RoleBinding naming her written while her folder
+ * is not trusted and the keeper trusting it and filing her in one beat, and a harness's file that does not read leaving her unfiled, in words
  * naming the fix; the keeper's shipped five-second rest, on a steered clock; her task filed long-lived in her folder in auto, by her
  * shipped definition and the person's custom words, with the daemon's own bin first on her path, her fence derived from the table, her
- * admission and a deny on the store but her folder, subscribed once with her floor and owed nothing on the next beat; a stop from outside
- * marked and filed again only once the person speaks, continuing her last session, and manual ending her operating while the
- * conversation goes on. A factory raised for a stretch keeps her operating until the raise's end passes. Kept, she is told the person's
- * changed custom words once, and their chat words once she is live. In conversation, a message on a fresh store files her at manual, she
+ * admission and a deny on the store but her folder, subscribed once with her scope and owed nothing on the next beat; a stop from outside
+ * marked and filed again only once the person speaks, continuing her last session, and her last binding removed ending her operating while the
+ * conversation goes on. A binding in any one factory keeps her operating. Kept, she is told the person's
+ * changed custom words once, and their chat words once she is live. In conversation, a message on a fresh store files her with no binding, she
  * is put to rest once the conversation has been quiet fifteen minutes, never while operating, and the next message files a task that
- * continues her session; an older store's task is adopted. And the table of what `nemia level` refuses, and her task's mounts, from a
+ * continues her session. And her task's mounts, from a
  * factory whose volume has its switches set, taken by the runtime's own check of a filed task's arguments (`argsRefusalOf`).
  *
  * Over the engine's stand-in, its `view` laid over to say each task's spend, and a scratch store of its own, at `ROOT`, given as `ENV`,
  * and a config folder of its own for the harness. Each story mocks `Date` at a moment written as a literal, so her task's id,
- * named for the moment she is filed, a raise's end and the quiet before her rest are the story's own. What the keeper owes on a beat is
- * the laws of `contracts/nemia-keep.contract.ts`; the stretches and what a write asks, `src/level/level.test.ts`.
+ * named for the moment she is filed and the quiet before her rest are the story's own. What the keeper owes on a beat is
+ * the laws of `contracts/nemia-keep.contract.ts`.
  */
 import { beforeAll, describe, test, vi } from 'vitest';
 import { heldDate, teardowns } from 'test-kit/checkpoints';
@@ -31,7 +31,7 @@ import { staged, story } from './story.ts';
 import { names } from './assessed.ts';
 import { keepBeat, keepOnce, nemiaSpec } from '../src/nemia/keep.verb.ts';
 import { nemiaController } from '../src/controller/nemia.verb.ts';
-import { LEVEL } from '../src/nemia/level.verb.ts';
+import { STATUS } from '../src/nemia/status.verb.ts';
 import { typed } from './typed.ts';
 import { steeredClock } from './steered.ts';
 import { MEMORY } from '../src/nemia/memory.verb.ts';
@@ -39,13 +39,11 @@ import { appendOutbox, chatDir, stopsFile } from '../src/chat/chat.store.ts';
 import { framedFor } from '../src/chat/chat.ts';
 import {
   herTasks,
-  levelFile,
   memoryDir,
   nemiaChatPlace,
   nemiaDir,
   ownBin,
   promptFile,
-  readLevel,
   readNemia,
   readSession,
   sessionFile,
@@ -53,9 +51,8 @@ import {
   toldFile,
   unkeptFile,
   untrustedFile,
-  writeLevel,
   writeSession,
-} from '../src/nemia/level.store.ts';
+} from '../src/nemia/nemia.store.ts';
 import { readFeed } from '../src/feed/feed.store.ts';
 import { listSubscriptions } from '../src/subscription/subscription.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
@@ -63,8 +60,7 @@ import { customInstructionsFile } from '../src/agents/read.store.ts';
 import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory } from '../src/agents/agent-memory.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
-import { addFactoryAt, dropRecord, factoryNamesAt, readFactoriesAt, recordText, rewriteFactoryAt } from '../testing.ts';
-import { levelKey } from '../src/factory/door/index.ts';
+import { addFactoryAt, bindNemia, factoryNamesAt, readFactoriesAt, rewriteFactoryAt, unbindNemia } from '../testing.ts';
 import { DEFAULT_HARNESS } from '../src/harness/harness.ts';
 import { nemiaFence } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
@@ -100,8 +96,12 @@ const viewed = () => {
 
 /** One beat of the keeper, and what it did. */
 const beat = () => stage.runWith(viewed(), keepOnce());
-/** `nemia level` with `args`, as its handler answers it. */
-const level = (args: Record<string, string | boolean>) => stage.runWith(viewed(), LEVEL.handler(args));
+/** `nemia status`, as its handler answers it. */
+const status = () => stage.runWith(viewed(), STATUS.handler({}));
+/** Nemia turned on in the factory `factory`: a RoleBinding naming her there, `edit` unless `role` says `admin`. */
+const turnOn = (factory = 'pipao', role = 'edit') => bindNemia(ROOT, factory, role);
+/** Nemia turned off everywhere: every binding that names her removed. */
+const turnOff = () => unbindNemia(ROOT);
 
 /** Her folder trusted or not, as the harness keeps it in its config file. */
 const trust = (trusted: boolean) =>
@@ -110,7 +110,7 @@ const trust = (trusted: boolean) =>
     JSON.stringify({ projects: { [nemiaDir(ROOT)]: { hasTrustDialogAccepted: trusted } } }),
   );
 
-/** The factory `pipao` in the store and her folder trusted: a story of a factory's level starts from it. */
+/** The factory `pipao` in the store and her folder trusted: a story of a binding starts from it. */
 const withPipao = () => {
   trust(true);
   if (!factoryNamesAt(ROOT).includes('pipao'))
@@ -138,11 +138,11 @@ const refusal = async (f: () => Promise<unknown>) => {
 const herTask = () => herTasks(ROOT).at(-1) ?? '';
 
 /**
- * Her let go in the story told in `t`: every level at manual, her open task stopped from outside, and the keeper's beats run until it
+ * Her let go in the story told in `t`: every binding that names her removed, her open task stopped from outside, and the keeper's beats run until it
  * owes nothing — her subscription dropped and her end marked — then a moment passed, so a word of the person's comes after the mark.
  */
 const letGo = async () => {
-  await level({ level: 'manual' });
+  await turnOff();
   const b = stage.board();
   const task = b.tasks.get(herTask());
   if (task !== undefined && !['succeeded', 'failed', 'stopped'].includes(task.phase)) b.settle(herTask(), 'stopped');
@@ -152,14 +152,14 @@ const letGo = async () => {
 };
 
 /**
- * Her task kept anew in the story told in `t`: any she has let go, then the store's level at semi-auto, a moment later, a fresh task
+ * Her task kept anew in the story told in `t`: any she has let go, then a binding that names her in `pipao`, a moment later, a fresh task
  * filed, subscribed and at work. Its id.
  */
 const keptAnew = async () => {
   withPipao();
   await letGo();
   vi.advanceTimersByTime(2);
-  await level({ level: 'semi-auto' });
+  await turnOn();
   assert.deepEqual(await beat(), ['file']);
   const task = herTask();
   assert.deepEqual(await beat(), ['subscribe']);
@@ -172,21 +172,21 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
   heldDate(Date.parse('2026-10-05T16:00:00.000Z'));
   const s = story(test);
   let first = '';
-  s.test('no level set owes nothing, trusted or not: the keeper writes no level', async () => {
+  s.test('no binding names her: nothing owed, trusted or not, and the keeper writes no binding', async () => {
     for (const trusted of [false, true]) {
       trust(trusted);
-      assert.deepEqual(await beat(), [], 'no level set owes nothing, trusted or not');
-      assert.equal(fs.existsSync(levelFile(ROOT)), false, 'never automatic: the keeper writes no level');
+      assert.deepEqual(await beat(), [], 'no binding owes nothing, trusted or not');
+      assert.deepEqual((await status()).bindings, [], 'never automatic: the keeper writes no binding');
     }
   });
-  s.test('semi-auto while her folder is not trusted: the keeper trusts it and files her in the same beat, no person asked', async () => {
+  s.test('a binding while her folder is not trusted: the keeper trusts it and files her in the same beat, no person asked', async () => {
     const config = path.join(CONFIG, `.${DEFAULT_HARNESS}.json`);
     fs.rmSync(config);
     fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
-    const set = await level({ level: 'semi-auto' });
-    assert.equal(set.level, 'semi-auto');
-    assert.equal(set.task, null, 'no task named by the level: the keeper names her tasks');
-    assert.equal(readLevel(ROOT)?.task, undefined);
+    await turnOn();
+    const set = await status();
+    assert.equal(set.task, null, 'no task named by the binding: the keeper names her tasks');
+    assert.deepEqual(set.bindings.map((one) => [one.factory, one.role]), [['pipao', 'edit']]);
     assert.equal(set.untrusted, null, 'nothing refused, nothing for a person to do');
     assert.ok(!('trust' in set), 'no command is answered');
     const b = stage.board();
@@ -202,9 +202,8 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       true,
       "the trust written in the harness's own file",
     );
-    assert.equal((await level({})).untrusted, null);
+    assert.equal((await status()).untrusted, null);
     await letGo();
-    fs.rmSync(levelFile(ROOT));
   });
   s.test(
     "REFUSED: a harness's file that does not read leaves her untrusted and unfiled, in words naming the fix and no command; mended, the next beat trusts and files her",
@@ -212,29 +211,28 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       const config = path.join(CONFIG, `.${DEFAULT_HARNESS}.json`);
       fs.writeFileSync(config, '{ not json');
       vi.advanceTimersByTime(1);
-      await level({ level: 'semi-auto' });
+      await turnOn();
       const b = stage.board();
       const filings = b.filings.length;
       assert.deepEqual(await beat(), [], 'the trust refused: nothing done, nothing filed');
       assert.deepEqual(await beat(), [], 'asked again each beat, and refused again');
       assert.equal(b.filings.length, filings, 'nothing filed where her harness would refuse its start');
       assert.equal(fs.readFileSync(config, 'utf8'), '{ not json', "the harness's file left as it was");
-      const words = (await level({})).untrusted;
+      const words = (await status()).untrusted;
       assert.ok(words !== null && words.includes(config), `the refusal names the file to mend: ${String(words)}`);
       assert.match(words, /not JSON/, "and the runtime's reason");
       assert.doesNotMatch(words, /&&|\bcd |mkdir|accept its prompt/, 'no command to run the harness by hand');
       fs.rmSync(config);
-      assert.deepEqual(await beat(), ['trust', 'file'], 'mended: trusted and filed at the next beat, with no second level set');
+      assert.deepEqual(await beat(), ['trust', 'file'], 'mended: trusted and filed at the next beat, with no second binding written');
       assert.deepEqual(b.filings.slice(filings), [herTask()]);
-      assert.equal((await level({})).untrusted, null, 'trusted: nothing said');
+      assert.equal((await status()).untrusted, null, 'trusted: nothing said');
       trust(false);
-      assert.equal((await level({})).untrusted, null, 'a trust taken back by hand, with nothing refused, is no refusal');
+      assert.equal((await status()).untrusted, null, 'a trust taken back by hand, with nothing refused, is no refusal');
       trust(true);
       await letGo();
-      fs.rmSync(levelFile(ROOT));
-    },
+      },
   );
-  s.test('a level written wakes the keeper at the floor: her task is filed before five seconds', async (sub) => {
+  s.test('a binding written wakes the keeper at its first pace: her task is filed before five seconds', async (sub) => {
     const b = stage.board();
     const clock = steeredClock();
     const hub = Effect.runSync(PubSub.sliding<string>(16));
@@ -250,8 +248,8 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       await until(sub, () => clock.asked.length === 1, 'the first beat done', { bell: clock.bell });
       vi.advanceTimersByTime(1);
       const filings = b.filings.length;
-      await level({ level: 'semi-auto' });
-      Effect.runSync(PubSub.publish(hub, levelKey('keeper-wake')));
+      await turnOn();
+      Effect.runSync(PubSub.publish(hub, '/registry/rolebindings/pipao/nemia'));
       await until(sub, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
       await clock.adjust(1_000);
       await until(sub, () => b.filings.length > filings, 'her task filed at one second', { bell: clock.bell });
@@ -260,10 +258,9 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       await stopped();
     }
     await letGo();
-    fs.rmSync(levelFile(ROOT));
   });
   s.test(
-    'REFUSED at shipped defaults: a level set after a beat files her task not before five seconds, and at the next beat',
+    'REFUSED at shipped defaults: a binding written after a beat files her task not before five seconds, and at the next beat',
     async (sub) => {
       const b = stage.board();
       const clock = stage.clock();
@@ -276,7 +273,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         assert.deepEqual(clock.asked, [5_000], 'the keeper rests the shipped five seconds');
         vi.advanceTimersByTime(1);
         const filings = b.filings.length;
-        await level({ level: 'semi-auto' });
+        await turnOn();
         await clock.adjust(4_999);
         assert.deepEqual([clock.woken, b.filings.length], [[], filings], 'a millisecond early, no beat');
         await clock.adjust(1);
@@ -286,11 +283,10 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         await stopped();
       }
       await letGo();
-      fs.rmSync(levelFile(ROOT));
-    },
+      },
   );
   s.test(
-    "at semi-auto the keeper files her task long-lived in auto, the daemon's bin first on her path, every store write asked but her memory",
+    "with a binding the keeper files her task long-lived in auto, the daemon's bin first on her path, every store write asked but her memory",
     async () => {
       const b = stage.board();
       writeCustom('Answer in French. Times in Montreal.\n');
@@ -306,8 +302,8 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       };
       fs.writeFileSync(path.join(ROOT, 'daemon.json'), JSON.stringify(daemon));
       vi.advanceTimersByTime(1);
-      const set = await level({ level: 'semi-auto' });
-      assert.equal(set.state, 'due', 'not filed until the keeper beats');
+      await turnOn();
+      assert.equal((await status()).state, 'due', 'not filed until the keeper beats');
       fs.mkdirSync(path.join(ROOT, 'brand-new'));
       const local = path.join(nemiaDir(ROOT), CONFIG_FOLDERS[0], 'settings.local.json');
       fs.mkdirSync(path.dirname(local), { recursive: true });
@@ -377,15 +373,14 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.ok(denies.includes(`Edit(/${path.join(ROOT, 'brand-new')}/**)`), 'a folder the store gained is denied');
       assert.ok(denies.includes(`Edit(/${path.join(ROOT, 'daemon.json')})`), 'a file at the store top is denied');
       assert.ok(
-        [levelFile(ROOT), promptFile(ROOT), toldFile(ROOT), untrustedFile(ROOT), unkeptFile(ROOT), sessionFile(ROOT)].every((file) =>
+        [promptFile(ROOT), toldFile(ROOT), untrustedFile(ROOT), unkeptFile(ROOT), sessionFile(ROOT)].every((file) =>
           denies.includes(`Edit(/${file})`),
         ),
-        "her level, her instruction and the keeper's records of the words she was told, of a trust refused and of her session are denied",
+        "her instruction and the keeper's records of the words she was told, of a trust refused and of her session are denied",
       );
       assert.deepEqual(
         [...settings.permissions.ask, ...denies].filter((rule) => rule.startsWith(`Edit(/${nemiaDir(ROOT)}`)),
         [
-          `Edit(/${levelFile(ROOT)})`,
           `Edit(/${promptFile(ROOT)})`,
           `Edit(/${toldFile(ROOT)})`,
           `Edit(/${untrustedFile(ROOT)})`,
@@ -402,7 +397,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       for (const rule of fence.allow) assert.ok((spec.config.allowedTools as string[]).includes(rule), `${rule} allowed`);
       assert.deepEqual(
         spec.config.callAdmission,
-        { command: [path.join(bin, 'nemia'), 'admit', '--at-least', 'semi-auto', '--auto', 'nemia'], tools: ['Bash'] },
+        { command: [path.join(bin, 'nemia'), 'admit', '--auto', 'nemia'], tools: ['Bash'] },
         "her shell calls admitted by the daemon's own nemia",
       );
       assert.equal(own.appendSystemPromptFile, promptFile(ROOT));
@@ -412,7 +407,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
     },
   );
   s.test(
-    'her task is subscribed once it is open, with her floor, and owes nothing on the next beat; nemia level says her spend and reach',
+    'her task is subscribed once it is open, with her scope, and owes nothing on the next beat; nemia status says her spend and reach',
     async () => {
       const b = stage.board();
       assert.deepEqual(await beat(), ['subscribe']);
@@ -422,38 +417,38 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       );
       assert.deepEqual(
         listSubscriptions(ROOT)[0].subscription.selectors,
-        ['waits=person', 'reason=ToolDenied', 'reason=LevelChanged', 'reason=ConflictsPending'],
-        "the lines that wait on a person, a step's denied calls, a factory's level changed and its conflicts pending",
+        ['waits=person', 'reason=ToolDenied', 'reason=ConflictsPending'],
+        "the lines that wait on a person, a step's denied calls and a factory's conflicts pending",
       );
-      assert.deepEqual(listSubscriptions(ROOT)[0].subscription.scope, { atLeast: 'semi-auto' }, 'told of no factory left alone');
+      assert.deepEqual(listSubscriptions(ROOT)[0].subscription.scope, { agent: 'nemia' }, 'told of the factories a binding names her in');
       assert.deepEqual(await beat(), [], 'level-triggered: nothing filed again');
       assert.equal(b.filings.filter((id) => id === first).length, 1);
-      const status = await level({});
-      assert.equal(status.level, 'semi-auto');
-      assert.deepEqual(status.allows, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed in her folder, shown');
-      assert.deepEqual(status.spend, { usd: 0.42, measured: 1, unmeasured: 0 });
-      assert.equal(status.reach[0], `${DEFAULT_HARNESS} attach 01234567`);
-      const again = await level({ level: 'semi-auto' });
-      assert.equal(again.task, first, 'semi-auto again keeps her open task');
+      const said = await status();
+      assert.deepEqual(said.bindings.map((one) => [one.factory, one.role]), [['pipao', 'edit']]);
+      assert.deepEqual(said.allows, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed in her folder, shown');
+      assert.deepEqual(said.spend, { usd: 0.42, measured: 1, unmeasured: 0 });
+      assert.equal(said.reach[0], `${DEFAULT_HARNESS} attach 01234567`);
+      await turnOn();
+      assert.equal((await status()).task, first, 'a binding written again keeps her open task');
     },
   );
   s.test(
-    'a task stopped from outside is marked and not filed again; a level set then files one continuing her session; manual drops her subscription and keeps the conversation',
+    'a task stopped from outside is marked and not filed again; a binding written then files one continuing her session; no binding left drops her subscription and keeps the conversation',
     async () => {
       const b = stage.board();
       b.settle(first, 'stopped');
       assert.deepEqual(await beat(), ['drop', 'markStopped']);
       assert.deepEqual(await beat(), [], 'not filed again until the person speaks');
-      assert.equal((await level({})).state, 'stopped');
+      assert.equal((await status()).state, 'stopped');
       vi.advanceTimersByTime(2);
-      await level({ level: 'semi-auto' });
-      assert.deepEqual(await beat(), ['file'], 'a level set after the stop is the person speaking');
+      await turnOn();
+      assert.deepEqual(await beat(), ['file'], 'a binding written after the stop is the person speaking');
       const fresh = herTask();
       assert.notEqual(fresh, first);
       assert.deepEqual(readSession(ROOT)?.tasks.slice(-2), [first, fresh], 'both her tasks, in order');
       assert.equal((b.specs.at(-1) as unknown as { resumeFrom?: string }).resumeFrom, '0123456789abcdef', 'her last session continued');
       assert.deepEqual(await beat(), ['subscribe']);
-      await level({ level: 'manual' });
+      await turnOff();
       assert.deepEqual(await beat(), ['drop'], 'operating ends at once');
       assert.ok(!b.stopped.includes(fresh), 'the conversation is not cut');
       assert.deepEqual(listSubscriptions(ROOT), []);
@@ -471,84 +466,48 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       text: '1234\n',
     });
     names(
-      await refusal(() => stage.runWith(viewed(), MEMORY.handler({ fact: '../level.json' }))),
-      'no fact named ../level.json',
+      await refusal(() => stage.runWith(viewed(), MEMORY.handler({ fact: '../session.json' }))),
+      'no fact named ../session.json',
       'feed-cursor',
     );
   });
 });
 
-describe('A factory raised for a stretch keeps her, the store at manual; its end passing stops her with no write; an end, a default, an untrusted folder', () => {
+describe('A binding in any factory keeps her, the role it gives no matter; removed, her operating ends with no write; an untrusted folder', () => {
   heldDate(Date.parse('2026-10-06T08:00:00.000Z'));
   const s = story(test);
-  s.test("a factory raised for an hour keeps her; once the raise's end passes she stops operating, with no write", async () => {
+  s.test('a binding of the role edit in one factory keeps her; the last binding removed, she stops operating', async () => {
     withPipao();
-    const raised = await level({ factory: 'pipao', level: 'semi-auto', for: '1h' });
-    assert.equal(raised.level, 'manual', "the store's own level is untouched");
-    const pipao = raised.factories.find((row) => row.factory === 'pipao');
-    assert.equal(pipao?.level, 'semi-auto');
-    assert.equal(pipao.default, 'manual');
-    assert.equal(pipao.raise?.until, '2026-10-06T09:00:00.000Z', 'raised for an hour');
-    assert.equal(pipao.own, null, "it follows the store's level once its raise ends");
+    await turnOn('pipao', 'edit');
     assert.deepEqual(await beat(), ['file']);
     assert.deepEqual(await beat(), ['subscribe']);
     assert.deepEqual(await beat(), []);
-    const written = [fs.readFileSync(levelFile(ROOT), 'utf8'), recordText(ROOT, levelKey('pipao'))];
-    vi.setSystemTime(Date.parse('2026-10-06T10:00:00.000Z'));
-    assert.deepEqual(await beat(), ['drop'], 'none above manual once the raise has passed: her subscription dropped');
+    await turnOn('hkb', 'admin');
+    assert.deepEqual(await beat(), [], 'a second binding changes nothing she owes');
     assert.deepEqual(
-      [fs.readFileSync(levelFile(ROOT), 'utf8'), recordText(ROOT, levelKey('pipao'))],
-      written,
-      'level-triggered: the raise reads as gone, with no write',
+      (await status()).bindings.map((one) => [one.factory, one.role]),
+      [
+        ['hkb', 'admin'],
+        ['pipao', 'edit'],
+      ],
+      'each binding that names her is said with its role',
     );
-    const after = await level({});
-    assert.deepEqual(after.factories.find((row) => row.factory === 'pipao')?.raise, null);
-  });
-  s.test('a raise ended early ends her operating at the next beat; a raise to a level the factory has by default is refused', async () => {
-    vi.advanceTimersByTime(1);
-    const raised = await level({ factory: 'pipao', level: 'semi-auto', for: '2h' });
-    assert.deepEqual(await beat(), ['subscribe'], 'her task still open from the conversation: subscribed again');
-    const ended = await level({ factory: 'pipao', end: true });
-    assert.equal(ended.task, raised.task, 'her task is the same');
-    assert.deepEqual(ended.factories.find((row) => row.factory === 'pipao')?.raise, null);
-    assert.equal(recordText(ROOT, levelKey('pipao')) !== undefined, false, 'a factory with no level of its own follows the store');
-    assert.deepEqual(await beat(), ['drop']);
-    vi.advanceTimersByTime(1);
-    await level({ factory: 'pipao', level: 'semi-auto' });
-    assert.deepEqual(await beat(), ['subscribe'], "a factory's own default above manual keeps her");
-    names(await refusal(() => level({ factory: 'pipao', level: 'semi-auto', for: '1h' })), 'pipao is at semi-auto by default');
-    await level({ factory: 'pipao', level: 'manual' });
-    assert.deepEqual(await beat(), ['drop']);
+    await turnOff();
+    assert.deepEqual(await beat(), ['drop'], 'no binding names her: her subscription dropped, her conversation kept');
+    assert.deepEqual((await status()).bindings, []);
     await letGo();
   });
-  s.test(
-    "a factory's raise or default above manual while her folder is not trusted is written, and the keeper trusts it and files her at once",
-    async () => {
-      fs.rmSync(levelFile(ROOT), { force: true });
-      dropRecord(ROOT, levelKey('pipao'));
-      const b = stage.board();
-      const asks: Record<string, string>[] = [
-        { factory: 'pipao', level: 'semi-auto', for: '1h' },
-        { factory: 'pipao', level: 'semi-auto' },
-      ];
-      for (const ask of asks) {
-        trust(false);
-        vi.advanceTimersByTime(1);
-        const set = await level(ask);
-        assert.equal(set.factories.find((row) => row.factory === 'pipao')?.level, 'semi-auto', JSON.stringify(ask));
-        assert.ok(recordText(ROOT, levelKey('pipao')) !== undefined, `${JSON.stringify(ask)} writes the factory's level record`);
-        assert.ok(readLevel(ROOT)?.asked !== undefined, `${JSON.stringify(ask)} says when the person set it`);
-        assert.equal(set.untrusted, null, `${JSON.stringify(ask)}: nothing refused`);
-        const filings = b.filings.length;
-        assert.deepEqual(await beat(), ['trust', 'file'], `${JSON.stringify(ask)}: trusted and filed in one beat`);
-        assert.deepEqual(b.filings.slice(filings), [herTask()]);
-        const factory = String(ask.factory);
-        await level(ask.for === undefined ? { factory, level: 'manual' } : { factory, end: true });
-        await letGo();
-        dropRecord(ROOT, levelKey(factory));
-      }
-    },
-  );
+  s.test('a binding written while her folder is not trusted: the keeper trusts it and files her at once', async () => {
+    const b = stage.board();
+    trust(false);
+    vi.advanceTimersByTime(1);
+    await turnOn();
+    assert.equal((await status()).untrusted, null, 'nothing refused');
+    const filings = b.filings.length;
+    assert.deepEqual(await beat(), ['trust', 'file'], 'trusted and filed in one beat');
+    assert.deepEqual(b.filings.slice(filings), [herTask()]);
+    await letGo();
+  });
 });
 
 describe("Kept, she is told what changed: the person's custom words once, never by a filing or a stop, and their chat words once she is live", () => {
@@ -637,7 +596,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
       });
       assert.equal(b.said.length, told, 'told nothing');
       assert.equal(fs.readFileSync(promptFile(ROOT), 'utf8'), filed);
-      await level({ level: 'manual' });
+      await turnOff();
       await assert.rejects(beat(), (err: Error) => {
         names(err.message, 'nemia agents custom nemia --clear');
         return true;
@@ -706,7 +665,7 @@ describe("Kept, she is told what changed: the person's custom words once, never 
     assert.deepEqual(await beat(), ['sayCustom']);
     assert.match(b.said.at(-1)!.text, /removed their custom instruction/);
     assert.equal(b.said.length, told + 1);
-    await level({ level: 'manual' });
+    await turnOff();
     assert.deepEqual(await beat(), ['drop']);
   });
   s.test('her custom words held by the Agent door alone, none on disk, are told to her and written into her instruction', async () => {
@@ -730,56 +689,12 @@ describe("Kept, she is told what changed: the person's custom words once, never 
     assert.ok(b.said.at(-1)!.text.includes('Answer in Basque.'), b.said.at(-1)!.text);
     assert.ok(fs.readFileSync(promptFile(ROOT), 'utf8').trimEnd().endsWith('Answer in Basque.'), 'her filed instruction holds them');
     assert.deepEqual(await doorBeat(), [], 'told once');
-    await level({ level: 'manual' });
+    await turnOff();
     assert.deepEqual(await doorBeat(), ['drop']);
   });
 });
 
-describe('`nemia level` refuses a level that is none, a factory write that names no factory or the default one, a raise of nothing and an end of none', () => {
-  beforeAll(() => {
-    withPipao();
-    dropRecord(ROOT, levelKey('pipao'));
-  });
-  const check = (args: Record<string, string | boolean>) => LEVEL.check?.(args) ?? null;
-  for (const [args, facts] of [
-    [{ level: 'on' }, ['"on" is no level']],
-    [{ level: 'semi-auto', for: '2h' }, ['--for and --end take the factory raised', '--factory <name>']],
-    [{ factory: 'pipao', end: true, for: '2h' }, ['give one']],
-    [{ factory: 'pipao', for: '2h' }, ['--for takes the level', 'nemia level semi-auto --factory pipao']],
-    [{ factory: 'pipao', level: 'manual', end: true }, ['--end takes no level']],
-    [{ factory: 'default', level: 'semi-auto' }, [': nemia level semi-auto.']],
-    ...['0h', '-1h', '2x', '8d'].map(
-      (stretch) => [{ factory: 'pipao', level: 'semi-auto', for: stretch }, [stretch, 'is not one']] as const,
-    ),
-  ] as const)
-    test(`REFUSED by its check: ${JSON.stringify(args)}`, () => {
-      names(check(args), ...facts);
-    });
-  const passing: Record<string, string>[] = [{ level: 'auto' }, { level: 'manual' }, { factory: 'pipao', level: 'semi-auto', for: '90m' }];
-  for (const args of passing)
-    test(`passes its check: ${JSON.stringify(args)}`, () => {
-      assert.equal(check(args), null);
-    });
-  test('REFUSED at exit 2: a factory that is none, naming the command that lists them', async () => {
-    names(
-      await refusal(() => level({ factory: 'nope', level: 'semi-auto', for: '1h' })),
-      'no factory is named nope',
-      'nemia get factories',
-    );
-  });
-  test('REFUSED at exit 2: an end of no raise in force', async () => {
-    names(await refusal(() => level({ factory: 'pipao', end: true })), 'pipao has no raise in force to end');
-  });
-  test('REFUSED at exit 2: a raise to the level the factory has by default raises nothing, naming the command that sets it', async () => {
-    const nothing = await refusal(() => level({ factory: 'pipao', level: 'manual', for: '1h' }));
-    names(nothing, 'pipao is at manual by default', 'raises nothing', 'nemia level manual --factory pipao');
-  });
-  test('nothing is written of a write refused', () => {
-    assert.equal(recordText(ROOT, levelKey('pipao')) !== undefined, false, 'nothing written');
-  });
-});
-
-describe('She answers her chat at any level: a message files her, she rests once the conversation is quiet, and the next message wakes her with her memory', () => {
+describe('She answers her chat with no binding: a message files her, she rests once the conversation is quiet, and the next message wakes her with her memory', () => {
   let QUIET!: number;
   let b!: import('./story.ts').Board;
   let factory!: string;
@@ -791,14 +706,14 @@ describe('She answers her chat at any level: a message files her, she rests once
     withPipao();
     [factory = ''] = factoryNamesAt(ROOT);
     fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
-    dropRecord(ROOT, levelKey(factory));
+    unbindNemia(ROOT);
     return t.end;
   });
   const s = story(test);
   const lastSpec = () => b.specs.at(-1) as unknown as { id: string; brief: string; resumeFrom?: string };
   const say = (id: string, text: string) => appendOutbox(nemiaDir(ROOT), { id, at: new Date().toISOString(), text });
   let [one, two] = ['', ''];
-  s.test('a fresh store: a message in her chat files her under a new id, at manual, with no subscription', async () => {
+  s.test('a fresh store: a message in her chat files her under a new id, with no binding and no subscription', async () => {
     assert.deepEqual(await beat(), [], 'nobody wants her: nothing runs');
     assert.equal(nemiaChatPlace(ROOT).wakes, true, 'her chat says a message wakes her');
     say('c-o1', 'Hello?');
@@ -808,7 +723,6 @@ describe('She answers her chat at any level: a message files her, she rests once
     assert.equal(lastSpec().id, one);
     assert.equal(lastSpec().resumeFrom, undefined, 'her first session starts cold');
     assert.doesNotMatch(lastSpec().brief, /feed/, 'in conversation: not told of the feed');
-    assert.equal(readLevel(ROOT), undefined, 'no level written');
     assert.deepEqual(listSubscriptions(ROOT), []);
     b.settle(one, 'working');
     assert.deepEqual(await beat(), ['sayOutbox'], 'the message said to her');
@@ -828,7 +742,7 @@ describe('She answers her chat at any level: a message files her, she rests once
     assert.ok(readSession(ROOT)?.rested !== undefined, 'marked rested');
     assert.ok(b.stopped.includes(one), 'her task stopped: the runtime’s one end of a long-lived session');
     assert.deepEqual(await beat(), [], 'resting: nothing runs');
-    const now = await level({});
+    const now = await status();
     assert.equal(now.state, 'leaving', 'put to rest and not settled yet, never stopped');
   });
   s.test('a new message files a second task continuing the first’s session; the record lists both', async () => {
@@ -840,8 +754,8 @@ describe('She answers her chat at any level: a message files her, she rests once
     assert.equal(lastSpec().resumeFrom, '0123456789abcdef', 'her last session continued, with her memory');
     assert.deepEqual(nemiaChatPlace(ROOT).tasks, [one, two], 'her chat spans both');
   });
-  s.test('a factory raised: subscribed, and quiet past fifteen minutes she never rests', async () => {
-    await level({ factory, level: 'semi-auto' });
+  s.test('a binding in a factory: subscribed, and quiet past fifteen minutes she never rests', async () => {
+    await turnOn(factory);
     b.settle(two, 'working');
     assert.deepEqual(await beat(), ['subscribe']);
     assert.deepEqual(await beat(), ['sayOutbox']);
@@ -851,14 +765,14 @@ describe('She answers her chat at any level: a message files her, she rests once
     vi.advanceTimersByTime(QUIET + 60_000);
     assert.deepEqual(await beat(), [], 'operating: never put to rest');
   });
-  s.test('back to manual: her subscription dropped, and she rests once quiet — at once, quiet already', async () => {
-    await level({ factory, level: 'manual' });
+  s.test('the binding removed: her subscription dropped, and she rests once quiet — at once, quiet already', async () => {
+    await turnOff();
     assert.deepEqual(await beat(), ['rest', 'drop']);
     assert.deepEqual(listSubscriptions(ROOT), []);
     assert.ok(b.stopped.includes(two));
   });
   s.test(
-    'a stop from outside is marked; a message written before it does not file her again, one after does, and so does a level set',
+    'a stop from outside is marked; a message written before it does not file her again, one after does, and so does a binding written',
     async () => {
       vi.advanceTimersByTime(1);
       say('c-o3', 'One more thing.');
@@ -871,7 +785,7 @@ describe('She answers her chat at any level: a message files her, she rests once
       b.settle(three, 'stopped');
       assert.deepEqual(await beat(), ['markStopped']);
       assert.deepEqual(await beat(), [], 'a word written before the stop does not file her');
-      assert.equal((await level({})).state, 'stopped');
+      assert.equal((await status()).state, 'stopped');
       vi.advanceTimersByTime(1);
       say('c-o5', 'After the stop.');
       assert.deepEqual(await beat(), ['file'], 'a word after the stop does');
@@ -880,18 +794,11 @@ describe('She answers her chat at any level: a message files her, she rests once
       assert.deepEqual(await beat(), ['markStopped']);
       assert.deepEqual(await beat(), []);
       vi.advanceTimersByTime(1);
-      await level({ level: 'manual' });
-      assert.deepEqual(await beat(), ['file'], 'a level set after the stop is the person speaking too');
+      await turnOn(factory);
+      assert.deepEqual(await beat(), ['file'], 'a binding written after the stop is the person speaking too');
       assert.notEqual(herTask(), four);
     },
   );
-  s.test('a store whose level file names her task and whose keeper kept no record adopts it as her first', async () => {
-    fs.rmSync(sessionFile(ROOT));
-    writeLevel(ROOT, { level: 'manual', since: '2026-10-09T08:00:00.000Z', task: 'nemia-older' });
-    assert.deepEqual(herTasks(ROOT), ['nemia-older']);
-    assert.deepEqual(nemiaChatPlace(ROOT).tasks, ['nemia-older']);
-    assert.equal((await level({})).task, 'nemia-older');
-  });
 });
 
 describe("Her task's mounts are those the runtime takes, whatever switches a factory's volume has", () => {
@@ -955,7 +862,7 @@ test('a chat word wakes the keeper at the floor, and a key of no kind of hers wa
   await until(sub, () => clock.asked.length === 3, 'a beat at the chat word', { bell: clock.bell });
 });
 
-describe('A keeper that cannot file her says so where the person looks: her level, her chat and one line of the feed', () => {
+describe('A keeper that cannot file her says so where the person looks: her status, her chat and one line of the feed', () => {
   heldDate(Date.parse('2026-10-07T08:00:00.000Z'));
   const s = story(test);
   const MARKER = 'quokka-refusal';
@@ -972,15 +879,15 @@ describe('A keeper that cannot file her says so where the person looks: her leve
     return assert.fail('the beat did not fail');
   };
   const lines = () => readFeed(ROOT).lines.filter((l) => l.reason === 'NemiaUnkept');
-  s.test('REFUSED: beats that fail say why in her level and her chat, and the feed holds one line', async () => {
+  s.test('REFUSED: beats that fail say why in her status and her chat, and the feed holds one line', async () => {
     withPipao();
-    await level({ level: 'semi-auto' });
+    await turnOn();
     assert.match(await failed('first words'), new RegExp(MARKER));
     const since = readUnkeptRecord().since;
     vi.advanceTimersByTime(5000);
     await failed('first words');
     await failed('first words');
-    const said = await level({});
+    const said = await status();
     assert.equal(said.state, 'unkept');
     assert.match(said.unkept?.message ?? '', new RegExp(MARKER));
     assert.equal(said.unkept?.since, since, 'since is when the beats began to fail');
@@ -1003,7 +910,7 @@ describe('A keeper that cannot file her says so where the person looks: her leve
     const mended = await stage.runWith(viewed(), keepBeat());
     assert.ok(mended.includes('file'));
     assert.equal(fs.existsSync(unkeptFile(ROOT)), false);
-    const after = await level({});
+    const after = await status();
     assert.equal(after.unkept, null);
     assert.equal(after.state, 'filed');
     assert.equal(nemiaChatPlace(ROOT).whyNot, null);
@@ -1023,7 +930,7 @@ describe('A session filed with another definition than the one built in is rolle
     const t = teardowns();
     withPipao();
     fs.rmSync(nemiaDir(ROOT), { recursive: true, force: true });
-    for (const name of factoryNamesAt(ROOT)) dropRecord(ROOT, levelKey(name));
+    unbindNemia(ROOT);
     fs.rmSync(customInstructionsFile(ROOT, 'nemia'), { force: true });
     return t.end;
   });
@@ -1089,7 +996,7 @@ describe('A session filed with another definition than the one built in is rolle
     const task = await keptAnew();
     behind();
     b.settle(task, 'idle');
-    await level({ level: 'manual' });
+    await turnOff();
     const owed = await beat();
     assert.ok(owed.includes('roll'), String(owed));
     assert.deepEqual(await beat(), [], 'nobody wants her: she rests');

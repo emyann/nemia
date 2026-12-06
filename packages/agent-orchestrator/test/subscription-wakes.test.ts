@@ -9,7 +9,7 @@
  * One say per read, the digest riding a wake, a gate's lines and several gates in one message, routine lines that wait for their
  * digest, a restart that neither drops nor repeats a line, one between a say and its cursor that says it again, an unsubscribe and a name
  * subscribed again; a feed cut under the cursor; a failed say said again on its backoff, its cursor held; the hub's lines, and those
- * published while a say is in flight gathered; a digest alone once due; and a floor's scope, a daemon's line and the store's carried by
+ * published while a say is in flight gathered; a digest alone once due; and an agent's scope, a daemon's line and the store's carried by
  * every one.
  * What a line means for a subscriber and the words it is told are `src/subscription/subscription.test.ts`'s, pure; the verbs' refusals
  * `subscription.verb.test.ts`'s.
@@ -21,7 +21,7 @@
  * written shorter under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
  * (`stage.main`, `typed.ts`), whose store is the files, and reads the deliverer's file there (`deliveryAtRoot`, handed the root). Its
  * files are at `ROOT`, which is the root `nemia` is given (`ENV`) and the `StoreRoot` every deliverer is given, so the command and the
- * program never name two stores; the factories and their levels a floor reads are on those files too. Every subscription a story puts
+ * program never name two stores; the factories and the bindings a scope reads are on those files too. Every subscription a story puts
  * goes through `kept`, and the one `nemia apply -f subscription.yaml` writes is dropped as its test ends, whatever their
  * verdict, so a story on the files
  * leaves no subscription for the next one's deliverer to follow.
@@ -54,9 +54,7 @@ import { DAEMON_STARTED, isRunLine, upgraded } from '../src/feed/feed.ts';
 import { FeedDoor, feedAt, feedDoorFiles } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
-import { addFactoryAt } from '../testing.ts';
-import { writeFactoryLevel } from '../testing.ts';
-import { levelFile, writeLevel } from '../src/nemia/level.store.ts';
+import { addFactoryAt, bindNemia } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { runDoorMemory } from '../src/runs/memory.store.ts';
@@ -121,23 +119,23 @@ const listedIn = (w: World) => done(w.subs.subscriptions.list()).listed.map((s) 
 /** The subscription `name` taken away from `w`, as a story does between deliverers. */
 const dropSubscription = (w: World, name: string) => done(w.subs.subscriptions.drop(SubscriptionName.read(name)));
 
-/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--at-least <level>`. */
+/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--agent <agent>`. */
 const inputOf = (argv: readonly string[]) => {
   const [name = '', task = '', ...rest] = argv;
   const selectors: string[] = [];
   let digestEvery: number | undefined;
-  let atLeast: string | undefined;
+  let agent: string | undefined;
   for (let at = 0; at < rest.length; at++) {
     if (rest[at] === '-l') selectors.push(rest[++at] ?? '');
     else if (rest[at] === '--digest-every') digestEvery = Number(rest[++at]);
-    else if (rest[at] === '--at-least') atLeast = rest[++at];
+    else if (rest[at] === '--agent') agent = rest[++at];
   }
   return {
     name,
     task,
     ...(selectors.length ? { selectors } : {}),
     ...(digestEvery === undefined ? {} : { digestEvery }),
-    ...(atLeast === undefined ? {} : { atLeast }),
+    ...(agent === undefined ? {} : { agent }),
   };
 };
 
@@ -706,7 +704,7 @@ describe(
   },
 );
 
-/** Plants the run `id`'s record through the Run door `door`, started in the factory `factory`: the deliverer reads it for its level. */
+/** Plants the run `id`'s record through the Run door `door`, started in the factory `factory`: the deliverer reads it for its factory. */
 const plantRun = (door: Layer.Layer<never>, id: string, factory: string) =>
   Effect.runPromise(
     Effect.provide(
@@ -728,7 +726,7 @@ const plantRun = (door: Layer.Layer<never>, id: string, factory: string) =>
   );
 
 describe(
-  "a subscription scoped by a floor is told only of the runs of factories at it or above, and every one carries a daemon's line and the store's",
+  "a subscription scoped to an agent is told only of the runs of factories where a binding names her, and every one carries a daemon's line and the store's",
   WAITED,
   () => {
     const outer = outlived();
@@ -745,11 +743,11 @@ describe(
     });
     const s = story(test);
     s.test(
-      'REFUSED: a subscription scoped by a floor is told nothing of a run whose factory is below it; one unscoped is told of both',
+      'REFUSED: a subscription scoped to an agent is told nothing of a run whose factory no binding names her in; one unscoped is told of both',
       async () => {
         for (const name of ['pipao', 'hkb'])
           addFactoryAt(ROOT, { name, volumes: [fs.mkdtempSync(path.join(ROOT, `${name}-`))].map((r) => `${r}:rw`) });
-        writeFactoryLevel(ROOT, 'hkb', { level: 'semi-auto', since: '2026-10-06T08:00:00.000Z' });
+        bindNemia(ROOT, 'hkb');
         await plantRun(door, 'r-pipao', 'pipao');
         await plantRun(door, 'r-hkb', 'hkb');
         const from = feedSize(w);
@@ -760,7 +758,7 @@ describe(
           selectors: [...DEFAULT_SELECTORS],
           digestEvery: 60,
           from,
-          scope: { atLeast: 'semi-auto' },
+          scope: { agent: 'nemia' },
         });
         kept(outer, w, 'everything', { task: everything, selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from });
         d = delivering(outer, e, w, undefined, door);
@@ -778,7 +776,7 @@ describe(
         assert.deepEqual(fieldsOf(toldTo(floored)[0]), ['r-hkb build awaiting approval']);
         assert.equal(toldTo(floored)[0].includes('Since your last news'), false);
         assert.ok(toldTo(floored)[0].startsWith('The feed needs your judgement:\n'));
-        assert.deepEqual(readDelivery(w, 'floored')?.digest, [], 'a line below the floor is not folded either');
+        assert.deepEqual(readDelivery(w, 'floored')?.digest, [], 'a line of a factory she is not bound in is not folded either');
       },
     );
     s.test(
@@ -795,7 +793,7 @@ describe(
           selectors: [...DEFAULT_SELECTORS],
           digestEvery: 60,
           from,
-          scope: { atLeast: 'semi-auto' },
+          scope: { agent: 'nemia' },
         });
         kept(outer, w, 'woken-d', { task: woken, selectors: ['kind=Daemon'], digestEvery: 60, from });
         d.start();
@@ -827,7 +825,7 @@ describe(
           selectors: [...DEFAULT_SELECTORS],
           digestEvery: 60,
           from,
-          scope: { atLeast: 'semi-auto' },
+          scope: { agent: 'nemia' },
         });
         kept(outer, w, 'woken-s', { task: woken, selectors: ['kind=Store'], digestEvery: 60, from });
         d.start();
@@ -840,41 +838,29 @@ describe(
         assert.equal(wakesIn(toldTo(woken)[0]).length, 1);
         assert.ok(wakesIn(toldTo(woken)[0])[0].includes(`store paused  · since ${at}`), toldTo(woken)[0]);
         await held(outer, () => readDelivery(w, 'scoped-s')?.cursor === feedSize(w), "the scoped one's cursor past the line");
-        assert.deepEqual(readDelivery(w, 'scoped-s')?.digest, [upgraded(paused)], 'a line of no factory is no line below the floor');
+        assert.deepEqual(readDelivery(w, 'scoped-s')?.digest, [upgraded(paused)], 'a line of no factory is carried');
         assert.equal(toldTo(scoped).length, 0, 'routine by the default words');
       },
     );
-    s.test(
-      'REFUSED: a level that does not read holds a scoped line back, read again each beat, and the beat after it is mended says it',
-      async () => {
-        await d.stop();
-        dropSubscription(w, 'scoped-s');
-        dropSubscription(w, 'woken-s');
-        const from = feedSize(w);
-        const manual = await longLived('t-manual');
-        kept(outer, w, 'manual', { task: manual, selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from, scope: { atLeast: 'manual' } });
-        fs.mkdirSync(path.dirname(levelFile(ROOT)), { recursive: true });
-        fs.writeFileSync(levelFile(ROOT), '{ not json');
-        outer.onTestFinished(() => fs.rmSync(levelFile(ROOT), { force: true }));
-        d.start();
-        await d.quiet(3);
-        const handed = () => Effect.runSync(Metric.value(FEED_FOLLOW_LINES)).count;
-        const before = handed();
-        appended(w, line('r-gone', 'awaiting approval'), line('r-hkb', 'awaiting approval'));
-        for (const reads of [1, 2, 3]) {
-          await d.clock.adjust('1 second');
-          await held(outer, () => handed() >= before + 2 * reads, `the two lines read ${reads} times`);
-          await d.quiet(3);
-        }
-        assert.equal(toldTo(manual).length, 0, 'nothing said while the level does not read');
-        assert.equal(readDelivery(w, 'manual')?.cursor ?? from, from, 'the cursor not kept past the lines');
-        writeLevel(ROOT, { level: 'manual', since: '2026-10-06T08:00:00.000Z' });
-        await d.clock.adjust('1 second');
-        await held(outer, () => toldTo(manual).length === 1, 'the line said once the level reads');
-        assert.deepEqual(fieldsOf(toldTo(manual)[0]), ['r-hkb build awaiting approval'], 'the line of a run gone still passed over');
-        await held(outer, () => readDelivery(w, 'manual')?.cursor === feedSize(w), 'the cursor kept past both lines');
-      },
-    );
+    s.test('a binding written later lets the lines after it through, and the lines before it stay passed over', async () => {
+      await d.stop();
+      dropSubscription(w, 'scoped-s');
+      dropSubscription(w, 'woken-s');
+      const from = feedSize(w);
+      const unbound = await longLived('t-unbound');
+      kept(outer, w, 'unbound', { task: unbound, selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from, scope: { agent: 'someone-else' } });
+      d.start();
+      await d.quiet(3);
+      appended(w, line('r-hkb', 'awaiting approval'));
+      await d.clock.adjust('1 second');
+      await held(outer, () => readDelivery(w, 'unbound')?.cursor === feedSize(w), 'the cursor past the line');
+      assert.equal(toldTo(unbound).length, 0, 'nothing said while no binding names her');
+      bindNemia(ROOT, 'hkb', 'view', 'someone-else');
+      appended(w, line('r-hkb', 'awaiting approval'));
+      await d.clock.adjust('1 second');
+      await held(outer, () => toldTo(unbound).length === 1, 'the line said once a binding names her in its factory');
+      assert.deepEqual(fieldsOf(toldTo(unbound)[0]), ['r-hkb build awaiting approval']);
+    });
   },
 );
 
@@ -895,7 +881,7 @@ const unkept = (source: string) => {
 };
 
 test(
-  'a write of a subscription wakes the deliverer at the floor: a subscription put is read and delivered before five seconds',
+  'a write of a subscription wakes the deliverer at the backstop: a subscription put is read and delivered before five seconds',
   WAITED,
   async (t) => {
     const w = inMemory();

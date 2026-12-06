@@ -1,18 +1,17 @@
 /**
  * The Subscription: a runtime task told of the feed's lines that match its selectors, served as an object no namespace holds
  * (cluster-scoped), by its name. Its `spec` is what was asked — the task, the selectors, how often its routine lines are told as one
- * digest, and the least level of a factory whose lines it is told — and its `status` where the deliverer is with it: the byte its news
+ * digest, and the agent whose bindings scope its lines — and its `status` where the deliverer is with it: the byte its news
  * starts from, the byte every line before which is told or folded, how many lines its digest holds, and since when.
  *
  * Plain Schemas of JSON, as every object of this package is.
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
-import { LEVELS } from './words.ts';
 
-/** Whose lines it is told by level: those of a factory that runs at `atLeast` or above. */
+/** Whose lines it is told by binding: those of a factory some binding naming `agent` reaches. */
 export const SubscriptionScope = Schema.Struct({
-  atLeast: Schema.Literals(LEVELS).annotate({ description: 'The least level of a factory whose lines the task is told.' }),
+  agent: Schema.String.annotate({ description: 'The agent whose bindings scope the lines the task is told: those of a factory a binding naming it reaches.' }),
 });
 export type SubscriptionScope = typeof SubscriptionScope.Type;
 
@@ -21,10 +20,10 @@ export const SubscriptionSpec = Schema.Struct({
   task: Schema.String.annotate({ description: 'The runtime task that is told.' }),
   selectors: Schema.Array(Schema.String).annotate({ description: "The feed's selectors it matches; a line matching any of them is told." }),
   digestEvery: describedNumber('The minutes between digests of routine lines.'),
-  scope: Schema.optionalKey(SubscriptionScope.annotate({ description: 'Whose lines it is told by level; absent where not given.' })),
+  scope: Schema.optionalKey(SubscriptionScope.annotate({ description: 'Whose lines it is told by binding; absent where not given.' })),
 }).annotate({
   description:
-    'What was asked: the task told, the label queries it matches (any of them), the minutes between digests of routine lines, and the least level of a factory whose lines it is told.',
+    'What was asked: the task told, the label queries it matches (any of them), the minutes between digests of routine lines, and the agent whose bindings scope the lines it is told.',
 });
 export type SubscriptionSpec = typeof SubscriptionSpec.Type;
 

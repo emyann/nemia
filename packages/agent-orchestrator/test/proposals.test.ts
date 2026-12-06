@@ -3,7 +3,7 @@
  * version it read, the person approves, and it is applied into the tree with what it held before; an undo applies that back as a new
  * revision; a Workflow's proposal carries its folder's scripts, written whole and put back by its undo; an Agent's carries its result
  * schema, written beside it; a Skill's carries its folder's other text files, written whole, a picture left. Then one fixture per rule:
- * stale, a run-end proposal and its run, a role binding taken back, an agent's own proposal, a level short of auto, a widening, a confirm
+ * stale, a run-end proposal and its run, a role binding taken back, an agent's own proposal, a widening, a confirm
  * past the agent's roles, an approval that reaches past them, a Factory read before its rules, its instruction or its status moved, and
  * the Proposal door's own refusals. Kinds
  * and `_tag`s are asserted, never a sentence. The store is the file's own, at `ROOT`, given as `ENV`.
@@ -29,7 +29,7 @@ import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.t
 import { currentOf } from '../src/propose/current.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
-import { plantFactory, writeFactoryLevel, writeStatus } from '../testing.ts';
+import { plantFactory, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
 import { ruleWords } from '../src/auto/auto.ts';
@@ -61,9 +61,8 @@ const STEP = '---\nplace: folder\nbudget: 5\n---\nPlan the change.\n';
 
 /**
  * A factory `name` made from a template, its tree rendered: one workflow `dev` with a step `plan`, and an agent `implementer` beside it.
- * Its level as given.
  */
-function factory(name: string, level: 'manual' | 'semi-auto' | 'auto' = 'manual') {
+function factory(name: string) {
   const repo = scratch(`wf-proposals-repo-${name}-`);
   const factories = path.join(ROOT, 'factories');
   fs.mkdirSync(factories, { recursive: true });
@@ -82,7 +81,6 @@ function factory(name: string, level: 'manual' | 'semi-auto' | 'auto' = 'manual'
     path.join(tree, 'workflows', 'agents', 'implementer.md'),
     '---\nrole: Architect\nallowedTools: Read\n---\nDesign the change.\n',
   );
-  writeFactoryLevel(ROOT, name, { level, since: '2026-11-01T00:00:00.000Z' });
   return tree;
 }
 
@@ -718,8 +716,8 @@ test('a claim that names no holder is failed by the next pass', async () => {
   assert.equal(planIn(tree), was);
 });
 
-test('an agent approves at auto where its roles grant the approval and the change, under a confirmed rule; its binding taken back sends the proposal back to the person', async () => {
-  const tree = factory('deleg', 'auto');
+test('an agent approves where its roles grant the approval and the change, under a confirmed rule; its binding taken back sends the proposal back to the person', async () => {
+  const tree = factory('deleg');
   await plantRun('r2', 'deleg');
   await bound('deleg', 'reviewer', ['workflows'], ['update']);
   await ruleConfirmed('reviewer', {
@@ -753,7 +751,7 @@ test('an agent approves at auto where its roles grant the approval and the chang
 });
 
 test('a user other than the owner approving is judged by the bindings that name it alone, and the approval holds only while its binding does', async () => {
-  const tree = factory('tokapp', 'auto');
+  const tree = factory('tokapp');
   await plantRun('r6', 'tokapp');
   await run(
     rolePut(OWNER, 'tokapp', 'approver', {
@@ -814,7 +812,7 @@ test('a user other than the owner approving is judged by the bindings that name 
 });
 
 test('REFUSED ungranted: an agent whose roles grant the approval and workflows alone is refused a proposal that also updates agents, and one with no approval grant is refused too', async () => {
-  const tree = factory('reach', 'auto');
+  const tree = factory('reach');
   await bound('reach', 'reviewer', ['workflows'], ['update']);
   await ruleConfirmed('reviewer', {
     factory: 'reach',
@@ -851,7 +849,7 @@ test('REFUSED ungranted: an agent whose roles grant the approval and workflows a
 });
 
 test("REFUSED own-agent: a session of an agent approving its own agent's proposal, even with roles and a rule that cover it", async () => {
-  factory('own', 'auto');
+  factory('own');
   await bound('own', 'implementer', ['workflows'], ['update']);
   await ruleConfirmed('implementer', {
     factory: 'own',
@@ -867,24 +865,8 @@ test("REFUSED own-agent: a session of an agent approving its own agent's proposa
   assert.equal((await run(proposalGet('own', p.metadata.name))).status.phase, 'waiting');
 });
 
-test('REFUSED not-auto: an agent at semi-auto, with roles and a rule that cover the proposal', async () => {
-  factory('semi', 'semi-auto');
-  await bound('semi', 'reviewer', ['workflows'], ['update']);
-  await ruleConfirmed('reviewer', {
-    factory: 'semi',
-    resources: ['workflows'],
-    resourceNames: [],
-    verbs: ['update'],
-    widens: false,
-    proposedBy: [],
-  });
-  const p = await run(proposeProgram(agentOf('implementer', 'semi'), 'semi', { objects: [await devChanged('semi', 'Semi.\n')] }, PLACE));
-  const refused = await refusalOf(approveProgram(agentOf('reviewer', 'semi'), 'semi', p.metadata.name, PLACE));
-  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'not-auto']);
-});
-
 test('widening: an Agent proposal adding an allowedTools rule widens, a rule that takes no widening does not approve it, and the person still does', async () => {
-  const tree = factory('widen', 'auto');
+  const tree = factory('widen');
   await bound('widen', 'reviewer', ['agents'], ['update']);
   await ruleConfirmed('reviewer', {
     factory: 'widen',
@@ -924,7 +906,7 @@ test('widening: an Agent proposal adding an allowedTools rule widens, a rule tha
 });
 
 test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one of an agent with no approval granted (Invalid), and one within them goes on", async () => {
-  factory('confirm', 'auto');
+  factory('confirm');
   await bound('confirm', 'shipper', ['workflows'], ['update']);
   const past: Rule = {
     id: 'too-far',
@@ -981,8 +963,6 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
     verb: 'update',
   };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [settings] }, PLACE)))._tag, 'Invalid');
-  const level: ProposedObject = { ...settings, spec: { level: 'auto' } };
-  assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [level] }, PLACE)))._tag, 'Invalid');
   const lined: ProposedObject = { ...settings, spec: { costLines: { build: 80 } } };
   const costLines = await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [lined] }, PLACE));
   assert.equal(costLines._tag, 'Invalid');
@@ -1015,7 +995,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
 });
 
 test('a Role and a RoleBinding are proposed, and only the person approves them: an agent at auto is refused person-only even with roles that grant them, the person applies both and each is then read', async () => {
-  factory('access', 'auto');
+  factory('access');
   const role: ProposedObject = {
     kind: 'Role',
     metadata: { name: 'reader' },

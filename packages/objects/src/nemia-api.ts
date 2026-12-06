@@ -1,5 +1,5 @@
 /**
- * Nemia's group (`NemiaGroup`), added to the one `Api` (`api.ts`) beside the others: where she is and her level set, the facts she keeps,
+ * Nemia's group (`NemiaGroup`), added to the one `Api` (`api.ts`) beside the others: where she is, the facts she keeps,
  * an agent's rules for auto, her chat and its stream. She is no object of a namespace — the orchestrator's
  * own agent, one per store — so her routes sit at the cluster's paths, as they always did. What each takes and answers is in nemia.ts.
  */
@@ -19,8 +19,7 @@ import {
   ChatStreamEvent,
   ChatStreamHeaders,
   ChatStreamQuery,
-  NemiaLevel,
-  NemiaLevelSet,
+  NemiaStatus,
   NemiaMemory,
   PolicyList,
   PolicyProposal,
@@ -36,7 +35,7 @@ const policyParams = { name: Schema.String.annotate({ description: "The agent's 
 const ruleParams = { ...policyParams, id: Schema.String.annotate({ description: "The rule's id." }) };
 
 /** The answers named, so that the document holds each as a component. */
-const NemiaLevelObject = NemiaLevel.annotate({ identifier: 'NemiaLevel' });
+const NemiaStatusObject = NemiaStatus.annotate({ identifier: 'NemiaStatus' });
 const NemiaMemoryObject = NemiaMemory.annotate({ identifier: 'NemiaMemory' });
 const PolicyListObject = PolicyList.annotate({ identifier: 'PolicyList' });
 const PolicyReachObject = PolicyReach.annotate({ identifier: 'PolicyReach' });
@@ -45,10 +44,8 @@ const ChatHistoryObject = ChatHistory.annotate({ identifier: 'ChatHistory' });
 /**
  * Nemia's routes.
  *
- * - `GET /api/level` — where she is (`NemiaLevel`); 422 for a level file that does not read. `PUT /api/level` sets the store's level, or a
- *   factory's, raised for a stretch or its raise ended (`NemiaLevelSet`), and answers where she is after: 404 for no such factory, 409
- *   for an end with no raise in force, 422 for arguments that ask no write or a raise that raises nothing. Never refused for her folder's
- *   trust: the keeper gives it, and `untrusted` says why where its write was refused.
+ * - `GET /api/nemia` — where she is, and each binding that names her (`NemiaStatus`). Never refused for her folder's trust: the keeper
+ *   gives it, and `untrusted` says why where its write was refused.
  * - `GET /api/nemia/memory` and `GET /api/nemia/memory/:fact` — the facts she keeps, and one's words; 404 for a fact she does not keep.
  * - `GET /api/policy/:name` — an agent's rules for auto; 422 for a name that is no agent's or a file of rules that does not read.
  *   `PUT /api/policy/:name/rules/:id` confirms a proposed rule as the person read it (`{ words }`): 404 for a rule not proposed, 409 for
@@ -68,17 +65,9 @@ const ChatHistoryObject = ChatHistory.annotate({ identifier: 'ChatHistory' });
  *   an event her chat does not hold. `POST /api/nemia/chat/stop` — the turn she is answering stopped: 409 where she is not answering.
  */
 export class NemiaGroup extends HttpApiGroup.make('nemia').add(
-  HttpApiEndpoint.get('level', '/api/level', { success: NemiaLevelObject, error: [Invalid] }).annotate(
+  HttpApiEndpoint.get('status', '/api/nemia', { success: NemiaStatusObject, error: [Invalid] }).annotate(
     OpenApi.Description,
-    "Reads where Nemia is: the store's level and since when, her task and its session, how a person reaches her, what her ended sessions cost, and each factory's level. Answers NemiaLevel.",
-  ),
-  HttpApiEndpoint.put('setLevel', '/api/level', {
-    payload: NemiaLevelSet,
-    success: NemiaLevelObject,
-    error: [Missing, Conflict, Invalid, Failed],
-  }).annotate(
-    OpenApi.Description,
-    "Sets the store's level, or a factory's default, raised for a stretch or its raise ended, as the body says. Answers NemiaLevel, where she is after.",
+    'Reads where Nemia is: her task and its session, how a person reaches her, what her ended sessions cost, and each binding that names her. Answers NemiaStatus.',
   ),
   HttpApiEndpoint.get('memory', '/api/nemia/memory', {
     query: { fact: Schema.optionalKey(Schema.String.annotate({ description: 'The name of one fact, to read it with its words.' })) },

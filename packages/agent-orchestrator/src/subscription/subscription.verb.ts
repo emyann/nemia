@@ -17,7 +17,6 @@ import { EngineService, asked, type TaskView } from '../runtime-client.ts';
 import { SubscriptionDoor } from './subscription.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { NEMIA_SUBSCRIPTION } from '../nemia/index.ts';
-import type { Level } from '../level/level.ts';
 import { formerHints } from '../former-reason/former-reason.ts';
 import {
   DEFAULT_DIGEST_EVERY,
@@ -38,7 +37,7 @@ export type Subscribed = { name: string; subscription: Subscription; hints?: str
 /**
  * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
  * /api/subscriptions/:name` takes (objects'
- * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the floor (`--at-least`).
+ * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the agent whose bindings scope its lines (`agent`).
  */
 export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });
 export type SubscribeInput = typeof SubscribeInput.Type;
@@ -57,13 +56,13 @@ const FILE_IT = 'file it long-lived: AE_ROOT=$WF_ROOT/engine ae file, with resta
 const reservedRefusal = (name: string) =>
   name === NEMIA_SUBSCRIPTION
     ? new Conflict({
-        message: `the subscription ${name} is Nemia's own, put and taken away by her keeper: nemia level semi-auto gives it, nemia level manual takes it away.`,
+        message: `the subscription ${name} is Nemia's own, put and taken away by her keeper: a RoleBinding naming the agent nemia in a factory gives it (nemia apply -f binding.yaml -n <factory>), and the last binding taken away takes it away.`,
       })
     : undefined;
 
 /**
- * The words a subscription is asked for in: its name, its task, the selectors given (else the default), its minutes, and the level its
- * runs' factories are at least at (`atLeast`), where given.
+ * The words a subscription is asked for in: its name, its task, the selectors given (else the default), its minutes, and the agent whose bindings
+ * scope its lines (`agent`), where given.
  *
  * A list given empty comes to the default too, and never to an empty filter, which `selects` takes every line of the feed for: the api's
  * body schema takes `"selectors": []` as a list of text, and `-l` given no selector is refused before this.
@@ -73,7 +72,7 @@ const askedOf = (input: Partial<SubscribeInput>) => ({
   task: input.task ?? '',
   selectors: input.selectors?.length ? [...input.selectors] : [...DEFAULT_SELECTORS],
   digestEvery: input.digestEvery ?? DEFAULT_DIGEST_EVERY,
-  ...(input.atLeast === undefined ? {} : { atLeast: input.atLeast }),
+  ...(input.agent === undefined ? {} : { agent: input.agent }),
 });
 
 /**
@@ -100,7 +99,7 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
   const wanted = askedOf(input);
   const wrong = subscribeRefusalOf(wanted);
   if (wrong !== undefined) return yield* Effect.fail(new Invalid({ message: wrong }));
-  const { name, task, selectors, digestEvery, atLeast } = wanted;
+  const { name, task, selectors, digestEvery, agent } = wanted;
   const reserved = reservedRefusal(name);
   if (reserved) return yield* Effect.fail(reserved);
   const e = yield* EngineService;
@@ -111,7 +110,7 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
     selectors,
     digestEvery,
     from: (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0,
-    ...(atLeast === undefined ? {} : { scope: { atLeast: atLeast as Level } }),
+    ...(agent === undefined ? {} : { scope: { agent } }),
   };
   yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription);
   const hints = selectors.flatMap(formerHints);

@@ -201,8 +201,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'server.resume': at('delete', 'pause', null, 'resume'),
   'server.wait': at('get', 'feed', 'wait', 'wait'),
   'server.feed': at('get', 'feed', 'stream', null),
-  'nemia.level': at('get', 'level', null, 'level'),
-  'nemia.setLevel': at('update', 'level', null, 'level'),
+  'nemia.status': at('get', 'nemia', null, 'status'),
   'nemia.memory': at('get', 'nemia', 'memory', 'memory'),
   'nemia.policy': at('get', 'policy', null, 'policy'),
   'nemia.confirmRule': at('update', 'policy', 'rules', 'policy confirm'),
@@ -293,9 +292,15 @@ export const ruleVocabularyOf = (table: Readonly<Record<string, RequestAttribute
 export const RULE_VOCABULARY = ruleVocabularyOf();
 
 /**
+ * What answers what waits on a person, each a resource as a rule writes it: a step approved or tried again, a proposal approved or
+ * declined. Only the built-in `admin` role grants them, so a role that acts but does not answer (`edit`) and one that also answers are
+ * told apart by the roles.
+ */
+export const ANSWER_RESOURCES: readonly string[] = ['runs/approve', 'runs/retry', 'proposals/approve', 'proposals/decline'];
+
+/**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
- * pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a factory's access
- * mode (`factories/access`). Only the built-in `admin` role reaches them.
+ * pairings and links, the session, the policy and a factory's access mode. Only the built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
@@ -307,7 +312,6 @@ export const ACCESS_RESOURCES: readonly string[] = [
   'links',
   'session',
   'policy',
-  'level',
   'factories/access',
 ];
 

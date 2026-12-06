@@ -1,12 +1,12 @@
 /**
- * The keeper of Nemia: each beat, the levels read again (`levelsNow`), the keeper's record of her session (`session.json`: her tasks and
+ * The keeper of Nemia: each beat, the bindings that name her read again (`bindingsNaming`), the keeper's record of her session (`session.json`: her tasks and
  * the marks of her current one), her current task read off the engine, her subscription off the store and her chat's files, and what is
  * owed done (`nemiaDue`). Two roles on one session. **Conversation**: a word of the person's in her chat files her where no task of hers is
- * open, at any level, as a new task continuing her last session (`resumeFrom`), after her harness's trust is given to her own folder where
- * it is not (`trustHer`), why where that write is refused recorded for the person (`writeUntrusted`); at `manual`, once her session has
+ * open, bound or not, as a new task continuing her last session (`resumeFrom`), after her harness's trust is given to her own folder where
+ * it is not (`trustHer`), why where that write is refused recorded for the person (`writeUntrusted`); with no binding naming her, once her session has
  * been idle `restAfter` since the last word said to her (`quietOf`), she is put to rest: the record marked, then her task stopped.
- * **Operating**: while any factory is above `manual` she is filed and kept, subscribed with her floor (`NEMIA_FLOOR`), and never rests;
- * once none is, her subscription is dropped and the conversation goes on until it is quiet. While the keeper speaks to her session, the
+ * **Operating**: while some binding names her she is filed and kept, subscribed with her scope (`NEMIA_AGENT`), and never rests;
+ * once none does, her subscription is dropped and the conversation goes on until it is quiet. While the keeper speaks to her session, the
  * person's custom words are said to it (`sayCustom`) once they are not those she was last filed or told with (`customChanged`), and, while
  * it is live, the person's chat words (`sayOutbox`), the questions it holds open written down (`recordAsks`) and the person's answers
  * carried (`answersDue`). A task that ended with no rest of the keeper's is marked so, and filed again only on a word of the person's after
@@ -60,7 +60,7 @@ import {
   writeUntrusted,
   builtinDefinition,
   herSkills,
-} from './level.store.ts';
+} from './nemia.store.ts';
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { CLI_VERBS } from '../command/command.ts';
@@ -68,7 +68,7 @@ import { SESSION_TOKEN, mountOf } from '../filed/filed.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import {
   NEMIA_DIGEST_EVERY,
-  NEMIA_FLOOR,
+  NEMIA_AGENT,
   NEMIA_REST_AFTER,
   NEMIA_SUBSCRIPTION,
   NEMIA_SELECTORS,
@@ -93,8 +93,8 @@ const NEMIA_ACTS = Metric.counter('nemia.acts', {
 });
 
 /**
- * How often the keeper reads the level, her task and her subscription again (`every`), and how long the conversation is quiet before
- * she rests at `manual` (`restAfter`).
+ * How often the keeper reads her bindings, her task and her subscription again (`every`), and how long the conversation is quiet before
+ * she rests with no binding naming her (`restAfter`).
  */
 export type KeepOptions = { every: Duration.Input; restAfter: Duration.Input };
 
@@ -109,7 +109,7 @@ export const KEEP_DEFAULTS: KeepOptions = { every: '5 seconds', restAfter: NEMIA
 export const NEMIA_PRIORITY = 1_000_000;
 
 /**
- * What her session is told first, once filed: what she does while the person writes to her, and, while a factory is above `manual`
+ * What her session is told first, once filed: what she does while the person writes to her, and, while a binding names her
  * (`operating`), that the feed is said to her; and that she reads the quota with `nemia daemon --include quota`, a verb of her fence,
  * which sends her
  * session token as every `nemia` she runs does.
@@ -137,7 +137,7 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
  * Her task as the engine is asked to file it under `id`: long-lived (`restartPolicy: 'Always'`), on the Agent SDK, bridged, in her
  * folder, by her definition; with her fence derived from the command table and the verbs the api serves beside it (`nemiaFence`,
  * `CLI_VERBS`), less each prompt the person allowed in her folder (`widened`, `promptAllows`), the store's denies (`storeDenies`) and
- * the daemon's own bin first on her path (`ownBin`) in the harness's settings, and her admission (`nemia admit`, with her floor and
+ * the daemon's own bin first on her path (`ownBin`) in the harness's settings, and her admission (`nemia admit`, with
  * her rules for auto) asked before each of her shell calls. A prompt allowed while she runs is widened the next time she is filed. Her
  * instruction is composed with the person's custom words for her, `custom` (`herCustom`), and her session token, minted as she is
  * filed (`herToken`), is in her environment as `SESSION_TOKEN`. A task that continues her last session (`resumeFrom`) starts with her
@@ -148,7 +148,7 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
  * @param home The store's root folder.
  * @param listing The store's factories, as the Factory door lists them, whose folders she reads.
  * @param resumeFrom The session of her last task to continue, or undefined to start cold.
- * @param operating Whether a factory is above `manual`, so her brief says the feed is said to her.
+ * @param operating Whether a binding names her, so her brief says the feed is said to her.
  */
 export function nemiaSpec(
   id: string,
@@ -180,7 +180,7 @@ export function nemiaSpec(
       ...(step.disallowedTools === undefined ? {} : { disallowedTools: step.disallowedTools }),
       allowedTools: [...(step.allowedTools ?? []), ...fence.allow, memory],
       callAdmission: {
-        command: [bin === undefined ? 'nemia' : path.join(bin, 'nemia'), 'admit', '--at-least', NEMIA_FLOOR, '--auto', 'nemia'],
+        command: [bin === undefined ? 'nemia' : path.join(bin, 'nemia'), 'admit', '--auto', 'nemia'],
         tools: ['Bash'],
       },
       mounts: factoryFolders(listing),
@@ -258,7 +258,7 @@ const fileHer = (e: Engine, beat: Beat) =>
     writeSession(home, { tasks: listed, definition: builtinDefinition() });
     const resumeFrom = yield* lastSession(e, listed, id);
     const custom = yield* herCustom();
-    yield* asked('file', e.file(nemiaSpec(id, custom, yield* herToken(id), home, yield* listedAt(home), resumeFrom, beat.above)));
+    yield* asked('file', e.file(nemiaSpec(id, custom, yield* herToken(id), home, yield* listedAt(home), resumeFrom, beat.bound)));
   });
 
 /** The keeper's record of her session with `marks` laid over it, written whole. */
@@ -281,9 +281,9 @@ const sayCustom = (e: Engine, { id }: Beat) =>
 
 /**
  * What an act reads of its beat: the store, her current task's id (empty where she has none), whether it is filed, whether a factory is
- * above `manual`, and the beat's moment as an ISO time.
+ * bound by some binding, and the beat's moment as an ISO time.
  */
-type Beat = { home: string; id: string; filed: boolean; above: boolean; at: string };
+type Beat = { home: string; id: string; filed: boolean; bound: boolean; at: string };
 
 /** Her open task put to rest or rolled: the record marked before it is stopped, so a stop it asked is never read as one from outside. */
 const restHer = (e: Engine, beat: Beat) =>
@@ -308,7 +308,7 @@ const ACTS: Record<Exclude<NemiaAct, 'trust'>, (e: Engine, beat: Beat) => Effect
         selectors: [...NEMIA_SELECTORS],
         digestEvery: NEMIA_DIGEST_EVERY,
         from: (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0,
-        scope: { atLeast: NEMIA_FLOOR },
+        scope: { agent: NEMIA_AGENT },
       });
     }),
   drop: () =>
@@ -364,7 +364,7 @@ const trustHer = (home: string) =>
 const HERS = SubscriptionName.read(NEMIA_SUBSCRIPTION);
 
 /**
- * One beat: where she is, gathered once (`herState`: the levels, the keeper's record of her session, her current task, her subscription,
+ * One beat: where she is, gathered once (`herState`: the bindings that name her, the keeper's record of her session, her current task, her subscription,
  * her folder's trust and her chat's files, her state worked out of them) and the person's custom words read (words that do not read are
  * owed as changed, so their refusal is said by the act that tells her them, as the beat's failure once every other act owed is done:
  * none waits on it); whether the conversation is quiet enough for her to rest (`quietOf`, her idle mark against the latest word said or
@@ -373,7 +373,7 @@ const HERS = SubscriptionName.read(NEMIA_SUBSCRIPTION);
  * beat. Her folder is trusted by the keeper before she is filed where it is not (`trustHer`, the filing left undone where the trust was
  * refused), and the keeper's record of a refusal is taken away on a beat that owes no trust. Answers the acts done: those owed, but past
  * a trust refused.
- * @param restAfterMs How long the conversation is quiet before she rests at `manual`, in milliseconds.
+ * @param restAfterMs How long the conversation is quiet before she rests with no binding naming her, in milliseconds.
  */
 export const keepOnce = Effect.fn('keepOnce')(function* (
   restAfterMs: number = Duration.toMillis(Duration.fromInputUnsafe(NEMIA_REST_AFTER)),
@@ -401,12 +401,12 @@ export const keepOnce = Effect.fn('keepOnce')(function* (
   };
   const owed = nemiaDue(keeping, task, subscribed);
   if (!owed.includes('trust')) writeUntrusted(home, undefined);
-  const beat: Beat = { home, id: her.id ?? '', filed: task !== undefined, above: facts.above, at: new Date(now).toISOString() };
+  const beat: Beat = { home, id: her.id ?? '', filed: task !== undefined, bound: facts.bound, at: new Date(now).toISOString() };
   const done: NemiaAct[] = [];
   let state = her.state;
   let refused: Effect.Error<ReturnType<typeof act>> | undefined;
   for (const one of owed) {
-    const move = nemiaMove(state, one, facts.above);
+    const move = nemiaMove(state, one, facts.bound);
     if (move.kind === 'refused')
       return yield* Effect.fail(
         new Conflict({
@@ -436,7 +436,7 @@ const failedWords = (cause: Cause.Cause<unknown>) => {
  * its words follow the latest refusal. A beat that keeps her removes the record. The record on disk is the only guard, never a flag held in
  * memory, so a restart in the middle of a failure writes no second line. A beat the daemon's stop interrupted is no failure. Fails with
  * the beat's own cause.
- * @param restAfterMs How long the conversation is quiet before she rests at `manual`, in milliseconds.
+ * @param restAfterMs How long the conversation is quiet before she rests with no binding naming her, in milliseconds.
  */
 export const keepBeat = Effect.fn('keepBeat')(function* (
   restAfterMs: number = Duration.toMillis(Duration.fromInputUnsafe(NEMIA_REST_AFTER)),

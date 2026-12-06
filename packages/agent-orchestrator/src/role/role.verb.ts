@@ -2,7 +2,7 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
  * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
- * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:nemia`) (`builtin.ts`) are
+ * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
  * read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
@@ -26,7 +26,6 @@ import type { WatchedKind } from '../list-watch/index.ts';
 import {
   BUILTIN_ROLE_NAMES,
   DISCOVERY_NAME,
-  NEMIA_BINDING_NAME,
   OWNER_BINDING_NAME,
   builtinClusterRoleBindings,
   builtinClusterRoles,
@@ -187,7 +186,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   what: 'cluster role binding',
   namespaced: false,
   collection: (door) => door.clusterBindings,
-  builtinNames: [DISCOVERY_NAME, NEMIA_BINDING_NAME, OWNER_BINDING_NAME],
+  builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRoleBinding',

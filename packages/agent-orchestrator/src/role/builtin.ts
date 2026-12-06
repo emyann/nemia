@@ -5,6 +5,7 @@
  */
 import {
   ACCESS_RESOURCES,
+  ANSWER_RESOURCES,
   OWNER_USER,
   RULE_VOCABULARY,
   type ClusterRole,
@@ -18,17 +19,18 @@ import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-rol
 export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', 'admin'];
 
 /**
- * Whether the built-in role `role` grants `verb` on `resource`: `admin` everything; `edit` everything but what grants or reveals access;
- * `view` the reads of the rest.
+ * Whether the built-in role `role` grants `verb` on `resource`: `admin` everything; `edit` everything but what grants or reveals access
+ * and what answers what waits on a person; `view` the reads of the rest.
  * @param role The built-in role.
  * @param resource A resource as a rule writes it: a plural, or `<plural>/<sub-resource>`.
  * @param verb One of the seven verbs.
  * @param access The resources that grant or reveal access, each a plural covering its sub-resources.
+ * @param answers The resources that answer what waits on a person, each matched whole.
  */
-export const builtinGrants: BuiltinGrants = (role, resource, verb, access) => {
+export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers) => {
   if (role === 'admin') return true;
   const isAccess = access.some((a) => resource === a || (resource.startsWith(a) && resource.charAt(a.length) === '/'));
-  if (isAccess) return false;
+  if (isAccess || answers.includes(resource)) return false;
   if (role === 'edit') return true;
   return verb === 'get' || verb === 'list' || verb === 'watch';
 };
@@ -36,7 +38,7 @@ export const builtinGrants: BuiltinGrants = (role, resource, verb, access) => {
 /** The rules of the built-in role `role`: one per resource of the vocabulary, with the verbs it grants there. */
 const rulesOf = (role: BuiltinRoleName) =>
   RULE_VOCABULARY.flatMap((entry) => {
-    const verbs = entry.verbs.filter((verb) => builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES));
+    const verbs = entry.verbs.filter((verb) => builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES));
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
 
@@ -68,18 +70,14 @@ export const builtinClusterRoles = (at: string) =>
       }) satisfies ClusterRole,
   );
 
-/** The name of the built-in ClusterRoleBinding that grants Nemia's agent the commands the person asks first (`system:nemia`). */
-export const NEMIA_BINDING_NAME = 'system:nemia';
-
 /** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to
  * `cluster-admin`. */
 export const OWNER_BINDING_NAME = 'system:owner';
 
 /**
  * The built-in ClusterRoleBindings: `system:owner`, which binds `admin` to the user `owner`, so the owner is granted as any user is, by a
- * binding; `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
- * binds its `system:discovery` to `system:authenticated`; and `system:nemia`, which binds `edit` to the agent `nemia`, so what her chat
- * asks the person first (and the person said yes to) is a call a role grants, as Kubernetes binds its own components.
+ * binding; and `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
+ * binds its `system:discovery` to `system:authenticated`. No built-in binding names an agent: Nemia is bound as any agent is, in each factory.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>
@@ -101,16 +99,6 @@ export const builtinClusterRoleBindings = (at: string) =>
       spec: {
         roleRef: { kind: 'ClusterRole', name: DISCOVERY_NAME },
         subjects: [{ kind: 'Group', name: 'system:authenticated' }],
-      },
-      status: { origin: 'builtin' },
-    },
-    {
-      apiVersion: API_VERSION,
-      kind: 'ClusterRoleBinding',
-      metadata: { name: NEMIA_BINDING_NAME, creationTimestamp: at, resourceVersion: '0' },
-      spec: {
-        roleRef: { kind: 'ClusterRole', name: 'edit' },
-        subjects: [{ kind: 'Agent', name: 'nemia' }],
       },
       status: { origin: 'builtin' },
     },

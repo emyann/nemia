@@ -31,7 +31,7 @@ import type { EventSource, EventType, InvolvedKind } from 'objects';
 
 /**
  * The kinds of thing the feed writes a line about: a run, one of its steps, a daemon that took the store, the store itself — its
- * pause, put by `nemia pause` and lifted by `nemia resume`, and a factory's level in force, set by `nemia level`, which are no run's and
+ * pause, put by `nemia pause` and lifted by `nemia resume`, which are no run's and
  * no daemon's — or a factory, whose upgrade waits on a person's choice for its conflicts.
  */
 export type { InvolvedKind };
@@ -70,10 +70,10 @@ export const DAEMON_STARTED = 'daemon started';
 export const DENIED = 'denied: ';
 
 /**
- * The word each of a person's acts, each of the two runtime faults, a step's closeout read, the store's pause, a factory's level and
+ * The word each of a person's acts, each of the two runtime faults, a step's closeout read, the store's pause and
  * its conflicts, a pinned run behind its files, the store's readiness and the free sweep's end of what a finished run left running say,
  * the one place it is spelled: the owner named the first six at their slice's design gate, `closed out` on its card, `revisions behind`
- * at its design's, `level changed` on its card, the conflicts' two at theirs, the readiness' two codes on theirs (`NotReady`, `Ready`,
+ * at its design's, the conflicts' two at theirs, the readiness' two codes on theirs (`NotReady`, `Ready`,
  * said as the codes read), the two codes of her session's definition
  * (`NemiaOutdated`, `NemiaCurrent`, named by the owner) and `left running, ended` at its design's gate, and `reason.test.ts` holds
  * each literally beside the rule below that reads it back.
@@ -95,7 +95,6 @@ export const LINE_WORDS = {
   ClosedOut: 'closed out',
   StorePaused: 'store paused',
   StoreResumed: 'store resumed',
-  LevelChanged: 'level changed',
   NotReady: 'not ready',
   Ready: 'ready',
   NemiaOutdated: 'definition behind',
@@ -160,7 +159,6 @@ export const REASONS = {
   DaemonStarted: { kinds: ['Daemon'], type: 'Normal', source: 'daemon' },
   StorePaused: { kinds: ['Store'], type: 'Normal', source: 'person', once: true },
   StoreResumed: { kinds: ['Store'], type: 'Normal', source: 'person', once: true },
-  LevelChanged: { kinds: ['Store'], type: 'Normal', source: 'person' },
   NotReady: { kinds: ['Store'], type: 'Warning' },
   Ready: { kinds: ['Store'], type: 'Normal' },
   NemiaOutdated: { kinds: ['Store'], type: 'Normal', source: 'tick' },
@@ -300,8 +298,7 @@ const STEP_WORDS: readonly Rule[] = [
 ];
 
 /**
- * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); a factory's level in force,
- * a word that stands per factory until the level changes (`levelLines`); and the store's readiness, a word that stands until a piece a
+ * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); and the store's readiness, a word that stands until a piece a
  * run waits on goes missing or is put back (`readinessLines`), the tick's judgement of the daemon's read; and the processes a finished
  * run left running that the daemon's free sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
  * keeper's beats that began to fail (`unkeptLine`), once where it began; neither is a word the fold keeps.
@@ -309,7 +306,6 @@ const STEP_WORDS: readonly Rule[] = [
 const STORE_WORDS: readonly Rule[] = [
   { is: LINE_WORDS.StorePaused, reason: 'StorePaused' },
   { is: LINE_WORDS.StoreResumed, reason: 'StoreResumed' },
-  { is: LINE_WORDS.LevelChanged, reason: 'LevelChanged' },
   { is: LINE_WORDS.NotReady, reason: 'NotReady' },
   { is: LINE_WORDS.Ready, reason: 'Ready' },
   { is: LINE_WORDS.NemiaOutdated, reason: 'NemiaOutdated' },

@@ -1,7 +1,7 @@
 /**
  * Nemia's machine, pure — what the keeper owes on a beat is the laws of `contracts/nemia-keep.contract.ts`, proved on `nemiaDue` and
  * `quietOf` by the verifier — her custom words judged changed and the
- * words said to her, a word that is no level, her task's id, her machine (the state read from the facts, no act the keeper owes refused,
+ * words said to her, her task's id, her machine (the state read from the facts, no act the keeper owes refused,
  * the reader agreeing with each move) and her diagram printed from it, her selectors waking her alone on
  * a denied call, and her settings turning the daemon's start off. The keeper acting on the table, on the engine's stand-in, is told in
  * `test/nemia-keeper.test.ts`.
@@ -12,13 +12,11 @@ import { DEFAULT_SELECTORS } from '../subscription/index.ts';
 import { parseSelectors, selects } from '../watch/selector.ts';
 import { DEMAND_OFF } from '../demand/demand.ts';
 import { DENIED, LINE_WORDS, upgraded } from '../feed/index.ts';
-import { names } from '../../test/assessed.ts';
 import type { Keeping } from '../../contracts/nemia-keep.contract.ts';
 import {
   NEMIA_SEEN,
   NEMIA_SELECTORS,
   customChanged,
-  levelRefusal,
   nemiaDiagram,
   nemiaDue,
   nemiaGraph,
@@ -64,16 +62,6 @@ describe('`customChanged` and `toldCustom`: her custom words changed are those s
   });
 });
 
-describe('`levelRefusal`: manual, semi-auto and auto are levels; a word that is none is refused, naming the command', () => {
-  for (const level of ['manual', 'semi-auto', 'auto'])
-    test(`${level} is a level`, () => {
-      assert.equal(levelRefusal(level), undefined);
-    });
-  test('REFUSED: "on" is no level', () => {
-    names(levelRefusal('on'), '"on"', 'nemia level [manual|semi-auto|auto]', '--factory <name>', '--for <duration>', '--end');
-  });
-});
-
 test("her task's id is nemia- and the digits of the moment the keeper files her", () => {
   assert.equal(nemiaTaskId('2026-10-05T16:27:03.120Z'), 'nemia-20261005162703120');
 });
@@ -96,7 +84,7 @@ describe('her machine: the state read from the facts, and what each act of the k
 
   test('no act the keeper owes is refused by her machine, whatever the facts', () => {
     let beats = 0;
-    for (const above of BOOLS)
+    for (const bound of BOOLS)
       for (const rested of BOOLS)
         for (const stoppedMarked of BOOLS)
           for (const heard of BOOLS)
@@ -108,7 +96,7 @@ describe('her machine: the state read from the facts, and what each act of the k
                       for (const task of TASKS)
                         for (const subscribed of SUBSCRIPTIONS) {
                           const keeping: Keeping = {
-                            above,
+                            bound,
                             task: 't',
                             ...(trusted === undefined ? {} : { trusted }),
                             rested,
@@ -126,7 +114,7 @@ describe('her machine: the state read from the facts, and what each act of the k
                           };
                           let state = nemiaStateOf(keeping, task, subscribed);
                           for (const act of nemiaDue(keeping, task, subscribed)) {
-                            const move = nemiaMove(state, act, above);
+                            const move = nemiaMove(state, act, bound);
                             assert.notEqual(move.kind, 'refused', `${act} from ${state}: ${JSON.stringify({ keeping, task, subscribed })}`);
                             if (move.kind === 'edge') state = move.to;
                           }
@@ -163,7 +151,7 @@ describe('her machine: the state read from the facts, and what each act of the k
     let moved = 0;
     for (const [from, seen] of Object.entries(NEMIA_SEEN) as [NemiaState, Seen][])
       for (const act of acts) {
-        const move = nemiaMove(from, act, seen.facts.above);
+        const move = nemiaMove(from, act, seen.facts.bound);
         if (move.kind === 'refused') continue;
         const next = after(act, seen);
         assert.equal(nemiaStateOf(next.facts, next.task, next.subscribed), move.kind === 'edge' ? move.to : from, `${act} from ${from}`);
@@ -177,11 +165,11 @@ describe('her machine: the state read from the facts, and what each act of the k
     assert.equal(drawn[0], 'stateDiagram-v2');
     for (const line of [
       '  talking --> leaving: rest',
-      '  due --> filed: file [above manual]',
-      '  due --> talking: file [at manual]',
+      '  due --> filed: file [bound]',
+      '  due --> talking: file [unbound]',
       '  untrusted --> due: trust',
       '  stopped --> due: message (by person)',
-      '  stopped --> resting: lowered (by person)',
+      '  stopped --> resting: unbound (by person)',
       '  kept --> stopped: ended (by engine)',
     ])
       assert.ok(drawn.includes(line), line);
@@ -192,20 +180,6 @@ describe('her machine: the state read from the facts, and what each act of the k
     const graph = nemiaGraph();
     assert.equal(drawn.length, 2 + graph.moves.length + graph.outside.length);
   });
-});
-
-test("a factory's level changed wakes her, and only her — her selectors name reason=LevelChanged, which the default does not", () => {
-  const level = upgraded({
-    at: '2026-11-05T13:00:00.000Z',
-    store: 'store',
-    word: LINE_WORDS.LevelChanged,
-    note: 'acme is at auto',
-    involved: { kind: 'Store', name: 'store' },
-    labels: { factory: 'acme' },
-  });
-  assert.deepEqual([level.reason, level.source, level.waits], ['LevelChanged', 'person', undefined], "a person's deed, waiting on nobody");
-  assert.equal(selects(parseSelectors([...NEMIA_SELECTORS]), level), true, 'she is told of a raise as of a gate');
-  assert.equal(selects(parseSelectors([...DEFAULT_SELECTORS]), level), false, 'and nobody else is woken');
 });
 
 test("a factory's conflicts pending wake her, and only her — her selectors name reason=ConflictsPending, which the default does not", () => {
@@ -252,8 +226,8 @@ test("REFUSED: a step's denied call wakes her, and only her — her selectors na
   assert.ok(shot.word.startsWith(DENIED), `the one-shot's word leads with ${JSON.stringify(DENIED)}, and her selector reads its reason`);
   assert.deepEqual(
     [...NEMIA_SELECTORS],
-    ['waits=person', 'reason=ToolDenied', 'reason=LevelChanged', 'reason=ConflictsPending'],
-    'four lines a person reads in her record',
+    ['waits=person', 'reason=ToolDenied', 'reason=ConflictsPending'],
+    'three lines a person reads in her record',
   );
   assert.equal(shot.waits, undefined, 'a denial waits on nobody: the step runs on');
 });

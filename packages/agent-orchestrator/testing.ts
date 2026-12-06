@@ -31,22 +31,21 @@ import { instructionPlaced } from './src/factory/words.verb.ts';
 import { treeDir } from './src/factory/applied/applied.store.ts';
 import { Invalid, Missing } from './src/refusal/refusal.ts';
 import { unhiredFireRefusal, unscheduledRefusal, type Factory, type FactoryTemplate, type InstructionAt } from './src/factory/factory.ts';
-import type { FactoryLevelFile } from './src/level/level.ts';
 import type { FactoryServers } from './src/factory/servers/index.ts';
 import type { Status } from './src/factory/applied/applied.store.ts';
 import {
   APPLIED_PREFIX,
   FACTORIES_PREFIX,
   ACCESS_PREFIX,
-  LEVELS_PREFIX,
   SERVERS_PREFIX,
   accessKey,
   appliedKey,
   factoryKey,
-  levelKey,
   serversKey,
 } from './src/factory/door/index.ts';
 import { FACTORY_FILES } from './src/factory/door/records.store.ts';
+import { RoleDoor } from './src/role/role.store.ts';
+import { bindingsNaming } from './src/role/index.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { wfRoot } from './src/config/config.store.ts';
@@ -233,17 +232,17 @@ export const factoryText = (home: string, name: string) => {
  * @param name The factory's name.
  */
 export const dropFactory = (home: string, name: string) => {
-  for (const key of [factoryKey, levelKey, serversKey, appliedKey, accessKey]) dropRecord(home, key(name));
+  for (const key of [factoryKey, serversKey, appliedKey, accessKey]) dropRecord(home, key(name));
   fs.rmSync(path.join(factoriesDirAt(home), `${name}.json`), { force: true });
 };
 
 /**
- * Every factory of the store `home` taken away: its records (the factory, its level, its servers and its status) and its folder, the
+ * Every factory of the store `home` taken away: its records (the factory, its servers and its status) and its folder, the
  * default factory's servers among them. What a test does to start from a store with no factory.
  * @param home The store's root folder.
  */
 export const clearFactories = (home: string) => {
-  for (const prefix of [FACTORIES_PREFIX, LEVELS_PREFIX, SERVERS_PREFIX, APPLIED_PREFIX, ACCESS_PREFIX])
+  for (const prefix of [FACTORIES_PREFIX, SERVERS_PREFIX, APPLIED_PREFIX, ACCESS_PREFIX])
     for (const key of keysUnder(home, prefix)) dropRecord(home, key);
   fs.rmSync(factoriesDirAt(home), { recursive: true, force: true });
 };
@@ -259,26 +258,40 @@ export const volumesMovedAt = (home: string) =>
   );
 
 /**
- * The level of the factory `name` at the store `home`, as its record holds it: undefined where it has none.
+ * A RoleBinding named for the agent `agent` in the factory `factory` at the store `home`, giving it the ClusterRole `role` there: how a test
+ * turns Nemia on in a factory. A refusal of the Role door is thrown.
  * @param home The store's root folder.
- * @param name The factory's name.
+ * @param factory The factory the binding is in.
+ * @param role The ClusterRole it gives: `edit` to act and ask, `admin` to answer too.
+ * @param agent The agent it names, Nemia by default.
  */
-export const readFactoryLevel = (home: string, name: string) =>
+export const bindNemia = (home: string, factory = 'acme', role = 'edit', agent = 'nemia') =>
   factoriesNow(
     home,
-    throughDoor((door) => door.level.read(FactoryName.read(name))),
+    Effect.flatMap(RoleDoor, (door) =>
+      door.bindings.write({
+        namespace: factory,
+        name: agent,
+        since: new Date().toISOString(),
+        spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: agent }] },
+      }),
+    ),
   );
 
 /**
- * The level of the factory `name` written at the store `home`.
+ * Every binding that names Nemia removed at the store `home`: how a test turns her off. A refusal of the Role door is thrown.
  * @param home The store's root folder.
- * @param name The factory's name.
- * @param level The level written.
  */
-export const writeFactoryLevel = (home: string, name: string, level: FactoryLevelFile) =>
+export const unbindNemia = (home: string) =>
   factoriesNow(
     home,
-    throughDoor((door) => door.level.write(FactoryName.read(name), level)),
+    Effect.gen(function* () {
+      const door = yield* RoleDoor;
+      for (const one of yield* bindingsNaming('nemia')) {
+        if (one.factory === null) yield* door.clusterBindings.remove(null, one.name);
+        else yield* door.bindings.remove(one.factory, one.name);
+      }
+    }),
   );
 
 /**
@@ -328,7 +341,7 @@ export const writeStatus = (home: string, name: string, status: Status) =>
   );
 
 /**
- * The factory `name` removed from the store `home` with its level, servers and status, one that does not read included.
+ * The factory `name` removed from the store `home` with its servers and status, one that does not read included.
  * @param home The store's root folder.
  * @param name The factory's name.
  */

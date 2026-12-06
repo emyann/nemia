@@ -2,12 +2,12 @@
  * What the keeper owes Nemia's session on a beat (agent-orchestrator, src/nemia/nemia.ts): `nemiaDue`, the one place it is decided
  * whether her session is filed, kept operating a factory, kept talking with the person, put to rest, or left stopped; and `quietOf`,
  * whether the conversation has been quiet long enough for her to rest. Its gatherer, `keepOnce` (`src/nemia/keep.verb.ts`), reads the
- * levels, her task off the engine, her subscription, her chat's files and the keeper's record of her session (`session.json`), and acts
+ * bindings that name her, her task off the engine, her subscription, her chat's files and the keeper's record of her session (`session.json`), and acts
  * on what this answers, in order.
  *
- * Two roles, one session. **Operating**: while some factory's level is above `manual` she is kept, subscribed to the feed with her floor,
- * and never rests. **Conversation**: at any level, a word of the person's in her chat starts her where no task of hers is open, and at
- * `manual` she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been quiet; the next
+ * Two roles, one session. **Operating**: while some binding names her she is kept, subscribed to the feed scoped by her bindings,
+ * and never rests. **Conversation**: bound or not, a word of the person's in her chat starts her where no task of hers is open, and with
+ * no binding naming her she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been quiet; the next
  * word files a new task that continues her last session (`resumeFrom`). A task that ended with no rest of the keeper's (stopped from
  * outside, or refused at its start) is filed again only on a word of the person's that came after the keeper saw it end. A session filed
  * with another definition than the one built into the store now is rolled, as a Deployment rolls a pod whose template changed: ended at a
@@ -19,16 +19,16 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type HerTask = { settled: boolean; stopRequested: boolean };
 
 /**
- * What the keeper reads of her subscription: the task it tells, whether it carries her floor, and whether it carries her selectors as
+ * What the keeper reads of her subscription: the task it tells, whether it carries her scope, and whether it carries her selectors as
  * they ship.
  */
 export type HerSubscription = { task: string; scoped: boolean; selected: boolean };
 
 /**
- * What the keeper reads on a beat. `above`: some factory, the default one included, is above `manual` now. `task`: her current task's
+ * What the keeper reads on a beat. `bound`: some RoleBinding or ClusterRoleBinding names her now. `task`: her current task's
  * id, the last of the keeper's record. `trusted`: her harness trusts her folder (absent for a harness that keeps no trust, read as
  * trusted). `rested`: the keeper's record marks her current task put to rest by the keeper. `stoppedMarked`: the record marks it seen
- * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a level set — was written after that
+ * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a binding that names her — was made after that
  * mark. `idle`: her session is open between turns (the runtime's phase `idle`). `idleMarked` and `quiet`: what `quietOf` answers of the
  * record's idle mark. `stale`: the person's custom words are not those she was filed or told with. `outdated`: the definition her
  * current task was filed with, as the keeper's record keeps it, is not the one built into the store now (`outdatedOf`; a record that keeps
@@ -39,7 +39,7 @@ export type HerSubscription = { task: string; scoped: boolean; selected: boolean
  * tries what is owed again. Each flag left out reads as false.
  */
 export type Keeping = {
-  above: boolean;
+  bound: boolean;
   task?: string;
   trusted?: boolean;
   unkept?: boolean;
@@ -83,8 +83,8 @@ export type NemiaAct =
 /** Her task is open: filed, not settled, and no stop asked. */
 const isOpen = (t: HerTask | undefined) => t !== undefined && !t.settled && !t.stopRequested;
 
-/** Someone wants her: a factory above `manual`, or a word of the person's in her chat waiting for her. */
-const wanted = (k: Keeping) => k.above || k.owed === true || k.answered === true;
+/** Someone wants her: a binding that names her, or a word of the person's in her chat waiting for her. */
+const wanted = (k: Keeping) => k.bound || k.owed === true || k.answered === true;
 
 /**
  * A new task of hers may be filed: none is open, she is wanted, and either she never had one, the last was put to rest by the keeper,
@@ -93,23 +93,23 @@ const wanted = (k: Keeping) => k.above || k.owed === true || k.answered === true
 const mayFile = (k: Keeping, t: HerTask | undefined) =>
   !isOpen(t) && wanted(k) && (t === undefined || k.rested === true || k.heard === true);
 
-/** Her subscription tells her current task, with her floor and her selectors. */
+/** Her subscription tells her current task, with her scope and her selectors. */
 const proper = (k: Keeping, s: HerSubscription | undefined) =>
   s !== undefined && k.task !== undefined && s.task === k.task && s.scoped && s.selected;
 
-/** She is operating: her open task, not put to rest, while some factory is above `manual`. */
-const operating = (k: Keeping, t: HerTask | undefined) => isOpen(t) && k.above && k.rested !== true;
+/** She is operating: her open task, not put to rest, while some binding names her. */
+const operating = (k: Keeping, t: HerTask | undefined) => isOpen(t) && k.bound && k.rested !== true;
 
 /** The conversation is quiet: her session idle long enough since the last word, and nothing of the person's or hers waiting. */
 const quietAll = (k: Keeping) =>
   k.quiet === true && k.idle === true && k.owed !== true && k.answered !== true && k.asking !== true && k.closing !== true;
 
-/** Her open task is to be put to rest: one the keeper already marked rested, or a quiet conversation at `manual`. */
-const restDue = (k: Keeping, t: HerTask | undefined) => isOpen(t) && (k.rested === true || (!k.above && quietAll(k)));
+/** Her open task is to be put to rest: one the keeper already marked rested, or a quiet conversation with no binding naming her. */
+const restDue = (k: Keeping, t: HerTask | undefined) => isOpen(t) && (k.rested === true || (!k.bound && quietAll(k)));
 
 /** Her session is one the keeper speaks to: open, not being put to rest, and, while operating, subscribed as hers. */
 const speaking = (k: Keeping, t: HerTask | undefined, s: HerSubscription | undefined) =>
-  isOpen(t) && !restDue(k, t) && (!k.above || proper(k, s));
+  isOpen(t) && !restDue(k, t) && (!k.bound || proper(k, s));
 
 /** Her task ended with no rest of the keeper's, and the person has said nothing since. */
 const stoppedUnheard = (k: Keeping, t: HerTask | undefined) => t !== undefined && !isOpen(t) && k.rested !== true && k.heard !== true;
@@ -131,11 +131,11 @@ const nemiaDueSpec = spec<(keeping: Keeping, task: HerTask | undefined, subscrib
   ensures: {
     fileExactlyWhenWantedAndNoneOpen: {
       description:
-        'A task of hers is filed exactly when none is open, a factory is above manual or a word of the person’s waits for her, and her last task, if any, was put to rest or the person spoke after it ended',
+        'A task of hers is filed exactly when none is open, a binding names her or a word of the person’s waits for her, and her last task, if any, was put to rest or the person spoke after it ended',
       condition: ({ input: [k, t], output }) => has(output, 'file') === mayFile(k, t),
     },
-    aMessageStartsHerAtAnyLevel: {
-      description: 'On a store where she was never filed, a word of the person’s in her chat files her, whatever the levels say',
+    aMessageStartsHerWhetherBoundOrNot: {
+      description: 'On a store where she was never filed, a word of the person’s in her chat files her, whether a binding names her or not',
       condition: ({ input: [k, t], output }) => !(t === undefined && k.owed === true) || has(output, 'file'),
     },
     aStopFromOutsideHoldsUntilThePersonSpeaks: {
@@ -147,22 +147,22 @@ const nemiaDueSpec = spec<(keeping: Keeping, task: HerTask | undefined, subscrib
       condition: ({ input: [k], output }) =>
         has(output, 'trust') === (has(output, 'file') && k.trusted === false) && (!has(output, 'trust') || before(output, 'trust', 'file')),
     },
-    restExactlyWhenQuietAtManual: {
+    restExactlyWhenQuietAndUnbound: {
       description:
-        'She is put to rest exactly when her task is open and either the keeper marked it rested or, with every factory at manual, the conversation is quiet',
+        'She is put to rest exactly when her task is open and either the keeper marked it rested or, with no binding naming her, the conversation is quiet',
       condition: ({ input: [k, t], output }) => has(output, 'rest') === restDue(k, t),
     },
     neverRestsWhileOperating: {
-      description: 'While a factory is above manual, an open task the keeper never marked rested is never put to rest',
-      condition: ({ input: [k], output }) => !(k.above && k.rested !== true) || !has(output, 'rest'),
+      description: 'While a binding names her, an open task the keeper never marked rested is never put to rest',
+      condition: ({ input: [k], output }) => !(k.bound && k.rested !== true) || !has(output, 'rest'),
     },
     subscribeExactlyWhenOperatingUnsubscribed: {
-      description: 'Her subscription is put exactly when she operates and holds none that tells her task with her floor and selectors',
+      description: 'Her subscription is put exactly when she operates and holds none that tells her task with her scope and selectors',
       condition: ({ input: [k, t, s], output }) => has(output, 'subscribe') === (operating(k, t) && !proper(k, s)),
     },
     dropExactlyWhenNotOperatingAsSubscribed: {
       description:
-        'A subscription of hers is dropped exactly when there is one and she is not operating under it: every factory at manual, no task open, a rest, or one put for another task or without her floor or selectors',
+        'A subscription of hers is dropped exactly when there is one and she is not operating under it: no binding naming her, no task open, a rest, or one put for another task or without her scope or selectors',
       condition: ({ input: [k, t, s], output }) => has(output, 'drop') === (s !== undefined && !(operating(k, t) && proper(k, s))),
     },
     dropBeforeSubscribe: {

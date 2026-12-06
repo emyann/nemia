@@ -22,7 +22,6 @@ const pass = (fold: FeedFold, clashes: FeedClashes | undefined) => {
     undefined,
     undefined,
     undefined,
-    undefined,
     clashes,
   );
   foldFeed(fold, lines);

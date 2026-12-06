@@ -36,23 +36,23 @@ const e = {
   view: (id: string) => Effect.succeed({ id, phase: 'pending', state: { settled: null, ...TASKS[id] } } as unknown as TaskView),
 };
 
-/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--at-least <level>`. */
+/** The input a subscribe's words stand for: `<name> <task>`, each `-l <selector>`, `--digest-every <minutes>` and `--agent <agent>`. */
 const inputOf = (argv: readonly string[]) => {
   const [name = '', task = '', ...rest] = argv;
   const selectors: string[] = [];
   let digestEvery: number | undefined;
-  let atLeast: string | undefined;
+  let agent: string | undefined;
   for (let at = 0; at < rest.length; at++) {
     if (rest[at] === '-l') selectors.push(rest[++at] ?? '');
     else if (rest[at] === '--digest-every') digestEvery = Number(rest[++at]);
-    else if (rest[at] === '--at-least') atLeast = rest[++at];
+    else if (rest[at] === '--agent') agent = rest[++at];
   }
   return {
     name,
     task,
     ...(selectors.length ? { selectors } : {}),
     ...(digestEvery === undefined ? {} : { digestEvery }),
-    ...(atLeast === undefined ? {} : { atLeast }),
+    ...(agent === undefined ? {} : { agent }),
   };
 };
 
@@ -118,11 +118,11 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
     );
     await typed(UNSUBSCRIBE, ['blank']);
   });
-  test('a subscription given a floor is scoped by it; REFUSED: a floor that is no level, before anything is put', async () => {
-    await typed(SUBSCRIBE, ['floored', 'nemia', '--at-least', 'semi-auto']);
-    assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'floored')?.subscription.scope, { atLeast: 'semi-auto' });
-    await typed(UNSUBSCRIBE, ['floored']);
-    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--at-least', 'on']));
+  test('a subscription given an agent is scoped by it; REFUSED: an agent that is no name, before anything is put', async () => {
+    await typed(SUBSCRIBE, ['scoped', 'nemia', '--agent', 'nemia']);
+    assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'scoped')?.subscription.scope, { agent: 'nemia' });
+    await typed(UNSUBSCRIBE, ['scoped']);
+    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--agent', 'No Such Agent']));
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
   test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {

@@ -17,7 +17,7 @@ import { act, done, doorFrom, walksOn } from '../../../test/door-walks.ts';
 import { aFactory, FACTORY_WALKS, readFiled } from '../../../test/factory-walks.ts';
 import { factoryText, plantFactory, recordText } from '../../../testing.ts';
 import { FactoryDoor, factoryDoorAt } from './factories.store.ts';
-import { appliedKey, levelKey, serversKey } from './factory-keys.ts';
+import { accessKey, appliedKey, serversKey } from './factory-keys.ts';
 import { FactoryName } from '../factory.model.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { generationOf } from './generation.ts';
@@ -97,33 +97,30 @@ describe('the files of a store from before the keyspace', () => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   };
-  test('are imported once: the factory, its level, servers and status each a record of the text it held, each file moved aside', () => {
+  test('are imported once: the factory, its servers and status each a record of the text it held, each file moved aside', () => {
     const root = scratch('wf-factory-import-');
-    const level = `${JSON.stringify({ level: 'semi-auto', since: '2026-11-01T00:00:00.000Z' })}\n`;
     const servers = `${JSON.stringify({ servers: { docs: { type: 'sse', url: 'https://docs.example/mcp' } } })}\n`;
     const status = `${JSON.stringify({ version: '1', digest: null, params: {}, conditions: [] })}\n`;
     plant(root, path.join(FILES, 'acme.json'), `${JSON.stringify({ volumes: [{ path: '/repo', readOnly: false }] })}\n`);
-    plant(root, path.join(FILES, 'acme', 'level.json'), level);
     plant(root, path.join(FILES, 'acme', 'servers.json'), servers);
     plant(root, path.join(FILES, 'acme', 'status.json'), status);
     const door = doorFrom(FactoryDoor, factoryDoorAt(root));
     assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
     assert.deepEqual(
-      [recordText(root, levelKey('acme')), recordText(root, serversKey('acme')), recordText(root, appliedKey('acme'))],
-      [level, servers, status],
+      [recordText(root, serversKey('acme')), recordText(root, appliedKey('acme'))],
+      [servers, status],
     );
     assert.deepEqual(
-      ['acme.json', path.join('acme', 'level.json'), path.join('acme', 'servers.json'), path.join('acme', 'status.json')].map((f) =>
+      ['acme.json', path.join('acme', 'servers.json'), path.join('acme', 'status.json')].map((f) =>
         fs.existsSync(path.join(root, 'imported', FILES, f)),
       ),
-      [true, true, true, true],
+      [true, true, true],
     );
     assert.deepEqual(
-      ['acme.json', path.join('acme', 'level.json')].map((f) => fs.existsSync(path.join(root, FILES, f))),
+      ['acme.json', path.join('acme', 'servers.json')].map((f) => fs.existsSync(path.join(root, FILES, f))),
       [false, false],
       'no file is left where it was',
     );
-    assert.equal(done(door.level.read(FactoryName.read('acme')))?.level, 'semi-auto');
   });
   test("whose names are no factory's, and the default factory's, stay where they are and list none", () => {
     const root = scratch('wf-factory-import-');
@@ -145,32 +142,31 @@ describe('the files of a store from before the keyspace', () => {
 });
 
 describe('the records one transaction writes together', () => {
-  test("a factory removed takes its level, servers and status with it, and a factory it is not removes none of another's", () => {
+  test("a factory removed takes its access mode, servers and status with it, and a factory it is not removes none of another's", () => {
     const { root, door } = store();
     for (const name of ['acme', 'other']) {
       done(door.factories.create(aFactory(name)));
-      done(door.level.write(FactoryName.read(name), { level: 'manual', since: '2026-11-01T00:00:00.000Z' }));
+      done(door.access.write(FactoryName.read(name), 'refuse'));
       done(door.servers.write(FactoryName.read(name), { docs: { type: 'sse', url: 'https://docs.example/mcp' } }));
     }
     done(door.factories.remove(FactoryName.read('acme')));
     assert.deepEqual(
-      [factoryText(root, 'acme'), recordText(root, levelKey('acme')), recordText(root, serversKey('acme'))],
+      [factoryText(root, 'acme'), recordText(root, accessKey('acme')), recordText(root, serversKey('acme'))],
       [undefined, undefined, undefined],
     );
     assert.deepEqual(
-      [factoryText(root, 'other'), recordText(root, levelKey('other')), recordText(root, serversKey('other'))].map((t) => t !== undefined),
+      [factoryText(root, 'other'), recordText(root, accessKey('other')), recordText(root, serversKey('other'))].map((t) => t !== undefined),
       [true, true, true],
     );
   });
-  test('a level written beside the generation it counts: the level record and the factory record move together', () => {
+  test('an access mode written beside the generation it counts: the access record and the factory record move together', () => {
     const { root, door } = store();
     done(door.factories.create(aFactory('acme')));
-    done(door.level.write(FactoryName.read('acme'), { level: 'manual', since: '2026-11-01T00:00:00.000Z' }));
     const generation = acme(root).generation;
-    done(door.level.write(FactoryName.read('acme'), { level: 'auto', since: '2026-11-02T00:00:00.000Z' }));
+    done(door.access.write(FactoryName.read('acme'), 'refuse'));
     assert.deepEqual(
-      [acme(root).generation, JSON.parse(recordText(root, levelKey('acme')) ?? '{}').level],
-      [Number(generation) + 1, 'auto'],
+      [acme(root).generation, JSON.parse(recordText(root, accessKey('acme')) ?? '{}').mode],
+      [Number(generation) + 1, 'refuse'],
     );
   });
 });
@@ -239,7 +235,7 @@ const SEAM = [
 /** The stores themselves, which define the seam, and the door's files layer over them: not counted. */
 const OWN = [
   'src/factory/factory.store.ts',
-  'src/level/level.store.ts',
+  'src/factory/door/access.store.ts',
   'src/factory/rules/rules.store.ts',
   'src/factory/servers/servers.store.ts',
   'src/factory/instruction.store.ts',
@@ -304,11 +300,10 @@ test('a folder placed, refused or failing, leaves no hidden staging folder besid
   assert.deepEqual(fs.readdirSync(path.join(root, 'factories')), ['acme']);
 });
 
-/** How many changes `write` counts on the record of `acme`, a factory filed with a level record at manual. */
+/** How many changes `write` counts on the record of `acme`, a factory filed at the access mode record. */
 const after = (write: (door: ReturnType<typeof store>['door']) => void) => {
   const { root, door } = store();
   done(door.factories.create(aFactory('acme', { workflows: ['build'] })));
-  done(door.level.write(FactoryName.read('acme'), { level: 'manual', since: '2026-11-01T00:00:00.000Z' }));
   const held = () => Number(acme(root).generation);
   const before = held();
   write(door);
@@ -330,22 +325,15 @@ describe("which writes count a change of the spec: the door's, row by row", () =
       0,
     );
   });
-  test('a level written with a new value counts one more', () => {
+  test('an access mode written with a new value counts one more', () => {
     assert.equal(
-      after((door) => done(door.level.write(FactoryName.read('acme'), { level: 'auto', since: '2026-11-02T00:00:00.000Z' }))),
+      after((door) => done(door.access.write(FactoryName.read('acme'), 'refuse'))),
       1,
     );
   });
-  test('the same level written again keeps it', () => {
+  test('the same access mode written again keeps it', () => {
     assert.equal(
-      after((door) => done(door.level.write(FactoryName.read('acme'), { level: 'manual', since: '2026-11-02T00:00:00.000Z' }))),
-      0,
-    );
-  });
-  test('a raise, which the spec does not hold, keeps it', () => {
-    const raise = { level: 'auto' as const, until: '2026-11-03T00:00:00.000Z' };
-    assert.equal(
-      after((door) => done(door.level.write(FactoryName.read('acme'), { level: 'manual', since: '2026-11-02T00:00:00.000Z', raise }))),
+      after((door) => done(door.access.write(FactoryName.read('acme'), 'record'))),
       0,
     );
   });

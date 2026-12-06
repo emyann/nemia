@@ -57,7 +57,7 @@ test('each subscription is listed with its status from its own delivery', () => 
   const list = ok(
     over(
       {
-        subscriptions: { zeta: aSubscription('nemia-1'), alpha: aSubscription('nemia-2', { scope: { atLeast: 'semi-auto' } }) },
+        subscriptions: { zeta: aSubscription('nemia-1'), alpha: aSubscription('nemia-2', { scope: { agent: 'nemia' } }) },
         deliveries: { zeta: aDelivery(300, 'nemia-1') },
       },
       subscriptionList({}),
@@ -72,7 +72,7 @@ test('each subscription is listed with its status from its own delivery', () => 
   assert.equal(zeta?.metadata.namespace, undefined);
   assert.deepEqual(zeta?.spec, { task: 'nemia-1', selectors: ['reason=Blocked'], digestEvery: 60 });
   assert.deepEqual(zeta?.status, { from: 120, cursor: 300, pending: 2, since: new Date(1_000).toISOString() });
-  assert.deepEqual(list.items[0]?.spec.scope, { atLeast: 'semi-auto' });
+  assert.deepEqual(list.items[0]?.spec.scope, { agent: 'nemia' });
   assert.deepEqual(list.items[0]?.status, { from: 120, cursor: 120, pending: 0 });
 });
 

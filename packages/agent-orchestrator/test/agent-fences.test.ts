@@ -53,7 +53,7 @@ import ts from 'typescript';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { readSkillRules, RULES_FILE } from '../src/skills/read.store.ts';
 import { scratch } from 'test-kit/scratch';
-import { levelFile, promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/level.store.ts';
+import { promptFile, readNemia, storeDenies, toldFile } from '../src/nemia/nemia.store.ts';
 import { admissionOf, agentClassOf, nemiaFence, widened } from '../src/admission/index.ts';
 import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
@@ -1461,7 +1461,7 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia get cards --all', 'allow'],
     ['nemia get cards -l area=board --phase done', 'allow'],
     ['nemia record r-1', 'allow'],
-    ['nemia level', 'allow'],
+    ['nemia status', 'allow'],
     ['nemia factory words f', 'allow'],
     ['nemia agents custom ada --repo /code/app', 'allow'],
     ['nemia agents custom nemia', 'allow'],
@@ -1469,7 +1469,6 @@ test('her fence asks every write that prompts and every write form of a command 
     ['nemia hold r-1', 'allow'],
     ['nemia inbox add card', 'allow'],
     ['nemia retry r-1 check', 'allow'],
-    ['nemia level manual', 'ask'],
     ['nemia cancel r-1', 'ask'],
     ['nemia delete runs/r-1', 'ask'],
     ['nemia factory words f --rules r.md', 'deny'],
@@ -1601,13 +1600,12 @@ test('a prompt the person allowed by its own rule runs unasked once she is filed
   assert.equal(verdictOf(herRules(root, ['Bash(nemia tick:*)']), 'nemia tick'), 'deny');
 });
 
-test('REFUSED: an edit of the store outside her folder, of her level, her instruction or what she was told is denied her; her memory is hers', () => {
+test('REFUSED: an edit of the store outside her folder, of her instruction or what she was told is denied her; her memory is hers', () => {
   const root = herStore();
   const rules = herRules(root);
   const files = [
     path.join(root, 'runs', 'r-1', 'run.json'),
     path.join(root, 'daemon.json'),
-    levelFile(root),
     promptFile(root),
     toldFile(root),
   ];

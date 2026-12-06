@@ -1,13 +1,13 @@
 /**
- * The Factory door's records: a factory, its level, its servers and what the controller last observed of it are records of the keyspace
- * (`src/keyspace/keyspace.store.ts`), `/registry/factories/<name>`, `/registry/levels/<name>`, `/registry/servers/<name>` — the default
+ * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are records of the keyspace
+ * (`src/keyspace/keyspace.store.ts`), `/registry/factories/<name>`, `/registry/servers/<name>` — the default
  * factory's included, whose servers are its alone — and `/registry/applied/<name>` (`factory-keys.ts`), each holding the text of the file
  * it was, so a key the model does not name is kept. This is the door's layer for them: each method reads the store's factories at once
  * as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and writes what that answers, each write of
- * several records in one transaction (`within`), so a level written beside the generation it counts, or a move of the volumes, is
+ * several records in one transaction (`within`), so an access mode written beside the generation it counts, or a move of the volumes, is
  * all-or-nothing.
  *
- * A store's files from before the keyspace — `factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's
+ * A store's files from before the keyspace — `factories/<name>.json`, and `servers.json` and `status.json` in a factory's
  * folder — are taken up by the kind's import (`FACTORY_FILES`, `src/keyspace/import.store.ts`), level-triggered, and moved aside under
  * `<root>/imported/`, never deleted. A file whose name is no factory's stays where it is and is said in the log (`strays`).
  *
@@ -34,13 +34,11 @@ import {
   volumesMovedAt,
   type FactoryHeld,
 } from '../factory.store.ts';
-import { levelDiffers } from './generation.ts';
-import { accessOf, accessText, levelOf, levelText } from '../../level/level.store.ts';
+import { accessOf, accessText } from './access.store.ts';
 import type { AccessMode } from 'objects';
 import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText } from '../applied/applied.store.ts';
-import type { FactoryLevelFile } from '../../level/level.ts';
-import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, levelKey, serversKey } from './factory-keys.ts';
+import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, serversKey } from './factory-keys.ts';
 import type { FactoryLayer } from './layer.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
 
@@ -165,42 +163,9 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
       }),
   }) satisfies FactoryLayer['factories'];
 
-/** The level of the door as records: a write counts the generation, in the same transaction, where the factory is filed. */
-const levelRecords = ({ home, open, recordOf }: Context) =>
-  ({
-    read: (name) => Effect.flatMap(recordOf(levelKey(name)), (text) => fromThrow(() => levelOf(text, name))),
-    write: (name, level) =>
-      Effect.gen(function* () {
-        const keyspace = yield* open;
-        yield* keyspace
-          .within((tx) =>
-            Effect.gen(function* () {
-              const before = (yield* tx.get(levelKey(name)))?.value;
-              const text = levelText(level);
-              if (text === undefined) yield* dropIn(tx, levelKey(name));
-              else yield* putIn(tx, levelKey(name), text);
-              const snap = yield* snapshotOf(home, tx.list);
-              const was = yield* fromThrow(() => levelHeld(before, name));
-              const filed = readFactoriesAt(snap).some((f) => f.name === name && !('error' in f));
-              if (!levelDiffers(was, level) || !filed) return;
-              const { text: counted } = yield* fromThrow(() =>
-                rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
-              );
-              if (counted !== undefined)
-                yield* tx.write(factoryKey(name), {
-                  verb: 'update',
-                  expected: snap.texts.get(name)?.revision ?? null,
-                  value: counted,
-                });
-            }),
-          )
-          .pipe(racedOn);
-      }),
-  }) satisfies FactoryLayer['level'];
-
 /**
  * The access mode of the door as records: absent reads `record`, a write of `record` holds no record, and a write that changes the mode
- * counts the generation, in the same transaction, where the factory is filed, as a level's does.
+ * counts the generation, in the same transaction, where the factory is filed.
  */
 const accessRecords = ({ home, open, recordOf }: Context) =>
   ({
@@ -283,7 +248,7 @@ const statusRecords = ({ open, recordOf }: Context) =>
   }) satisfies FactoryLayer['status'];
 
 /**
- * The records of the Factory door over the keyspace `open` opens when a method runs, as the layer's `factories`, `level`, `servers` and
+ * The records of the Factory door over the keyspace `open` opens when a method runs, as the layer's `factories`, `servers` and
  * `status`, and the factory as a start reads it (`read`), which the files half of the layer asks, and the removal of what a folder's
  * removal takes with it (`dropped`), the records that are files of a folder in a move (`kept`, `placed`). A read asks `held`, and
  * answers none where it answers no keyspace, so a read of a store is not a store made.
@@ -311,7 +276,6 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
         .within((tx) =>
           Effect.gen(function* () {
             const gone = [
-              yield* dropIn(tx, levelKey(name)),
               yield* dropIn(tx, serversKey(name)),
               yield* dropIn(tx, appliedKey(name)),
               yield* dropIn(tx, accessKey(name)),
@@ -348,7 +312,6 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
     });
   return {
     factories: factoryRecordsOf(context),
-    level: levelRecords(context),
     access: accessRecords(context),
     servers: serversRecords(context),
     status: statusRecords(context),
@@ -358,18 +321,6 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
     placed,
   };
 }
-
-/**
- * The level a record held before a write, as `levelOf` reads it: none where it held none, and none where it does not read, which a write
- * replaces whole, so the write counts as a change.
- */
-const levelHeld = (text: string | undefined, name: string) => {
-  try {
-    return levelOf(text, name) satisfies FactoryLevelFile | undefined;
-  } catch {
-    return undefined;
-  }
-};
 
 /**
  * The names of the factories' own folders in the store `home` that a person may hold files in: the folder of each factory, whatever its
@@ -382,17 +333,16 @@ const foldersOf = (home: string) =>
 
 /** The files of a factory's folder the kind takes up, each the record it becomes. */
 const FOLDER_RECORDS = [
-  { file: 'level.json', key: levelKey },
   { file: 'servers.json', key: serversKey },
   { file: 'status.json', key: appliedKey },
 ] as const;
 
-/** The records of a folder that travel with a move: its level and servers, and not its status, which the target's controller writes. */
+/** The records of a folder that travel with a move: its servers, and not its status, which the target's controller writes. */
 const MOVING_RECORDS = FOLDER_RECORDS.filter((record) => record.file !== 'status.json');
 
 /**
  * The factory files of a store from before the keyspace: `factories/<name>.json`, the factory, and, in a factory's folder
- * `factories/<name>/`, `level.json`, `servers.json` and `status.json`, each taken up as the text it holds — checked as what it is when
+ * `factories/<name>/`, `servers.json` and `status.json`, each taken up as the text it holds — checked as what it is when
  * it is read, so a file that does not read is listed with why, as it was. A `<name>.json` whose name is no factory's, and the default
  * factory's, which is no file, stay where they are, said in the log (`strays`); a hidden file is not said.
  */

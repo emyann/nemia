@@ -1,5 +1,5 @@
 /**
- * Nemia's folder in the store, `$WF_ROOT/nemia/`: the person's level (`level.json`, written by `nemia level` alone), her memory
+ * Nemia's folder in the store, `$WF_ROOT/nemia/`: her memory
  * (`memory/`, written by her session alone, read here), the instruction her session is filed with (`prompt.md`, composed by the keeper),
  * the custom words she was last filed or told with (`told.json`, the keeper's record), her tasks and the marks of her current one
  * (`session.json`, the keeper's record, with the fingerprint of the definition her current task was filed with), why the keeper
@@ -19,7 +19,7 @@ import { stepFrom } from '../workflow/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
-import { LEVELS, nemiaPrompt, type LevelFile, type NemiaSession } from './nemia.ts';
+import { nemiaPrompt, type NemiaSession } from './nemia.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 
 /**
@@ -33,12 +33,6 @@ export const nemiaDir = (home: string) => path.join(home, 'nemia');
  * @param home The store's root folder.
  */
 export const memoryDir = (home: string) => path.join(nemiaDir(home), 'memory');
-
-/**
- * The person's level, written by `nemia level`.
- * @param home The store's root folder.
- */
-export const levelFile = (home: string) => path.join(nemiaDir(home), 'level.json');
 
 /**
  * The instruction her session is filed with: what is built in, then the person's custom words.
@@ -127,48 +121,6 @@ export function builtinDefinition(dir: string = SHIPPED_NEMIA) {
   return hash.digest('hex').slice(0, 16);
 }
 
-/** The level file as `nemia level` writes it. */
-const LevelSchema = Schema.Struct({
-  level: Schema.Literals(LEVELS),
-  since: Schema.String.check(Schema.isNonEmpty()),
-  asked: Schema.optionalKey(Schema.String.check(Schema.isNonEmpty())),
-  task: Schema.optionalKey(Schema.String.check(Schema.isNonEmpty())),
-});
-
-/**
- * The person's level, or undefined where they never set one. Refused (`Invalid`), naming the file and its first wrong field, where it
- * does not read as one.
- * @param home The store's root folder.
- */
-export function readLevel(home: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(levelFile(home), 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw err;
-  }
-  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${levelFile(home)} is not JSON: set the level again with nemia level manual.` });
-  const raw = json.value;
-  const read = Schema.decodeUnknownResult(LevelSchema)(raw);
-  if (Result.isSuccess(read)) return { ...read.success };
-  const { path: at, words } = firstRefusal(LevelSchema, raw);
-  throw new Invalid({
-    message: `${levelFile(home)}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: set the level again with nemia level manual.`,
-  });
-}
-
-/**
- * Writes the person's level whole, through a hidden file renamed over it, so the keeper never reads half of it.
- * @param home The store's root folder.
- * @param level The level to write: the level, since when, when the person last set one, and a former task carried on.
- */
-export function writeLevel(home: string, level: LevelFile) {
-  fs.mkdirSync(nemiaDir(home), { recursive: true });
-  writeWhole(levelFile(home), `${JSON.stringify(level)}\n`);
-}
-
 /**
  * Her definition as a step is read, frontmatter judged as an agent's: her fence, mode and model, and her instruction (`body`). Refused
  * (`Invalid`): a mode but `auto`, in which she reads unasked while her derived fence asks; and an `askTools:` line or a rule on `nemia` in
@@ -251,9 +203,9 @@ export function ownBin(root: string = PACKAGE) {
 
 /**
  * The deny rules on every write in the store `root` but her own folder's: an `Edit` rule on each entry at its top, a folder's whole, the
- * rules for auto among them whether or not their folder is there yet (`POLICY_FOLDER`), and on her level, her instruction, the record
+ * rules for auto among them whether or not their folder is there yet (`POLICY_FOLDER`), and on her instruction, the record
  * of the custom words she was told (`toldFile`), why her folder could not be trusted (`untrustedFile`), why the keeper's last beat
- * failed (`unkeptFile`) and the keeper's record of her session (`sessionFile`), the six files of her folder she does not own, and her
+ * failed (`unkeptFile`) and the keeper's record of her session (`sessionFile`), the five files of her folder she does not own, and her
  * chat's. Read at each filing, so a folder the store gains is denied at the next.
  * @param home The store's root folder, whose entries are denied.
  */
@@ -272,7 +224,6 @@ export function storeDenies(home: string) {
       .map((name) => path.join(home, name))
       .map((at) => (fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() ? `Edit(/${at}/**)` : `Edit(/${at})`)),
     `Edit(/${path.join(home, POLICY_FOLDER)}/**)`,
-    `Edit(/${levelFile(home)})`,
     `Edit(/${promptFile(home)})`,
     `Edit(/${toldFile(home)})`,
     `Edit(/${untrustedFile(home)})`,
@@ -319,15 +270,11 @@ export function writeSession(home: string, session: NemiaSession) {
 }
 
 /**
- * Her tasks, oldest first, the last her current one: the keeper's record's; where it kept none, the task an older store's level file
- * named, adopted as her first; else none.
+ * Her tasks, oldest first, the last her current one: the keeper's record's; none where it kept none.
  * @param home The store's root folder.
  */
 export function herTasks(home: string) {
-  const kept = readSession(home);
-  if (kept !== undefined) return kept.tasks;
-  const former = readLevel(home)?.task;
-  return former === undefined ? [] : [former];
+  return readSession(home)?.tasks ?? [];
 }
 
 /**

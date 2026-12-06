@@ -103,16 +103,15 @@ test('a subscription that does not read is left out with its words, naming its k
   names(left[1]?.words, subscriptionKey('torn'), 'is not JSON');
 });
 
-test('REFUSED: a scope whose floor is no level leaves the subscription out, with its words; a floor that is one round-trips', () => {
-  const { door, plant } = store();
-  done(door.subscriptions.put(nameOf('floored'), { ...SUB, scope: { atLeast: 'semi-auto' } }));
-  plant('unfloored', JSON.stringify({ ...SUB, scope: { atLeast: 'on' } }));
+test('a scope that names an agent round-trips', () => {
+  const { door } = store();
+  done(door.subscriptions.put(nameOf('scoped'), { ...SUB, scope: { agent: 'nemia' } }));
   const { listed, left } = done(door.subscriptions.list());
   assert.deepEqual(
     listed.map(({ name, subscription }) => ({ name, subscription })),
-    [{ name: 'floored', subscription: { ...SUB, scope: { atLeast: 'semi-auto' } } }],
+    [{ name: 'scoped', subscription: { ...SUB, scope: { agent: 'nemia' } } }],
   );
-  names(left[0]?.words, subscriptionKey('unfloored'), 'scope.atLeast');
+  assert.deepEqual(left, []);
 });
 
 test('a record that holds the former wake key is converted on read, the record left as it is', () => {

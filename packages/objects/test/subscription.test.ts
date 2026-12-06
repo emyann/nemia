@@ -1,6 +1,6 @@
 /**
  * The Subscription (`src/subscription.ts`): a subscription with a digest pending and one with nothing, and a page of them, as the Api's
- * endpoints answer them, every key kept; a scope that is no level, and another kind, refused.
+ * endpoints answer them, every key kept; a scope that names no agent, and another kind, refused.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ const pending = {
   apiVersion: API_VERSION,
   kind: 'Subscription',
   metadata: { name: 'watcher', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: 'v1' },
-  spec: { task: 'nemia-watcher', selectors: ['reason=Failed', 'waits=person'], digestEvery: 30, scope: { atLeast: 'semi-auto' } },
+  spec: { task: 'nemia-watcher', selectors: ['reason=Failed', 'waits=person'], digestEvery: 30, scope: { agent: 'nemia' } },
   status: { from: 0, cursor: 1200, pending: 3, since: '2026-11-05T10:05:00.000Z' },
 } as const;
 
@@ -33,6 +33,6 @@ test("the Api's get answers a subscription and its list a page of them, every ke
   assert.equal(answered('subscriptions', 'listAll', { ...page, kind: 'EventList' }), undefined);
 });
 
-test('REFUSED: a scope whose atLeast is no level', () => {
-  assert.throws(() => Schema.decodeUnknownSync(Subscription)({ ...pending, spec: { ...pending.spec, scope: { atLeast: 'turbo' } } }));
+test('REFUSED: a scope whose agent is no text', () => {
+  assert.throws(() => Schema.decodeUnknownSync(Subscription)({ ...pending, spec: { ...pending.spec, scope: { agent: 7 } } }));
 });

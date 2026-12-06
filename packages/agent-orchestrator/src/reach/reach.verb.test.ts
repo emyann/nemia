@@ -1,5 +1,5 @@
 /**
- * `nemia policy reach`, told as a person's story over a scratch store: a factory at auto with the tests' team attached (its `ship`, a gated
+ * `nemia policy reach`, told as a person's story over a scratch store: a factory with the tests' team attached (its `ship`, a gated
  * step with no check) and a workflow of one gated step with no check, read with nothing confirmed, then with a suggestion
  * proposed and one confirmed; a workflow attached that does not load; a run's own gates, a gate added at its start among them, with what
  * keeps a rule now; and what the verb refuses. What reach decides off a step is `reach.test.ts`'s, and its laws its contract's.
@@ -19,7 +19,6 @@ import { TABLE } from '../command/commands.verb.ts';
 import { nemiaFence } from '../admission/fence.ts';
 import { createFactoryAt } from '../../testing.ts';
 import { attachWorkflowAt } from '../../testing.ts';
-import { writeFactoryLevel } from '../../testing.ts';
 import { confirmRule, readProposed, writeProposed } from '../auto/auto.store.ts';
 import { POLICY_PROPOSE } from '../auto/auto.verb.ts';
 import { ruleWords } from '../auto/auto.ts';
@@ -64,12 +63,10 @@ describe('`nemia policy reach`: which steps at their gate her rules can approve 
     repo = repoWithWorkflows();
     createFactoryAt(ROOT, { name: 'f', volumes: [{ path: repo, readOnly: false }], workflows: [], hires: {}, schedules: {} });
     for (const workflow of ['dev', 'plain']) attachWorkflowAt(ROOT, { factory: 'f', workflow });
-    writeFactoryLevel(ROOT, 'f', { level: 'auto', since: '2026-11-05T00:00:00.000Z' });
   });
   let suggested: WordedRule[] = [];
   test('nothing confirmed: the default reaches neither step, each said why, and a rule suggested for each', async () => {
     const read = await reach({ factory: 'f' });
-    assert.equal(read.level, 'auto');
     assert.equal(read.reach, 'none');
     const ship = read.gates.find((g) => g.step === 'ship');
     const draft = read.gates.find((g) => g.step === 'draft');

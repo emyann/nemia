@@ -11,7 +11,6 @@ import type { ErModel } from '../model/er.model.ts';
 import { RunId, StepName, TaskId, TryNumber } from '../record/record.model.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { DAEMON_STARTED } from './reason.ts';
-import { LEVELS } from '../level/level.ts';
 import { subscriptionNameRefusal } from '../subscription/index.ts';
 
 /** A byte offset of complete lines of the feed, 0 or one a read handed out: where a read, or a subscription's news, starts. */
@@ -33,7 +32,7 @@ export const Subscription = Schema.Struct({
   selectors: Schema.Array(Schema.String).check(Schema.isNonEmpty()),
   digestEvery: Schema.Finite.check(Schema.isGreaterThan(0)),
   from: FeedCursor.OnRead,
-  scope: Schema.optional(Schema.Struct({ atLeast: Schema.Literals(LEVELS) })),
+  scope: Schema.optional(Schema.Struct({ agent: Schema.String })),
 }).annotate({ identifier: 'Subscription' });
 export type Subscription = typeof Subscription.Type;
 

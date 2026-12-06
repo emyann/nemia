@@ -10,7 +10,6 @@ import type { FactoryName, FactoryRecord } from '../factory.model.ts';
 import type { VolumesMoved } from '../factory.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
 import type { FolderRead } from './folder.store.ts';
-import type { FactoryLevelFile } from '../../level/level.ts';
 import type { RulesRead } from '../rules/rules.store.ts';
 import type { FactoryServers } from '../servers/index.ts';
 import type { FactoryInstruction } from '../instruction.store.ts';
@@ -36,10 +35,6 @@ export type FactoryLayer = {
     readonly rewrite: (factory: Factory) => Effect.Effect<string, Refusal>;
     readonly remove: (name: FactoryName) => Effect.Effect<string, Refusal>;
     readonly moveVolumes: () => Effect.Effect<VolumesMoved, Refusal>;
-  };
-  readonly level: {
-    readonly read: (name: FactoryName) => Effect.Effect<FactoryLevelFile | undefined, Refusal>;
-    readonly write: (name: FactoryName, level: FactoryLevelFile) => Effect.Effect<void, Refusal>;
   };
   readonly access: {
     readonly read: (name: FactoryName) => Effect.Effect<AccessMode, Refusal>;

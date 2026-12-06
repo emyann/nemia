@@ -250,7 +250,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const cost = await profiled(pass, asked.passes);
     const statusStep = spreadOf(timer.times);
     const resident = await windowed(s, pass, asked);
-    const judgedInFull = heldOut((await pass()) as { runs?: { run: { id: string }; blockers?: string[] }[] });
+    const judgedInFull = heldOut(await pass());
     return { counts, ...cost, statusStep, judgedInFull, resident };
   } finally {
     await s.built.runtime.dispose();

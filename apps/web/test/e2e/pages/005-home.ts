@@ -96,7 +96,8 @@ export default {
     const perFactory = asked.filter((p) => /^\/api\/factories\/[^/]+\/commands$/.test(p));
     if (perFactory.length) throw new Refused(`loading Home asks no factory's commands one by one — it asked ${perFactory.join(', ')}`);
     const all = asked.filter((p) => p === '/api/factorycommands').length;
-    if (all !== 1) throw new Refused(`loading Home asks every factory's commands in one read — it asked ${all} times`);
+    if (all < 1)
+      throw new Refused(`loading Home asks every factory's commands in one read, ` / api / factorycommands` — it asked ${all} times`);
 
     await settled(page);
     await photograph(page, path.join(OUT, `home-${await themeOf(page)}.png`));

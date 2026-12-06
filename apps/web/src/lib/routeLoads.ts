@@ -1,0 +1,108 @@
+/**
+ * What a route loads before its page draws, and the search a route validates: kept apart from the pages' own files, since a route's loader
+ * and `validateSearch` are in the board's first load, and a page's file is not. They import no component.
+ */
+import type { QueryClient } from '@tanstack/react-query';
+import { agentQuery, agentsQuery, customInstructionsQuery, factoryAgentsQuery } from '@/lib/api/agents';
+import { keyFormQuery } from '@/lib/api/builder';
+import { ensured } from '@/lib/ensured';
+import { modelsQuery } from '@/lib/api/models';
+import { ReadRefusal } from '@/lib/api/read';
+import { runLinesQuery } from '@/lib/api/run';
+import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
+import { skillsQuery } from '@/lib/api/skills';
+import { storeQuery } from '@/lib/api/store';
+import { workflowsQuery, type PagePlace } from '@/lib/api/workflows';
+import { pagePlaceOf } from '@/lib/factories';
+import { trailOf } from '@/lib/finished';
+import { loadWorkflowsIn } from '@/lib/placed';
+
+/** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
+export type RunsAt = { factory?: string; older?: string; l?: string };
+
+/**
+ * What the runs page loads before it draws, at `at`: the open runs and the finished runs' page its trail leads to, with each finished
+ * run's lines. Where a trail is refused as stale (422), `firstPage` is called, which throws the route's redirect to the first page.
+ * @param client The board's query client.
+ * @param at What the page reads of its address.
+ * @param firstPage Throws the redirect to the first page of the finished runs.
+ */
+export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never) =>
+  Promise.all([
+    ensured(() => client.ensureQueryData(openRunsQuery(at.factory, at.l))),
+    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l)))
+      .then((page) => Promise.all(page.runs.map((run) => client.prefetchQuery(runLinesQuery(run.id)))))
+      .catch((error: unknown) => {
+        if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();
+        throw error;
+      }),
+  ]);
+
+/**
+ * What the Agents page loads before it draws: your agents and your folders, and the skills, which it draws once they come.
+ * @param client The board's query client.
+ */
+export const loadAgents = (client: QueryClient) =>
+  Promise.all([client.ensureQueryData(agentsQuery), client.ensureQueryData(storeQuery), client.prefetchQuery(skillsQuery)]);
+
+/**
+ * What a factory's Agents page loads before it draws: the factory's own agents, then all the Agents page loads.
+ * @param client The board's query client.
+ * @param factory The factory's name.
+ */
+export const loadFactoryAgents = (client: QueryClient, factory: string) =>
+  Promise.all([client.ensureQueryData(factoryAgentsQuery(factory)), loadAgents(client)]);
+
+/**
+ * What an agent's page loads before it draws: the agent read in `place`, the form's keys, and for one of yours its custom instructions.
+ * @param client The board's query client.
+ * @param from Where the agent is read from.
+ * @param name The agent's name.
+ * @param place The factory and the repository it is read in.
+ */
+export const loadAgent = (client: QueryClient, from: string, name: string, place: PagePlace) =>
+  Promise.all([
+    client.ensureQueryData(agentQuery(from, name, place)),
+    client.prefetchQuery(keyFormQuery),
+    from === 'user' ? client.prefetchQuery(customInstructionsQuery(name)) : null,
+  ]);
+
+/**
+ * What a factory agent's page loads before it draws: the agent read in its factory, the form's keys, the models and the factory's runs
+ * not finished, which say what it is working on.
+ * @param client The board's query client.
+ * @param name The agent's name.
+ * @param factory The factory the agent is read in.
+ */
+export const loadFactoryAgent = (client: QueryClient, name: string, factory: string) =>
+  Promise.all([
+    client.ensureQueryData(agentQuery('factory', name, { factory })),
+    client.prefetchQuery(keyFormQuery),
+    client.prefetchQuery(modelsQuery),
+    client.prefetchQuery(openRunsQuery(factory)),
+  ]);
+
+/**
+ * The page's search: `build`, while the builder of one of yours is open; and the repository the page and its steps' pages are read on,
+ * `repo`, as the Workflows list or a run reached it, the factory being its path's.
+ * @param search The page's search, as the router parsed it.
+ */
+export const workflowSearch = (search: Record<string, unknown>) =>
+  ({
+    ...(search.build === true || search.build === 'true' ? { build: true as const } : {}),
+    ...pagePlaceOf(search),
+  }) satisfies { build?: true; repo?: string };
+
+/**
+ * What a workflow's page loads before it draws, in `place`: the list it is read from (`loadWorkflowsIn`), the store, and for one of yours
+ * the list read with no factory too. The workflow read whole waits on the list, which says whether it is there to read, and as what.
+ * @param client The board's query client.
+ * @param place The factory and the repository the page is read in.
+ * @param from Where the workflow is read from.
+ */
+export const loadWorkflow = (client: QueryClient, place: PagePlace, from: string) =>
+  Promise.all([
+    loadWorkflowsIn(client, place),
+    client.ensureQueryData(storeQuery),
+    from === 'user' ? client.prefetchQuery(workflowsQuery) : null,
+  ]);

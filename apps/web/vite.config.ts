@@ -44,15 +44,37 @@ function skipped(event: LoggerEvent) {
   }
 }
 
+/**
+ * Drops, from each `@font-face` whose `src` names a woff2 file, the woff alternative: every browser the board runs in reads woff2, so
+ * the stock `@fontsource` stylesheets ship each face once. A face with no woff2 keeps what it names.
+ */
+const woff2Only = {
+  postcssPlugin: 'woff2-only',
+  AtRule: {
+    'font-face'(rule: { walkDecls: (prop: string, each: (decl: { value: string }) => void) => void }) {
+      rule.walkDecls('src', (decl) => {
+        const sources = decl.value.split(/,(?![^(]*\))/).map((source) => source.trim());
+        if (!sources.some((source) => /format\(["']?woff2["']?\)/.test(source))) return;
+        decl.value = sources.filter((source) => !/format\(["']?woff["']?\)/.test(source)).join(', ');
+      });
+    },
+  },
+};
+
 export default defineConfig({
   plugins: [
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      codeSplittingOptions: { defaultBehavior: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']] },
+    }),
     babel({ presets: [reactCompilerPreset({ logger })] }),
     react(),
     tailwindcss(),
     precompressed(),
   ],
   resolve: { tsconfigPaths: true },
+  css: { postcss: { plugins: [woff2Only] } },
   server: {
     proxy: { '/api': viewer },
   },

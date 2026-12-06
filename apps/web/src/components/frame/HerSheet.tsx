@@ -8,10 +8,9 @@
  * The fold the sheet makes under 1600 is read, never written: no `sidebar_state` cookie is written for it, and the sidebar comes back as
  * the person keeps it the moment the sheet closes. Her sheet stays open across pages, as the frame does.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useMatches } from '@tanstack/react-router';
-import { ChatPanel } from '@/components/nemia/chat/ChatPanel';
 import { useNemiaPresence } from '@/components/nemia/useNemiaPresence';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { levelQuery } from '@/lib/api/nemia';
@@ -78,6 +77,8 @@ export function useHerSheet() {
 export function useOwnsChat() {
   return useMatches({ select: (matches) => matches.some((match) => match.staticData?.ownsChat) });
 }
+
+const ChatPanel = lazy(() => import('@/components/nemia/chat/ChatPanel').then((m) => ({ default: m.ChatPanel })));
 
 /** The sidebar and the narrow screen's drawer as the frame holds them, and the presses that change them. */
 type FrameSidebarState = {
@@ -149,7 +150,7 @@ export function useFrameFold() {
   });
 }
 
-/** Her chat's panel as the frame's sheet holds it (`FrameSheet`), at the page at `path`. */
+/** Her chat's panel as the frame's sheet holds it (`FrameSheet`), at the page at `path`; its code loads when she first opens. */
 export function HerPanel({ path, onClose }: { path: string; onClose: () => void }) {
   const chat = useNemiaChat();
   const nemia = useQuery(levelQuery).data;
@@ -157,14 +158,16 @@ export function HerPanel({ path, onClose }: { path: string; onClose: () => void 
   const now = new Date(useNow(30_000));
   const presence = useNemiaPresence(path);
   return (
-    <ChatPanel
-      chat={chat}
-      nemia={nemia}
-      presence={presence}
-      atWork={open ? atWork(open).runs : 0}
-      now={now}
-      mode="sheet"
-      onClose={onClose}
-    />
+    <Suspense fallback={null}>
+      <ChatPanel
+        chat={chat}
+        nemia={nemia}
+        presence={presence}
+        atWork={open ? atWork(open).runs : 0}
+        now={now}
+        mode="sheet"
+        onClose={onClose}
+      />
+    </Suspense>
   );
 }

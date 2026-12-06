@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { FactoryAgentsPage, loadFactoryAgents } from '../components/agent/AgentsPage';
+import { FactoryAgentsPage } from '../components/agent/AgentsPage';
+import { loadFactoryAgents } from '@/lib/routeLoads';
 import { filterOf } from '../lib/listFilter';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 

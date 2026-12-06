@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { WorkflowTrail, loadWorkflow, WorkflowPage, workflowSearch } from '../components/workflow/WorkflowPage';
+import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
+import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**

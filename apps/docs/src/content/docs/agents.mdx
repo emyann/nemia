@@ -225,6 +225,19 @@ Nemia changes nothing by it: installing works the same at every level. The label
 from it, and follows the catalog if you change it later. Only you set it: an agent's token is refused. Install a skill of a skill
 repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; a marketplace's plugins are listed and not installed yet.
 
+### A skill written for a person at a terminal
+
+A step has nobody to ask. It runs on its own, asking the user is refused there, and its result must fit the step's closeout, not the
+skill's own report. So a skill that asks for a fixed point, the place of a spec or a confirmation needs a few words from you first.
+
+Don't edit the skill. Ask an agent (your own coding session, or Nemia in chat) to follow Nemia's built-in skill `adapt-a-skill` for that
+step. It drafts a paragraph for the step, or for the agent when the agent names the skill: where each input is in a run, what to do where
+the skill would ask or confirm, which closeout field each part of its report fills, and which tools the skill needs that the step's fence
+does not allow.
+
+You read the paragraph before it lands, as with any change to a step, and you widen the fence yourself if you want to. This is for Claude
+steps only: Codex and A2A steps load no skills.
+
 ## What an agent is told: five layers
 
 An agent's instructions come in five layers, each written by whoever owns it:

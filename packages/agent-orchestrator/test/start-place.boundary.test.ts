@@ -68,17 +68,17 @@ const written = () => {
  * `startRun` of `workflowDir` on `repo`, given the place `layer` holds, the package's git place by default: the run's record, or the
  * refusal it failed with.
  */
-function started(workflowDir: string, repo: string, layer = gitPlaceLayer) {
+async function started(workflowDir: string, repo: string, layer = gitPlaceLayer) {
   const program = startRun({ brief: 'add a flag', repo, workflowDir, isolate: true });
-  const exit = Effect.runSyncExit(program.pipe(Effect.provide(layer), Effect.provideService(StoreRoot, ROOT)));
+  const exit = await Effect.runPromiseExit(program.pipe(Effect.provide(layer), Effect.provideService(StoreRoot, ROOT)));
   if (exit._tag === 'Success') return exit.value;
   throw Effect.runSync(Effect.flip(Effect.failCause(exit.cause)));
 }
 
 /** What `started` is refused with, as `Invalid` with exit 2. */
-function refusedWith(workflowDir: string, repo: string, layer = gitPlaceLayer) {
+async function refusedWith(workflowDir: string, repo: string, layer = gitPlaceLayer) {
   try {
-    started(workflowDir, repo, layer);
+    await started(workflowDir, repo, layer);
   } catch (err) {
     assert.ok(err instanceof Invalid, `Invalid expected, got ${String(err)}`);
     assert.equal(err.exitCode, 2);
@@ -87,9 +87,9 @@ function refusedWith(workflowDir: string, repo: string, layer = gitPlaceLayer) {
   return assert.fail('the start was not refused');
 }
 
-test("a start opens the place it is given: the record's base, branch and repository are open's, and it names no place", () => {
+test("a start opens the place it is given: the record's base, branch and repository are open's, and it names no place", async () => {
   const repo = aRepo();
-  const run = started(LANDING, repo);
+  const run = await started(LANDING, repo);
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim();
   assert.ok(!run.place);
   assert.equal(run.baseRef, head);
@@ -99,8 +99,8 @@ test("a start opens the place it is given: the record's base, branch and reposit
   assert.ok(!('placeSkill' in run) && !('placeSkill' in rooted.runs.read(run.id)), 'no place is named on a new record');
 });
 
-test('a record written when a run named its place still reads, the name kept as it was written', () => {
-  const run = started(PLAIN, aRepo());
+test('a record written when a run named its place still reads, the name kept as it was written', async () => {
+  const run = await started(PLAIN, aRepo());
   const file = runKey(run.id);
   const named = { skill: 'git', version: 'a'.repeat(64) };
   plantRecord(ROOT, file, JSON.stringify({ ...(JSON.parse(recordText(ROOT, file) ?? '') as object), placeSkill: named }));
@@ -108,17 +108,17 @@ test('a record written when a run named its place still reads, the name kept as 
   assert.deepEqual([read.id, read.placeSkill], [run.id, named]);
 });
 
-test("REFUSED: a start on a directory that is no repository, in the place's words, and nothing is written", () => {
+test("REFUSED: a start on a directory that is no repository, in the place's words, and nothing is written", async () => {
   const before = written();
   const plain = fs.mkdtempSync(path.join(ROOT, 'plain-'));
   assert.equal(
-    refusedWith(PLAIN, plain),
+    await refusedWith(PLAIN, plain),
     `${plain} is not a git repository: run git init there and commit once, or name a repository with --repo`,
   );
   assert.deepEqual(written(), before);
 });
 
-test('REFUSED: a start whose place refuses its open is refused in the words of the place it was given, and nothing is written', () => {
+test('REFUSED: a start whose place refuses its open is refused in the words of the place it was given, and nothing is written', async () => {
   const repo = aRepo();
   const before = written();
   const asked: string[] = [];
@@ -130,9 +130,9 @@ test('REFUSED: a start whose place refuses its open is refused in the words of t
       },
     }),
   );
-  assert.equal(refusedWith(PLAIN, repo, refusing), 'this place takes no run today: ask again tomorrow');
+  assert.equal(await refusedWith(PLAIN, repo, refusing), 'this place takes no run today: ask again tomorrow');
   assert.deepEqual([asked, written()], [[repo], before]);
-  assert.equal(started(PLAIN, repo).repo, repo, 'and the git place opens the same repository');
+  assert.equal((await started(PLAIN, repo)).repo, repo, 'and the git place opens the same repository');
 });
 
 /** The processes of the group `pgid` leads, by pid, as `ps` lists them now. */

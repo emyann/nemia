@@ -111,11 +111,9 @@ the step's place, as a start gives it: a test that loads a folder passes the pla
 own `skills:`: the session gets the agent's, then the step's, each once. The agent's fence must already load them; a step never widens it.
 
 - **Write a skill** with skill-creator's method: a `description:` that says when to use it, a short body, detail in files beside it.
-- **Use someone else's** unchanged: in a scratch project, `DO_NOT_TRACK=1 npx skills add <owner>/<repo> --skill <name> --agent
-  claude-code --copy -y`; copy the folder into `.claude/skills/`, merge its entry into `skills-lock.json`, and add its author, source and
-  licence to `THIRD_PARTY_NOTICES.md` (MIT asks for the notice in every copy). Never edit it — the lock pins it — and adapt it in the
-  agent's body. Vendor the skill a model may invoke: one saying `disable-model-invocation: true` is a person's slash command (`grill-me`
-  only calls `grilling`).
+- **Use someone else's** unchanged: `nemia skills add <source>` installs it into your library, pinned with its license, and `nemia library
+  add skill <name> --factory <factory>` gives it to a factory. Never edit it. A skill written for a person at a terminal asks for things a
+  step cannot answer: follow `adapt-a-skill` to draft what the step's policy says in its place.
 
 ## Its fence
 

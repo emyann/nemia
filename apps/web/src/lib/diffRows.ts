@@ -7,8 +7,6 @@
 import type { DiffRow, MarkedRowsOf, Segment, UnifiedRowsOf, WordMarksOf } from '../../contracts/diff-rows.contract.ts';
 import { hunkStarts, leftOver, segmentsOf, tokensOf } from './diffWords.ts';
 
-export type { DiffLine, DiffRow, Segment, SetChange, WordMarks } from '../../contracts/diff-rows.contract.ts';
-
 /** `text` whole, lit nowhere: no segment where it is empty. */
 const plain = (text: string) => (text === '' ? [] : [{ text, changed: false } satisfies Segment]);
 

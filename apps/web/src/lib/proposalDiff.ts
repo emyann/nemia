@@ -17,7 +17,7 @@ const TOOL_KEYS = ['tools', 'disallowedTools', 'allowedTools'];
  * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each
  * tool that entered, a removed row for each that left, none numbered).
  */
-export type FieldSet = SetChange & { readonly rows: readonly DiffRow[] };
+type FieldSet = SetChange & { readonly rows: readonly DiffRow[] };
 
 /** One field a proposal changes: its path in words, its lines, and, for a list of tools, its reading as a set. */
 export type FieldChange = { readonly path: string; readonly lines: readonly DiffRow[]; readonly set?: FieldSet };

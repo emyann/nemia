@@ -24,9 +24,16 @@ import {
   Conflict,
   LIST_PAGE,
   READ_BOUND_MS,
+  RETURN_MINIMAL,
   type Table,
   timedOut,
 } from 'objects';
+
+/**
+ * The headers of a write whose verb prints nothing of its object's text (`inbox add`, `propose`, `apply`, `edit`): `Prefer:
+ * return=minimal`, so the api answers the object as a list serves it, without its files' content.
+ */
+export const MINIMAL = { prefer: RETURN_MINIMAL };
 import { callerToken, olderThanThis, Refused, unanswered } from './client.ts';
 import { servedWith } from './daemon.ts';
 import { clientRelease } from './release.ts';

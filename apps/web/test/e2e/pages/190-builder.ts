@@ -384,7 +384,9 @@ export default {
       await expectVisible(sheet.locator('[data-line-named]'), 'once written, the sheet says the step names the skill');
       if (!(await note.inputValue()).includes(opening))
         throw new Refused(`Write the line puts it in the step's words — they read ${JSON.stringify(await note.inputValue())}`);
-      await crewed.keyboard.press('Escape');
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+      await expectCount(sheet, 0, 'the sheet closes before the save');
+      await settled(crewed);
       const [stepSaved] = await Promise.all([
         crewed.waitForResponse(puts(crew), { timeout: WAIT_MS }),
         builder.getByRole('button', { name: 'Save', exact: true }).click(),

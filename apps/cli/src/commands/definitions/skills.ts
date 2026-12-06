@@ -67,7 +67,10 @@ export async function skillsUpdate(args: Args) {
   const installed = all.filter((skill) => skill.status.installed?.plugin === undefined);
   const fromPlugins = all.length - installed.length;
   if (!installed.length) {
-    said(['no skill of your library was installed from a source: nemia skills add <source>']);
+    said([
+      'no skill of your library was installed on its own from a source: nemia skills add <source>',
+      ...(fromPlugins > 0 ? [`${fromPlugins} skills came with a plugin: update them with nemia plugins update`] : []),
+    ]);
     return 0;
   }
   const lines: string[] = [];

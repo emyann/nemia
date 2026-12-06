@@ -145,7 +145,6 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
   const action = proposalApply({
     at: proposal.spec.applyAt ?? 'approval',
     run: proposingRunOf(run, run === undefined ? undefined : yield* runState(run)),
-    approvedBy: proposal.status.approvedBy?.by ?? 'person',
     current: objects.every((o) => o.current),
     stillApproved: yield* stillApproved(place, factory, proposal),
   });

@@ -18,13 +18,7 @@ import { answeredWrite } from '../objects/refused.ts';
 
 export const foldersHandlers = readsBounded(Api, 'folders', (handlers) =>
   handlers
-    .handle('list', ({ query }) =>
-      answeredWrite((s) => s.inRequest(foldersNamed(query.path))),
-    )
-    .handle('repository', ({ payload }) =>
-      answeredWrite((s) => s.inRequest(repositoryMade(payload.path))),
-    )
-    .handle('make', ({ payload }) =>
-      answeredWrite((s) => s.inRequest(repositoryNew(payload.name))),
-    ),
+    .handle('list', ({ query }) => answeredWrite((s) => s.inRequest(foldersNamed(query.path))))
+    .handle('repository', ({ payload }) => answeredWrite((s) => s.inRequest(repositoryMade(payload.path))))
+    .handle('make', ({ payload }) => answeredWrite((s) => s.inRequest(repositoryNew(payload.name)))),
 );

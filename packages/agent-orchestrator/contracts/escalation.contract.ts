@@ -93,7 +93,8 @@ export type EscalationOf = Implementation<typeof escalationOfSpec>;
 /** Whether `grant` holds the user `user`: a User subject of its name, or the group of every caller. */
 const holdsUser = (grant: BoundGrant, user: string) =>
   grant.subjects.some(
-    (subject) => (subject.kind === 'User' && subject.name === user) || (subject.kind === 'Group' && subject.name === 'system:authenticated'),
+    (subject) =>
+      (subject.kind === 'User' && subject.name === user) || (subject.kind === 'Group' && subject.name === 'system:authenticated'),
   );
 
 const userGrantsOfSpec = spec<(user: string, bound: readonly BoundGrant[]) => readonly GrantedRules[]>({
@@ -143,8 +144,7 @@ const credentialVerdictOfSpec = spec<(caller: GrantCaller, user: string, escalat
         (output.kind === 'refused' && output.reason === 'escalates'),
     },
     allowedWithinTheCaller: {
-      description:
-        'A credential of a user other than owner, or one the owner reaches, is allowed where it grants nothing past its caller',
+      description: 'A credential of a user other than owner, or one the owner reaches, is allowed where it grants nothing past its caller',
       condition: ({ input: [caller, user, escalation], output }) =>
         !((user !== OWNER_USER || isOwner(caller)) && escalation.decision === 'within') || output.kind === 'allowed',
     },

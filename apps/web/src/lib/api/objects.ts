@@ -684,7 +684,8 @@ export const factories = {
   put: (name: string, body: FactoryWrite) =>
     call((c) => c.factories.put({ params: { name }, payload: body }), write(Factory, SETTINGS_WRITTEN)),
   /**
-   * The access mode of the factory `name` switched to `mode`, which only the person writes; with `dryRun` nothing is written and the answer
+   * The access mode of the factory `name` switched to `mode`, which a caller whose roles grant it writes; with `dryRun` nothing
+   * is written and the answer
    * lists, from the Ungranted records, each call that would now be refused.
    */
   setAccess: (name: string, mode: AccessMode, dryRun: boolean) =>
@@ -899,7 +900,7 @@ const CATALOG_WRITTEN = 'The catalog may be changed: read the catalogs again bef
 /** What a write of a role or a binding may have done, and what to look at before writing again. */
 const ROLE_WRITTEN = 'Roles and bindings may be changed: read them again before writing one again.';
 
-/** A factory's Roles, each written whole by the person alone. */
+/** A factory's Roles, each written whole by a caller that holds every rule in it. */
 export const roles = {
   /** Every Role of the factory `namespace`, every page. */
   list: (namespace: string) =>
@@ -909,7 +910,10 @@ export const roles = {
     call((c) => c.roles.put({ params: { namespace, name }, payload: spec }), write(Role, ROLE_WRITTEN)),
 };
 
-/** The store-wide roles, the built-in view, edit and admin among them (read-only), the rest written whole by the person alone. */
+/**
+ * The store-wide roles, the built-in view, edit and admin among them (read-only), the rest written whole by a caller that holds
+ * every rule in it.
+ */
 export const clusterRoles = {
   /** Every ClusterRole, every page. */
   list: () =>
@@ -919,7 +923,7 @@ export const clusterRoles = {
     call((c) => c.clusterroles.put({ params: { name }, payload: spec }), write(ClusterRole, ROLE_WRITTEN)),
 };
 
-/** The catalogs Nemia reads for items, added and labelled by the person alone. */
+/** The catalogs Nemia reads for items, added and labelled by a caller whose roles grant it. */
 export const catalogs = {
   /** Every Catalog, every page. */
   list: () => everyPage((asked) => call((c) => c.catalogs.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(CatalogList))),
@@ -931,7 +935,7 @@ export const catalogs = {
   put: (name: string, payload: CatalogWrite) => call((c) => c.catalogs.put({ params: { name }, payload }), write(Catalog, CATALOG_WRITTEN)),
 };
 
-/** A factory's RoleBindings, each written whole by the person alone. */
+/** A factory's RoleBindings, each written whole by a caller that holds every rule of the role it binds. */
 export const roleBindings = {
   /** Every RoleBinding of the factory `namespace`, every page. */
   list: (namespace: string) =>
@@ -946,7 +950,7 @@ export const roleBindings = {
     call((c) => c.rolebindings.delete({ params: { namespace, name } }), write(RoleBinding, ROLE_WRITTEN)),
 };
 
-/** The ClusterRoleBindings, each written whole by the person alone. */
+/** The ClusterRoleBindings, each written whole by a caller that holds every rule of the role it binds. */
 export const clusterRoleBindings = {
   /** Every ClusterRoleBinding, every page. */
   list: () =>

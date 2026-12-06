@@ -21,7 +21,8 @@
  *   an id no fix was started under; a read that fails on the way ends the stream, and a `GET` of the fix says where it stands.
  * - `POST /api/readiness/turns` — one tiny real turn through an installed, signed-in harness, filed on the engine as a job of it under a
  *   spend cap and a deadline (`startTurn`), or the one of it still running. 404 for a harness that runs none; 422 while it is not
- *   installed or not signed in, naming the fix; 403 unless the caller's roles grant it (`admin`'s alone), since a turn spends the person's money or quota.
+ *   installed or not signed in, naming the fix; 403 unless the caller's roles grant it (`admin`'s alone), since a turn spends
+ * the person's money or quota.
  * - `GET /api/readiness/turns/:id` — the turn as it stands (`turnOf`): running, passed on its answer with its cost, or failed saying why.
  *   404 for an id no turn was started under.
  */
@@ -58,13 +59,9 @@ const eventOf = (followed: FixFollowed) =>
 export const readinessHandlers = readsBounded(Api, 'readiness', (handlers) =>
   handlers
     .handle('read', () => answeredWrite((s) => s.inRequest(Effect.flatMap(Facts, (facts) => readinessOf(facts(s.env))))))
-    .handle('fix', ({ payload }) =>
-      answeredWrite((s) => s.inRequest(startFix(payload))),
-    )
+    .handle('fix', ({ payload }) => answeredWrite((s) => s.inRequest(startFix(payload))))
     .handle('fixOf', ({ params }) => answeredWrite((s) => s.inRequest(fixOf(params.id))))
-    .handle('turn', ({ payload }) =>
-      answeredWrite((s) => s.inRequest(startTurn(payload))),
-    )
+    .handle('turn', ({ payload }) => answeredWrite((s) => s.inRequest(startTurn(payload))))
     .handle('turnOf', ({ params }) => answeredWrite((s) => s.inRequest(turnOf(params.id))))
     .handle('fixOutput', ({ params }) =>
       answered(async (s) => {

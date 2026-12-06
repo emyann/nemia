@@ -20,38 +20,52 @@ const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
 const roleBindingSpecOf = Schema.decodeUnknownOption(RoleBindingSpec);
 
 /**
- * What the Roles and RoleBindings `proposal` writes would grant in `factory`: a Role's own rules, and a binding's role's rules, the
- * role read from the proposal, else the store, else the built-in ClusterRoles.
+ * The rules the Role or ClusterRole a proposed binding names carries: the proposal's own Role of that name, else the store's, else a
+ * built-in ClusterRole.
+ * @param factory The proposal's factory.
+ * @param objects The objects the proposal writes.
+ * @param roleRef The role the binding names.
+ */
+const rulesOfRef = (factory: string, objects: Proposal['spec']['objects'], roleRef: RoleBindingSpec['roleRef']) =>
+  Effect.gen(function* () {
+    const door = yield* RoleDoor;
+    const proposed = objects.find((one) => one.kind === 'Role' && one.metadata.name === roleRef.name && one.spec !== undefined);
+    const fromProposal = roleRef.kind === 'Role' && proposed !== undefined ? roleSpecOf(proposed.spec) : Option.none();
+    if (Option.isSome(fromProposal)) return fromProposal.value.rules;
+    if (roleRef.kind === 'Role') return (yield* door.roles.read(factory, roleRef.name))?.spec.rules ?? [];
+    const built = builtinClusterRoles(new Date(0).toISOString()).find((role) => role.metadata.name === roleRef.name);
+    return built?.spec.rules ?? (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules ?? [];
+  });
+
+/**
+ * What one proposed object would grant in `factory`: a Role's own rules, a binding's role's rules, nothing for any other kind or a removal.
+ * @param factory The proposal's factory.
+ * @param objects The objects the proposal writes.
+ * @param object The object.
+ */
+const grantedByObject = (factory: string, objects: Proposal['spec']['objects'], object: Proposal['spec']['objects'][number]) =>
+  Effect.gen(function* () {
+    if (object.verb === 'delete' || object.spec === undefined) return [];
+    if (object.kind === 'Role') {
+      const spec = roleSpecOf(object.spec);
+      return Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules] : [];
+    }
+    if (object.kind !== 'RoleBinding') return [];
+    const spec = roleBindingSpecOf(object.spec);
+    if (Option.isNone(spec)) return [];
+    return [{ scope: factory, rules: yield* rulesOfRef(factory, objects, spec.value.roleRef) } satisfies GrantedRules];
+  });
+
+/**
+ * What the Roles and RoleBindings `proposal` writes would grant in `factory`.
  * @param factory The proposal's factory.
  * @param proposal The proposal as the store holds it.
  */
 const grantedByProposal = (factory: string, proposal: Proposal) =>
-  Effect.gen(function* () {
-    const door = yield* RoleDoor;
-    const objects = proposal.spec.objects;
-    const granted: GrantedRules[] = [];
-    for (const object of objects) {
-      if (object.verb === 'delete' || object.spec === undefined) continue;
-      if (object.kind === 'Role') {
-        const spec = roleSpecOf(object.spec);
-        if (Option.isSome(spec)) granted.push({ scope: factory, rules: spec.value.rules });
-      } else if (object.kind === 'RoleBinding') {
-        const spec = roleBindingSpecOf(object.spec);
-        if (Option.isNone(spec)) continue;
-        const { roleRef } = spec.value;
-        const proposed = objects.find((one) => one.kind === 'Role' && one.metadata.name === roleRef.name && one.spec !== undefined);
-        const fromProposal = roleRef.kind === 'Role' && proposed !== undefined ? roleSpecOf(proposed.spec) : Option.none();
-        const built = builtinClusterRoles(new Date(0).toISOString()).find((role) => role.metadata.name === roleRef.name);
-        const rules = Option.isSome(fromProposal)
-          ? fromProposal.value.rules
-          : roleRef.kind === 'Role'
-            ? ((yield* door.roles.read(factory, roleRef.name))?.spec.rules ?? [])
-            : (built?.spec.rules ?? (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules ?? []);
-        granted.push({ scope: factory, rules });
-      }
-    }
-    return granted;
-  });
+  Effect.map(
+    Effect.forEach(proposal.spec.objects, (object) => grantedByObject(factory, proposal.spec.objects, object)),
+    (each) => each.flat(),
+  );
 
 /**
  * `caller`'s standing for the proposal `facts`, in the store `home`: an agent's confirmed rules (a user approves under none). What its

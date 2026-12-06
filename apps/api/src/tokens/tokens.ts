@@ -1,6 +1,7 @@
 /**
  * The tokens group's handlers (`objects`' `TokensGroup`): the standing tokens listed, minted and retired, each judged by the roles bound to
- * the caller like any call, through the package's entries (`TOKEN_LS`, `TOKEN_ADD`, `TOKEN_RM`) run with `inRequest`, each refusal answered by
+ * the caller like any call, through the package's entries (`TOKEN_LS`, `TOKEN_ADD`, `TOKEN_RM`) run with `inRequest`, each
+ * refusal answered by
  * the one map (`answeredWrite`, objects/refused.ts).
  * - `GET /api/tokens` — the standing tokens the store keeps, by name, each with the user it signs in and the roles bound to that user,
  *   never a token or its digest.

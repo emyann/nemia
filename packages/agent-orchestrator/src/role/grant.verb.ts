@@ -76,7 +76,9 @@ export const boundGrantsEverywhere = Effect.gen(function* () {
   for (const binding of yield* door.bindings.every()) {
     const { roleRef } = binding.spec;
     const rules: readonly RoleRule[] =
-      roleRef.kind === 'Role' ? ((yield* door.roles.read(binding.namespace, roleRef.name))?.spec.rules ?? []) : yield* clusterRules(roleRef.name);
+      roleRef.kind === 'Role'
+        ? ((yield* door.roles.read(binding.namespace, roleRef.name))?.spec.rules ?? [])
+        : yield* clusterRules(roleRef.name);
     grants.push({
       binding: { kind: 'RoleBinding', name: binding.name, namespace: binding.namespace },
       subjects: binding.spec.subjects,

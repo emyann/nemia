@@ -684,7 +684,10 @@ export const CALLER_KINDS = ['user', 'agent'] as const;
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
 
-/** Who approved a proposal: a user outright (`person`, the word the record keeps, its `user` naming who), or an agent under a rule a user confirmed. */
+/**
+ * Who approved a proposal: a user outright (`person`, the word the record keeps, its `user` naming who), or an agent under a
+ * rule a user confirmed.
+ */
 export const APPROVED_BY = ['person', 'rule'] as const;
 
 /** One of `APPROVED_BY`. */

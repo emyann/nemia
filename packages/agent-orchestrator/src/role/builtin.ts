@@ -27,7 +27,8 @@ export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', '
  * @param verb One of the seven verbs.
  * @param access The resources that grant or reveal access, each a plural covering its sub-resources.
  * @param answers The resources that answer what waits on a person, each matched whole.
- * @param machine The resources that act on the machine outside every factory, each a plural covering its sub-resources: only `admin` writes them.
+ * @param machine The resources that act on the machine outside every factory, each a plural covering its sub-resources: only
+ * `admin` writes them.
  */
 export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers, machine) => {
   if (role === 'admin') return true;
@@ -59,7 +60,9 @@ export const adminAlone: AdminAlone = (resource, verb, access, machine) =>
 /** The rules of the built-in role `role`: one per resource of the vocabulary, with the verbs it grants there. */
 const rulesOf = (role: BuiltinRoleName) =>
   RULE_VOCABULARY.flatMap((entry) => {
-    const verbs = entry.verbs.filter((verb) => builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES));
+    const verbs = entry.verbs.filter((verb) =>
+      builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES),
+    );
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
 

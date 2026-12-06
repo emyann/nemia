@@ -4,15 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  ACCESS_RESOURCES,
-  Api,
-  MACHINE_RESOURCES,
-  REQUEST_ATTRIBUTES,
-  RESOURCE_PLURALS,
-  RULE_VOCABULARY,
-  attributesUnread,
-} from 'objects';
+import { ACCESS_RESOURCES, Api, MACHINE_RESOURCES, REQUEST_ATTRIBUTES, RESOURCE_PLURALS, RULE_VOCABULARY, attributesUnread } from 'objects';
 
 const plurals = Object.values(RESOURCE_PLURALS);
 
@@ -36,7 +28,12 @@ test('the access and machine resources are resources of the table, and the acces
     ),
     [],
   );
-  for (const plural of [RESOURCE_PLURALS.Role, RESOURCE_PLURALS.ClusterRole, RESOURCE_PLURALS.RoleBinding, RESOURCE_PLURALS.ClusterRoleBinding]) {
+  for (const plural of [
+    RESOURCE_PLURALS.Role,
+    RESOURCE_PLURALS.ClusterRole,
+    RESOURCE_PLURALS.RoleBinding,
+    RESOURCE_PLURALS.ClusterRoleBinding,
+  ]) {
     assert.ok(ACCESS_RESOURCES.includes(plural));
   }
   assert.ok(ACCESS_RESOURCES.includes('folders'));

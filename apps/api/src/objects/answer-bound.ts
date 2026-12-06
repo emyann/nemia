@@ -369,9 +369,9 @@ const roleHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
       const parts = partsOf(args[0]);
       const entry = entryOf(`${group}.${name}`, { method, query: parts.query, payload: parts.payload });
       const judgedAs = requestClassOf(entry, { method, query: parts.query, payload: parts.payload });
-      const row = (REQUEST_ATTRIBUTES as Readonly<Record<string, { verb: ResourceVerb; resource: string; subresource: string | null } | undefined>>)[
-        `${group}.${name}`
-      ];
+      const row = (
+        REQUEST_ATTRIBUTES as Readonly<Record<string, { verb: ResourceVerb; resource: string; subresource: string | null } | undefined>>
+      )[`${group}.${name}`];
       const alone = row !== undefined && adminAlone(ruleResourceOf(row), row.verb, ACCESS_RESOURCES, MACHINE_RESOURCES);
       const refused = yield* grantJudged(group, name, args, Effect.succeed(route), heldBy(judgedAs) || alone);
       if (refused !== undefined) return HttpServerResponse.jsonUnsafe(bodyOf(refused), { status: statusOf(refused) });

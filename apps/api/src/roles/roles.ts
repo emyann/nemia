@@ -1,7 +1,9 @@
 /**
  * The roles' and cluster roles' groups' handlers (`objects`' `Api`): a factory's Roles in its namespace, and the store-wide ClusterRoles,
- * Nemia's built-in view, edit and admin among them, by name. Listed and read by anyone; written whole and removed as the caller's roles grant, a write
- * only where the caller holds every rule it writes (`Forbidden`, `escalates`), the api's 403, and a built-in name refused (`Invalid`). A removal
+ * Nemia's built-in view, edit and admin among them, by name. Listed and read by anyone; written whole and removed as the
+ * caller's roles grant, a write
+ * only where the caller holds every rule it writes (`Forbidden`, `escalates`), the api's 403, and a built-in name refused
+ * (`Invalid`). A removal
  * answers the object it removed.
  */
 import {
@@ -34,9 +36,7 @@ export const rolesHandlers = readsBounded(Api, 'roles', (handlers) =>
     .handle('put', ({ params: { namespace, name }, payload }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(rolePut(s.caller, namespace, name, payload))),
     )
-    .handle('delete', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(namespace, name))),
-    ),
+    .handle('delete', ({ params: { namespace, name } }) => answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(namespace, name)))),
 );
 
 export const clusterRolesHandlers = readsBounded(Api, 'clusterroles', (handlers) =>

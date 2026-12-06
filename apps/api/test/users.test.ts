@@ -1,18 +1,21 @@
 /**
  * A user is a name a token proves, and the owner is one: a token of `operator`, bound only to `view`, reads and is refused 403
  * (`ungranted`) a write its binding does not grant, and who-am-I (`GET /api/selfsubjectreview`, a read no role judges) answers its name;
- * the owner's token is granted by the built-in binding `system:owner`, which cannot be written nor removed; and another user mints no
- * token, which is the owner's alone (`person-only`). Statuses and refusal words are asserted, never a sentence.
+ * the owner's token is granted by the built-in binding `system:owner`, which cannot be written nor removed; and a caller grants no more
+ * than it holds: an admin user mints and binds, never a credential of the owner's, a session is refused a token wider than itself, and a
+ * user is refused a binding past its own rules. Statuses and refusal words are asserted, never a sentence.
  *
  * On the stand-ins: the runtime's test engine and the test place.
  */
-import { PERSON_TOKEN, userToken } from './harness.ts';
+import { PERSON_TOKEN, root, userToken } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { testEngine } from 'agent-runtime/testing';
+import { Effect } from 'effect';
+import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { testPlace } from 'agent-orchestrator/testing';
 import type { SelfSubjectReview } from 'objects';
-import { appOver, eachTest } from './placed.ts';
+import { appOver, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
@@ -58,11 +61,80 @@ test('a token of operator, bound to view, reads and is refused a write its bindi
   assert.equal(await reasonOf(write), 'ungranted');
 });
 
-test('REFUSED 403 person-only: another user mints no token and lists none, whatever its binding', async () => {
+test('REFUSED 403 ungranted: a user bound to view mints no token and lists none', async () => {
   const mint = await send('POST', '/api/tokens', OPERATOR, { name: 'users-by-operator', user: 'operator' });
   assert.equal(mint.status, 403);
+  assert.equal(await reasonOf(mint), 'ungranted');
   const list = await send('GET', '/api/tokens', OPERATOR);
   assert.equal(list.status, 403);
+  assert.equal(await reasonOf(list), 'ungranted');
+});
+
+/** A token of the user `users-admin`, bound to the built-in `admin`. */
+const ADMIN = userToken('users-admin', 'users-admin', 'admin');
+
+test('an admin user mints a token for a user who holds less, binds a role it holds, and is refused a credential of the owner and its retirement', async () => {
+  const minted = await send('POST', '/api/tokens', ADMIN, { name: 'users-for-viewer', user: 'users-viewer' });
+  assert.equal(minted.status, 201);
+  const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'users-viewer' }] };
+  assert.equal((await send('PUT', '/api/clusterrolebindings/users-viewer-view', ADMIN, spec)).status, 200);
+  const owner = await send('POST', '/api/tokens', ADMIN, { name: 'users-for-owner', user: 'owner' });
+  assert.equal(owner.status, 403);
+  assert.equal(await reasonOf(owner), 'owner-credential');
+  assert.equal((await send('POST', '/api/tokens', PERSON_TOKEN, { name: 'users-owner-kept', user: 'owner' })).status, 201);
+  const retired = await send('DELETE', '/api/tokens/users-owner-kept', ADMIN);
+  assert.equal(retired.status, 403);
+  assert.equal(await reasonOf(retired), 'owner-credential');
+});
+
+test('REFUSED 403 escalates: a user who writes bindings but holds no admin binds none, and an edit user is ungranted', async () => {
+  const rules = { rules: [{ resources: ['clusterrolebindings'], resourceNames: [], verbs: ['update'] }] };
+  assert.equal((await send('PUT', '/api/clusterroles/users-binder', PERSON_TOKEN, rules)).status, 200);
+  const binds = { roleRef: { kind: 'ClusterRole', name: 'users-binder' }, subjects: [{ kind: 'User', name: 'users-binder' }] };
+  assert.equal((await send('PUT', '/api/clusterrolebindings/users-binder', PERSON_TOKEN, binds)).status, 200);
+  const binder = userToken('users-binder-token', 'users-binder');
+  const toAdmin = { roleRef: { kind: 'ClusterRole', name: 'admin' }, subjects: [{ kind: 'User', name: 'users-binder' }] };
+  const refused = await send('PUT', '/api/clusterrolebindings/users-grab', binder, toAdmin);
+  assert.equal(refused.status, 403);
+  assert.equal(await reasonOf(refused), 'escalates');
+  const editor = userToken('users-editor-token', 'users-editor', 'edit');
+  const ungranted = await send('PUT', '/api/clusterrolebindings/users-grab', editor, toAdmin);
+  assert.equal(await reasonOf(ungranted), 'ungranted');
+});
+
+test("a step's session that holds a write role is refused a token minted wider than itself, and answered one no wider", async () => {
+  const task = 't-users-session';
+  const session = Effect.runSync(
+    Effect.gen(function* () {
+      return yield* (yield* TokenDoor).tokens.mint({
+        agent: 'nemia',
+        holds: 'agent',
+        factory: null,
+        run: null,
+        workflow: null,
+        step: null,
+        attempt: 1,
+        task,
+      });
+    }).pipe(Effect.provide(tokenDoorAt(root))),
+  );
+  Effect.runSync(engineFor(standIn()).file({ id: task, brief: 'Be on.', cwd: root, harness: 'claude' }));
+  standIn().settle(task, 'working');
+  const minter = { rules: [{ resources: ['tokens'], resourceNames: [], verbs: ['create'] }] };
+  assert.equal((await send('PUT', '/api/clusterroles/users-minter', PERSON_TOKEN, minter)).status, 200);
+  const held = (name: string, subject: unknown) => ({ roleRef: { kind: 'ClusterRole', name }, subjects: [subject] });
+  const binds = [
+    ['users-minter-session', held('users-minter', { kind: 'Agent', name: 'nemia' })],
+    ['users-minter-narrow', held('users-minter', { kind: 'User', name: 'users-narrow' })],
+    ['users-admin-wide', held('admin', { kind: 'User', name: 'users-wide' })],
+  ] as const;
+  for (const [name, spec] of binds)
+    assert.equal((await send('PUT', `/api/clusterrolebindings/${name}`, PERSON_TOKEN, spec)).status, 200, name);
+  const wide = await send('POST', '/api/tokens', session, { name: 'users-wide-token', user: 'users-wide' });
+  assert.equal(wide.status, 403);
+  assert.equal(await reasonOf(wide), 'escalates');
+  const narrow = await send('POST', '/api/tokens', session, { name: 'users-narrow-token', user: 'users-narrow' });
+  assert.equal(narrow.status, 201);
 });
 
 test('REFUSED: the built-in binding system:owner is written by no one and removed by no one', async () => {

@@ -64,8 +64,7 @@ const builtinGrantsSpec = spec<
       condition: ({ input: [role, resource, , , answers], output }) => role === 'admin' || !isAnswer(resource, answers) || !output,
     },
     onlyAdminWritesTheMachine: {
-      description:
-        'Nothing built in but admin grants a write of what acts on the machine outside every factory, nor of its sub-resources',
+      description: 'Nothing built in but admin grants a write of what acts on the machine outside every factory, nor of its sub-resources',
       condition: ({ input: [role, resource, verb, , , machine], output }) =>
         role === 'admin' || reads(verb) || !isUnder(resource, machine) || !output,
     },

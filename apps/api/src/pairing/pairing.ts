@@ -19,9 +19,11 @@
  * - `GET /api/pairings` — the pairings the store keeps, newest first, never a code or a secret.
  * - `POST /api/pairings/approve` — the pairing the short code in its body names approved, the code read in either case, with or without
  *   its dash. The token the client claims signs in the approving user. 403 (`Forbidden`, `ungranted`) where the caller's roles do not grant
- *   it, and `no-user` for a session's token, which has no user to sign in. 404 for no pairing under the code, 409 for one lapsed or claimed.
+ *   it, and `no-user` for a session's token, which has no user to sign in. 404 for no pairing under the code, 409 for one
+ * lapsed or claimed.
  * - `POST /api/links` — a first-visit link minted under `base`, else the board's own address (`boardBase`: the address the api ticking
- *   the store leased, else the one it listens on), whose claim signs in the minting user. 403 `ungranted` where the caller's roles do not grant it,
+ *   the store leased, else the one it listens on), whose claim signs in the minting user. 403 `ungranted` where the caller's
+ * roles do not grant it,
  *   and `no-user` for a session's token; 422 (`Invalid`) for a base that is no http(s) url.
  */
 import { Clock, Effect } from 'effect';

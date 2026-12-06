@@ -1,7 +1,8 @@
 /**
  * The catalogs' group's handlers (`objects`' `Api`): the catalogs listed and read by anyone, answering the record the store kept
  * at its last read, never the repository. Every write — add, trust label, read again, plugin install and update, remove — is `admin`'s
- * alone (`MACHINE_RESOURCES`): a caller whose roles do not grant it is refused `Forbidden`, `ungranted`, the api's 403, so no agent labels a
+ * alone (`MACHINE_RESOURCES`): a caller whose roles do not grant it is refused `Forbidden`, `ungranted`, the api's 403, so no
+ * agent labels a
  * catalog official.
  */
 import {
@@ -31,11 +32,10 @@ export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
       ),
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(catalogGet(name))))
-    .handle('add', ({ payload }) =>
-      answeredWrite((s) => s.inRequest(CATALOGS_ADD.handler(payload))),
-    )
+    .handle('add', ({ payload }) => answeredWrite((s) => s.inRequest(CATALOGS_ADD.handler(payload))))
     .handle('put', ({ params: { name }, payload: { metadata, spec } }) =>
-      answeredWrite((s) => s.inRequest(
+      answeredWrite((s) =>
+        s.inRequest(
           CATALOGS_TRUST.handler({
             name,
             trust: spec.trust,
@@ -43,25 +43,24 @@ export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
             ...(spec.ref === undefined ? {} : { ref: spec.ref }),
             ...(metadata.resourceVersion === undefined ? {} : { resourceVersion: metadata.resourceVersion }),
           }),
-        )),
+        ),
+      ),
     )
-    .handle('update', ({ params: { name } }) =>
-      answeredWrite((s) => s.inRequest(CATALOGS_UPDATE.handler({ name }))),
-    )
+    .handle('update', ({ params: { name } }) => answeredWrite((s) => s.inRequest(CATALOGS_UPDATE.handler({ name }))))
     .handle('install', ({ params: { name }, payload: { plugin } }) =>
       answeredWrite((s) => s.inRequest(PLUGINS_INSTALL.handler({ catalog: name, plugin }))),
     )
     .handle('updatePlugin', ({ params: { name, plugin }, payload }) =>
-      answeredWrite((s) => s.inRequest(
+      answeredWrite((s) =>
+        s.inRequest(
           PLUGINS_UPDATE.handler({
             catalog: name,
             plugin,
             ...(payload.dryRun === undefined ? {} : { dryRun: payload.dryRun }),
             ...(payload.discardEdits === undefined ? {} : { discardEdits: payload.discardEdits }),
           }),
-        )),
+        ),
+      ),
     )
-    .handle('delete', ({ params: { name } }) =>
-      answeredWrite((s) => s.inRequest(catalogRemove(name))),
-    ),
+    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(catalogRemove(name)))),
 );

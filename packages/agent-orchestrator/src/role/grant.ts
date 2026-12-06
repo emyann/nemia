@@ -9,7 +9,6 @@ import type {
   GrantBinding,
   GrantCaller,
   GrantOf,
-  GrantReach,
   GrantRequest,
   GrantedSomewhere,
 } from '../../contracts/role-grant.contract.ts';

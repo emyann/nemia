@@ -1,7 +1,8 @@
 /**
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, judged by the roles as any write is, and a write by
- * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
+ * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`). A
+ * Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
  * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
  * read-only: writing or removing one is `Invalid`.
  */

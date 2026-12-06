@@ -684,6 +684,7 @@ export {
   type CallVerdict,
   type GrantAnswer,
   type GrantCaller,
+  type GrantReach,
   type GrantRequest,
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';

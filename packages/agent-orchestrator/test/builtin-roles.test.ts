@@ -19,7 +19,9 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
   for (const role of roles.filter((one) => one.metadata.name !== DISCOVERY_NAME)) {
     const expected = RULE_VOCABULARY.flatMap((entry) =>
       entry.verbs
-        .filter((verb) => builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES))
+        .filter((verb) =>
+          builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES),
+        )
         .map((verb) => `${entry.resource} ${verb}`),
     ).sort();
     assert.deepEqual(pairsOf(role.spec.rules), expected, role.metadata.name);
@@ -42,7 +44,14 @@ test('only admin reaches the roles and bindings', () => {
 test('edit writes no machine resource and view lists no folder, while both still read the machine', () => {
   const [view, edit] = builtinClusterRoles('2026-01-01T00:00:00.000Z');
   const pairs = (role: typeof view) => pairsOf(role?.spec.rules ?? []);
-  for (const pair of ['catalogs create', 'catalogs update', 'catalogs delete', 'readiness/fixes create', 'readiness/turns create', 'upgrades create']) {
+  for (const pair of [
+    'catalogs create',
+    'catalogs update',
+    'catalogs delete',
+    'readiness/fixes create',
+    'readiness/turns create',
+    'upgrades create',
+  ]) {
     assert.ok(!pairs(edit).includes(pair), pair);
   }
   for (const pair of ['catalogs list', 'readiness get']) {

@@ -54,7 +54,9 @@ export class Invalid extends Schema.Class<Invalid>('Invalid')(
 ) {}
 
 /**
- * A caller the api knows, refused what it asks: an approval its standing does not reach, a proposal in another factory, a write that grants more than the caller holds — a 403, with its reason (`PROPOSAL_REFUSALS`); or a write the api's guard refuses before its body is read, addressed to
+ * A caller the api knows, refused what it asks: an approval its standing does not reach, a proposal in another factory, a write
+ * that grants more than the caller holds — a 403, with its reason (`PROPOSAL_REFUSALS`); or a write the api's guard refuses
+ * before its body is read, addressed to
  * another host or made by a page on another site (`GUARD_REFUSALS`).
  */
 export class Forbidden extends Schema.Class<Forbidden>('Forbidden')(

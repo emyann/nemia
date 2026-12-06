@@ -4,11 +4,7 @@
  * no `bind` or `escalate` verb. Pure.
  */
 import type { RoleRule } from 'objects';
-import type {
-  CredentialVerdictOf,
-  EscalationOf,
-  UserGrantsOf,
-} from '../../contracts/escalation.contract.ts';
+import type { CredentialVerdictOf, EscalationOf, UserGrantsOf } from '../../contracts/escalation.contract.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
 

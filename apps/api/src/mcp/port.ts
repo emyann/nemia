@@ -37,6 +37,7 @@
  * pending, a client that gave a progress token is told progress at once, so its answer streams from its start, and then every 30 s
  * (`PROGRESS_EVERY_MS`), so a host that ends a silent call (`nemia wait`, up to four minutes and a half) hears it is alive.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { Effect, Option, Predicate, Schedule, Schema } from 'effect';
 import type { Context } from 'hono';
 import {
@@ -55,7 +56,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/server';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
-import { CLI_VERBS, TABLE } from 'agent-orchestrator';
+import { boundGrantsEverywhere, CLI_VERBS, grantedSomewhere, TABLE } from 'agent-orchestrator';
 import { Api, type ReadBound, READS, RETURN_MINIMAL, TABLE_ACCEPT, type Table, tableLines } from 'objects';
 import { ANSWER_BOUND, answerFit, narrowingOf, PAGE_MOST, PORT_PAGE, pastTheBound, writtenPastTheBound } from './bound.ts';
 import { FILES_EXTENSION, inlined } from './files.ts';
@@ -76,7 +77,9 @@ import {
   taskAnswerOf,
 } from './tasks.ts';
 import { generalCallOf } from './general.ts';
-import { type CalledTool, type PortTool, portTools } from './tools.ts';
+import type { ApiEnv } from '../layer.ts';
+import { grantCallerOf } from '../caller/index.ts';
+import { type CalledTool, type PortTool, portTools, reachOf } from './tools.ts';
 import { type FeedViews, feedViews } from './views.ts';
 
 /** How often a pending call is told as progress, where its caller gave a progress token: under any host's idle bound. */
@@ -365,6 +368,27 @@ const listed = (tool: PortTool) =>
     annotations: tool.annotations,
   }) satisfies Tool as Tool;
 
+/**
+ * The tools the caller of the request in hand is offered, read once for the request and only when it lists: where the MCP specification
+ * has no field to mark a tool unavailable, `tools/list` lists the tools available to the client, those some role bound to the caller
+ * grants somewhere (`grantedSomewhere`). A call is still judged by the api's role gate, afresh.
+ */
+const offering = new AsyncLocalStorage<() => Promise<readonly PortTool[]>>();
+
+/**
+ * The tools `c`'s caller is offered, read when first asked.
+ * @param c The request's context, carrying the app's runtime and the caller.
+ * @param tools The port's tools.
+ */
+const offeredTo = (c: Context<ApiEnv>, tools: readonly PortTool[]) => {
+  let read: Promise<readonly PortTool[]> | undefined;
+  return () =>
+    (read ??= c.var.runtime.runPromise(boundGrantsEverywhere).then((bound) => {
+      const who = grantCallerOf(c.var.caller);
+      return tools.filter((tool) => reachOf(tool).some((reach) => grantedSomewhere(reach, who, bound)));
+    }));
+};
+
 /** The era a request of `/mcp` speaks, as the SDK tells the factory: `modern` (its version in `_meta`) or `legacy`. */
 type Era = McpRequestContext['era'];
 
@@ -422,7 +446,8 @@ function servesFeed(mcp: McpServer, views: FeedViews, appOf: () => Fetching) {
 
 /**
  * The server that answers one request of `/mcp`, in whichever era it speaks (the SDK's `createMcpHandler` asks for one per request):
- * it says what Nemia is (`PORT_INSTRUCTIONS`) on `initialize` and on `server/discover`, lists `tools` in the order given, each list
+ * it says what Nemia is (`PORT_INSTRUCTIONS`) on `initialize` and on `server/discover`, lists the `tools` its caller is offered
+ * (`offering`) in the order given, each list
  * cacheable by its caller alone for `PORT_LIST_TTL_MS` in the modern era, and answers a call through `app` (`called`), presenting the
  * caller's own request; it serves `skills` by the Skills extension (the SDK's catalog, attached first, its `skill://` template and its
  * methods its own). Its capabilities and handlers are all here: an extension the port declares, and the handler that serves it, go
@@ -444,7 +469,6 @@ function portServer(
 ) {
   const modern = feed?.era === 'modern' ? feed : undefined;
   const byName = new Map(tools.map((tool) => [tool.name, tool] as const));
-  const list = tools.map(listed);
   const mcp = new McpServer(SERVER_INFO, {
     capabilities: { extensions: modern === undefined ? FILES_EXTENSION : { ...FILES_EXTENSION, ...TASKS_EXTENSION } },
     instructions: PORT_INSTRUCTIONS,
@@ -461,7 +485,7 @@ function portServer(
     if (feed.era === 'modern') server.registerCapabilities({ resources: { subscribe: true } });
   }
   if (modern !== undefined) servesTasks(server, tools, appOf, modern.held);
-  server.setRequestHandler('tools/list', () => ({ tools: list }));
+  server.setRequestHandler('tools/list', async () => ({ tools: (await (offering.getStore()?.() ?? Promise.resolve([]))).map(listed) }));
   server.setRequestHandler('tools/call', async ({ params }, ctx) => {
     const tool = byName.get(params.name);
     if (tool === undefined) return failed(`${params.name} is no tool of this port: list them (tools/list) and call one of those`);
@@ -627,6 +651,6 @@ export function mcpPort(
     legacy: 'stateless',
     responseMode: 'auto',
   });
-  const served = (c: Context) => listened(c.req.raw, handler, views);
+  const served = (c: Context<ApiEnv>) => offering.run(offeredTo(c, tools), () => listened(c.req.raw, handler, views));
   return Object.assign(served, { liveViews: () => views.live(), liveTasks: () => held.live() });
 }

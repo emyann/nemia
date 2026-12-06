@@ -29,7 +29,8 @@ export class Invalid extends TaggedError('Invalid')<{ readonly message: string }
 /**
  * Who asks may not do what it asks of a proposal: a session proposing in another factory, a caller approving what the
  * machinery does not let it (`proposalApproval`'s reason, `escalates` where it would grant past what the caller holds), a credential of
- * `owner` minted or retired by another (`owner-credential`), a call that needs a user made by a session (`no-user`), or a step's own session writing a condition its step waits on (`own-step`). Its `reason` is the one `objects`'
+ * `owner` minted or retired by another (`owner-credential`), a call that needs a user made by a session (`no-user`), or a
+ * step's own session writing a condition its step waits on (`own-step`). Its `reason` is the one `objects`'
  * `Forbidden` answers with.
  */
 export class Forbidden extends TaggedError('Forbidden')<{

@@ -2,7 +2,8 @@
  * The programs over a factory's proposals a caller asks of the api: list and read them; approve one (`approveProgram`), the caller's
  * standing read afresh and judged by `proposalApproval` — a user's outright where its roles grant it and every change and it holds every
  * rule the proposal grants, an agent's under a confirmed rule, never its own agent's — then applied at once where it is due
- * (`applyProgram`); decline one, judged by the api's roles (`declineProgram`). Each takes its caller explicitly and the store's place; a refusal by who calls is `Forbidden`.
+ * (`applyProgram`); decline one, judged by the api's roles (`declineProgram`). Each takes its caller explicitly and the store's
+ * place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
 import { PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';

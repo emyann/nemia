@@ -1,6 +1,7 @@
 /**
  * The role bindings' and cluster role bindings' groups' handlers (`objects`' `Api`): a factory's RoleBindings in its namespace, and the
- * store-wide ClusterRoleBindings. Listed and read by anyone; written whole and removed as the caller's roles grant, a write only where the caller holds
+ * store-wide ClusterRoleBindings. Listed and read by anyone; written whole and removed as the caller's roles grant, a write
+ * only where the caller holds
  * every rule of the role it binds (`Forbidden`, `escalates`). A removal answers the object it removed.
  */
 import {

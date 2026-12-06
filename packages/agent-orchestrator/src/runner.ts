@@ -688,7 +688,7 @@ export {
   type GrantRequest,
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
-export { mintJudged, retireJudged } from './role/escalation.verb.ts';
+export { mintJudged, retireJudged } from './role/role.verb.ts';
 export { adminAlone } from './role/builtin.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';

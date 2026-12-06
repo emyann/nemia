@@ -26,6 +26,8 @@ export default {
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
     const { id } = FAKE;
+    const asked = (response: { url: () => string }) => isRunAction(new URL(response.url()).pathname, id);
+    const firstPoll = page.waitForResponse(asked);
     const step = SESSION.step;
     const first = `${id}-${step}`;
     const second = `${first}-2`;
@@ -36,8 +38,7 @@ export default {
     const completed = lifecycle.locator('[data-state="completed"][data-lit]');
     await expectVisible(completed, `${step}'s task settled: completed lit`);
     await idle(page);
-    const asked = (response: { url: () => string }) => isRunAction(new URL(response.url()).pathname, id);
-    await page.waitForResponse(asked, { timeout: 6_000 }).catch(() => undefined);
+    await firstPoll;
     await idle(page);
     let reads = 0;
     page.on('request', (request) => {

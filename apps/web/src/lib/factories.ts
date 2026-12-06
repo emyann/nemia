@@ -4,7 +4,7 @@
  * factory picked keeps, the factories a workflow listed with no factory is in, and where the address's place reads a list of
  * workflows. A run or a card belongs to the factory it names, and one naming none to the default factory. Pure.
  */
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, type ConditionStatus, type FactoryConditionType } from 'objects';
 import { namespaceOf } from './api/namespace.ts';
 import type { Factory, FactoryCondition, FactoryUntrusted } from './api/factories.ts';
 import type { PagePlace, Place, WorkflowListing } from './api/workflows.ts';
@@ -34,12 +34,22 @@ export function untrustedFor(factories: readonly Pick<Factory, 'name' | 'untrust
 }
 
 /**
- * Whether the condition `condition` of a factory's template is amiss: `Applied` that is not true, or another (`ConflictsPending`) that
- * is.
+ * The status each condition of a factory's template has when all is well: its base holds the template (`Applied` True), no upgrade waits
+ * on a choice (`ConflictsPending` False), and the access its tree carries is held (`AccessApplied` True). A type added to
+ * `FACTORY_CONDITION_TYPES` without its row here does not compile.
+ */
+const HEALTHY_STATUS: { readonly [type in FactoryConditionType]: ConditionStatus } = {
+  Applied: 'True',
+  ConflictsPending: 'False',
+  AccessApplied: 'True',
+};
+
+/**
+ * Whether the condition `condition` of a factory's template is amiss: its status is not the one its type has when all is well
+ * (`HEALTHY_STATUS`).
  * @param condition The condition, by its type and its status.
  */
-export const conditionAmiss = (condition: Pick<FactoryCondition, 'type' | 'status'>) =>
-  (condition.type === 'Applied') === (condition.status === 'False');
+export const conditionAmiss = (condition: Pick<FactoryCondition, 'type' | 'status'>) => condition.status !== HEALTHY_STATUS[condition.type];
 
 /**
  * The factories the machine shows, in the order the api lists them, one whose file does not read among them. The default factory is one

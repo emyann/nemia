@@ -124,6 +124,20 @@ test("a factory's Template card: where it is, the version wanted and applied, ea
   assert.doesNotMatch(html, /<(button|input|textarea)/, 'read-only: nothing to press or type in');
 });
 
+test("a Template card draws AccessApplied True, the tree's access held, in the quiet colour, and False in the error colour", () => {
+  const drawn = (status: 'True' | 'False', reason: 'AccessKept' | 'AccessTaken') =>
+    renderToStaticMarkup(
+      createElement(TemplateCard, {
+        template: template('v2', [{ type: 'AccessApplied', status, reason, message: 'the access the tree carries' }]),
+      }),
+    );
+  assert.match(drawn('True', 'AccessKept'), /data-condition="AccessApplied" data-condition-status="True"><span[^>]*data-color="secondary"/);
+  assert.match(
+    drawn('False', 'AccessTaken'),
+    /data-condition="AccessApplied" data-condition-status="False" data-amiss=""><span[^>]*data-color="error"/,
+  );
+});
+
 test('a Template card not rendered yet says the daemon renders it, and lists no condition', () => {
   const html = renderToStaticMarkup(createElement(TemplateCard, { template: template(null) }));
   assert.match(html, /data-template-applied="">not rendered yet: the daemon renders its tree on its next pass</);

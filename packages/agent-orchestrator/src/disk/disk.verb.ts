@@ -229,12 +229,13 @@ export const diskOnce = Effect.fn('diskOnce')(function* (answers: readonly Answe
     read.read[k] = tally.read;
   }
   memory.tallies.clear();
+  const askedAt = new Map(asked.map((a) => [a.path, a]));
   for (const [at, { k, root }] of walking.entries()) {
-    const run = asked.find((a) => a.path === root.path);
-    if (run?.run == null || !run.atRest) continue;
+    const rootAsked = askedAt.get(root.path);
+    if (rootAsked?.run == null || !rootAsked.atRest) continue;
     memory.tallies.set(root.path, {
       path: root.path,
-      stamp: run.stamp,
+      stamp: rootAsked.stamp,
       at: now,
       bytes: read.bytes[k] ?? 0,
       kinds: read.kinds[k],

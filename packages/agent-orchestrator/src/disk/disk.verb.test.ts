@@ -12,12 +12,12 @@ import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Clock, Effect, Fiber, Layer, Logger, Metric, Tracer } from 'effect';
+import { Effect, Fiber, Logger, Metric, Tracer } from 'effect';
 import { testEngine, until, WAITED } from 'agent-runtime/testing';
 import { eachTest } from '../../test/placed.ts';
 import { story } from '../../test/story.ts';
 import { scratch } from 'test-kit/scratch';
-import { steeredClock } from '../../test/steered.ts';
+import { clockAt, steeredClock } from '../../test/steered.ts';
 import type { Answered } from '../forget/prune/prune.ts';
 import type { RecentPass } from '../meter/meter.ts';
 import type { DiskEntry } from './disk.ts';
@@ -647,17 +647,6 @@ test(
     assert.deepEqual(kept, ['18 entries', undefined, undefined, '18 entries'], 'and measures again once the store reads');
   },
 );
-
-/** A clock that reads `time.now` and sleeps as the real one does. */
-const clockAt = (time: { now: number }) =>
-  Layer.effect(Clock.Clock)(
-    Effect.map(Clock.Clock, (real) =>
-      Object.assign(Object.create(real), {
-        currentTimeMillis: Effect.sync(() => time.now),
-        currentTimeMillisUnsafe: () => time.now,
-      }),
-    ),
-  );
 
 test('a second sweep with nothing written walks no root of a run at rest, and reads what the first did; a run at work is walked each time, and the backstop walks the rest again', async () => {
   planted();

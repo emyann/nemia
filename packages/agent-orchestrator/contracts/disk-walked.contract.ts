@@ -4,6 +4,8 @@
  * revisions of its record, asks and markers, `runs.stamps()`) is the one its kept tally was walked at, less than `again` milliseconds
  * ago: nothing the store writes moved it, and the backstop, for what a process writes under it unseen, has not come. A root of no run,
  * of a run at work, never walked or whose stamp cannot be read (`null`) is walked on every sweep, as today.
+ *
+ * The order of the roots walked is not a law: the solver runs out of work on it, and the sweep reads what is walked as a set of paths.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

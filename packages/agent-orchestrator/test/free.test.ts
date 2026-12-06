@@ -20,11 +20,12 @@ import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Clock, Effect, Fiber, Layer, Logger, PubSub, References } from 'effect';
+import { Effect, Fiber, Logger, PubSub, References } from 'effect';
+import type { Layer } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { steeredClock } from './steered.ts';
+import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
@@ -133,14 +134,6 @@ const counting = (asked: Asked) =>
       return stage.place().place.askNow(verb, request, options);
     },
   });
-
-/** A clock that reads `time.now` where the real one reads the time, and is the real one otherwise. */
-const clockAt = (time: { now: number }) =>
-  Layer.effect(Clock.Clock)(
-    Effect.map(Clock.Clock, (real) =>
-      Object.assign(Object.create(real), { currentTimeMillis: Effect.sync(() => time.now), currentTimeMillisUnsafe: () => time.now }),
-    ),
-  );
 
 const tick = (memo?: ReturnType<typeof freshRestMemo>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { memo } : {}) }));
 

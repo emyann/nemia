@@ -12,7 +12,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Clock, Effect, Layer, Logger, References } from 'effect';
+import { Effect, Logger, References } from 'effect';
+import { clockAt } from './steered.ts';
 import { Engine, type Sighting } from 'agent-runtime';
 import { asyncOps, asyncStore, plainEngine, type AsyncJournal, type AsyncRunner } from './promised.ts';
 import { scratch } from 'test-kit/scratch';
@@ -48,14 +49,6 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
-
-/** A clock that reads `time.now` where the real one reads the time, and is the real one otherwise. */
-const clockAt = (time: { now: number }) =>
-  Layer.effect(Clock.Clock)(
-    Effect.map(Clock.Clock, (real) =>
-      Object.assign(Object.create(real), { currentTimeMillis: Effect.sync(() => time.now), currentTimeMillisUnsafe: () => time.now }),
-    ),
-  );
 
 /** A repository with one commit on main. */
 const aRepo = () => {

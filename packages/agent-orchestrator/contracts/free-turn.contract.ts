@@ -9,6 +9,10 @@
  * refused — costs no judgement, no `inventory` and no walk while nothing it read moved, and one a backstop at most. A run whose stamp
  * cannot be read (`null`) never stands, and is judged as today, one a sweep at most. Each candidate carries the judgement kept of it,
  * joined by the caller, so the choice reads one list.
+ *
+ * Not proved here: that a sweep with a judgement due takes one (the backstop's liveness). The solver runs out of work on the existence of
+ * the oldest of several, in every form tried (`every`, `some`, `find`, an at-least-one bound), and CI refuses a bounded law; the unit row
+ * of `test/free.test.ts` holds it (past the backstop, the one judged longest ago is taken, and a stamp that moved or cannot be read).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 

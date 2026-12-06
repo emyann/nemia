@@ -23,6 +23,12 @@ export type RequestAttributes = {
 const at = (verb: ResourceVerb, resource: string, subresource: string | null, command: string | null) =>
   ({ verb, resource, subresource, command }) satisfies RequestAttributes;
 
+/**
+ * The endpoints the `Api` serves by POST that only read, a body being too much for a query: a draft of a file's spec. Each is `create`
+ * in `REQUEST_ATTRIBUTES`, which is what the verb is to access, and writes nothing, so the record of writes leaves it out.
+ */
+export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read'];
+
 /** The attributes of each endpoint of the `Api`, by its `<group>.<endpoint>` name. */
 export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttributes } = {
   'runs.listAll': at('list', 'runs', null, 'get'),

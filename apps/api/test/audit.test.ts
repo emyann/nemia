@@ -136,6 +136,16 @@ test('a request with no token on an open route is recorded as the anonymous user
   assert.deepEqual(kept[0]?.user.groups, ['system:unauthenticated']);
 });
 
+test('the draft of a file’s spec, a POST that writes nothing, is not recorded; the chat’s read mark, a write, is', async () => {
+  const before = (await read('')).length;
+  await send('POST', '/api/namespaces/default/skills/read', PERSON_TOKEN, {
+    files: [{ path: 'SKILL.md', text: '---\nname: a\ndescription: b\n---\nx\n' }],
+  });
+  assert.equal((await read('')).length, before, 'a read sent by POST adds no entry');
+  await send('POST', '/api/nemia/chat/read', PERSON_TOKEN, { event: 'none' });
+  assert.equal((await read('')).length, before + 1, 'a write the verb calls create adds one');
+});
+
 test('REFUSED 403: the record is the owner’s to read, a user bound to view is refused it', async () => {
   const res = await send('GET', '/api/auditevents', VIEWER);
   assert.equal(res.status, 403);

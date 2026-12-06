@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
+import { AUDITEVENTS_PREFIX } from '../runs/run-keys.ts';
 import { rootedDoor } from '../door/door.store.ts';
 import { keyspaceAt, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
@@ -23,7 +24,7 @@ type AuditEvents = {
   readonly removeDaysBefore: (day: string) => Effect.Effect<number, Refusal>;
 };
 
-const ROOT = '/registry/auditevents/';
+const ROOT = AUDITEVENTS_PREFIX;
 
 /**
  * The file the entries are kept in, a keyspace of its own beside the store's (`db/audit.db`): a record of every write is itself written

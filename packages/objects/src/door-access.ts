@@ -31,6 +31,7 @@ export {
 } from './role.ts';
 export {
   ACCESS_RESOURCES,
+  READS_BY_POST,
   REQUEST_ATTRIBUTES,
   RULE_VOCABULARY,
   attributesUnread,

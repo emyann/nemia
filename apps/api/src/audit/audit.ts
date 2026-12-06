@@ -9,7 +9,7 @@
 import { Cause, Effect, Exit } from 'effect';
 import type { MiddlewareHandler } from 'hono';
 import { auditRecorded } from 'agent-orchestrator';
-import { REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
+import { READS_BY_POST, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 import type { AuditedOf } from '../../contracts/audited.contract.ts';
 import type { ApiEnv } from '../layer.ts';
 import { answered } from '../caller/caller.ts';
@@ -22,11 +22,8 @@ import { endpointOf, endpointParams } from '../objects/endpoints.ts';
 export const auditedOf: AuditedOf = (request) =>
   request.verb === 'create' || request.verb === 'update' || request.verb === 'patch' || request.verb === 'delete';
 
-/** The endpoints that read though they are POSTed, a body being too much for a query: a draft of a file's spec, a chat's reading. */
-const READS_BY_POST: readonly string[] = ['agents.read', 'skills.read', 'workflows.read', 'nemia.chatRead'];
-
 /** The endpoints whose take-back reads the body. */
-const READS_BODY: readonly string[] = ['runs.retry', 'runs.refresh', 'runs.approve'];
+const READS_BODY: readonly ApiEndpointName[] = ['runs.retry', 'runs.refresh', 'runs.approve'];
 
 /** What a take-back reads of a body. */
 type TakeBackBody = { off: boolean; round: boolean; base: boolean; step: string | null };
@@ -59,10 +56,15 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const path = c.req.path;
   const endpoint = answered(path) ? endpointOf(c.req.method, path) : undefined;
   const attributes = endpoint === undefined ? undefined : REQUEST_ATTRIBUTES[endpoint.name as ApiEndpointName];
-  if (endpoint === undefined || attributes === undefined || !auditedOf({ verb: attributes.verb }) || READS_BY_POST.includes(endpoint.name))
+  if (
+    endpoint === undefined ||
+    attributes === undefined ||
+    !auditedOf({ verb: attributes.verb }) ||
+    READS_BY_POST.includes(endpoint.name as ApiEndpointName)
+  )
     return next();
   const received = Date.now();
-  const body: TakeBackBody = READS_BODY.includes(endpoint.name)
+  const body: TakeBackBody = READS_BODY.includes(endpoint.name as ApiEndpointName)
     ? await takeBackBody(c.req.raw)
     : { off: false, round: false, base: false, step: null };
   await next();

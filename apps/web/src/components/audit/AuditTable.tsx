@@ -9,6 +9,9 @@ import { writtenHref } from '@/lib/audit';
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
 
+/** The answers that mean the api turned the caller away; any other failure is a write that failed. */
+const REFUSED_CODES: readonly number[] = [401, 403, 415];
+
 /** What a write was aimed at, in words: `runs/<name>`, with its step. */
 const objectWords = (event: AuditEvent) => {
   const ref = event.objectRef;
@@ -58,7 +61,7 @@ function AuditRow({ event }: { event: AuditEvent }) {
           {event.responseStatus.code}
           {event.responseStatus.status === 'Failure' && (
             <MeaningTag hue="failure" data-audit-failure>
-              refused
+              {REFUSED_CODES.includes(event.responseStatus.code) ? 'refused' : 'failed'}
             </MeaningTag>
           )}
         </span>

@@ -18,7 +18,7 @@ import { RoleDoor } from '../role/role.store.ts';
 import { roleDoorMemory } from '../role/memory.store.ts';
 import { callerOf } from './token.ts';
 import { standingOf, tokenDigest, TokenDoor, tokenDoorAt } from './token.store.ts';
-import { usersMoved } from './users.verb.ts';
+import { usersMoved } from './users.ts';
 
 const ROOT = scratch('wf-users-moved-');
 

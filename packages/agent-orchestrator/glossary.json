@@ -717,7 +717,7 @@
     },
     {
       "term": "Users moved",
-      "meaning": "the one-time move, run at the daemon's start, of each standing token of before users to a user (`usersMoved`, `packages/agent-orchestrator/src/token/users.verb.ts`): a token with no holder or the person's signs in `owner`; an agent's signs in a user named after the agent, bound by a binding written first to the roles it held. It is level-triggered and idempotent: a record already moved is left as it is."
+      "meaning": "the one-time move, run at the daemon's start, of each standing token of before users to a user (`usersMoved`, `packages/agent-orchestrator/src/token/users.ts`): a token with no holder or the person's signs in `owner`; an agent's signs in a user named after the agent, bound by a binding written first to the roles it held. It is level-triggered and idempotent: a record already moved is left as it is."
     },
     {
       "term": "Token need",

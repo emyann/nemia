@@ -50,7 +50,7 @@ import { retain } from '../retention/retention.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { credentialKept } from '../token/token.store.ts';
-import { usersMoved } from '../token/users.verb.ts';
+import { usersMoved } from '../token/users.ts';
 import { releaseCheck } from '../release/check.verb.ts';
 import { upgradeCarries, type Running } from '../release/index.ts';
 import { adoptBundled, atPin, harnessesHeld, pinnedHarnesses, releaseTrees } from '../release/carry.store.ts';

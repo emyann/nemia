@@ -899,7 +899,7 @@ const make = (options: EngineOptions) =>
   Effect.gen(function* () {
     const refused = optionsRefusalOf(options);
     if (refused) return yield* Effect.fail(new EngineRefused({ message: refused }));
-    const root = options.root;
+    const { root, claudeExecutable, harnessBin, cgroupParent } = options;
     const harnesses = options.harnesses ?? DEFAULT_HARNESSES;
     const fallback = fallbackOf(harnesses, options.defaultHarness);
 
@@ -909,7 +909,6 @@ const make = (options: EngineOptions) =>
     const observed: Record<string, ObserveCount> = {};
     const counted = countedInto(observed);
     const observedNow = () => copyOf(observed);
-    const { claudeExecutable, harnessBin, cgroupParent } = options;
     const attached = attachedSessions(root, claudeExecutable, { cgroupParent, ...(harnessBin ? { harnessBin } : {}) });
     const made = runnersOf(harnesses, { ...options, root, attached });
     const runners = Object.fromEntries(Object.entries(made).map(seamOf(harnesses, events, counted, options)));
@@ -922,7 +921,6 @@ const make = (options: EngineOptions) =>
     const read = (taskId: string) => go(Effect.flatMap(Journal, (j) => j.read(TaskId.read(taskId))));
 
     const harnessOf = (state: State) => own(byName, state.harness ?? fallback) ?? fallen;
-
     const viewOf = viewVerbOf(harnessOf, runners, fallback);
 
     const fileVerb = Effect.fn('Engine.file')(function* (spec: TaskSpec) {

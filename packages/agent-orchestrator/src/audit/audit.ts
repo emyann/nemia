@@ -7,8 +7,8 @@
  */
 import type { AuditKeptOf } from '../../contracts/audit.contract.ts';
 import type { ResourceVerb } from 'objects';
-import { actorOf, type ProposalCaller } from '../caller/caller.ts';
-import { reviewOf } from '../token/review.ts';
+import { actorOf, type ProposalCaller } from '../caller/index.ts';
+import { reviewOf } from '../token/index.ts';
 import { takeBackCommand, writeTakeBack } from '../take-back/take-back.ts';
 import type { AuditEventRecord } from './audit.model.ts';
 

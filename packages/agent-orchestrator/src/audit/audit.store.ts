@@ -5,11 +5,12 @@
  * rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No record
  * predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
 import { rootedDoor } from '../door/door.store.ts';
-import type { Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
-import { rootedKeyspace } from '../role/role.store.ts';
 import { AuditEventSchema, type AuditEventRecord } from './audit.model.ts';
 
 /** The Audit door's shape. */
@@ -23,6 +24,13 @@ type AuditEvents = {
 };
 
 const ROOT = '/registry/auditevents/';
+
+/**
+ * The file the entries are kept in, a keyspace of its own beside the store's (`db/audit.db`): a record of every write is itself written
+ * on every write, and kept in the store's own file each would move the revision every object is served at.
+ * @param home The store's root folder.
+ */
+const auditFile = (home: string) => path.join(home, 'db', 'audit.db');
 
 /** The day a key is kept under, `YYYY-MM-DD`. */
 const dayOf = (key: string) => key.slice(ROOT.length, ROOT.length + 10);
@@ -75,7 +83,12 @@ export function auditRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effec
 export const AuditDoor = Context.Reference<AuditDoorShape>('agent-orchestrator/AuditDoor', {
   defaultValue: () =>
     rootedDoor((root) => {
-      const { open, held } = rootedKeyspace(root);
+      const file = auditFile(root);
+      const open = keyspaceAt(file);
+      const held = Effect.suspend(() => (fs.existsSync(file) ? open : Effect.succeed(undefined))) satisfies Effect.Effect<
+        Keyspace | undefined,
+        Refusal
+      >;
       return auditRecords(open, held);
     }, 'Audit door'),
 });

@@ -41,14 +41,8 @@ export const AuditEvent = Schema.Struct({
     description: "The write's verb, as Kubernetes names it: create, update, patch or delete.",
   }),
   endpoint: Schema.String.annotate({ description: "The endpoint of the api that served it, as <group>.<endpoint>. Nemia's addition." }),
-  user: UserInfo.annotate({
-    description: 'Who the request was from. A request that presented no token is system:anonymous, in the group system:unauthenticated.',
-  }),
-  actor: Schema.optionalKey(
-    Actor.annotate({
-      description: "The caller with the token it presented or its session's run and step; absent for an anonymous request.",
-    }),
-  ),
+  user: UserInfo,
+  actor: Schema.optionalKey(Actor),
   objectRef: Schema.optionalKey(
     AuditObjectRef.annotate({ description: 'What the write was aimed at; absent for a request that names nothing.' }),
   ),

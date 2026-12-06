@@ -22,12 +22,7 @@ export type DiskTallyKept = { readonly path: string; readonly stamp: string | nu
 const standing = (kept: readonly DiskTallyKept[], root: DiskRootAsked, now: number, again: number) => {
   const tally = kept.find((k) => k.path === root.path);
   return (
-    root.run !== null &&
-    root.atRest &&
-    root.stamp !== null &&
-    tally !== undefined &&
-    tally.stamp === root.stamp &&
-    now - tally.at < again
+    root.run !== null && root.atRest && root.stamp !== null && tally !== undefined && tally.stamp === root.stamp && now - tally.at < again
   );
 };
 
@@ -58,8 +53,7 @@ const diskWalkedSpec = spec<
         roots.every((r) => !standing(kept, r, now, again) || !output.some((p) => p === r.path)),
     },
     everyOtherRootIsWalked: {
-      description:
-        'A root of no run, of a run at work, never walked, whose stamp moved or cannot be read, or past the backstop, is walked',
+      description: 'A root of no run, of a run at work, never walked, whose stamp moved or cannot be read, or past the backstop, is walked',
       condition: ({ input: [roots, kept, now, again], output }) =>
         roots.every((r) => standing(kept, r, now, again) || output.some((p) => p === r.path)),
     },

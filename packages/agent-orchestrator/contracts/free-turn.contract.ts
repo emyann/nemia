@@ -30,8 +30,7 @@ const stands = (left: readonly FreeLeft[], c: FreeCandidate, now: number, again:
 };
 
 /** Whether `c` was judged and its judgement no longer stands. */
-const due = (left: readonly FreeLeft[], c: FreeCandidate, now: number, again: number) =>
-  !fresh(left, c) && !stands(left, c, now, again);
+const due = (left: readonly FreeLeft[], c: FreeCandidate, now: number, again: number) => !fresh(left, c) && !stands(left, c, now, again);
 
 /** When `c` was last judged; never asked of a fresh one. */
 const atOf = (left: readonly FreeLeft[], c: FreeCandidate) => keptOf(left, c.id)?.at ?? 0;

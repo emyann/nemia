@@ -62,6 +62,8 @@ const PINNED: Record<string, string[]> = {
     'accessModeOf',
     'accessSet',
     'ungrantedRecorded',
+    'auditRead',
+    'auditRecorded',
     'clusterRoleBindingGet',
     'clusterRoleBindingPut',
     'clusterRoleBindingRemove',

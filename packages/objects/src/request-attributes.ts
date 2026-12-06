@@ -237,6 +237,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
   'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
+  'audit.list': at('list', 'auditevents', null, 'audit'),
   'session.signIn': at('create', 'session', null, null),
   'session.signOut': at('delete', 'session', null, null),
   'roles.list': at('list', 'roles', null, 'get'),
@@ -295,7 +296,7 @@ export const RULE_VOCABULARY = ruleVocabularyOf();
 /**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
  * pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a factory's access
- * mode (`factories/access`). Only the built-in `admin` role reaches them.
+ * mode (`factories/access`), and the audit record (`auditevents`, which names every caller's token and what each wrote). Only the built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
@@ -309,6 +310,7 @@ export const ACCESS_RESOURCES: readonly string[] = [
   'policy',
   'level',
   'factories/access',
+  'auditevents',
 ];
 
 /** The verb a kind route does, as discovery reads it. */

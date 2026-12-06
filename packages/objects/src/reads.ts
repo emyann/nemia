@@ -188,6 +188,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'pairings.list': { shape: 'one', why: 'the tickets a person asked for, each short-lived: a handful at once' },
   'tokens.list': { shape: 'one', why: 'the tokens the owner minted, each named by hand or for a client it paired: a handful' },
   'auth.whoami': { shape: 'one', why: 'one name and its groups' },
+  'audit.list': { shape: 'page', narrow: ['limit', 'continue', 'user', 'since'] },
 };
 
 /** The query keys an endpoint takes, read off its query Schema's fields; none for one with no query. */

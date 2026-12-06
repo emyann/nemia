@@ -19,6 +19,7 @@ import {
   wfRoot,
 } from 'agent-orchestrator';
 import { BOARD_ROUTE, type BoardFiles, boardOf } from './board/board.ts';
+import { writeAudited } from './audit/index.ts';
 import { callerGate } from './caller/index.ts';
 import { QuotaAsker } from './gauges/index.ts';
 import { ApiConfig, type ApiEnv, ReadMemo, type Services } from './layer.ts';
@@ -139,7 +140,7 @@ const boardFiles: BoardFiles = {
  * skips it because it already carries a `Content-Encoding` (board/board.ts).
  * Before any of them, every request says one line and is traced as a server span (`saidRequest`, request/request.ts); who it is from is
  * resolved (`callerGate`, caller/caller.ts: the person with no `Authorization`, an agent's session by the token it presents, a token
- * refused 401 whatever the route); and every write under `/api/` meets the one guard (`writeGuard`, guard.ts: a 403 off the host or the
+ * refused 401 whatever the route); every write is recorded once as it is answered (`writeAudited`, audit/audit.ts); and every write under `/api/` meets the one guard (`writeGuard`, guard.ts: a 403 off the host or the
  * site, a 415 off JSON). A refusal thrown anywhere is answered by the one map (`refusedAs`, objects/refused.ts), at its class's status
  * (`answerError`).
  * @param layer Every service the api reads, as appLayer gives them or a test gives its own.
@@ -154,6 +155,7 @@ export function appOf(layer: Layer.Layer<Services>) {
     .use(compress())
     .use(saidRequest)
     .use(callerGate)
+    .use(writeAudited)
     .use(writeGuard)
     .route('/', openapi)
     .route('/', referenceOf(viewerScript))

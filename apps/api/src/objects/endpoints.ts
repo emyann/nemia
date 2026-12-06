@@ -16,6 +16,8 @@ export const MOUNT = '/api/*';
  * An endpoint of the `Api`: its method, its path as declared (`/api/runs/:name`), the pattern of the paths it serves, its success kinds.
  */
 export type Endpoint = {
+  /** The endpoint's name, `<group>.<endpoint>`, as `REQUEST_ATTRIBUTES` keys it. */
+  readonly name: string;
   readonly method: string;
   readonly path: string;
   readonly pattern: RegExp;
@@ -31,16 +33,18 @@ const kindsOf = (ast: SchemaAST.AST): string[] => {
   return kind !== undefined && SchemaAST.isLiteral(kind) && typeof kind.literal === 'string' ? [kind.literal] : [];
 };
 
-/** A path of the `Api` as a pattern of the paths it serves: each `:name` one segment. */
-const patternOf = (path: string) => new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[A-Za-z]+/g, '[^/]+')}$`);
+/** A path of the `Api` as a pattern of the paths it serves: each `:name` one segment, captured under its name. */
+const patternOf = (path: string) =>
+  new RegExp(`^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:([A-Za-z]+)/g, '(?<$1>[^/]+)')}$`);
 
 /** How many names a path leaves to the request: a path that names a segment (`/api/runs/watch`) is matched before one that takes any. */
 const namesIn = (path: string) => path.match(/:[A-Za-z]+/g)?.length ?? 0;
 
 /** Every endpoint of the `Api`, the fewest names first, so a request matches the most specific path that serves it. */
 export const ENDPOINTS: readonly Endpoint[] = Object.values(Api.groups)
-  .flatMap((group) => Object.values(group.endpoints))
-  .map((endpoint) => ({
+  .flatMap((group) => Object.entries(group.endpoints).map(([name, endpoint]) => ({ name: `${group.identifier}.${name}`, endpoint })))
+  .map(({ name, endpoint }) => ({
+    name,
     method: endpoint.method,
     path: endpoint.path,
     pattern: patternOf(endpoint.path),
@@ -55,6 +59,22 @@ export const ENDPOINTS: readonly Endpoint[] = Object.values(Api.groups)
  */
 export const endpointOf = (method: string, path: string) =>
   ENDPOINTS.find((endpoint) => endpoint.method === method && endpoint.pattern.test(path));
+
+/**
+ * The parameters `path` carries for `endpoint`, each by its name in the endpoint's path, decoded.
+ * @param endpoint The endpoint that serves the path.
+ * @param path The request's path, its query left off.
+ */
+export const endpointParams = (endpoint: Endpoint, path: string) =>
+  Object.fromEntries(
+    Object.entries(endpoint.pattern.exec(path)?.groups ?? {}).flatMap(([key, value]) => {
+      try {
+        return [[key, decodeURIComponent(value)]];
+      } catch {
+        return [[key, value]];
+      }
+    }),
+  ) satisfies Record<string, string>;
 
 /**
  * A request's route as its pattern, from the routes Hono matched it to (`matched`, in the order they were registered, the middleware's

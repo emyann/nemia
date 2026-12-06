@@ -25,6 +25,7 @@ import {
   type LastSaid,
 } from 'agent-orchestrator';
 import { ANSWER_MOST } from 'objects';
+import type { Presented } from '../contracts/cookie-renewal.contract.ts';
 import { routeOf } from './request/request.ts';
 import { type Place, placeFor } from './factory/place.ts';
 import { QuotaAsker } from './gauges/quota.ts';
@@ -122,10 +123,10 @@ export type ApiRuntime = ManagedRuntime.ManagedRuntime<Services, never>;
 
 /**
  * The api's Hono environment: the app's runtime on every request, the request's server span (`span`, put there by `saidRequest`,
- * request/request.ts, none before it), and who the request is from (`caller`, by the session token it presents, caller/caller.ts), each
+ * request/request.ts, none before it), and who the request is from (`caller`, by the session token it presents, and `presented`, where that token came from, none for a request that presented none, caller/caller.ts), each
  * put there by app.ts before any router is reached.
  */
-export type ApiEnv = { Variables: { runtime: ApiRuntime; span?: Tracer.Span; caller: ProposalCaller } };
+export type ApiEnv = { Variables: { runtime: ApiRuntime; span?: Tracer.Span; caller: ProposalCaller; presented: Presented } };
 
 /**
  * The trace the request's programs join (`RequestTrace`, store.ts): the tracer of the runtime `trace` is read on, and the request's server

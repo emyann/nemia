@@ -686,6 +686,7 @@ export {
 } from './role/index.ts';
 export { boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
+export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';

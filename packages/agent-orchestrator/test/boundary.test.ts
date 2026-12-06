@@ -305,6 +305,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/start/files.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/role/role.store.ts': ['src/door/door.store.ts', 'src/record/record.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/role/ungranted.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts', 'src/role/role.store.ts'],
+  'src/audit/audit.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts', 'src/role/role.store.ts'],
   'src/release/release.store.ts': [],
   'src/harness/models.store.ts': [],
 };

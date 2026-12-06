@@ -1,0 +1,142 @@
+/**
+ * Every write the api takes is recorded once at its door, past the caller gate, and read back by who made it and since when
+ * (`GET /api/auditevents`): two users and one step's session write, and a read of one user's writes since a time answers theirs alone,
+ * newest first, with the take-back of a retry and none for a label; a write the roles refuse is recorded as a failure; a request with no
+ * token on an open route is the anonymous user; a read is never recorded; and the read is the owner's, a user bound to view refused it.
+ *
+ * On the stand-ins: the runtime's test engine, its task `t-audit` at work so the session's token is live, and the test place, under the
+ * run record this file seeds.
+ */
+import { NO_TOKEN, root, userToken, PERSON_TOKEN } from './harness.ts';
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { testEngine } from 'agent-runtime/testing';
+import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import type { AuditEvent, AuditEventList } from 'objects';
+import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
+
+const stand = eachTest(testPlace);
+const standIn = eachTest(testEngine);
+const app = eachTest(() => appOver(standIn(), stand()));
+
+const R = 'r-audit';
+beforeEachTest(() => {
+  Effect.runSync(engineFor(standIn()).file({ id: 't-audit', brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
+  standIn().settle('t-audit', 'working');
+});
+plantRecord(
+  root,
+  runKey(R),
+  JSON.stringify({
+    id: R,
+    repo: '/code/app',
+    workspace: '/code/app',
+    baseRef: 'abc123',
+    branch: 'main',
+    isolate: true,
+    brief: 'Be recorded',
+    workflowDir: path.join(root, 'no-such-workflow'),
+    createdAt: '2026-09-14T06:00:00.000Z',
+    workflow: [{ name: 'implement', after: [], body: 'implement it.' }],
+    steps: { implement: { taskId: 't-audit' } },
+  }),
+);
+
+const BOARD = {
+  'content-type': 'application/json',
+  'sec-fetch-site': 'same-origin',
+  origin: 'http://localhost:5173',
+  host: '127.0.0.1:8787',
+};
+
+const ALICE = userToken('audit-alice', 'alice', 'edit');
+const BOB = userToken('audit-bob', 'bob', 'edit');
+const VIEWER = userToken('audit-viewer', 'viewer', 'view');
+const STEP = Effect.runSync(
+  Effect.gen(function* () {
+    return yield* (yield* TokenDoor).tokens.mint({
+      agent: 'implementer',
+      holds: 'agent',
+      factory: 'default',
+      run: R,
+      workflow: 'build',
+      step: 'implement',
+      attempt: 1,
+      task: 't-audit',
+    });
+  }).pipe(Effect.provide(tokenDoorAt(root))),
+);
+
+const send = (method: string, url: string, bearer: string | null, body?: unknown) =>
+  app().request(url, {
+    method,
+    headers: { ...BOARD, ...(bearer === null ? NO_TOKEN : { authorization: `Bearer ${bearer}` }) },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const RUN = `/api/namespaces/default/runs/${R}`;
+const label = (bearer: string, value: string) => send('POST', `${RUN}/labels`, bearer, { labels: [`audit=${value}`], overwrite: true });
+const retry = (bearer: string) => send('POST', `${RUN}/steps/implement/retry`, bearer, {});
+
+const read = async (query: string, bearer: string = PERSON_TOKEN) => {
+  const res = await send('GET', `/api/auditevents?${query}`, bearer);
+  assert.equal(res.status, 200);
+  return ((await res.json()) as AuditEventList).items satisfies readonly AuditEvent[];
+};
+
+test('a read of one user’s writes since a time answers theirs alone, newest first, each with who, what and its take-back', async () => {
+  assert.equal((await send('PUT', '/api/level', PERSON_TOKEN, { level: 'semi-auto' })).status, 200);
+  await label(BOB, 'before');
+  const since = new Date().toISOString();
+  await send('POST', `${RUN}/steps/implement/say`, STEP, { words: 'hello' });
+  const first = await label(ALICE, 'after');
+  await label(BOB, 'after');
+  await send('GET', `${RUN}/labels`, ALICE);
+  standIn().settle('t-audit', 'failed', { exitCode: 1 });
+  const second = await retry(ALICE);
+  assert.deepEqual([first.status, second.status], [200, 202], await second.text());
+
+  const mine = await read(`user=alice&since=${encodeURIComponent(since)}`);
+  assert.equal(mine.length, 2);
+  assert.ok(mine.every((e) => e.user.username === 'alice' && e.actor?.token === 'audit-alice'));
+  const [newest, oldest] = [mine[0], mine[1]];
+  assert.equal(oldest?.endpoint, 'runs.labels');
+  assert.equal(newest?.endpoint, 'runs.retry');
+  assert.equal(newest?.verb, 'create');
+  assert.equal(newest?.objectRef?.resource, 'runs');
+  assert.equal(newest?.objectRef?.name, R);
+  assert.equal(newest?.objectRef?.step, 'implement');
+  assert.equal(newest?.responseStatus.status, 'Success');
+  assert.equal(newest?.takeBack?.command, `nemia retry ${R} implement --off`);
+  assert.equal(oldest?.takeBack, undefined);
+
+  const everyone = await read(`since=${encodeURIComponent(since)}`);
+  assert.equal(everyone.filter((e) => e.user.username === 'bob').length, 1);
+  assert.equal(everyone.filter((e) => e.actor?.kind === 'agent' && e.actor.step === 'implement').length, 1);
+  assert.equal(everyone.filter((e) => e.verb === 'get').length, 0);
+});
+
+test('a write the roles refuse is recorded once, as a failure with its status', async () => {
+  const refused = await label(VIEWER, 'no');
+  assert.equal(refused.status, 403);
+  const kept = await read('user=viewer');
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0]?.responseStatus.code, 403);
+  assert.equal(kept[0]?.responseStatus.status, 'Failure');
+});
+
+test('a request with no token on an open route is recorded as the anonymous user, with no actor', async () => {
+  await send('POST', '/api/pairings', null, { name: 'a phone' });
+  const kept = await read('user=system%3Aanonymous');
+  assert.ok(kept.length >= 1);
+  assert.equal(kept[0]?.actor, undefined);
+  assert.deepEqual(kept[0]?.user.groups, ['system:unauthenticated']);
+});
+
+test('REFUSED 403: the record is the owner’s to read, a user bound to view is refused it', async () => {
+  const res = await send('GET', '/api/auditevents', VIEWER);
+  assert.equal(res.status, 403);
+});

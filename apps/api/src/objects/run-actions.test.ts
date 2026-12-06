@@ -285,7 +285,7 @@ test("REFUSED: a run's action whose body is over the limit is a 413, as every ob
   }
 });
 
-/** A token the person minted for the agent `operator`, store-wide and holding admin, which alone answers, named `ops`, by the token door. */
+/** A token the person minted for the agent `operator`, store-wide and holding admin, which alone answers, named `ops`. */
 const operatorToken = () => userToken('ops', 'operator', 'admin');
 
 /** The token of the session of `step` of run `id`, its task `task`, as the store mints it when it files the try. */

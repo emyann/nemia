@@ -2,13 +2,13 @@
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
  * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
  * `chat speakers|allow|disallow`
- * and `say --as`, `token add --user` and `auth whoami`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser`
+ * and `say --as`, `token add --user` and `auth whoami`, `status`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser`
  * and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
  */
-import { plantRecord, readFactoryLevel, recordText, runKey, subscriptionKey } from 'agent-orchestrator/testing';
+import { bindNemia, plantRecord, recordText, runKey, subscriptionKey } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -120,23 +120,17 @@ test('REFUSED: the retired `nemia chat speakers|allow|disallow` and `nemia say -
   assert.equal(fs.existsSync(path.join(store.root, 'nemia', 'chat', 'speakers.json')), false, 'no list is written');
 });
 
-test('`nemia level` reads where she is; a level, a factory raised for a stretch and its raise ended are written; what is no write is refused', async () => {
-  const bare = await typed(['level']);
-  assert.match(bare.out, /^Nemia: the store at manual$/m);
-  assert.match(bare.out, /^ {2}default: manual \(the store's level, for runs in no factory\)$/m);
-  for (const [argv, named] of [
-    [['level', 'on'], /nemia level/],
-    [['level', 'semi-auto', '--for', '2h'], /--factory/],
-    [['level', '--factory', 'default', '--end'], /nemia level/],
-  ] as const)
-    assert.match((await typed(argv, 2)).err, named, argv.join(' '));
+test('`nemia status` reads where she is and each binding that names her; the old `nemia level` is no command, exit 2', async () => {
+  const bare = await typed(['status']);
+  assert.match(bare.out, /^Nemia is bound nowhere/m);
+  assert.match(bare.out, /^she is resting: /m);
   await typed(['factory', 'add', 'mill']);
-  const raised = await typed(['level', 'semi-auto', '--factory', 'mill', '--for', '2h']);
-  assert.match(raised.out, /^ {2}mill: semi-auto until \S+, then manual \(the store's\)$/m);
-  assert.match(JSON.stringify(readFactoryLevel(store.root, 'mill')), /semi-auto/);
-  const ended = await typed(['level', '--factory', 'mill', '--end']);
-  assert.match(ended.out, /^ {2}mill: manual \(the store's\)$/m);
-  assert.match((await typed(['level', 'auto', '--factory', 'nowhere'], 2)).err, /nowhere/);
+  bindNemia(store.root, 'mill', 'edit');
+  const bound = await typed(['status']);
+  assert.match(bound.out, /^Nemia is bound:$/m);
+  assert.match(bound.out, /^ {2}mill: edit \(RoleBinding nemia\)$/m);
+  await typed(['level'], 2);
+  await typed(['status', 'extra'], 2);
 });
 
 test('`nemia apply` gives a long-lived task a subscription and `delete` takes it away; a task the engine does not hold is refused, exit 2', async () => {

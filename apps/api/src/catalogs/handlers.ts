@@ -1,9 +1,19 @@
 /**
  * The catalogs' group's handlers (`objects`' `Api`): the catalogs listed and read by anyone, answering the record the store kept at its
- * last read, never the repository. Every write — add, trust label, read again, remove — is the person's alone: an agent's token is
+ * last read, never the repository. Every write — add, trust label, read again, plugin install and update, remove — is the person's alone: an agent's token is
  * refused `Forbidden`, `person-only`, the api's 403, so no agent labels a catalog official.
  */
-import { CATALOGS_ADD, CATALOGS_TRUST, CATALOGS_UPDATE, catalogGet, catalogRemove, catalogsList, catalogTable } from 'agent-orchestrator';
+import {
+  CATALOGS_ADD,
+  CATALOGS_TRUST,
+  CATALOGS_UPDATE,
+  PLUGINS_INSTALL,
+  PLUGINS_UPDATE,
+  catalogGet,
+  catalogRemove,
+  catalogsList,
+  catalogTable,
+} from 'agent-orchestrator';
 import { Api } from 'objects';
 import { queryOf } from '../factory/parts/index.ts';
 import { listed } from '../definitions/served.ts';
@@ -45,6 +55,25 @@ export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
       answeredWrite((s) => {
         personOnly(s, `POST /api/catalogs/${name}/update`, `\`nemia catalogs update ${name}\``);
         return s.inRequest(CATALOGS_UPDATE.handler({ name }));
+      }),
+    )
+    .handle('install', ({ params: { name }, payload: { plugin } }) =>
+      answeredWrite((s) => {
+        personOnly(s, `POST /api/catalogs/${name}/install`, `\`nemia plugins add ${plugin}@${name}\``);
+        return s.inRequest(PLUGINS_INSTALL.handler({ catalog: name, plugin }));
+      }),
+    )
+    .handle('updatePlugin', ({ params: { name, plugin }, payload }) =>
+      answeredWrite((s) => {
+        personOnly(s, `POST /api/catalogs/${name}/plugins/${plugin}/update`, `\`nemia plugins update ${plugin}@${name}\``);
+        return s.inRequest(
+          PLUGINS_UPDATE.handler({
+            catalog: name,
+            plugin,
+            ...(payload.dryRun === undefined ? {} : { dryRun: payload.dryRun }),
+            ...(payload.discardEdits === undefined ? {} : { discardEdits: payload.discardEdits }),
+          }),
+        );
       }),
     )
     .handle('delete', ({ params: { name } }) =>

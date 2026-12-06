@@ -550,6 +550,7 @@ export {
 } from './skills/catalog.verb.ts';
 export type { CatalogTrust } from 'objects';
 export { SKILLS_INSTALL, SKILLS_UPDATE, type SkillInstalled, type SkillUpdated } from './skills/install.verb.ts';
+export { PLUGINS_INSTALL, PLUGINS_UPDATE } from './skills/plugin.verb.ts';
 export { WORKFLOWS_REMOVE, WORKFLOWS_STEP, WORKFLOWS_WRITE } from './workflows/workflows.verb.ts';
 export { CLI, CLI_VERBS, commandBreaks, commandLine, helpOf, leftOut, parseArgv } from './command/command.ts';
 export { toolsOf } from './command/command.ts';

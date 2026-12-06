@@ -32,6 +32,8 @@ const PINNED: Record<string, string[]> = {
     'catalogTable',
     'SKILLS_INSTALL',
     'SKILLS_UPDATE',
+    'PLUGINS_INSTALL',
+    'PLUGINS_UPDATE',
     'refOf',
     'RunModel',
     'RunObject',

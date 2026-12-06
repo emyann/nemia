@@ -1,0 +1,205 @@
+/**
+ * What a fetched plugin holds, read from its folder, beneath `plugin.verb.ts`: its manifest (`.claude-plugin/plugin.json`, optional, the
+ * marketplace entry standing for it where it is absent), the default folders of Claude Code's standard layout and the component keys the
+ * manifest and the entry declare. The skills and the MCP servers it names are what the library can hold; every other part is only named,
+ * so that the install can say it is left out. Nothing here judges what installs: `pluginContentsOf` does.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Result, Schema } from 'effect';
+import type { McpServerWrite, PluginPartKind } from 'objects';
+import type { PluginOtherPart, PluginRead, PluginServerRead, PluginSourceRead } from '../../contracts/plugin-install.contract.ts';
+import { factoryServerRefusal, serverNameRefusal } from '../factory/servers/index.ts';
+import { keyOf } from './install.store.ts';
+
+/** A plugin as read from its folder: what the contract judges, and each server the library could record, by name. */
+export type PluginFolderRead = {
+  readonly read: PluginRead;
+  readonly servers: Readonly<Record<string, McpServerWrite>>;
+  readonly license: string | null;
+};
+
+/** A value that is a record. */
+export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The non-empty string `value` is, or null. */
+const textOf = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : null);
+
+/** The JSON file `file` holds, or undefined where it is none or does not read. */
+function jsonAt(file: string) {
+  if (!fs.lstatSync(file, { throwIfNoEntry: false })?.isFile()) return undefined;
+  const parsed = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(fs.readFileSync(file, 'utf8'));
+  return Result.isFailure(parsed) ? undefined : parsed.success;
+}
+
+/** A list of what `value` is: its items for an array, itself for a value, none for undefined. */
+const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : value === undefined ? [] : [value]);
+
+/** The path `at` of a manifest relative to `root`, `./` and a trailing `/` taken off; null where it climbs out of `root` or is empty. */
+function relative(root: string, at: string) {
+  const inner = at.replace(/^\.\//, '').replace(/\/$/, '');
+  const full = path.resolve(root, inner);
+  return full === root || full.startsWith(root + path.sep) ? path.relative(root, full).split(path.sep).join('/') : null;
+}
+
+/** The files under `rel` of `root`, by their path from it without the extension: one for a file, each file below for a folder. */
+function filesNamed(root: string, rel: string): string[] {
+  const full = path.join(root, rel);
+  const stat = fs.lstatSync(full, { throwIfNoEntry: false });
+  if (stat === undefined) return [];
+  if (stat.isFile()) return [path.basename(rel).replace(/\.[^.]*$/, '')];
+  if (!stat.isDirectory()) return [];
+  return (fs.readdirSync(full, { recursive: true }) as string[])
+    .filter((file) => fs.lstatSync(path.join(full, file)).isFile())
+    .map((file) => file.split(path.sep).join('/').replace(/\.[^.]*$/, ''));
+}
+
+/** The names of the components of one kind: those of the default paths, and of each declared value (a path, or inline names by key). */
+function namesOf(root: string, defaults: readonly string[], declared: readonly unknown[]) {
+  const names = new Set<string>();
+  for (const rel of defaults) for (const name of filesNamed(root, rel)) names.add(name);
+  for (const value of declared.flatMap(listOf)) {
+    if (isRecord(value)) for (const name of Object.keys(value)) names.add(name);
+    else if (typeof value === 'string') {
+      const rel = relative(root, value);
+      if (rel !== null) for (const name of filesNamed(root, rel)) names.add(name);
+    }
+  }
+  return [...names];
+}
+
+/** The keys a JSON component file or an inline map holds, under `inner` where the file nests them there. */
+function keysOf(root: string, defaultFile: string, declared: readonly unknown[], inner: string | null) {
+  const maps: unknown[] = [jsonAt(path.join(root, defaultFile))];
+  for (const value of declared.flatMap(listOf)) {
+    if (typeof value === 'string') {
+      const rel = relative(root, value);
+      maps.push(rel === null ? undefined : jsonAt(path.join(root, rel)));
+    } else maps.push(value);
+  }
+  const keys = new Set<string>();
+  for (const map of maps) {
+    const held = isRecord(map) && inner !== null && isRecord(map[inner]) ? map[inner] : map;
+    if (Array.isArray(held)) for (const item of held) if (isRecord(item) && textOf(item.name) !== null) keys.add(String(item.name));
+    if (isRecord(held)) for (const key of Object.keys(held)) keys.add(key);
+  }
+  return [...keys];
+}
+
+/** The server config `cfg` as the contract reads it, and as the library would record it where it can. */
+function serverOf(name: string, cfg: unknown) {
+  const config = isRecord(cfg) ? cfg : {};
+  const local = 'command' in config || config.type === 'stdio' || 'headersHelper' in config;
+  const variables = JSON.stringify([config.url ?? null, config.headers ?? null]).includes('${');
+  const type = config.type === undefined ? 'http' : config.type;
+  const write = {
+    type: type === 'sse' ? 'sse' : 'http',
+    url: typeof config.url === 'string' ? config.url : '',
+    ...(isRecord(config.headers) ? { headers: Object.fromEntries(Object.entries(config.headers).map(([k, v]) => [k, String(v)])) } : {}),
+    ...(isRecord(config.oauth) && typeof config.oauth.clientId === 'string'
+      ? { oauth: { clientId: config.oauth.clientId, ...(typeof config.oauth.callbackPort === 'number' ? { callbackPort: config.oauth.callbackPort } : {}) } }
+      : {}),
+  } satisfies McpServerWrite;
+  const refusal = local ? null : (serverNameRefusal(name) ?? factoryServerRefusal({ ...write, type }) ?? null);
+  return { read: { name, local, variables, refusal } satisfies PluginServerRead, write };
+}
+
+/** The servers a plugin declares: `.mcp.json` first, then each declared shape in order, a name declared later replacing an earlier one. */
+function serversIn(root: string, declared: readonly unknown[]) {
+  const found = new Map<string, unknown>();
+  const take = (map: unknown) => {
+    const held = isRecord(map) && isRecord(map.mcpServers) ? map.mcpServers : map;
+    if (isRecord(held)) for (const [name, cfg] of Object.entries(held)) if (isRecord(cfg)) found.set(name, cfg);
+  };
+  take(jsonAt(path.join(root, '.mcp.json')));
+  for (const value of declared.flatMap(listOf)) {
+    if (typeof value !== 'string') take(value);
+    else if (/\.(mcpb|dxt)$/.test(value)) found.set(path.basename(value).replace(/\.[^.]*$/, ''), { command: value });
+    else {
+      const rel = relative(root, value);
+      if (rel !== null) take(jsonAt(path.join(root, rel)));
+    }
+  }
+  return [...found].map(([name, cfg]) => serverOf(name, cfg));
+}
+
+/** The folders under `rel` of `root` that hold a SKILL.md, or `rel` itself where it does. */
+function skillFoldersAt(root: string, rel: string) {
+  const full = path.join(root, rel);
+  if (fs.lstatSync(path.join(full, 'SKILL.md'), { throwIfNoEntry: false })?.isFile()) return [rel];
+  if (!fs.lstatSync(full, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fs
+    .readdirSync(full, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && fs.lstatSync(path.join(full, entry.name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile())
+    .map((entry) => (rel === '' ? entry.name : `${rel}/${entry.name}`))
+    .sort();
+}
+
+/** The part kinds beside the skills and servers, each with where its default is, the key that declares it, and how its names are read. */
+const OTHERS = [
+  { kind: 'hook', key: 'hooks', read: (root: string, d: readonly unknown[]) => keysOf(root, 'hooks/hooks.json', d, 'hooks') },
+  { kind: 'command', key: 'commands', read: (root: string, d: readonly unknown[]) => namesOf(root, ['commands'], d) },
+  { kind: 'agent', key: 'agents', read: (root: string, d: readonly unknown[]) => namesOf(root, ['agents'], d) },
+  { kind: 'lsp-server', key: 'lspServers', read: (root: string, d: readonly unknown[]) => keysOf(root, '.lsp.json', d, null) },
+  { kind: 'output-style', key: 'outputStyles', read: (root: string, d: readonly unknown[]) => namesOf(root, ['output-styles'], d) },
+  { kind: 'monitor', key: 'monitors', read: (root: string, d: readonly unknown[]) => keysOf(root, 'monitors/monitors.json', d, null) },
+  { kind: 'theme', key: 'themes', read: (root: string, d: readonly unknown[]) => namesOf(root, ['themes'], d) },
+  { kind: 'workflow', key: 'workflows', read: (root: string, d: readonly unknown[]) => namesOf(root, ['workflows'], d) },
+  { kind: 'executable', key: 'bin', read: (root: string, d: readonly unknown[]) => namesOf(root, ['bin'], d) },
+] as const satisfies readonly { kind: PluginPartKind; key: string; read: (root: string, d: readonly unknown[]) => string[] }[];
+
+/**
+ * What the plugin whose folder is `root` holds: the manifest where there is one, else the marketplace `entry`, which then stands for it
+ * (and, with `strict` false, always); the entry's own components are appended to the manifest's otherwise.
+ * @param root The plugin's folder in the fetched tree.
+ * @param plugin The plugin's name in its catalog.
+ * @param entry The plugin's entry of the marketplace file, as written.
+ */
+export function pluginFolderRead(root: string, plugin: string, entry: Readonly<Record<string, unknown>>) {
+  const found = jsonAt(path.join(root, '.claude-plugin', 'plugin.json'));
+  const manifest = isRecord(found) && entry.strict !== false ? found : undefined;
+  const declared = (key: string) => [manifest?.[key], entry[key]].filter((value) => value !== undefined);
+  const named = declared('skills');
+  const folders = new Set<string>();
+  const defaultFolders = skillFoldersAt(root, 'skills');
+  for (const rel of defaultFolders) folders.add(rel);
+  for (const value of named.flatMap(listOf))
+    if (typeof value === 'string') {
+      const rel = relative(root, value);
+      if (rel !== null) for (const folder of skillFoldersAt(root, rel)) folders.add(folder);
+    }
+  const rootSkill = defaultFolders.length === 0 && named.length === 0 && skillFoldersAt(root, '').includes('');
+  if (rootSkill) folders.add('');
+  const skills = [...folders].map((folder) => ({
+    name: keyOf(path.join(root, folder, 'SKILL.md'), 'name') ?? (folder === '' ? plugin : path.basename(folder)),
+    path: folder,
+  }));
+  const servers = serversIn(root, declared('mcpServers'));
+  const others = OTHERS.flatMap(({ kind, key, read }) => read(root, declared(key)).map((name) => ({ kind, name }) satisfies PluginOtherPart));
+  const license = textOf(manifest?.license) ?? textOf(entry.license);
+  return {
+    read: { plugin, skills, servers: servers.map((s) => s.read), others },
+    servers: Object.fromEntries(servers.map((s) => [s.read.name, s.write])),
+    license,
+  } satisfies PluginFolderRead;
+}
+
+/**
+ * A marketplace entry's `source` as the contract reads it. A bare name is joined to `metadata.pluginRoot` where the marketplace gives one.
+ * @param source The entry's `source`, as written.
+ * @param pluginRoot The marketplace's `metadata.pluginRoot`, null where it gives none.
+ */
+export function sourceReadOf(source: unknown, pluginRoot: string | null) {
+  if (typeof source === 'string') {
+    const bare = pluginRoot !== null && !source.startsWith('.') && !source.startsWith('/');
+    return { kind: 'path', path: bare ? `./${pluginRoot.replace(/^\.\//, '').replace(/\/$/, '')}/${source}` : source } satisfies PluginSourceRead;
+  }
+  const s = isRecord(source) ? source : {};
+  const field = (key: string) => textOf(s[key]);
+  const kind = field('source');
+  if (kind === 'github') return { kind, repo: field('repo'), ref: field('ref'), sha: field('sha') } satisfies PluginSourceRead;
+  if (kind === 'url') return { kind, url: field('url'), ref: field('ref'), sha: field('sha') } satisfies PluginSourceRead;
+  if (kind === 'git-subdir') return { kind, url: field('url'), path: field('path'), ref: field('ref'), sha: field('sha') } satisfies PluginSourceRead;
+  return { kind: 'other', type: kind ?? 'unknown' } satisfies PluginSourceRead;
+}

@@ -8,7 +8,8 @@
  * - `$WF_ROOT/workflows/skills-lock.json`, the skills installed from a source (`nemia skills add`), pinned, by name, in the shape of the
  *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia adds
  *   `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched). Beside them, each
- *   builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest.
+ *   builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest. A skill a
+ *   plugin brought carries `plugin` (`<plugin>@<catalog>`), and its plugin's pin is in `plugins-lock.json` (`plugins-lock.store.ts`).
  *
  * The lock replaced `$WF_ROOT/workflows/copies.json`, which held the builtins' digests by `Skill/<name>`: where one is left, the first read
  * of the lock takes its entries in and removes it. An agent copied from a builtin keeps its own record (`copyRecordFile`).
@@ -54,6 +55,7 @@ const InstallSchema = Schema.StructWithRest(
     computedHash: Schema.String,
     license: Schema.Struct({ name: Schema.NullOr(Schema.String), file: Schema.NullOr(Schema.String) }),
     files: Schema.Record(Schema.String, Schema.String),
+    plugin: Schema.optionalKey(Schema.String),
   }),
   [...REST],
 );

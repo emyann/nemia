@@ -31,27 +31,6 @@ export const McpServerSpec = Schema.Struct({
 }).annotate({ description: 'The server as the factory records it: its transport, url, headers (each value masked) and OAuth client.' });
 export type McpServerSpec = typeof McpServerSpec.Type;
 
-/** The state the server's harness reports now, its tools counted, and why it failed; `state` absent where it could not be read. */
-export const McpServerStatus = Schema.Struct({
-  state: Schema.optionalKey(
-    Schema.Literals(MCP_STATES).annotate({ description: "The state the server's harness reports now; absent where it could not be read." }),
-  ),
-  tools: Schema.optionalKey(describedNumber('How many tools the server offers.')),
-  error: Schema.optionalKey(Schema.String.annotate({ description: 'Why it failed; absent where it did not.' })),
-  origin: Schema.optionalKey(
-    Schema.Literals(['user', 'builtin']).annotate({
-      description: "Where a library server is kept: the user library, or Nemia's builtins; absent on a factory's own server.",
-    }),
-  ),
-  factories: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description: "The factories that add a library server, which a removal of it is refused for; absent on a factory's own server.",
-    }),
-  ),
-  installed: Schema.optionalKey(ServerInstalled),
-});
-export type McpServerStatus = typeof McpServerStatus.Type;
-
 /** Where a library server installed by a plugin came from, and what it is pinned to. */
 export const ServerInstalled = Schema.Struct({
   plugin: Schema.String.annotate({ description: 'The plugin that installed the server, as <plugin>@<catalog>.' }),
@@ -72,6 +51,27 @@ export const ServerInstalled = Schema.Struct({
   }),
 }).annotate({ description: 'Where a library server was installed from: the plugin and its catalog, the commit it is pinned to and whether it was edited.' });
 export type ServerInstalled = typeof ServerInstalled.Type;
+
+/** The state the server's harness reports now, its tools counted, and why it failed; `state` absent where it could not be read. */
+export const McpServerStatus = Schema.Struct({
+  state: Schema.optionalKey(
+    Schema.Literals(MCP_STATES).annotate({ description: "The state the server's harness reports now; absent where it could not be read." }),
+  ),
+  tools: Schema.optionalKey(describedNumber('How many tools the server offers.')),
+  error: Schema.optionalKey(Schema.String.annotate({ description: 'Why it failed; absent where it did not.' })),
+  origin: Schema.optionalKey(
+    Schema.Literals(['user', 'builtin']).annotate({
+      description: "Where a library server is kept: the user library, or Nemia's builtins; absent on a factory's own server.",
+    }),
+  ),
+  factories: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: "The factories that add a library server, which a removal of it is refused for; absent on a factory's own server.",
+    }),
+  ),
+  installed: Schema.optionalKey(ServerInstalled),
+});
+export type McpServerStatus = typeof McpServerStatus.Type;
 
 /** An MCP server, as an object: a builtin one carries its spec alone; a write's answer says what it wrote (`written`). */
 export const McpServer = Schema.Struct({

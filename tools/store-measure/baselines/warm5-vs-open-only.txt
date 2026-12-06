@@ -25,7 +25,7 @@
 | one run moving: processor ms, reads (p50) | 911.6, 17049 | 19538.5, 188577 |
 | runs list: p50, p95 ms, reads p50 | 16.0, 31.8, 315 | 134.6, 150.9, 50317 |
 | runs in flight list: p50, p95 ms, reads p50 | 6.6, 11.5, 325 | 3855.9, 6872.7, 90012 |
-| spawned by the daemon | git rev-parse x10, sh -c x30, systemd-run --user x1, nice -n x1, node /home/nemia/.agent-workflows/worktrees/operations-measure-the-daemo-gs1a/run/packages/agent-runtime/bin/ae-worker.ts x50 | git rev-parse x45, sh -c x138, systemd-run --user x1, nice -n x1, node /home/nemia/.agent-workflows/worktrees/operations-measure-the-daemo-gs1a/run/packages/agent-runtime/bin/ae-worker.ts x50 |
+| spawned by the daemon | git rev-parse x10, sh -c x30, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 | git rev-parse x45, sh -c x138, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 |
 
 | top sites by nearest code of ours, MB over 5 passes | before | now |
 |---|---|---|

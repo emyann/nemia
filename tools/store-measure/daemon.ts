@@ -568,7 +568,11 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
       leftoversKilled(root);
       const spawned: Record<string, number> = {};
       for (const run of fence.spawned) {
-        const name = run.command.split(' ').slice(0, 2).join(' ');
+        const name = run.command
+          .split(' ')
+          .slice(0, 2)
+          .map((word) => (path.isAbsolute(word) ? path.basename(word) : word))
+          .join(' ');
         spawned[name] = (spawned[name] ?? 0) + 1;
       }
       append({ kind: 'done', maxRssMb: process.resourceUsage().maxRSS / 1024, spawned, refusals: fence.refusals });

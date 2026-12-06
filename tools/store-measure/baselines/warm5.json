@@ -2419,7 +2419,7 @@
       "sh -c": 138,
       "systemd-run --user": 1,
       "nice -n": 1,
-      "node /home/nemia/.agent-workflows/worktrees/operations-measure-the-daemo-gs1a/run/packages/agent-runtime/bin/ae-worker.ts": 50
+      "node ae-worker.ts": 50
     },
     "maxRssMb": 3935.65625,
     "refusals": []

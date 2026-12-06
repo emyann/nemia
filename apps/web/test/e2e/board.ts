@@ -1265,5 +1265,9 @@ export async function bindNemiaIn(page: Page, factory: string, role: 'edit' | 'a
  * @param factory The factory her binding is in.
  */
 export async function unbindNemiaIn(page: Page, factory: string) {
-  await page.request.delete(new URL(`/api/namespaces/${factory}/rolebindings/nemia`, page.url()).href);
+  const answer = await page.request.delete(new URL(`/api/namespaces/${factory}/rolebindings/nemia`, page.url()).href, {
+    headers: { 'content-type': 'application/json' },
+  });
+  if (!answer.ok() && answer.status() !== 404)
+    throw new Refused(`the binding of Nemia in ${factory} is taken back — the api answered ${answer.status()}: ${await answer.text()}`);
 }

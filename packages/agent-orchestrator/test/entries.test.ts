@@ -968,6 +968,8 @@ const PINNED: Record<string, string[]> = {
     'testPlace',
     'addFactory',
     'attachWorkflow',
+    'bindNemia',
+    'unbindNemia',
     'clearSchedule',
     'factoriesDir',
     'factoryNames',

@@ -14,7 +14,8 @@
     "board:serve": "node test/e2e/serve.ts serve",
     "board:stop": "node test/e2e/serve.ts stop",
     "storybook": "storybook dev -p 6007 --no-open",
-    "stories": "node test/e2e/stories/pinned.ts"
+    "stories": "node test/e2e/stories/pinned.ts",
+    "icons": "node icons/render.ts"
   },
   "dependencies": {
     "@blobatar/react": "2.7.0",

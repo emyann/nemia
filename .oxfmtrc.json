@@ -18,6 +18,7 @@
     "**/*.html",
     "**/routeTree.gen.ts",
     "apps/web/.storybook/public/**",
+    "apps/web/public/*.png",
     "**/fixtures/**",
     ".claude/**",
     "apps/web/.claude/**",

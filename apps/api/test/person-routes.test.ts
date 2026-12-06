@@ -1,5 +1,5 @@
 /**
- * The eighteen routes that were the person's alone (`personOnly`: the catalogs' writes, a factory's access mode, the folders, the pairing
+ * The eighteen routes that were the person's alone (a guard of their own: the catalogs' writes, a factory's access mode, the folders, the pairing
  * approval and first-visit link, the readiness fixes and turn, the tokens, the upgrade) are `admin`'s alone now, judged by roles like any
  * call. One table walks each route for a session bound to nothing, a session bound to `edit`, a session bound to `admin`, a user of each
  * built-in role and the owner: before, any session was refused `person-only` and any user passed; now only a caller an `admin` binding

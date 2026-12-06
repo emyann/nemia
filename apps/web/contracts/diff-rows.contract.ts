@@ -7,11 +7,14 @@
  *
  * A row's text is the line's own: its mark (`+`, `−`) is a column of its own, never written into the text, so a Markdown item that a
  * line removes reads `- item`, not `- - item`. A row is numbered on each side it stands on: a removed line by where it was, an added
- * line by where it is now, a kept line by both. What the verifier does not reach (that the lit words are the fewest, that a long
- * paragraph lights only the phrases that changed, the threshold under which a pair lights nothing) is a test's
- * (`test/diff-rows.test.ts`).
+ * line by where it is now, a kept line by both.
+ *
+ * The laws are exported as specs and held by running them on real lines (`test/diff-rows.test.ts`, `test/proposal-diff.test.ts`): the
+ * verifier runs out of work on a fold over strings and arrays of rows, so no function takes an `Implementation` of them, and the proof
+ * of each is left to those tests. What no law reaches (that the lit words are the fewest, that a long paragraph lights only the phrases
+ * that changed, the threshold under which a pair lights nothing) is theirs too.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { spec } from '@emyann/tsverify';
 
 /**
  * What a line of a diff is, for how it is drawn: a file's header, a hunk's header or a run left out, an added line, a removed one, or
@@ -61,7 +64,7 @@ const adds = (line: string) => line.startsWith('+') && !line.startsWith('+++ ');
 /** Whether a line of a unified diff removes a line: a `-` that opens no file's header. */
 const removes = (line: string) => line.startsWith('-') && !line.startsWith('--- ');
 
-const wordMarksSpec = spec<(was: string, now: string) => WordMarks>({
+export const wordMarksSpec = spec<(was: string, now: string) => WordMarks>({
   ensures: {
     wasSpelledWhole: {
       description: 'The old side spells the old line whole, nothing dropped and nothing added',
@@ -91,15 +94,14 @@ const wordMarksSpec = spec<(was: string, now: string) => WordMarks>({
     },
     sharingNothingLightsNothing: {
       description: 'Two lines with no character in common light nothing: a pair too unlike to mark is left to its band',
-      condition: ({ input: [was, now], output }) =>
-        [...was].some((c) => now.includes(c)) || (!lit(output.was) && !lit(output.now)),
+      condition: ({ input: [was, now], output }) => [...was].some((c) => now.includes(c)) || (!lit(output.was) && !lit(output.now)),
     },
   },
 });
 /** `wordMarks`'s type, which src/lib/diffRows.ts takes. */
-export type WordMarksOf = Implementation<typeof wordMarksSpec>;
+export type WordMarksOf = (was: string, now: string) => WordMarks;
 
-const markedRowsSpec = spec<(rows: readonly DiffRow[]) => readonly DiffRow[]>({
+export const markedRowsSpec = spec<(rows: readonly DiffRow[]) => readonly DiffRow[]>({
   requires: ({ input: [rows] }) => rows.every((row) => row.words.every((word) => !word.changed)),
   ensures: {
     rowForRow: {
@@ -112,7 +114,7 @@ const markedRowsSpec = spec<(rows: readonly DiffRow[]) => readonly DiffRow[]>({
         }),
     },
     textKept: {
-      description: "Every row spells the same text it was given: marking changes how a line is lit, never what it says",
+      description: 'Every row spells the same text it was given: marking changes how a line is lit, never what it says',
       condition: ({ input: [rows], output }) => rows.every((row, at) => spelled(output.at(at)?.words ?? []) === spelled(row.words)),
     },
     onlyChangesLit: {
@@ -134,9 +136,9 @@ const markedRowsSpec = spec<(rows: readonly DiffRow[]) => readonly DiffRow[]>({
   },
 });
 /** `markedRows`'s type, which src/lib/diffRows.ts takes. */
-export type MarkedRowsOf = Implementation<typeof markedRowsSpec>;
+export type MarkedRowsOf = (rows: readonly DiffRow[]) => readonly DiffRow[];
 
-const unifiedRowsSpec = spec<(lines: readonly string[]) => readonly DiffRow[]>({
+export const unifiedRowsSpec = spec<(lines: readonly string[]) => readonly DiffRow[]>({
   ensures: {
     rowPerLine: {
       description: 'Each line of the diff is one row, in its order',
@@ -145,7 +147,9 @@ const unifiedRowsSpec = spec<(lines: readonly string[]) => readonly DiffRow[]>({
     addedIsAdded: {
       description: 'A line that opens with + (and opens no file header) is an added row, its text the line without its mark',
       condition: ({ input: [lines], output }) =>
-        lines.every((line, at) => !adds(line) || (output.at(at)?.kind === 'added' && spelled(output.at(at)?.words ?? []) === line.slice(1))),
+        lines.every(
+          (line, at) => !adds(line) || (output.at(at)?.kind === 'added' && spelled(output.at(at)?.words ?? []) === line.slice(1)),
+        ),
     },
     removedIsRemoved: {
       description: 'A line that opens with - (and opens no file header) is a removed row, its text the line without its mark',
@@ -179,7 +183,12 @@ const unifiedRowsSpec = spec<(lines: readonly string[]) => readonly DiffRow[]>({
           const before = output.at(at - 1);
           if (at === 0 || before === undefined || row.kind !== 'context' || before.kind !== 'context') return true;
           return (
-            row.was !== null && row.now !== null && before.was !== null && before.now !== null && row.was === before.was + 1 && row.now === before.now + 1
+            row.was !== null &&
+            row.now !== null &&
+            before.was !== null &&
+            before.now !== null &&
+            row.was === before.was + 1 &&
+            row.now === before.now + 1
           );
         }),
     },
@@ -190,9 +199,9 @@ const unifiedRowsSpec = spec<(lines: readonly string[]) => readonly DiffRow[]>({
   },
 });
 /** `unifiedRows`'s type, which src/lib/diffRows.ts takes. */
-export type UnifiedRowsOf = Implementation<typeof unifiedRowsSpec>;
+export type UnifiedRowsOf = (lines: readonly string[]) => readonly DiffRow[];
 
-const listItemsSpec = spec<(text: string) => readonly string[]>({
+export const listItemsSpec = spec<(text: string) => readonly string[]>({
   ensures: {
     noBlankItem: {
       description: 'No item is blank, so a trailing comma or a doubled one adds no tool',
@@ -203,8 +212,9 @@ const listItemsSpec = spec<(text: string) => readonly string[]>({
       condition: ({ output }) => output.every((item) => item === item.trim()),
     },
     commaOnlyInBrackets: {
-      description: "An item holds a comma only inside its brackets: Bash(git log --format=%H,%s) stays one tool",
-      condition: ({ output }) => output.every((item) => !item.includes(',') || (item.includes('(') && item.indexOf('(') < item.indexOf(','))),
+      description: 'An item holds a comma only inside its brackets: Bash(git log --format=%H,%s) stays one tool',
+      condition: ({ output }) =>
+        output.every((item) => !item.includes(',') || (item.includes('(') && item.indexOf('(') < item.indexOf(','))),
     },
     oneToolIsOne: {
       description: 'A text with no comma is one item, itself trimmed, or none where it is blank',
@@ -214,9 +224,9 @@ const listItemsSpec = spec<(text: string) => readonly string[]>({
   },
 });
 /** `listItems`'s type, which src/lib/proposalDiff.ts takes. */
-export type ListItemsOf = Implementation<typeof listItemsSpec>;
+export type ListItemsOf = (text: string) => readonly string[];
 
-const setChangeSpec = spec<(was: readonly string[], now: readonly string[]) => SetChange>({
+export const setChangeSpec = spec<(was: readonly string[], now: readonly string[]) => SetChange>({
   ensures: {
     enteredAreNew: {
       description: 'Every item said to enter is in the new list and was not in the old',
@@ -240,9 +250,10 @@ const setChangeSpec = spec<(was: readonly string[], now: readonly string[]) => S
     },
     keptCounted: {
       description: 'What stayed is counted once each: the items of the new list, told apart, that were in the old',
-      condition: ({ input: [was, now], output }) => output.kept === now.filter((item, at) => was.includes(item) && !now.slice(0, at).includes(item)).length,
+      condition: ({ input: [was, now], output }) =>
+        output.kept === now.filter((item, at) => was.includes(item) && !now.slice(0, at).includes(item)).length,
     },
   },
 });
 /** `setChange`'s type, which src/lib/proposalDiff.ts takes. */
-export type SetChangeOf = Implementation<typeof setChangeSpec>;
+export type SetChangeOf = (was: readonly string[], now: readonly string[]) => SetChange;

@@ -392,3 +392,98 @@ for (const scheme of ['light', 'dark'] as const)
       `under ${THRESHOLD}:1 at the grain's far end (GRAIN_TAIL ${GRAIN_TAIL}), ${scheme}: say it to the person who owns DESIGN.md's values`,
     );
   });
+
+/** A diff's tints, by their variable's name after `--diff-`. */
+const TINTS = ['added', 'added-word', 'added-mark', 'removed', 'removed-word', 'removed-mark'] as const;
+
+/**
+ * The table of a diff's two tints a rulebook writes (*A diff's two tints*), by scheme then variable name after `--diff-`: each row
+ * names its variable, then what it is, its dark value and its light one, each a hex.
+ * @param design The text of a `DESIGN.md`.
+ */
+export function diffTableOf(design: string) {
+  const table: Record<Scheme, Map<string, string>> = { light: new Map(), dark: new Map() };
+  for (const row of design.matchAll(/^\|\s*`--diff-([a-z-]+)`\s*\|[^|]*\|\s*`(#[0-9a-fA-F]{6})`\s*\|\s*`(#[0-9a-fA-F]{6})`\s*\|\s*$/gm)) {
+    table.dark.set(row[1] ?? '', (row[2] ?? '').toLowerCase());
+    table.light.set(row[1] ?? '', (row[3] ?? '').toLowerCase());
+  }
+  return table;
+}
+
+/**
+ * The `--diff-*` variables a stylesheet writes, by scheme: what it writes before the dark scheme's media query, and what it writes in
+ * it, each a value as written.
+ * @param css The text of the stylesheet.
+ */
+export function diffWrittenOf(css: string) {
+  const at = css.search(DARK_ROOT);
+  const read = (part: string) =>
+    new Map([...part.matchAll(/--diff-([a-z-]+):\s*([^;]+);/g)].map((m) => [m[1] ?? '', (m[2] ?? '').trim().toLowerCase()]));
+  return { light: read(at < 0 ? css : css.slice(0, at)), dark: read(at < 0 ? '' : css.slice(at)) } satisfies Record<
+    Scheme,
+    Map<string, string>
+  >;
+}
+
+/** Where the written tints stand from the table, as `scheme name: written, table`: a value missing on either side, or another colour. */
+export function tintsApart(table: Record<Scheme, Map<string, string>>, written: Record<Scheme, Map<string, string>>) {
+  return (['light', 'dark'] as const).flatMap((scheme) => {
+    const names = new Set([...table[scheme].keys(), ...written[scheme].keys()]);
+    return [...names].flatMap((name) => {
+      const want = table[scheme].get(name);
+      const got = written[scheme].get(name);
+      return want === got ? [] : [`${scheme} ${name}: ${got ?? 'unwritten'}, ${want ?? 'unlisted'}`];
+    });
+  });
+}
+
+test("REFUSED: a stylesheet that writes a diff's tint at another value than the table, or leaves one unwritten, names it and its scheme", () => {
+  const table = diffTableOf(
+    [
+      '| Variable | Is | Dark | Light |',
+      '| :--- | :--- | :--- | :--- |',
+      '| `--diff-added` | a band | `#0f2c1c` | `#e3f6e9` |',
+      '| `--diff-removed` | a band | `#36141c` | `#fbe6ea` |',
+      '| `rest` | not a tint | `#a9aaa8` | `#2f3031` |',
+    ].join('\n'),
+  );
+  assert.deepEqual([...table.dark.keys()], ['added', 'removed']);
+  const css = [':root { --diff-added: #e3f6e9; --diff-removed: #fbe6eb; }', DARK, '{ :root { --diff-added: #0f2c1c; } }'].join('\n');
+  assert.deepEqual(tintsApart(table, diffWrittenOf(css)), ['light removed: #fbe6eb, #fbe6ea', 'dark removed: unwritten, #36141c']);
+});
+
+test("the rulebook's table of a diff's tints names the six, in both schemes, and the stylesheet writes each at its value", () => {
+  const table = diffTableOf(design);
+  for (const scheme of ['light', 'dark'] as const)
+    assert.deepEqual([...table[scheme].keys()].sort(), [...TINTS].sort(), `DESIGN.md's tints, ${scheme}`);
+  assert.deepEqual(
+    tintsApart(table, diffWrittenOf(styles)),
+    [],
+    "write DESIGN.md's value in src/styles.css's --diff-*, light at :root, dark below",
+  );
+});
+
+for (const scheme of ['light', 'dark'] as const)
+  test(`ink reads on a diff's line band at 7:1, on a word band at ${THRESHOLD}:1, and a mark on its band and on every rung at ${THRESHOLD}:1, in the ${scheme} scheme`, () => {
+    const written = diffWrittenOf(styles)[scheme];
+    const tint = (name: string) => hexRgb(written.get(name) ?? '#000000');
+    const ink = THEME[scheme].get('on-surface')!;
+    const under: string[] = [];
+    for (const side of ['added', 'removed'] as const) {
+      const checks: [string, number, number][] = [
+        [`on-surface on ${side}`, ratio(ink, tint(side)), 7],
+        [`on-surface on ${side}-word`, ratio(ink, tint(`${side}-word`)), THRESHOLD],
+        [`${side}-mark on ${side}`, ratio(tint(`${side}-mark`), tint(side)), THRESHOLD],
+        ...RUNGS.map(
+          (rung) =>
+            [`${side}-mark on ${rung}`, ratio(tint(`${side}-mark`), THEME[scheme].get(rung)!), THRESHOLD] satisfies [
+              string,
+              number,
+              number,
+            ],
+        ),
+      ];
+      for (const [name, read, floor] of checks) if (read < floor) under.push(`${name}: ${read.toFixed(2)}:1, under ${floor}:1`);
+    }
+    assert.deepEqual(under, [], `under its floor in the ${scheme} scheme: say it to the person who owns DESIGN.md's values`);
+  });

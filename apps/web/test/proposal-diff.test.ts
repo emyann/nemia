@@ -5,7 +5,15 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { CONTEXT_LINES, fieldChanges, proposedOf } from '../src/lib/proposalDiff.ts';
+import { holds } from '@emyann/tsverify';
+import { listItemsSpec, setChangeSpec, type DiffRow } from '../contracts/diff-rows.contract.ts';
+import { CONTEXT_LINES, fieldChanges, listItems, proposedOf, setChange } from '../src/lib/proposalDiff.ts';
+
+/** A row's text. */
+const textOf = (row: DiffRow) => row.words.map((word) => word.text).join('');
+
+/** A row as its kind and its text. */
+const shape = (row: DiffRow) => ({ kind: row.kind, text: textOf(row) });
 
 const CHECK_BODY = Array.from({ length: 10 }, (_, i) => `Check line ${i + 1}.`).join('\n');
 const PARAGRAPH = Array.from({ length: 14 }, (_, i) => `New line ${i + 1} of the paragraph.`);
@@ -28,20 +36,19 @@ test("a step's body grown by a paragraph and another step's model changed show a
     changes.map((c) => c.path),
     ['step write · model', 'step check · body'],
   );
-  assert.deepEqual(changes[0]?.lines, [
+  assert.deepEqual(changes[0]?.lines.map(shape), [
     { kind: 'removed', text: 'opus' },
     { kind: 'added', text: 'sonnet' },
   ]);
   const body = changes[1]?.lines ?? [];
-  assert.deepEqual(body[0], { kind: 'hunk', text: `${10 - CONTEXT_LINES} unchanged lines` });
+  assert.deepEqual(shape(body[0]!), { kind: 'hunk', text: `${10 - CONTEXT_LINES} unchanged lines` });
+  assert.deepEqual([body[0]?.was, body[0]?.now], [null, null], 'a run left out is numbered on neither side');
+  assert.deepEqual([body[1]?.was, body[1]?.now], [8, 8], 'the first line kept after it stands at line 8 on both sides');
   assert.deepEqual(
     body.slice(1, 1 + CONTEXT_LINES).map((l) => l.kind),
     Array.from({ length: CONTEXT_LINES }, () => 'context'),
   );
-  assert.deepEqual(
-    body.filter((l) => l.kind === 'added').map((l) => l.text),
-    ['', ...PARAGRAPH],
-  );
+  assert.deepEqual(body.filter((l) => l.kind === 'added').map(textOf), ['', ...PARAGRAPH]);
   assert.equal(body.filter((l) => l.kind === 'removed').length, 0);
 });
 
@@ -102,11 +109,78 @@ test('a README proposed without a frontmatter is written under the one it has, s
     changes.map((c) => c.path),
     ['workflow deliver · README'],
   );
-  assert.deepEqual(
-    changes[0]?.lines.filter((l) => l.kind !== 'context'),
-    [
-      { kind: 'removed', text: 'Deliver it.' },
-      { kind: 'added', text: 'Deliver it, and say what shipped.' },
-    ],
+  assert.deepEqual(changes[0]?.lines.filter((l) => l.kind !== 'context').map(shape), [
+    { kind: 'removed', text: 'Deliver it.' },
+    { kind: 'added', text: 'Deliver it, and say what shipped.' },
+  ]);
+});
+
+/** A workflow's spec with one step whose `disallowedTools` are `tools`. */
+const guarded = (tools: string[]) => ({ steps: [{ name: 'implement', keys: { agent: 'grace', disallowedTools: tools }, body: 'Do it.' }] });
+
+test("a step's tool list reordered is no change, and one grown by a tool reads as a set under its path", () => {
+  const before = guarded(['Bash(git push *)', 'Bash(gh *)', 'WebFetch']);
+  assert.deepEqual(fieldChanges('Workflow', 'build', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)'])), []);
+  const [field] = fieldChanges('Workflow', 'build', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)', 'Write']));
+  assert.equal(field?.path, 'step implement · disallowedTools');
+  assert.deepEqual([field?.set?.entered, field?.set?.left, field?.set?.kept], [['Write'], [], 3]);
+  assert.deepEqual(field?.set?.rows.map(shape), [{ kind: 'added', text: 'Write' }]);
+  assert.ok(
+    field?.set?.rows.every((row) => row.was === null && row.now === null),
+    'the set has no line numbers',
   );
+  assert.ok((field?.lines.length ?? 0) > 1, 'the lines stay for the toggle');
+  assert.ok(
+    field?.lines.some((row) => row.was !== null || row.now !== null),
+    'and are numbered',
+  );
+});
+
+test("an agent's comma-joined tools read as a set: one in, four out, the rest kept", () => {
+  const was = { role: 'engineer', tools: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)' };
+  const now = { role: 'engineer', tools: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch' };
+  const [field] = fieldChanges('Agent', 'grace', was, now);
+  assert.equal(field?.path, 'agent grace · tools');
+  assert.deepEqual([field?.set?.entered, field?.set?.left, field?.set?.kept], [['WebFetch'], ['Glob', 'Edit', 'Write'], 3]);
+  assert.deepEqual(field?.set?.rows.map(shape), [
+    { kind: 'added', text: 'WebFetch' },
+    { kind: 'removed', text: 'Glob' },
+    { kind: 'removed', text: 'Edit' },
+    { kind: 'removed', text: 'Write' },
+  ]);
+});
+
+test('a field that is not a tool list has no set, and a tool list a definition makes is all in', () => {
+  const [model] = fieldChanges('Agent', 'grace', { model: 'opus' }, { model: 'sonnet' });
+  assert.equal(model?.set, undefined);
+  const [made] = fieldChanges('Agent', 'grace', undefined, { tools: 'Read, Grep' });
+  assert.deepEqual([made?.set?.entered, made?.set?.left, made?.set?.kept], [['Read', 'Grep'], [], 0]);
+});
+
+test('a tool with a comma inside its brackets is one item, and a list is split at the commas outside them', () => {
+  assert.deepEqual(listItems('Read,Bash(git log --format=%H,%s) , ,Edit'), ['Read', 'Bash(git log --format=%H,%s)', 'Edit']);
+  assert.deepEqual(listItems(''), []);
+  assert.deepEqual(setChange(['a', 'b', 'b'], ['b', 'c', 'c']), { entered: ['c'], left: ['a'], kept: 1 });
+});
+
+test("the contract's laws hold of the lists read on real inputs", () => {
+  const broken = (ensures: Record<string, unknown>, input: unknown[], output: unknown) =>
+    Object.entries(ensures)
+      .filter(([, law]) => !(holds(law as never) as (run: { input: unknown[]; output: unknown }) => boolean)({ input, output }))
+      .map(([name]) => name);
+  for (const text of ['', 'Read', 'Read, Grep', 'Bash(git log --format=%H,%s), Read,', ' , ', 'a(b,c),d,(e,f)'])
+    assert.deepEqual(broken(listItemsSpec.ensures, [text], listItems(text)), [], text);
+  for (const [was, now] of [
+    [[], []],
+    [['a'], ['a']],
+    [
+      ['a', 'b'],
+      ['b', 'c'],
+    ],
+    [
+      ['a', 'a'],
+      ['a', 'a', 'b'],
+    ],
+  ] as const)
+    assert.deepEqual(broken(setChangeSpec.ensures, [was, now], setChange(was, now)), []);
 });

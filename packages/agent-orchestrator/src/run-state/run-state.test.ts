@@ -11,21 +11,23 @@ import { clockUntilOf, finishedAtOf, runInFactory, kindOf, type Listed, outcomeO
 const at = (h: number, m = 0) => new Date(Date.UTC(2026, 9, 4, h, m)).toISOString();
 
 /** A run that succeeded, created at 10:00, its work ended at 10:30, and `more` over it. */
-const listed = (more: Partial<Listed> = {}) => ({
-  id: 'r-1',
-  factory: null,
-  createdAt: at(10),
-  cancelledAt: null,
-  status: 'succeeded',
-  moving: false,
-  waitingOnYou: [],
-  waiting: null,
-  holding: null,
-  atWork: { endedAt: at(10, 30) },
-  toDecide: null,
-  assignee: null,
-  ...more,
-});
+const listed = (more: Partial<Listed> = {}) =>
+  ({
+    id: 'r-1',
+    factory: null,
+    createdAt: at(10),
+    cancelledAt: null,
+    status: 'succeeded',
+    moving: false,
+    waitingOnYou: [],
+    waiting: null,
+    holding: null,
+    atWork: { endedAt: at(10, 30) },
+    toDecide: null,
+    assignee: null,
+    pruned: null,
+    ...more,
+  }) satisfies Listed;
 
 test('a run is waiting where the bell counts it, though it still moves; in flight where it moves or runs; finished otherwise', () => {
   assert.equal(kindOf(listed({ status: 'failed', waitingOnYou: ['plan'] })), 'waiting', 'a step at its gate');

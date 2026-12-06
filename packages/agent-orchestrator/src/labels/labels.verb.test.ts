@@ -17,6 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { aFactory } from '../../test/factory-walks.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
+import type { Factory } from '../factory/factory.ts';
 import { factoryDoorMemory } from '../factory/door/memory.store.ts';
 
 /** A program run over fresh memory doors, a run `r-1` and a card `cache-a1` planted first: its exit. */
@@ -140,6 +141,26 @@ describe('REFUSED: a label its factory does not take, on a run or a card of it, 
     const read = value(carded);
     assert.equal(read.refused._tag, 'Invalid');
     assert.equal(read.text, card, 'nothing written');
+  });
+  test('a card edit that leaves a required key without a value is written and answers it; a run edit, and a factory requiring none, answer none', () => {
+    const edit = (factory: Partial<Factory>, edits: readonly string[]) =>
+      Effect.runSync(
+        Effect.exit(
+          Effect.gen(function* () {
+            yield* (yield* FactoryDoor).factories.create(aFactory('alpha', factory));
+            yield* (yield* CardDoor).cards.add(
+              CardName.read('cache-a1'),
+              '---\nworkflow: build\nfactory: alpha\nlabels:\n  team: core\n---\nCache the views.\n',
+            );
+            return yield* labelCard('cache-a1', edits);
+          }).pipe(Effect.provide(Layer.mergeAll(runDoorMemory(), cardDoorMemory(), factoryDoorMemory()))),
+        ),
+      );
+    const required = value(edit({ requiredLabels: ['team'], labelValues: { team: ['core', 'web'] } }, ['team-']));
+    assert.deepEqual(required.labels, {});
+    assert.deepEqual(required.labelsMissing, [{ key: 'team', takes: ['core', 'web'] }]);
+    assert.equal(value(edit({ requiredLabels: ['team'] }, ['stage=a'])).labelsMissing, undefined);
+    assert.equal(value(edit({}, ['team-'])).labelsMissing, undefined);
   });
   test('a key the factory names not is set on a run whose work=store stands, and a value it takes is set', () => {
     assert.deepEqual(value(inAlpha(labelRun('r-2', ['area=x']))).labels, { work: 'store', area: 'x' });

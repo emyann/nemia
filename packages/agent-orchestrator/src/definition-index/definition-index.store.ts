@@ -22,7 +22,7 @@ import { stepFiles } from '../folder/folder.ts';
 import { workflowsIn } from '../folder/folder.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable } from '../list-watch/index.ts';
+import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable, WATCHED_KINDS } from '../list-watch/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
@@ -334,13 +334,17 @@ export const indexSweep = Effect.fn('indexSweep')(function* () {
 /**
  * The revision of each definition, worked out with no write (`definitionsNumbered`) and read once: `of` is the revision a reader is
  * served for an agent, a skill or a workflow in a namespace (`revisionTable`, the highest among the records that name it), and `words`
- * the revision of the index's record of a factory's rules and instruction, one past the head where a sweep has not written it yet.
+ * the revision of the index's record of a factory's rules and instruction, one past the head where a sweep has not written it yet. A
+ * skill's also counts the records beside its definition that its object reads (the catalogs, whose label it carries), a removed one
+ * by its tombstone's revision, so a catalog's label set or removed moves the skills' revision as a watch from before it is to send them.
  * @param withFactoryWords Whether each factory's rules and instruction are read too, which `words` answers from and a reader of agents,
  * skills and workflows has no need of; off by default, since reading them costs each factory's files on every call.
  */
 export const definitionRevisionsNow = Effect.fn('definitionRevisionsNow')(function* (withFactoryWords = false) {
   const { head, held } = yield* definitionsNumbered(withFactoryWords);
-  const tables = new Map([[DEFINITIONS_PREFIX, held]]);
+  const tables = new Map<string, ReadonlyMap<string, number>>([[DEFINITIONS_PREFIX, held]]);
+  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
+  for (const { prefix } of WATCHED_KINDS.Skill) if (prefix !== DEFINITIONS_PREFIX) tables.set(prefix, yield* keyspace.touched(prefix));
   const kinds = {
     Agent: revisionTable('Agent', tables),
     Skill: revisionTable('Skill', tables),

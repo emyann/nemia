@@ -6,13 +6,17 @@
  */
 import { root } from '../../test/harness.ts';
 import { test } from 'vitest';
+import { Layer, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import type { Catalog, CatalogList, Skill, Table } from 'objects';
-import { app } from '../app.ts';
+import { WatchedObject, watchEventOf, type Catalog, type CatalogList, type Skill, type Table } from 'objects';
+import { app, appOf, liveOf } from '../app.ts';
+import { Beats } from '../layer.ts';
+import { until } from '../../test/waits.ts';
+import { definitionsIndexed } from 'agent-orchestrator/testing';
 
 const json = { 'content-type': 'application/json' };
 const upstream = scratch('nemia-api-catalogs-repo-');
@@ -117,4 +121,67 @@ test('a catalog is added, listed, read and given a trust label, which an install
   const after = (await (await send('GET', '/api/skills/tidy')).json()) as Skill;
   assert.equal(after.status.installed?.catalog, undefined);
   assert.equal(fs.existsSync(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md')), true, 'the skill stays installed');
+});
+
+const WatchEvent = watchEventOf(WatchedObject);
+
+test('a label set on a catalog moves the skills installed from it: a watch of the skills from before it is sent the skill MODIFIED at a higher resourceVersion', async (t) => {
+  const watched = appOf(
+    Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), watch: '50 millis', feed: '50 millis' })),
+  ).app;
+  const wipes = repository('wipes', { 'wipe/SKILL.md': '---\nname: wipe\ndescription: Wipes.\n---\nWipe.\n' });
+  assert.equal((await send('POST', '/api/catalogs', { source: wipes })).status, 201);
+  assert.equal((await send('POST', '/api/skills/install', { source: wipes, skill: 'wipe' })).status, 201);
+  await definitionsIndexed(root);
+  const before = (await (await send('GET', '/api/skills/wipe')).json()) as Skill;
+  const list = (await (await send('GET', '/api/skills')).json()) as { metadata: { resourceVersion: string } };
+
+  const gone = new AbortController();
+  const res = await watched.request(`/api/skills?watch=true&resourceVersion=${list.metadata.resourceVersion}`, { signal: gone.signal });
+  assert.equal(res.status, 200);
+  const events: (typeof WatchEvent.Type)[] = [];
+  const reader = res.body?.getReader();
+  assert.ok(reader, 'the stream has a body');
+  const decoder = new TextDecoder();
+  let held = '';
+  const read = (async () => {
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done) return;
+      held += decoder.decode(value, { stream: true });
+      let end: number;
+      while ((end = held.indexOf('\n\n')) !== -1) {
+        const data = held
+          .slice(0, end)
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trimStart())
+          .join('\n');
+        held = held.slice(end + 2);
+        if (data !== '') events.push(Schema.decodeUnknownSync(Schema.fromJsonString(WatchEvent))(data));
+      }
+    }
+  })();
+  try {
+    await until(t, () => events.some((e) => e.type === 'BOOKMARK'), 'the first BOOKMARK', { everyMs: 20 });
+    const catalog = (await (await send('GET', '/api/catalogs/wipes')).json()) as Catalog;
+    const moved = await send('PUT', '/api/catalogs/wipes', {
+      metadata: { name: 'wipes', resourceVersion: catalog.metadata.resourceVersion },
+      spec: { ...catalog.spec, trust: 'official' },
+    });
+    assert.equal(moved.status, 200, await moved.clone().text());
+    await until(
+      t,
+      () => events.some((e) => e.type === 'MODIFIED' && e.object.metadata.name === 'wipe'),
+      'the skill arrives MODIFIED after the label was set',
+      { everyMs: 20 },
+    );
+    const sent = events.find((e) => e.type === 'MODIFIED' && e.object.metadata.name === 'wipe');
+    assert.ok(Number(sent?.object.metadata.resourceVersion) > Number(before.metadata.resourceVersion), 'at a revision past the one read');
+  } finally {
+    gone.abort();
+    await reader.cancel().catch(() => undefined);
+    await read;
+    await send('DELETE', '/api/catalogs/wipes');
+  }
 });

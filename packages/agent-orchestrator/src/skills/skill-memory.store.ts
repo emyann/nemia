@@ -181,7 +181,8 @@ export function skillDoorMemory() {
           throw new Missing({ message: `${from} has no skill named ${name}: a skill is a folder holding a SKILL.md. Name one it holds.` });
         asRefusal(() => skillEntryOf(path.posix.join(from, name, 'SKILL.md'), name, source));
         const dir = path.posix.join(to, name);
-        if (held.has(dir))
+        const over = where?.over;
+        if (held.has(dir) && (over === undefined || versionOf(held.get(dir) ?? '', othersAt(dir)) !== over))
           throw new Conflict({ message: `${SKILLS_FOLDER}/${name} is there already, in ${to}: give it as it is, or remove it first.` });
         const others = othersAt(path.posix.join(from, name));
         held.set(dir, source);

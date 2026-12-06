@@ -406,6 +406,19 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                agent's words reach the step under its name, never as yours
                                each tool's words: tools.md#say
                                on the port: say
+  nemia skills add <source> [--skill <name>] [--ref <ref>]
+                               a skill installed from its source into your library: its whole folder at
+                               one commit, scripts and pictures too, with its license, pinned. The source
+                               is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute
+                               path of a git repository on this machine. Add it to a factory with
+                               nemia library add skill <name> --factory <factory>
+                               CLI only: the api serves it as the Skill's `install` verb of `objects`' Api (`POST /api/skills/install`), which calls this entry's handler: no route of its own
+  nemia skills update [<name>] [--discard-edits]
+                               an installed skill updated to the commit its ref names now, listing the
+                               files it changed. A skill you edited is kept, and the update refused,
+                               unless you add --discard-edits. With no name, lists each installed skill
+                               and what an update would change, and writes nothing
+                               CLI only: the api serves it as the Skill's `update` verb of `objects`' Api (`POST /api/skills/:name/update`), which calls this entry's handler: no route of its own
   nemia agents run user <name> --brief <words>
                                an agent of the user library tried on a short brief, in a folder of its own,
                                capped at $1

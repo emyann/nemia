@@ -330,6 +330,7 @@ const SKILL_DETAIL = {
   body: 'Write them.\n',
   users: [{ from: 'user', name: 'scribe' }],
   copyHint: "mkdir -p '/repo/.claude/skills' && cp -r '/store/workflows/skills/write-a-note' '/repo/.claude/skills/'",
+  installed: null,
 };
 
 async function skillForm(props: Record<string, unknown>) {

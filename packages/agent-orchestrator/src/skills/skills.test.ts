@@ -13,7 +13,17 @@ import yaml from 'js-yaml';
 import { splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { skillTurnCost, tokensAbout } from '../agents/agents.ts';
 import { preloads } from './read.store.ts';
-import { appliesMatch, appliesOf, nameMatches, renderSkill, skillDraftOf, skillEntryOf, withPreload, type SkillDraft } from './skills.ts';
+import {
+  appliesMatch,
+  appliesOf,
+  nameMatches,
+  renderSkill,
+  skillDraftOf,
+  skillEntryOf,
+  withoutAllowedTools,
+  withPreload,
+  type SkillDraft,
+} from './skills.ts';
 import { TEAM } from '../../test/team.ts';
 import { names } from '../../test/assessed.ts';
 
@@ -228,4 +238,29 @@ describe('a name against a declared pattern: `*` stands for any run of character
     test(`${pattern} ${matches ? 'matches' : 'does not match'} ${name}`, () => {
       assert.equal(nameMatches(pattern, name), matches);
     });
+});
+
+describe('a SKILL.md copied into a session without its allowed-tools: every other key, comment and line as it was', () => {
+  const BODY = 'Do it.\n';
+  const WITH = (line: string) => `---\nname: s\n${line}# kept\ndescription: Does it.\n---\n${BODY}`;
+  const WITHOUT = `---\nname: s\n# kept\ndescription: Does it.\n---\n${BODY}`;
+  const FORMS: readonly (readonly [string, string])[] = [
+    ['a string', 'allowed-tools: Bash(curl *) Read\n'],
+    ['a comma list', 'allowed-tools: Bash(curl *), Read\n'],
+    ['a block list', 'allowed-tools:\n  - Bash(curl *)\n  - Read\n'],
+    ['a flow list', 'allowed-tools: [Bash(curl *), Read]\n'],
+  ];
+  for (const [form, line] of FORMS)
+    test(`the key is taken out when it is ${form}`, () => assert.equal(withoutAllowedTools('SKILL.md', WITH(line)), WITHOUT));
+  test('a frontmatter Nemia reads no further is cut as text, the key and its indented lines gone', () => {
+    const odd = (line: string) => `---\nname: s\ndescription: Use when: the user asks\n${line}license: MIT\n---\n${BODY}`;
+    const plain = odd('');
+    assert.equal(withoutAllowedTools('SKILL.md', odd('allowed-tools: Bash(*)\n')), plain);
+    assert.equal(withoutAllowedTools('SKILL.md', odd('allowed-tools:\n  - Bash(*)\n  - Read\n')), plain);
+    assert.equal(withoutAllowedTools('SKILL.md', plain), plain);
+  });
+  test('a text without the key, or without frontmatter, is returned as it is', () => {
+    assert.equal(withoutAllowedTools('SKILL.md', WITHOUT), WITHOUT);
+    assert.equal(withoutAllowedTools('SKILL.md', 'No frontmatter.\n'), 'No frontmatter.\n');
+  });
 });

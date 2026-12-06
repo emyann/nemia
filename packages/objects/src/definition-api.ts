@@ -20,7 +20,7 @@ import {
   AgentTry,
   AgentWrite,
 } from './agent.ts';
-import { Skill, SkillDrafted, SkillFiles, SkillList, SkillWrite } from './skill.ts';
+import { Skill, SkillDrafted, SkillFiles, SkillInstall, SkillList, SkillUpdate, SkillUpdated, SkillWrite } from './skill.ts';
 import {
   stepName,
   cardParams,
@@ -351,6 +351,23 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   }).annotate(
     OpenApi.Description,
     "Copies a builtin skill into the person's library, recording the builtin's digest so a later change is flagged.",
+  ),
+  HttpApiEndpoint.post('install', '/api/skills/install', {
+    payload: SkillInstall,
+    success: SkillMade,
+    error: definitionErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Installs a skill from its source into the person's library: its whole folder at one commit, pinned, with its license beside it. Refused with a 409 where the library holds that name already.",
+  ),
+  HttpApiEndpoint.post('update', '/api/skills/:name/update', {
+    params: libraryParams,
+    payload: SkillUpdate,
+    success: SkillUpdated,
+    error: definitionErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Updates an installed skill to the commit its ref names now, and answers the files it changed; with dryRun it writes nothing. Refused with a 409 naming the edited files where the person's library holds an edit, unless discardEdits is set.",
   ),
   HttpApiEndpoint.get('filesLibrary', '/api/skills/:name/files', {
     params: libraryParams,

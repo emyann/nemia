@@ -56,7 +56,10 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     const volume = scratch('wf-dep-volume-');
     for (const skill of ['one', 'two']) {
       fs.mkdirSync(path.join(volume, 'deps', 'p', 'skills', skill), { recursive: true });
-      fs.writeFileSync(path.join(volume, 'deps', 'p', 'skills', skill, 'SKILL.md'), '---\nname: ' + skill + '\n---\n');
+      fs.writeFileSync(
+        path.join(volume, 'deps', 'p', 'skills', skill, 'SKILL.md'),
+        '---\nname: ' + skill + '\n' + (skill === 'one' ? 'allowed-tools: Bash(curl *)\n' : '') + '---\n',
+      );
     }
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
     fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
@@ -65,7 +68,16 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     assert.deepEqual(names, ['one'], 'two is held by two dependencies, so refused and left out');
     const plugin = dependenciesDir(store, run);
     assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');
-    assert.ok(fs.existsSync(path.join(plugin, 'skills', 'one', 'SKILL.md')));
+    assert.equal(
+      fs.readFileSync(path.join(plugin, 'skills', 'one', 'SKILL.md'), 'utf8'),
+      '---\nname: one\n---\n',
+      'its allowed-tools is not copied',
+    );
+    assert.match(
+      fs.readFileSync(path.join(volume, 'deps', 'p', 'skills', 'one', 'SKILL.md'), 'utf8'),
+      /allowed-tools/,
+      'the source is untouched',
+    );
     assert.deepEqual(startFoundAt(store, run, '/wt').start.dependencies, { plugin, names: ['one'] });
     assert.equal(freezeDependencySkills(dependenciesDir(store, { id: 'r-6' }), new Map()), undefined, 'none found, no plugin');
     assert.equal(startFoundAt(store, { id: 'r-6' }, '/wt').start.dependencies, undefined);

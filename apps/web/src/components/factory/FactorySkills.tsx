@@ -120,9 +120,16 @@ function SkillRow({
         </span>
       </Cell>
       <Cell data-skill-held>
-        <Body size="medium" component="span">
-          {heldWords(skill)}
-        </Body>
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <Body size="medium" component="span">
+            {heldWords(skill)}
+          </Body>
+          {skill.installed !== null && (
+            <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
+              {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
+            </Body>
+          )}
+        </span>
       </Cell>
       <Cell data-skill-reaches>
         <Body size="medium" component="span">

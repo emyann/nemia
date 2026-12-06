@@ -39,7 +39,7 @@ import { agentUsers } from '../folder/folder.store.ts';
 import { agentVersion } from './read.store.ts';
 import { copySkillFiles, preloads, readSkillRules, skillsFor, skillVersion } from '../skills/read.store.ts';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
-import { appliesOf, type SkillRule } from '../skills/skills.ts';
+import { appliesOf, withoutAllowedTools, type SkillRule } from '../skills/skills.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
 import { isDirectory, runsDir } from '../record/record.store.ts';
@@ -53,6 +53,21 @@ import { Conflict, Missing } from '../refusal/refusal.ts';
 export function writePluginManifest(plugin: string, manifest: string) {
   fs.mkdirSync(path.join(plugin, '.claude-plugin'), { recursive: true });
   fs.writeFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), manifest);
+}
+
+/**
+ * The skill folder `from` copied as files into `to` (`copySkillFiles`), its SKILL.md without its `allowed-tools` (`withoutAllowedTools`):
+ * a skill copied into a session's plugin grants it no tool, whatever its source, and the source folder is never written.
+ * @param name What a refusal calls the skill.
+ * @param from The skill's folder.
+ * @param to The folder in the plugin it is copied into.
+ */
+function copiedWithoutAllows(name: string, from: string, to: string) {
+  copySkillFiles(from, to);
+  const file = path.join(to, 'SKILL.md');
+  const text = fs.readFileSync(file, 'utf8');
+  const plain = withoutAllowedTools(`${name}/SKILL.md`, text);
+  if (plain !== text) fs.writeFileSync(file, plain);
 }
 
 /**
@@ -74,8 +89,12 @@ export function freezeDependencySkills(plugin: string, found: ReadonlyMap<string
       2,
     ) + '\n',
   );
-  for (const [name, dir] of names) copySkillFiles(dir, path.join(plugin, 'skills', name));
-  return names.map(([name]) => name).sort();
+  const copied: string[] = [];
+  for (const [name, dir] of names) {
+    copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
+    copied.push(name);
+  }
+  return copied.sort();
 }
 
 /**
@@ -124,7 +143,7 @@ export function writeAgentFiles(home: string, run: Pick<Run, 'id'>, steps: reado
           `${step.name}: the skill ${name} of ${agent.name} is not where the load found it${from ? ` — ${from.message}` : ''}.`,
         );
       const bare = bareSkillOf(name);
-      copySkillFiles(from, path.join(plugin, 'skills', bare));
+      copiedWithoutAllows(name, from, path.join(plugin, 'skills', bare));
       return preloads(from)
         ? { name: bare, whole: splitFrontmatter(`${name}/SKILL.md`, fs.readFileSync(path.join(from, 'SKILL.md'), 'utf8')).body }
         : { name: bare };

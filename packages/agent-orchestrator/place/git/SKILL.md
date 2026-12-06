@@ -105,6 +105,10 @@ and no process between, and you need not ask any of them. What each takes and an
 - `clone` — a repository named by its URL made into a folder, with the machine's own credentials and no prompt for one:
   `{ "url", "into" }` answers `{ "repo", "made" }`, `made` false when `into` holds a repository already, and nothing fetched then. It
   refuses an `into` holding anything else, and a clone git will not make, naming the setup the URL needs, nothing left behind.
+- `snapshot` — one commit of a remote written into an empty folder as a tree, with no `.git`, with the machine's own credentials and no
+  prompt for one: `{ "url", "ref", "into" }` answers `{ "commit", "ref" }`. `ref` is a branch or a tag, or null for the remote's default
+  branch, which is named in the answer. Only that commit is fetched. It refuses an `into` holding anything, and a remote or a ref git cannot
+  reach, nothing left behind.
 - `init` — a folder made a repository a run can cut a worktree from: `{ "dir" }` answers `{ "repo", "made" }`. The folder is made
   where it is missing, `git init` where it is no repository's top, and one empty first commit where it has none, adding none of its
   files; `made` false for a repository with a commit already, nothing touched. It refuses a relative `dir`, a file, and a commit git

@@ -130,6 +130,8 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['agents card', 'cli'],
       ['agents sources', 'cli'],
       ['agents custom', 'cli'],
+      ['skills add', 'cli'],
+      ['skills update', 'cli'],
       ['agents run', 'cli'],
       ['cancel', 'typed'],
       ['hold', 'cli'],

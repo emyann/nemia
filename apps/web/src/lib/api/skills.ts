@@ -8,6 +8,7 @@ import {
   type DefinitionOrigin,
   type Skill,
   type SkillHeldIn,
+  type SkillInstalled,
   type SkillList,
   type SkillOff,
   type SkillReach,
@@ -87,6 +88,8 @@ export type FactorySkillRow = {
   reach: SkillReach;
   off: SkillOff | null;
   usedBy: string[];
+  /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
+  installed: SkillInstalled | null;
 };
 
 /** A Skill, as the factory's Skills page lists it (`FactorySkillRow`). */
@@ -100,6 +103,7 @@ const factorySkillRowOf = (skill: SkillList['items'][number]) =>
     reach: skill.status.reach,
     off: skill.status.off,
     usedBy: [...new Set(skill.status.usedBy.map((user) => user.name))],
+    installed: skill.status.installed ?? null,
   }) satisfies FactorySkillRow;
 
 /**
@@ -169,6 +173,8 @@ export type SkillDetail = {
   body: string;
   users: SkillUser[];
   copyHint: string | null;
+  /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
+  installed: SkillInstalled | null;
 };
 
 /** A skill written, as its page now reads it. */
@@ -201,6 +207,7 @@ const skillDetailOf = (skill: Skill) =>
     body: skill.spec.body,
     users: skill.status.usedBy.map((u) => ({ ...u })),
     copyHint: skill.status.copyHint,
+    installed: skill.status.installed ?? null,
   }) satisfies SkillDetail as SkillDetail;
 
 /**

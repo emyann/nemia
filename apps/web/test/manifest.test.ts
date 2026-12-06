@@ -60,10 +60,9 @@ test('the head links the manifest, the favicon and the apple-touch icon', () => 
   assert.equal(pngSize(path.join(PUBLIC, touch)), '180x180', 'apple-touch-icon size');
 });
 
-test('the theme colour matches the manifest and has a light one', () => {
-  assert.equal(head(/<meta name="theme-color" content="([^"]+)" \/>/, 'theme-color')[1], manifest.theme_color);
-  assert.ok(
-    /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)" \/>/.test(html),
-    'index.html has no theme-color for the light scheme',
-  );
+test('the theme colour matches the manifest in dark and is the light background in light', () => {
+  const dark = head(/<meta name="theme-color" content="([^"]+)" media="\(prefers-color-scheme: dark\)" \/>/, 'dark theme-color');
+  assert.equal(dark[1], manifest.theme_color);
+  const light = head(/<meta name="theme-color" content="([^"]+)" media="\(prefers-color-scheme: light\)" \/>/, 'light theme-color');
+  assert.equal(light[1], '#faf9fa');
 });

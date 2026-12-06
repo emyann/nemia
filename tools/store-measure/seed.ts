@@ -9,8 +9,8 @@
  * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses and stats as a
  * daemon that has run on the store leaves them. A finished run is a build run's shape: four session steps in a chain (`plan`, `make`,
  * `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run in flight has one command node, `sleep
- * 3600`, which a pass files and only a daemon starts. `--finished 0` gives the same runs in flight and none finished: the store bar 3 of
- * `bars.ts` compares against.
+ * 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0` gives the same runs in flight and none
+ * finished: the store bar 3 of `bars.ts` compares against.
  *
  * It refuses, exit 2, an `--out` inside either live store, inside the checkout, or already holding files, before it writes anything;
  * exit 1 where a pass fails (naming the batch it reached) or the fence refused anything.
@@ -73,7 +73,8 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     ['--batch', '500', 1],
   ] as const) {
     const text = given[flag] ?? fallback;
-    if (!/^\d+$/.test(text) || Number(text) < least) return `${flag} ${text} is not a whole number from ${least}: ${flag} ${fallback}. ${USAGE}`;
+    if (!/^\d+$/.test(text) || Number(text) < least)
+      return `${flag} ${text} is not a whole number from ${least}: ${flag} ${fallback}. ${USAGE}`;
     counts[flag] = Number(text);
   }
   const out = path.resolve(raw);
@@ -85,7 +86,8 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   const inside = live.find((store) => under(out, store));
   if (inside) return `--out ${out} is inside ${inside}, a live store: name a folder outside both stores. ${USAGE}`;
   if (under(out, CHECKOUT)) return `--out ${out} is inside the checkout: name a folder outside it, in the temp folder. ${USAGE}`;
-  if (fs.existsSync(out) && fs.readdirSync(out).length > 0) return `--out ${out} already holds files: name a folder that is empty or not there. ${USAGE}`;
+  if (fs.existsSync(out) && fs.readdirSync(out).length > 0)
+    return `--out ${out} already holds files: name a folder that is empty or not there. ${USAGE}`;
   return { out, finished: counts['--finished'], open: counts['--open'], batch: counts['--batch'] } as SeedAsked;
 }
 
@@ -108,8 +110,8 @@ const STEPS = ['plan', 'make', 'check', 'finish'] as const;
 function volumeWritten(volume: string) {
   const files: [string, string][] = [
     ['workflows/agents/measurer.md', AGENT],
-    [`workflows/${PROBE_WORKFLOW}/probe.md`, '---\nrun: "true"\nagent: measurer\nplace: folder\n---\nExit at once.\n'],
-    [`workflows/${SEED_WORKFLOW}/hold.md`, '---\nrun: sleep 3600\nagent: measurer\nplace: folder\n---\nHold for an hour.\n'],
+    [`workflows/${PROBE_WORKFLOW}/probe.md`, '---\nrun: "true"\nagent: measurer\nplace: folder\n---\n'],
+    [`workflows/${SEED_WORKFLOW}/hold.md`, '---\nrun: sleep 3600\nagent: measurer\nplace: folder\n---\n'],
   ];
   for (const [file, text] of files) {
     fs.mkdirSync(path.dirname(path.join(volume, file)), { recursive: true });
@@ -148,7 +150,7 @@ function openRecord(id: string, at: number, wf: string, volume: string) {
   return {
     id,
     place: { kind: 'folder' },
-    workspace: path.join(wf, 'runs', id, 'work'),
+    workspace: os.tmpdir(),
     brief: `Seeded run ${id}\n\nA run in flight written by the store's measure.`,
     workflowDir: path.join(volume, 'workflows', SEED_WORKFLOW),
     workflow: [{ name: 'hold', after: [], body: 'Hold for an hour.', run: 'sleep 3600', workspace: 'folder' }],
@@ -174,6 +176,7 @@ function taskEvents(id: string, task: string, step: string, at: number, failed: 
 }
 
 /** The bytes of the files under `dir`. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
 function bytesUnder(dir: string): number {
   if (!fs.existsSync(dir)) return 0;
   let total = 0;
@@ -196,6 +199,25 @@ export type SeedRecord = {
   bytes: { wf: number; ae: number; volume: number };
 };
 
+/** Create the seeded factory, through the Factory door.
+ * @param orch The orchestrator's entry.
+ * @param wf The store's root.
+ * @param volume The volume's folder.
+ */
+async function factoryMade(orch: typeof import('agent-orchestrator'), wf: string, volume: string) {
+  await Effect.runPromise(
+    orch.doorAt(wf, (door) =>
+      door.factories.create({
+        name: SEEDED_FACTORY,
+        volumes: [{ path: volume, readOnly: false }],
+        workflows: [PROBE_WORKFLOW],
+        hires: {},
+        schedules: {},
+      } as never),
+    ) as Effect.Effect<unknown>,
+  );
+}
+
 /**
  * Write the seed asked: the volume, the factory, the runs and their journals, a pass after each batch, and `seed.json`.
  * @param asked What the seed was asked.
@@ -215,29 +237,23 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
     const served = await serving(root, fence);
     try {
       const rootLayer = orch.storeRootLayer(env);
-      const ae = path.join(root, 'ae');
-      await Effect.runPromise(
-        orch.doorAt(wf, (door) =>
-          door.factories.create({
-            name: SEEDED_FACTORY,
-            volumes: [{ path: volume, readOnly: false }],
-            workflows: [PROBE_WORKFLOW],
-            hires: {},
-            schedules: {},
-          } as never),
-        ) as Effect.Effect<unknown>,
-      );
+      const ae = path.join(wf, 'engine');
+      fs.mkdirSync(path.join(root, 'ae'), { recursive: true });
+      await factoryMade(orch, wf, volume);
       const journal = runtime.Journal.filesOps(ae);
       const now = Date.now();
       const pass = passOf(served, fence);
       const create = (record: { id: string }) =>
         Effect.runPromise(
-          Effect.flatMap(orch.RunDoor, (door) => door.runs.create(record as never)).pipe(Effect.provide(rootLayer)) as Effect.Effect<unknown>,
+          Effect.flatMap(orch.RunDoor, (door) => door.runs.create(record as never)).pipe(
+            Effect.provide(rootLayer),
+          ) as Effect.Effect<unknown>,
         );
       const tasks = async (id: string, at: number) => {
         for (const [i, step] of STEPS.entries()) {
           const cwd = path.join(wf, 'runs', id, 'work', step);
-          const tries = step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
+          const tries =
+            step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
           for (const [j, [task, failed]] of tries.entries())
             for (const event of taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd))
               await Effect.runPromise(journal.append(task, event as never) as Effect.Effect<unknown>);
@@ -263,7 +279,6 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         open.push(openId(n));
         await create(openRecord(openId(n), now - (asked.open - n) * 1000, wf, volume));
       }
-      await pass();
       progress(`open ${asked.open}`);
       const record: SeedRecord = {
         commit: commitHere(),
@@ -283,7 +298,6 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
   } finally {
     fence.uninstall();
   }
-  return undefined as never;
 }
 
 /**
@@ -301,7 +315,9 @@ export async function main(args: readonly string[]) {
     await seeded(asked, (line) => process.stdout.write(`${line}\n`));
     return 0;
   } catch (err) {
-    process.stderr.write(`store-measure seed: ${(err as Error).message}. The folder ${asked.out} holds what was written; remove it and run again.\n`);
+    process.stderr.write(
+      `store-measure seed: ${(err as Error).message}. The folder ${asked.out} holds what was written; remove it and run again.\n`,
+    );
     return 1;
   }
 }

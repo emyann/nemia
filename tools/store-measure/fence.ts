@@ -423,17 +423,21 @@ function fenceReads(state: FenceState) {
 /** What a read of the copy is classed as, by the seed's ids (`readClassOf`). */
 export type ReadClass = 'finished' | 'open' | 'probe' | 'store';
 
-/** The prefix of the id of each run the seed writes finished, and of each it leaves in flight; `measure-probe` names the warm measure's own. */
-export const SEEDED = { finished: 'measure-done-', open: 'measure-open-', probe: 'measure-probe' } as const;
+/**
+ * The prefix of the id of each run the seed writes finished, and of each it leaves in flight; `measure-probe-` begins the id of each run
+ * the warm measure starts.
+ */
+export const SEEDED = { finished: 'measure-done-', open: 'measure-open-', probe: 'measure-probe-' } as const;
 
 /**
- * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed, an open one, one of the measure's probes,
- * or anything else of the store. Task ids embed their run's id, so one prefix classes a run's key, record, journal and files alike.
+ * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed, an open one, one of the
+ * measure's probes, or anything else of the store. Task ids embed their run's id, so one prefix classes a run's key, record, journal
+ * and files alike.
  * @param keyOrPath The keyspace key, or the path, that was read.
  */
-export function readClassOf(keyOrPath: string): ReadClass {
-  if (keyOrPath.includes(SEEDED.finished)) return 'finished';
-  if (keyOrPath.includes(SEEDED.open)) return 'open';
+export function readClassOf(keyOrPath: string) {
+  if (keyOrPath.includes(SEEDED.finished)) return 'finished' satisfies ReadClass;
+  if (keyOrPath.includes(SEEDED.open)) return 'open' satisfies ReadClass;
   if (keyOrPath.includes(SEEDED.probe)) return 'probe';
   return 'store';
 }
@@ -446,23 +450,35 @@ function fenceContent(state: FenceState) {
     const key = `${call} ${at}`;
     state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
   };
-  replace(state, fs, 'readFileSync', (original) =>
-    function (this: unknown, ...args: unknown[]) {
-      counted('read', args[0]);
-      return original.apply(this, args);
-    },
+  replace(
+    state,
+    fs,
+    'readFileSync',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        counted('read', args[0]);
+        return original.apply(this, args);
+      },
   );
-  replace(state, fs.promises, 'readFile', (original) =>
-    function (this: unknown, ...args: unknown[]) {
-      counted('read', args[0]);
-      return original.apply(this, args);
-    },
+  replace(
+    state,
+    fs.promises,
+    'readFile',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        counted('read', args[0]);
+        return original.apply(this, args);
+      },
   );
-  replace(state, fs, 'openSync', (original) =>
-    function (this: unknown, ...args: unknown[]) {
-      if (!opensToWrite(args[1])) counted('open', args[0]);
-      return original.apply(this, args);
-    },
+  replace(
+    state,
+    fs,
+    'openSync',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        if (!opensToWrite(args[1])) counted('open', args[0]);
+        return original.apply(this, args);
+      },
   );
 }
 
@@ -474,23 +490,31 @@ function fenceRows(state: FenceState) {
     if (typeof name === 'string') state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
   };
   for (const call of ['all', 'get'])
-    replace(state, statement, call, (original) =>
-      function (this: unknown, ...args: unknown[]) {
-        const answer = original.apply(this, args);
-        for (const row of Array.isArray(answer) ? answer : [answer]) counted(row);
-        return answer;
-      },
+    replace(
+      state,
+      statement,
+      call,
+      (original) =>
+        function (this: unknown, ...args: unknown[]) {
+          const answer = original.apply(this, args);
+          for (const row of Array.isArray(answer) ? answer : [answer]) counted(row);
+          return answer;
+        },
     );
-  replace(state, statement, 'iterate', (original) =>
-    function (this: unknown, ...args: unknown[]) {
-      const inner = original.apply(this, args) as Iterable<unknown>;
-      return (function* () {
-        for (const row of inner) {
-          counted(row);
-          yield row;
-        }
-      })();
-    },
+  replace(
+    state,
+    statement,
+    'iterate',
+    (original) =>
+      function (this: unknown, ...args: unknown[]) {
+        const inner = original.apply(this, args) as Iterable<unknown>;
+        return (function* () {
+          for (const row of inner) {
+            counted(row);
+            yield row;
+          }
+        })();
+      },
   );
 }
 

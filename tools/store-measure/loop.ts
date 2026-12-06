@@ -155,7 +155,13 @@ async function measured(asked: LoopAsked, root: string, fence: Fence) {
     await built.runtime.dispose();
   }
   const ms = (ns: number) => ns / 1e6;
-  const loop: Spread = { p50: ms(delay.percentile(50)), p99: ms(delay.percentile(99)), max: ms(delay.max), count: delay.count };
+  const loop: Spread = {
+    p50: ms(delay.percentile(50)),
+    p95: ms(delay.percentile(95)),
+    p99: ms(delay.percentile(99)),
+    max: ms(delay.max),
+    count: delay.count,
+  };
   return { openRuns, passes: { cold, warm: spreadOf(warm) }, delay: loop, level: spreadOf(reads) };
 }
 

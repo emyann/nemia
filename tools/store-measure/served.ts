@@ -1,5 +1,5 @@
 /**
- * What the heap, start and warm measures share: the api's serving layer over a copy as the daemon builds it (`serving`), the pass the
+ * What the heap, start, warm and seed measures share: the api's serving layer over a copy as the daemon builds it (`serving`), the pass the
  * daemon runs on that app's own engine (`passOf`), Claude Code's config folder held in the copy (`inClaudeConfig`), the run list read a
  * page at a time (`listedWithin`) and the tasks counted (`tasksIn`).
  */
@@ -16,14 +16,16 @@ export type Served = Awaited<ReturnType<typeof serving>>;
  * The api's serving layer over the copy at `root`, as the daemon builds it, and the services a measure reads off its context.
  * @param root The folder holding the copy's `wf` and `ae`.
  * @param fence The fence over this process, armed for a read once the copy's token is seated.
+ * @param writing Whether the place may write, as the daemon's does: the daemon child's folders are made on the copy, which the fence keeps
+ *   the only folder written. Never for a pass over a copy of a real store, whose records name repositories.
  */
-export async function serving(root: string, fence: Fence) {
+export async function serving(root: string, fence: Fence, writing = false) {
   const { wf, env } = copyEnvOf(root);
   const token = seatedOn(wf);
   fence.arm('read');
   const orch = await import('agent-orchestrator');
   const api = await import('api/app');
-  const place = readOnlyPlace(orch.builtinGitPlace);
+  const place = writing ? orch.builtinGitPlace : readOnlyPlace(orch.builtinGitPlace);
   const built = await appOver(api, orch, place, env);
   const context = await built.runtime.runPromise(Effect.context());
   const services = context.mapUnsafe as Map<string, unknown>;
@@ -74,10 +76,11 @@ export async function listedWithin(s: Served) {
  * How many tasks the engine's store holds: the folders of its `tasks`, none where it has none.
  * @param root The folder holding the copy's `ae`.
  */
-export const tasksIn = (root: string) => {
-  const dir = path.join(root, 'ae', 'tasks');
-  return fs.existsSync(dir) ? fs.readdirSync(dir).length : 0;
-};
+export const tasksIn = (root: string) =>
+  [path.join(root, 'wf', 'engine', 'tasks'), path.join(root, 'ae', 'tasks')].reduce(
+    (sum, dir) => sum + (fs.existsSync(dir) ? fs.readdirSync(dir).length : 0),
+    0,
+  );
 
 /**
  * The pass the daemon runs, once, on the app's own engine, the app's context given, under the fence armed `read`, not `pass`: the pass

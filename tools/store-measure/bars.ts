@@ -14,7 +14,7 @@ export type Figures = {
   finishedRuns: number;
   /** The highest resident memory of the daemon, in MB. */
   residentPeakMb: number | null;
-  /** The idle window: its seconds, the processor time as a share of one core, the reads of finished runs, and the seconds that read any of the store. */
+  /** The idle window: its seconds, its processor share of one core, its reads of finished runs, and the seconds that read the store. */
   idle: { seconds: number; cpuShare: number; finishedReads: number; storeReadSeconds: number } | null;
   /** One run moving: the median processor time in ms and the median reads. */
   move: { cpuMs: number; reads: number } | null;
@@ -97,7 +97,8 @@ export const BARS: readonly Bar[] = [
     id: 6,
     name: "the runs list's answer, p95",
     limit: 'under 100 ms',
-    judge: (f) => (f.lists === null || f.lists.p95Ms === null ? unmeasured : verdict(f.lists.p95Ms < 100, `${f.lists.p95Ms.toFixed(0)} ms`)),
+    judge: (f) =>
+      f.lists === null || f.lists.p95Ms === null ? unmeasured : verdict(f.lists.p95Ms < 100, `${f.lists.p95Ms.toFixed(0)} ms`),
   },
   {
     id: 7,
@@ -115,8 +116,8 @@ export type BarRow = { id: number; name: string; limit: string; state: BarState;
  * @param figures What the command measured.
  * @param against Figures of the same store with its finished runs removed, which bar 3 needs.
  */
-export function barsOf(figures: Figures, against?: Figures): BarRow[] {
-  return BARS.map((bar) => ({ id: bar.id, name: bar.name, limit: bar.limit, ...bar.judge(figures, against) }));
+export function barsOf(figures: Figures, against?: Figures) {
+  return BARS.map((bar) => ({ id: bar.id, name: bar.name, limit: bar.limit, ...bar.judge(figures, against) }) satisfies BarRow);
 }
 
 /**

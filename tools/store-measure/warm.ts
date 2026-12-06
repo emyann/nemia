@@ -1,44 +1,39 @@
 /**
- * What a warm pass allocates, and what a daemon of warm passes holds in memory, measured on a copy of the store: `node
- * tools/store-measure/warm.ts [--from <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--seconds N] [--every ms] [--boards N]
- * [--json <file>] [--compare <warm.json>]`.
+ * What a warm pass allocates, and what a warm daemon does, measured on a copy of the store: `node tools/store-measure/warm.ts [--from
+ * <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>] [--compare <warm.json>]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`), builds the api's serving layer over the copy
- * (`serving`) and runs a first pass and `--warmup` more on the app's own engine (`passOf`). Then two measures on that one warm app,
- * neither forcing a collection (a forced collection is what made the heap measure's figures say less than a daemon holds):
+ * (`serving`) and runs a first pass and `--warmup` more on the app's own engine (`passOf`). Then, on that one warm app, a pass's cost:
+ * `--passes` passes back to back with nothing else running and nothing written between them, each under the inspector's sampling heap
+ * profiler with the objects already collected counted (`allocation.ts`, no collection forced). It reports each pass's milliseconds (the
+ * profiler slows it, so they are an upper bound) and bytes allocated, the top sites by the frame that allocated and by the nearest frame of
+ * the checkout, the cost per run held, what each read of the disk and spawned, and the milliseconds of the pass's status step (the span
+ * `runStatusesObserved`), timed by a tracer given to the pass.
  *
- * - a pass's cost: `--passes` passes back to back with nothing else running and nothing written between them, each under the inspector's
- *   sampling heap profiler with the objects already collected counted (`allocation.ts`). It reports each pass's milliseconds (the
- *   profiler slows it, so they are an upper bound) and bytes allocated, the top sites by the frame that allocated and by the nearest
- *   frame of the checkout, and the cost per run held;
- *   It reports too the milliseconds of the pass's status step (the span `runStatusesObserved`), timed by a tracer given to the pass;
- * - resident memory: for `--seconds`, a pass every `--every` ms with `--boards` boards reading meanwhile (`board.ts`), the used heap and
- *   the current resident memory sampled every 50 ms, reported by p50 and peak.
+ * Then the real daemon, in a child on the same copy (`daemon.ts`): its resident memory and heap over the whole run, `--idle` seconds with
+ * nothing written (the processor time and the reads of each second, by class: finished runs, runs in flight, the rest of the store),
+ * `--probes` runs of a command node started one after another (queued to session started, session ended to the daemon acting, and what
+ * one run moving costs), and `--lists` calls of each run read of the board (their answer times and what each read). The simulated
+ * resident window an earlier measure ran (`--seconds`, `--every`, `--boards`) is gone: a daemon's own loop is what is measured now.
  *
- * It prints, and with `--json` writes, the report; with `--compare`, each figure beside the earlier report's. The heap limit is
+ * It prints, and with `--json` writes, the report and the bars it reads (`bars.ts`); with `--compare`, each figure beside the earlier
+ * report's, and bar 3 (one run moving) judged against it where it is a report of the same store with no finished run. The heap limit is
  * Node's, which a step's session sets lower than the server's (about 4.1 GB), so a baseline is taken with `--max-old-space-size=4096`,
- * recorded as `node.heapLimitMb`: a first pass over a store this size may not complete under a smaller one, as a start's does not
- * (`start.ts`). It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be called with.
+ * recorded as `node.heapLimitMb`. It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be called with.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { Tracer } from 'effect';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
-import { boardsReading, type BoardsRead } from './board.ts';
+import { barsOf, barsRendered, type BarRow } from './bars.ts';
+import { daemonRun, figuresOf, type DaemonReport } from './daemon.ts';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
 import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
-import { gapOf, tabled, watchResident, type Resident } from './sample.ts';
-import { inClaudeConfig, listedWithin, passOf, serving, tasksIn, type Served } from './served.ts';
-
-/**
- * The daemon's pass interval, in ms: the orchestrator's `DEFAULT_EVERY_MS`, held equal by the guard test, since a value of the
- * orchestrator loads after the fence.
- */
-export const WARM_EVERY_MS = 4_000;
+import { tabled } from './sample.ts';
+import { inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
 
 /** What the warm measure was asked. */
 export type WarmAsked = {
@@ -46,17 +41,17 @@ export type WarmAsked = {
   engine: string;
   warmup: number;
   passes: number;
-  seconds: number;
-  every: number;
-  boards: number;
+  idle: number;
+  probes: number;
+  lists: number;
   json?: string;
   compare?: string;
 };
 
 const USAGE =
-  'usage: node tools/store-measure/warm.ts [--from <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--seconds N] [--every ms] [--boards N] [--json <file>] [--compare <warm.json>]';
+  'usage: node tools/store-measure/warm.ts [--from <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>] [--compare <warm.json>]';
 
-const FLAGS = ['--from', '--engine', '--warmup', '--passes', '--seconds', '--every', '--boards', '--json', '--compare'];
+const FLAGS = ['--from', '--engine', '--warmup', '--passes', '--idle', '--probes', '--lists', '--json', '--compare'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -85,9 +80,9 @@ export function warmArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   for (const [flag, fallback, least] of [
     ['--warmup', '2', 0],
     ['--passes', '5', 1],
-    ['--seconds', '300', 1],
-    ['--every', String(WARM_EVERY_MS), 0],
-    ['--boards', '2', 0],
+    ['--idle', '70', 0],
+    ['--probes', '40', 0],
+    ['--lists', '100', 0],
   ] as const) {
     const raw = given[flag] ?? fallback;
     if (!/^\d+$/.test(raw) || Number(raw) < least)
@@ -100,27 +95,13 @@ export function warmArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     engine,
     warmup: counts['--warmup'],
     passes: counts['--passes'],
-    seconds: counts['--seconds'],
-    every: counts['--every'],
-    boards: counts['--boards'],
+    idle: counts['--idle'],
+    probes: counts['--probes'],
+    lists: counts['--lists'],
     json: at('--json'),
     compare: at('--compare'),
   } as WarmAsked;
 }
-
-/** What the resident window saw: its passes, the resident memory and heap by p50 and peak, how blind the samples were, and the reads. */
-export type WarmResident = {
-  seconds: number;
-  every: number;
-  boards: number;
-  passes: Spread;
-  rssMb: { p50: number; peak: number };
-  heapMb: { p50: number; peak: number };
-  samples: number;
-  blindMs: number;
-  reads: BoardsRead['reads'];
-  unanswered: BoardsRead['unanswered'];
-};
 
 /**
  * One profiled pass: its milliseconds and bytes, what it read of the disk (`reads`, by call), the paths it read most (`top`, from the
@@ -154,7 +135,8 @@ export type WarmMeasure = {
   judgedInFull: { runs: number; byClause: Record<string, string[]> };
   sites: Site[];
   nemiaSites: Site[];
-  resident: WarmResident;
+  daemon: DaemonReport | null;
+  bars: BarRow[];
   refusals: Fence['refusals'];
 };
 
@@ -237,41 +219,7 @@ async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fen
   };
 }
 
-/** The resident window: passes every `every` ms for `seconds`, the boards reading, the heap and the resident memory sampled. */
-async function windowed(s: Served, pass: () => Promise<unknown>, asked: WarmAsked) {
-  const samples: Resident[] = [];
-  const times: number[] = [];
-  const stop = watchResident((sample) => samples.push(sample));
-  const end = performance.now() + asked.seconds * 1000;
-  const run = (async () => {
-    do {
-      const t0 = performance.now();
-      await pass();
-      times.push(performance.now() - t0);
-      await sleep(Math.max(0, Math.min(asked.every - (performance.now() - t0), end - performance.now())));
-    } while (performance.now() < end);
-  })();
-  const { reads, unanswered } = await Promise.all([run, boardsReading(s.built.app, s.token, asked.boards, run)]).then(([, r]) => r);
-  stop();
-  const of = (pick: (r: Resident) => number) => {
-    const spread = spreadOf(samples.map(pick));
-    return { p50: spread.p50, peak: spread.max };
-  };
-  return {
-    seconds: asked.seconds,
-    every: asked.every,
-    boards: asked.boards,
-    passes: spreadOf(times),
-    rssMb: of((r) => r.rssMb),
-    heapMb: of((r) => r.heapMb),
-    samples: samples.length,
-    blindMs: gapOf(samples.map((r) => r.t)),
-    reads,
-    unanswered,
-  } satisfies WarmResident;
-}
-
-/** The measure of the copy at `root`: the first pass and the warm-up, the profiled passes, then the resident window. */
+/** The measure of the copy at `root`: the first pass and the warm-up, then the profiled passes. */
 async function measured(asked: WarmAsked, root: string, fence: Fence) {
   const s = await serving(root, fence);
   try {
@@ -285,9 +233,8 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     timer.times.length = 0;
     const cost = await profiled(pass, asked.passes, fence, root);
     const statusStep = spreadOf(timer.times);
-    const resident = await windowed(s, pass, asked);
     const judgedInFull = heldOut(await pass());
-    return { counts, ...cost, statusStep, judgedInFull, resident };
+    return { counts, ...cost, statusStep, judgedInFull };
   } finally {
     await s.built.runtime.dispose();
   }
@@ -339,7 +286,72 @@ export function readsRendered(report: WarmMeasure, before?: WarmMeasure) {
   return tabled('disk and processes per warm pass', [...rows, ...commandRows, ...pathRows], report, before);
 }
 
-/** The table of the pass's cost and the resident window, beside `before` where given. */
+/** The rows of the daemon child's figures: its memory, its start, its idle window, its probes and its lists. */
+const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
+  ['daemon ended (completed)', (m) => (m.daemon ? `${m.daemon.ended} (${m.daemon.completed})` : '—')],
+  ['resident p50, MB', (m) => (m.daemon ? one(m.daemon.resident.rssMb.p50) : '—')],
+  ['resident peak, MB', (m) => (m.daemon ? one(m.daemon.resident.rssMb.peak) : '—')],
+  ['used heap p50, peak, MB', (m) => (m.daemon ? `${one(m.daemon.resident.heapMb.p50)}, ${one(m.daemon.resident.heapMb.peak)}` : '—')],
+  ['samples (blind ms)', (m) => (m.daemon ? `${m.daemon.samples.count} (${one(m.daemon.samples.blindMs)})` : '—')],
+  ['start: first answer, ms', (m) => (m.daemon?.firstAnswerMs == null ? '—' : one(m.daemon.firstAnswerMs))],
+  [
+    'sessions started (of wanted), ms',
+    (m) =>
+      m.daemon?.sessions
+        ? `${m.daemon.sessions.spawned} of ${m.daemon.sessions.wanted}, ${m.daemon.sessions.ms === null ? '—' : one(m.daemon.sessions.ms)}`
+        : '—',
+  ],
+  [
+    'idle: processor share of one core',
+    (m) => (m.daemon?.idle ? `${(m.daemon.idle.cpuShare * 100).toFixed(2)}% over ${m.daemon.idle.seconds} s` : '—'),
+  ],
+  ['idle: resident p50, peak, MB', (m) => (m.daemon?.idle ? `${one(m.daemon.idle.rssMb.p50)}, ${one(m.daemon.idle.rssMb.peak)}` : '—')],
+  ...(['finished', 'open', 'store'] as const).map(
+    (c) =>
+      [
+        `idle: read of ${c === 'finished' ? 'finished runs' : c === 'open' ? 'runs in flight' : 'the rest of the store'}`,
+        (m: WarmMeasure) => (m.daemon?.idle ? `${m.daemon.idle.reads[c].reads} reads, ${m.daemon.idle.reads[c].rows} rows` : '—'),
+      ] satisfies [string, (m: WarmMeasure) => string],
+  ),
+  ['idle: seconds that read the store', (m) => (m.daemon?.idle ? String(m.daemon.idle.storeReadSeconds) : '—')],
+  [
+    'probe: queued to started, p50, p95 ms',
+    (m) => (m.daemon?.probes ? `${one(m.daemon.probes.queuedToStarted.p50)}, ${one(m.daemon.probes.queuedToStarted.p95)}` : '—'),
+  ],
+  [
+    'probe: ended to acted on, p50, p95 ms',
+    (m) => (m.daemon?.probes ? `${one(m.daemon.probes.endedToActed.p50)}, ${one(m.daemon.probes.endedToActed.p95)}` : '—'),
+  ],
+  [
+    'one run moving: processor ms, reads (p50)',
+    (m) => (m.daemon?.probes ? `${one(m.daemon.probes.move.cpuMs.p50)}, ${m.daemon.probes.move.reads.p50}` : '—'),
+  ],
+  [
+    'runs list: p50, p95 ms, reads p50',
+    (m) =>
+      m.daemon?.lists
+        ? `${one(m.daemon.lists.runList.ms.p50)}, ${one(m.daemon.lists.runList.ms.p95)}, ${m.daemon.lists.runList.reads.p50}`
+        : '—',
+  ],
+  [
+    'runs in flight list: p50, p95 ms, reads p50',
+    (m) =>
+      m.daemon?.lists
+        ? `${one(m.daemon.lists.runFrame.ms.p50)}, ${one(m.daemon.lists.runFrame.ms.p95)}, ${m.daemon.lists.runFrame.reads.p50}`
+        : '—',
+  ],
+  [
+    'spawned by the daemon',
+    (m) =>
+      m.daemon
+        ? Object.entries(m.daemon.spawned)
+            .map(([c, n]) => `${c} x${n}`)
+            .join(', ') || 'none'
+        : '—',
+  ],
+];
+
+/** The table of the pass's cost and the daemon's figures, beside `before` where given. */
 function warmTable(report: WarmMeasure, before?: WarmMeasure) {
   const rows: [string, (m: WarmMeasure) => string][] = [
     ['heap limit, MB', (m) => one(m.node.heapLimitMb)],
@@ -357,11 +369,7 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
               .join(', ')})`
           : '—',
     ],
-    ['resident p50, MB', (m) => one(m.resident.rssMb.p50)],
-    ['resident peak, MB', (m) => one(m.resident.rssMb.peak)],
-    ['used heap p50, peak, MB', (m) => `${one(m.resident.heapMb.p50)}, ${one(m.resident.heapMb.peak)}`],
-    ['window passes p50, ms (n)', (m) => `${one(m.resident.passes.p50)} (${m.resident.passes.count})`],
-    ['samples (blind ms)', (m) => `${m.resident.samples} (${one(m.resident.blindMs)})`],
+    ...DAEMON_ROWS,
   ];
   const site = (head: string, pick: (m: WarmMeasure) => Site[]) =>
     tabled(
@@ -384,7 +392,22 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
     tabled('warm', rows, report, before),
     site(`top sites by nearest code of ours, MB over ${report.passes.length} passes`, (m) => m.nemiaSites),
     site(`top sites by allocating frame, MB over ${report.passes.length} passes`, (m) => m.sites),
+    barsRendered(report.bars),
   ].join('\n\n');
+}
+
+/**
+ * The daemon child's measure on the copy at `root`, and the figures of `before` where it is a report of the same store with no
+ * finished run.
+ * @param root The folder holding the copy.
+ * @param asked What the warm measure was asked.
+ * @param before An earlier report, read from `--compare`.
+ */
+async function daemonMeasured(root: string, asked: WarmAsked, before: WarmMeasure | undefined) {
+  const within = 900 + asked.idle + 30 * asked.probes + asked.lists;
+  const ran = await daemonRun(root, { boards: 0, idle: asked.idle, probes: asked.probes, lists: asked.lists }, within);
+  const against = before?.daemon && before.counts.finishedRuns === 0 ? figuresOf(before.daemon, 0) : undefined;
+  return { ran, against };
 }
 
 /**
@@ -405,7 +428,7 @@ export async function main(args: readonly string[]) {
   if (asked.compare !== undefined) {
     try {
       before = JSON.parse(fs.readFileSync(asked.compare, 'utf8')) as WarmMeasure;
-      if (!before.resident || !before.pass) throw new Error('it has no resident or pass');
+      if (!before.pass) throw new Error('it has no pass');
     } catch (err) {
       return refused(`--compare ${asked.compare} does not read as a warm report: ${(err as Error).message}; name a file --json wrote`, 2);
     }
@@ -422,6 +445,7 @@ export async function main(args: readonly string[]) {
     } finally {
       fence.uninstall();
     }
+    const { ran, against } = await daemonMeasured(root, asked, before);
     const { passes } = numbers;
     const p50 = (pick: (p: (typeof passes)[number]) => number) => spreadOf(passes.map(pick)).p50;
     const report: WarmMeasure = {
@@ -442,10 +466,13 @@ export async function main(args: readonly string[]) {
       judgedInFull: numbers.judgedInFull,
       sites: numbers.sites,
       nemiaSites: numbers.nemiaSites,
-      resident: numbers.resident,
-      refusals: fence.refusals,
+      daemon: ran.report,
+      bars: barsOf(figuresOf(ran.report, numbers.counts.finishedRuns), against),
+      refusals: [...fence.refusals, ...ran.report.refusals],
     };
     process.stdout.write(`${warmRendered(report, before)}\n`);
+    if (!ran.report.completed && ran.stderr !== '')
+      process.stderr.write(`store-measure warm: the daemon child said, last: ${ran.stderr.trim().slice(-600)}\n`);
     if (report.refusals.length) {
       for (const r of report.refusals) process.stderr.write(`store-measure warm: refused on a ${r.on}: ${r.kind} ${r.what}\n`);
       return refused('the measure refused itself: a read reached past the copy, as above. Find what asked it, and run it again', 1);

@@ -3,10 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Run } from 'objects';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { agentsQuery } from '@/lib/api/agents';
-import { runLinesQuery, runObjectQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
+import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { stepStamp } from '@/lib/lifecyclePath';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { linesOf, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
+import { linesOf, NO_TIME, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { CODES, PLAN, tryOf } from '../../../.storybook/fixtures/steps';
 import type { StepTry } from '@/lib/api/tries';
 import type { WaitAction as Action } from '../../../contracts/wait-action.contract.ts';
@@ -73,6 +73,7 @@ const pressed = (run: Run, action: Action, tries: Record<string, readonly StepTr
     client={seeded([
       [runObjectQuery(run.metadata.name).queryKey, run],
       [runLinesQuery(run.metadata.name).queryKey, linesOf(run.metadata.name)],
+      [runTimelineQuery(run.metadata.name, run.status.steps.map(stepStamp).join(';')).queryKey, NO_TIME],
       ...run.status.steps.flatMap((s) => [
         [stepTriesQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, tries[s.name] ?? []] as const,
         [stepToldQuery(run.metadata.name, s.name, stepStamp(s)).queryKey, null] as const,

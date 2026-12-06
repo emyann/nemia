@@ -72,7 +72,7 @@ const chainOf = (names: readonly string[]) => ({
 });
 
 /** Where the time of a run with nothing on the clock went, as its timeline reads. */
-const NO_TIME = {
+export const NO_TIME = {
   rounds: [],
   run: {
     loop: null,

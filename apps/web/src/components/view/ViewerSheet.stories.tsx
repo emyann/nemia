@@ -2,12 +2,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Run } from 'objects';
 import { expect, screen, waitFor, within } from 'storybook/test';
-import { runLinesQuery, runObjectQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
+import { runLinesQuery, runObjectQuery, runTimelineQuery, stepToldQuery, stepTriesQuery } from '@/lib/api/run';
 import { stepFileQuery } from '@/lib/api/steps';
 import { barValue } from '@/lib/bar';
 import { stepStamp } from '@/lib/lifecyclePath';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { linesOf, onTheFloor } from '../../../.storybook/fixtures/runs';
+import { linesOf, NO_TIME, onTheFloor } from '../../../.storybook/fixtures/runs';
 import { TextFile, ViewerSheet } from './ViewerSheet';
 import { saysReading, Unread } from '../../../.storybook/unread';
 
@@ -50,6 +50,7 @@ const meta: Meta<typeof ViewerSheet> = {
       client={seeded([
         [runObjectQuery(RUN.metadata.name).queryKey, RUN],
         [runLinesQuery(RUN.metadata.name).queryKey, linesOf(RUN.metadata.name)],
+        [runTimelineQuery(RUN.metadata.name, RUN.status.steps.map(stepStamp).join(';')).queryKey, NO_TIME],
         [stepTriesQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, []],
         [stepToldQuery(RUN.metadata.name, STEP.name, stepStamp(STEP)).queryKey, null],
         [stepFileQuery(servedAt('notes.md')).queryKey, NOTES],

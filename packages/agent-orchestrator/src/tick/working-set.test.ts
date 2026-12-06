@@ -340,6 +340,23 @@ describe('a step over some runs reads and judges those runs, and no other', () =
   });
 });
 
+describe('a finished run leaves the working set once nothing more is owed, and a write that names it brings it back', () => {
+  test('its stats tried, it leaves with its open mark closed; a write of its marker opens the mark again', async () => {
+    const s = await small({ inPlace: 1 });
+    const [id] = restingIds(s);
+    assert.ok(id);
+    const opened = () => runWith(s.h.e, Effect.flatMap(RunDoor, (d) => d.runs.opened()));
+    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its stats are untried');
+    assert.ok(s.ws.runs.has(id));
+    s.ws.statsTried.set(id, s.ws.stamps.get(id) ?? '');
+    await s.pass();
+    assert.equal(s.ws.runs.has(id), false, 'nothing more is owed, so it leaves the set');
+    assert.equal((await opened()).includes(id), false, 'and its mark is closed');
+    plantMarker(ROOT, id, 'refresh', '{}');
+    assert.ok((await opened()).includes(id), 'a write that names it opens its mark again');
+  });
+});
+
 describe('a run forgotten leaves the working set, and a quiet store says nothing', () => {
   test('a run forgotten is dropped by the step that names it, and steps over runs at rest write nothing to the feed', async () => {
     const s = await small();

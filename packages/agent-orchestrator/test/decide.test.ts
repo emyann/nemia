@@ -12,7 +12,8 @@
 import { listRuns, plantAsk, recordText, runKey, runRecord } from '../testing.ts';
 import { createFactoryAt, rewriteRun } from '../testing.ts';
 import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
-import type { StoreRoot } from '../src/config/root.store.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
+import { Effect } from 'effect';
 import type { StoreConfig } from '../src/config/config.store.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -44,6 +45,7 @@ import {
   retryRun,
   signoffsSpent,
   startRun,
+  runObject,
   runWith,
   tryNote,
 } from '../src/runner.ts';
@@ -112,7 +114,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const settle = (
   id: string,
   phase: EnginePhase,
-  end: { closeout?: unknown; usage?: object; exitCode?: number; closedOut?: boolean } = {},
+  end: { closeout?: unknown; usage?: object; exitCode?: number; closedOut?: boolean; skills?: string[]; files?: string[] } = {},
 ) => {
   const run = id.replace(/-(implement|review|ship|land|docs|supervise|work).*$/, '');
   const n = stage
@@ -129,6 +131,8 @@ const settle = (
     ...(end.usage === undefined ? {} : { usage: end.usage }),
     ...(end.exitCode === undefined ? {} : { exitCode: end.exitCode }),
     ...(end.closedOut === undefined ? {} : { closedOut: end.closedOut }),
+    ...(end.skills === undefined ? {} : { skills: end.skills }),
+    ...(end.files === undefined ? {} : { files: end.files }),
   });
 };
 
@@ -798,3 +802,73 @@ async function _decideProgramTypes() {
   // @ts-expect-error -- decideRun requires EngineService, and runPromise takes no requirement
   void Effect.runPromise(decideRun('x'));
 }
+
+describe('the skills a run loaded: a load by the Skill tool and a read of a SKILL.md by path, each with where it was held, and the skill the brief names that none loaded', () => {
+  const s = story(test);
+  const skill = (name: string) => `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`;
+  let id = '';
+  let repo = '';
+  s.test('a session loads look by the tool and reads grill-me by path; the run is decided', async () => {
+    repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
+    for (const [file, text] of Object.entries({
+      'package.json': JSON.stringify({ workspaces: ['packages/*'] }),
+      '.claude/agents/impl.md': '---\nrole: Engineer\ndescription: Builds.\nharness: claude\nmodel: opus\n---\n',
+      '.claude/skills/look/SKILL.md': skill('look'),
+      '.claude/skills/tsverify/SKILL.md': skill('tsverify'),
+      '.claude/skills/grill-me/SKILL.md': skill('grill-me'),
+    })) {
+      fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+      fs.writeFileSync(path.join(repo, file), text);
+    }
+    stage.place().world.repository(repo, {});
+    const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: impl\nskills: look, tsverify, git\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
+    const run = await started({ brief: 'use tsverify for the proof', repo, workflowDir: dir });
+    id = run.id;
+    await tick(id);
+    commitIn(runRecord(ROOT, id).steps.implement.workspace!, { 'packages/x/src/sub.ts': 'export const sub = 1;\n' });
+    settle(`${id}-implement`, 'succeeded', {
+      closeout: SIGNED,
+      usage: USAGE,
+      skills: ['look', 'git'],
+      files: [path.join(repo, '.claude/skills/grill-me/SKILL.md'), 'src/x.ts'],
+    });
+    await tick(id);
+    settle(`${id}-review`, 'succeeded', { closeout: SIGNED });
+  });
+  s.test(
+    'the decision lists a row for each, the read one by path, and says the brief names tsverify, which no session loaded',
+    async () => {
+      const { d } = await decidable(id);
+      assert.deepEqual(
+        d.skills.map((r) => [r.step, r.try, r.skill, r.by]),
+        [
+          ['implement', 1, 'look', 'tool'],
+          ['implement', 1, 'git', 'tool'],
+          ['implement', 1, 'grill-me', 'path'],
+        ],
+      );
+      assert.deepEqual(
+        d.skills.map((r) => r.origin),
+        ['repository', 'builtin', 'repository'],
+      );
+      assert.deepEqual(d.unloaded?.skills, ['tsverify']);
+      assert.ok(d.unloaded?.said.includes('tsverify'));
+    },
+  );
+  s.test("the run object's timeline carries the same rows, the one read by path with the file it read", async () => {
+    const e = stage.board().e;
+    const object = await stage.runWith(
+      e,
+      Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT),
+    );
+    assert.ok(!('unjudged' in object), 'the run is judged');
+    const step = object.status.steps.find((x) => x.name === 'implement');
+    assert.deepEqual(step?.timeline[0]?.skills, [
+      { skill: 'look', by: 'tool', file: null, origin: 'repository' },
+      { skill: 'git', by: 'tool', file: null, origin: 'builtin' },
+      { skill: 'grill-me', by: 'path', file: path.join(repo, '.claude/skills/grill-me/SKILL.md'), origin: 'repository' },
+    ]);
+  });
+});

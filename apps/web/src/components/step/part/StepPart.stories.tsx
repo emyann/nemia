@@ -225,3 +225,66 @@ export const Told: StoryObj<{ step: string }> = {
     await expect(skippedHeadings(canvasElement), 'no level skipped').toEqual([]);
   },
 };
+
+/** A try's session said what it loaded. */
+const SPAN = {
+  taskId: 't-1',
+  at: 'ended',
+  filedAt: null,
+  spawnedAt: null,
+  endedAt: null,
+  attempts: 1,
+  queuedMs: null,
+  ranMs: null,
+  queued: '1s',
+  ran: '2m',
+} as const;
+
+/**
+ * A step's tries on the clock, each saying the skills its session loaded: one by the Skill tool, one by a read of its SKILL.md, none
+ * loaded, and a try whose session did not say.
+ */
+export const Skills: StoryObj<{ step: string }> = {
+  args: { step: 'design' },
+  render: ({ step }) => {
+    const base = stepOf(CODES.done, [tryOf(1, CODES.done, true, PLAN)]);
+    const tried = (n: number, skills: NonNullable<RunDetail['steps'][number]['timeline'][number]['skills']> | null) => ({
+      try: n,
+      round: 1,
+      session: SPAN,
+      sessionOf: null,
+      said: null,
+      check: null,
+      used: null,
+      skills,
+    });
+    const run = runOf({
+      ...base,
+      timeline: [
+        tried(1, [
+          { skill: 'look', by: 'tool', origin: 'repository', file: null },
+          { skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+        ]),
+        tried(2, []),
+        tried(3, null),
+      ],
+    });
+    return (
+      <Unread>
+        <div style={WHOLE}>
+          <StepPart view={run} step={step} size="L" now={NOW} />
+        </div>
+      </Unread>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const user = userEvent.setup();
+    await user.click(within(canvasElement).getByRole('button', { name: /Detail/ }));
+    await user.click(await within(canvasElement).findByText('Its time'));
+    const of = (n: number) => canvasElement.querySelector(`[data-timeline-try="${n}"] [data-try-skills]`);
+    await expect(of(1)?.textContent).toContain('look · repository');
+    await expect(of(1)?.textContent).toContain('grill-me · origin not known · read by path');
+    await expect(of(2)?.textContent).toContain('none loaded');
+    await expect(of(3)).toBeNull();
+  },
+};

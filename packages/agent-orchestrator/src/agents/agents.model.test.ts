@@ -10,7 +10,7 @@ import { Option, Schema } from 'effect';
 import { HARNESS_PROPERTIES } from '../workflow/index.ts';
 import { Agent, AgentName, agentsModel, Skill, SkillName, StepAgent } from './agents.model.ts';
 import { erDiagram } from '../model/er.model.ts';
-import { skillDraftOf } from '../skills/skills.ts';
+import { skillDraftOf } from '../skills/index.ts';
 import { parseAgent } from './agents.ts';
 import { overridesOf } from '../workflow/index.ts';
 import { readKeys } from '../former/former.ts';

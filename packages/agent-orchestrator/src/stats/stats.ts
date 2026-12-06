@@ -41,7 +41,7 @@ import {
   type RuleRow,
   type SkillRow,
 } from './discipline.ts';
-import type { SkillRule } from '../skills/skills.ts';
+import type { SkillRule } from '../skills/index.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 

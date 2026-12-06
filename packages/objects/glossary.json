@@ -736,6 +736,11 @@
       "type": "SkillHeldIn"
     },
     {
+      "term": "Loaded by",
+      "meaning": "how a session loaded a skill: by the Skill tool, or by reading its SKILL.md by path (`SkillLoadedBy`, `packages/objects/src/words.ts`); served on each skill a try's session loaded, on the step's page, the run's page and `nemia decide`.",
+      "type": "SkillLoadedBy"
+    },
+    {
       "term": "Rules held in",
       "meaning": "where a settings file of a factory is held: its home, a repository volume or a volume shared read-only (`RulesHeldIn`, `packages/objects/src/words.ts`); served on each source and rule of a factory's permissions.",
       "type": "RulesHeldIn"

@@ -5,6 +5,7 @@
  */
 import { Schema } from 'effect';
 import { RunHolding, RunWaiting, StepUsed } from './run.ts';
+import { LoadedSkill } from './run-step.ts';
 import { DECIDE_LABELS, LESSON_STATES } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
@@ -285,6 +286,22 @@ export const Decidable = Schema.Struct({
   total: StepUsed,
   cost: Schema.NullOr(Schema.String).annotate({ description: "The run's cost, in the package's words; null where none was measured." }),
   overBudget: Schema.NullOr(Schema.String).annotate({ description: 'The line saying the run is over its budget; null where it is not.' }),
+  skills: List(
+    Schema.Struct({
+      step: Schema.String.annotate({ description: 'The step whose session loaded it.' }),
+      try: Schema.Finite.annotate({ description: "The try's number, from 1." }),
+      ...LoadedSkill.fields,
+    }),
+  ).annotate({ description: "Each skill the sessions of the run loaded, a row for each step, try and skill, in the run's step order." }),
+  unloaded: Schema.NullOr(
+    Schema.Struct({
+      skills: Strings.annotate({ description: 'The skills the brief names that no session of the run loaded.' }),
+      said: Schema.String.annotate({ description: "The one line saying so, in the package's words." }),
+    }),
+  ).annotate({
+    description:
+      "The skills the run's brief names that its sessions were offered and none loaded, with the line saying so; null where there are none.",
+  }),
   commands: List(DecideCommand).annotate({ description: 'The commands nemia decide offers for the run.' }),
   awaiting: Schema.NullOr(
     Schema.Struct({

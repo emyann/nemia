@@ -30,7 +30,7 @@ import type { UnjudgedStep } from '../summary/judgement.verb.ts';
 import { resultBranches } from '../branches/branches.store.ts';
 import { runLabels } from '../telemetry/telemetry.ts';
 import { metadataLabels } from '../labels/labels.ts';
-import { runStartedAt, type Timeline, type TimelineTotal } from '../timeline/index.ts';
+import { runStartedAt, type Timeline, type TimelineTotal, type TimelineTry } from '../timeline/index.ts';
 import { consumption } from '../views/views.verb.ts';
 import type { Drift } from '../revisions/revisions.ts';
 import { driftNow } from '../revisions/pin.verb.ts';
@@ -45,6 +45,7 @@ import { prunedWords } from '../record/record.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
+import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 
 /**
  * What `runObject` is handed beside its services: what a caller's reads keep between requests (`said`, where each blocked session's
@@ -269,6 +270,24 @@ const sentOf = (
 };
 
 /**
+ * What each of a step's tries loaded, each skill with where it was held, null for a try whose session did not say; with no step to find
+ * the folders by, no skill's origin is known.
+ * @param home The store's root.
+ * @param run The run.
+ * @param step The step as the run judges it, or undefined where the workflow it froze has none by the name.
+ * @param tried The step's tries on the clock.
+ */
+const triesLoaded = (home: string, run: Run, step: StepSpec | undefined, tried: ReadonlyArray<Pick<TimelineTry, 'skills'>>) =>
+  step
+    ? loadedSkillsOf(
+        home,
+        run,
+        step,
+        tried.map((t) => t.skills),
+      )
+    : tried.map((t) => t.skills?.map((row) => ({ ...row, origin: null })) ?? null);
+
+/**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.
  * One more observation for a blocked session's last line (`lastLineOf`).
  */
@@ -276,7 +295,10 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
   const home = yield* StoreRoot;
   const { e, run, steps, views, judged, used, clock, said: memoSaid, listed } = at;
   const taskId = run.steps[name]?.taskId ?? null;
-  const judgedContext = steps.find((s) => s.name === name)?.context;
+  const judgedStep = steps.find((s) => s.name === name);
+  const judgedContext = judgedStep?.context;
+  const tried = clock.steps[name] ?? [];
+  const loaded = triesLoaded(home, run, judgedStep, tried);
   const current = currentOf(home, at, name);
   const tries = triesIn(home, at, name, current);
   const latest = tries.find((t) => t.current);
@@ -286,7 +308,7 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stepSaid(judged, name),
     status: stepWord(at, name),
     ...sentOf(run.steps[name]?.sent),
-    timeline: (clock.steps[name] ?? []).map((t) => ({ ...t, used: t.session ? usedOf(t.used, judgedContext) : null })),
+    timeline: tried.map((t, i) => ({ ...t, used: t.session ? usedOf(t.used, judgedContext) : null, skills: loaded[i] ?? null })),
     current: latest ? tryShort(latest) : null,
     filed: filedIn(filedOf(run.steps[name], views, yield* StoreRoot)),
     taskId,

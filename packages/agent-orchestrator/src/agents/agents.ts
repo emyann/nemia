@@ -53,7 +53,7 @@ import {
   readKeys,
 } from '../former/former.ts';
 import { HARNESS_PROPERTIES, headedLayers, OVERRIDABLE, stepFrom, type Overridable } from '../workflow/index.ts';
-import type { AgentSkill } from '../skills/skills.ts';
+import type { AgentSkill } from '../skills/index.ts';
 import { frontmatterOrNull, renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
 import { declarationOf, fenceKeyOf } from '../harness/harness.ts';
 

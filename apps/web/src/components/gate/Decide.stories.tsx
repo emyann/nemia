@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { Chips } from './Decide';
+import { Chips, UnloadedSkills } from './Decide';
 
 /**
  * What Decide marks on a branch's files, a story a state: the files the next agent reads as instructions, each the kit's outlined `Tag`
@@ -50,5 +50,18 @@ export const CheckAffectingOnly: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-chip="agent-facing"]').length).toBe(0);
     await expect(canvasElement.querySelectorAll('[data-chip="check-affecting"]').length).toBe(1);
+  },
+};
+
+/** The brief names a skill that no session of the run loaded: one line, in plain words. */
+export const BriefNamesAnUnloadedSkill: StoryObj = {
+  render: () => (
+    <div style={{ width: 560, padding: 16 }}>
+      <UnloadedSkills said="The brief names tsverify, which no session of this run loaded." />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector('[data-unloaded-skills]');
+    await expect(line?.textContent).toContain('tsverify');
   },
 };

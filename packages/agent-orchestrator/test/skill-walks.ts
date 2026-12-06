@@ -16,7 +16,7 @@ import type { DoorSide, DoorWalk } from './door-walks.ts';
 import { act, done } from './door-walks.ts';
 import type { SkillDoorShape } from '../src/skills/skill-door.store.ts';
 import { SkillName } from '../src/agents/agents.model.ts';
-import { renderSkill, type SkillDraft } from '../src/skills/skills.ts';
+import { renderSkill, type SkillDraft } from '../src/skills/index.ts';
 import type { SkillChange } from '../src/skills/skills.store.ts';
 import { BUILTIN_SKILLS, PLACE_SKILLS } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';

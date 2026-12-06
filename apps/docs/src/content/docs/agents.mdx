@@ -183,6 +183,13 @@ the sessions of runs started after that, and a run already going keeps what it b
 gets it. The switch holds on a harness that takes a closed list of skills for a session (Claude Code does); on another harness the skill is still loaded, though the page says it is named only. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
 the home changes by a proposal.
 
+A run shows which skills its sessions loaded. Each step's page lists them try by try, with where each was held, and the run's page has a
+Skills section with the same rows. `nemia decide` prints them too. A session that opened a skill's SKILL.md with its file tools, instead
+of loading it, counts as having loaded it and is marked "read by path". Where the brief or a card handed to the run names a skill that
+its sessions were offered and none loaded, the decision says so in one line, for example "The brief names tsverify, which no session of
+this run loaded." The match is on whole words in any case, so a skill named with a common word may be flagged when the brief only uses
+the word. `nemia stats` still counts only the skills a session loaded with the Skill tool.
+
 ### Installing a skill from its source
 
 `nemia skills add <source>` installs a skill into your library. The source is a GitHub repository written as owner/repo, a GitHub folder URL

@@ -14,7 +14,7 @@ import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { linkRefusal, stepFiles } from '../folder/folder.ts';
 import { CUSTOM_INSTRUCTIONS_FOLDER, customInstructionsRefusal, isCardFile, parseAgent, type Agent, type SkillsFound } from './agents.ts';
-import { lookedUp } from '../skills/skills.ts';
+import { lookedUp } from '../skills/index.ts';
 import {
   addedIn,
   folderForVersion,

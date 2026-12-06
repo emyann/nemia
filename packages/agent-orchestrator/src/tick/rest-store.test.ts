@@ -37,7 +37,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Tracer } from 'effect';
+import { Effect, SynchronizedRef, Tracer } from 'effect';
 import { Engine, Journal, type Event, type Sighting } from 'agent-runtime';
 import { asyncOps, plainEngine, type AsyncRunner } from '../../test/promised.ts';
 import type { RepositoryRun, Run } from '../run.ts';
@@ -58,7 +58,9 @@ import { PlaceService } from '../place/place.store.ts';
 import { meteredPlace } from '../place/builtin.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { metered } from '../meter/tally.store.ts';
-import { informerMemo, informerRead, type InformerMemo } from '../rest/informer.verb.ts';
+import { informedJudgements, Informer, informerMemo, informerRead, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
+import { judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
+import { StampIndex } from '../runs/stamps.store.ts';
 import { NOTHING_READ, standingReader } from '../standing/standing.verb.ts';
 
 const ROOT = scratch('wf-rest-');
@@ -1091,5 +1093,172 @@ describe('every input of a run at rest takes it, and it alone, out of the memo; 
       (err: Error) => err.message.includes(`answered ${run.id} differently`) && /\(WF_VERIFY_REST\)/.test(err.message),
     );
     read.answered(l.stored('unkept'), { said: 'anything' });
+  });
+});
+
+/** A pass as the daemon makes it, with `informer` given and every span it traces named. */
+const informedPass = async (s: ReturnType<typeof storeOf>, informer: InformerMemo, verifyRest = false, on = s.h.e) => {
+  const spans: Tracer.NativeSpan[] = [];
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
+  });
+  const pass = await runPlaced(
+    tickRun({ repo: ROOT, memo: s.memo, verifyRest }).pipe(
+      Effect.provide(EngineService.layer(on)),
+      Effect.provideService(Informer, informer),
+      Effect.withTracer(tracer),
+    ),
+  );
+  return { cost: pass.cost!, names: namesOf(spans) };
+};
+
+describe("a warm pass with the api's informer judges a run once, and a run at rest not at all", () => {
+  const count = (names: readonly string[], name: string) => names.filter((n) => n === name).length;
+
+  test('a second pass with nothing written judges none of the runs at rest, lists none of their tasks and reads none of their records', async () => {
+    const s = await small({ inPlace: 3 });
+    const informer = informerMemo();
+    const first = await informedPass(s, informer);
+    assert.ok(count(first.names, 'judge') >= 3, 'the first pass judges each run once');
+    const hits = informer.hits;
+    const second = await informedPass(s, informer);
+    assert.equal(count(second.names, 'judge'), 0);
+    assert.equal(count(second.names, 'judgementOfRead'), 0);
+    assert.equal(count(second.names, 'judgementsOf'), 0);
+    assert.equal(second.cost.records, 0);
+    assert.equal(second.cost.rested, 3);
+    assert.equal(informer.hits - hits, 3);
+  });
+
+  test('a run in flight that files nothing on the pass is judged once, off the views the pass read, and never listed again', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer);
+    const pass = await informedPass(s, informer);
+    assert.equal(count(pass.names, 'judge'), 1);
+    assert.equal(count(pass.names, 'judgementOfRead'), 1);
+    assert.equal(count(pass.names, 'judgementsOf'), 0);
+    const [flying] = s.inFlight;
+    assert.ok(flying);
+    assert.ok(informer.runs.has(flying.id), 'the informer holds the judgement the pass made');
+  });
+
+  test('under verify the judgement made off the pass read is judged afresh and the two agree', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer, true);
+    const pass = await informedPass(s, informer, true);
+    assert.ok(count(pass.names, 'judgementOfRead') >= 1);
+    assert.ok(count(pass.names, 'judgementsOf') >= 1);
+  });
+});
+
+describe("a run's judgement made off the pass's own read is the one a fresh judgement makes, or the pass is refused", () => {
+  const taskOf = (run: Run) =>
+    Object.values(listRuns(ROOT).find((r) => r.id === run.id)?.steps ?? {}).flatMap((r) => (r.taskId ? [r.taskId] : []));
+
+  test('a run that files on the pass is judged by the informer afterwards, and its entry reads the task it filed', async () => {
+    const s = storeOf();
+    const [run] = await s.started(1, TWO);
+    assert.ok(run);
+    const informer = informerMemo();
+    await informedPass(s, informer);
+    const filed = taskOf(run);
+    assert.ok(filed.length > 0, 'the pass filed a task');
+    const held = informer.runs.get(run.id)?.value;
+    assert.ok(held, 'the informer holds the run');
+    for (const id of filed) assert.ok(held.views.has(id), 'its judgement reads the task the pass filed');
+  });
+
+  test('a run in flight that files nothing has each of its tasks read from the engine at most once in the pass', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer);
+    const viewed: string[] = [];
+    const counting: typeof s.h.e = {
+      ...s.h.e,
+      view: (id, ...rest) => {
+        viewed.push(id);
+        return s.h.e.view(id, ...rest);
+      },
+      list: (...args) => {
+        viewed.push(...(args[0] ?? []));
+        return s.h.e.list(...args);
+      },
+    };
+    await informedPass(s, informer, false, counting);
+    const [flying] = s.inFlight;
+    assert.ok(flying);
+    for (const id of taskOf(flying)) assert.ok(viewed.filter((v) => v === id).length <= 1, 'read from the engine no more than once');
+  });
+
+  test('a cancelled run with a task at work is judged on the pass that stops it, off the view after the stop, under verify', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer, true);
+    const [flying] = s.inFlight;
+    assert.ok(flying);
+    markCancelled(ROOT, flying.id);
+    await informedPass(s, informer, true);
+    const held = informer.runs.get(flying.id)?.value;
+    assert.ok(held, 'the informer holds the run');
+    for (const id of taskOf(flying)) assert.equal(held.views.get(id)?.state.stopRequested, true, 'the task shows the stop asked');
+  });
+
+  const readAndJudge = (s: ReturnType<typeof storeOf>, made: 'planted' | 'same', index?: SynchronizedRef.SynchronizedRef<any>) => {
+    const run = listRuns(ROOT)[0];
+    assert.ok(run);
+    const e = s.h.e;
+    const git = standingReader(NOTHING_READ);
+    const program = Effect.gen(function* () {
+      const read = yield* informerReadNow(e, informerMemo(), true, git, sameJudgement);
+      const own = (r: Run) =>
+        Effect.map(judgementsOf(e, ROOT, [r], git), (listed) => {
+          const one = listed.runs.get(r.id);
+          return one && 'judgement' in one && made === 'planted' ? { judgement: { ...one.judgement, names: ['planted'] } } : one;
+        });
+      return yield* informedJudgements(e, ROOT, [run], read, git, undefined, own);
+    });
+    return { run, done: runWith(e, index ? program.pipe(Effect.provideService(StampIndex, index)) : program) };
+  };
+
+  test('REFUSED: a judgement made off the pass read that a fresh one does not repeat throws under verify, naming the run', async () => {
+    const s = await small({ inPlace: 1 });
+    const same = readAndJudge(s, 'same');
+    assert.equal((await same.done).runs.size, 1, 'a judgement that agrees is let through');
+    const planted = readAndJudge(s, 'planted');
+    await assert.rejects(planted.done, (err: Error) => err.message.includes(planted.run.id));
+  });
+
+  test('REFUSED: a stamp index that holds a stamp the keyspace does not throws under verify, naming the run', async () => {
+    const s = await small({ inPlace: 1 });
+    const index = await Effect.runPromise(SynchronizedRef.make<any>(undefined));
+    await readAndJudge(s, 'same', index).done;
+    await Effect.runPromise(
+      SynchronizedRef.update(index, (state) => ({
+        ...state,
+        stamps: new Map([...state.stamps].map(([id, stamp]) => [id, `${stamp};x=0`])),
+      })),
+    );
+    const run = listRuns(ROOT)[0];
+    assert.ok(run);
+    await assert.rejects(readAndJudge(s, 'same', index).done, (err: Error) => err.message.includes(run.id));
+  });
+});
+
+describe('what holds a run out of rest is carried by its pass answer, by clause', () => {
+  test('a run in flight carries its clauses, and a run at rest carries none', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const flying = s.inFlight[0];
+    assert.ok(flying);
+    const held = await s.answered(flying.id);
+    assert.ok(held.blockers && held.blockers.length > 0, 'a run still at work is judged in full, for a reason');
+    const rest = listRuns(ROOT).find((r) => r.id !== flying.id);
+    assert.ok(rest);
+    assert.equal((await s.answered(rest.id)).blockers, undefined);
   });
 });

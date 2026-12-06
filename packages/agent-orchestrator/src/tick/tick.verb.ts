@@ -53,7 +53,8 @@ import {
   type StandingMemo,
 } from '../standing/standing.verb.ts';
 import { informedJudgements, Informer, informerFilling, type InformerMemo, informerReadNow, passStarted } from '../rest/informer.verb.ts';
-import { sameJudgement } from '../summary/judgement.verb.ts';
+import { judgementOfRead, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
+import type { RunRead } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runStatusesObserved } from '../run-status/run-status.verb.ts';
 import { followedFeed } from '../rest/rest.verb.ts';
@@ -334,7 +335,7 @@ const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verif
     Effect.map((kept) => kept.map((one) => one.record)),
     Effect.orElseSucceed(() => undefined),
   );
-  const judging: Judging = { done: new Map(), unjudged: new Map() };
+  const judging = judgingOf(informer);
   const standing = yield* passStanding(runs, memo.standing);
   const read: PassRead = passRead(home, e, runs, config, standing, yield* passRevisions());
   for (const run of runs.filter(hasStarted)) yield* judged(e, judging, read, run, resting);
@@ -443,20 +444,26 @@ const informed = Effect.fnUntraced(function* (
   e: Engine,
   informer: InformerMemo,
   runs: readonly Run[],
-  { unjudged }: Judging,
+  { unjudged, reads }: Judging,
   verify: boolean,
 ) {
   const git = standingReader(yield* standingSnapshot());
+  const home = yield* StoreRoot;
   const read = yield* informerReadNow(e, informer, verify, git, sameJudgement);
+  const programs: ProgramsHeld = {};
   read.only(runs.map((run) => run.id));
   for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
   return yield* informedJudgements(
     e,
-    yield* StoreRoot,
+    home,
     runs.filter((run) => !unjudged.has(run.id)),
     read,
     git,
     () => runs,
+    (run) => {
+      const own = reads?.get(run.id);
+      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => runs, programs);
+    },
   );
 });
 
@@ -488,7 +495,19 @@ const STATUS_PHASE: Readonly<Record<RunStatusWord, RunPhase>> = {
 };
 
 /** What a pass has judged so far: each run it advanced, and each run it left unjudged with why (`Unjudged`). */
-type Judging = { done: Map<string, Advanced>; unjudged: Map<string, Pick<Unjudged, 'why' | 'by'>> };
+type Judging = {
+  done: Map<string, Advanced>;
+  unjudged: Map<string, Pick<Unjudged, 'why' | 'by'>>;
+  /**
+   * The read of each run the pass advanced without acting, which the informer's judgement of it is made off (`judgementOfRead`): kept
+   * only where there is an informer.
+   */
+  reads?: Map<string, RunRead>;
+};
+
+/** A pass's empty `Judging`, which keeps the runs' reads only where the process keeps an informer. */
+const judgingOf = (informer: InformerMemo | undefined) =>
+  ({ done: new Map(), unjudged: new Map(), ...(informer ? { reads: new Map() } : {}) }) satisfies Judging;
 
 /**
  * End each assignee that no longer stands, once its run is advanced: every run the pass judged that someone has in hand is judged as the
@@ -530,7 +549,7 @@ const forgotten = (memo: RestMemo, runs: readonly Run[]) => {
  * journal was refused or its unfrozen folder does not load, the run then left unjudged with why (`Unjudged`).
  */
 const judged = (e: Engine, judging: Judging, pass: PassRead, run: Run, resting: RestingPass | undefined, slot?: RunSlot) =>
-  advanceResting(e, run, pass, resting, slot).pipe(
+  advanceResting(e, run, pass, resting, slot, judging.reads).pipe(
     Effect.map((advanced) => {
       judging.done.set(run.id, advanced);
       return advanced;
@@ -768,9 +787,17 @@ const fullPass = Effect.fnUntraced(function* (e: Engine, run: Run, pass: PassRea
  * other — and its answer from memory does not hang on the slot: a run at rest has nothing ready (`atRest`), and only a run with a step
  * ready wants a slot (`slotNeed`), so the cap holds it on no pass and it counts on none.
  */
-const advanceResting = Effect.fnUntraced(function* (e: Engine, run: Run, pass: PassRead, resting: RestingPass | undefined, slot?: RunSlot) {
+const advanceResting = Effect.fnUntraced(function* (
+  e: Engine,
+  run: Run,
+  pass: PassRead,
+  resting: RestingPass | undefined,
+  slot?: RunSlot,
+  reads?: Map<string, RunRead>,
+) {
   if (!resting) {
-    const { advanced } = yield* fullPass(e, run, pass, slot);
+    const { advanced, read, acted } = yield* fullPass(e, run, pass, slot);
+    if (reads && !acted) reads.set(run.id, read);
     yield* Effect.yieldNow;
     return advanced;
   }
@@ -786,7 +813,8 @@ const advanceResting = Effect.fnUntraced(function* (e: Engine, run: Run, pass: P
   }
   memo.runs.delete(run.id);
   const record = JSON.stringify(run);
-  const { advanced, rest } = yield* fullPass(e, run, pass, slot);
+  const { advanced, rest, read, acted } = yield* fullPass(e, run, pass, slot);
+  if (reads && !acted) reads.set(run.id, read);
   if (rest && stamp !== undefined && JSON.stringify(advanced.run) === record) {
     const { run: _, facts: __, ...answered } = advanced;
     memo.runs.set(run.id, { stamp, run, tipped: rest.tipped, advanced: answered });

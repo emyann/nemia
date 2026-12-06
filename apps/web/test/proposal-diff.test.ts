@@ -116,13 +116,15 @@ test('a README proposed without a frontmatter is written under the one it has, s
 });
 
 /** A workflow's spec with one step whose `disallowedTools` are `tools`. */
-const guarded = (tools: string[]) => ({ steps: [{ name: 'implement', keys: { agent: 'grace', disallowedTools: tools }, body: 'Do it.' }] });
+const guarded = (tools: string[]) => ({
+  steps: [{ name: 'write', keys: { agent: 'implementer', disallowedTools: tools }, body: 'Do it.' }],
+});
 
 test("a step's tool list reordered is no change, and one grown by a tool reads as a set under its path", () => {
   const before = guarded(['Bash(git push *)', 'Bash(gh *)', 'WebFetch']);
-  assert.deepEqual(fieldChanges('Workflow', 'build', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)'])), []);
-  const [field] = fieldChanges('Workflow', 'build', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)', 'Write']));
-  assert.equal(field?.path, 'step implement · disallowedTools');
+  assert.deepEqual(fieldChanges('Workflow', 'deliver', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)'])), []);
+  const [field] = fieldChanges('Workflow', 'deliver', before, guarded(['WebFetch', 'Bash(gh *)', 'Bash(git push *)', 'Write']));
+  assert.equal(field?.path, 'step write · disallowedTools');
   assert.deepEqual([field?.set?.entered, field?.set?.left, field?.set?.kept], [['Write'], [], 3]);
   assert.deepEqual(field?.set?.rows.map(shape), [{ kind: 'added', text: 'Write' }]);
   assert.ok(
@@ -139,8 +141,8 @@ test("a step's tool list reordered is no change, and one grown by a tool reads a
 test("an agent's comma-joined tools read as a set: one in, four out, the rest kept", () => {
   const was = { role: 'engineer', tools: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)' };
   const now = { role: 'engineer', tools: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch' };
-  const [field] = fieldChanges('Agent', 'grace', was, now);
-  assert.equal(field?.path, 'agent grace · tools');
+  const [field] = fieldChanges('Agent', 'implementer', was, now);
+  assert.equal(field?.path, 'agent implementer · tools');
   assert.deepEqual([field?.set?.entered, field?.set?.left, field?.set?.kept], [['WebFetch'], ['Glob', 'Edit', 'Write'], 3]);
   assert.deepEqual(field?.set?.rows.map(shape), [
     { kind: 'added', text: 'WebFetch' },
@@ -151,9 +153,9 @@ test("an agent's comma-joined tools read as a set: one in, four out, the rest ke
 });
 
 test('a field that is not a tool list has no set, and a tool list a definition makes is all in', () => {
-  const [model] = fieldChanges('Agent', 'grace', { model: 'opus' }, { model: 'sonnet' });
+  const [model] = fieldChanges('Agent', 'implementer', { model: 'opus' }, { model: 'sonnet' });
   assert.equal(model?.set, undefined);
-  const [made] = fieldChanges('Agent', 'grace', undefined, { tools: 'Read, Grep' });
+  const [made] = fieldChanges('Agent', 'implementer', undefined, { tools: 'Read, Grep' });
   assert.deepEqual([made?.set?.entered, made?.set?.left, made?.set?.kept], [['Read', 'Grep'], [], 0]);
 });
 

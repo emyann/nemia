@@ -10,8 +10,11 @@ import { markedRows } from './diffRows.ts';
 /** How many unchanged lines are kept around each change of a field's text. */
 export const CONTEXT_LINES = 3;
 
-/** The keys whose value is a list of tools, read as a set: a step's are arrays, an agent's a string with a comma between tools. */
-const TOOL_KEYS = ['tools', 'disallowedTools', 'allowedTools'];
+/**
+ * The keys whose value is a list of tools, read as a set: `tools` and each key that names the tools a session may or may not have
+ * (the keys that end in `Tools`). A step's are arrays, an agent's a string with a comma between tools.
+ */
+const TOOL_KEY = /^(?:tools|[a-z]+Tools)$/;
 
 /**
  * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each
@@ -76,7 +79,7 @@ function flatten(value: unknown, words: readonly string[], key: string, opened: 
 
 /** The tools a field names where its own key (the last of its `key`) is a list of tools: an array of strings, or a comma-joined string. */
 function toolsOf(key: string, value: unknown) {
-  if (!TOOL_KEYS.includes(/\.([A-Za-z]+)$/.exec(key)?.[1] ?? '')) return undefined;
+  if (!TOOL_KEY.test(/\.([A-Za-z]+)$/.exec(key)?.[1] ?? '')) return undefined;
   if (typeof value === 'string') return listItems(value);
   return Array.isArray(value) && value.every((item): item is string => typeof item === 'string') ? value : undefined;
 }

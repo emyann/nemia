@@ -92,7 +92,7 @@ export const Made: Story = {
 /** The tools of an agent, as they stood and as proposed, read as a set with its lines a press away. */
 function AsSet({ was, now }: { was: string; now: string }) {
   const [lines, setLines] = useState(false);
-  const [field] = fieldChanges('Agent', 'grace', { tools: was }, { tools: now });
+  const [field] = fieldChanges('Agent', 'implementer', { tools: was }, { tools: now });
   const set = field?.set;
   return (
     <Column width={520}>

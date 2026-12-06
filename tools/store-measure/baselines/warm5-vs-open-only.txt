@@ -1,0 +1,80 @@
+| warm | before | now |
+|---|---|---|
+| heap limit, MB | 4496.3 | 4496.3 |
+| runs held (finished, open) | 10 (0, 10) | 10010 (10000, 10) |
+| pass p50, ms (max) | 66.7 (70.8) | 3188.2 (3247.4) |
+| pass allocated p50, MB (max) | 18.3 (20.7) | 184.1 (189.1) |
+| per run held: KB, ms | 1829.6, 6.666 | 18.4, 0.319 |
+| status step p50, ms (n) | 8.4 (5) | 63.2 (5) |
+| runs judged in full (by clause) | 10 (status 10, settled 10, inFlight 10) | 10 (status 10, settled 10, inFlight 10) |
+| daemon ended (completed) | answered (true) | answered (true) |
+| resident p50, MB | 520.0 | 2349.9 |
+| resident peak, MB | 772.6 | 4593.8 |
+| used heap p50, peak, MB | 208.4, 482.4 | 1410.3, 3469.4 |
+| samples (blind ms) | 4826 (1676.0) | 4457 (13243.4) |
+| start: first answer, ms | 292.1 | 52894.4 |
+| sessions started (of wanted), ms | 10 of 10, 1271.9 | 10 of 10, 62.6 |
+| idle: processor share of one core | 3.69% over 70 s | 213.52% over 70 s |
+| idle: resident p50, peak, MB | 365.4, 366.8 | 3734.1, 3944.9 |
+| idle: read of finished runs | 0 reads, 0 rows | 156482 reads, 1239300 rows |
+| idle: read of runs in flight | 380 reads, 1109 rows | 840 reads, 1870 rows |
+| idle: read of the rest of the store | 7519 reads, 779 rows | 48438 reads, 1171 rows |
+| idle: seconds that read the store | 56 | 70 |
+| probe: queued to started, p50, p95 ms | 2932.0, 2980.0 | 12978.0, 14871.0 |
+| probe: ended to acted on, p50, p95 ms | 51.0, 73.0 | 105.0, 273.0 |
+| one run moving: processor ms, reads (p50) | 954.4, 6903 | 16671.7, 172222 |
+| runs list: p50, p95 ms, reads p50 | 14.4, 18.8, 315 | 138.2, 157.7, 50315 |
+| runs in flight list: p50, p95 ms, reads p50 | 6.6, 9.0, 325 | 417.1, 4114.9, 70666 |
+| spawned by the daemon | git rev-parse x10, sh -c x30, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 | git rev-parse x39, sh -c x120, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 |
+
+| top sites by nearest code of ours, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | (no frame of ours) (none): 34.4 MB (36.5%) | oncePast packages/agent-orchestrator/src/feed/feed.ts:531: 142.8 MB (15.5%) |
+| 2 | read packages/agent-orchestrator/src/config/config.store.ts:128: 4.8 MB (5.1%) | judged packages/agent-orchestrator/src/tick/tick.verb.ts:551: 83.5 MB (9.0%) |
+| 3 | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:276: 4.0 MB (4.3%) | onceLines packages/agent-orchestrator/src/feed/feed.ts:990: 74.1 MB (8.0%) |
+| 4 | parsed packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54: 2.2 MB (2.3%) | (no frame of ours) (none): 62.9 MB (6.8%) |
+| 5 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:90: 2.1 MB (2.2%) | feedChanges packages/agent-orchestrator/src/feed/feed.ts:1127: 39.4 MB (4.3%) |
+| 6 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:467: 1.9 MB (2.0%) | stampsApplied packages/agent-orchestrator/src/runs/stamps.store.ts:90: 39.0 MB (4.2%) |
+| 7 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:95: 1.6 MB (1.7%) | clashLines packages/agent-orchestrator/src/feed/feed.ts:905: 35.9 MB (3.9%) |
+| 8 | (anonymous) packages/agent-orchestrator/src/runs/records.store.ts:901: 1.3 MB (1.4%) | waitLines packages/agent-orchestrator/src/feed/feed.ts:940: 33.9 MB (3.7%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/skills/read.store.ts:616: 1.3 MB (1.4%) | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:276: 30.0 MB (3.3%) |
+| 10 | (anonymous) packages/agent-orchestrator/src/keyspace/import.store.ts:181: 1.0 MB (1.1%) | (anonymous) packages/agent-orchestrator/src/tick/tick.verb.ts:790: 29.1 MB (3.2%) |
+
+| top sites by allocating frame, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | next (native): 10.4 MB (11.1%) | next (native): 164.3 MB (17.8%) |
+| 2 | set (native): 4.7 MB (5.0%) | oncePast packages/agent-orchestrator/src/feed/feed.ts:531: 131.8 MB (14.3%) |
+| 3 | (anonymous) node_modules/effect/dist/Function.js:77: 3.1 MB (3.2%) | set (native): 74.2 MB (8.0%) |
+| 4 | join node:path:1332: 3.0 MB (3.2%) | onceLines packages/agent-orchestrator/src/feed/feed.ts:990: 70.6 MB (7.6%) |
+| 5 | resolve node:path:1245: 2.8 MB (3.0%) | (anonymous) tools/store-measure/fence.ts:521: 46.8 MB (5.1%) |
+| 6 | values (native): 1.7 MB (1.8%) | judged packages/agent-orchestrator/src/tick/tick.verb.ts:551: 33.3 MB (3.6%) |
+| 7 | create (native): 1.6 MB (1.7%) | feedChanges packages/agent-orchestrator/src/feed/feed.ts:1127: 31.9 MB (3.5%) |
+| 8 | makeFiberContextCache node_modules/effect/dist/internal/effect.js:595: 1.6 MB (1.7%) | values (native): 31.4 MB (3.4%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:95: 1.6 MB (1.7%) | (anonymous) packages/agent-orchestrator/src/tick/tick.verb.ts:790: 29.0 MB (3.1%) |
+| 10 | Map (native): 1.6 MB (1.7%) | add (native): 25.5 MB (2.8%) |
+
+| bar | limit | figure | verdict |
+|---|---|---|---|
+| 1. resident memory, start and warm | under 1 GB | 4594 MB peak | missed |
+| 2. idle reads of the store | in-flight runs only, nothing else between 30 s backstops | 1395782 reads of finished runs, store read in 70 of 70 s | missed |
+| 3. one run moving, against the store without finished runs | within 10% | x24.95 | missed |
+| 4. processor time of the passes, idle | under 5% of one core | 213.5% | missed |
+| 5. queued to started, and ended to acted on, p95 | each within 1 s | 14871 ms, 273 ms | missed |
+| 6. the runs list's answer, p95 | under 100 ms | 158 ms | missed |
+| 7. what a start reads of finished runs | none | 330003 reads | missed |
+
+| disk and processes per warm pass | before | now |
+|---|---|---|
+| readdir per pass, p50 | 140 | 76 |
+| lstat per pass, p50 | 45 | 45 |
+| stat per pass, p50 | 310 | 310 |
+| read most 1, first pass | stat wf/runs x128 | stat wf/runs x128 |
+| read most 2, first pass | stat wf/started x64 | stat wf/started x64 |
+| read most 3, first pass | readdir wf/runs x64 | stat wf/forgetting x64 |
+| read most 4, first pass | stat wf/forgetting x64 | readdir wf/factories x10 |
+| read most 5, first pass | readdir wf/factories x10 | stat wf/factories x10 |
+| read most 6, first pass | stat wf/factories x10 | read wf/cordon x6 |
+| read most 7, first pass | read wf/cordon x6 | lstat ../gr-seed-10k/volume/workflows/agents/measurer.md x5 |
+| read most 8, first pass | lstat ../gr-seed-0/volume/workflows/agents/measurer.md x5 | lstat wf/factories/measure/RULES.md x4 |
+| read most 9, first pass | lstat wf/factories/measure/RULES.md x4 | read ../gr-seed-10k/volume/workflows/agents/measurer.md x4 |
+| read most 10, first pass | read ../gr-seed-0/volume/workflows/agents/measurer.md x4 | readdir ../gr-seed-10k/volume/workflows/skills x4 |

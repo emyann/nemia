@@ -3,7 +3,8 @@
  * and its tokens by kind. A breakdown adds up to its tile: its parts, then a last line for what no part covers, absent when that is
  * nothing. Pure.
  */
-import type { RunTokens, RunView, Spent } from './api/judged.ts';
+import type { RunTimeline } from 'objects';
+import type { RunTokens, Spent } from './api/judged.ts';
 import type { RunClock, StepCost } from './api/runs.ts';
 import { durationWords } from './duration.ts';
 import { dollars } from './money.ts';
@@ -162,7 +163,7 @@ export function tokensBreakdown(tokens: TokenCounts, cost?: string) {
 }
 
 /** A round of a loop on the clock, or the run's whole time, as the run's timeline totals them. */
-type RoundTotal = Pick<RunView['timeline']['run'], 'loop' | 'round' | 'ranMs' | 'ran' | 'wall'>;
+type RoundTotal = Pick<RunTimeline['run'], 'loop' | 'round' | 'ranMs' | 'ran' | 'wall'>;
 
 /**
  * How many rounds the run went: the furthest round any loop of it reached (`timeline.rounds`), one for a run started with no loop, none

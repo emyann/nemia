@@ -8,7 +8,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
-import { API_VERSION, GATE_BUDGETS_FROM, RUN_PHASES, Run, RunList, RunSaid, RunSay, StepTries, WAIT_ON } from 'objects';
+import {
+  API_VERSION,
+  GATE_BUDGETS_FROM,
+  RUN_PHASES,
+  Run,
+  RunList,
+  RunRecordRead,
+  RunSaid,
+  RunSay,
+  RunStatus,
+  RunStepStatus,
+  RunTimeline,
+  StepTries,
+  WAIT_ON,
+} from 'objects';
 
 const FIXTURES = path.join(import.meta.dirname, 'fixtures');
 const read = (name: string) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');
@@ -77,6 +91,67 @@ test("a step's gate decodes with its budgets and without them; REFUSED: budgets 
   assert.ok(!(GATE_BUDGETS_FROM as readonly string[]).includes('guessed'));
   const guessed = withGate({ ...gate, budgets: { ...budgets, from: 'guessed' } });
   assert.equal(Schema.decodeUnknownResult(Run)(guessed)._tag, 'Failure', 'budgets come from one of their words');
+});
+
+test("the run's status holds its current state only: no timeline on it or on a step, and one a record still holds is dropped on the way out", () => {
+  assert.equal('timeline' in RunStatus.fields, false, "the run's status has no timeline");
+  assert.equal('timeline' in RunStepStatus.fields, false, "a step's status has no timeline");
+  const run = judged as Run;
+  const stray = { ...run, status: { ...run.status, timeline: { rounds: [], run: {}, slot: null } } };
+  const encoded = Schema.encodeSync(Run)(Schema.decodeUnknownSync(Run)(stray));
+  assert.equal('timeline' in encoded.status, false, 'a stray timeline is not served');
+});
+
+test("a run's timeline decodes as its own answer, each step by its name with its tries, and rides the record read", () => {
+  const total = {
+    loop: null,
+    round: null,
+    tasks: 1,
+    inFlight: 0,
+    queuedMs: 1000,
+    ranMs: 299000,
+    wallMs: 300000,
+    queued: '1s',
+    ran: '4m59s',
+    wall: '5m',
+    cost: { usd: 4.25, measured: 2, unmeasured: 0, said: '$4.25' },
+  };
+  const timeline = {
+    rounds: [{ ...total, loop: 'review', round: 1 }],
+    run: total,
+    slot: { from: '2026-10-14T08:59:00.000Z', filedAt: '2026-10-14T09:00:00.000Z', ms: 60000, queued: '1m' },
+    steps: [
+      {
+        name: 'build',
+        tries: [
+          {
+            try: 1,
+            round: 1,
+            session: {
+              taskId: 'r-1-build',
+              at: 'ended',
+              filedAt: '2026-10-14T09:00:00.000Z',
+              spawnedAt: '2026-10-14T09:00:01.000Z',
+              endedAt: '2026-10-14T09:05:00.000Z',
+              attempts: 1,
+              queuedMs: 1000,
+              ranMs: 299000,
+              queued: '1s',
+              ran: '4m59s',
+            },
+            sessionOf: null,
+            said: null,
+            check: null,
+            used: null,
+            skills: null,
+          },
+        ],
+      },
+      { name: 'review', tries: [] },
+    ],
+  };
+  assert.deepEqual(Schema.encodeSync(RunTimeline)(Schema.decodeUnknownSync(RunTimeline)(timeline)), timeline);
+  assert.deepEqual(Schema.decodeUnknownSync(RunRecordRead)({ timeline }), { timeline }, 'a part of the record read');
 });
 
 test("a step's tries decode as a sub-resource of their own, the current one last", () => {

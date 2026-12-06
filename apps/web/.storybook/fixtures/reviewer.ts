@@ -301,7 +301,7 @@ const atWork = (id: string, title: string, minutes: number, workflow: 'build' | 
       {
         ...review,
         spec: givenAgent(AGENT),
-        timeline: atWorkSince(ago(minutes)),
+        attempts: atWorkSince(ago(minutes)),
         current: { try: 1, round, phase: 'running', reason: 'Running', outcome: null, verdict: null },
       },
     ],
@@ -338,10 +338,10 @@ export const finished: FinishedPage = {
       const run = summary([['review', 'succeeded']], { id: 'r-0z9y-8x7w', brief: 'cli: The inbox lists cards', labels: { workflow: 'quick' }, factory: FACTORY });
       const [review] = run.steps;
       const at = new Date(Date.now() - 51 * 60_000).toISOString();
-      const [open] = atWorkSince(at);
+      const open = atWorkSince(at);
       return {
         ...run,
-        steps: [{ ...review, spec: givenAgent(AGENT), timeline: [{ ...open, session: { ...open.session, endedAt: at } }] }],
+        steps: [{ ...review, spec: givenAgent(AGENT), attempts: { ...open, latest: { ...open.latest, ended: 'succeeded' as const, endedAt: at } } }],
         wallMs: 0,
         finishedAt: at,
         outcome: 'succeeded' as const,

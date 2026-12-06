@@ -786,6 +786,7 @@ const PINNED: Record<string, string[]> = {
     'tickRun',
     'refusedPath',
     'runObject',
+    'runTimelineOf',
     'runIn',
     'runList',
     'runNamespace',

@@ -43,6 +43,12 @@ export const stepStamp = <S extends Pick<RunStepStatus, 'taskId' | 'attempts' | 
 };
 
 /**
+ * What keys the run's timeline (`runTimelineQuery`): every step's stamp (`stepStamp`), joined, so it is read again when a step moves.
+ * @param steps The run's steps in the run object.
+ */
+export const stepsStamp = (steps: ReadonlyArray<Pick<RunStepStatus, 'taskId' | 'attempts' | 'current'>>) => steps.map(stepStamp).join(';');
+
+/**
  * The state lit at step `at` of `path`: the state its journal said once that entry was on it; undefined for an empty path.
  * @param path The task's path, each entry a state its journal said.
  * @param at The index of the entry on the timeline; past the end, the last.

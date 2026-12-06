@@ -55,15 +55,17 @@ async function aBar(page: Page) {
 }
 
 /**
- * The card the board's rule gives for the step, from the api's own answers: the run's object, its lines and each of its steps' tries and
+ * The card the board's rule gives for the step, from the api's own answers: the run's object, its lines, its timeline and each of
+ * its steps' tries and
  * told, composed as the board composes them (`runDetailOf`): a step the api has none of reads as none, as the board's reads do.
  */
 async function expected(page: Page, run: string, step: string) {
   const at = `/api/runs/${encodeURIComponent(run)}`;
-  const [runs, object, lines, agents] = await Promise.all([
+  const [runs, object, lines, timeline, agents] = await Promise.all([
     rowsAnswered(page),
     answer<RunObject.Run>(page, at),
     answer<RunRecordRead>(page, `${at}/record?include=lines`).then((r) => r.lines!),
+    answer<RunRecordRead>(page, `${at}/record?include=timeline`).then((r) => r.timeline!),
     answer<RunObject.AgentList>(page, '/api/namespaces/default/agents?origin=user').then((list) => list.items.map(agentRowOf)),
   ]);
   const row = runs.find((r) => r.id === run);
@@ -79,6 +81,7 @@ async function expected(page: Page, run: string, step: string) {
     lines,
     Object.fromEntries(names.map((name, i) => [name, tries[i].tries ?? []])),
     Object.fromEntries(names.map((name, i) => [name, 'error' in told[i] ? null : told[i].told])),
+    timeline,
   );
   return stepCardOf({ run: row, step, detail, agents, unchecked: () => true, now: new Date() });
 }

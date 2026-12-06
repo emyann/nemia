@@ -29,7 +29,8 @@ const includeFlag = (verb: string, parts: string) =>
 
 /**
  * `nemia record <runId> [--include <parts>] [--json]`: a run's record (its brief and each frozen step's body cut short), the lines kept
- * beside it, and what a run started with `--from <runId>` would be handed of it, each part asked by `--include`, as YAML, or JSON with
+ * beside it, and what a run started with `--from <runId>` would be handed of it, and where its time went, each part asked by
+ * `--include`, as YAML, or JSON with
  * `--json`. The run as one object is `nemia get runs/<runId> -o json`.
  */
 export const RECORD_WORDS = {
@@ -40,9 +41,15 @@ export const RECORD_WORDS = {
     "a run's record and what is kept beside it, as YAML; --include <parts>,",
     'comma-separated: record (the default), lines (the decide and refresh lines,',
     "each step's, the card it came from) and concluded (what a run started with",
-    '--from <runId> would be handed of it); --json: as JSON',
+    '--from <runId> would be handed of it) and timeline (where its time went: each',
+    "round, the run in total, each step's tries); --json: as JSON",
   ],
-  spec: answerSpec('record', '<runId> [--include <parts>] [--json]', ['runId'], [includeFlag('record', 'record, lines, concluded')]),
+  spec: answerSpec(
+    'record',
+    '<runId> [--include <parts>] [--json]',
+    ['runId'],
+    [includeFlag('record', 'record, lines, concluded, timeline')],
+  ),
   writes: false,
   class: 'read',
 } as const satisfies CommandWords;

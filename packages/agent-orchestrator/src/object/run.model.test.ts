@@ -18,6 +18,7 @@ import {
   StepTry,
   StepUsed,
   TryShort,
+  RunTimeline,
 } from './run.model.ts';
 import type { judgedFields } from '../summary/summary.verb.ts';
 import type { ObjectGraph } from '../summary/graph.ts';
@@ -42,8 +43,10 @@ const graphSame: Same<RunStatus['graph'], ObjectGraph> = true;
 /** A round's or the run's totals, with what it cost; a try's span, with what its sessions used, as the timeline judges them. */
 type CostedTotal = TimelineTotal & { cost: Spent | null };
 type UsedTry = Omit<TimelineTry, 'used' | 'skills'> & { used: UsedType | null; skills: LoadedSkill[] | null };
-const timelineSame: Same<RunStatus['timeline'], { rounds: CostedTotal[]; run: CostedTotal; slot: Timeline['slot'] }> = true;
-const stepTimelineSame: Same<RunStepStatus['timeline'], UsedTry[]> = true;
+const timelineSame: Same<
+  RunTimeline,
+  { rounds: CostedTotal[]; run: CostedTotal; slot: Timeline['slot']; steps: { name: string; tries: UsedTry[] }[] }
+> = true;
 const stepWordSame: Same<RunStepStatus['status'], StepStatus> = true;
 const modesSame: Same<StepRaise['modes'][number], RetryMode> = true;
 
@@ -60,33 +63,6 @@ const subResourcesSame = [
   true satisfies Same<StepUsed, UsedType>,
   true satisfies Same<StepTold, ReturnType<typeof toldOf> & { body: string | null }>,
 ];
-
-const span = {
-  taskId: 'r-1-build',
-  at: 'ended',
-  filedAt: '2026-10-14T09:00:00.000Z',
-  spawnedAt: '2026-10-14T09:00:01.000Z',
-  endedAt: '2026-10-14T09:05:00.000Z',
-  attempts: 1,
-  queuedMs: 1000,
-  ranMs: 299000,
-  queued: '1s',
-  ran: '4m59s',
-} as const;
-
-const total = {
-  loop: null,
-  round: null,
-  tasks: 1,
-  inFlight: 0,
-  queuedMs: 1000,
-  ranMs: 299000,
-  wallMs: 300000,
-  queued: '1s',
-  ran: '4m59s',
-  wall: '5m',
-  cost: { usd: 4.25, measured: 2, unmeasured: 0, said: '$4.25' },
-};
 
 /** A step's frontmatter none of which is set. */
 const unset = {
@@ -140,19 +116,6 @@ const current: TryShort = {
   reason: 'OverBudget',
   outcome: 'done',
   verdict: { result: 'passed', exit: 0 },
-};
-
-/** What a session used, in `nemia decide`'s words. */
-const used = {
-  usage: { inputTokens: 1000, outputTokens: 200 },
-  used: '1.2k tokens',
-  cost: '$4.25',
-  costUsd: 4.25,
-  apiMs: null,
-  toolMs: null,
-  read: null,
-  peak: null,
-  rebuilt: 0,
 };
 
 /** A run of two steps, `build` over its budget with a raise offered, `review` reading its output and looping back to it. */
@@ -212,7 +175,6 @@ const fixture = {
         { from: 'review', to: 'build', kind: 'loop', rounds: 3 },
       ],
     },
-    timeline: { rounds: [], run: total, slot: null },
     startedAt: '2026-10-14T09:00:00.000Z',
     cancelledAt: null,
     pruned: null,
@@ -231,7 +193,6 @@ const fixture = {
         reason: 'OverBudget',
         status: 'over budget',
         raise: { by: 'retry', above: 4.25, said: '$4.25', modes: ['continue', 'fresh'], own: 'verified' },
-        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }],
         current,
         ...unfiled('build'),
       },
@@ -241,7 +202,6 @@ const fixture = {
         reason: 'Pending',
         status: 'pending',
         raise: null,
-        timeline: [],
         current: null,
         ...unfiled('review'),
       },
@@ -251,8 +211,8 @@ const fixture = {
 
 test('a hand-built run decodes through `Run`, and a state not among its words is refused', () => {
   assert.deepEqual(
-    [judgedSame, graphSame, timelineSame, stepTimelineSame, stepWordSame, modesSame, ...subResourcesSame],
-    [true, true, true, true, true, true, ...subResourcesSame.map(() => true)],
+    [judgedSame, graphSame, timelineSame, stepWordSame, modesSame, ...subResourcesSame],
+    [true, true, true, true, true, ...subResourcesSame.map(() => true)],
     'the types the object says agree with the ones the package judges by',
   );
   const run = Schema.decodeUnknownSync(Run)(fixture);

@@ -1,0 +1,184 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 2.94
+  },
+  "commit": "e1915eade91d8168dd7ca613a599649815a7bd9d",
+  "date": "2026-12-06T18:28:38.106Z",
+  "from": "/tmp/gr-seed-10k/wf",
+  "engine": "/tmp/gr-seed-10k/ae",
+  "node": {
+    "execArgv": [
+      "--expose-gc",
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4496.293888
+  },
+  "boards": 2,
+  "ended": "answered",
+  "completed": true,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "firstPassMs": 85770.737059,
+  "peak": {
+    "heapMb": 2813.281592,
+    "rssMb": 3599.634432,
+    "rssAtMs": 87808.270207
+  },
+  "samples": {
+    "count": 559,
+    "blindMs": 13639.704870000001
+  },
+  "maxRssMb": 4268.796875,
+  "reads": {
+    "runList": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 65273.890313,
+        "p95": 65347.19935,
+        "p99": 65347.19935,
+        "max": 65347.19935,
+        "count": 2
+      }
+    },
+    "runFrame": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 85720.79483000001,
+        "p95": 85764.224134,
+        "p99": 85764.224134,
+        "max": 85764.224134,
+        "count": 2
+      }
+    },
+    "level": {
+      "answered": 18,
+      "refused": 0,
+      "ms": {
+        "p50": 3.347617999999784,
+        "p95": 305.22925699999996,
+        "p99": 305.22925699999996,
+        "max": 305.22925699999996,
+        "count": 18
+      }
+    },
+    "readiness": {
+      "answered": 4,
+      "refused": 0,
+      "ms": {
+        "p50": 16629.12593000001,
+        "p95": 23655.661351,
+        "p99": 23655.661351,
+        "max": 23655.661351,
+        "count": 4
+      }
+    },
+    "factories": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 11444.702027,
+        "p95": 11528.987842999999,
+        "p99": 11528.987842999999,
+        "max": 11528.987842999999,
+        "count": 2
+      }
+    },
+    "cards": {
+      "answered": 4,
+      "refused": 0,
+      "ms": {
+        "p50": 53539.593882,
+        "p95": 53622.822973,
+        "p99": 53622.822973,
+        "max": 53622.822973,
+        "count": 4
+      }
+    }
+  },
+  "unanswered": [],
+  "counts": {
+    "runs": 10010,
+    "finishedRuns": 10000,
+    "openRuns": 10,
+    "tasks": 50010
+  },
+  "startReads": {
+    "finished": {
+      "reads": 200432,
+      "rows": 620381
+    },
+    "open": {
+      "reads": 90,
+      "rows": 610
+    },
+    "probe": {
+      "reads": 0,
+      "rows": 0
+    },
+    "store": {
+      "reads": 429047,
+      "rows": 359
+    }
+  },
+  "bars": [
+    {
+      "id": 1,
+      "name": "resident memory, start and warm",
+      "limit": "under 1 GB",
+      "state": "missed",
+      "figure": "3600 MB peak"
+    },
+    {
+      "id": 2,
+      "name": "idle reads of the store",
+      "limit": "in-flight runs only, nothing else between 30 s backstops",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 3,
+      "name": "one run moving, against the store without finished runs",
+      "limit": "within 10%",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 4,
+      "name": "processor time of the passes, idle",
+      "limit": "under 5% of one core",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 5,
+      "name": "queued to started, and ended to acted on, p95",
+      "limit": "each within 1 s",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 6,
+      "name": "the runs list's answer, p95",
+      "limit": "under 100 ms",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 7,
+      "name": "what a start reads of finished runs",
+      "limit": "none",
+      "state": "missed",
+      "figure": "820813 reads"
+    }
+  ],
+  "refusals": []
+}

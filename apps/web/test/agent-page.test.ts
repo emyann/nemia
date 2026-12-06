@@ -301,11 +301,17 @@ describe("an agent page's small counts", () => {
 
   test('the last session ended is the latest end of a step given to the agent, null with none', () => {
     const at = '2026-11-27T10:00:00.000Z';
-    const [open] = atWorkSince(at);
+    const open = atWorkSince(at);
     const run = summary([['review', 'running']], { id: 'r1' });
-    const step = { ...run.steps[0], spec: givenAgent('reviewer'), timeline: [{ ...open, session: { ...open.session, endedAt: at } }] };
+    const ended = { ...open, latest: { ...open.latest, ended: 'succeeded' as const, endedAt: at } };
+    const step = { ...run.steps[0], spec: givenAgent('reviewer'), attempts: ended };
     assert.equal(lastEndedOf([{ ...run, steps: [step] }], 'reviewer'), Date.parse(at));
     assert.equal(lastEndedOf([{ ...run, steps: [step] }], 'other'), null);
+    assert.equal(
+      lastEndedOf([{ ...run, steps: [{ ...step, attempts: open }] }], 'reviewer'),
+      null,
+      'a session still at work has not ended',
+    );
   });
 });
 

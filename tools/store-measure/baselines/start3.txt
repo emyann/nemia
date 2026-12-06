@@ -1,0 +1,31 @@
+| start | before | now |
+|---|---|---|
+| ended (completed) | answered (true) | answered (true) |
+| heap limit, MB | 4496.3 | 4496.3 |
+| peak used heap, MB | 1334.0 | 2813.3 |
+| peak resident, MB | 1579.2 at 53.9 s | 3599.6 at 87.8 s |
+| max RSS (whole process), MB | 1697.8 | 4268.8 |
+| first pass, ms | 47966.8 | 85770.7 |
+| samples (blind ms) | 598 (6064.3) | 559 (13639.7) |
+| runs (finished, open) | 577 (563, 14) | 10010 (10000, 10) |
+| start read, finished runs | — | 200432 reads, 620381 rows |
+| start read, runs in flight | — | 90 reads, 610 rows |
+| start read, the rest of the store | — | 429047 reads, 359 rows |
+| boards | 2 | 2 |
+| read runList | 2 answered, 0 refused (p50 49000.9 ms) | 2 answered, 0 refused (p50 65273.9 ms) |
+| read runFrame | 2 answered, 0 refused (p50 49000.7 ms) | 2 answered, 0 refused (p50 85720.8 ms) |
+| read level | 16 answered, 0 refused (p50 7.2 ms) | 18 answered, 0 refused (p50 3.3 ms) |
+| read readiness | 2 answered, 0 refused (p50 7919.6 ms) | 4 answered, 0 refused (p50 16629.1 ms) |
+| read factories | 2 answered, 0 refused (p50 2645.8 ms) | 2 answered, 0 refused (p50 11444.7 ms) |
+| read cards | 10 answered, 0 refused (p50 45909.8 ms) | 4 answered, 0 refused (p50 53539.6 ms) |
+| reads unanswered | none | none |
+
+| bar | limit | figure | verdict |
+|---|---|---|---|
+| 1. resident memory, start and warm | under 1 GB | 3600 MB peak | missed |
+| 2. idle reads of the store | in-flight runs only, nothing else between 30 s backstops | — | unmeasured |
+| 3. one run moving, against the store without finished runs | within 10% | — | unmeasured |
+| 4. processor time of the passes, idle | under 5% of one core | — | unmeasured |
+| 5. queued to started, and ended to acted on, p95 | each within 1 s | — | unmeasured |
+| 6. the runs list's answer, p95 | under 100 ms | — | unmeasured |
+| 7. what a start reads of finished runs | none | 820813 reads | missed |

@@ -54,7 +54,11 @@ export const AUDIT_WORDS = {
   },
   writes: false,
   class: 'read',
-  served: [{ endpoint: 'audit.list' }],
+  only: {
+    side: 'cli',
+    why: "the api serves its endpoint with a handler of its own, which the roles take from the owner's token alone; no session has use for the record of every caller's writes",
+  },
+  served: [{ endpoint: 'audit.list', tool: false }],
 } as const satisfies CommandWords;
 
 /** The audit words, in the order the help lists them. */

@@ -970,6 +970,7 @@ const PINNED: Record<string, string[]> = {
     'MEMORY_AGENTS',
     'agentDoorMemory',
     'skillDoorMemory',
+    'auditDoorMemory',
     'testPlace',
     'addFactory',
     'attachWorkflow',

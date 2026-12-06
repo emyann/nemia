@@ -71,7 +71,7 @@ export default {
         'her session reads due: the keeper files it at its next beat',
       );
       await expectCount(section.locator('[data-nemia-task]'), 0, 'naming no task before one is filed');
-      await expectVisible(section.getByText('what waits on you waits for your answer'), 'Edit asks what waits on you, not every write');
+      await expectVisible(section.getByText('Edit: she works and asks you.'), 'Edit works and asks what waits on you');
       await expectMemory(section);
       await settled(page);
       await photograph(page, path.join(OUT, `nemia-on-${await themeOf(page)}.png`), { fullPage: true });

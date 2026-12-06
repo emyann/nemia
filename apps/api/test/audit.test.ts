@@ -52,7 +52,7 @@ const BOARD = {
   host: '127.0.0.1:8787',
 };
 
-const ALICE = userToken('audit-alice', 'alice', 'edit');
+const ALICE = userToken('audit-alice', 'alice', 'admin');
 const BOB = userToken('audit-bob', 'bob', 'edit');
 const VIEWER = userToken('audit-viewer', 'viewer', 'view');
 const STEP = Effect.runSync(

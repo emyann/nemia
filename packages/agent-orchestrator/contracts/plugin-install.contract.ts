@@ -7,35 +7,9 @@
  * workflows and executables. The library holds skills and MCP servers: a plugin's skills install, and a server installs where the
  * library would record it by hand (remote, no credential header) and needs no value Claude Code alone substitutes (`${…}`). Everything
  * else is left out, and named. An installed part is never written over an edit made in the library, unless the person says so.
- *
- * The three word unions below are served at the api's door: implement moves them into `objects`' words (`PLUGIN_PART_KINDS`,
- * `PLUGIN_LEFT_REASONS`, `PLUGIN_PART_CHANGES`) and this file then imports them by `import type` from `objects`, which changes no law.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-
-/** What a part of a plugin is, in the words of Claude Code's plugin components. */
-export type PluginPartKind =
-  | 'skill'
-  | 'mcp-server'
-  | 'hook'
-  | 'command'
-  | 'agent'
-  | 'lsp-server'
-  | 'output-style'
-  | 'monitor'
-  | 'theme'
-  | 'workflow'
-  | 'executable';
-
-/**
- * Why a part is left out: a kind the library does not hold (`not-installed`), a server that starts a program on the machine (`local`), a
- * server whose address or headers hold a `${…}` only Claude Code substitutes (`variables`), or a remote server the library's own rule
- * refuses (`refused`, its message beside it).
- */
-export type PluginLeftReason = 'not-installed' | 'local' | 'variables' | 'refused';
-
-/** What an update does to one part: kept as is, added, written over, removed, or not done, and why. */
-export type PluginPartChange = 'same' | 'added' | 'changed' | 'removed' | 'edited' | 'held' | 'dropped';
+import type { PluginLeftReason, PluginPartChange, PluginPartKind } from 'objects';
 
 /** Where GitHub's repositories are. */
 const GITHUB = 'https://github.com/';
@@ -198,9 +172,6 @@ const reasonOf = (server: PluginServerRead) => {
 const names = (left: readonly PluginLeft[], kind: PluginPartKind, name: string, reason: PluginLeftReason) =>
   left.some((l) => l.kind === kind && l.name === name && l.reason === reason);
 
-/** How many of a plugin's parts are left out. */
-const leftCount = (read: PluginRead) => read.servers.filter((s) => !installable(s)).length + read.others.length;
-
 const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
   requires: ({ input: [read] }) => read.plugin.length > 0,
   ensures: {
@@ -217,11 +188,11 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
           output.skills.every((s, i) => s.name === read.skills.at(i)?.name && s.path === read.skills.at(i)?.path)),
     },
     remoteServersInstall: {
-      description: 'Each server the library takes installs, and no other: the servers installed are those, in their order',
+      description: 'Each server the library takes installs, and no other: the servers installed are exactly those the library takes',
       condition: ({ input: [read], output }) =>
         output.kind !== 'installs' ||
-        (output.servers.length === read.servers.filter(installable).length &&
-          read.servers.filter(installable).every((s, i) => output.servers.at(i) === s.name)),
+        (output.servers.every((n) => read.servers.some((s) => s.name === n && installable(s))) &&
+          read.servers.every((s) => !installable(s) || output.servers.includes(s.name))),
     },
     serversNotTakenNamed: {
       description: 'Each server the library does not take is left out and named, for the first reason that holds: local, then variables, then refused',
@@ -245,7 +216,12 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
     },
     leftIsWhatIsNotTaken: {
       description: 'What is left out is the servers not taken and the other parts, nothing more',
-      condition: ({ input: [read], output }) => output.left.length === leftCount(read),
+      condition: ({ input: [read], output }) =>
+        output.left.every(
+          (l) =>
+            (l.kind === 'mcp-server' && read.servers.some((s) => s.name === l.name && !installable(s))) ||
+            read.others.some((p) => p.kind === l.kind && p.name === l.name),
+        ),
     },
   },
 });

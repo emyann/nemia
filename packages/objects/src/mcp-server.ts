@@ -9,7 +9,7 @@
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 import { FactoryWritten } from './written.ts';
-import { MCP_STATES, MCP_TRANSPORTS, SIGN_IN_ENDINGS, SIGN_IN_ROUTES, SIGN_IN_STATES } from './words.ts';
+import { CATALOG_TRUSTS, MCP_STATES, MCP_TRANSPORTS, SIGN_IN_ENDINGS, SIGN_IN_ROUTES, SIGN_IN_STATES } from './words.ts';
 
 /** The OAuth client a server signs in with: its id, and the port its callback listens on, where it names one. */
 export const McpServerOAuth = Schema.Struct({
@@ -48,8 +48,30 @@ export const McpServerStatus = Schema.Struct({
       description: "The factories that add a library server, which a removal of it is refused for; absent on a factory's own server.",
     }),
   ),
+  installed: Schema.optionalKey(ServerInstalled),
 });
 export type McpServerStatus = typeof McpServerStatus.Type;
+
+/** Where a library server installed by a plugin came from, and what it is pinned to. */
+export const ServerInstalled = Schema.Struct({
+  plugin: Schema.String.annotate({ description: 'The plugin that installed the server, as <plugin>@<catalog>.' }),
+  catalog: Schema.optionalKey(
+    Schema.Struct({
+      name: Schema.String.annotate({ description: 'The name of the catalog the plugin was installed from.' }),
+      trust: Schema.Literals(CATALOG_TRUSTS).annotate({ description: "The catalog's trust label now, which changes nothing an install does." }),
+    }).annotate({ description: 'The catalog the plugin came from, with its trust label; absent where it was removed.' }),
+  ),
+  url: Schema.String.annotate({ description: "The repository the plugin was fetched from." }),
+  ref: Schema.String.annotate({ description: 'The branch or tag the plugin was read at.' }),
+  commit: Schema.String.annotate({ description: 'The commit the plugin was installed or last updated at.' }),
+  path: Schema.String.annotate({ description: "The plugin's folder in its repository; empty for the root." }),
+  license: Schema.NullOr(Schema.String).annotate({ description: 'The license the plugin names; null where it names none.' }),
+  digest: Schema.String.annotate({ description: 'The digest of the server as it was installed.' }),
+  edited: Schema.Boolean.annotate({
+    description: 'Whether the server in the library differs from what was installed: an edit, which an update never writes over unseen.',
+  }),
+}).annotate({ description: 'Where a library server was installed from: the plugin and its catalog, the commit it is pinned to and whether it was edited.' });
+export type ServerInstalled = typeof ServerInstalled.Type;
 
 /** An MCP server, as an object: a builtin one carries its spec alone; a write's answer says what it wrote (`written`). */
 export const McpServer = Schema.Struct({

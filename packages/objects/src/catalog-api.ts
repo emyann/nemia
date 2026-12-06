@@ -6,10 +6,14 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
 import { Catalog, CatalogAdd, CatalogList, CatalogWrite } from './catalog.ts';
+import { PluginInstall, PluginInstalled, PluginUpdate, PluginUpdated } from './plugin.ts';
 import { Table } from './table.ts';
 
 /** A catalog, by its name. */
 const catalogParams = { name: Schema.String.annotate({ description: "The catalog's name, unique store-wide." }) };
+
+/** A plugin of a catalog, by the catalog's name and its own. */
+const pluginParams = { ...catalogParams, plugin: Schema.String.annotate({ description: "The plugin's name in the catalog." }) };
 
 /** What the group refuses with. */
 const catalogErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Failed];
@@ -18,6 +22,8 @@ const CatalogObject = Catalog.annotate({ identifier: 'Catalog' });
 const CatalogListObject = CatalogList.annotate({ identifier: 'CatalogList' });
 /** What an add answers: a 201 of the catalog made, as a skill's install does. */
 const CatalogMade = Catalog.pipe(Schema.annotate({ httpApiStatus: 201 }));
+/** What a plugin install answers: a 201 of what it wrote. */
+const PluginMade = PluginInstalled.pipe(Schema.annotate({ httpApiStatus: 201 }));
 
 /** The store's catalogs, which no namespace holds. */
 export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
@@ -49,6 +55,24 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
   }).annotate(
     OpenApi.Description,
     "Reads the catalog's repository again at the tip of its ref, by the person alone, keeping its trust label. Answers the Catalog.",
+  ),
+  HttpApiEndpoint.post('install', '/api/catalogs/:name/install', {
+    params: catalogParams,
+    payload: PluginInstall,
+    success: PluginMade,
+    error: catalogErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Installs a plugin of a marketplace catalog into the library, by the person alone: its skills and the remote MCP servers the library takes, each pinned with its origin. Its hooks, commands, agents, language servers and every other part are left out, each named with its reason. Refused where a name is held, and nothing is written. Answers 201 with what was installed and what was left out.",
+  ),
+  HttpApiEndpoint.post('updatePlugin', '/api/catalogs/:name/plugins/:plugin/update', {
+    params: pluginParams,
+    payload: PluginUpdate,
+    success: PluginUpdated,
+    error: catalogErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Updates an installed plugin to the commit its catalog holds now, by the person alone, and answers each part's change; with dryRun it writes nothing. Refused with a 409 where a part was edited in the library, unless discardEdits is set, or a name the plugin now brings is held.",
   ),
   HttpApiEndpoint.delete('delete', '/api/catalogs/:name', { params: catalogParams, success: CatalogObject, error: catalogErrors }).annotate(
     OpenApi.Description,

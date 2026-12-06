@@ -414,6 +414,12 @@ the newest event any session of its store received, with when it was received, i
 `claudeHeardFile`): a job's own process keeps it, and so does a session held in the holder, and a token's quota carries it as `heard`.
 It costs nothing: the factory's sessions spend anyway. A machine where no session has had a turn since has none to show.
 
+The daemon records a heard reading as it records an ask's answer: the api's ask (`harnessQuotaOf` and `daemonQuota` in
+`apps/api/src/gauges/quota.ts`) answers its windows once per hearing, a reading whose `at` is no newer than the one last recorded
+answered with none, and a window whose reset has passed left out, its percent being of a window that is over. So on a machine signed in
+by a token the gauges `quota.used` and `quota.resets_at` hold a sample by harness and window once a session has spent a turn, and the
+passes' series hold the quota used, which each keeps until the next hearing.
+
 ## What a session has spent
 
 **A session with a dollar cap (`maxBudgetUsd`, which Nemia sets from a step's budget) writes its spend into its transcript before

@@ -335,6 +335,11 @@
       "type": "GrantOffer"
     },
     {
+      "term": "Skill offer",
+      "meaning": "what the skill picker offers for a skill: Add by name, with Copy beside a builtin one that no place shadows; that the form gives it already; that your library or the repository has a skill of its name first; or why it cannot be given, as `offerOf` names it (`apps/web/src/lib/skills.ts`, proved by `apps/web/contracts/skill-offer.contract.ts`), drawn by `apps/web/src/components/agent/SkillPicker.tsx`.",
+      "type": "SkillOffer"
+    },
+    {
       "term": "Feed status",
       "meaning": "whether the board's live feed is connecting, open or down.",
       "type": "FeedStatus",

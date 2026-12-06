@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { skillQuery, type SkillDetail } from '@/lib/api/skills';
 import { SkillPage } from './SkillPage';
 import { skillDetail } from '../../../.storybook/fixtures/agents';
@@ -41,6 +41,18 @@ export const Named: Story = {
 
 /** Yours, loaded every turn: the switch on. */
 export const Preloaded: Story = over({ ...skillDetail, skill: { ...skillDetail.skill, preload: true } });
+
+/** Built into Nemia: read here, said to be given by name, nothing to save. */
+export const Builtin: Story = {
+  args: { from: 'builtin', name: 'grill-me' },
+  ...over({ ...skillDetail, skill: { ...skillDetail.skill, name: 'grill-me', from: 'builtin', usedBy: [] }, users: [] }),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await waitFor(() => expect(page.getByRole('heading', { name: 'grill-me' })).toBeVisible());
+    await expect(canvasElement.querySelector('[data-copy-hint]')).toHaveTextContent('as Nemia has it');
+    await expect(page.queryByRole('button', { name: 'Save' })).toBeNull();
+  },
+};
 
 /** Installed from a source: its page says where it came from, the commit it is pinned to, its license, and how to update it. */
 export const Installed: Story = {

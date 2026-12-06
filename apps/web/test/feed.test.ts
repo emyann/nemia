@@ -433,7 +433,7 @@ describe('feedSinkOf: the first open reads nothing again, and a reopen after a d
     const unsubscribe = [observe(['runs-open'], 'runs'), observe(['factories'], 'factories')];
     const f = followed(feedSinkOf(client));
     f.stream().opens();
-    await client.isFetching();
+    assert.equal(client.isFetching(), 0, 'the first open starts no read');
     assert.equal(calls.runs, 0, 'the first open reads nothing again');
     f.stream().drops();
     await vi.waitFor(() => assert.equal(calls.runs, 1, 'down reads the polled query'));
@@ -455,7 +455,7 @@ describe('feedSinkOf: the first open reads nothing again, and a reopen after a d
     }).subscribe(() => undefined);
     const f = followed(feedSinkOf(client));
     f.stream().refused();
-    await client.isFetching();
+    assert.equal(client.isFetching(), 0);
     assert.equal(reads, 0, 'refused before it ever opened: nothing to read again');
     f.pass(REOPEN_MS);
     f.stream().opens();

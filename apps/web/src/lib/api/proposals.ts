@@ -2,16 +2,16 @@
  * A factory's proposals, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
  * (`proposalsQuery`) and those that wait (`waitingProposalsQuery`), each a row of the list's `Table` (`ProposalRow`), none of its objects,
  * so the list reads whatever their number and size; one proposal whole (`proposalQuery`), its approval and its decline, the
- * person's. The board sends no
- * session token, so every write is the person's.
+ * person's; and a definition a proposal changes as it stands now (`definitionNowQuery`), which its diff reads until it applies. The
+ * board sends no session token, so every write is the person's.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
-import { PROPOSAL_PHASES, type ProposalPhase, type TableColumnDefinition } from 'objects';
+import { PROPOSAL_PHASES, type ProposableKind, type ProposalPhase, type TableColumnDefinition } from 'objects';
 import { pace } from '../feed.ts';
 import { decoded } from './read.ts';
-import { retryUnlessGone } from './gone.ts';
-import { proposals } from './objects.ts';
+import { readGone, retryUnlessGone } from './gone.ts';
+import { agents, factories, hires, libraryAdds, mcpServers, proposals, roleBindings, roles, skills, workflows } from './objects.ts';
 
 /**
  * The key of the factory `factory`'s proposals, which a judgement invalidates with every key under it (`waitingProposalsKey`).
@@ -129,3 +129,45 @@ export const approveProposal = (factory: string, name: string) => proposals.appr
  * @param name The proposal's name.
  */
 export const declineProposal = (factory: string, name: string) => proposals.decline(factory, name);
+
+/** The spec of a factory's definition of each kind a proposal carries, read as it stands now; undefined where none is there. */
+const SPEC_NOW: Record<ProposableKind, (factory: string, name: string) => Promise<unknown>> = {
+  Workflow: async (factory, name) => (await workflows.get(factory, name)).spec,
+  Agent: async (factory, name) => (await agents.get(factory, name)).spec,
+  Skill: async (factory, name) => (await skills.get(factory, name)).spec,
+  Hire: async (factory, name) => (await hires.get(factory, name)).spec,
+  Factory: async (_factory, name) => (await factories.get(name)).spec,
+  McpServer: async (factory, name) => (await mcpServers.list(factory)).items.find((s) => s.metadata.name === name)?.spec,
+  LibraryAdd: async (factory, name) => (await libraryAdds.list(factory)).find((a) => a.metadata.name === name)?.spec,
+  Role: async (factory, name) => (await roles.list(factory)).items.find((r) => r.metadata.name === name)?.spec,
+  RoleBinding: async (factory, name) => (await roleBindings.list(factory)).items.find((b) => b.metadata.name === name)?.spec,
+};
+
+/**
+ * The key of the definition `kind` `name` of `factory` as it stands now.
+ * @param factory The factory's name.
+ * @param kind The definition's kind, as a proposal's object names it.
+ * @param name The definition's name.
+ */
+export const definitionNowKey = (factory: string, kind: ProposableKind, name: string) => ['definition-now', factory, kind, name] as const;
+
+/**
+ * The spec of the definition `kind` `name` of `factory` as it stands now, null where none is there (the api's 404 among it): the side a
+ * proposal's diff reads as it stood until the proposal applies and keeps its own (`status.before`). Polled as the proposal is.
+ * @param factory The factory's name.
+ * @param kind The definition's kind, as a proposal's object names it.
+ * @param name The definition's name.
+ */
+export const definitionNowQuery = (factory: string, kind: ProposableKind, name: string) =>
+  queryOptions({
+    queryKey: definitionNowKey(factory, kind, name),
+    queryFn: () =>
+      SPEC_NOW[kind](factory, name).then(
+        (spec) => spec ?? null,
+        (error: unknown) => {
+          if (readGone(error)) return null;
+          throw error;
+        },
+      ),
+    refetchInterval: () => pace(15_000),
+  });

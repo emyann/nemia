@@ -33,7 +33,8 @@ import { spentAsks, type RetryAsk } from '../retry/index.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { routeAsk } from '../route/index.ts';
 import { conditionAsk, personConditions } from '../condition/condition.ts';
-import { spentAcceptances, spentApprovals, type RoundAsk } from '../status/status.ts';
+import { spentAcceptances, type RoundAsk } from '../status/status.ts';
+import { spentApprovals } from '../wait-point/wait-point.ts';
 import { paused } from '../record/files.store.ts';
 import {
   create,

@@ -8,6 +8,7 @@
  * (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. Pure.
  */
 import path from 'node:path';
+import { holdOf } from '../../wait-point/wait-point.ts';
 import { firstPiece } from '../../piece/piece.ts';
 import { andList, isRepositoryRun, prunedWords, type RepositoryRun, type Pruned, type Run } from '../../record/record.ts';
 import { holdWord } from '../../wait/wait.ts';
@@ -60,8 +61,9 @@ export function prunedRefusal(run: Run, what: string) {
  * @param what The verb, as the refusal names it.
  */
 export function heldRefusal(run: Run, what: string) {
-  if (!run.hold) return null;
-  return `${run.id} is ${holdWord(run.hold.until.map((id) => ({ run: id })))} (nemia hold, at ${run.hold.at || 'a time its file no longer says'}), and ${what} would release work the hold keeps back. What the step asks stays on its record, and is asked again once the hold lifts; to answer it now, lift the hold first: nemia hold ${run.id} --off.`;
+  const held = holdOf(run);
+  if (!held) return null;
+  return `${run.id} is ${holdWord(held.until.map((id) => ({ run: id })))} (nemia hold, at ${held.at || 'a time its file no longer says'}), and ${what} would release work the hold keeps back. What the step asks stays on its record, and is asked again once the hold lifts; to answer it now, lift the hold first: nemia hold ${run.id} --off.`;
 }
 
 /**
@@ -334,7 +336,7 @@ export const untakenOf = (a: Answered) =>
     status: a.status,
     atRest: a.feed.atRest === true,
     repository: isRepositoryRun(a.run),
-    held: Boolean(a.run.hold),
+    held: Boolean(holdOf(a.run)),
     frozen: Boolean(a.run.workflow),
   });
 
@@ -345,10 +347,11 @@ export const untakenOf = (a: Answered) =>
  * @param why Why it is left out (`untaken`): its hold, or no frozen workflow.
  */
 export function untakenWords(run: Run, why: UntakenWhy) {
-  if (why === 'held' && run.hold) {
+  const held = holdOf(run);
+  if (why === 'held' && held) {
     return `it is ${holdWord(
-      run.hold.until.map((id) => ({ run: id })),
-      run.hold,
+      held.until.map((id) => ({ run: id })),
+      held,
     )}, and a held run is not at rest, so no sweep frees it: lift the hold (nemia hold ${run.id} --off), and a later sweep frees it`;
   }
   return `its record froze no workflow, so no pass finds it at rest and no sweep frees it: free it by hand, nemia prune ${run.id}`;

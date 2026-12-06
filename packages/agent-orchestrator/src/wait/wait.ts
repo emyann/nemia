@@ -3,6 +3,7 @@
  * (`holdsOf`), with their words, their advice and the refusals they give (`holdRefusal`, `afterRefusal`). Pure.
  */
 import { prunedWords, type Hold, type Run } from '../record/record.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import type { HoldNeedsYou, HoldStop, HoldStopOf } from '../../contracts/hold.contract.ts';
 import type { WaitStanding, WaitStandingOf } from '../../contracts/waited-run.contract.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
@@ -34,7 +35,7 @@ export const gated = (run: Run) => Boolean(run.after?.length) && !run.cancelledA
  */
 export const waitedOn = (run: Run) => [
   ...(gated(run) && run.after ? run.after : []),
-  ...(run.hold && !run.cancelledAt ? run.hold.until : []),
+  ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? [])),
 ];
 
 /**
@@ -182,9 +183,10 @@ export function waitAdvice(run: Run, waits: readonly Wait[]) {
  * @param parentOf How a run another waits on reads, by its id: its record and where a wait on it stands.
  */
 export function holdsOf(run: Run, parentOf: (runId: string) => ParentRun) {
-  if (!run.hold) return [];
-  const waits: Wait[] = run.hold.until.filter((id) => parentOf(id).standing.kind !== 'released').map((id) => waitOf(id, parentOf(id)));
-  return waits.length ? waits : run.hold.until.map((id) => ({ run: id, released: true as const }));
+  const held = holdOf(run);
+  if (!held) return [];
+  const waits: Wait[] = held.until.filter((id) => parentOf(id).standing.kind !== 'released').map((id) => waitOf(id, parentOf(id)));
+  return waits.length ? waits : held.until.map((id) => ({ run: id, released: true as const }));
 }
 
 /** Words as a shell reads them back whole: in single quotes, each `'` in them closed, escaped and opened again. */
@@ -253,7 +255,7 @@ export function holdAdvice(run: Run, waits: readonly Wait[]) {
  */
 const waitsOn = (r: Run) => [
   ...(gated(r) && r.after ? r.after.map((a) => [a, `${r.id} --after ${a}`] as [string, string]) : []),
-  ...(r.hold?.until ?? []).map((h) => [h, `${r.id} held until ${h}`] as [string, string]),
+  ...(holdOf(r)?.until ?? []).map((h) => [h, `${r.id} held until ${h}`] as [string, string]),
 ];
 
 /**
@@ -285,7 +287,7 @@ function stopWords(run: Run, stop: HoldStop, until: readonly string[]) {
   if (stop === 'pruned')
     return `${id} was ${run.pruned ? prunedWords(run.pruned) : 'pruned'}: nothing of it is filed again, so there is nothing to hold.`;
   if (stop === 'succeeded') return `${id} has succeeded: nothing of it is left to file, so there is nothing to hold.`;
-  const held = run.hold ?? { at: '', until: [] };
+  const held = holdOf(run) ?? { at: '', until: [] };
   const all = [...new Set([...held.until, ...until])];
   return `${id} is already ${holdWord(held.until.map((u) => ({ run: u })))} (nemia hold, at ${held.at || 'a time its file no longer says'}). A hold is put once, whole: lift it, and hold the run again on every run it waits on — nemia hold ${id} --off, then ${holdAgain(id, all, held.why)}.`;
 }
@@ -319,7 +321,7 @@ export function holdRefusal(
     cancelled: Boolean(run.cancelledAt),
     pruned: Boolean(run.pruned),
     succeeded,
-    held: Boolean(run.hold),
+    held: Boolean(holdOf(run)),
   });
   if (stop) return stopWords(run, stop, until);
   const seen = new Set<string>();

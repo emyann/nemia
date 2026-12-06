@@ -14,6 +14,7 @@
  * that answered an earlier try's session is timed only while the run's timeline is still to hand over (`runTimed` is `false`).
  */
 import { runNamespace } from '../run-list/index.ts';
+import { approvalsOf } from '../wait-point/wait-point.ts';
 import path from 'node:path';
 import { Invalid } from '../refusal/refusal.ts';
 import { checkEndingOfView } from '../check/index.ts';
@@ -351,9 +352,9 @@ const answeredLate = (run: Pick<Run, 'runTimed'>, t: TimelineTry) => Boolean(t.t
  */
 export function gateWaits(run: Run, steps: readonly StepSpec[], views: ReadonlyMap<string, TaskClock>) {
   const timed = run.gatesTimed;
-  if (!timed || !run.approvals?.length) return [] satisfies WaitFact[];
+  if (!timed || !approvalsOf(run).length) return [] satisfies WaitFact[];
   const tl = timeline(run, views, steps);
-  return run.approvals.flatMap((a) => {
+  return approvalsOf(run).flatMap((a) => {
     const step = steps.find((s) => s.name === a.step);
     if (!step || !hasGate(step, run) || timed.some((g) => g.step === a.step && g.try === a.try)) return [] satisfies WaitFact[];
     const t = tl.steps[a.step]?.find((x) => x.try === a.try);

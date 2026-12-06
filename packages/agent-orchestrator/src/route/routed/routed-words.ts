@@ -8,7 +8,8 @@ import type { Closeout } from '../../closeout/index.ts';
 import { tryOf, type CloseoutAsked, type Run, type StepStatus, type TaskPhase } from '../../record/record.ts';
 import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.ts';
 import type { RouteEval, StepSpec } from '../../step/step.ts';
-import { approvalOf, hasGate, standing, type SpendOf } from '../../status/status.ts';
+import { hasGate, standing, type SpendOf } from '../../status/status.ts';
+import { approvalOf } from '../../wait-point/wait-point.ts';
 import { conditionOf, nodeFate, nodeKind, tableRoute } from '../route.ts';
 
 /**

@@ -9,6 +9,7 @@
  * What reads only views already read is plain.
  */
 import { Cause, Deferred, Effect, Exit } from 'effect';
+import { releasedOf } from '../wait-point/wait-point.ts';
 import { EngineService, asked, denialText, type Engine, type TaskView } from '../runtime-client.ts';
 import {
   attemptVerdict,
@@ -672,7 +673,7 @@ export const closeoutReader = (views: ReadonlyMap<string, TaskView>, run: Run, s
 export const parentRead = Effect.fn('parentOf')(function* (id: string) {
   const known = yield* parentRecord(id);
   const { record } = known;
-  const released = Boolean(record?.released);
+  const released = record !== undefined && releasedOf(record) !== undefined;
   if (!record || record.cancelledAt) {
     return {
       ...known,

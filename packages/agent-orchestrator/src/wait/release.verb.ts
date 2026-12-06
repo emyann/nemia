@@ -15,6 +15,8 @@ import { EngineService } from '../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { releasedOf, releaseWait } from '../wait-point/wait-point.ts';
+import { WaitPoint } from '../wait-point/wait-point.store.ts';
 
 /** What `nemia release` did: the run, and the release that now stands on it. */
 export type Releasing = { run: Run; released: Released };
@@ -42,13 +44,14 @@ export const release = Effect.fn('release')(function* (id: string, actor?: Actor
       }),
     );
   const run = yield* door.runs.read(RunId.read(id));
-  if (run.released)
-    return yield* Effect.fail(new Conflict({ message: `${id}'s waiters were released at ${run.released.at}: nothing more to release.` }));
+  const already = releasedOf(run);
+  if (already)
+    return yield* Effect.fail(new Conflict({ message: `${id}'s waiters were released at ${already.at}: nothing more to release.` }));
   if (honoursAsks(run) && assess((yield* readRun(yield* EngineService, run)).read).status === 'succeeded')
     return yield* Effect.fail(
       new Conflict({ message: `${id} has succeeded, so what waits on it goes on without a release: nemia get runs shows them.` }),
     );
-  const put = yield* door.released.put(RunId.read(id), actor);
+  const put = yield* (yield* WaitPoint).release(releaseWait(run), actor ? { actor } : {});
   if (!put)
     return yield* Effect.fail(
       new Conflict({ message: `${id}'s waiters were released by another caller just now: nothing more to release.` }),

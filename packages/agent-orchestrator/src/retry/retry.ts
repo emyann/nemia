@@ -24,7 +24,6 @@ import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import {
   aboveWord,
-  approvalOf,
   capOf,
   hasGate,
   loopOf,
@@ -39,6 +38,7 @@ import {
   type Raise,
   type SpendOf,
 } from '../status/status.ts';
+import { approvalOf, holdOf } from '../wait-point/wait-point.ts';
 import { budgetWord, dollars } from '../money/money.ts';
 import type { Verdict } from '../check/index.ts';
 import { checkFailureAction, checksPhase } from '../check/index.ts';
@@ -904,7 +904,8 @@ export function overBudgetLine(steps: readonly StepSpec[], run: Run, d: Decision
   const them = d.overBudget.length > 1 ? 'them' : 'it';
   if (run.pruned)
     return `OVER BUDGET: ${why.join(', ')}  — nothing more is filed for ${them}, raised or not, since the run was ${prunedWords(run.pruned)}; nothing after ${them} ran`;
-  if (run.hold) return `OVER BUDGET: ${why.join(', ')}  — ${heldLater(run.hold, 'the raise')}; nothing after ${them} ran`;
+  const held = holdOf(run);
+  if (held) return `OVER BUDGET: ${why.join(', ')}  — ${heldLater(held, 'the raise')}; nothing after ${them} ran`;
   return `OVER BUDGET, waiting on you: ${why.join(', ')}  — the run files nothing more for ${them} on its own; nothing after ${them} ran`;
 }
 

@@ -398,9 +398,12 @@ test('a pruned run stopped on an unsigned step alone is finished, its status sti
   const id = await started({ work: null });
   engine().settle(`${id}-work`, 'succeeded');
   await advanced(id);
-  assert.ok(
-    (await open()).waiting.some((run) => run.id === id),
-    'before the prune it waits on a person',
+  const before = (await open()).waiting.find((run) => run.id === id);
+  assert.ok(before, 'before the prune it waits on a person');
+  assert.deepEqual(
+    before.steps.map((step) => step.reason),
+    ['Unsigned'],
+    'its only stop is a step that signed off with no closeout',
   );
   plantMarker(ROOT, id, 'pruned', JSON.stringify({ at: new Date(T0 + MIN).toISOString(), worktrees: [] }));
   vi.setSystemTime(T0 + 20 * MIN);

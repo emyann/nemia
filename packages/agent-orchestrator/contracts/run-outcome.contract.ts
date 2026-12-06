@@ -9,7 +9,7 @@
  * called off keeps the word of how it ended, which the prune did not change.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunOutcome } from 'objects';
+import type { RunOutcome, RunStatusWord } from 'objects';
 
 /**
  * What the outcome reads of a finished run: when it was called off, what it leaves a person to decide, its status as `assess` says it,
@@ -18,7 +18,7 @@ import type { RunOutcome } from 'objects';
 export type OutcomeFacts = {
   readonly cancelledAt: string | null;
   readonly toDecide: { readonly kind: string } | null;
-  readonly status: string;
+  readonly status: RunStatusWord;
   readonly pruned: { readonly said: string } | null;
 };
 
@@ -34,12 +34,6 @@ const going = (run: OutcomeFacts) => run.status === 'running' || run.status === 
 /** A prune took it while it was still going, and nobody called it off: nothing more of it can run. */
 const prunedShort = (run: OutcomeFacts) => run.pruned !== null && going(run) && !calledOff(run);
 
-/**
- * Whether `output` is the word `word`: read through a string so a law can name `pruned` while `RUN_OUTCOMES` in objects does not hold it
- * yet. Once it does, implement may compare `output === 'pruned'` directly, which changes no law.
- */
-const says = (output: string, word: string) => output === word;
-
 const outcomeSpec = spec<(run: OutcomeFacts) => RunOutcome>({
   ensures: {
     cancelledExactlyWhenCalledOff: {
@@ -53,7 +47,7 @@ const outcomeSpec = spec<(run: OutcomeFacts) => RunOutcome>({
     prunedExactlyWhenAPruneStoppedItShort: {
       description:
         'A finished run whose result waits on nobody reads pruned exactly when a prune took it while it was still going and nobody called it off',
-      condition: ({ input: [run], output }) => resultWaits(run) || says(output, 'pruned') === prunedShort(run),
+      condition: ({ input: [run], output }) => resultWaits(run) || (output === 'pruned') === prunedShort(run),
     },
     aRunPrunedShortNeverReadsFailed: {
       description: 'A run a prune took while it was at its gates, waiting on a person or running never reads failed: no step of it broke',

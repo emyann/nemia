@@ -99,7 +99,9 @@ filing, labelling and starting refuse any other value of such a key. A factory m
 where it has one (its `parameters` say), given with `--set` at apply. One made by hand keeps them in its own file, the
 `labelValues` key of `factories/<factory>.json` in the store, a key to an array of its values, which no verb writes: draft it, show
 the person, and ask them to place it, as the two things no verb writes are. Its instruction says only what each key and value means,
-so a card written for it is labelled by them (the `write-a-card` skill, *Its labels*).
+so a card written for it is labelled by them (the `write-a-card` skill, *Its labels*). The keys every card of it carries are its
+`requiredLabels`, stated the same way (a template's parameter of that name, or the `requiredLabels` key of its file, an array of keys): a card
+filed or labelled without one is written all the same and answers a warning, never a refusal.
 
 Words a person adds to one agent without rewriting it are its custom instructions: `nemia agents custom <name> --file <path>`.
 

@@ -182,6 +182,7 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
     ...(listing.labelValues === undefined || Object.keys(listing.labelValues).length === 0
       ? {}
       : { labelValues: Object.fromEntries(Object.entries(listing.labelValues).map(([key, values]) => [key, [...values]])) }),
+    ...(listing.requiredLabels === undefined || listing.requiredLabels.length === 0 ? {} : { requiredLabels: [...listing.requiredLabels] }),
     ...(listing.radius === undefined
       ? {}
       : {

@@ -11,7 +11,7 @@ import { NEMIA_OPTIONS, NEMIA_VARIABLE_PREFIXES } from '../former/former.ts';
 import { givenSkillOf, PLACES, STORE_READS } from '../keys/index.ts';
 import { harnessModelJudged, HARNESS_PROPERTIES, listedFor, modelWords, OVERRIDABLE, type ModelLists } from '../workflow/index.ts';
 import { selectorsRefusal } from '../watch/selector.ts';
-import { labelValuesOf } from '../label-spelling/label-spelling.ts';
+import { labelValuesOf, requiredLabelsOf } from '../label-spelling/label-spelling.ts';
 import {
   documentFile,
   documentRefusals,
@@ -176,6 +176,17 @@ function labelValuesRefusals(held: Held) {
   if (typeof written !== 'string' || written.includes('${{')) return [];
   const parsed = labelValuesOf(written);
   return 'refused' in parsed ? [{ file: 'nemia.yaml', at: ['spec', 'labelValues'], message: `labelValues ${parsed.refused}.` }] : [];
+}
+
+/**
+ * The manifest's `requiredLabels` written whole whose words are no key a person's label can take (`requiredLabelsOf`). One a parameter
+ * writes is read once rendered.
+ */
+function requiredLabelsRefusals(held: Held) {
+  const written = held.manifest.requiredLabels;
+  if (typeof written !== 'string' || written.includes('${{')) return [];
+  const parsed = requiredLabelsOf(written);
+  return 'refused' in parsed ? [{ file: 'nemia.yaml', at: ['spec', 'requiredLabels'], message: `requiredLabels ${parsed.refused}.` }] : [];
 }
 
 /** A condition's name: lower-case letters, digits and dashes, opening on a letter, as a check's `condition:` is written. */
@@ -709,6 +720,7 @@ export function checkTemplate(
     ...hireRefusals(held),
     ...triggerRefusals(held),
     ...labelValuesRefusals(held),
+    ...requiredLabelsRefusals(held),
     ...programRefusals(held),
     ...accessRefusals(folder),
     ...firstWorkflowRefusals(held),

@@ -10,6 +10,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, DEFAULT_NAMESPACE, ListMeta, ObjectMeta, describedNumber, listOf } from './meta.ts';
+import { CardLabelMissing } from './labels.ts';
 import { startExtras } from './run-actions.ts';
 
 /**
@@ -268,6 +269,12 @@ export const CardStatus = Schema.Struct({
     Schema.Array(CardLabelLeftOut).annotate({
       description:
         'The label keys the card was filed without, as the runs of its `from:` disagree on them: on the answer of a filing alone.',
+    }),
+  ),
+  labelsMissing: Schema.optionalKey(
+    Schema.Array(CardLabelMissing).annotate({
+      description:
+        'The label keys its factory requires that the card carries no value for, each with the values the factory takes: a warning, never a refusal. Read on every pass, never written on the card; absent where it misses none.',
     }),
   ),
   queuedBy: Schema.optionalKey(

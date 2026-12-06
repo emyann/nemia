@@ -255,6 +255,9 @@ rm "$S"/node_modules; git worktree remove "$S"
   6. **Once, after sdlc 5.5.0 lands**: upgrade the factory onto it with `--set "labelValues=work=feature work=fix work=docs
      work=cleanup work=measure"`, the values `pullRequestLabels` reads, so `nemia inbox add`, the board, `nemia label` and `nemia
      start --label` refuse any other `work=` when it is written, rather than the run's push hours later.
+  7. **Once, after sdlc 8.14.0 lands**: upgrade the factory onto it with `--set "requiredLabels=area work"` (add `initiative` only if every
+     card of it belongs to one), so a card filed without one of them is still filed, and `nemia inbox add` and `nemia label` warn on stderr
+     with the command that sets it. The values `labelValues` lists for `area` come with it, as step 6 did for `work`.
 - **`npm install` in the main checkout**, at a gap, after a landing that changed `package-lock.json` or a bin: the steps' worktrees
   link the main checkout's `node_modules`. The daemon and its sessions no longer read it; check the tree stays clean.
 - Never stop the daemon with the harness's task-stop, by a name pattern, or by a hand restart of the unit: `nemia upgrade` restarts it,

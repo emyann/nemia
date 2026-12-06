@@ -821,3 +821,26 @@ test("a factory's label values, as its file states them, are served on its spec,
     plantFactory(root, 'solo', was);
   }
 });
+
+test("a factory's required label keys, as its file states them, are served on its spec; a PUT carries them, and refuses a key no label can take, writing nothing", async () => {
+  const was = factoryText(root, 'solo') ?? '';
+  const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  const put = (name: string, served: Factory, requiredLabels: string[]) =>
+    app.request(`/api/factories/${name}`, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ ...served, spec: { ...served.spec, requiredLabels } }),
+    });
+  try {
+    const served = (await get<Factory>('/api/factories/solo')).body;
+    assert.equal(served.spec.requiredLabels, undefined);
+    const refused = await put('solo', served, ['kind']);
+    assert.ok(refused.status >= 400 && refused.status < 500, String(refused.status));
+    assert.equal((await get<Factory>('/api/factories/solo')).body.spec.requiredLabels, undefined, 'nothing written');
+    const taken = await put('solo', served, ['team']);
+    assert.equal(taken.status, 200, await taken.clone().text());
+    assert.deepEqual((await get<Factory>('/api/factories/solo')).body.spec.requiredLabels, ['team']);
+  } finally {
+    plantFactory(root, 'solo', was);
+  }
+});

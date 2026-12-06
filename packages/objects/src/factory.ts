@@ -89,7 +89,8 @@ export type HarnessSettings = typeof HarnessSettings.Type;
  * workflow: the dollars a run of that workflow should stay under, all tries and rounds included (absent where it sets none); and the
  * repository each workflow it attaches works on, by the workflow's name to the repository's folder name, absent where it names
  * none: a workflow it names none for works on its only repository; and the values each label key
- * it names takes (`labelValues`), absent where it names none: a label of such a key, written with another value, is refused.
+ * it names takes (`labelValues`), absent where it names none: a label of such a key, written with another value, is refused; and the label
+ * keys every card carries (`requiredLabels`), absent where it names none: a card that lacks one is written all the same and answers it.
  */
 export const FactorySpec = Schema.Struct({
   workflows: Schema.optionalKey(
@@ -144,6 +145,12 @@ export const FactorySpec = Schema.Struct({
     Schema.Record(Schema.String, Schema.Array(Schema.String)).annotate({
       description:
         'The values each label key it names takes on its cards and runs: a label of such a key given another value is refused where it is written; absent where it names none.',
+    }),
+  ),
+  requiredLabels: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description:
+        'The label keys every card of it carries: a card filed or labelled without one is written all the same and answers it as missing; absent where it names none.',
     }),
   ),
   radius: Schema.optionalKey(

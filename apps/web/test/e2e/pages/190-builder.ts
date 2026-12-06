@@ -368,6 +368,36 @@ export default {
       await expectCount(keys.locator('[data-agent-note]'), 0, 'with no agent, nothing is told before its body');
       await expectCount(keys.locator('[data-layer]'), 0, 'and it has no layers');
       await expectVisible(keys.getByRole('textbox', { name: 'What it is told' }), 'and its body is all it is told');
+      await pickIn(crewed, picker, agent);
+      const policy = keys.locator('[data-layer="policy"]');
+      const skill = 'write-a-decision';
+      await expectCount(policy.locator('[data-skill-picker]'), 1, "the step's skills are set in its policy layer, with the skill picker");
+      await policy.getByRole('button', { name: 'Add a skill' }).click();
+      const sheet = crewed.getByRole('dialog', { name: 'Add a skill' });
+      await sheet.getByRole('button', { name: `Add ${skill}` }).click();
+      const line = sheet.getByRole('textbox', { name: "Line for the step's words" });
+      await expectVisible(line, `adding ${skill} offers a line that names it`);
+      const opening = `Load the \`${skill}\` skill when`;
+      if (!(await line.inputValue()).startsWith(opening))
+        throw new Refused(`the line offered opens ${opening} — it holds ${JSON.stringify(await line.inputValue())}`);
+      await sheet.getByRole('button', { name: 'Write the line' }).click();
+      await expectVisible(sheet.locator('[data-line-named]'), 'once written, the sheet says the step names the skill');
+      if (!(await note.inputValue()).includes(opening))
+        throw new Refused(`Write the line puts it in the step's words — they read ${JSON.stringify(await note.inputValue())}`);
+      await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+      await expectCount(sheet, 0, 'the sheet closes before the save');
+      await settled(crewed);
+      const [stepSaved] = await Promise.all([
+        crewed.waitForResponse(puts(crew), { timeout: WAIT_MS }),
+        builder.getByRole('button', { name: 'Save', exact: true }).click(),
+      ]);
+      if (stepSaved.status() !== 200)
+        throw new Refused(`the api saves the skill added — it answered ${stepSaved.status()}: ${await stepSaved.text()}`);
+      const written = fs.readFileSync(path.join(crewDir, 'build.md'), 'utf8');
+      if (!/^skills: .*write-a-decision/m.test(written) || !written.includes(opening))
+        throw new Refused(
+          `the step's file lists the skill in \`skills:\` and holds the line in its body — it holds ${JSON.stringify(written)}`,
+        );
       await idle(crewed);
       if (problems().length) throw new Refused(`the agent's page saw nothing refused — it saw:\n    ${problems().join('\n    ')}`);
     } finally {

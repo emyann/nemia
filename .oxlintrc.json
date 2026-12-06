@@ -661,7 +661,7 @@
     {
       "files": ["apps/web/src/components/agent/AgentForm.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 137, "skipBlankLines": true, "skipComments": true }]
+        "max-lines-per-function": ["error", { "max": 132, "skipBlankLines": true, "skipComments": true }]
       }
     },
     {
@@ -679,9 +679,9 @@
     {
       "files": ["apps/web/src/components/step/StepForm.tsx"],
       "rules": {
-        "max-lines-per-function": ["error", { "max": 163, "skipBlankLines": true, "skipComments": true }],
-        "complexity": ["error", { "max": 47 }],
-        "sonarjs/cognitive-complexity": ["error", 31]
+        "max-lines-per-function": ["error", { "max": 151, "skipBlankLines": true, "skipComments": true }],
+        "complexity": ["error", { "max": 43 }],
+        "sonarjs/cognitive-complexity": ["error", 24]
       }
     },
     {

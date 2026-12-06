@@ -12,6 +12,7 @@ import {
   drawnSkill,
   EMPTY_SKILL_FORM,
   givenRows,
+  oneLineOf,
   preloadWords,
   reachWords,
   skillEdited,
@@ -196,4 +197,11 @@ describe("skillFormOf, draftOfForm, skillEdited, preloadWords, drawnSkill: a ski
     const other = detail({ skill: row({ name: 'other', dir: '/store/workflows/skills/other' }), version: 'v9' });
     assert.equal(drawnSkill(was, other, true), other, 'another skill is never held for this one');
   });
+});
+
+test('a description is made one line with no closing period, which lineOf is proved over: breaks and runs of spaces are one space', () => {
+  assert.equal(oneLineOf('Writes the notes\n  of a change.\r\n'), 'Writes the notes of a change');
+  assert.equal(oneLineOf('Use when a decision is open...'), 'Use when a decision is open');
+  assert.equal(oneLineOf(' \n. '), null, 'nothing left is none');
+  assert.equal(oneLineOf(null), null);
 });

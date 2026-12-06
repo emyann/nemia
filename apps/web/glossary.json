@@ -336,8 +336,13 @@
     },
     {
       "term": "Skill offer",
-      "meaning": "what the skill picker offers for a skill: Add by name, with Copy beside a builtin one that no place shadows; that the form gives it already; that your library or the repository has a skill of its name first; or why it cannot be given, as `offerOf` names it (`apps/web/src/lib/skills.ts`, proved by `apps/web/contracts/skill-offer.contract.ts`), drawn by `apps/web/src/components/agent/SkillPicker.tsx`.",
+      "meaning": "what the skill picker offers for a skill: Add by name, with Copy beside a builtin one that no place shadows; that an agent's or a step's form gives it already; that your library or the repository has a skill of its name first; or why it cannot be given, as `offerOf` names it (`apps/web/src/lib/skills.ts`, proved by `apps/web/contracts/skill-offer.contract.ts`), drawn by `apps/web/src/components/agent/SkillPicker.tsx`.",
       "type": "SkillOffer"
+    },
+    {
+      "term": "Line offer",
+      "meaning": "what the skill picker offers to write once a skill is added: nothing where the layer's instructions name the skill already, or one line that names it and says when to load it, prefilled from its description and written only when the person presses, as `lineOf` names it (`apps/web/src/lib/skills.ts`, proved by `apps/web/contracts/skill-line.contract.ts`), drawn by `apps/web/src/components/agent/SkillPicker.tsx`.",
+      "type": "LineOffer"
     },
     {
       "term": "Feed status",

@@ -137,5 +137,5 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 export const declineProgram = Effect.fn('declineProgram')(function* (factory: string, name: string) {
   const proposal = yield* proposalAt(factory, name);
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
-  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, message: 'the person declined it.' });
+  return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, message: 'it was declined.' });
 });

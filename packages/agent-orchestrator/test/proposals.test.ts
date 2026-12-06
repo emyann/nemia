@@ -750,7 +750,7 @@ test('an agent approves where its roles grant the approval and the change, under
   assert.equal((await refusalOf(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE))).reason, 'ungranted');
 });
 
-test('a user other than the owner approving is judged by the bindings that name it alone, and approves outright', async () => {
+test('a user other than the owner approving is judged by the bindings that name it alone, and the approval holds only while its binding does', async () => {
   const tree = factory('tokapp');
   await plantRun('r6', 'tokapp');
   await run(
@@ -806,9 +806,9 @@ test('a user other than the owner approving is judged by the bindings that name 
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
   await run(roleBindingRemove('tokapp', 'reviewer-ops-as-user'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
-  const kept = await run(proposalGet('tokapp', q.metadata.name));
-  assert.equal(kept.status.phase, 'applied', "a user's outright approval stands once made, as the owner's did");
-  assert.match(planIn(tree), /Second/);
+  const back = await run(proposalGet('tokapp', q.metadata.name));
+  assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
+  assert.doesNotMatch(planIn(tree), /Second/);
 });
 
 test('REFUSED ungranted: an agent whose roles grant the approval and workflows alone is refused a proposal that also updates agents, and one with no approval grant is refused too', async () => {

@@ -39,13 +39,13 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
   );
 
 /**
- * Whether an agent's approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the agent that approved it; a
- * user's outright approval always does.
+ * Whether an approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or the agent that approved
+ * it, against the roles it holds now: a binding taken back takes the approval back.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
     const by = proposal.status.approvedBy;
-    if (by === undefined || by.by === 'person') return true;
+    if (by === undefined) return true;
     const facts = factsOf(proposal, true);
     const caller: Caller | undefined =
       by.agent !== undefined

@@ -102,6 +102,18 @@ test('REFUSED 403 escalates: a user who writes bindings but holds no admin binds
   assert.equal(await reasonOf(ungranted), 'ungranted');
 });
 
+test('REFUSED 422: a binding to a role that is not written is refused, so the subjects are never chosen before the role is', async () => {
+  const bindsOnly = { rules: [{ resources: ['clusterrolebindings'], resourceNames: [], verbs: ['update'] }] };
+  assert.equal((await send('PUT', '/api/clusterroles/users-absent-binder', PERSON_TOKEN, bindsOnly)).status, 200);
+  const grant = { roleRef: { kind: 'ClusterRole', name: 'users-absent-binder' }, subjects: [{ kind: 'User', name: 'users-absent' }] };
+  assert.equal((await send('PUT', '/api/clusterrolebindings/users-absent-binder', PERSON_TOKEN, grant)).status, 200);
+  const binder = userToken('users-absent-token', 'users-absent');
+  const toAbsent = { roleRef: { kind: 'ClusterRole', name: 'users-not-written' }, subjects: [{ kind: 'User', name: 'users-absent' }] };
+  const refused = await send('PUT', '/api/clusterrolebindings/users-to-absent', binder, toAbsent);
+  assert.equal(refused.status, 422);
+  assert.equal((await send('GET', '/api/clusterrolebindings/users-to-absent', PERSON_TOKEN)).status, 404);
+});
+
 test("a step's session that holds a write role is refused a token minted wider than itself, and answered one no wider", async () => {
   const task = 't-users-session';
   const session = Effect.runSync(

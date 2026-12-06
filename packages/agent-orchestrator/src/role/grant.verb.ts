@@ -7,7 +7,26 @@ import type { RoleRule } from 'objects';
 import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
 import { grantOf } from './grant.ts';
 import { builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
-import { RoleDoor } from './role.store.ts';
+import { RoleDoor, type RoleDoorShape } from './role.store.ts';
+
+/**
+ * The rules of the role a binding names: a Role of the binding's namespace, or a ClusterRole, a built-in one before a stored one; undefined
+ * where there is no such role. The one lookup every reader of a binding's role takes (a grant's rules, a write's escalation, a proposal's).
+ * @param door The Role door.
+ * @param namespace The binding's namespace, or null for a ClusterRoleBinding.
+ * @param roleRef The role the binding names.
+ */
+export const rulesOfRoleRef = (
+  door: RoleDoorShape,
+  namespace: string | null,
+  roleRef: { readonly kind: 'Role' | 'ClusterRole'; readonly name: string },
+) =>
+  Effect.gen(function* () {
+    if (roleRef.kind === 'Role') return (yield* door.roles.read(namespace, roleRef.name))?.spec.rules;
+    const built = builtinClusterRoles(new Date(0).toISOString()).find((role) => role.metadata.name === roleRef.name);
+    if (built !== undefined) return built.spec.rules;
+    return (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules;
+  });
 
 /**
  * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
@@ -19,18 +38,11 @@ import { RoleDoor } from './role.store.ts';
 export const boundGrantsFor = (factory: string | null) =>
   Effect.gen(function* () {
     const door = yield* RoleDoor;
-    const builtin = builtinClusterRoles(new Date(0).toISOString());
-    const clusterRules = (name: string) =>
-      Effect.gen(function* () {
-        const built = builtin.find((role) => role.metadata.name === name);
-        if (built !== undefined) return built.spec.rules;
-        return (yield* door.clusterRoles.read(null, name))?.spec.rules ?? [];
-      });
+    const clusterRules = (name: string) => Effect.map(rulesOfRoleRef(door, null, { kind: 'ClusterRole', name }), (rules) => rules ?? []);
     const grants: BoundGrant[] = [];
     for (const binding of factory === null ? [] : yield* door.bindings.list(factory)) {
       const { roleRef } = binding.spec;
-      const rules: readonly RoleRule[] =
-        roleRef.kind === 'Role' ? ((yield* door.roles.read(factory, roleRef.name))?.spec.rules ?? []) : yield* clusterRules(roleRef.name);
+      const rules: readonly RoleRule[] = (yield* rulesOfRoleRef(door, factory, roleRef)) ?? [];
       grants.push({
         binding: { kind: 'RoleBinding', name: binding.name, namespace: factory },
         subjects: binding.spec.subjects,
@@ -65,20 +77,11 @@ export const boundGrantsFor = (factory: string | null) =>
 export const boundGrantsEverywhere = Effect.gen(function* () {
   const door = yield* RoleDoor;
   const at = new Date(0).toISOString();
-  const builtin = builtinClusterRoles(at);
-  const clusterRules = (name: string) =>
-    Effect.gen(function* () {
-      const built = builtin.find((role) => role.metadata.name === name);
-      if (built !== undefined) return built.spec.rules;
-      return (yield* door.clusterRoles.read(null, name))?.spec.rules ?? [];
-    });
+  const clusterRules = (name: string) => Effect.map(rulesOfRoleRef(door, null, { kind: 'ClusterRole', name }), (rules) => rules ?? []);
   const grants: BoundGrant[] = [];
   for (const binding of yield* door.bindings.every()) {
     const { roleRef } = binding.spec;
-    const rules: readonly RoleRule[] =
-      roleRef.kind === 'Role'
-        ? ((yield* door.roles.read(binding.namespace, roleRef.name))?.spec.rules ?? [])
-        : yield* clusterRules(roleRef.name);
+    const rules: readonly RoleRule[] = (yield* rulesOfRoleRef(door, binding.namespace, roleRef)) ?? [];
     grants.push({
       binding: { kind: 'RoleBinding', name: binding.name, namespace: binding.namespace },
       subjects: binding.spec.subjects,

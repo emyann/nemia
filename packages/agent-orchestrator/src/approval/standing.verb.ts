@@ -10,8 +10,8 @@ import type { Caller, ProposalFacts, ProposalRule } from '../../contracts/propos
 import { tried } from '../runtime-client.ts';
 import { listInForce, proposalRulesIn } from '../auto/index.ts';
 import { readConfirmed } from '../auto/auto.store.ts';
-import { builtinClusterRoles, escalationOf, type GrantedRules } from '../role/index.ts';
-import { boundGrantsFor } from '../role/grant.verb.ts';
+import { escalationOf, type GrantedRules } from '../role/index.ts';
+import { boundGrantsFor, rulesOfRoleRef } from '../role/grant.verb.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { approvalGranted, changesGranted, subjectOf } from './approval.ts';
 
@@ -19,8 +19,8 @@ const roleSpecOf = Schema.decodeUnknownOption(RoleSpec);
 const roleBindingSpecOf = Schema.decodeUnknownOption(RoleBindingSpec);
 
 /**
- * The rules the Role or ClusterRole a proposed binding names carries: the proposal's own Role of that name, else the store's, else a
- * built-in ClusterRole.
+ * The rules the Role or ClusterRole a proposed binding names carries: the proposal's own Role of that name, else the one the store
+ * resolves (`rulesOfRoleRef`); undefined where there is none.
  * @param factory The proposal's factory.
  * @param objects The objects the proposal writes.
  * @param roleRef The role the binding names.
@@ -31,39 +31,44 @@ const rulesOfRef = (factory: string, objects: Proposal['spec']['objects'], roleR
     const proposed = objects.find((one) => one.kind === 'Role' && one.metadata.name === roleRef.name && one.spec !== undefined);
     const fromProposal = roleRef.kind === 'Role' && proposed !== undefined ? roleSpecOf(proposed.spec) : Option.none();
     if (Option.isSome(fromProposal)) return fromProposal.value.rules;
-    if (roleRef.kind === 'Role') return (yield* door.roles.read(factory, roleRef.name))?.spec.rules ?? [];
-    const built = builtinClusterRoles(new Date(0).toISOString()).find((role) => role.metadata.name === roleRef.name);
-    return built?.spec.rules ?? (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules ?? [];
+    return yield* rulesOfRoleRef(door, factory, roleRef);
   });
 
 /**
- * What one proposed object would grant in `factory`: a Role's own rules, a binding's role's rules, nothing for any other kind or a removal.
+ * What one proposed object would grant in `factory`: a Role's own rules, a binding's role's rules, nothing for any other kind or a removal;
+ * `unresolved` where a binding names a role neither the proposal nor the store holds.
  * @param factory The proposal's factory.
  * @param objects The objects the proposal writes.
  * @param object The object.
  */
 const grantedByObject = (factory: string, objects: Proposal['spec']['objects'], object: Proposal['spec']['objects'][number]) =>
   Effect.gen(function* () {
-    if (object.verb === 'delete' || object.spec === undefined) return [];
+    if (object.verb === 'delete' || object.spec === undefined) return { granted: [], unresolved: false };
     if (object.kind === 'Role') {
       const spec = roleSpecOf(object.spec);
-      return Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules] : [];
+      return {
+        granted: Option.isSome(spec) ? [{ scope: factory, rules: spec.value.rules } satisfies GrantedRules] : [],
+        unresolved: false,
+      };
     }
-    if (object.kind !== 'RoleBinding') return [];
+    if (object.kind !== 'RoleBinding') return { granted: [], unresolved: false };
     const spec = roleBindingSpecOf(object.spec);
-    if (Option.isNone(spec)) return [];
-    return [{ scope: factory, rules: yield* rulesOfRef(factory, objects, spec.value.roleRef) } satisfies GrantedRules];
+    if (Option.isNone(spec)) return { granted: [], unresolved: false };
+    const rules = yield* rulesOfRef(factory, objects, spec.value.roleRef);
+    return rules === undefined
+      ? { granted: [], unresolved: true }
+      : { granted: [{ scope: factory, rules } satisfies GrantedRules], unresolved: false };
   });
 
 /**
- * What the Roles and RoleBindings `proposal` writes would grant in `factory`.
+ * What the Roles and RoleBindings `proposal` writes would grant in `factory`, and whether one binding names a role that is nowhere.
  * @param factory The proposal's factory.
  * @param proposal The proposal as the store holds it.
  */
 const grantedByProposal = (factory: string, proposal: Proposal) =>
   Effect.map(
     Effect.forEach(proposal.spec.objects, (object) => grantedByObject(factory, proposal.spec.objects, object)),
-    (each) => each.flat(),
+    (each) => ({ granted: each.flatMap((one) => one.granted), unresolved: each.some((one) => one.unresolved) }),
   );
 
 /**
@@ -78,8 +83,8 @@ export const standingOf = (home: string, caller: Caller, facts: ProposalFacts, p
   Effect.gen(function* () {
     const factory = facts.factory;
     const bound = yield* boundGrantsFor(factory);
-    const granted = yield* grantedByProposal(factory, proposal);
-    const access = escalationOf(subjectOf(caller, factory), bound, granted).decision === 'within';
+    const { granted, unresolved } = yield* grantedByProposal(factory, proposal);
+    const access = !unresolved && escalationOf(subjectOf(caller, factory), bound, granted).decision === 'within';
     const list =
       caller.kind === 'user'
         ? []

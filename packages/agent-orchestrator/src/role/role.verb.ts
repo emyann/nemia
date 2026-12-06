@@ -27,7 +27,7 @@ import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
 import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, OWNER_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { credentialVerdictOf, escalationOf, userGrantsOf, type Escalation, type GrantedRules } from './escalation.ts';
-import { boundGrantsEverywhere } from './grant.verb.ts';
+import { boundGrantsEverywhere, rulesOfRoleRef } from './grant.verb.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */
@@ -46,17 +46,19 @@ type Serving<Spec, Obj> = {
 };
 
 /**
- * The rules of the Role or ClusterRole a binding names, in the binding's namespace for a Role; none where it is gone.
+ * The rules of the Role or ClusterRole a binding names (`rulesOfRoleRef`), refused `Invalid` where there is none: a binding to a role
+ * not yet written would grant whatever rules the role is later given, to subjects chosen by a writer that never held them.
  * @param door The Role door.
  * @param namespace The binding's namespace, or null for a ClusterRoleBinding.
  * @param roleRef The role the binding names.
  */
 const rulesOfRef = (door: RoleDoorShape, namespace: string | null, roleRef: RoleBindingSpec['roleRef']) =>
   Effect.gen(function* () {
-    if (roleRef.kind === 'Role') return (yield* door.roles.read(namespace, roleRef.name))?.spec.rules ?? [];
-    const built = builtinClusterRoles(BUILTIN_SINCE).find((role) => role.metadata.name === roleRef.name);
-    if (built !== undefined) return built.spec.rules;
-    return (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules ?? [];
+    const rules = yield* rulesOfRoleRef(door, namespace, roleRef);
+    if (rules !== undefined) return rules;
+    return yield* new Invalid({
+      message: `there is no ${roleRef.kind} ${roleRef.name}${namespace === null ? '' : ` in ${namespace}`} for the binding to name: write the ${roleRef.kind} first, then the binding. Nothing was written.`,
+    });
   });
 
 /** The four verbs of one kind. */

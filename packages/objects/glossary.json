@@ -426,7 +426,7 @@
     },
     {
       "term": "Access mode",
-      "meaning": "what a factory does with a call no role grants: `record` answers it and keeps it among the ungranted calls, `refuse` answers it 403 and keeps it; absent means `record`, and only the person writes it (`AccessMode`, `packages/objects/src/words.ts`).",
+      "meaning": "what a factory does with a call no role grants: `record` answers it and keeps it among the ungranted calls, `refuse` answers it 403 and keeps it; absent means `record`, and only a caller bound to `admin` writes it (`AccessMode`, `packages/objects/src/words.ts`).",
       "type": "AccessMode"
     },
     {

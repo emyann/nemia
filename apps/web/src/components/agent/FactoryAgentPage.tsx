@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { NetworkIcon } from 'lucide-react';
-import { useQueries, useQuery, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Body, Button, Label, Skeleton, Tag, Title } from '@/components/ui/ds';
 import { CopyId, CutFrame, CutTag, Reading, SectionHead, Sticker } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -37,21 +37,6 @@ import { usePagePlace } from '../nav/useSeat';
 import { workflowLink } from '@/lib/factoryAddress';
 import { readGone } from '@/lib/api/gone';
 import { Hovered } from './Hovered';
-
-/**
- * What a factory agent's page loads before it draws: the agent read in its factory, the form's keys, the models and the factory's runs
- * not finished, which say what it is working on.
- * @param client The board's query client.
- * @param name The agent's name.
- * @param factory The factory the agent is read in.
- */
-export const loadFactoryAgent = (client: QueryClient, name: string, factory: string) =>
-  Promise.all([
-    client.ensureQueryData(agentQuery('factory', name, { factory })),
-    client.prefetchQuery(keyFormQuery),
-    client.prefetchQuery(modelsQuery),
-    client.prefetchQuery(openRunsQuery(factory)),
-  ]);
 
 /** The grid of tiles: as many columns as fit, each 200 pixels at least, 8 apart. */
 const TILES = 'grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(200px,1fr))]';

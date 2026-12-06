@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Button } from '@/components/ui/ds';
 import { AgentForm } from './AgentForm';
@@ -8,16 +8,7 @@ import { personOf } from '@/lib/agentName';
 import { CustomInstructions } from '../step/CustomInstructions';
 import { AsWritten } from '../field/FilePage';
 import { TryAgent, TryYours } from './TryAgent';
-import {
-  agentQuery,
-  AgentRefusal,
-  customInstructionsQuery,
-  readAgent,
-  removeAgent,
-  saveAgent,
-  type AgentDraft,
-  type AgentListing,
-} from '@/lib/api/agents';
+import { agentQuery, AgentRefusal, readAgent, removeAgent, saveAgent, type AgentDraft, type AgentListing } from '@/lib/api/agents';
 import { keyFormQuery } from '@/lib/api/builder';
 import { modelsQuery } from '@/lib/api/models';
 import { formKeyOf, keptAfterCopy, keptAfterSave, settleSave, type KeptForm } from '@/lib/agents';
@@ -25,20 +16,6 @@ import { invalidateAgents } from '@/lib/agentWrites';
 import type { PagePlace } from '@/lib/api/workflows';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { Pending } from '@/components/look';
-
-/**
- * What an agent's page loads before it draws: the agent read in `place`, the form's keys, and for one of yours its custom instructions.
- * @param client The board's query client.
- * @param from Where the agent is read from.
- * @param name The agent's name.
- * @param place The factory and the repository it is read in.
- */
-export const loadAgent = (client: QueryClient, from: string, name: string, place: PagePlace) =>
-  Promise.all([
-    client.ensureQueryData(agentQuery(from, name, place)),
-    client.prefetchQuery(keyFormQuery),
-    from === 'user' ? client.prefetchQuery(customInstructionsQuery(name)) : null,
-  ]);
 
 const code = (text: string) => <code className="font-mono text-body-small wrap-anywhere">{text}</code>;
 

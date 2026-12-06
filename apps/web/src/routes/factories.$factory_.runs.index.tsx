@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
-import { loadRuns, RunsFailed, RunsLoading, RunsPage } from '../components/run/RunsPage';
+import { loadRuns } from '@/lib/routeLoads';
+import { RunsFailed, RunsLoading, RunsPage } from '../components/run/RunsPage';
 import { labelSearch } from '../lib/api/labels.ts';
 import { finishedSearch, trailSearch } from '../lib/finished';
 

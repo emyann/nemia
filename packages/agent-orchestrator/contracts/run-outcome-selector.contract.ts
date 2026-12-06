@@ -1,9 +1,10 @@
 /**
  * A RunList's `?fieldSelector=` on a finished run's outcome (agent-orchestrator, src/run-list/run-list.ts, `runOutcomeSelector`; no code
  * yet), beside the one on its state (`runStateSelector`, contracts/run-state-selector.contract.ts), as Kubernetes spells a field
- * selector: one field, `status.outcome`, how a finished run ended (`RUN_OUTCOMES`: `succeeded`, `failed`, `cancelled`, `undecided`),
- * with one of Kubernetes' three operators — `=` and `==`, which mean the same, and `!=`. One term, on either field: Kubernetes chains
- * terms with a comma, which this list still refuses. Anything else is no selector of it (null), which the door refuses `Invalid`.
+ * selector: one field, `status.outcome`, how a finished run ended (`RUN_OUTCOMES`: `succeeded`, `failed`, `cancelled`, `undecided`,
+ * `pruned`), with one of Kubernetes' three operators — `=` and `==`, which mean the same, and `!=`. One term, on either field:
+ * Kubernetes chains terms with a comma, which this list still refuses. Anything else is no selector of it (null), which the door
+ * refuses `Invalid`.
  *
  * And which runs a list's selector takes (`selectorTakes`; no code yet), off the state the list judged a run in and its outcome — a
  * finished run's alone, null for every other and for a finished run the list could not judge, as `status.outcome` is null on a run's
@@ -28,7 +29,8 @@ export type SelectedRun = { readonly state: RunState; readonly outcome: RunOutco
 const FIELD = 'status.outcome';
 
 /** Whether `word` is a finished run's outcome. */
-const isOutcome = (word: string) => word === 'succeeded' || word === 'failed' || word === 'cancelled' || word === 'undecided';
+const isOutcome = (word: string) =>
+  word === 'succeeded' || word === 'failed' || word === 'cancelled' || word === 'undecided' || word === 'pruned';
 
 /** Whether `text` is the field, `operator`, then an outcome. */
 const spelled = (text: string, operator: string) =>

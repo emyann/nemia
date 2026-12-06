@@ -1,4 +1,4 @@
-import { useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { FrameGrid } from '@/components/frame/FrameGrid';
 import { FinishedTable } from './FinishedTable';
@@ -6,36 +6,14 @@ import { FlightTable } from './FlightTable';
 import { WaitingCard } from './WaitingCard';
 import { SelectorField } from '../field/SelectorField';
 import { finishedRunsQuery, openRunsQuery } from '@/lib/api/runs';
-import { runLinesQuery } from '@/lib/api/run';
-import { ReadRefusal, troubleOf } from '@/lib/api/read';
+import { troubleOf } from '@/lib/api/read';
 import { trailOf } from '@/lib/finished';
 import { ink } from '@/lib/meaning';
 import { Reading, ScanLines, SectionHead } from '../look';
 import { Body, Button, Skeleton } from '../ui/ds';
 import { judged } from '@/lib/api/judged';
-import { ensured } from '@/lib/ensured';
 import { useBar } from '@/lib/useBar';
-
-/** What the runs page reads of its address: the factory its path names, none for every factory's, its trail and its label selector. */
-type RunsAt = { factory?: string; older?: string; l?: string };
-
-/**
- * What the runs page loads before it draws, at `at`: the open runs and the finished runs' page its trail leads to, with each finished
- * run's lines. Where a trail is refused as stale (422), `firstPage` is called, which throws the route's redirect to the first page.
- * @param client The board's query client.
- * @param at What the page reads of its address.
- * @param firstPage Throws the redirect to the first page of the finished runs.
- */
-export const loadRuns = (client: QueryClient, at: RunsAt, firstPage: () => never) =>
-  Promise.all([
-    ensured(() => client.ensureQueryData(openRunsQuery(at.factory, at.l))),
-    ensured(() => client.ensureQueryData(finishedRunsQuery(at.factory, trailOf(at), at.l)))
-      .then((page) => Promise.all(page.runs.map((run) => client.prefetchQuery(runLinesQuery(run.id)))))
-      .catch((error: unknown) => {
-        if (trailOf(at).length > 0 && error instanceof ReadRefusal && error.status === 422) firstPage();
-        throw error;
-      }),
-  ]);
+import type { RunsAt } from '@/lib/routeLoads';
 
 /** The page's frame, the grid's wide span, over the look's ground: what it holds; the top bar names it. */
 function Frame({ state, children }: { state: string; children: ReactNode }) {

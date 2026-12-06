@@ -235,6 +235,19 @@ async function approvedInChat(page: Page, name: string) {
   await photograph(panel, path.join(OUT, `proposal-chat-applied-${await themeOf(page)}.png`));
 }
 
+/**
+ * The proposal's part, in `phase`, draws the diff of its one change: the hire's agent added under its path, and no other field, edged as
+ * it widens access.
+ */
+async function diffShown(page: Page, name: string, phase: 'waiting' | 'applied') {
+  const diff = page.locator(`[data-proposal="${name}"][data-proposal-phase="${phase}"] [data-proposal-diff="hires/${HIRE}"]`);
+  const field = diff.locator(`[data-diff-field="hire ${HIRE} · agent"]`);
+  await expectVisible(field, `${phase}, its diff shows the hire's agent under "hire ${HIRE} · agent"`);
+  await expectVisible(field.locator('[data-line="added"]', { hasText: AGENTS.seeded.name }), `${phase}, the agent it hires is added`);
+  await expectCount(diff.locator('[data-diff-field]'), 1, `${phase}, and no other field of the hire`);
+  await expectCount(page.locator('[data-proposal-diff][data-diff-widens]'), 1, `${phase}, the change that widens access is edged`);
+}
+
 /** The sidebar's Proposals, lit on the page at hand, and alone lit. */
 async function proposalsLit(page: Page, where: string) {
   await expectVisible(sidebarPlaceOf(page, 'Proposals').and(sidebarPlaceLitOf(page)), `${where}: the sidebar's Proposals is lit`);
@@ -243,7 +256,7 @@ async function proposalsLit(page: Page, where: string) {
 
 /**
  * Waiting, the proposal is listed on the factory's proposals page, and the sidebar's Proposals counts it as one that waits on you;
- * the factory's Runs
+ * its own page shows the diff of what it changes (`diffShown`); the factory's Runs
  * draw no proposal and no template, and ask its cards once and no whole list of proposals (`runsReads`).
  */
 async function listedWaiting(page: Page, name: string) {
@@ -262,6 +275,10 @@ async function listedWaiting(page: Page, name: string) {
   await proposalsLit(page, 'on the proposals page');
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-list-${await themeOf(page)}.png`));
+  await goto(page, `/factories/${FACTORY}/proposals/${name}`);
+  await diffShown(page, name, 'waiting');
+  await settled(page);
+  await photograph(page, path.join(OUT, `proposal-page-waiting-${await themeOf(page)}.png`));
   await goto(page, '/runs');
 }
 
@@ -281,6 +298,7 @@ async function listedOnPage(page: Page, name: string) {
   await row.getByRole('link', { name }).click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals/${name}`, { timeout: WAIT_MS });
   await expectVisible(page.locator(`[data-proposal-page] [data-proposal="${name}"][data-proposal-phase="applied"]`), 'its page draws it');
+  await diffShown(page, name, 'applied');
   await proposalsLit(page, "on a proposal's page");
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-page-${await themeOf(page)}.png`));
@@ -377,7 +395,7 @@ export default {
    * store's keyspace), which her message links: her chat draws it under her words with its mark, and Approve applies it there, after
    * which it offers nothing. The factory's proposals page lists it, waiting, then applied, the pane's Proposals lit and counting what
    * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
-   * whose way back is the proposals page. On Nemia's
+   * whose way back is the proposals page, each time with the diff of the hire it changes. On Nemia's
    * settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
    * its proposal, its folder and hires, and her chat, and her rules.
    */

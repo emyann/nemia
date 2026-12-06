@@ -2,7 +2,7 @@
  * Every answer of the app is compressed where the request accepts it (`compress`, mounted first in `appOf`, src/app.ts), with its
  * defaults: the run list gzipped for a request that accepts gzip, its body the identity answer once gunzipped, and the identity answer
  * with no `Content-Encoding` for a request that accepts none; a watched list a live `text/event-stream`, never compressed, its first
- * event read while the stream is open; and a built file of the board gzipped too.
+ * event read while the stream is open; and a built file of the board with no build copy gzipped too.
  */
 import { root } from './harness.ts';
 import { test } from 'vitest';

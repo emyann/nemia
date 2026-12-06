@@ -434,6 +434,19 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                shown on the catalog and on each skill installed from it, and changes
                                nothing an install does
                                CLI only: the api serves it as the Catalog's `put` verb of `objects`' Api (`PUT /api/catalogs/:name`), which calls this entry's handler: no route of its own
+  nemia plugins add <plugin>@<catalog>
+                               a plugin of a marketplace catalog installed into your library: its skills and
+                               the remote MCP servers the library takes, each pinned at one commit with its
+                               origin. Its hooks, commands, agents, language servers and the rest are not
+                               installed, and each is named with its reason. Add the catalog first with
+                               nemia catalogs add <source>
+                               CLI only: the api serves it as the Catalog's `install` verb of `objects`' Api (`POST /api/catalogs/:name/install`), which calls this entry's handler: no route of its own
+  nemia plugins update [<plugin>@<catalog>] [--dry-run] [--discard-edits]
+                               an installed plugin updated to what its catalog holds now (move the catalog
+                               with nemia catalogs update), part by part. A part you edited is kept, and the
+                               update refused, unless you add --discard-edits. --dry-run says what each part
+                               would do and writes nothing, as does an update with no id, for every plugin
+                               CLI only: the api serves it as the Catalog's `updatePlugin` verb of `objects`' Api (`POST /api/catalogs/:name/plugins/:plugin/update`), which calls this entry's handler: no route of its own
   nemia agents run user <name> --brief <words>
                                an agent of the user library tried on a short brief, in a folder of its own,
                                capped at $1

@@ -7,7 +7,7 @@ import { Body, Checkbox, IconButton, SideSheet } from '@/components/ui/ds';
 import { CutComboBox, CutPress, CutSelect, CutTextArea, CutTextField } from '@/components/look';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { fileCard, inboxPageQuery, queueCard } from '@/lib/api/inbox';
-import { cardFiling, factoriesOffered, factoryPreset } from '@/lib/inbox';
+import { cardFiling, factoriesOffered, factoryPreset, labelsMissingSaid } from '@/lib/inbox';
 import { inputsAdded } from '@/lib/startInputs';
 import { sayWritten } from '@/lib/written';
 import { StartInputs } from '../run/StartInputs';
@@ -152,7 +152,8 @@ function PlaceFields({
  * The form of a new card, in the side sheet: its title and details, the factory and workflow it runs in, the cards it runs after (found
  * by their words), its labels (suggested from those in use, with how many cards hold each), its files, and whether it starts once it
  * is filed. File card is the one filled press. `shown` is the factory the page is of, which the form starts on; `onDone` closes the
- * sheet. Filed, the snackbar names the card and offers Open; a refusal stays in the form, in the api's words.
+ * sheet. Filed, the snackbar names the card and offers Open, and names each label key its factory requires that the card lacks, which
+ * refuses nothing; a refusal stays in the form, in the api's words.
  */
 export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -178,10 +179,10 @@ export function NewCardForm({ shown, onDone }: { shown: string | undefined; onDo
       });
       const queued = starts && factory !== null && picked !== null;
       if (queued) await queueCard({ name: filed.name, factory: factory.name });
-      return { name: filed.name, started: queued };
+      return { name: filed.name, started: queued, missing: labelsMissingSaid(filed.labelsMissing) };
     },
-    onSuccess: ({ name, started }) => {
-      sayWritten(started ? 'started' : 'filed', name, () => void navigate({ to: '/inbox/$name', params: { name } }));
+    onSuccess: ({ name, started, missing }) => {
+      sayWritten(started ? 'started' : 'filed', name, () => void navigate({ to: '/inbox/$name', params: { name } }), missing?.sentence);
       void queryClient.invalidateQueries({ queryKey: ['inbox'] });
       onDone();
     },

@@ -13,7 +13,7 @@ import type { StepUsed } from '../src/lib/api/usage.ts';
 
 import { runTimelineQuery, type RunLines } from '../src/lib/api/run.ts';
 import type { RunDetail, StepView } from '../src/lib/runView.ts';
-import { stepStamp } from '../src/lib/lifecyclePath.ts';
+import { stepsStamp, stepStamp } from '../src/lib/lifecyclePath.ts';
 
 type Step = StepView;
 type TimelineTotal = RunDetail['timeline']['run'];
@@ -687,7 +687,7 @@ export function readsOf(view: RunDetail) {
   return [
     [['runs', id], object],
     [['runs', id, 'lines'], lines],
-    [runTimelineQuery(id, steps.map(statusOf)).queryKey, clock],
+    [runTimelineQuery(id, stepsStamp(steps.map(statusOf))).queryKey, clock],
     ...steps.flatMap((s) => {
       const stamp = stepStamp(statusOf(s));
       return [

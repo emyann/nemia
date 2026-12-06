@@ -31,7 +31,7 @@ import {
   type StepCommands,
 } from './api/run.ts';
 import { ensured } from './ensured.ts';
-import { stepStamp } from './lifecyclePath.ts';
+import { stepsStamp, stepStamp } from './lifecyclePath.ts';
 import type { Frozen } from './frozen.ts';
 import { triesOf, tryShown, type TryChoices } from './tryAddress.ts';
 
@@ -239,7 +239,7 @@ const NO_TIMELINE: RunTimeline = {
 function useTimeline(id: string, steps: readonly RunStepStatus[]) {
   const client = useQueryClient();
   return useQuery({
-    ...runTimelineQuery(id, steps),
+    ...runTimelineQuery(id, stepsStamp(steps)),
     placeholderData: () => lastRead<RunTimeline>(client, ['runs', id, 'timeline']),
   });
 }
@@ -322,7 +322,7 @@ export const loadRun = (client: QueryClient, id: string) =>
     (run) =>
       Promise.all([
         client.ensureQueryData(runLinesQuery(id)),
-        client.ensureQueryData(runTimelineQuery(id, run.status.steps)),
+        client.ensureQueryData(runTimelineQuery(id, stepsStamp(run.status.steps))),
         ...run.status.steps.flatMap((step) => {
           const stamp = stepStamp(step);
           return [

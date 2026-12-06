@@ -7,8 +7,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { pace } from '../feed.ts';
 import { retryUnlessGone, readGone } from './gone.ts';
-import { RunRecordRead, type RunStepStatus, type StepTold, type StepTry } from 'objects';
-import { stepStamp } from '../lifecyclePath.ts';
+import { RunRecordRead, type StepTold, type StepTry } from 'objects';
 import { call, partOf, read, runs, steps } from './objects.ts';
 
 /** A step's lines beside its controls: its approval at its gate, a try in its session, and words said to it. */
@@ -90,14 +89,14 @@ export const runLinesQuery = (id: string) =>
 
 /**
  * The run's timeline (`RunTimeline`): where its time went, each round, the run in total and each step's tries on the clock, read
- * beside the object (`record?include=timeline`). Keyed by the stamp of the run's steps (`stepStamp` of each, joined), so it is read again
+ * beside the object (`record?include=timeline`). Keyed by the stamp of the run's steps (`stepsStamp`), so it is read again
  * only when a step moves.
  * @param id The run's id.
- * @param steps The run's steps as the object holds them: a step that moves reads the timeline again.
+ * @param stamp The stamp of the run's steps (`stepsStamp`): a step that moves reads the timeline again.
  */
-export const runTimelineQuery = (id: string, steps: readonly RunStepStatus[]) =>
+export const runTimelineQuery = (id: string, stamp: string) =>
   queryOptions({
-    queryKey: ['runs', id, 'timeline', steps.map(stepStamp).join(';')],
+    queryKey: ['runs', id, 'timeline', stamp],
     queryFn: () =>
       call((c) => c.runs.record({ params: { name: id }, query: { include: 'timeline' } }), read(RunRecordRead)).then((r) =>
         partOf(r.timeline, 'timeline'),

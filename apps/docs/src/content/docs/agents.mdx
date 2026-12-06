@@ -208,8 +208,8 @@ edited.
 
 ### Catalogs
 
-A catalog is a repository Nemia reads for items, in either of two shapes: a Claude Code plugin marketplace (a repository with
-`.claude-plugin/marketplace.json`, whose items are plugins) or a plain repository of skills (folders of SKILL.md).
+A catalog is a repository Nemia reads for items, in either of two shapes: a Claude Code plugin marketplace (a repository with a
+marketplace file under its .claude-plugin folder, whose items are plugins) or a plain repository of skills (folders of SKILL.md).
 
 - `nemia catalogs add SOURCE` adds one. SOURCE is owner/repo, a git URL or the absolute path of a git repository. `--ref`, `--name` and
   `--trust` set the branch or tag it follows, the name it is kept under and its label.

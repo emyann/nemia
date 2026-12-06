@@ -585,7 +585,15 @@ export type { TaskView, Unreadable, Views } from './summary/reads.verb.ts';
 export { judge, needsOf, spentOf, stepSaid, wordOf } from './summary/judged.verb.ts';
 export { atHarness } from './summary/judged.verb.ts';
 export type { RunHolding, RunStatus, RunToDecide, RunWaiting, Spent, StepNeeds } from './summary/judged.verb.ts';
-export { dropInformed, Informer, informerLayer, informerMemo, informerRead } from './rest/informer.verb.ts';
+export {
+  awaitingFirstPass,
+  dropInformed,
+  firstPassOver,
+  Informer,
+  informerLayer,
+  informerMemo,
+  informerRead,
+} from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';

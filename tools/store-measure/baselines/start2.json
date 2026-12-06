@@ -1,0 +1,108 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 11.69
+  },
+  "commit": "1b0a2e3366a8563ed72debc392a81b795af1d6a1",
+  "date": "2026-12-06T09:06:32.066Z",
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/engine",
+  "node": {
+    "execArgv": [
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4496.293888
+  },
+  "boards": 2,
+  "ended": "answered",
+  "completed": true,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "firstPassMs": 47966.818528,
+  "peak": {
+    "heapMb": 1333.96988,
+    "rssMb": 1579.225088,
+    "rssAtMs": 53945.645613
+  },
+  "samples": {
+    "count": 598,
+    "blindMs": 6064.260547
+  },
+  "maxRssMb": 1697.79296875,
+  "reads": {
+    "runList": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 49000.855027,
+        "p99": 49010.352319,
+        "max": 49010.352319,
+        "count": 2
+      }
+    },
+    "runFrame": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 49000.712093,
+        "p99": 49002.098392,
+        "max": 49002.098392,
+        "count": 2
+      }
+    },
+    "level": {
+      "answered": 16,
+      "refused": 0,
+      "ms": {
+        "p50": 7.162509999998292,
+        "p99": 1208.0964189999995,
+        "max": 1208.0964189999995,
+        "count": 16
+      }
+    },
+    "readiness": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 7919.607301999999,
+        "p99": 9336.740222,
+        "max": 9336.740222,
+        "count": 2
+      }
+    },
+    "factories": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 2645.760029,
+        "p99": 3129.072351,
+        "max": 3129.072351,
+        "count": 2
+      }
+    },
+    "cards": {
+      "answered": 10,
+      "refused": 0,
+      "ms": {
+        "p50": 45909.84628,
+        "p99": 46388.88189,
+        "max": 46388.88189,
+        "count": 10
+      }
+    }
+  },
+  "unanswered": [],
+  "counts": {
+    "runs": 577,
+    "finishedRuns": 563,
+    "openRuns": 14,
+    "tasks": 9463
+  },
+  "refusals": []
+}

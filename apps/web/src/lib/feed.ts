@@ -170,7 +170,7 @@ export function subscribeFeed(listener: () => void) {
  * What each status of the feed means for the page's reads: whether the stream carries them (so they slow to the fallback). Whether they
  * are read at once on a move is the move's (`feedMove`): never on the first open.
  */
-export const FEED_READS: Record<FeedStatus, { followed: boolean }> = {
+const FEED_READS: Record<FeedStatus, { followed: boolean }> = {
   connecting: { followed: false },
   open: { followed: true },
   down: { followed: false },

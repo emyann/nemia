@@ -154,7 +154,6 @@ function NoFactory({ waiting }: { waiting: boolean }) {
  * Home: what waits on you across every factory, then each factory the sidebar lists (`useFactoryLines`); with no factory to list, how to
  * make one. The factories are read before the page is drawn (the route's loader), so `No factory yet` is never said before its answer.
  * It is inert while the welcome may still be asked (`waiting`), so nobody acts on a page they may be sent from.
- * @param props The page's props.
  * @param props.waiting Whether the page is inert until the readiness read says whether it stays.
  */
 export function HomePage({ waiting = false }: { waiting?: boolean }) {

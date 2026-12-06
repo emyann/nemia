@@ -36,6 +36,9 @@ export default {
     const completed = lifecycle.locator('[data-state="completed"][data-lit]');
     await expectVisible(completed, `${step}'s task settled: completed lit`);
     await idle(page);
+    const asked = (response: { url: () => string }) => isRunAction(new URL(response.url()).pathname, id);
+    await page.waitForResponse(asked, { timeout: 6_000 }).catch(() => undefined);
+    await idle(page);
     let reads = 0;
     page.on('request', (request) => {
       if (isRunAction(new URL(request.url()).pathname, id, `/steps/${step}/path`)) reads += 1;

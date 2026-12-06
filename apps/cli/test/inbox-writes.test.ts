@@ -10,7 +10,7 @@
  *
  * Each refusal asserts its exit code and the command or name it names, never its sentence.
  */
-import { cardNames, cardText, plantRecord, runKey, markerText, plantMarker } from 'agent-orchestrator/testing';
+import { cardNames, cardText, plantFactory, plantRecord, runKey, markerText, plantMarker } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -123,6 +123,25 @@ const ideaFile = (name: string) => {
 
 test("under this machine's context: a card filed from a file, queued, taken back, handed a run, edited, labelled and dropped", async () => {
   await lifeOfACard((argv) => store.nemia(argv), store.root, ideaFile('here.md'));
+});
+
+test('a card filed into a factory that requires a label key warns on stderr, exit 0, and is filed; so is a label edit that takes the key off', async () => {
+  plantFactory(store.root, 'needy', JSON.stringify({ volumes: [], requiredLabels: ['team'], labelValues: { team: ['core', 'web'] } }));
+  const added = await store.nemia(['inbox', 'add', 'Warn about the missing team', '--factory', 'needy']);
+  ok(added, 'inbox add');
+  const name = nameIn(added.out);
+  assert.match(added.out, /^filed: /m);
+  assert.match(added.err, /^Warning: .*team/m);
+  assert.match(added.err, new RegExp(`nemia label cards/${name} team=`));
+  const given = await store.nemia(['label', `cards/${name}`, 'team=core', '-n', 'needy']);
+  ok(given, 'label sets the key');
+  assert.equal(given.err, '');
+  const taken = await store.nemia(['label', `cards/${name}`, 'team-', '-n', 'needy']);
+  ok(taken, 'label takes the key off');
+  assert.match(taken.err, /^Warning: .*team/m);
+  const plain = await store.nemia(['inbox', 'add', 'No key required here']);
+  ok(plain, 'inbox add, none required');
+  assert.equal(plain.err, '');
 });
 
 test('a card filed with --after names each card it waits on, written as its after: and said under it', async () => {

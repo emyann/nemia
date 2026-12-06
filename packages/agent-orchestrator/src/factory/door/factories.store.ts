@@ -28,7 +28,7 @@ import { Context, Effect, Layer } from 'effect';
 import { checked, fromThrow, rootedDoor } from '../../door/door.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { Conflict, Invalid, Missing, type Refusal } from '../../refusal/refusal.ts';
-import { labelValuesRefused } from '../../label-spelling/label-spelling.ts';
+import { labelsMissing, labelValuesRefused } from '../../label-spelling/label-spelling.ts';
 import type { LabelGiven, LabelValueOffence } from '../../../contracts/label-values.contract.ts';
 import { defaultFactoryRefusal, defaultWriteRefusal, instructionAt, type Factory, type FactoryWrite } from '../factory.ts';
 import { StoreRoot } from '../../config/root.store.ts';
@@ -348,6 +348,28 @@ export const labelValuesJudged = Effect.fn('labelValuesJudged')(function* (
   const rules = Object.entries(values).map(([key, taken]) => ({ key, values: taken }));
   const offences = labelValuesRefused(rules, labels);
   if (offences.length) return yield* Effect.fail(new Invalid({ message: labelValuesRefusal(factory, offences, notDone) }));
+});
+
+/**
+ * The label keys the factory `factory` requires that `labels` give no value, each with the values the factory takes for it
+ * (`labelsMissing`). None for no factory, the default, a factory not filed or one that does not read: a missing key is a warning for
+ * the caller to answer, never a refusal.
+ * @param factory The factory the card is of, by name; none for the default.
+ * @param labels The labels the card carries, by key.
+ */
+export const labelsMissingOf = Effect.fn('labelsMissingOf')(function* (
+  factory: string | undefined,
+  labels: Readonly<Record<string, string>>,
+) {
+  if (factory === undefined) return [];
+  const filed = yield* factoryOrNone(factory).pipe(Effect.orElseSucceed(() => undefined));
+  if (filed?.requiredLabels === undefined) return [];
+  const rules = Object.entries(filed.labelValues ?? {}).map(([key, values]) => ({ key, values }));
+  return labelsMissing(
+    filed.requiredLabels,
+    rules,
+    Object.entries(labels).map(([key, value]) => ({ key, value })),
+  );
 });
 
 /**

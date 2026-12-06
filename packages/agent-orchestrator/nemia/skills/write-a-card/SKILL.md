@@ -42,7 +42,9 @@ them. What each key and value means, and which a card of each kind carries, the 
 words <factory>`) and its rules (the same command). Label the card with those keys and values and with no other:
 never invent a key or a value, nor carry one over from another factory — a key the factory names not is refused nothing, and read by
 nothing either. Where the factory names none, file the card with none, and say so to the person; where it names a key but not the
-value this card takes, ask them.
+value this card takes, ask them. The keys every card of the factory carries are its `spec.requiredLabels`: a filing that lacks one still
+files, and answers it as missing (`labelsMissing`, with the values the factory takes for it, and `nemia inbox add` prints it as a
+`Warning:`), so set it then, `nemia label cards/<name> <key>=<value>`.
 
 ## File, queue or start
 

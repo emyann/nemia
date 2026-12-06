@@ -847,6 +847,24 @@ test("a queued card of a factory is tried on the repository its wiring names for
   assert.doesNotMatch(inboxLines(unwired)[0], / on |nemia up/, 'tried on none: no repository said, and no daemon to run elsewhere');
 });
 
+test('a card whose factory requires label keys it carries no value for lists them with the values the factory takes; none otherwise', () => {
+  const text = (labels: string) => `---\nworkflow: build\nfactory: f\n${labels}---\nSolo.\n`;
+  const factories = new Map([
+    ['f', { volumes: [], requiredLabels: ['team', 'stage'], labelValues: { team: ['core', 'web'] } }],
+    ['none', { volumes: [] }],
+  ]);
+  const listed = (body: string, wiring = factories) => inboxListing([{ file: 'solo-a1b2.md', text: body }], [], new Map(), wiring)[0];
+  const keys = (body: string) => (listed(body).labelsMissing ?? []).map((m) => m.key).sort();
+  assert.deepEqual(listed(text('')).labelsMissing?.find((m) => m.key === 'team')?.takes, ['core', 'web']);
+  assert.deepEqual(listed(text('')).labelsMissing?.find((m) => m.key === 'stage')?.takes, []);
+  assert.deepEqual(keys(text('')), ['stage', 'team']);
+  assert.deepEqual(keys(text('labels:\n  team: core\n')), ['stage']);
+  assert.deepEqual(keys(text('labels:\n  team: ""\n')), ['stage', 'team']);
+  assert.equal(listed(text('labels:\n  team: core\n  stage: a\n')).labelsMissing, undefined);
+  assert.equal(listed(text('').replace('factory: f', 'factory: none')).labelsMissing, undefined, 'a factory requiring none');
+  assert.equal(listed(text('').replace('factory: f\n', '')).labelsMissing, undefined, 'the default factory');
+});
+
 test('`queueLine`: what `nemia up` logs of the queue — `started <card> as <runId>`, a `queued:` line its start could not take off with what then, a start refused with how to have it tried again, and one that failed otherwise, tried again', () => {
   assert.equal(
     queueLine({ card: 'cache-the-views-k2q9', run: 'cache-the-views-between-pass-ab12' }),

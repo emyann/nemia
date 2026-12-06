@@ -26,7 +26,7 @@ export default {
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
     const { id } = FAKE;
-    const asked = (response: { url: () => string }) => isRunAction(new URL(response.url()).pathname, id);
+    const asked = (response: { url: () => string }) => new URL(response.url()).pathname === `/api/runs/${id}`;
     const firstPoll = page.waitForResponse(asked);
     const step = SESSION.step;
     const first = `${id}-${step}`;

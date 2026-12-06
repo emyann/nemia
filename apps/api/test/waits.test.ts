@@ -53,9 +53,7 @@ type Allowance = { count: number; not: string };
  * The `now()` of `Date` or `performance` a number is added to, or a start taken from and held under a bound, file by file in the
  * package's tests, each no wait; a file not here has none. A count only shrinks.
  */
-const DEADLINES: Readonly<Record<string, Allowance>> = {
-  'test/nemia.test.ts': { count: 1, not: 'an assertion that a raise for two hours ends past two hours from now' },
-};
+const DEADLINES: Readonly<Record<string, Allowance>> = {};
 
 /**
  * A `now()` of `Date` or `performance` with a number added, or a start taken from it and compared under a bound, across line breaks;
@@ -112,6 +110,7 @@ test('REFUSED: a deadline written into a test is over its allowance, and an allo
     ]);
     counts.set('src/gauges/feed.test.ts', 0);
   }
-  counts.set('test/nemia.test.ts', 0);
-  assert.deepEqual(deadlineBreaks(counts, DEADLINES), ['test/nemia.test.ts is allowed 1 but has 0: lower its count in DEADLINES']);
+  const loose = { ...DEADLINES, 'test/x.test.ts': { count: 1, not: 'a planted allowance' } };
+  counts.set('test/x.test.ts', 0);
+  assert.deepEqual(deadlineBreaks(counts, loose), ['test/x.test.ts is allowed 1 but has 0: lower its count in DEADLINES']);
 });

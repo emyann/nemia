@@ -8,7 +8,7 @@ import { isTurnOnRole, roleLine, roleWord } from '../../lib/nemia';
 /**
  * Nemia in one factory, a section of that factory's settings: the bindings that name her there, a RoleBinding of the factory or a
  * ClusterRoleBinding of every factory, as any agent's are shown. A factory with none is left alone. Bindings are written on her page
- * (Turn Nemia on) or with `nemia apply -f binding.yaml -n <factory>`. `name` is the factory's.
+ * (Turn Nemia on) or as any agent's are. `name` is the factory's.
  */
 export function NemiaFactoryBinding({ name }: { name: string }) {
   const { data, error } = useQuery(nemiaQuery);

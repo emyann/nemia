@@ -4,6 +4,7 @@
  * so; a put of a factory's words by its body; the daemon's read by the parts it asks; and the pinned set of the endpoints the person
  * keeps (`heldBy`), so a newly held one shows in review. Classes are asserted, never a sentence.
  */
+import '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Api } from 'objects';

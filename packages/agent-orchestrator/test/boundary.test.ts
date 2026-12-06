@@ -243,7 +243,9 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/factory/servers/servers.store.ts',
     'src/factory/applied/applied.store.ts',
     'src/factory/door/layer.store.ts',
+    'src/factory/door/access.store.ts',
   ],
+  'src/factory/door/access.store.ts': ['src/record/record.store.ts'],
   'src/cards/cards.store.ts': ['src/door/door.store.ts', 'src/keyspace/import.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/folder/version.store.ts': [
     'src/door/door.store.ts',

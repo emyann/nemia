@@ -45,7 +45,7 @@ import {
 } from './src/factory/door/index.ts';
 import { FACTORY_FILES } from './src/factory/door/records.store.ts';
 import { RoleDoor } from './src/role/role.store.ts';
-import { bindingsNaming } from './src/role/index.ts';
+import { bindingsNaming } from './src/role/bound.verb.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { wfRoot } from './src/config/config.store.ts';

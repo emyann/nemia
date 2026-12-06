@@ -44,13 +44,11 @@ const copyOfSpec = spec<(weights: Weights, copies: Copies) => Coding>({
   ensures: {
     thePlainFileWhenNoCopyIsAccepted: {
       description: 'With no copy both present and accepted, the request is answered the file as it is',
-      condition: ({ input: [weights, copies], output }) =>
-        brOk(weights, copies) || gzipOk(weights, copies) || output === 'identity',
+      condition: ({ input: [weights, copies], output }) => brOk(weights, copies) || gzipOk(weights, copies) || output === 'identity',
     },
     aCopyWhenOneIsAccepted: {
       description: 'With a copy present and accepted, the request is answered a copy, never the file as it is',
-      condition: ({ input: [weights, copies], output }) =>
-        !(brOk(weights, copies) || gzipOk(weights, copies)) || output !== 'identity',
+      condition: ({ input: [weights, copies], output }) => !(brOk(weights, copies) || gzipOk(weights, copies)) || output !== 'identity',
     },
     brotliOnlyWhenPresentAndAccepted: {
       description: 'The brotli copy answers only where it is present and the request accepts br, by name or by *, above q=0',

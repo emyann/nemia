@@ -212,6 +212,7 @@ async function startedIn(root: string, boards: number) {
   try {
     const s = await serving(root, fence);
     try {
+      s.orch.awaitingFirstPass(s.informer);
       const t0 = performance.now();
       const pass = passOf(s, fence)().then(() => append({ kind: 'passAnswered', ms: performance.now() - t0 }));
       const read = await Promise.all([pass, boardsReading(s.built.app, s.token, boards, pass)]).then(([, r]) => r);

@@ -1,0 +1,18 @@
+| start | before | now |
+|---|---|---|
+| ended (completed) | answered (true) | answered (true) |
+| heap limit, MB | 4496.3 | 4496.3 |
+| peak used heap, MB | 3403.4 | 1598.4 |
+| peak resident, MB | 4161.4 at 490.9 s | 1892.4 at 51.0 s |
+| max RSS (whole process), MB | 3970.0 | 2053.1 |
+| first pass, ms | 498278.5 | 48684.6 |
+| samples (blind ms) | 756 (6478.5) | 547 (7421.5) |
+| runs (finished, open) | 565 (555, 10) | 570 (561, 9) |
+| boards | 2 | 2 |
+| read runList | 180 answered, 0 refused (p50 2104.4 ms) | 2 answered, 0 refused (p50 51338.6 ms) |
+| read runFrame | 180 answered, 0 refused (p50 2073.0 ms) | 2 answered, 0 refused (p50 51338.4 ms) |
+| read level | 183 answered, 0 refused (p50 5.7 ms) | 18 answered, 0 refused (p50 6.8 ms) |
+| read readiness | 18 answered, 0 refused (p50 7267.8 ms) | 2 answered, 0 refused (p50 10485.0 ms) |
+| read factories | 2 answered, 0 refused (p50 14511.6 ms) | 2 answered, 0 refused (p50 4370.0 ms) |
+| read cards | 30 answered, 0 refused (p50 13573.0 ms) | 10 answered, 0 refused (p50 46943.7 ms) |
+| reads unanswered | none | none |

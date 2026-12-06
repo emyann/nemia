@@ -62,3 +62,15 @@ export function steeredClock() {
   };
   return { layer, asked, woken, bell: rung, adjust } satisfies Steered;
 }
+
+/**
+ * A clock that reads `time.now` where the real one reads the time and is the real one otherwise, so a test moves the time a sweep
+ * reads by setting `time.now`, with no rest to wait for.
+ * @param time The time the clock reads, in milliseconds, set by the test.
+ */
+export const clockAt = (time: { now: number }) =>
+  Layer.effect(Clock.Clock)(
+    Effect.map(Clock.Clock, (real) =>
+      Object.assign(Object.create(real), { currentTimeMillis: Effect.sync(() => time.now), currentTimeMillisUnsafe: () => time.now }),
+    ),
+  );

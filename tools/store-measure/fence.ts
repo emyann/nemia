@@ -243,6 +243,8 @@ export type Fence = {
   refuse: (kind: Refusal['kind'], what: string) => Error;
   readonly refusals: Refusal[];
   readonly spawned: Spawned[];
+  /** How many times each read of the disk was made while armed, by `<call> <path>` (`READS`). */
+  readonly reads: Map<string, number>;
   uninstall: () => void;
 };
 
@@ -306,11 +308,15 @@ const commandOf = (name: string, args: unknown[]) => {
   return { file: String(args[0]), words };
 };
 
+/** The calls of `fs` that read the disk's names and sizes, counted by the fence while it is armed: what a pass costs the disk. */
+export const READS = ['readdirSync', 'lstatSync', 'statSync'] as const;
+
 /** What a fence holds while it is installed: what it is armed for, what it saw and refused, the processes it saw started. */
 type FenceState = {
   mode: FenceMode | undefined;
   refusals: Refusal[];
   spawned: Spawned[];
+  reads: Map<string, number>;
   started: Set<number>;
   undo: (() => void)[];
 };
@@ -392,6 +398,25 @@ function fenceWrites(state: FenceState, allowed: readonly string[]) {
       );
 }
 
+/** Each call of `READS` counted by its path while the fence is armed, and made as it was. */
+function fenceReads(state: FenceState) {
+  for (const name of READS)
+    replace(
+      state,
+      fs,
+      name,
+      (original) =>
+        function (this: unknown, ...args: unknown[]) {
+          const file = state.mode === undefined ? undefined : pathOf(args[0]);
+          if (file !== undefined) {
+            const key = `${name.replace('Sync', '')} ${file}`;
+            state.reads.set(key, (state.reads.get(key) ?? 0) + 1);
+          }
+          return original.apply(this, args);
+        },
+    );
+}
+
 /** `process.kill` refused for any signal but 0 to a process the fence did not see started. */
 function fenceSignals(state: FenceState) {
   replace(state, process, 'kill', (original) => (pid: unknown, signal?: unknown) => {
@@ -408,8 +433,9 @@ function fenceSignals(state: FenceState) {
  * made, as a refused call of the system would, and is kept in `refusals`.
  */
 export function installFence(roots: readonly string[]) {
-  const state: FenceState = { mode: undefined, refusals: [], spawned: [], started: new Set(), undo: [] };
+  const state: FenceState = { mode: undefined, refusals: [], spawned: [], reads: new Map(), started: new Set(), undo: [] };
   fenceSpawns(state);
+  fenceReads(state);
   fenceWrites(state, [...roots.flatMap((r) => [path.resolve(r), real(r)]), '/dev/null']);
   fenceSignals(state);
   syncBuiltinESMExports();
@@ -423,6 +449,7 @@ export function installFence(roots: readonly string[]) {
     refuse: (kind, what) => refused(state, kind, what),
     refusals: state.refusals,
     spawned: state.spawned,
+    reads: state.reads,
     uninstall: () => {
       state.mode = undefined;
       for (const put of state.undo.reverse()) put();

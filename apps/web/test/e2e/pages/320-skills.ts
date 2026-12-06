@@ -12,8 +12,9 @@ export default {
    * a skill no place has, as one copied from elsewhere would before its folder came, so its row reads not found; the file is put back. Its
    * description is edited and left unsaved. The sheet lists your library and Nemia's in that order, and no group of this repository's, the
    * default factory working on none; a skill of your library with no frontmatter, which the page writes and takes back, refused with its
-   * reason and nothing to press, and Nemia's offered as copies. A skill of your library is added
-   * from the sheet's first group, a change of the form alone: nothing is written until Save, and the edit is kept. Its tools, which leave
+   * reason and nothing to press, and Nemia's offered by name, each with Copy beside. A skill of your library is added
+   * from the sheet's first group, and Nemia's grilling by name: a change of the form alone, nothing written until Save, and the edit kept.
+   * Copy grill-me writes it into your library at once and adds it. Its tools, which leave
    * out Skill, are put right from the note that says so, and Doesn't write code is picked, with Only my instructions behind For experts.
    * Saved, the file gives the skill and says harnessPrompt: no-coding. The page takes the agent back, so each visit, in either theme, reads
    * the store as seeded.
@@ -89,8 +90,13 @@ export default {
       await expectCount(builtIn.locator('[data-offered-skill]'), 4, "Nemia's four builtin skills are listed in their own group");
       for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
         await expectVisible(
-          builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Copy ${name} to my library and add` }),
-          `${name} is offered as a copy into your library`,
+          builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Add ${name}` }),
+          `${name} is offered by name`,
+        );
+      for (const name of ['adapt-a-skill', 'create-an-agent', 'grill-me', 'grilling'])
+        await expectVisible(
+          builtIn.locator(`[data-offered-skill="${name}"]`).getByRole('button', { name: `Copy ${name}` }),
+          `${name} can also be copied into your library`,
         );
       const offered = sheet.locator(`section[aria-label="The user library"] [data-offered-skill="${mine}"]`);
       await expectVisible(offered.locator('p', { hasText: /tokens/ }), `${mine} says what it costs a turn`);
@@ -102,6 +108,22 @@ export default {
       await expectCount(offered.getByRole('button'), 0, `${mine} is given now, and offers nothing to press`);
       if (fs.readFileSync(agentFile, 'utf8') !== was)
         throw new Refused(`adding a skill writes nothing: agents/${seeded.name}.md is as it was until Save`);
+      await builtIn.getByRole('button', { name: 'Add grilling' }).click();
+      await expectVisible(builtIn.locator('[data-offered-skill="grilling"]', { hasText: 'given' }), 'grilling is given by name');
+      if (fs.readFileSync(agentFile, 'utf8') !== was) throw new Refused('adding a builtin skill by name writes nothing until Save');
+      if (JSON.stringify(fs.readdirSync(library).sort()) !== JSON.stringify(had))
+        throw new Refused('adding a builtin skill by name copies nothing into your library');
+      await builtIn.getByRole('button', { name: 'Copy grill-me' }).click();
+      await expectVisible(
+        sheet.locator('section[aria-label="The user library"] [data-offered-skill="grill-me"]'),
+        'grill-me is in your library once copied',
+      );
+      if (!fs.existsSync(path.join(library, 'grill-me', 'SKILL.md'))) throw new Refused('Copy writes grill-me into your library');
+      await expectCount(
+        builtIn.locator('[data-offered-skill="grill-me"]').getByRole('button'),
+        0,
+        'a builtin skill your library has too offers nothing to press',
+      );
       await sheet.getByRole('button', { name: 'Close', exact: true }).click();
       await expectCount(sheet, 0, 'the sheet closes');
       if ((await description.inputValue()) !== drafted)
@@ -112,6 +134,9 @@ export default {
       const given = form.locator(`[data-given-skill="${mine}"]`);
       await expectVisible(given.locator('[data-skill-from="user"]'), `${mine} is given, from your library`);
       await expectVisible(given.locator('[data-skill-cost]', { hasText: /tokens/ }), 'with what it costs a turn');
+      const builtinGiven = form.locator('[data-given-skill="grilling"]');
+      await expectVisible(builtinGiven.locator('[data-skill-from="builtin"]'), 'grilling is given, built into Nemia');
+      await expectCount(builtinGiven.locator('[data-given-error]'), 0, 'and is not said missing');
 
       await form.getByRole('textbox', { name: 'Tools', exact: true }).fill('Read');
       const note = form.locator('[data-skill-tool-note]');
@@ -138,7 +163,7 @@ export default {
       if (saved.status() !== 200) throw new Refused(`the api saves the agent — it answered ${saved.status()}: ${await saved.text()}`);
       const written = fs.readFileSync(agentFile, 'utf8');
       for (const line of [
-        `skills: ${mine}`,
+        `skills: ${mine}, grilling, grill-me`,
         'harnessPrompt: no-coding',
         'claude:',
         '  fence:',
@@ -153,6 +178,7 @@ export default {
     } finally {
       fs.writeFileSync(agentFile, was);
       fs.rmSync(bare, { recursive: true, force: true });
+      fs.rmSync(path.join(library, 'grill-me'), { recursive: true, force: true });
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);

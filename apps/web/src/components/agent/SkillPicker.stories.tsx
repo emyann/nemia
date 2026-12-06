@@ -30,19 +30,30 @@ export const NoneGiven: Story = { args: { skills: '', given: [] } };
 
 /**
  * The sheet open: your library's skills, one given and one to add, and Nemia's own to copy; Add hands the line back with it.
- *
- * It warns on axe, its test to come: Copy's name names its skill inside its words (`Copy grill-me to my library and add`), which its
- * visible words (`Copy to my library and add`) are then not a part of (`label-content-name-mismatch`), on the page as here; its
- * words are the page's to mend.
  */
 export const SheetOpen: Story = {
-  parameters: { a11y: { test: 'todo' } },
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a skill' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
-    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Copy grill-me to my library and add' })).toBeVisible());
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Copy grill-me' })).toBeVisible());
     await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
     await expect(args.onSkills).toHaveBeenCalledWith('write-a-note, ask-first');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add grill-me' }));
+    await expect(args.onSkills).toHaveBeenCalledWith('write-a-note, grill-me');
+  },
+};
+
+/** A builtin skill given by name: its row says where it is found and no skill is missing; the sheet reads it given, with Copy beside. */
+export const BuiltinGiven: Story = {
+  args: { skills: 'grill-me', given: [] },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByText('built into Nemia')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-given-error]')).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: 'Add a skill' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
+    await expect(within(sheet).getByRole('button', { name: 'Copy grill-me' })).toBeVisible();
+    await expect(within(sheet).queryByRole('button', { name: 'Add grill-me' })).toBeNull();
   },
 };
 

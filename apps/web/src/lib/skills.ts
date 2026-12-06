@@ -1,6 +1,6 @@
-import type { DefinitionOrigin } from 'objects';
+import type { OfferOf } from '../../contracts/skill-offer.contract.ts';
 import type { GivenSkill, SkillCost, SkillSource } from './api/library.ts';
-import type { SkillDetail, SkillPlace, SkillRow, SkillUser } from './api/skills.ts';
+import type { SkillDetail, SkillPlace, SkillUser } from './api/skills.ts';
 
 /** What each place of skills is called on the board. */
 export const PLACE_LABELS: Readonly<Record<SkillSource, string>> = {
@@ -37,40 +37,30 @@ export function costWords(cost: SkillCost) {
  * @param places The picker's list of where an agent of yours finds skills, or undefined while it is not read.
  */
 export function givenRows(names: readonly string[], given: readonly GivenSkill[], places: readonly SkillPlace[] | undefined) {
-  const found = (places ?? []).filter((place) => place.from !== 'builtin').flatMap((place) => place.skills);
+  const found = (places ?? []).flatMap((place) => place.skills);
   return names.map((name) => {
     const row = found.find((skill) => skill.name === name);
     if (row) return { name, from: row.from, foundIn: null, entry: row.entry, error: row.error, preload: row.preload, cost: row.cost };
     const read = given.find((skill) => skill.name === name);
     if (read) return read;
-    const error = places ? `Neither your library nor this repository has \`${name}\`: add it from the list, or take it off.` : null;
+    const error = places
+      ? `Neither your library, this repository nor Nemia's built-in skills has \`${name}\`: add it from the list, or take it off.`
+      : null;
     return { name, from: null, foundIn: null, entry: null, error, preload: false, cost: null };
   });
 }
 
 /**
- * What the picker offers for a skill: to add it; to copy it into your library and add it, for a builtin one that an agent of yours finds
- * nowhere; that it is given already; that an agent of yours finds its name elsewhere — a builtin skill your library or the repository has,
- * so a copy would write over yours or hide the repository's; or why no agent can be given it, and nothing to press.
- */
-type SkillOffer =
-  | { kind: 'add' }
-  | { kind: 'copy' }
-  | { kind: 'given' }
-  | { kind: 'found'; where: Extract<DefinitionOrigin, 'user' | 'repo'> }
-  | { kind: 'refused'; why: string };
-
-/**
- * What the picker offers for the skill `row` (`SkillOffer`).
+ * What the picker offers for the skill `row`: to add it by name, with Copy beside it for a builtin skill that no place shadows; that the
+ * form gives it already; that an agent of yours finds its name elsewhere first; or why it cannot be given (`SkillOffer`).
  * @param row The skill as the picker's list has it.
  * @param given The names of the skills the form gives already.
  */
-export function offerOf(row: SkillRow, given: readonly string[]) {
-  if (row.error !== null || row.entry === null)
-    return { kind: 'refused', why: row.error ?? 'Its SKILL.md does not read.' } satisfies SkillOffer;
-  if (row.from === 'builtin') return (row.found ? { kind: 'found', where: row.found } : { kind: 'copy' }) satisfies SkillOffer;
-  return (given.includes(row.name) ? { kind: 'given' } : { kind: 'add' }) satisfies SkillOffer;
-}
+export const offerOf: OfferOf = (row, given) => {
+  if (row.error !== null || row.entry === null) return { kind: 'refused', why: row.error || 'Its SKILL.md does not read.' };
+  if (row.from === 'builtin' && row.found) return { kind: 'found', where: row.found };
+  return { kind: given.includes(row.name) ? 'given' : 'add', copy: row.from === 'builtin' };
+};
 
 /**
  * A skill's form as a person types it: its name (its folder), a title, what it does, and its instructions, each a line or a text as

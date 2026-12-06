@@ -42,6 +42,18 @@ export const Named: Story = {
 /** Yours, loaded every turn: the switch on. */
 export const Preloaded: Story = over({ ...skillDetail, skill: { ...skillDetail.skill, preload: true } });
 
+/** Built into Nemia: read here, said to be given by name, nothing to save. */
+export const Builtin: Story = {
+  args: { from: 'builtin', name: 'grill-me' },
+  ...over({ ...skillDetail, skill: { ...skillDetail.skill, name: 'grill-me', from: 'builtin', usedBy: [] }, users: [] }),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByRole('heading', { name: 'grill-me' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-copy-hint]')).toHaveTextContent('Nemia ships it');
+    await expect(page.queryByRole('button', { name: 'Save' })).toBeNull();
+  },
+};
+
 /** Installed from a source: its page says where it came from, the commit it is pinned to, its license, and how to update it. */
 export const Installed: Story = {
   ...over({

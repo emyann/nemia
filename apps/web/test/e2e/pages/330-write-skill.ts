@@ -31,7 +31,8 @@ export default {
    * switch, pressed by its label, loads it every turn, says a change of it changes every agent that gives it, and moves `scribe`'s version.
    * A saved edit of its description keeps the switch's line and moves the version again. In a page of its own, a save under a hand edit of
    * the file is refused as stale: the page keeps the typed words and says the file moved, and Read it again shows the file. The Agents page
-   * lists the skill under your library. The page takes the skill and `scribe`'s file back, so each visit reads the store as seeded.
+   * lists the skill under your library, and Nemia's grilling has its own read-only page, photographed.
+   * The page takes the skill and `scribe`'s file back, so each visit reads the store as seeded.
    */
   name: 'write-skill',
   route: '/agents',
@@ -257,6 +258,14 @@ export default {
         `the Agents page lists ${SKILL.name} under your library, with what it does`,
       );
       await idle(page);
+
+      await page.goto(new URL('/agents/skills/builtin/grilling', page.url()).href, { waitUntil: 'load' });
+      await idle(page);
+      await expectVisible(page.getByRole('heading', { name: 'grilling', level: 1 }), 'the builtin skill has a page');
+      await expectVisible(page.locator('[data-copy-hint]', { hasText: 'Nemia ships it' }), 'it says an agent that names it is given it');
+      await expectCount(page.getByRole('button', { name: 'Save', disabled: false }), 0, 'it is read here, not written');
+      await settled(page);
+      await photograph(page, path.join(OUT, `write-skill-builtin-${await themeOf(page)}.png`), { fullPage: true });
     } finally {
       fs.writeFileSync(agentFile, was);
       fs.rmSync(skillDir, { recursive: true, force: true });

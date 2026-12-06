@@ -12,7 +12,6 @@ import {
   drawnSkill,
   EMPTY_SKILL_FORM,
   givenRows,
-  offerOf,
   preloadWords,
   reachWords,
   skillEdited,
@@ -60,7 +59,7 @@ const detail = (fields: Partial<SkillDetail> = {}) =>
     ...fields,
   }) satisfies SkillDetail;
 
-describe('givenRows, offerOf, costWords, reachWords: skills listed, given, offered, and what a change reaches', () => {
+describe('givenRows, costWords, reachWords: skills listed, given, offered, and what a change reaches', () => {
   test("a turn's cost is said in words: named, its listing and the body only when loaded; preloaded, all of it every turn", () => {
     assert.equal(
       costWords({ preload: false, listed: 12, body: 1500, perTurn: 12 }),
@@ -98,12 +97,16 @@ describe('givenRows, offerOf, costWords, reachWords: skills listed, given, offer
       [
         ['write-a-note', 'user'],
         ['old', 'repo'],
-        ['ship-it', null],
+        ['ship-it', 'builtin'],
       ],
-      'a builtin skill is not found by an agent of yours',
+      'a builtin skill is found by name, last',
     );
     assert.equal(rows[1].error, 'as read');
-    assert.match(rows[2].error!, /^Neither your library nor this repository has `ship-it`/);
+    assert.equal(rows[2].error, null);
+    const missing = givenRows(['nowhere'], [], places([row()], [], [builtin]));
+    assert.deepEqual([missing[0].from, missing[0].error !== null], [null, true], 'a name in no place is said missing');
+    const both = givenRows(['ship-it'], [], places([row({ name: 'ship-it' })], [], [builtin]));
+    assert.equal(both[0].from, 'user', 'your library comes before Nemia');
     const copied = givenRows(
       ['gone'],
       [{ name: 'gone', from: null, foundIn: null, entry: null, error: 'No skills folder has `gone`', preload: false, cost: null }],
@@ -119,21 +122,6 @@ describe('givenRows, offerOf, costWords, reachWords: skills listed, given, offer
       [[null, null]],
       'before the list is read a new name is not called missing',
     );
-  });
-  test('the picker offers Add for a skill of yours or the repository, and copy-and-add for a builtin one found nowhere', () => {
-    assert.deepEqual(offerOf(row(), []), { kind: 'add' });
-    assert.deepEqual(offerOf(row({ from: 'repo' }), []), { kind: 'add' });
-    assert.deepEqual(offerOf(row(), ['write-a-note']), { kind: 'given' });
-    assert.deepEqual(offerOf(row({ from: 'builtin' }), []), { kind: 'copy' });
-  });
-  test("REFUSED: no offer for a skill that does not read, and no copy of a builtin name an agent of yours already finds — it would write over yours or hide the repository's", () => {
-    assert.deepEqual(offerOf(row({ entry: null, error: 'SKILL.md has no frontmatter' }), []), {
-      kind: 'refused',
-      why: 'SKILL.md has no frontmatter',
-    });
-    assert.deepEqual(offerOf(row({ from: 'builtin', entry: null, error: 'a link' }), []), { kind: 'refused', why: 'a link' });
-    assert.deepEqual(offerOf(row({ from: 'builtin', found: 'user' }), []), { kind: 'found', where: 'user' });
-    assert.deepEqual(offerOf(row({ from: 'builtin', found: 'repo' }), []), { kind: 'found', where: 'repo' });
   });
   test('a change is said to reach every agent that gives the skill, by name, or none', () => {
     assert.equal(reachWords([]), 'No agent gives it yet: a change reaches none.');

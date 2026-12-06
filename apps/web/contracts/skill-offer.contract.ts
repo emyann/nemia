@@ -59,8 +59,8 @@ const skillOfferSpec = spec<(row: OfferedSkill, given: readonly string[]) => Ski
       condition: ({ input: [row], output }) => (output.kind === 'refused') === unread(row),
     },
     refusedInThePackagesWords: {
-      description: "A skill the package refused says the package's words",
-      condition: ({ input: [row], output }) => output.kind !== 'refused' || row.error === null || output.why === row.error,
+      description: "A skill the package refused, with words, says the package's words",
+      condition: ({ input: [row], output }) => output.kind !== 'refused' || !row.error || output.why === row.error,
     },
     refusedSaysWhy: {
       description: 'A refusal always says why',
@@ -79,7 +79,8 @@ const skillOfferSpec = spec<(row: OfferedSkill, given: readonly string[]) => Ski
       condition: ({ input: [row, given], output }) => (output.kind === 'given') === (offerable(row) && given.includes(row.name)),
     },
     addExactlyWhereTheFormDoesNotNameIt: {
-      description: 'Add is offered exactly for a skill that can be given and the form does not name, a builtin one no place shadows included',
+      description:
+        'Add is offered exactly for a skill that can be given and the form does not name, a builtin one no place shadows included',
       condition: ({ input: [row, given], output }) => (output.kind === 'add') === (offerable(row) && !given.includes(row.name)),
     },
     copyExactlyForABuiltin: {

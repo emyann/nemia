@@ -18,7 +18,7 @@
  *
  * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it
  * (`informerRead`) starts once that pass has ended, so a cold start reads the store and judges each run once, whatever the number of
- * requests that overlap it, as client-go's `WaitForCacheSync` has a reader wait for its cache. The pass reads through `informerReadNow`,
+ * requests that overlap it, as client-go has a reader wait for its informer's cache to sync. The pass reads through `informerReadNow`,
  * which never waits. A process that will tick closes the gate when it is made (`awaitingFirstPass`), and it opens whatever the pass does
  * (`firstPassOver`): a process that never ticks never waits.
  *

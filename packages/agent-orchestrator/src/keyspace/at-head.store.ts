@@ -4,7 +4,7 @@
  * lookup in progress between callers of one key; its time-to-live is zero, so the entry goes when the lookup ends and nothing is held
  * between reads, and the key is the keyspace's head, so a caller that starts after a write never joins a read begun before it. A caller run
  * to its end at once (`Effect.runSync`) reads on its own, since it can be joined by nobody and a read it shared would suspend it. A lookup
- * that never suspends is shared with nobody, and needs no sharing: callers only overlap where it yields. A `RequestResolver` batches
+ * that never suspends is shared with nobody, and needs no sharing: callers only overlap where it yields. A request resolver batches
  * distinct requests into one call, and every caller here asks for the same whole read, so there is nothing to batch.
  */
 import { Cache, Effect, Scheduler } from 'effect';

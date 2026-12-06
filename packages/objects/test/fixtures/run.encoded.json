@@ -198,7 +198,8 @@
               "read": null,
               "peak": null,
               "rebuilt": 0
-            }
+            },
+            "skills": null
           }
         ],
         "current": {

@@ -26,11 +26,11 @@ const span = (taskId: string, from: number, to: number, queued: string, ran: str
 
 /** A try that owns its session. */
 const owns = (n: number, session: Span, check: Span | null) =>
-  ({ try: n, round: 1, session, sessionOf: null, said: null, check, used: null }) satisfies Try;
+  ({ try: n, round: 1, session, sessionOf: null, said: null, check, used: null, skills: null }) satisfies Try;
 
 /** A try that ran no session of its own: the sentence the api serves for it, and its turn where it answered. */
 const shares = (n: number, said: string, turn?: Try['turn']) =>
-  ({ try: n, round: 1, session: null, sessionOf: 1, said, check: null, used: null, ...(turn ? { turn } : {}) }) satisfies Try;
+  ({ try: n, round: 1, session: null, sessionOf: 1, said, check: null, used: null, skills: null, ...(turn ? { turn } : {}) }) satisfies Try;
 
 const answered = stepOf(CODES.checking, []);
 const rechecked = { ...stepOf(CODES.checking, []), name: 'review' };

@@ -87,6 +87,17 @@ export const DecideSection = ({ offers = null, ...parts }: DecisionProps & { off
   </DecideFrame>
 );
 
+/**
+ * The line saying the run's brief names a skill none of its sessions loaded, in the package's words.
+ */
+export function UnloadedSkills({ said }: { said: string }) {
+  return (
+    <Body size="small" data-unloaded-skills>
+      {said}
+    </Body>
+  );
+}
+
 /** What `DecisionParts` reads: the run's id, its decision, and where it worked, if known. */
 type DecisionProps = { runId: string; decision: Decidable; run?: Pick<RunDetail, 'place' | 'work'> | null };
 
@@ -128,6 +139,8 @@ function DecisionParts({ runId, decision, run = null }: DecisionProps) {
         </Body>
         <Facts rows={[['used', total.used], ['cost', total.cost], ...readRows(total), ['every try', cost]]} />
       </section>
+
+      {decision.unloaded && <UnloadedSkills said={decision.unloaded.said} />}
 
       <Commands commands={commands} />
     </>

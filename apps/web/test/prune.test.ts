@@ -104,6 +104,8 @@ describe('pruneOffer, awaitingOf: what a finished run is offered to prune, and w
       total: { usage: null, used: '', cost: '', costUsd: null, apiMs: null, toolMs: null, read: null, peak: null, rebuilt: 0 },
       cost: null,
       overBudget: null,
+      skills: [],
+      unloaded: null,
       collisions: null,
       commands: [],
     };

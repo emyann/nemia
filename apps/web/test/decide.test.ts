@@ -160,6 +160,8 @@ describe("decidableRun, decisionStamp: when a run's decision is asked for and re
       },
       cost: null,
       overBudget: null,
+      skills: [],
+      unloaded: null,
       collisions: null,
       commands: [],
       awaiting: null,

@@ -21,6 +21,7 @@ import {
 } from './run.model.ts';
 import type { judgedFields } from '../summary/summary.verb.ts';
 import type { ObjectGraph } from '../summary/graph.ts';
+import type { LoadedSkill } from 'objects';
 import type { Timeline, TimelineTotal, TimelineTry } from '../timeline/index.ts';
 import type { Spent } from '../summary/judged.verb.ts';
 import type * as Tries from '../resource/tries.verb.ts';
@@ -40,7 +41,7 @@ const judgedSame: Same<Pick<RunStatus, keyof Judged>, Judged> = true;
 const graphSame: Same<RunStatus['graph'], ObjectGraph> = true;
 /** A round's or the run's totals, with what it cost; a try's span, with what its sessions used, as the timeline judges them. */
 type CostedTotal = TimelineTotal & { cost: Spent | null };
-type UsedTry = Omit<TimelineTry, 'used'> & { used: UsedType | null };
+type UsedTry = Omit<TimelineTry, 'used' | 'skills'> & { used: UsedType | null; skills: LoadedSkill[] | null };
 const timelineSame: Same<RunStatus['timeline'], { rounds: CostedTotal[]; run: CostedTotal; slot: Timeline['slot'] }> = true;
 const stepTimelineSame: Same<RunStepStatus['timeline'], UsedTry[]> = true;
 const stepWordSame: Same<RunStepStatus['status'], StepStatus> = true;
@@ -230,7 +231,7 @@ const fixture = {
         reason: 'OverBudget',
         status: 'over budget',
         raise: { by: 'retry', above: 4.25, said: '$4.25', modes: ['continue', 'fresh'], own: 'verified' },
-        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used }],
+        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }],
         current,
         ...unfiled('build'),
       },

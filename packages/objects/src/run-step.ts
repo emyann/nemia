@@ -16,6 +16,8 @@ import {
   PEAK_MARKS,
   RUNS_IN_BY,
   SAID_AFTER,
+  SKILL_HELD_IN,
+  SKILL_LOADED_BY,
   SPAN_AT,
   WRITTEN_CONDITION_STATUSES,
 } from './words.ts';
@@ -126,6 +128,20 @@ export const Spent = Schema.Struct({
 }).annotate({ identifier: 'Spent' });
 export type Spent = typeof Spent.Type;
 
+/** A skill a try's session loaded (`LoadedRow`, skills/loaded.ts), as the run's page and decision list it: the skill, how, and where. */
+export const LoadedSkill = Schema.Struct({
+  skill: Schema.String.annotate({ description: "The skill's bare name." }),
+  by: Schema.Literals(SKILL_LOADED_BY).annotate({
+    description: 'How the session loaded it: by the Skill tool, or by reading its SKILL.md by path.',
+  }),
+  origin: Schema.NullOr(Schema.Literals(SKILL_HELD_IN)).annotate({
+    description:
+      "Where the skill the session read is held, in the words of the factory's skills page; null where no place of the run holds it.",
+  }),
+  file: NullString.annotate({ description: 'The SKILL.md the session read, where it read it by path; null for a load by the Skill tool.' }),
+}).annotate({ identifier: 'LoadedSkill' });
+export type LoadedSkill = typeof LoadedSkill.Type;
+
 /** One try of a step on the clock (`TimelineTry`, timeline.ts), with what its session used in `nemia decide`'s words (null for none). */
 export const TimelineTry = Schema.Struct({
   try: Schema.Finite.annotate({ description: "The try's number, from 1." }),
@@ -144,6 +160,10 @@ export const TimelineTry = Schema.Struct({
     description: "Its check's task on the clock; null for a try whose check was never filed.",
   }),
   used: Schema.NullOr(StepUsed).annotate({ description: "What its session used, in nemia decide's words; null for none." }),
+  skills: Schema.NullOr(List(LoadedSkill)).annotate({
+    description:
+      'The skills its session loaded, one row each; empty where it loaded none, and null where its session did not say or it ran none of its own.',
+  }),
   turn: Schema.optionalKey(
     Schema.Struct({
       asked: Schema.Boolean.annotate({

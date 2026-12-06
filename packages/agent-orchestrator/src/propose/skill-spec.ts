@@ -5,7 +5,7 @@
  * composed from an upgrade's merge. Pure.
  */
 import { fileParts } from './workflow-spec.ts';
-import type { SkillOther } from '../skills/skills.ts';
+import type { SkillOther } from '../skills/index.ts';
 
 /** A skill's spec as a proposal carries it. */
 type SkillSpecRead = {

@@ -4,6 +4,8 @@
  * sentence in it is the package's own, without a screen's label. A verb, run with `runWith` over the engine, the place and the
  * store's root.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { Effect } from 'effect';
 import type { Decidable, RunDecision } from 'objects';
 import { PlaceService } from '../place/place.store.ts';
@@ -21,6 +23,12 @@ import type { Collisions } from '../collide/collide.ts';
 import { totalOf, usedOf } from '../resource/index.ts';
 import { askedQuestions, numberedQuestions } from '../question/index.ts';
 import { decidedOf, type Decided } from './decide.verb.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { cardsDir } from '../record/record.store.ts';
+import { bareSkillOf } from '../keys/index.ts';
+import { skillsOfferedOf } from '../stats/index.ts';
+import { namesIn, unloadedNamedOf, unloadedSaid } from '../skills/index.ts';
+import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 
 /** How many lines of one file's check-affecting diff a decision carries. `nemia decide` prints them all, off the place's whole diff. */
 export const DIFF_LINES = 400;
@@ -146,6 +154,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   const touched = read.touched.map(({ branch, radius }) => ({ branch, radius }));
   const filed = Object.keys(run.steps).filter((name) => run.steps[name]?.taskId);
   const questions = questionsWaiting(decided, judged.waitingOnYou);
+  const loaded = skillsDecided(yield* StoreRoot, at, decided);
   const decision: Decidable = {
     standings: read.standings,
     touched,
@@ -158,6 +167,7 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
     ),
     cost: decided.runCostSaid,
     overBudget: decided.overBudgetLine ?? null,
+    ...loaded,
     commands: decided.commands,
     awaiting: d.kind === 'awaiting' ? { branches: d.branches, direct: d.direct } : null,
     collisions,
@@ -165,6 +175,42 @@ const decisionOf = Effect.fnUntraced(function* (at: StepsReading, how: DecisionH
   };
   return { run, decision, decided, touched: read.touched, results: read.results } satisfies DecisionRead;
 });
+
+/**
+ * The skills the run's sessions loaded, a row for each step, try and skill in the run's step order, each with where it was held, and the
+ * skills the run's brief and its cards name (`namesIn`) among those its sessions were offered or its steps name that none loaded
+ * (`unloadedNamedOf`): the line saying so, or null.
+ * @param home The store's root.
+ * @param at The run's one reading, whose views say what each session was offered.
+ * @param decided The run's decision's facts: its steps and their timeline.
+ */
+function skillsDecided(home: string, at: StepsReading, decided: Decided) {
+  const { run } = at;
+  const skills = decided.steps.flatMap((step) => {
+    const tries = decided.timeline.steps[step.name] ?? [];
+    const origins = loadedSkillsOf(
+      home,
+      run,
+      step,
+      tries.map((t) => t.skills),
+    );
+    return tries.flatMap((t, i) => (origins[i] ?? []).map((row) => ({ step: step.name, try: t.try, ...row })));
+  });
+  const candidates = [
+    ...new Set([
+      ...[...at.views.values()].flatMap((view) => skillsOfferedOf(view, []) ?? []),
+      ...decided.steps.flatMap((s) => (s.skills ?? []).map(bareSkillOf)),
+    ]),
+  ];
+  const dir = cardsDir(home, run);
+  const cards = fs.existsSync(dir) ? fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8')) : [];
+  const missed = unloadedNamedOf(
+    namesIn([run.brief, ...cards].join('\n'), candidates),
+    candidates,
+    skills.map((r) => r.skill),
+  );
+  return { skills, unloaded: missed.length ? { skills: [...missed], said: unloadedSaid(missed) } : null };
+}
 
 /**
  * The questions each step of `waiting`, the steps waiting on a person, asks in its current closeout, numbered as `nemia decide` prints them

@@ -4,7 +4,7 @@
  * card's text as typed, a file's read here where it names one, and a path to no file refused (`textOrFile`, `ideaOf`).
  */
 import fs from 'node:fs';
-import { type Card, DEFAULT_NAMESPACE } from 'objects';
+import { type Card, type CardLabelMissing, DEFAULT_NAMESPACE } from 'objects';
 import { Refused } from '../../refused.ts';
 import { textOf } from '../files.ts';
 import type { IdeaOf } from '../../../contracts/idea.contract.ts';
@@ -90,6 +90,26 @@ export const afterLines = (after: readonly string[] | undefined) =>
 export const factoryLine = (card: Card) => {
   const factory = factoryOf(card);
   return factory ? `  factory: ${factory}` : '';
+};
+
+/**
+ * A line for each label key the card's factory requires that the card lacks: the key, the values the factory takes where it lists them,
+ * and the command that sets it. What `nemia inbox add` and `nemia label` print on stderr, each after `Warning: `.
+ * @param name The card's name, in the command that sets the key.
+ * @param missing The keys the api answered as missing, each with the values the factory takes.
+ */
+export const missingLines = (name: string, missing: readonly CardLabelMissing[] | undefined) =>
+  (missing ?? []).map(
+    ({ key, takes }) =>
+      `card ${name} has no ${key} label, which its factory requires${takes.length ? ` (it takes ${takes.join('|')})` : ''}: set it with nemia label cards/${name} ${key}=${takes[0] ?? '<value>'}`,
+  );
+
+/**
+ * Prints `lines` on stderr, each opened by `Warning: `, as kubectl prints a warning of the api server.
+ * @param lines The warnings, one per line.
+ */
+export const warned = (lines: readonly string[]) => {
+  for (const line of lines) process.stderr.write(`Warning: ${line}\n`);
 };
 
 /**

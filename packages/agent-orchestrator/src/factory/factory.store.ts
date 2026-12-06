@@ -110,9 +110,9 @@ const VolumeEntrySchema = Schema.StructWithRest(
  * (`nemia factory add --template`): its folder, its version and the parameters given; its `generation`, the count of changes to its
  * spec, absent on
  * a file written before the counter; a volume's `name`; its own card triggers, by name (`triggers`), kept here as its schedules are; and
- * the values each label key it names takes (`labelValues`), where it is made from no template (one made from a template keeps them in
- * its tree's wiring, rendered from its manifest); and, kept the same way, its `radius` and `firstWorkflow`. A key a later `nemia` writes
- * is kept.
+ * the values each label key it names takes (`labelValues`) and the keys every card carries (`requiredLabels`), where it is made from no
+ * template (one made from a template keeps them in its tree's wiring, rendered from its manifest); and, kept the same way, its `radius`
+ * and `firstWorkflow`. A key a later `nemia` writes is kept.
  */
 const FactoryFileSchema = Schema.StructWithRest(
   Schema.Struct({
@@ -128,6 +128,7 @@ const FactoryFileSchema = Schema.StructWithRest(
     workflowRepos: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+    requiredLabels: Schema.optionalKey(Schema.Array(Schema.String)),
     radius: Schema.optionalKey(
       Schema.Struct({
         agentFacing: Schema.Array(Schema.String),
@@ -204,13 +205,14 @@ function treeWiringOf(home: string, name: string) {
   const read = readTreeWiring(home, name);
   if ('absent' in read) return { workflows: [], hires: {} };
   if ('error' in read) return read;
-  const { workflows, hires, revisions, workflowRepos, labelValues, programs, radius, firstWorkflow } = read.wiring;
+  const { workflows, hires, revisions, workflowRepos, labelValues, requiredLabels, programs, radius, firstWorkflow } = read.wiring;
   return {
     workflows,
     hires,
     ...(revisions === undefined ? {} : { revisions }),
     ...(workflowRepos === undefined ? {} : { workflowRepos }),
     ...(labelValues === undefined ? {} : { labelValues }),
+    ...(requiredLabels === undefined ? {} : { requiredLabels }),
     ...(programs === undefined ? {} : { programs }),
     ...(radius === undefined ? {} : { radius }),
     ...(firstWorkflow === undefined ? {} : { firstWorkflow }),
@@ -228,6 +230,7 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(content.revisions === undefined ? {} : { revisions: content.revisions }),
     ...(content.workflowRepos === undefined ? {} : { workflowRepos: content.workflowRepos }),
     ...(content.labelValues === undefined ? {} : { labelValues: content.labelValues }),
+    ...(content.requiredLabels === undefined ? {} : { requiredLabels: content.requiredLabels }),
     ...(content.radius === undefined ? {} : { radius: content.radius }),
     ...(content.firstWorkflow === undefined ? {} : { firstWorkflow: content.firstWorkflow }),
   };
@@ -375,6 +378,7 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
       factory.workflowRepos !== undefined && Object.keys(factory.workflowRepos).length ? factory.workflowRepos : undefined,
     );
     kept('labelValues', factory.labelValues);
+    kept('requiredLabels', factory.requiredLabels);
     kept('radius', factory.radius);
     kept('firstWorkflow', factory.firstWorkflow);
   }

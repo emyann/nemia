@@ -5,7 +5,7 @@
  * by its name, a path refused; `--after` each card it waits on, and `--label` each edit, as typed. A card names no repository: its words
  * refuse `--repo`, the factory's wiring placing its run. Each `--file`, and each file beside an idea file that its text names as a
  * markdown image's or link's target outside code (`besideIdea`), is uploaded first to the namespace's files and carried by the card by
- * its id, and a line says each file it carries.
+ * its id, and a line says each file it carries. A label key its factory requires that the card lacks is warned of on stderr, exit 0.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +14,7 @@ import { asked } from '../../objects.ts';
 import { listArg, said, textArg } from '../requests.ts';
 import { inputsOf, uploaded } from '../runs/start.ts';
 import { cardFileLines } from './attach.ts';
-import { afterLines, factoryLine, fileOf, labelsText, textOrFile, workflowNamed } from './card-lines.ts';
+import { afterLines, factoryLine, fileOf, labelsText, missingLines, textOrFile, warned, workflowNamed } from './card-lines.ts';
 
 const { name: COMMAND } = INBOX_ADD_WORDS;
 
@@ -110,6 +110,7 @@ export async function inboxAdd(args: Args) {
   };
   const card = await asked(COMMAND, (c) => c.cards.create({ params: { namespace }, payload }));
   said(filedLines(card));
+  warned(missingLines(card.metadata.name, card.status.labelsMissing));
   if (card.status.files?.length) said(cardFileLines(card));
   said(notTakenLines(named.notTaken.filter(([, at]) => !typedHere(at))));
   return 0;

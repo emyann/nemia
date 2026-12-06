@@ -18,7 +18,7 @@ export {
 export { CheckOutput, LoadedSkill, Spent, StepAttempts, StepCheck, StepLog, StepUsed } from './run-step.ts';
 export { StepCloseout, type BodyPage, closeoutNarrowed, fieldsNamed, StepTries, StepTry, StepUnreadable } from './run-tries.ts';
 export { StepTold } from './run-told.ts';
-export { LabelEdit, Labelled, Labels } from './labels.ts';
+export { CardLabelMissing, LabelEdit, Labelled, Labels } from './labels.ts';
 export { RunClock, RunListMeta } from './run-frame.ts';
 export {
   BranchWhy,

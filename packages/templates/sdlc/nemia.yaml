@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Five workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, quick builds a change its card settles with no spec, and janitor reads how the work went and proposes corrections. Five agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer and a janitor. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the factory's landing program and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 8.13.1
+  version: 8.14.0
   rules:
     path: RULES.md
   parameters:
@@ -57,6 +57,10 @@ spec:
       type: string
       description: "The values filing takes for each label key the factory names, as key=value words apart by spaces, so work=feature work=fix takes work=feature and work=fix and refuses any other work=, while a key it names not is free. A card filed, applied or labelled, a run labelled and a start's own labels that give such a key another value are refused at that moment, nothing written. List here the values pullRequestLabels reads, so a card is refused when it is filed rather than when its run reaches the pull request. Empty (the default) refuses nothing."
       default: ""
+    requiredLabels:
+      type: string
+      description: "The label keys every card of the factory carries, apart by spaces, so area work names area and work. A card filed, written whole or labelled without one is filed all the same and answers a warning that names each missing key, the values labelValues lists for it and the command that sets it: nothing is refused. A key no label can take, such as a reserved one, is refused when the factory is applied. Empty (the default) requires none."
+      default: ""
     radiusAgentFacing:
       type: string
       description: "The files a branch changes that its agents read as instructions, globs apart by spaces: nemia decide lists a changed one as agent-facing, since a change to it changes every step after it. A folder is written with a trailing /. Empty names none."
@@ -90,6 +94,7 @@ spec:
       description: "The Nemia store whose factories, workflows and inbox every agent's fence refuses to edit, written as Claude Code reads a path in a permission rule: ~/ for one under your home, and two slashes for any other absolute path (//srv/nemia), since one slash reads from the settings' folder and the deny would match nothing."
       default: ~/.agent-workflows
   labelValues: "${{ parameters.labelValues }}"
+  requiredLabels: "${{ parameters.requiredLabels }}"
   radius:
     agentFacing: "${{ parameters.radiusAgentFacing }}"
     checkAffecting: "${{ parameters.radiusCheckAffecting }}"

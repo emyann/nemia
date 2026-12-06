@@ -26,7 +26,7 @@ import { copyStore, destinationRefusal, gitVerdict, installFence, LEFT_OUT, read
 import { loopArgsOf, spreadOf, type LoopMeasure } from '../../store-measure/loop.ts';
 import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/heap.ts';
 import { startArgsOf, startReportOf, type StartLine, type StartMeasure } from '../../store-measure/start.ts';
-import { warmArgsOf, WARM_EVERY_MS, type WarmMeasure } from '../../store-measure/warm.ts';
+import { readsRendered, warmArgsOf, WARM_EVERY_MS, type WarmMeasure } from '../../store-measure/warm.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { DEFAULT_EVERY_MS } from 'agent-orchestrator';
 import { snapshotRead } from '../../store-measure/graph.ts';
@@ -631,4 +631,45 @@ test('allocation sites are folded by their own frame and by the nearest frame of
     'bytes with no code of ours above them are not named for a dependency',
   );
   for (const list of [sites, nemiaSites]) assert.ok(list.reduce((sum, s) => sum + s.share, 0) <= 1 + 1e-9);
+});
+
+test('the fence counts the reads of the disk it is armed over, by call and path, and the commands spawned', () => {
+  const copy = scratch('store-measure-counted-');
+  fs.mkdirSync(path.join(copy, 'runs'));
+  const fence = installFence([copy]);
+  try {
+    fs.readdirSync(copy);
+    fence.arm('read');
+    fs.readdirSync(path.join(copy, 'runs'));
+    fs.readdirSync(path.join(copy, 'runs'));
+    fs.lstatSync(copy);
+    fs.statSync(copy);
+    fence.disarm();
+    fs.readdirSync(copy);
+  } finally {
+    fence.uninstall();
+  }
+  assert.deepEqual(
+    [...fence.reads],
+    [
+      [`readdir ${path.join(copy, 'runs')}`, 2],
+      [`lstat ${copy}`, 1],
+      [`stat ${copy}`, 1],
+    ],
+  );
+});
+
+test('the warm report carries what each profiled pass read of the disk and spawned, and says it beside an earlier report', () => {
+  const pass = {
+    ms: 1,
+    bytes: 1,
+    reads: { readdir: 3, lstat: 2, stat: 1 },
+    top: [{ call: 'readdir', path: 'wf/runs', count: 3 }],
+    spawned: { 'git for-each-ref': 2 },
+  };
+  const report = { passes: [pass, pass] } as unknown as WarmMeasure;
+  const text = readsRendered(report, report);
+  assert.match(text, /readdir per pass/);
+  assert.match(text, /git for-each-ref/);
+  assert.match(text, /wf\/runs/);
 });

@@ -7,9 +7,10 @@
  * `<store>/imported/`, never over a file there and never deleted. A file over the keyspace's ceiling stops the import whole, refused
  * `Invalid` naming it; a file that does not read as its kind stays where it is, said in the log.
  *
- * Level-triggered, as the runs' import is (`src/runs/records.store.ts`, `runKeyspace`): the import is due whenever the kind's folders
- * moved since this process last imported them (their change times, the mark), so a file a person or an older process drops beside the
- * keyspace is imported at the next open. A failed import is not kept, so the next open imports again.
+ * Level-triggered, as the runs' import is (`src/runs/records.store.ts`, `runKeyspace`): the import is due whenever the kind's
+ * folders moved since this process last imported them (their change times, and their names while a change time is fresh: the mark),
+ * so a file a person or an older process drops beside the keyspace is imported at the next open. A failed import is not kept, so the
+ * next open imports again.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -162,14 +163,28 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
 });
 
 /**
- * Where the store `home` keeps `kind`'s files stands, as its folders say: each one's change time and the names in it, so a file made
- * within the clock's tick of the last import still moves the mark.
+ * How long after a folder's change time its names are listed into the mark, in milliseconds: the window in which a file may be made
+ * without moving the change time (the file system's tick). A folder changed longer ago than that is witnessed by its change time alone,
+ * since any entry made, renamed or removed after moves it, as the runs' own import reads it (`plantedMark`).
  */
-const markOf = (home: string, kind: ImportKind) =>
-  kind
+export const IMPORT_FRESH = 2000;
+
+/**
+ * Where the store `home` keeps `kind`'s files stands, as its folders say: each one's change time, and the names in it only while the
+ * change time is within `IMPORT_FRESH` of now, so a file made within the clock's tick of the last import still moves the mark and a
+ * store at rest costs a `stat` a folder and no listing.
+ */
+const markOf = (home: string, kind: ImportKind) => {
+  const now = Date.now();
+  return kind
     .folders(home)
-    .map((dir) => `${fs.statSync(dir, { bigint: true, throwIfNoEntry: false })?.mtimeNs ?? 0}/${entriesIn(dir).join('/')}`)
+    .map((dir) => {
+      const mtimeNs = fs.statSync(dir, { bigint: true, throwIfNoEntry: false })?.mtimeNs ?? 0n;
+      const fresh = now - Number(mtimeNs / 1_000_000n) < IMPORT_FRESH;
+      return `${mtimeNs}/${fresh ? entriesIn(dir).join('/') : ''}`;
+    })
     .join(':');
+};
 
 /** The mark of each kind's folders of each store as this process last imported them, by kind and root. */
 const IMPORTED = new Map<string, string>();

@@ -14,23 +14,24 @@
  *
  * And the daemon's other sweep, of the store's disk (`disk`): that `up` forks it once its first pass answered and hands its reading on.
  */
-import { plantRecord, recordText, runKey, runRecord, runsNow, markerText } from '../testing.ts';
+import { plantRecord, plantMarker, recordText, runKey, runRecord, runsNow, markerText } from '../testing.ts';
 import { configGiven } from './config-given.ts';
-import { describe, test } from 'vitest';
+import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Fiber, Logger, PubSub, References } from 'effect';
+import type { Layer } from 'effect';
 import { until, WAITED } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { steeredClock } from './steered.ts';
+import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { tickRun, freshRestMemo } from '../src/tick/tick.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
-import { free, freeOnce, freshFreeMemory, FREE_A_SWEEP } from '../src/forget/prune/free.verb.ts';
+import { free, freeOnce, freshFreeMemory, FREE_A_SWEEP, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
 import { freeable, freeSaid, freeTurn } from '../src/forget/prune/prune.ts';
 import { up } from '../src/daemon/up.verb.ts';
@@ -152,7 +153,7 @@ const rests = (pass: Pass, id: string, status: string) => answerOf(pass, id)?.st
  * One sweep over what `pass` answered of the runs `ids`, in that order, with what it logged and what it asked of the place: refused
  * here, for every checkpoint, when a question went through `askNow`.
  */
-async function sweep(pass: Pass, ids: readonly string[], memory: Memory) {
+async function sweep(pass: Pass, ids: readonly string[], memory: Memory, clock?: Layer.Layer<never>) {
   const asked: Asked = [];
   const logged: string[] = [];
   const keeper = Logger.make(({ message }) => void logged.push((Array.isArray(message) ? message : [message]).join(' ')));
@@ -164,6 +165,7 @@ async function sweep(pass: Pass, ids: readonly string[], memory: Memory) {
       Effect.provide(counting(asked)),
       Effect.provide(Logger.layer([keeper])),
       Effect.provideService(References.MinimumLogLevel, 'Info'),
+      (program) => (clock ? Effect.provide(program, clock) : program),
     ),
   );
   assert.deepEqual(
@@ -326,6 +328,38 @@ describe(
       },
     );
     s.test(
+      'a run left unmerged is judged once: a second sweep with nothing written asks no inventory and lists no worktree, until its stamp moves or the backstop comes',
+      async () => {
+        const run = await started(WORK);
+        await worked(run.id);
+        const pass = await ticked((p) => rests(p, run.id, 'succeeded'), 'the run succeeded and at rest');
+        const time = { now: 0 };
+        const clock = { layer: clockAt(time) };
+        const memory = freshFreeMemory();
+        const first = await sweep(pass, [run.id], memory, clock.layer);
+        assert.ok(first.verbs.includes('inventory'), 'the first sweep judges the run: its place is asked what it holds');
+        assert.deepEqual(first.freed, [], 'unmerged, so left whole');
+        const listing = vi.spyOn(fs, 'readdirSync');
+        try {
+          const second = await sweep(pass, [run.id], memory, clock.layer);
+          assert.deepEqual(second.verbs, [], 'nothing written: the judgement stands, and the place is asked nothing');
+          assert.deepEqual(
+            listing.mock.calls.filter(([at]) => String(at).startsWith(path.join(ROOT, 'worktrees', run.id))),
+            [],
+            'and no folder of its worktree is listed',
+          );
+        } finally {
+          listing.mockRestore();
+        }
+        plantMarker(ROOT, run.id, 'said/1', 'a word');
+        const moved = await sweep(pass, [run.id], memory, clock.layer);
+        assert.ok(moved.verbs.includes('inventory'), 'a marker written moves its stamp: it is judged again');
+        time.now = FREE_AGAIN;
+        const due = await sweep(pass, [run.id], memory, clock.layer);
+        assert.ok(due.verbs.includes('inventory'), 'after the backstop it is judged again though nothing moved');
+      },
+    );
+    s.test(
       'a run held, then cancelled at its gate — as ebky was — is freed at shipped defaults, and nemia get runs says its gate can never be approved',
       async () => {
         const { id } = await started(GATED);
@@ -410,8 +444,9 @@ describe(
         const { id, repo } = await started(WORK);
         await worked(id);
         const memory = freshFreeMemory();
+        const time = { now: 0 };
         const pass = await ticked((p) => rests(p, id, 'succeeded'), 'succeeded and at rest');
-        const first = await sweep(pass, [id], memory);
+        const first = await sweep(pass, [id], memory, clockAt(time));
         assert.deepEqual(
           first.verbs.filter((v) => v === 'inventory' || v === 'remove'),
           ['inventory'],
@@ -420,8 +455,11 @@ describe(
         assert.deepEqual([first.freed, first.said, first.logged, whole(id)], [[], [], [], true]);
 
         mergedIn(repo, runRecord(ROOT, id).steps.work.branch!, 'by hand');
-        const done = await sweep(await tick(), [id], memory);
-        assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true], 'on its base now, it is finished');
+        const waiting = await sweep(await tick(), [id], memory, clockAt(time));
+        assert.deepEqual([waiting.verbs, waiting.freed], [[], []], 'a merge on the base writes nothing to the store: the judgement stands');
+        time.now = FREE_AGAIN;
+        const done = await sweep(await tick(), [id], memory, clockAt(time));
+        assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true], 'on its base now, it is finished, once the backstop came');
       },
     );
     s.test(
@@ -491,8 +529,8 @@ describe(
         );
         assert.deepEqual(
           count('inventory'),
-          [FREE_A_SWEEP, FREE_A_SWEEP, 2, 1, 1],
-          'and judges no more: the run that stays once a sweep after that',
+          [FREE_A_SWEEP, FREE_A_SWEEP, 2, 0, 0],
+          'and judges no more: the run that stays is judged once, and not again while nothing it read moved',
         );
         assert.deepEqual(count('remove'), [1, 1, 1, 0, 0], 'one remove a repository, whatever the runs');
         const first = sweeps[0].asked.find((a) => a.verb === 'remove')!.request as PlaceRequests['remove'];
@@ -693,16 +731,22 @@ describe('the rule as data: which answers are candidates, which a sweep takes, a
       ['merged', 'cancelled'],
     );
   });
-  test('`freeTurn`: the bound of those not judged, then one already judged in its turn', () => {
-    const all = ['a', 'b', 'c', 'd', 'e'];
-    assert.deepEqual(freeTurn(all, new Set(), 2, 0), ['a', 'b'], 'the bound, of those not judged');
-    assert.deepEqual(freeTurn(all, new Set(['a', 'b', 'c', 'd']), 2, 7), ['e'], 'what is left of them');
-    assert.deepEqual(
-      [0, 1, 2, 3].map((turn) => freeTurn(['a', 'b', 'c'], new Set(['a', 'b', 'c']), 2, turn)),
-      [['a'], ['b'], ['c'], ['a']],
-      'then one already judged, each in its turn',
-    );
-    assert.deepEqual(freeTurn([], new Set(), 2, 0), []);
+  test('`freeTurn`: the bound of those never judged, then the one whose judgement no longer stands', () => {
+    const at = (id: string, judged: { stamp: string | null; at: number } | null = null, stamp: string | null = id) => ({
+      id,
+      stamp,
+      judged,
+    });
+    const all = ['a', 'b', 'c', 'd', 'e'].map((id) => at(id));
+    assert.deepEqual(freeTurn(all, 2, 0, 100), ['a', 'b'], 'the bound, of those never judged');
+    const judgedAt = (n: number) => ['a', 'b', 'c', 'd', 'e'].map((id, k) => at(id, { stamp: id, at: k }, id)).slice(0, n);
+    assert.deepEqual(freeTurn([...judgedAt(4), at('e')], 2, 5, 100), ['e'], 'what is left of them');
+    const judged = judgedAt(5);
+    assert.deepEqual(freeTurn(judged, 2, 50, 100), [], 'every judgement stands: none is taken');
+    assert.deepEqual(freeTurn(judged, 2, 102, 100), ['a'], 'past the backstop, the one judged longest ago among those due');
+    assert.deepEqual(freeTurn([at('a', { stamp: 'a', at: 0 }, 'moved'), ...judged.slice(1)], 2, 50, 100), ['a'], 'a stamp that moved');
+    assert.deepEqual(freeTurn([at('a', { stamp: null, at: 0 }, null)], 2, 1, 100), ['a'], 'a stamp that cannot be read never stands');
+    assert.deepEqual(freeTurn([], 2, 0, 100), []);
   });
   test('`freeSaid`: what is said of a run a sweep left — a place unread or a hold of git, never a rule of the run', () => {
     const facts = { decided: 'merged' as const, held: null, owed: [], worktrees: [] };

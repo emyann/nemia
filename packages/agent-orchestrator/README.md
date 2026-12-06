@@ -4349,7 +4349,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   the recent its oldest queued session's wait since it was filed (`waitMs`), the machine's load (the one-minute load average over the
   cores), the checks it filed, by factory, workflow, step and agent, and the quota the daemon last read; the daemon asks each harness
   for its quota at once and every 10 minutes (`QUOTA_EVERY_MS`, `askedQuota` in `src/daemon/up.verb.ts`), and keeps a harness's last
-  reading while it does not answer. Each good reading also sets the gauges `quota.used` (percent) and `quota.resets_at` (seconds since
+  reading while it does not answer; a reading a harness's sessions heard is a good reading once per hearing (the api's
+  `daemonQuota`). Each good reading also sets the gauges `quota.used` (percent) and `quota.resets_at` (seconds since
   the epoch) by `harness` and `window` (`QUOTA_METRICS`), none until the first. The api hands its daemon the ask its board reads
   through (`UpOptions.quota`, its `QuotaAsker`), so the two share one keep, one backoff after an `unanswered` answer and one ask in
   flight; `nemia up` with no api asks the engine itself, every 10 minutes, with no backoff. After writing the ring, the pass rolls the minutes it holds that are done and not yet kept into

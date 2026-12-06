@@ -20,6 +20,9 @@ export type TurnOnBinding = { readonly factory: string; readonly role: TurnOnRol
  */
 export type TurnOn = { readonly kind: 'none-chosen' } | { readonly kind: 'write'; readonly bindings: readonly TurnOnBinding[] };
 
+/** The factories `bindings` are in, in order. */
+const factoriesOf = (bindings: readonly TurnOnBinding[]) => bindings.map((b) => b.factory);
+
 /** Whether `factory` is among `chosen`. */
 const isChosen = (chosen: readonly string[], factory: string) => chosen.includes(factory);
 
@@ -37,10 +40,14 @@ const nemiaTurnOnSpec = spec<(chosen: readonly string[], role: TurnOnRole) => Tu
       description: 'Every binding written is in a factory the person chose',
       condition: ({ input: [chosen], output }) => output.kind !== 'write' || output.bindings.every((b) => isChosen(chosen, b.factory)),
     },
-    everyChosenFactoryOnce: {
-      description: 'Each chosen factory gets exactly one binding, a factory chosen twice included',
-      condition: ({ input: [chosen], output }) =>
-        output.kind !== 'write' || chosen.every((f) => output.bindings.filter((b) => b.factory === f).length === 1),
+    everyChosenFactoryIsBound: {
+      description: 'Each chosen factory gets a binding',
+      condition: ({ input: [chosen], output }) => output.kind !== 'write' || chosen.every((f) => factoriesOf(output.bindings).includes(f)),
+    },
+    noFactoryTwice: {
+      description: 'No factory is written twice, a factory chosen twice included',
+      condition: ({ output }) =>
+        output.kind !== 'write' || output.bindings.every((b, i) => !factoriesOf(output.bindings.slice(0, i)).includes(b.factory)),
     },
     theRoleChosen: {
       description: 'Every binding binds her to the role the person chose',

@@ -46,6 +46,7 @@ import { catalogsHandlers } from '../catalogs/handlers.ts';
 import { clusterRoleBindingsHandlers, clusterRolesHandlers, roleBindingsHandlers, rolesHandlers } from '../roles/index.ts';
 import { AnswerPastBound } from './answer-bound.ts';
 import { endpointOf } from './endpoints.ts';
+import { minimalAnswered } from './minimal.ts';
 import { revisioned } from './revisioned.ts';
 import { ServedNow } from './refused.ts';
 import { runsHandlers } from './runs.ts';
@@ -232,7 +233,8 @@ const objectsHandler = (runtime: ApiRuntime) =>
 
 /**
  * The mount over the app's runtime: each request in `served`, handed to the `Api`'s web handler with the request's services
- * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`.
+ * (`ServedNow`), its answer in the api's words (`inApiWords`); a GET of a list through `watchable`; a write asked
+ * `Prefer: return=minimal` answered without its files' content (`minimalAnswered`).
  * @param runtime The app's runtime, whose handler serves the Api.
  */
 export function mount(runtime: ApiRuntime) {
@@ -240,13 +242,14 @@ export function mount(runtime: ApiRuntime) {
   const handed: Listed = (c, request = c.req.raw) =>
     served(c, async (s) => inApiWords(c, await handler(request, Context.make(ServedNow, s))));
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
+  const answered = minimalAnswered(stamped);
   const watched = {
     plain: watchable(handed),
     EventList: watchable(handed, { follow: eventsFollowed }),
   };
   return (async (c) => {
     const kind = c.req.method === 'GET' ? listAt(new URL(c.req.url).pathname) : undefined;
-    if (kind === undefined) return stamped(c);
+    if (kind === undefined) return answered(c);
     if (kind === 'EventList') return watched[kind](c);
     const of = kind.replace(/List$/, '');
     return isWatchedKind(of) ? watchable(stamped, { kind: of })(c) : watched.plain(c);

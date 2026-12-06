@@ -23,7 +23,7 @@ import {
   type ProposedObject,
   RESOURCE_PLURALS,
 } from 'objects';
-import { asked, discovered } from '../objects.ts';
+import { asked, discovered, MINIMAL } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { objectsOf, type Read, readOf, servedOf, textOf } from './apply.ts';
 import { isObject } from 'effect/Predicate';
@@ -118,7 +118,7 @@ function parsed(args: readonly string[]) {
  * @param proposal The proposal as the api answers it.
  * @param namespace The factory it was asked in, named where the proposal's metadata names none.
  */
-const proposalLines = (proposal: Proposal, namespace: string) => {
+const proposalLines = (proposal: Pick<Proposal, 'metadata' | 'status'>, namespace: string) => {
   const factory = proposal.metadata.namespace ?? namespace;
   const { name } = proposal.metadata;
   const widens = proposal.status.widens ? ' (widens access)' : '';
@@ -274,7 +274,7 @@ export async function propose(args: readonly string[]) {
  * @param payload The proposal asked: its objects, and when it applies and why where they are said.
  */
 async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
-  const made = await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }));
+  const made = await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL);
   process.stdout.write(proposalLines(made, namespace));
   return 0;
 }

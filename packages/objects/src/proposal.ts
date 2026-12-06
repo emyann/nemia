@@ -139,7 +139,7 @@ export type Proposal = typeof Proposal.Type;
 const ListedObject = ProposedObject.mapFields(Struct.omit(['spec']));
 
 /** A proposal as a list serves it: its object without its objects' specs, which a read of the proposal answers. */
-const ProposalListed = Schema.Struct({
+export const ProposalListed = Schema.Struct({
   ...Proposal.fields,
   spec: ProposalSpec.mapFields((fields) => ({
     ...fields,

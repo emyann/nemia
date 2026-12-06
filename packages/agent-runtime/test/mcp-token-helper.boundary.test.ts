@@ -75,8 +75,19 @@ const tokenEndpoint = async (answer: { status: number; body: object }, delayMs =
   return { url: `${url}/token`, asked };
 };
 
-const REFRESHED = { status: 200, body: { access_token: 'at-2', refresh_token: 'rt-2', expires_in: 28800 } };
-const grant = { accessToken: 'at-1', refreshToken: 'rt-1', expiresInSeconds: 8 * 3600, refreshExpiresInSeconds: 15_811_200 };
+/**
+ * The planted tokens: long and this test's own, so no branch, path or id the job's environment names holds one by chance (a branch named
+ * `…port-2…` holds `rt-2`, and the stand-in writes its whole environment to `env.json`).
+ */
+const ACCESS_1 = 'mcp-token-helper-test-access-token-first-9c41';
+const ACCESS_2 = 'mcp-token-helper-test-access-token-refreshed-9c41';
+const REFRESH_1 = 'mcp-token-helper-test-refresh-token-first-9c41';
+const REFRESH_2 = 'mcp-token-helper-test-refresh-token-refreshed-9c41';
+/** Any of the planted tokens, in a file's text. */
+const ANY_TOKEN = new RegExp([ACCESS_1, ACCESS_2, REFRESH_1, REFRESH_2].join('|'));
+
+const REFRESHED = { status: 200, body: { access_token: ACCESS_2, refresh_token: REFRESH_2, expires_in: 28800 } };
+const grant = { accessToken: ACCESS_1, refreshToken: REFRESH_1, expiresInSeconds: 8 * 3600, refreshExpiresInSeconds: 15_811_200 };
 
 /** Every file under `folder` but those under `skip`, by path. */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
@@ -96,7 +107,7 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     fs.mkdirSync(dir, { recursive: true });
     const server = { type: 'http' as const, url: mcp.url, oauth: { clientId: 'cid' } };
     holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' });
-    mcp.state.accepts.add('at-1');
+    mcp.state.accepts.add(ACCESS_1);
 
     const engine = builtEngine(Engine.layer({ root, harnesses: { claude: 'claude' }, claudeExecutable: STAND_IN }));
     const plan = { id: JOB_ID, mcp: { calls: 2 }, output: { outcome: 'done' } };
@@ -121,19 +132,19 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     await until(t, () => calls() === 1, 'the first call was made', { everyMs: 50 });
 
     mcp.state.accepts.clear();
-    mcp.state.accepts.add('at-2');
+    mcp.state.accepts.add(ACCESS_2);
     const before = calls();
     holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' }, Date.now() - 9 * HOUR);
     fs.writeFileSync(path.join(dir, 'mcp-call'), '');
     await until(t, () => calls() === before + 2, 'the call after the token lapsed was refused, then retried', { everyMs: 50 });
 
     assert.deepEqual(mcp.state.log, [
-      { bearer: 'at-1', status: 200 },
-      { bearer: 'at-1', status: 401 },
-      { bearer: 'at-2', status: 200 },
+      { bearer: ACCESS_1, status: 200 },
+      { bearer: ACCESS_1, status: 401 },
+      { bearer: ACCESS_2, status: 200 },
     ]);
-    assert.deepEqual(provider.asked, ['rt-1'], 'one refresh, with the refresh token held');
-    assert.equal(JSON.parse(fs.readFileSync(tokenFileOf(root, 'github', server), 'utf8')).accessToken, 'at-2');
+    assert.deepEqual(provider.asked, [REFRESH_1], 'one refresh, with the refresh token held');
+    assert.equal(JSON.parse(fs.readFileSync(tokenFileOf(root, 'github', server), 'utf8')).accessToken, ACCESS_2);
 
     const argv = fs.readFileSync(path.join(dir, 'argv.jsonl'), 'utf8');
     const initialize = fs.readFileSync(path.join(dir, 'initialize.jsonl'), 'utf8');
@@ -143,9 +154,9 @@ describe('a job whose MCP server’s token lapsed while it ran keeps calling the
     );
     assert.ok(initialize.includes(tokenFileOf(root, 'github', server)), 'and the token file’s path');
     assert.ok(!argv.includes('headersHelper'), 'and no command line does');
-    const written = filesUnder(root, path.join(root, TOKENS_FOLDER)).filter((f) => /at-[12]|rt-[12]/.test(fs.readFileSync(f, 'utf8')));
+    const written = filesUnder(root, path.join(root, TOKENS_FOLDER)).filter((f) => ANY_TOKEN.test(fs.readFileSync(f, 'utf8')));
     assert.deepEqual(written, [], 'no token, access or refresh, is in the journal, a run file, a request file or the stand-in’s argv');
-    assert.ok(!/at-[12]|rt-[12]/.test(initialize), 'nor on the initialize request');
+    assert.ok(!ANY_TOKEN.test(initialize), 'nor on the initialize request');
   });
 });
 
@@ -192,8 +203,8 @@ describe('the helper, run by Claude Code as a child process', () => {
     const server = { type: 'http' as const, url: 'http://127.0.0.1:9/mcp', oauth: { clientId: 'cid' } };
     holdToken(root, 'github', server, grant, { tokenEndpoint: provider.url, clientId: 'cid' }, Date.now() - 9 * HOUR);
     const both = await Promise.all([run(tokenFileOf(root, 'github', server)), run(tokenFileOf(root, 'github', server))]);
-    assert.deepEqual(both, [{ Authorization: 'Bearer at-2' }, { Authorization: 'Bearer at-2' }]);
-    assert.deepEqual(provider.asked, ['rt-1']);
+    assert.deepEqual(both, [{ Authorization: `Bearer ${ACCESS_2}` }, { Authorization: `Bearer ${ACCESS_2}` }]);
+    assert.deepEqual(provider.asked, [REFRESH_1]);
   });
 
   test('a refresh the provider refuses removes the token, and the helper prints no header', async () => {

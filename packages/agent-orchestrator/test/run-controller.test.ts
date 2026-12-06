@@ -140,7 +140,7 @@ test(
   async (t) => {
     const planted = await plantedRuns();
     await controlled(t, [{}], async ({ clock, passes, seen }) => {
-      await until(t, () => passes() >= 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+      await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
       assert.deepEqual([...(seen()[0] ?? [])].sort(), [...planted].sort(), 'the first pass reconciles every open run');
       const before = seen().length;
       await clock.adjust(29_000);
@@ -149,11 +149,16 @@ test(
         clocked.every((id) => id === planted[0] || id === planted[1]),
         'only runs a clock keeps from rest are looked at before the backstop',
       );
-      const named = seen().length;
       await clock.adjust(1_000);
-      await until(t, () => planted.every((id) => seen().slice(named).flat().includes(id)), 'the backstop names both runs', {
-        bell: clock.bell,
-      });
+      await until(
+        t,
+        () =>
+          seen()
+            .slice(before)
+            .some((ids) => planted.every((id) => ids.includes(id))),
+        'the backstop names both runs',
+        { bell: clock.bell },
+      );
     });
   },
 );

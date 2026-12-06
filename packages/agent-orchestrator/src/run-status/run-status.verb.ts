@@ -70,11 +70,12 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const git = standingReader(yield* standingSnapshot());
   const objectOf = objectsOf(e, { home, memo: informer, verify: false }, { memo: { said: SAID } }, false, git);
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const revisions = new Map(
-    (yield* Effect.forEach(runs, (run) => keyspace.get(runStatusKey(run.id)))).flatMap((r) =>
-      r === undefined ? [] : [[r.key, r.revision] as const],
+  const read = new Map(
+    yield* Effect.forEach(runs, (run) =>
+      Effect.map(keyspace.get(runStatusKey(run.id)), (record) => [runStatusKey(run.id), record] as const),
     ),
   );
+  const revisions = new Map([...read].flatMap(([key, r]) => (r === undefined ? [] : [[key, r.revision] as const])));
   const observed = new Map<string, StatusRecord>();
   const judgements = new Map<string, Judgement>();
   const kept = new Set<string>();
@@ -100,7 +101,7 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   }
   const dropped = new Set(gone);
   for (const run of runs) if (!observed.has(run.id) && !kept.has(run.id)) dropped.add(run.id);
-  const written = yield* runStatusesWritten(observed, kept, dropped);
+  const written = yield* runStatusesWritten(observed, kept, dropped, read);
   keptAfterWrite(informer, observed, judgements, written.revisions, now);
   return written.written;
 });

@@ -41,7 +41,7 @@ import { placeOver, unreadBy } from '../../test/place-over.ts';
 import { approveRun, forgetRun, isRepositoryRun, retryRun, startRun } from '../runner.ts';
 import { runsDir } from '../record/record.store.ts';
 import { tickRun, tickStep } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.verb.ts';
+import { freshWorkingSet, sweptWorkingSet } from './working-set.verb.ts';
 import { feedFile } from '../feed/feed.store.ts';
 import { runWith as runEngine, EngineService } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
@@ -171,14 +171,17 @@ const TWO = folder('plan', 'work');
  * A store of runs and the steps over it: a fresh engine and working set, the store's runs emptied first, so a store is the one its test
  * made. `pass` is the step the daemon makes over every open run, every open mark verified (`WF_VERIFY_REST`); `step` is a step over the
  * runs it names alone, which a write would have named; `finish` passes until every run but those in flight has finished and the
- * working set holds it at rest.
+ * working set holds it at rest. The working set has the hub of the sweeps a daemon runs beside the step (`sweeping`), so a finished run is
+ * owed its stats and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
+ * of a finished run and it leaves at once.
+ * @param sweeping Whether the working set is a daemon's, whose sweeps a finished run waits on before it leaves.
  */
-const storeOf = () => {
+const storeOf = (sweeping = true) => {
   fs.rmSync(runsDir(ROOT), { recursive: true, force: true });
   emptyRuns(ROOT);
   fs.mkdirSync(runsDir(ROOT), { recursive: true });
   const h = engine();
-  const ws = freshWorkingSet();
+  const ws = sweeping ? sweptWorkingSet() : freshWorkingSet();
   const inFlight: Run[] = [];
   const pass = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: ws, verifyRest: true }));
   const step = (ids: readonly string[], verifyRest = true) =>
@@ -382,6 +385,29 @@ describe('a finished run leaves the working set once nothing more is owed, and a
     assert.equal((await opened()).includes(id), false, 'and its mark is closed');
     plantMarker(ROOT, id, 'refresh', '{}');
     assert.ok((await opened()).includes(id), 'a write that names it opens its mark again');
+  });
+});
+
+describe('where nothing sweeps, a finished run is owed no stats and no worktree', () => {
+  test('it leaves the working set at the pass that finds it finished, with its open mark closed', async () => {
+    const s = storeOf(false);
+    const [run] = await s.started(1);
+    assert.ok(run);
+    for (let k = 0; k < 12 && s.ws.runs.has(run.id); k++) {
+      await s.pass();
+      await s.h.signAll([]);
+    }
+    assert.equal(s.ws.runs.has(run.id), false, 'a finished run owed nothing is not held');
+    assert.equal(
+      (
+        await runWith(
+          s.h.e,
+          Effect.flatMap(RunDoor, (d) => d.runs.opened()),
+        )
+      ).includes(run.id),
+      false,
+      'and its mark is closed',
+    );
   });
 });
 

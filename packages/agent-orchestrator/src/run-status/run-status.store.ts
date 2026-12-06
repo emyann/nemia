@@ -14,7 +14,7 @@ import { Context, Effect, Layer, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
 import type { RunOutcome, RunState } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type Keyspace, type KeyWriteOf } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyWriteOf } from '../keyspace/keyspace.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { RUNSTATUS_PREFIX, runStatusKey } from '../runs/run-keys.ts';
 import { comparedText, stateOfRecord, type StatusRecord } from './run-status.ts';
@@ -86,7 +86,7 @@ const rowAt = (index: Map<string, StatusRow>, key: string, revision: number, rea
  * record compares the same, 'oversize' where it would pass what a record holds (named in the log), else the write that brings it to it.
  */
 const statusDue = (
-  keyspace: Keyspace,
+  held: (key: string) => Effect.Effect<KeyRecord | undefined>,
   index: Map<string, StatusRow>,
   key: string,
   id: string,
@@ -94,7 +94,7 @@ const statusDue = (
   at: number | undefined,
 ) =>
   Effect.gen(function* () {
-    const row = at === undefined ? undefined : yield* rowAt(index, key, at, () => keyspace.get(key));
+    const row = at === undefined ? undefined : yield* rowAt(index, key, at, () => held(key));
     const due = recordDue(row?.fingerprint ?? null, fingerprintOf(comparedText(record)));
     if ('keep' in due) return 'left' as const;
     const text = JSON.stringify(record);
@@ -154,21 +154,25 @@ const strayDeletes = (
  * @param kept The ids of the runs whose status the pass left as recorded: their records are neither read nor compared nor deleted.
  * @param dropped The runs whose record is deleted where nothing is observed of it; none given, every record neither observed nor kept
  * is, and every record of the prefix is read for that.
+ * @param read The records the caller has already read of the runs it names, by key (none where the keyspace holds none): a record there
+ * is not read again, so a run's status is read once to compare.
  */
 export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (
   observed: ReadonlyMap<string, StatusRecord>,
   kept: ReadonlySet<string> = new Set(),
   dropped?: ReadonlySet<string>,
+  read: ReadonlyMap<string, KeyRecord | undefined> = new Map(),
 ) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const held = (key: string) => (read.has(key) ? Effect.succeed(read.get(key)) : keyspace.get(key));
   const index = (yield* StatusIndex) ?? new Map<string, StatusRow>();
   const revisions: ReadonlyMap<string, number> =
     dropped === undefined
       ? yield* keyspace.revisions(RUNSTATUS_PREFIX)
       : new Map(
-          (yield* Effect.forEach([...new Set([...observed.keys(), ...dropped])].map(runStatusKey), (key) => keyspace.get(key))).flatMap(
-            (r) => (r === undefined ? [] : [[r.key, r.revision] as const]),
+          (yield* Effect.forEach([...new Set([...observed.keys(), ...dropped])].map(runStatusKey), held)).flatMap((r) =>
+            r === undefined ? [] : [[r.key, r.revision] as const],
           ),
         );
   const keptKeys = new Set([...kept].map(runStatusKey));
@@ -179,7 +183,7 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (
   for (const [id, record] of observed) {
     const key = runStatusKey(id);
     const at = revisions.get(key);
-    const decided = yield* statusDue(keyspace, index, key, id, record, at);
+    const decided = yield* statusDue(held, index, key, id, record, at);
     if (decided === 'left') {
       if (at !== undefined) standing.set(id, at);
       continue;

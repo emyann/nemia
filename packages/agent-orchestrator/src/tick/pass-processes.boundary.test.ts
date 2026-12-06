@@ -23,7 +23,7 @@ import { plainEngine } from '../../test/promised.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { startRun } from '../runner.ts';
 import { tickRun } from './tick.verb.ts';
-import { freshWorkingSet } from './working-set.verb.ts';
+import { freshWorkingSet, sweptWorkingSet } from './working-set.verb.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
 import { gitPlaceLayer, builtinGitPlace } from '../place/builtin.store.ts';
 import { PlaceService, type Place } from '../place/place.store.ts';
@@ -147,16 +147,19 @@ const ONE = folder('work');
 const TWO = folder('plan', 'work');
 const inFlight: Run[] = [];
 
-/** The memo every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. */
-const MEMO = freshWorkingSet();
+/**
+ * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its sweeps are
+ * still to come, so a finished run waits on them, held and judged at rest, as it does between its ending and the sweeps.
+ */
+const MEMO = sweptWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */
 const verified = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: MEMO, verifyRest: true }));
 /** A pass as the daemon makes it: the memo trusted. */
 const measured = async (memo = MEMO) =>
   (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
 
-/** Whether every run but those in flight has left the working set: finished, and owed nothing more. */
-const resting = () => listRuns(ROOT).every((r) => inFlight.some((f) => f.id === r.id) || !MEMO.runs.has(r.id));
+/** Whether every run but those in flight is held in the working set at rest: finished, and judged so. */
+const resting = () => listRuns(ROOT).every((r) => inFlight.some((f) => f.id === r.id) || MEMO.advanced.get(r.id)?.feed.atRest === true);
 
 /**
  * Passes until every run but those in flight has finished and the memo answers it: filed, admitted, started, signed, settled, at rest. A
@@ -207,7 +210,7 @@ test("a pass starts as many git processes on 10 and on 20 finished runs as on no
     [10, ten],
     [20, twenty],
   ] as const) {
-    assert.ok(resting(), `every finished run of ${at} has left the working set`);
+    assert.ok(resting(), `every finished run of ${at} is held at rest`);
     assert.equal(
       places(c),
       places(none) + ISOLATED_REPOS.length,

@@ -354,7 +354,9 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
 };
 
 /**
- * The daemon: refused before anything where its memory limit cannot be held on this host (`limitRefusal`, `WF_MEMORY_LIMIT`); then the
+ * The daemon: refused before anything where its memory limit cannot be held on this host (`limitRefusal`, `WF_MEMORY_LIMIT`), or where a
+ * setting its steps read does not read (`WF_VERIFY_REST`, `WF_KEEP_WORKTREES`), since a step the run controller cannot take is tried
+ * again after a wait and never ends the daemon; then the
  * store's lease taken as `holder` (`takeStore`, refused by name while another daemon of either kind ticks it) and let go as its scope
  * closes, however it ends, so a signal that stops it leaves the store free at once; the engine's attached sessions held (`hold`) inside
  * it, so as the scope closes each is let go between two tool calls, before the lease, and what that hold serves on its own port written
@@ -425,6 +427,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const home = yield* StoreRoot;
     const unheld = yield* Effect.try({ try: () => limitRefusal(config, scope), catch: (err) => err });
     if (unheld) return yield* Effect.fail(unheld);
+    yield* Effect.try({ try: () => [config.verifyRest, config.keepWorktrees], catch: (err) => err });
     const taken = yield* Effect.acquireRelease(
       Effect.try({
         try: () => takeStore(home, { every, cwd: repo, by: holder, release: leaseRelease(runningRelease()) }),

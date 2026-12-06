@@ -50,7 +50,7 @@ import { recordFeed } from '../src/feed/feed.store.ts';
 import { isRunLine } from '../src/feed/feed.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { tryOf } from '../src/record/record.ts';
-import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
+import { freshWorkingSet, sweptWorkingSet } from '../src/tick/working-set.verb.ts';
 import { runLabels, stepLabels } from '../src/telemetry/telemetry.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
 import { followed } from './factory-planted.ts';
@@ -902,7 +902,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
     for (const r of runs) rewriteRun(ROOT, { ...runRecord(ROOT, r.id), deniedCounted: [{ task: task(r, 'plan'), attempts: 1 }] });
     const quiet = lines().filter((l) => l.reason !== 'ToolDenied').length;
     for (let i = 0; i < 2; i++) {
-      const pass = await tick({ workingSet: freshWorkingSet() });
+      const pass = await tick({ workingSet: sweptWorkingSet() });
       for (const r of runs) {
         const judgedOf = judged(pass).get(r.id)!;
         assert.equal(judgedOf.atRest, true, 'the pass found the run at rest');

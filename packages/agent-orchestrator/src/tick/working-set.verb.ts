@@ -78,16 +78,24 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     settled: hubs.settled,
   }) satisfies WorkingSet as WorkingSet;
 
+/**
+ * A working set whose sweeps are still to come: it has the hub a run reaching finished is said on, which nothing answers here, so a
+ * finished run waits on its stats and its worktree and stays in the set, judged at rest, as it does between its ending and the sweeps.
+ * What a program that makes its own working set holds (`workingSetOf`), and what a test plays a daemon restarted with.
+ */
+export const sweptWorkingSet = () => freshWorkingSet({ finished: Effect.runSync(PubSub.sliding<string>(1)) });
+
 /** Each engine's working set: one engine is one daemon's, and one a test builds starts with none. */
 const held = new WeakMap<Engine, WorkingSet>();
 
 /**
- * The working set of the engine `e`: made on first use, so a program that ticks over the same engine keeps one.
+ * The working set of the engine `e`: made on first use (`sweptWorkingSet`), so a program that ticks over the same engine keeps one, and a
+ * finished run it judged is judged again by each pass of it, as the passes of one process always did.
  * @param e The engine the daemon or a test ticks.
  */
 export const workingSetOf = (e: Engine) => {
   let set = held.get(e);
-  if (!set) held.set(e, (set = freshWorkingSet()));
+  if (!set) held.set(e, (set = sweptWorkingSet()));
   return set;
 };
 

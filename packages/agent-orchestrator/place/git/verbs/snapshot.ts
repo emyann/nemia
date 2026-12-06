@@ -1,8 +1,10 @@
 /**
  * `snapshot`: the tree of one commit of a remote written into a folder, with no `.git` and no history, with the machine's own credentials,
- * none of them held here. Takes `{ url, ref, into }`, `into` an absolute path not there yet or empty, `ref` a branch, a tag or a full 40-character
+ * none of them held here. Takes `{ url, ref, into }`, `into` an absolute path not there yet or empty, `ref` a branch, a tag or a
+ * full 40-character
  * commit (fetched where the host serves one by its name, as GitHub, GitLab and Bitbucket do), or null for the remote's default branch;
- * answers `{ commit, ref }`: the commit fetched, and the ref it was fetched by (the default branch's name where none was given). Only that commit is fetched (depth 1, no tags). The tree is made in a hidden folder beside `into` and
+ * answers `{ commit, ref }`: the commit fetched, and the ref it was fetched by (the default branch's name where none was given).
+ * Only that commit is fetched (depth 1, no tags). The tree is made in a hidden folder beside `into` and
  * renamed onto it once
  * whole, so `into` is either absent or the whole tree; git asks no one at a terminal for a credential. Refuses a relative `into`, an `into`
  * that holds anything, a ref that begins with a dash, and a remote or a ref git cannot reach, in git's last words, no password said.

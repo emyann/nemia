@@ -37,10 +37,12 @@ export const ServerInstalled = Schema.Struct({
   catalog: Schema.optionalKey(
     Schema.Struct({
       name: Schema.String.annotate({ description: 'The name of the catalog the plugin was installed from.' }),
-      trust: Schema.Literals(CATALOG_TRUSTS).annotate({ description: "The catalog's trust label now, which changes nothing an install does." }),
+      trust: Schema.Literals(CATALOG_TRUSTS).annotate({
+        description: "The catalog's trust label now, which changes nothing an install does.",
+      }),
     }).annotate({ description: 'The catalog the plugin came from, with its trust label; absent where it was removed.' }),
   ),
-  url: Schema.String.annotate({ description: "The repository the plugin was fetched from." }),
+  url: Schema.String.annotate({ description: 'The repository the plugin was fetched from.' }),
   ref: Schema.String.annotate({ description: 'The branch or tag the plugin was read at.' }),
   commit: Schema.String.annotate({ description: 'The commit the plugin was installed or last updated at.' }),
   path: Schema.String.annotate({ description: "The plugin's folder in its repository; empty for the root." }),
@@ -49,7 +51,10 @@ export const ServerInstalled = Schema.Struct({
   edited: Schema.Boolean.annotate({
     description: 'Whether the server in the library differs from what was installed: an edit, which an update never writes over unseen.',
   }),
-}).annotate({ description: 'Where a library server was installed from: the plugin and its catalog, the commit it is pinned to and whether it was edited.' });
+}).annotate({
+  description:
+    'Where a library server was installed from: the plugin and its catalog, the commit it is pinned to and whether it was edited.',
+});
 export type ServerInstalled = typeof ServerInstalled.Type;
 
 /** The state the server's harness reports now, its tools counted, and why it failed; `state` absent where it could not be read. */

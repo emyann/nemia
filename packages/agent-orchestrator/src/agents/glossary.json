@@ -143,6 +143,24 @@
       "type": "CatalogRecord"
     },
     {
+      "term": "Plugin part",
+      "meaning": "one thing a Claude Code plugin bundles: a skill, an MCP server, a hook, a command, an agent, a language server, an output style, a monitor, a theme, a workflow or an executable. The library holds the first two; `nemia plugins add` installs those and names every other part as left out.",
+      "see": {
+        "label": "Install a plugin",
+        "href": "/agents/#install-a-plugin"
+      },
+      "type": "PluginPartKind"
+    },
+    {
+      "term": "Left out",
+      "meaning": "why a part of a plugin was not installed: the library holds no such kind (not-installed), a server starts a program (local), a server needs a `${…}` value only Claude Code substitutes (variables), or the library's own rule for a server refuses it (refused).",
+      "type": "PluginLeftReason"
+    },
+    {
+      "term": "Plugins lock",
+      "meaning": "`plugins-lock.json` in the store's library: for each installed plugin, its catalog, source, ref, commit, folder, digest and license, the digest of each skill and server it brought and each part it left out, so an update knows every part the plugin once brought, one the person later removed among them: `installedPlugins` in `packages/agent-orchestrator/src/library/plugins-lock.store.ts`."
+    },
+    {
       "term": "Trust label",
       "meaning": "official, trusted or unreviewed: the person's word on a catalog, shown on it and on every skill installed from it, and changing nothing an install does.",
       "type": "CatalogTrust"

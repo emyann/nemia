@@ -1,5 +1,6 @@
 /**
- * A plugin of a marketplace catalog, judged by what is pure (`contracts/plugin-install.contract.ts` proves each): where an entry's source is
+ * A plugin of a marketplace catalog, judged by what is pure (`contracts/plugin-install.contract.ts` proves each): where an entry's
+ * source is
  * fetched from, what of a fetched plugin installs and what is left out, and what an update does to one installed part. The fetch is
  * `snapshot.store.ts`'s, the files of the fetched plugin are read in `plugin.verb.ts`.
  */
@@ -15,7 +16,7 @@ import type {
 /** Where GitHub's repositories are. */
 const GITHUB = 'https://github.com/';
 
-/** Whether a relative path is written as Claude Code takes one: `.` or `./…`. */
+/** Whether a relative path is written as a marketplace takes one: `.` or `./…`. */
 const dotted = (at: string) => at === '.' || at.startsWith('./');
 
 /** The refusal of a source Nemia does not fetch, naming the fix. */
@@ -39,7 +40,7 @@ const subdirUrl = (url: string) =>
 export const pluginSourceOf: PluginSourceOf = (read, catalog) => {
   if (read.kind === 'other')
     return refusedSource(
-      `this plugin's source is ${read.type}, and Nemia fetches git repositories alone: install it with Claude Code (claude plugin install), or ask its marketplace for a git source.`,
+      `this plugin's source is ${read.type}, and Nemia fetches git repositories alone: install it with the tool that made the marketplace, or ask its marketplace for a git source.`,
     );
   if (read.kind === 'path') {
     if (read.path.includes('..'))
@@ -57,7 +58,9 @@ export const pluginSourceOf: PluginSourceOf = (read, catalog) => {
     return refusedSource(`the plugin's ${read.kind} source names no url: give its repository's url in the marketplace file.`);
   if (read.kind === 'url') return { kind: 'git', url: read.url, ref: read.ref, commit: read.sha, path: '' };
   if (read.path === null || read.path.length === 0 || read.path.includes('..') || read.path.startsWith('/'))
-    return refusedSource("the plugin's git-subdir source names no folder inside its repository: give a path without .. in the marketplace file.");
+    return refusedSource(
+      "the plugin's git-subdir source names no folder inside its repository: give a path without .. in the marketplace file.",
+    );
   return { kind: 'git', url: subdirUrl(read.url), ref: read.ref, commit: read.sha, path: read.path };
 };
 

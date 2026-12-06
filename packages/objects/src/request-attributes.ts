@@ -247,7 +247,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'catalogs.put': at('update', 'catalogs', null, 'catalogs trust'),
   'catalogs.update': at('create', 'catalogs', 'update', 'catalogs update'),
   'catalogs.install': at('create', 'catalogs', 'install', 'plugins add'),
-  'catalogs.updatePlugin': at('create', 'catalogs', 'plugins', 'plugins update'),
+  'catalogs.updatePlugin': at('create', 'catalogs', 'plugins/update', 'plugins update'),
   'catalogs.delete': at('delete', 'catalogs', null, 'delete'),
   'clusterroles.listAll': at('list', 'clusterroles', null, 'get'),
   'clusterroles.get': at('get', 'clusterroles', null, 'get'),

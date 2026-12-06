@@ -6,6 +6,8 @@
 import { Schema } from 'effect';
 import { PLUGIN_LEFT_REASONS, PLUGIN_PART_CHANGES, PLUGIN_PART_KINDS, PLUGIN_UPDATE_KINDS } from './words.ts';
 
+export type { PluginLeftReason, PluginPartChange, PluginPartKind } from './words.ts';
+
 /** An install (`POST /api/catalogs/:name/install`): the plugin's name in the catalog. */
 export const PluginInstall = Schema.Struct({
   plugin: Schema.String.annotate({ description: "The plugin's name, as the catalog's marketplace lists it." }),
@@ -39,7 +41,9 @@ export type PluginInstalled = typeof PluginInstalled.Type;
 export const PluginUpdate = Schema.Struct({
   dryRun: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether to say what an update would do, and write nothing.' })),
   discardEdits: Schema.optionalKey(
-    Schema.Boolean.annotate({ description: 'Whether an edit made in the library may be written over; an edited part is refused otherwise.' }),
+    Schema.Boolean.annotate({
+      description: 'Whether an edit made in the library may be written over; an edited part is refused otherwise.',
+    }),
   ),
 }).annotate({ description: 'How to update an installed plugin: whether to only look, and whether to write over an edit.' });
 export type PluginUpdate = typeof PluginUpdate.Type;
@@ -58,7 +62,9 @@ export const PluginUpdated = Schema.Struct({
   kind: Schema.Literals(PLUGIN_UPDATE_KINDS).annotate({ description: 'Whether the plugin is current, or its parts moved.' }),
   from: Schema.String.annotate({ description: 'The commit the plugin was installed at.' }),
   to: Schema.String.annotate({ description: 'The commit the catalog holds now.' }),
-  parts: Schema.Array(PluginPartUpdated).annotate({ description: 'Each part the plugin installed or now brings, and what the update does to it.' }),
+  parts: Schema.Array(PluginPartUpdated).annotate({
+    description: 'Each part the plugin installed or now brings, and what the update does to it.',
+  }),
   left: Schema.Array(PluginLeft).annotate({ description: 'Every part of the plugin that is not installed, each with its reason.' }),
 }).annotate({ description: 'What updating an installed plugin did, or on a dry run would do, part by part.' });
 export type PluginUpdated = typeof PluginUpdated.Type;

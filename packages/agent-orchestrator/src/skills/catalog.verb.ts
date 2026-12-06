@@ -21,8 +21,7 @@ import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
-import { installedSkills } from '../library/library.store.ts';
-import { installedPlugins } from '../library/plugins-lock.store.ts';
+import { installedPlugins, installedSkills } from '../library/library.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import { catalogOf, sameRepository } from './catalog/catalog.ts';
 import { CatalogDoor, type CatalogRecord } from './catalog.store.ts';
@@ -150,7 +149,10 @@ const objectOf = (record: CatalogRecord, at: AtRevisions, home: string) => {
   } satisfies Catalog;
 };
 
-/** The catalog `name`'s record, or `Missing` naming how to add one. */
+/**
+ * The catalog `name`'s record, or `Missing` naming how to add one.
+ * @param name The catalog's name.
+ */
 export const heldCatalog = (name: string) =>
   Effect.gen(function* () {
     const record = yield* (yield* CatalogDoor).catalogs.read(name);

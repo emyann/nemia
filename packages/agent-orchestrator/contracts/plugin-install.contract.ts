@@ -1,6 +1,7 @@
 /**
  * A plugin of a marketplace catalog installed into the store's library, and its update, judged by what is pure (agent-orchestrator,
- * src/skills/plugin/plugin.ts): where a marketplace entry's source is fetched from (`pluginSourceOf`), what of a fetched plugin installs and
+ * src/skills/plugin/plugin.ts): where a marketplace entry's source is fetched from (`pluginSourceOf`), what of a fetched plugin
+ * installs and
  * what is left out (`pluginContentsOf`), and what an update does to one installed part (`pluginPartUpdateOf`).
  *
  * A Claude Code plugin bundles skills, MCP servers, hooks, commands, agents, language servers, output styles, monitors, themes,
@@ -87,7 +88,8 @@ const pluginSourceSpec = spec<(read: PluginSourceRead, catalog: CatalogAt) => Pl
         (output.kind === 'git' && output.url === catalog.url && output.commit === catalog.commit),
     },
     remoteNotWholeRefused: {
-      description: 'A github source with no repo, a url source with no url, or a git-subdir with no url or a path outside the repository is refused',
+      description:
+        'A github source with no repo, a url source with no url, or a git-subdir with no url or a path outside the repository is refused',
       condition: ({ input: [read], output }) =>
         (read.kind !== 'github' && read.kind !== 'url' && read.kind !== 'git-subdir') || wholeRemote(read) || output.kind === 'refused',
     },
@@ -97,12 +99,15 @@ const pluginSourceSpec = spec<(read: PluginSourceRead, catalog: CatalogAt) => Pl
     },
     shaPinsTheCommit: {
       description: "A remote source's sha is the commit fetched, whatever its ref says",
-      condition: ({ input: [read], output }) => !wholeRemote(read) || shaOf(read) === null || (output.kind === 'git' && output.commit === shaOf(read)),
+      condition: ({ input: [read], output }) =>
+        !wholeRemote(read) || shaOf(read) === null || (output.kind === 'git' && output.commit === shaOf(read)),
     },
     githubOnGithub: {
       description: 'A github source is fetched from its repository on GitHub, at its root',
       condition: ({ input: [read], output }) =>
-        read.kind !== 'github' || !wholeRemote(read) || (output.kind === 'git' && output.url === GITHUB + (read.repo ?? '') && output.path === ''),
+        read.kind !== 'github' ||
+        !wholeRemote(read) ||
+        (output.kind === 'git' && output.url === GITHUB + (read.repo ?? '') && output.path === ''),
     },
     subdirAtItsPath: {
       description: 'A git-subdir source is the folder its path names',
@@ -195,7 +200,8 @@ const pluginContentsSpec = spec<(read: PluginRead) => PluginContents>({
           read.servers.every((s) => !installable(s) || output.servers.includes(s.name))),
     },
     serversNotTakenNamed: {
-      description: 'Each server the library does not take is left out and named, for the first reason that holds: local, then variables, then refused',
+      description:
+        'Each server the library does not take is left out and named, for the first reason that holds: local, then variables, then refused',
       condition: ({ input: [read], output }) =>
         read.servers.every((s) => installable(s) || names(output.left, 'mcp-server', s.name, reasonOf(s))),
     },
@@ -263,7 +269,8 @@ const pluginPartUpdateSpec = spec<(seen: PartSeen) => PluginPartChange>({
       condition: ({ input: [seen], output }) => seen.pinned === null || seen.local !== null || output === 'dropped',
     },
     editNeverWrittenOver: {
-      description: 'A part edited in the library, which the plugin changed or removed, is not touched unless the person says to discard the edit',
+      description:
+        'A part edited in the library, which the plugin changed or removed, is not touched unless the person says to discard the edit',
       condition: ({ input: [seen], output }) => !edited(seen) || seen.discard || !moved(seen) || output === 'edited',
     },
     editKeptWhenNothingNew: {
@@ -272,11 +279,11 @@ const pluginPartUpdateSpec = spec<(seen: PartSeen) => PluginPartChange>({
     },
     discardRestores: {
       description: 'A part edited in the library, with the edit to be discarded, is written again from the plugin',
-      condition: ({ input: [seen], output }) =>
-        !edited(seen) || !seen.discard || seen.fetched === null || output === 'changed',
+      condition: ({ input: [seen], output }) => !edited(seen) || !seen.discard || seen.fetched === null || output === 'changed',
     },
     goneFromPluginRemoved: {
-      description: 'An installed part the plugin no longer holds is removed from the library, where it is not edited or the edit is discarded',
+      description:
+        'An installed part the plugin no longer holds is removed from the library, where it is not edited or the edit is discarded',
       condition: ({ input: [seen], output }) =>
         seen.pinned === null || seen.local === null || seen.fetched !== null || (edited(seen) && !seen.discard) || output === 'removed',
     },

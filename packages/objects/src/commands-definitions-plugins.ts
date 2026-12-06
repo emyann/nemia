@@ -22,7 +22,7 @@ export const PLUGINS_ADD_WORDS = {
   served: [{ endpoint: 'catalogs.install', tool: false }],
   usage: '<plugin>@<catalog>',
   help: [
-    "a plugin of a marketplace catalog installed into your library: its skills and",
+    'a plugin of a marketplace catalog installed into your library: its skills and',
     'the remote MCP servers the library takes, each pinned at one commit with its',
     'origin. Its hooks, commands, agents, language servers and the rest are not',
     'installed, and each is named with its reason. Add the catalog first with',
@@ -44,7 +44,7 @@ export const PLUGINS_UPDATE_WORDS = {
   served: [{ endpoint: 'catalogs.updatePlugin', tool: false }],
   usage: '[<plugin>@<catalog>] [--dry-run] [--discard-edits]',
   help: [
-    "an installed plugin updated to what its catalog holds now (move the catalog",
+    'an installed plugin updated to what its catalog holds now (move the catalog',
     'with nemia catalogs update), part by part. A part you edited is kept, and the',
     'update refused, unless you add --discard-edits. --dry-run says what each part',
     'would do and writes nothing, as does an update with no id, for every plugin',

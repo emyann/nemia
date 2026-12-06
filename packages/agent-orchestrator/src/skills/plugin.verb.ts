@@ -19,15 +19,24 @@ import { StoreRoot } from '../config/root.store.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { definitionsSwept } from '../definition-index/definition-index.store.ts';
-import { forgetInstall, libraryServers, recordInstall, type SkillInstall } from '../library/library.store.ts';
-import { libraryServerRemoved, libraryServerThere, libraryServerWritten } from '../library/library-servers.verb.ts';
-import { installedPlugins, recordPlugin, serverDigest, type PluginInstall } from '../library/plugins-lock.store.ts';
+import {
+  forgetInstall,
+  installedPlugins,
+  libraryServers,
+  libraryServerThere,
+  recordInstall,
+  recordPlugin,
+  serverDigest,
+  writeLibraryServers,
+  type PluginInstall,
+  type SkillInstall,
+} from '../library/library.store.ts';
 import { yourSkillsDir } from '../yours/yours.ts';
 import type { PluginContents } from '../../contracts/plugin-install.contract.ts';
 import { heldCatalog } from './catalog.verb.ts';
 import { pluginContentsOf, pluginPartUpdateOf, pluginSourceOf } from './plugin/plugin.ts';
 import { SkillDoor } from './skill-door.store.ts';
-import { filesOf, installDigest, stagedSkill, type StagedSkill } from './install.store.ts';
+import { filesOf, installDigest, keyOf, stagedSkill, type StagedSkill } from './install.store.ts';
 import { pluginFolderRead, isRecord, sourceReadOf } from './plugin-read.store.ts';
 import { GITHUB, inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import type { CatalogRecord } from './catalog.store.ts';
@@ -59,7 +68,10 @@ type Fetched = {
   readonly servers: Readonly<Record<string, McpServerWrite>>;
 };
 
-/** The entry of the plugin `plugin` in the marketplace file under `tree`, with the marketplace's `metadata.pluginRoot`; undefined where it is none. */
+/**
+ * The entry of the plugin `plugin` in the marketplace file under `tree`, with the marketplace's `metadata.pluginRoot`; undefined
+ * where it is none.
+ */
 function entryIn(tree: string, plugin: string) {
   const file = path.join(tree, ...PLUGIN_MARKETPLACE_FILE);
   const parsed = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(fs.readFileSync(file, 'utf8'));
@@ -87,25 +99,41 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
     const found = entryIn(catalogTree, plugin);
     if (found === undefined)
       return yield* Effect.fail(
-        new Missing({ message: `${plugin} is gone from the catalog ${record.name}'s marketplace at ${record.read.commit.slice(0, 7)}: list its plugins with nemia get catalog ${record.name}.` }),
+        new Missing({
+          message: `${plugin} is gone from the catalog ${record.name}'s marketplace at ${record.read.commit.slice(0, 7)}: list its plugins with nemia get catalog ${record.name}.`,
+        }),
       );
     const source = pluginSourceOf(sourceReadOf(found.entry.source, found.root), { url: record.read.url, commit: record.read.commit });
     if (source.kind === 'refused') return yield* Effect.fail(new Invalid({ message: `${plugin}: ${source.message}` }));
     const fromCatalog = source.url === record.read.url && source.commit === record.read.commit;
     const tree = fromCatalog ? catalogTree : path.join(work, 'plugin');
-    const fetched = fromCatalog ? { commit: record.read.commit, ref: record.read.ref } : yield* snapshotted(source.url, source.commit ?? source.ref, tree);
+    const fetched = fromCatalog
+      ? { commit: record.read.commit, ref: record.read.ref }
+      : yield* snapshotted(source.url, source.commit ?? source.ref, tree);
     const root = path.join(tree, source.path);
     if (!fs.lstatSync(root, { throwIfNoEntry: false })?.isDirectory())
-      return yield* Effect.fail(new Invalid({ message: `${plugin}'s folder ${source.path || '.'} is not in ${source.url} at ${fetched.commit.slice(0, 7)}: fix its source in the marketplace file.` }));
-    const read = pluginFolderRead(root, plugin, found.entry);
+      return yield* Effect.fail(
+        new Invalid({
+          message: `${plugin}'s folder ${source.path || '.'} is not in ${source.url} at ${fetched.commit.slice(0, 7)}: fix its source in the marketplace file.`,
+        }),
+      );
+    const read = pluginFolderRead(root, plugin, found.entry, (file) => keyOf(file, 'name'));
     const contents = pluginContentsOf(read.read);
     const staged: Record<string, StagedSkill & { readonly path: string }> = {};
     for (const skill of read.read.skills) {
       const bad = skillNameRefusal(skill.name);
       if (bad !== undefined)
-        return yield* Effect.fail(new Invalid({ message: `${bad} ${plugin}'s skill in ${skill.path || '.'} is named so by its SKILL.md: ask the plugin to fix its name: line.` }));
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${bad} ${plugin}'s skill in ${skill.path || '.'} is named so by its SKILL.md: ask the plugin to fix its name: line.`,
+          }),
+        );
       if (staged[skill.name] !== undefined)
-        return yield* Effect.fail(new Invalid({ message: `${plugin} holds two skills named ${skill.name}: the library's names are flat, so it cannot be installed.` }));
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${plugin} holds two skills named ${skill.name}: the library's names are flat, so it cannot be installed.`,
+          }),
+        );
       if (contents.kind === 'installs')
         staged[skill.name] = { ...(yield* tried(() => stagedSkill(root, skill, skill.name, path.join(work, 'stage')))), path: skill.path };
     }
@@ -124,7 +152,17 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
     } satisfies Fetched;
   });
 
-/** The id of a plugin as Claude Code writes it. */
+/** The server `name` recorded in the user library as the plugin declared it, which the read found the library's rule takes. */
+const serverRecorded = (root: string, name: string, server: McpServerWrite | undefined) =>
+  writeLibraryServers(root, { ...libraryServers(root), [name]: { ...server, type: server?.type ?? 'http', url: server?.url ?? '' } });
+
+/** The user library's server `name` taken off its record. */
+const serverTakenOff = (root: string, name: string) => {
+  const { [name]: _gone, ...rest } = libraryServers(root);
+  writeLibraryServers(root, rest);
+};
+
+/** The id of a plugin as a marketplace writes it. */
 const idOf = (plugin: string, catalog: string) => `${plugin}@${catalog}`;
 
 /** The skills lock's pin of a skill of a plugin fetched now. */
@@ -162,7 +200,12 @@ const pluginPin = (record: CatalogRecord, plugin: string, f: Fetched, skills: Re
 
 /** The digests of the servers fetched now, by name. */
 const serverDigests = (f: Fetched) =>
-  Object.fromEntries((f.contents.kind === 'installs' ? f.contents.servers : []).map((name) => [name, serverDigest(f.servers[name] ?? { type: 'http', url: '' })]));
+  Object.fromEntries(
+    (f.contents.kind === 'installs' ? f.contents.servers : []).map((name) => [
+      name,
+      serverDigest(f.servers[name] ?? { type: 'http', url: '' }),
+    ]),
+  );
 
 /**
  * A plugin of a marketplace catalog installed: each skill copied whole into the library and pinned with the plugin that brought it, each
@@ -179,11 +222,17 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
       const record = yield* heldCatalog(catalog);
       const id = idOf(plugin, catalog);
       if (record.read.shape !== 'marketplace')
-        return yield* Effect.fail(new Invalid({ message: `${catalog} is a repository of skills, not a plugin marketplace: install a skill of it with nemia skills add <source> --skill <name>.` }));
+        return yield* Effect.fail(
+          new Invalid({
+            message: `${catalog} is a repository of skills, not a plugin marketplace: install a skill of it with nemia skills add <source> --skill <name>.`,
+          }),
+        );
       if (installedPlugins(root)[id] !== undefined)
         return yield* Effect.fail(new Conflict({ message: `${id} is installed already: update it with nemia plugins update ${id}.` }));
       if (!record.read.items.some((item) => item.name === plugin))
-        return yield* Effect.fail(new Missing({ message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.` }));
+        return yield* Effect.fail(
+          new Missing({ message: `the catalog ${catalog} lists no plugin ${plugin}: list them with nemia get catalog ${catalog}.` }),
+        );
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const f = yield* fetchedIn(record, plugin, work);
@@ -205,11 +254,18 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
             yield* door.copy(SkillName.read(name), path.join(work, 'stage'), library);
             yield* tried(() => recordInstall(root, name, skillPin(id, f, skill)));
           }
-          for (const name of f.contents.servers) yield* tried(() => libraryServerWritten(root, name, f.servers[name] ?? { url: '' }));
+          for (const name of f.contents.servers) yield* tried(() => serverRecorded(root, name, f.servers[name]));
           const skills = Object.fromEntries(Object.entries(f.staged).map(([name, s]) => [name, s.digest]));
           yield* tried(() => recordPlugin(root, id, pluginPin(record, plugin, f, skills, serverDigests(f))));
           yield* definitionsSwept();
-          return { plugin: id, catalog, commit: f.commit, skills: Object.keys(skills), servers: [...f.contents.servers], left: [...f.contents.left] };
+          return {
+            plugin: id,
+            catalog,
+            commit: f.commit,
+            skills: Object.keys(skills),
+            servers: [...f.contents.servers],
+            left: [...f.contents.left],
+          };
         }),
       );
     }),
@@ -217,6 +273,79 @@ export const PLUGINS_INSTALL: Served<PluginInstalled, PluginAddInput> = {
 
 /** One part of an installed plugin an update judges: its kind, its name, and what the update does to it. */
 type PartJudged = PluginUpdated['parts'][number];
+
+/**
+ * The parts of the installed plugin `pin` judged against the library and the plugin `f` fetched now, and the version each skill is
+ * held at.
+ */
+const judgedParts = (root: string, pin: PluginInstall, f: Fetched, discard: boolean) =>
+  Effect.gen(function* () {
+    const door = (yield* SkillDoor).skills;
+    const library = yourSkillsDir(root);
+    const mine = libraryServers(root);
+    const takenServers = f.contents.kind === 'installs' ? f.contents.servers : [];
+    const parts: PartJudged[] = [];
+    const versions = new Map<string, string | undefined>();
+    for (const name of new Set([...Object.keys(pin.skills), ...Object.keys(f.staged)])) {
+      const there = yield* door.there(SkillName.read(name), library);
+      versions.set(name, there.kind === 'held' ? there.version : undefined);
+      const local = there.kind === 'held' ? installDigest(filesOf(path.join(library, name))) : null;
+      const change = pluginPartUpdateOf({ pinned: pin.skills[name] ?? null, local, fetched: f.staged[name]?.digest ?? null, discard });
+      parts.push({ kind: 'skill', name, change });
+    }
+    for (const name of new Set([...Object.keys(pin.servers), ...takenServers])) {
+      const own = mine[name];
+      const local = own !== undefined ? serverDigest(own) : libraryServerThere(root, name) === 'builtin' ? `builtin:${name}` : null;
+      const fetched = takenServers.includes(name) ? serverDigest(f.servers[name] ?? { url: '' }) : null;
+      parts.push({ kind: 'mcp-server', name, change: pluginPartUpdateOf({ pinned: pin.servers[name] ?? null, local, fetched, discard }) });
+    }
+    return { parts, versions };
+  });
+
+/** The refusal of an update that cannot go on: a part edited in the library, or a name the plugin now brings that the library holds. */
+const refusalOf = (id: string, parts: readonly PartJudged[]) => {
+  const named = (change: PartJudged['change']) => parts.filter((p) => p.change === change).map((p) => `${p.kind} ${p.name}`);
+  const edited = named('edited');
+  const held = named('held');
+  if (edited.length > 0)
+    return new Conflict({
+      message: `${edited.join(', ')} of ${id} was edited in your library, and an update would write over it. Keep your edit, or update all the same with nemia plugins update ${id} --discard-edits.`,
+    });
+  if (held.length > 0)
+    return new Conflict({
+      message: `the library holds ${held.join(', ')}, which ${id} now brings: remove or rename what the library holds, then nemia plugins update ${id} again.`,
+    });
+  return undefined;
+};
+
+/** One skill of an update done: written, removed or forgotten as its change says, and pinned where it stays. */
+const skillDone = (root: string, work: string, id: string, f: Fetched, part: PartJudged, version: string | undefined) =>
+  Effect.gen(function* () {
+    const door = (yield* SkillDoor).skills;
+    const library = yourSkillsDir(root);
+    const staged = f.staged[part.name];
+    if (part.change === 'added' || part.change === 'changed')
+      yield* door.copy(SkillName.read(part.name), path.join(work, 'stage'), library, { over: version });
+    if (part.change === 'removed') yield* door.remove(part.name, library, version);
+    if (part.change === 'removed' || part.change === 'dropped') yield* tried(() => forgetInstall(root, part.name));
+    else if (staged !== undefined && part.change !== 'edited' && part.change !== 'held')
+      yield* tried(() => recordInstall(root, part.name, skillPin(id, f, staged)));
+  });
+
+/** One server of an update done: recorded or taken off as its change says. */
+const serverDone = (root: string, f: Fetched, part: PartJudged) =>
+  tried(() => {
+    if (part.change === 'added' || part.change === 'changed') serverRecorded(root, part.name, f.servers[part.name]);
+    if (part.change === 'removed') serverTakenOff(root, part.name);
+  });
+
+/** What the update leaves the plugin holding: each part it keeps, by name, with its digest. */
+const keptDigests = (f: Fetched, parts: readonly PartJudged[], kind: PartJudged['kind']) => {
+  const digests: Record<string, string> =
+    kind === 'skill' ? Object.fromEntries(Object.entries(f.staged).map(([name, s]) => [name, s.digest])) : serverDigests(f);
+  const kept = parts.filter((p) => p.kind === kind && (p.change === 'same' || p.change === 'added' || p.change === 'changed'));
+  return Object.fromEntries(kept.flatMap((p) => [[p.name, digests[p.name] ?? ''] as const]));
+};
 
 /**
  * An installed plugin updated, part by part, to what its catalog holds now, or, with `dryRun`, judged and nothing written. A part edited in
@@ -232,76 +361,36 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
       const id = idOf(plugin, catalog);
       const pin = installedPlugins(root)[id];
       if (pin === undefined)
-        return yield* Effect.fail(new Missing({ message: `${id} is not installed: install it with nemia plugins add ${id}, and update only a plugin installed that way.` }));
+        return yield* Effect.fail(
+          new Missing({
+            message: `${id} is not installed: install it with nemia plugins add ${id}, and update only a plugin installed that way.`,
+          }),
+        );
       const record = yield* heldCatalog(catalog);
       return yield* inWork(root, (work) =>
         Effect.gen(function* () {
           const f = yield* fetchedIn(record, plugin, work);
-          const door = (yield* SkillDoor).skills;
-          const library = yourSkillsDir(root);
-          const mine = libraryServers(root);
-          const takenServers = f.contents.kind === 'installs' ? f.contents.servers : [];
-          const parts: PartJudged[] = [];
-          const heldVersion = new Map<string, string | undefined>();
-          for (const name of [...new Set([...Object.keys(pin.skills), ...Object.keys(f.staged)])]) {
-            const there = yield* door.there(SkillName.read(name), library);
-            const dir = path.join(library, name);
-            heldVersion.set(name, there.kind === 'held' ? there.version : undefined);
-            const local = there.kind === 'held' ? installDigest(filesOf(dir)) : null;
-            const change = pluginPartUpdateOf({ pinned: pin.skills[name] ?? null, local, fetched: f.staged[name]?.digest ?? null, discard: discardEdits });
-            parts.push({ kind: 'skill', name, change });
-          }
-          for (const name of [...new Set([...Object.keys(pin.servers), ...takenServers])]) {
-            const own = mine[name];
-            const local = own !== undefined ? serverDigest(own) : libraryServerThere(root, name) === 'builtin' ? `builtin:${name}` : null;
-            const fetched = takenServers.includes(name) ? serverDigest(f.servers[name] ?? { type: 'http', url: '' }) : null;
-            parts.push({ kind: 'mcp-server', name, change: pluginPartUpdateOf({ pinned: pin.servers[name] ?? null, local, fetched, discard: discardEdits }) });
-          }
+          const { parts, versions } = yield* judgedParts(root, pin, f, discardEdits);
           const moved = parts.some((p) => p.change !== 'same') || f.commit !== pin.commit;
-          const answer = { plugin: id, kind: moved ? 'updated' : 'current', from: pin.commit, to: f.commit, parts, left: [...f.contents.left] } satisfies PluginUpdated;
-          if (dryRun) return answer;
-          const edited = parts.filter((p) => p.change === 'edited');
-          if (edited.length > 0)
-            return yield* Effect.fail(
-              new Conflict({
-                message: `${edited.map((p) => `${p.kind} ${p.name}`).join(', ')} of ${id} was edited in your library, and an update would write over it. Keep your edit, or update all the same with nemia plugins update ${id} --discard-edits.`,
-              }),
-            );
-          const held = parts.filter((p) => p.change === 'held');
-          if (held.length > 0)
-            return yield* Effect.fail(
-              new Conflict({
-                message: `the library holds ${held.map((p) => `${p.kind} ${p.name}`).join(', ')}, which ${id} now brings: remove or rename what the library holds, then nemia plugins update ${id} again.`,
-              }),
-            );
-          if (!moved) return answer;
-          const skills: Record<string, string> = {};
-          const servers: Record<string, string> = {};
-          for (const part of parts) {
-            const staged = part.kind === 'skill' ? f.staged[part.name] : undefined;
-            const digest = part.kind === 'skill' ? staged?.digest : serverDigests(f)[part.name];
-            const keep = part.change === 'same' || part.change === 'added' || part.change === 'changed';
-            if (keep && digest !== undefined) (part.kind === 'skill' ? skills : servers)[part.name] = digest;
-            if (part.kind === 'skill') {
-              if (part.change === 'added' || part.change === 'changed')
-                yield* door.copy(SkillName.read(part.name), path.join(work, 'stage'), library, { over: heldVersion.get(part.name) });
-              if (part.change === 'removed') {
-                yield* door.remove(part.name, library, heldVersion.get(part.name));
-                yield* tried(() => forgetInstall(root, part.name));
-              }
-              if (keep && staged !== undefined) yield* tried(() => recordInstall(root, part.name, skillPin(id, f, staged)));
-              if (part.change === 'dropped') yield* tried(() => forgetInstall(root, part.name));
-            } else {
-              if (part.change === 'added' || part.change === 'changed')
-                yield* tried(() => libraryServerWritten(root, part.name, f.servers[part.name] ?? { url: '' }));
-              if (part.change === 'removed') yield* tried(() => libraryServerRemoved(root, part.name));
-            }
-          }
-          yield* tried(() => recordPlugin(root, id, pluginPin(record, plugin, f, skills, servers)));
+          const answer = {
+            plugin: id,
+            kind: moved ? 'updated' : 'current',
+            from: pin.commit,
+            to: f.commit,
+            parts,
+            left: [...f.contents.left],
+          } satisfies PluginUpdated;
+          if (dryRun || !moved) return answer;
+          const refusal = refusalOf(id, parts);
+          if (refusal !== undefined) return yield* Effect.fail(refusal);
+          for (const part of parts)
+            yield* part.kind === 'skill' ? skillDone(root, work, id, f, part, versions.get(part.name)) : serverDone(root, f, part);
+          yield* tried(() =>
+            recordPlugin(root, id, pluginPin(record, plugin, f, keptDigests(f, parts, 'skill'), keptDigests(f, parts, 'mcp-server'))),
+          );
           yield* definitionsSwept();
           return answer;
         }),
       );
     }),
 };
-

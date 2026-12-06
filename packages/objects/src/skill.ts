@@ -78,7 +78,8 @@ export const SkillInstalled = Schema.Struct({
   }),
   plugin: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The plugin that installed the skill, as <plugin>@<catalog>; absent for a skill installed on its own. Update it with nemia plugins update.',
+      description:
+        'The plugin that installed the skill, as <plugin>@<catalog>; absent for a skill installed on its own. Update it with nemia plugins update.',
     }),
   ),
   catalog: Schema.optionalKey(

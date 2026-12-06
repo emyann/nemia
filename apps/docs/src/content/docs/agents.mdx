@@ -224,7 +224,29 @@ marketplace with a plugin that has no name or no source.
 Each catalog carries a trust label you set: official, trusted or unreviewed (the label every catalog starts with). It is your word, and
 Nemia changes nothing by it: installing works the same at every level. The label is shown on the catalog and on every skill installed
 from it, and follows the catalog if you change it later. Only you set it: an agent's token is refused. Install a skill of a skill
-repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; a marketplace's plugins are listed and not installed yet.
+repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; install a marketplace's plugin as the next section says.
+
+### Install a plugin
+
+`nemia plugins add PLUGIN@CATALOG` installs a plugin of a marketplace catalog into your library, with the id Claude Code uses. A plugin bundles
+several kinds of part, and your library holds two of them:
+
+- Its **skills** are copied whole into your library, each pinned in `skills-lock.json` like any installed skill: the repository, the ref, the
+  commit, the folder's path and digest, and the license. A skill shows the plugin and the catalog it came from, with the catalog's label.
+- Its **MCP servers** are recorded in your library where the library takes them: a remote server (http or sse) with no credential header and no
+  `${…}` value that only Claude Code substitutes. Each is pinned in `plugins-lock.json` and shows where it came from.
+
+Everything else is not installed, and the install names each part with its reason: hooks, commands, agents, language servers, output styles,
+monitors, themes, workflows and executables (the library holds no such part), a server that starts a program (declare it in a checkout's
+`.mcp.json`), a server that needs a `${…}` value, and a remote server your library's own rule refuses. A plugin with nothing the library takes is
+refused, and so is one whose skill or server shares a name with one your library holds: nothing is written, and the message says what to remove or
+rename. Nemia fetches git repositories only, so a plugin whose marketplace source is an npm package, an archive or a command is refused.
+
+A plugin changes only when you say so. `nemia catalogs update NAME` moves the catalog; then `nemia plugins update` with no id lists each installed
+plugin and what an update would change, and writes nothing. `nemia plugins update PLUGIN@CATALOG` applies it, part by part: added, changed, removed,
+or kept. `--dry-run` shows the same for one plugin. A part you edited is never written over: the update is refused and names it, unless you add
+`--discard-edits`. A part you removed from your library stays removed. A skill a plugin brought is updated by its plugin, not by
+`nemia skills update`.
 
 ### A skill written for a person at a terminal
 

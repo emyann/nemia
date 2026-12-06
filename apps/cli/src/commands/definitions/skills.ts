@@ -63,7 +63,9 @@ export async function skillsUpdate(args: Args) {
     return 0;
   }
   const library = await asked(SKILLS_UPDATE_WORDS.name, (c) => c.skills.listLibrary({ query: { origin: 'user' } }));
-  const installed = ('items' in library ? (library.items as readonly Skill[]) : []).filter((skill) => skill.status.installed !== undefined);
+  const all = ('items' in library ? (library.items as readonly Skill[]) : []).filter((skill) => skill.status.installed !== undefined);
+  const installed = all.filter((skill) => skill.status.installed?.plugin === undefined);
+  const fromPlugins = all.length - installed.length;
   if (!installed.length) {
     said(['no skill of your library was installed from a source: nemia skills add <source>']);
     return 0;
@@ -75,6 +77,11 @@ export async function skillsUpdate(args: Args) {
     );
     lines.push(...(update.kind === 'current' ? [`${update.name}  current at ${short(update.to)}`] : standing(update)));
   }
-  said([...lines, '', 'nothing was written: update one with nemia skills update <name>']);
+  said([
+    ...lines,
+    '',
+    ...(fromPlugins > 0 ? [`${fromPlugins} skills came with a plugin: update them with nemia plugins update`] : []),
+    'nothing was written: update one with nemia skills update <name>',
+  ]);
   return 0;
 }

@@ -139,7 +139,9 @@ export const SKILLS_UPDATE: Served<SkillUpdated, SkillUpdateInput> = {
         );
       if (pin.plugin !== undefined)
         return yield* Effect.fail(
-          new Invalid({ message: `${name} was installed by the plugin ${pin.plugin}, and a plugin is updated whole: nemia plugins update ${pin.plugin}.` }),
+          new Invalid({
+            message: `${name} was installed by the plugin ${pin.plugin}, and a plugin is updated whole: nemia plugins update ${pin.plugin}.`,
+          }),
         );
       const library = yourSkillsDir(root);
       const dir = path.join(library, name);

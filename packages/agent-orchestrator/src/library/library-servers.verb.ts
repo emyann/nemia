@@ -3,7 +3,7 @@
  * builtins as objects in no namespace, each with the factories that add it, and a server recorded or taken off. Apart from the library's
  * adds, since it reads the factory's servers' verbs, which the pass reaches.
  */
-import { API_VERSION, type CatalogTrust, type McpServer, type McpServerList, type McpServerWrite, type ServerInstalled } from 'objects';
+import { API_VERSION, type CatalogTrust, type McpServer, type McpServerList, type McpServerWrite } from 'objects';
 import { Effect } from 'effect';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
@@ -12,20 +12,14 @@ import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '
 import { specOf } from '../factory/object/mcp-server.verb.ts';
 import { headersKept, writeRefusal } from '../factory/servers/servers.verb.ts';
 import { factoryServerRefusal, serverNameRefusal } from '../factory/servers/index.ts';
-import { libraryServers, writeLibraryServers } from './library.store.ts';
-import { installedPlugins, serverDigest } from './plugins-lock.store.ts';
+import { installedPlugins, libraryServers, libraryServerThere, serverDigest, writeLibraryServers } from './library.store.ts';
 import { CatalogDoor } from '../skills/catalog.store.ts';
 import { libraryUsers, recordedAt } from './library.verb.ts';
 
-/**
- * Where the library holds the server `name`: the user library, Nemia's builtins, or none.
- * @param home The store's root.
- * @param name The server's name.
- */
-export const libraryServerThere = (home: string, name: string) => {
-  if (libraryServers(home)[name] !== undefined) return 'user';
-  return builtinServers(BUILTIN_SERVERS).some((s) => s.name === name) ? 'builtin' : 'none';
-};
+export { libraryServerThere };
+
+/** Where a plugin's server came from, as served. */
+type ServerInstalled = NonNullable<NonNullable<McpServer['status']>['installed']>;
 
 /**
  * The library's MCP servers as objects, in no namespace: the user library's, each header masked, then each builtin no user server of its
@@ -39,7 +33,9 @@ export const libraryServerObjects = Effect.fn('libraryServerObjects')(function* 
   const catalogs = yield* (yield* CatalogDoor).catalogs.list();
   const filedAt = recordedAt(home, DEFAULT_NAMESPACE);
   const own = yield* Effect.all(
-    Object.entries(mine).map(([name, server]) => serverObject(home, name, specOf(server), 'user', filedAt, stamps, installedOf(home, name, server, catalogs))),
+    Object.entries(mine).map(([name, server]) =>
+      serverObject(home, name, specOf(server), 'user', filedAt, stamps, installedOf(home, name, server, catalogs)),
+    ),
   );
   const builtin = yield* Effect.all(
     builtinServers(BUILTIN_SERVERS)
@@ -51,7 +47,10 @@ export const libraryServerObjects = Effect.fn('libraryServerObjects')(function* 
   ) satisfies McpServer[];
 });
 
-/** Where the user library's server `name` was installed from, where a plugin brought it: its pin, and whether the server was edited since. */
+/**
+ * Where the user library's server `name` was installed from, where a plugin brought it: its pin, and whether the server was edited
+ * since.
+ */
 const installedOf = (
   home: string,
   name: string,

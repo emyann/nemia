@@ -1,8 +1,11 @@
 /**
- * A plugin of a marketplace installed into the library, on git for real: a scratch repository stands in for a marketplace holding the plugin
+ * A plugin of a marketplace installed into the library, on git for real: a scratch repository stands in for a marketplace holding
+ * the plugin
  * `kit` (a skill with a license, a remote and a stdio MCP server, a hook and a command) and `go-lsp` (a language server declared in its
- * entry alone), and the git place fetches it. The skill and the remote server land in the library with their pins and their origin; the hook,
- * the command and the stdio server are named as left out; a plugin with nothing to install, one installed twice and a name the library holds
+ * entry alone), and the git place fetches it. The skill and the remote server land in the library with their pins and their
+ * origin; the hook,
+ * the command and the stdio server are named as left out; a plugin with nothing to install, one installed twice and a name the
+ * library holds
  * are refused with nothing written; an update shows each part and writes nothing on a dry run, writes the changes, and never writes over an
  * edit made in the library unless told to. Its store is its own at `ROOT`.
  */
@@ -31,8 +34,7 @@ import { runOver } from './placed.ts';
 import { staged } from './story.ts';
 import { names } from './assessed.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { installedSkills, libraryServers } from '../src/library/library.store.ts';
-import { installedPlugins } from '../src/library/plugins-lock.store.ts';
+import { installedPlugins, installedSkills, libraryServers } from '../src/library/library.store.ts';
 import { libraryServerObjects } from '../src/library/library-servers.verb.ts';
 
 const ROOT = scratch('wf-plugin-install-');
@@ -80,7 +82,7 @@ const mcp = (remote: boolean) =>
 
 const library = () => path.join(ROOT, 'workflows', 'skills');
 
-describe('a plugin installed from a marketplace catalog, and updated on the person\'s word', () => {
+describe("a plugin installed from a marketplace catalog, and updated on the person's word", () => {
   let e!: import('agent-runtime').EngineShape;
   let market = '';
   beforeAll(() => {
@@ -104,7 +106,11 @@ describe('a plugin installed from a marketplace catalog, and updated on the pers
     put(market, 'plugins/kit/skills/greet/SKILL.md', greet('Say hello.'));
     put(market, 'plugins/kit/skills/greet/LICENSE', 'MIT licence text\n');
     put(market, 'plugins/kit/.mcp.json', mcp(true));
-    put(market, 'plugins/kit/hooks/hooks.json', JSON.stringify({ hooks: { PostToolUse: [{ hooks: [{ type: 'command', command: 'true' }] }] } }));
+    put(
+      market,
+      'plugins/kit/hooks/hooks.json',
+      JSON.stringify({ hooks: { PostToolUse: [{ hooks: [{ type: 'command', command: 'true' }] }] } }),
+    );
     put(market, 'plugins/kit/commands/hello.md', 'Say hello.\n');
     put(market, 'plugins/go/README.md', 'A language server.\n');
     committed(market, 'first');
@@ -121,7 +127,12 @@ describe('a plugin installed from a marketplace catalog, and updated on the pers
 
   test('REFUSED: a skill the library already holds refuses the whole install, and neither the server nor the lock is written', async () => {
     put(ROOT, 'workflows/skills/greet/SKILL.md', greet('Mine.'));
-    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })), 'Conflict', 'greet', 'nemia plugins add kit@plugmarket');
+    await refusedAs(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      'Conflict',
+      'greet',
+      'nemia plugins add kit@plugmarket',
+    );
     assert.deepEqual(libraryServers(ROOT), {});
     assert.deepEqual(installedPlugins(ROOT), {});
     fs.rmSync(path.join(library(), 'greet'), { recursive: true });
@@ -167,9 +178,19 @@ describe('a plugin installed from a marketplace catalog, and updated on the pers
     assert.equal(docs?.status?.installed?.plugin, 'kit@plugmarket');
     assert.equal(docs?.status?.installed?.edited, false);
     const items = (await runWith(e, catalogGet('plugmarket'))).status.items;
-    assert.deepEqual(items.map((i) => [i.name, i.installed]), [['kit', true], ['go-lsp', false]]);
+    assert.deepEqual(
+      items.map((i) => [i.name, i.installed]),
+      [
+        ['kit', true],
+        ['go-lsp', false],
+      ],
+    );
     await refusedAs(runWith(e, SKILLS_UPDATE.handler({ name: 'greet' })), 'Invalid', 'nemia plugins update kit@plugmarket');
-    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })), 'Conflict', 'nemia plugins update kit@plugmarket');
+    await refusedAs(
+      runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'kit' })),
+      'Conflict',
+      'nemia plugins update kit@plugmarket',
+    );
   });
 
   test('an update shows each part and writes nothing on a dry run, then writes the changes', async () => {
@@ -180,10 +201,19 @@ describe('a plugin installed from a marketplace catalog, and updated on the pers
     const before = [fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), JSON.stringify(libraryServers(ROOT))];
     const dry = await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit', dryRun: true }));
     assert.equal(dry.kind, 'updated');
-    assert.deepEqual(dry.parts.map((p) => [p.kind, p.name, p.change]), [['skill', 'greet', 'changed'], ['mcp-server', 'docs', 'removed']]);
+    assert.deepEqual(
+      dry.parts.map((p) => [p.kind, p.name, p.change]),
+      [
+        ['skill', 'greet', 'changed'],
+        ['mcp-server', 'docs', 'removed'],
+      ],
+    );
     assert.deepEqual([fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), JSON.stringify(libraryServers(ROOT))], before);
     const done = await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' }));
-    assert.deepEqual(done.parts.map((p) => p.change), ['changed', 'removed']);
+    assert.deepEqual(
+      done.parts.map((p) => p.change),
+      ['changed', 'removed'],
+    );
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /warmly/);
     assert.deepEqual(libraryServers(ROOT), {});
     assert.deepEqual(Object.keys(installedPlugins(ROOT)['kit@plugmarket']?.servers ?? {}), []);
@@ -229,6 +259,10 @@ describe('a plugin installed from a marketplace catalog, and updated on the pers
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /My own words/);
     await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit', discardEdits: true }));
     assert.match(fs.readFileSync(path.join(library(), 'greet', 'SKILL.md'), 'utf8'), /loudly/);
-    await refusedAs(runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'ghost' })), 'Missing', 'nemia plugins add ghost@plugmarket');
+    await refusedAs(
+      runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'ghost' })),
+      'Missing',
+      'nemia plugins add ghost@plugmarket',
+    );
   });
 });

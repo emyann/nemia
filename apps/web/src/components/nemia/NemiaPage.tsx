@@ -80,9 +80,7 @@ function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
                 <Body size="medium" component="span" className="font-mono">
                   {b.factory ?? 'every factory'}
                 </Body>
-                <Tag variant="filled" color="primary">
-                  {isTurnOnRole(b.role) ? roleWord(b.role) : b.role}
-                </Tag>
+                <Tag color="neutral">{isTurnOnRole(b.role) ? roleWord(b.role) : b.role}</Tag>
               </span>
               {isTurnOnRole(b.role) && (
                 <Body size="small" colorRole="on-surface-variant">

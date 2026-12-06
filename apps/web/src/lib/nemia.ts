@@ -73,9 +73,7 @@ export const roleWord = (role: TurnOnRole) => ROLE_WORDS[role];
  * @param role The role a binding gives her.
  */
 export const roleLine = (role: TurnOnRole) =>
-  role === 'edit'
-    ? 'Edit: she works there, and what waits on you waits for your answer.'
-    : 'Admin: as Edit, but an answer the rules you confirmed allow in the run’s state is given without asking you.';
+  role === 'edit' ? 'Edit: she works and asks you.' : 'Admin: she also answers under your rules.';
 
 /**
  * Whether a binding's role is one of the two she is turned on with.

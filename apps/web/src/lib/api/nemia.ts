@@ -59,3 +59,10 @@ export const bindNemia = async (bindings: readonly TurnOnBinding[]) => {
       subjects: [{ kind: 'Agent', name: 'nemia' }],
     });
 };
+
+/**
+ * Takes back a RoleBinding that names her in `factory`: she is left alone there once none does.
+ * @param factory The factory the binding is in.
+ * @param binding The binding's name.
+ */
+export const unbindNemia = (factory: string, binding: string) => roleBindings.remove(factory, binding);

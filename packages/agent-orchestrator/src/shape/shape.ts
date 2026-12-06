@@ -30,21 +30,35 @@ const canonical = (value: unknown) =>
   });
 
 /**
- * The schemas a field's is compared with (`sameSchema`), each written out once with its keys sorted: a module holds them as a constant, so
- * a pass that reads every step's fields writes out only the field's own schema.
+ * The schemas a field's is compared with (`sameSchema`), each written out once with its keys sorted, with its `type` and its items' property names: a module holds them as a constant, so
+ * a pass that reads every step's fields writes out a field's schema only where those two match a known one's.
  * @param known The schemas, as a shape's module declares them.
  */
-export const knownSchemas = (known: readonly unknown[]) => known.map(canonical);
+export const knownSchemas = (known: readonly unknown[]) =>
+  known.map((schema) => ({ text: canonical(schema), type: fieldsOf(schema)?.type, items: itemNames(fieldsOf(schema)?.items) }));
+
+/** The sorted property names of a list's `items` schema, joined: a cheap signature two schemas that are the same must share. */
+const itemNames = (items: unknown) => {
+  const properties = fieldsOf(fieldsOf(items)?.properties);
+  if (!properties) return '';
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the verifier sees only a spread as allocated here (`fieldsOf`)
+  const names = [...Object.keys(properties)];
+  names.sort();
+  return names.join(',');
+};
 
 /**
  * Whether a field's schema is one of `known`, its `description` aside.
  * @param schema A field's JSON schema.
  * @param known The schemas it is compared with, as `knownSchemas` wrote them.
  */
-export const sameSchema = (schema: unknown, known: readonly string[]) => {
+export const sameSchema = (schema: unknown, known: ReturnType<typeof knownSchemas>) => {
   const fields = fieldsOf(schema);
   if (!fields) return false;
+  const items = itemNames(fields.items);
+  const near = known.filter((one) => one.type === fields.type && one.items === items);
+  if (near.length === 0) return false;
   const { description: _, ...rest } = fields;
   const text = canonical(rest);
-  return known.includes(text);
+  return near.some((one) => one.text === text);
 };

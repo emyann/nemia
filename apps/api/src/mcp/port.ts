@@ -11,8 +11,10 @@
  *
  * What a host reads is held here (`bound.ts`): a list is asked a page of `PORT_PAGE` where a call gives no `limit`, with the defaults its
  * link sends (`PortTool.defaults`); a list that answers a `Table` is asked for it and answered as its lines, printed by `objects`'
- * `tableLines` as `nemia` prints them, the token of the next page on a last line; and no answer passes `ANSWER_BOUND` (`answerFit`): a
- * page past it is asked again shorter, and any other answer past it refused with how to narrow it, never cut.
+ * `tableLines` as `nemia` prints them, the token of the next page on a last line; and no answer passes `ANSWER_BOUND`: a read's page past
+ * it is asked again shorter, and any other read past it refused with how to narrow it (`answerFit`), never cut. A write asks its answer
+ * without its files' content (`Prefer: return=minimal`), is sent once, and past the bound is answered as done, naming what it wrote
+ * (`writtenPastTheBound`).
  *
  * The feed is offered as resources too, its views' templates read off the `Api` (resources.ts): in the modern era the server
  * declares `resources.subscribe`, and a `subscriptions/listen` naming views is held here (`listened`) while the SDK's own listen router
@@ -54,8 +56,8 @@ import {
 } from '@modelcontextprotocol/server';
 import type { SkillCatalog } from '@modelcontextprotocol/server/ext/skills';
 import { CLI_VERBS, TABLE } from 'agent-orchestrator';
-import { Api, type ReadBound, READS, TABLE_ACCEPT, type Table, tableLines } from 'objects';
-import { ANSWER_BOUND, answerFit, narrowingOf, PAGE_MOST, PORT_PAGE, pastTheBound } from './bound.ts';
+import { Api, type ReadBound, READS, RETURN_MINIMAL, TABLE_ACCEPT, type Table, tableLines } from 'objects';
+import { ANSWER_BOUND, answerFit, narrowingOf, PAGE_MOST, PORT_PAGE, pastTheBound, writtenPastTheBound } from './bound.ts';
 import { FILES_EXTENSION, inlined } from './files.ts';
 import { fileRead, fileUriOf, linkOf } from './links.ts';
 import { PORT_INSTRUCTIONS } from './instructions.ts';
@@ -124,7 +126,8 @@ const jsonOf = (text: string) => Option.getOrUndefined(Schema.decodeUnknownOptio
 /**
  * The request a call of `tool` with `args` makes of the api, from the request `from` that carried it: the path's names filled in and
  * encoded, the query's keys as its query (each value of a list once), every other key as its JSON body on any method but a GET (`{}`
- * where there is none, `content-type: application/json` always, so the write guard takes it), and the caller's `Authorization`.
+ * where there is none, `content-type: application/json` always, so the write guard takes it, and `Prefer: return=minimal`, so an object
+ * of a kind is answered without its files' content, as a list serves it), and the caller's `Authorization`.
  * @param tool The tool called: its endpoint's path, method and keys.
  * @param args The call's arguments, by key.
  * @param from The request to the port that carried the call, whose address and Authorization are taken.
@@ -143,6 +146,7 @@ function requestOf(tool: CalledTool, args: Readonly<Record<string, unknown>>, fr
   if (authorization !== null) headers.set('authorization', authorization);
   if (tool.method === 'GET') return new Request(url, { method: 'GET', headers, signal });
   headers.set('content-type', 'application/json');
+  headers.set('prefer', RETURN_MINIMAL);
   const body = Object.fromEntries(Object.entries(args).filter(([key]) => !tool.pathKeys.includes(key) && !tool.queryKeys.includes(key)));
   return new Request(url, { method: tool.method, headers, body: JSON.stringify(body), signal });
 }
@@ -248,8 +252,9 @@ async function answerOf(tool: CalledTool, args: Readonly<Record<string, unknown>
  * A call of `tool` with `args`: a general tool's is handed to the endpoint of the kind it names (`generalCallOf`, general.ts) and
  * answered as that endpoint's tool is; any other is answered by `app`'s own fetch of its endpoint (`answerOf`), sent with its link's
  * defaults and the port's page (`argsSent`), and held under `ANSWER_BOUND` (`answerFit`): a page past it asked again shorter — a list's
- * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other answer past it refused with how to narrow it
- * (`pastTheBound`, the read's own keys in `READS`), its body left out. A path name not given is refused before any request, naming it; a
+ * `limit` halved, a read from a cursor's `last` or `limit` (`countKeyOf`) — any other read past it refused with how to narrow it
+ * (`pastTheBound`, the read's own keys in `READS`), its body left out; a write sent once and never refused for its answer's size
+ * (`writeCalled`). A path name not given is refused before any request, naming it; a
  * card's file given inline is uploaded first (`inlined`, files.ts), and its upload refused is the call's error.
  * @param tool The tool called.
  * @param args The call's arguments, by key.
@@ -282,6 +287,7 @@ async function calledLink(tool: CalledTool, args: Readonly<Record<string, unknow
   const given = tool.fileKeys.length === 0 ? { args } : await inlined(tool.fileKeys, args, { fetch: app.fetch, from, signal });
   if ('refused' in given) return failed(`${tool.name} was not called: ${given.refused}`) satisfies CallToolResult as CallToolResult;
   let sent = argsSent(tool, given.args);
+  if (tool.method !== 'GET') return writeCalled(tool, sent, from, app, signal);
   for (;;) {
     const result = await answerOf(tool, sent, from, app, signal);
     const size = sizeOf(result);
@@ -294,6 +300,27 @@ async function calledLink(tool: CalledTool, args: Readonly<Record<string, unknow
       ) satisfies CallToolResult as CallToolResult;
     sent = { ...sent, [key]: fit.limit };
   }
+}
+
+/**
+ * A call of `tool`, a write (its method no GET), with `args` as sent, made once (`answerOf`), and never asked again: an answer within
+ * `ANSWER_BOUND` as it is; past it, a success that says what was written and the read that answers it whole (`writtenPastTheBound`), a
+ * refusal its `error` sentence alone.
+ * @param tool The write's tool.
+ * @param sent The arguments it is sent with.
+ * @param from The request to the port that carried the call.
+ * @param app The app whose fetch answers the call.
+ * @param signal What aborts the call, where one is given.
+ */
+async function writeCalled(tool: CalledTool, sent: Readonly<Record<string, unknown>>, from: Request, app: Fetching, signal?: AbortSignal) {
+  const result: CallToolResult = await answerOf(tool, sent, from, app, signal);
+  const size = sizeOf(result);
+  if (size <= ANSWER_BOUND) return result;
+  const body: unknown = result.structuredContent;
+  const said = Predicate.hasProperty(body, 'error') && typeof body.error === 'string' ? body.error : `${tool.name} was refused`;
+  if (result.isError) return failed(said) satisfies CallToolResult as CallToolResult;
+  const { text, written } = writtenPastTheBound(tool.name, size, ANSWER_BOUND, result.structuredContent);
+  return { content: [{ type: 'text', text }], structuredContent: written } satisfies CallToolResult as CallToolResult;
 }
 
 /**

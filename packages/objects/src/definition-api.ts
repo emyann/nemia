@@ -3,9 +3,18 @@
  * it, and the store's library of each, in no namespace, where the person's are written.
  */
 import { Schema } from 'effect';
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Table } from './table.ts';
-import { DefinitionFiles, KeyForm, Workflow, WorkflowCreate, WorkflowList, WorkflowStepPage, WorkflowWrite } from './workflow.ts';
+import {
+  DefinitionFiles,
+  KeyForm,
+  Workflow,
+  WorkflowCreate,
+  WorkflowList,
+  WorkflowListed,
+  WorkflowStepPage,
+  WorkflowWrite,
+} from './workflow.ts';
 import {
   Agent,
   AgentCard,
@@ -15,12 +24,13 @@ import {
   AgentInstructions,
   AgentInstructionsWrite,
   AgentList,
+  AgentListed,
   AgentSources,
   AgentTried,
   AgentTry,
   AgentWrite,
 } from './agent.ts';
-import { Skill, SkillDrafted, SkillFiles, SkillInstall, SkillList, SkillUpdate, SkillUpdated, SkillWrite } from './skill.ts';
+import { Skill, SkillDrafted, SkillFiles, SkillInstall, SkillList, SkillListed, SkillUpdate, SkillUpdated, SkillWrite } from './skill.ts';
 import {
   stepName,
   cardParams,
@@ -44,10 +54,23 @@ export const SkillListObject = SkillList.annotate({ identifier: 'SkillList' });
 /** A namespace's agents and skills, each a page or the same page as a `Table` where the request asks for one, as the cards. */
 const AgentListOrTable = [AgentListObject, Table] as const;
 const SkillListOrTable = [SkillListObject, Table] as const;
-/** What a make answers, a 201 of the definition made: one schema each, shared by the namespace's and the library's endpoints alike. */
-const WorkflowMade = WorkflowObject.pipe(Schema.annotate({ httpApiStatus: 201 }));
-const AgentMade = AgentObject.pipe(Schema.annotate({ httpApiStatus: 201 }));
-const SkillMade = SkillObject.pipe(Schema.annotate({ httpApiStatus: 201 }));
+/**
+ * What a write answers: the definition whole, or as a list serves it, without its files' content, where the request asks
+ * `Prefer: return=minimal` (`RETURN_MINIMAL`, listed.ts). Two successes of one status, the whole first, as a list and its `Table`.
+ */
+const WorkflowListedObject = WorkflowListed.annotate({ identifier: 'WorkflowListed' });
+const AgentListedObject = AgentListed.annotate({ identifier: 'AgentListed' });
+const SkillListedObject = SkillListed.annotate({ identifier: 'SkillListed' });
+const WorkflowWritten = [WorkflowObject, WorkflowListedObject] as const;
+const AgentWritten = [AgentObject, AgentListedObject] as const;
+const SkillWritten = [SkillObject, SkillListedObject] as const;
+/** What a make answers, a 201 of the definition made, whole or as a list serves it: the namespace's and the library's endpoints alike. */
+const WorkflowMade = [
+  WorkflowObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+  WorkflowListedObject.pipe(HttpApiSchema.status(201)),
+] as const;
+const AgentMade = [AgentObject.pipe(Schema.annotate({ httpApiStatus: 201 })), AgentListedObject.pipe(HttpApiSchema.status(201))] as const;
+const SkillMade = [SkillObject.pipe(Schema.annotate({ httpApiStatus: 201 })), SkillListedObject.pipe(HttpApiSchema.status(201))] as const;
 
 /**
  * A namespace's workflows: the factory's resolved view of each name, listed and read; a step of one read for its page, in the
@@ -76,7 +99,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/workflows/:name', {
     params: libraryParams,
     payload: WorkflowWrite,
-    success: WorkflowObject,
+    success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -85,7 +108,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.delete('deleteLibrary', '/api/workflows/:name', {
     params: libraryParams,
     query: { ...removeQuery, ...repoQuery },
-    success: WorkflowObject,
+    success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -121,7 +144,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/workflows/:name', {
     params: cardParams,
     payload: WorkflowWrite,
-    success: WorkflowObject,
+    success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -130,7 +153,7 @@ export class WorkflowsGroup extends HttpApiGroup.make('workflows').add(
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/workflows/:name', {
     params: cardParams,
     query: { ...removeQuery, ...repoQuery },
-    success: WorkflowObject,
+    success: WorkflowWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -186,7 +209,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/agents/:name', {
     params: libraryParams,
     payload: AgentWrite,
-    success: AgentObject,
+    success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -195,7 +218,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.delete('deleteLibrary', '/api/agents/:name', {
     params: libraryParams,
     query: { ...removeQuery, ...repoQuery },
-    success: AgentObject,
+    success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -262,7 +285,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/agents/:name', {
     params: cardParams,
     payload: AgentWrite,
-    success: AgentObject,
+    success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -271,7 +294,7 @@ export class AgentsGroup extends HttpApiGroup.make('agents').add(
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/agents/:name', {
     params: cardParams,
     query: { ...removeQuery, ...repoQuery },
-    success: AgentObject,
+    success: AgentWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -329,7 +352,7 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   HttpApiEndpoint.put('replaceLibrary', '/api/skills/:name', {
     params: libraryParams,
     payload: SkillWrite,
-    success: SkillObject,
+    success: SkillWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -338,7 +361,7 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   HttpApiEndpoint.delete('deleteLibrary', '/api/skills/:name', {
     params: libraryParams,
     query: removeQuery,
-    success: SkillObject,
+    success: SkillWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
@@ -405,7 +428,7 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   HttpApiEndpoint.put('replace', '/api/namespaces/:namespace/skills/:name', {
     params: cardParams,
     payload: SkillWrite,
-    success: SkillObject,
+    success: SkillWritten,
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,

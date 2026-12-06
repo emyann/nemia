@@ -75,10 +75,16 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   with the caller's `Authorization`, so every middleware, refusal and memo applies as to any client (a call logs two request lines). A
   tool is a link of the command table (`served` on the entry, `toolsOf`), never added here, its words and input read once in `objects`
   for both of Nemia's seats (`toolWordsOf`, `toolDescriptionOf`), the hints alone the port's; a non-GET call always sends a JSON body, which
-  the write guard asks for. An answer fits what a host reads (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent
-  with, a list is asked a page of `PORT_PAGE`, a `Table` endpoint is asked for its Table and answered as its lines (`objects`'
-  `tableLines`), and no answer passes `ANSWER_BOUND` (`answerFit`), a page past it asked again shorter and any other refused, never
-  cut. The feed is offered as resources besides (`src/mcp/resources.ts`, `views.ts`): its templates read off the
+  the write guard asks for, and `Prefer: return=minimal` (`objects`' `RETURN_MINIMAL`). An answer fits what a host reads
+  (`src/mcp/bound.ts`): a link's `query` gives the defaults a call is sent with, a list is asked a page of `PORT_PAGE`, a `Table`
+  endpoint is asked for its Table and answered as its lines (`objects`' `tableLines`), and no answer passes `ANSWER_BOUND`: a read's
+  page past it asked again shorter and any other read refused (`answerFit`), never cut; a write is sent once and never refused for its
+  answer's size, one past the bound answered as done, naming its kind, name, namespace and `resourceVersion` and the `get` that reads it
+  whole (`writtenPastTheBound`).
+- **A write asked `Prefer: return=minimal` (RFC 7240) answers an object of a kind as a list serves it** (`src/objects/minimal.ts`, on the
+  mount): each path of its kind's `LISTED_WITHOUT` left out (`objects`' `asListed`), with `Preference-Applied: return=minimal`. Without
+  the header a write answers its object whole, which the board seeds its pages from. Each write that answers a kind with text declares
+  its `<Kind>Listed` beside the whole as a second success of one status (`packages/objects/test/listed.test.ts`). The feed is offered as resources besides (`src/mcp/resources.ts`, `views.ts`): its templates read off the
   `Api` (`FEED_TEMPLATES`, every GET answering an `EventList`, `nemia:///api/events{?labelSelector*}` and its namespace's), declared
   `resources.subscribe` on 2026-07-28 alone. The SDK's own listen router holds each `subscriptions/listen` stream (ack, filter,
   teardown) and the port publishes through `handler.notify.resourceUpdated`; the port intercepts a listen only to refuse a URI that is

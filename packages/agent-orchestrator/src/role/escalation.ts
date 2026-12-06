@@ -24,13 +24,13 @@ const namesOf = (rule: RoleRule) => (rule.resourceNames.length === 0 ? [null] : 
  * @param bound Every binding of the store, each with its role's rules.
  */
 const missingOf = (rule: RoleRule, scope: string | null, writer: GrantCaller, bound: readonly BoundGrant[]) => {
-  for (const resource of rule.resources)
-    for (const verb of rule.verbs)
-      for (const name of namesOf(rule)) {
-        const request = { verb, resource, subresource: null, name, factory: scope, run: null } satisfies GrantRequest;
-        if (grantOf(request, writer, bound).decision !== 'granted') return request;
-      }
-  return undefined;
+  return rule.resources
+    .flatMap((resource) =>
+      rule.verbs.flatMap((verb) =>
+        namesOf(rule).map((name) => ({ verb, resource, subresource: null, name, factory: scope, run: null }) satisfies GrantRequest),
+      ),
+    )
+    .find((request) => grantOf(request, writer, bound).decision !== 'granted');
 };
 
 /**

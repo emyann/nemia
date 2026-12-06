@@ -58,7 +58,7 @@ import { PlaceService } from '../place/place.store.ts';
 import { meteredPlace } from '../place/builtin.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { metered } from '../meter/tally.store.ts';
-import { informerMemo, informerRead, type InformerMemo } from '../rest/informer.verb.ts';
+import { Informer, informerMemo, informerRead, type InformerMemo } from '../rest/informer.verb.ts';
 import { NOTHING_READ, standingReader } from '../standing/standing.verb.ts';
 
 const ROOT = scratch('wf-rest-');
@@ -1066,5 +1066,65 @@ describe('every input of a run at rest takes it, and it alone, out of the memo; 
       (err: Error) => err.message.includes(`answered ${run.id} differently`) && /\(WF_VERIFY_REST\)/.test(err.message),
     );
     read.answered(l.stored('unkept'), { said: 'anything' });
+  });
+});
+
+describe("a warm pass with the api's informer judges a run once, and a run at rest not at all", () => {
+  /** A pass as the daemon makes it, with `informer` given and every span it traces named. */
+  const informedPass = async (s: ReturnType<typeof storeOf>, informer: InformerMemo, verifyRest = false) => {
+    const spans: Tracer.NativeSpan[] = [];
+    const tracer = Tracer.make({
+      span(options) {
+        const span = new Tracer.NativeSpan(options);
+        spans.push(span);
+        return span;
+      },
+    });
+    const pass = await runPlaced(
+      tickRun({ repo: ROOT, memo: s.memo, verifyRest }).pipe(
+        Effect.provide(EngineService.layer(s.h.e)),
+        Effect.provideService(Informer, informer),
+        Effect.withTracer(tracer),
+      ),
+    );
+    return { cost: pass.cost!, names: namesOf(spans) };
+  };
+  const count = (names: readonly string[], name: string) => names.filter((n) => n === name).length;
+
+  test('a second pass with nothing written judges none of the runs at rest, lists none of their tasks and reads none of their records', async () => {
+    const s = await small({ inPlace: 3 });
+    const informer = informerMemo();
+    const first = await informedPass(s, informer);
+    assert.ok(count(first.names, 'judge') >= 3, 'the first pass judges each run once');
+    const hits = informer.hits;
+    const second = await informedPass(s, informer);
+    assert.equal(count(second.names, 'judge'), 0);
+    assert.equal(count(second.names, 'judgementOfRead'), 0);
+    assert.equal(count(second.names, 'judgementsOf'), 0);
+    assert.equal(second.cost.records, 0);
+    assert.equal(second.cost.rested, 3);
+    assert.equal(informer.hits - hits, 3);
+  });
+
+  test('a run in flight that files nothing on the pass is judged once, off the views the pass read, and never listed again', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer);
+    const pass = await informedPass(s, informer);
+    assert.equal(count(pass.names, 'judge'), 1);
+    assert.equal(count(pass.names, 'judgementOfRead'), 1);
+    assert.equal(count(pass.names, 'judgementsOf'), 0);
+    const [flying] = s.inFlight;
+    assert.ok(flying);
+    assert.ok(informer.runs.has(flying.id), 'the informer holds the judgement the pass made');
+  });
+
+  test('under verify the judgement made off the pass read is judged afresh and the two agree', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const informer = informerMemo();
+    await informedPass(s, informer, true);
+    const pass = await informedPass(s, informer, true);
+    assert.ok(count(pass.names, 'judgementOfRead') >= 1);
+    assert.ok(count(pass.names, 'judgementsOf') >= 1);
   });
 });

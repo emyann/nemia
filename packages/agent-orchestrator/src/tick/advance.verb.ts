@@ -539,8 +539,8 @@ function keepTips(
 type Done = Pick<Advanced, 'filed' | 'checked' | 'tried' | 'looped' | 'notes' | 'feed' | 'facts'>;
 
 /**
- * The pass's answer: what it did (`Advanced`), what holds the run out of rest (`restBlockers`), and at rest the branches it read the tips
- * of, and its feed words marked `atRest`. `acted` says the pass wrote the record or closed a task.
+ * The pass's answer: what it did (`Advanced`), what holds the run out of rest (`restBlockers`), the one read it was judged by (`read`),
+ * whether it wrote the record or closed a task (`acted`), and at rest the branches it read the tips of, and its feed words marked `atRest`.
  */
 function answerOf(
   run: Run,
@@ -583,9 +583,11 @@ function answerOf(
     ...(done.facts?.length ? { facts: done.facts } : {}),
     feed: blockers.length ? feed : { ...feed, atRest: true },
   };
-  return { advanced, blockers, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {
+  return { advanced, blockers, read: r, acted: pass.acted, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {
     advanced: Advanced;
     blockers: string[];
+    read: RunRead;
+    acted: boolean;
     rest?: { tipped: string[] };
   };
 }

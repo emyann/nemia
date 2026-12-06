@@ -92,6 +92,47 @@ const unjudgedSteps = (run: Run, names: readonly string[], views: Views, unreada
 };
 
 /**
+ * What a run is judged on, read once for one or many: the views of the tasks (`viewsFor`), the tasks of each run they cover, and the
+ * journals that did not read.
+ */
+type Listed = { readonly views: Views; readonly tasksOf: ReadonlyMap<string, readonly string[]>; readonly unreadable: Unreadable };
+
+/** The programs' standing, read once for the runs of one listing that a step waits on a condition of (`programsStanding`). */
+type ProgramsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]> };
+
+/** One run judged off `listed`, or why it is not (`JudgedOrWhy`): what `judgementsOf` does for each run and `judgementOfRead` for one. */
+const judgedOne = Effect.fnUntraced(function* (
+  e: Engine,
+  home: string,
+  run: Run,
+  { views: listed, tasksOf, unreadable }: Listed,
+  git: BranchReader,
+  programs: ProgramsHeld,
+  store?: () => readonly Run[],
+) {
+  const folder = run.workflow === undefined ? (yield* workflowsOf(run, home)).steps : null;
+  const names = stepNames(run, folder);
+  const waits = judgedSteps(run, folder).some((s) => stepChecks(s).some((c) => c.condition !== undefined));
+  if (waits && programs.current === undefined) programs.current = yield* programsStanding(e, home);
+  const writerOf = waits ? writerOfIn(programs.current?.get(run.factory ?? 'default') ?? []) : undefined;
+  const asked: GitAsked = { branches: [], failed: false };
+  const views = judgedViews(run, tasksOf, listed);
+  const reader = seenBy(e, views);
+  const one = yield* judgedUnlessUnreadable(run, unreadable, () =>
+    judge(run, names, folder, views, {
+      reader,
+      git,
+      standings: (status, steps) => standingsOf(run, steps, status, git, asked),
+      writerOf,
+      ...(store ? { store } : {}),
+    }),
+  );
+  return 'judged' in one
+    ? ({ judgement: { run, names, steps: judgedSteps(run, folder), views, judged: one.judged, asked } } satisfies JudgedOrWhy)
+    : ({ unjudged: one.unreadable, saidBy: one.saidBy, steps: unjudgedSteps(run, names, views, unreadable) } satisfies JudgedOrWhy);
+});
+
+/**
  * `runs` judged, off one listing of their tasks and of the runs they wait on, found among `store` (`viewsFor`), through a reader that
  * answers each task off it (`seenBy`), where their branches stand as `git` gives them: each with the branches it asked git about. A run
  * whose unfrozen folder does not load or a task of which does not read is not judged, and says why (`judgedUnlessUnreadable`). The folder
@@ -105,36 +146,40 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
   git: BranchReader,
   store?: () => readonly Run[],
 ) {
-  const { views: listed, tasksOf, unreadable } = yield* viewsFor(e, runs, store);
+  const listed = yield* viewsFor(e, runs, store);
   const out = new Map<string, JudgedOrWhy>();
-  let programs: ReadonlyMap<string, readonly ProgramStanding[]> | undefined;
+  const programs: ProgramsHeld = {};
   for (const run of runs) {
-    const folder = run.workflow === undefined ? (yield* workflowsOf(run, home)).steps : null;
-    const names = stepNames(run, folder);
-    const waits = judgedSteps(run, folder).some((s) => stepChecks(s).some((c) => c.condition !== undefined));
-    if (waits && programs === undefined) programs = yield* programsStanding(e, home);
-    const writerOf = waits ? writerOfIn(programs?.get(run.factory ?? 'default') ?? []) : undefined;
-    const asked: GitAsked = { branches: [], failed: false };
-    const views = judgedViews(run, tasksOf, listed);
-    const reader = seenBy(e, views);
-    const one = yield* judgedUnlessUnreadable(run, unreadable, () =>
-      judge(run, names, folder, views, {
-        reader,
-        git,
-        standings: (status, steps) => standingsOf(run, steps, status, git, asked),
-        writerOf,
-        ...(store ? { store } : {}),
-      }),
-    );
-    out.set(
-      run.id,
-      'judged' in one
-        ? { judgement: { run, names, steps: judgedSteps(run, folder), views, judged: one.judged, asked } }
-        : { unjudged: one.unreadable, saidBy: one.saidBy, steps: unjudgedSteps(run, names, views, unreadable) },
-    );
+    out.set(run.id, yield* judgedOne(e, home, run, listed, git, programs, store));
     yield* Effect.yieldNow;
   }
-  return { runs: out, views: listed, unreadable } satisfies Judgements;
+  return { runs: out, views: listed.views, unreadable: listed.unreadable } satisfies Judgements;
+});
+
+/**
+ * `run` judged off the views a tick's pass read of its tasks (`RunRead`), where they are every task it has — a run's tries and checks
+ * (`runTasks`) — and it waits on no run and is held until none, whose tasks the pass did not read: the same judgement `judgementsOf`
+ * makes (`judgedOne`) without listing the tasks again. Undefined where the pass's views fall short of that, so the caller judges it
+ * off a listing as it always did.
+ * @param e The engine, which a task the views lack is viewed through.
+ * @param home The store's root folder.
+ * @param run The run, as the pass listed it.
+ * @param read The views the pass read of the run's tasks.
+ * @param git Where the run's branches stand.
+ * @param store The runs of the store, which a gate's wait on another run is read among.
+ */
+export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
+  e: Engine,
+  home: string,
+  run: Run,
+  read: { readonly views: ReadonlyMap<string, TaskView> },
+  git: BranchReader,
+  store?: () => readonly Run[],
+) {
+  if (run.after?.length || (run.hold && !run.cancelledAt)) return undefined;
+  if (!runTasks(run).every((id) => read.views.has(id))) return undefined;
+  const listed: Listed = { views: read.views, tasksOf: new Map(), unreadable: new Map() };
+  return yield* judgedOne(e, home, run, listed, git, {}, store);
 });
 
 /**

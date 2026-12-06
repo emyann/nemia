@@ -1430,7 +1430,7 @@
     },
     {
       "term": "Wait point",
-      "meaning": "the one place a gate, a hold and a release are read (`waitState`, `packages/agent-orchestrator/src/wait-point/wait-point.ts`) and completed (`WaitPoint`, `packages/agent-orchestrator/src/wait-point/wait-point.store.ts`), shaped like Effect's `DurableDeferred`: a named wait, a token naming one wait of one run, and a result that code outside the run completes.",
+      "meaning": "the one place a gate, a hold and a release are read (`waitState`, `packages/agent-orchestrator/src/wait-point/wait-point.ts`) and completed (`WaitPoint`, `packages/agent-orchestrator/src/wait-point/wait-point.store.ts`), shaped like Effect's DurableDeferred: a named wait, a token naming one wait of one run, and a result that code outside the run completes.",
       "type": "WaitPointName"
     }
   ]

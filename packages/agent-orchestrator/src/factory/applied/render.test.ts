@@ -511,6 +511,21 @@ describe('what a render refuses by name, with nothing of it to write', () => {
     assert.deepEqual(none.refusals, []);
     assert.equal('labelValues' in none.wiring, false);
   });
+  test('the label keys every card carries, rendered from a parameter into the wiring; a key no label takes is refused naming it; empty wires none', () => {
+    const { dir } = exported();
+    edit(dir, 'nemia.yaml', (spec) => {
+      spec.parameters = { ...spec.parameters, v: { type: 'string', default: '' } };
+      spec.requiredLabels = '${{ parameters.v }}';
+    });
+    const taken = rendered(dir, ['v=team stage']).out;
+    assert.deepEqual(taken.refusals, []);
+    assert.deepEqual(taken.wiring.requiredLabels, ['team', 'stage']);
+    const refused = rendered(dir, ['v=kind']).out;
+    assert.equal(refused.refusals.length, 1, refused.refusals.join('\n'));
+    assert.ok(refused.refusals[0].includes('--set v='), refused.refusals[0]);
+    assert.equal(refused.wiring.requiredLabels, undefined);
+    assert.equal('requiredLabels' in rendered(dir, ['v=']).out.wiring, false);
+  });
   test("the radius's globs, rendered from parameters into the wiring and the factory's file, and the first workflow passed through", () => {
     const { dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {

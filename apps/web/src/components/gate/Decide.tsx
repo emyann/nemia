@@ -506,7 +506,8 @@ function InFull({ sensitive, touched }: { sensitive: readonly SensitiveDiff[]; t
   );
 }
 
-const LINE_CLASS: Record<DiffLine, string> = {
+/** A diff's line coloured by its kind: a run's diff here, and a proposal's field (`ProposalDiff`). */
+export const DIFF_LINE_CLASS: Record<DiffLine, string> = {
   meta: 'font-semibold text-on-surface-variant',
   hunk: 'bg-surface-container-highest text-on-surface-variant',
   added: 'bg-surface-container-high text-on-surface',
@@ -543,7 +544,7 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
           {file.lines.map((line, i) => {
             const kind = diffLine(line);
             return (
-              <span key={i} data-line={kind} className={cn('block w-max min-w-full whitespace-pre px-2', LINE_CLASS[kind])}>
+              <span key={i} data-line={kind} className={cn('block w-max min-w-full whitespace-pre px-2', DIFF_LINE_CLASS[kind])}>
                 {line || ' '}
               </span>
             );

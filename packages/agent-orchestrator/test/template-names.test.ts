@@ -25,6 +25,7 @@ const KEPT_NAMES: Readonly<Record<string, string>> = {
   door: "the core's own word for the layer in front of a store (a door)",
   github: 'a host and a builtin server the core ships: the servers it offers, the host a template follows',
   labelValues: "the core's own setting, `spec.labelValues`, which a template's parameter is named after",
+  requiredLabels: "the core's own setting, `spec.requiredLabels`, which a template's parameter is named after",
   land: "the core's own verb: `nemia land` and the git place's `land`",
   next: 'plain English: the next step of a list',
   storeRoot: "the core's own word for the store's folder, which a template's parameter is named after",

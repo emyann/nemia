@@ -340,6 +340,11 @@
       "type": "SkillOffer"
     },
     {
+      "term": "Line offer",
+      "meaning": "what the skill picker offers to write once a skill is added: nothing where the layer's instructions name the skill already, or one line that names it and says when to load it, prefilled from its description and written only when the person presses, as `lineOf` names it (`apps/web/src/lib/skills.ts`, proved by `apps/web/contracts/skill-line.contract.ts`), drawn by `apps/web/src/components/agent/SkillPicker.tsx`.",
+      "type": "LineOffer"
+    },
+    {
       "term": "Feed status",
       "meaning": "whether the board's live feed is connecting, open or down.",
       "type": "FeedStatus",

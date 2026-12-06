@@ -174,6 +174,9 @@ export function AgentForm({
             given={listing?.given ?? []}
             onSkills={(skills) => setForm((f) => ({ ...f, skills }))}
             onCopied={onSkillCopied}
+            layer="agent"
+            body={form.body}
+            onBody={(body) => setForm((f) => ({ ...f, body }))}
           />
         )}
         {!readOnly && <SkillToolNote form={form} setKey={setKey} />}

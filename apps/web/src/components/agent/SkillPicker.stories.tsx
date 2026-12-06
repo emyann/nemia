@@ -11,7 +11,7 @@ import { saysReading, Unread } from '../../../.storybook/unread';
 const meta: Meta<typeof SkillPicker> = {
   title: 'Store/SkillPicker',
   component: SkillPicker,
-  args: { skills: 'write-a-note', given: scribe.given, onSkills: fn() },
+  args: { skills: 'write-a-note', given: scribe.given, onSkills: fn(), layer: 'agent', body: 'You write notes.', onBody: fn() },
   render: (args) => (
     <QueryClientProvider client={seeded([[skillsQuery.queryKey, skillPlaces]])}>
       <SkillPicker {...args} />
@@ -70,5 +70,34 @@ export const ReadingTheSkills: Story = {
   play: async (context) => {
     await userEvent.click(within(context.canvasElement).getByRole('button', { name: 'Add a skill' }));
     await saysReading('Reading the skills…')(context);
+  },
+};
+
+/** Added, a skill offers the line that names it, prefilled from its description; Write the line hands the instructions back with it. */
+export const LineOffered: Story = {
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a skill' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
+    const line = within(sheet).getByRole('textbox', { name: 'Line for its instructions' });
+    await expect(line).toHaveValue('Load the `ask-first` skill when the work calls for it: What ask-first does, as its SKILL.md says it.');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Write the line' }));
+    await expect(args.onBody).toHaveBeenCalledWith(
+      'You write notes.\n\nLoad the `ask-first` skill when the work calls for it: What ask-first does, as its SKILL.md says it.\n',
+    );
+  },
+};
+
+/** Added where the instructions name the skill already: no line is offered, and the sheet says so. */
+export const NamedAlready: Story = {
+  args: { body: 'Load the `ask-first` skill when a decision is open.' },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a skill' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
+    await expect(within(sheet).queryByRole('textbox', { name: 'Line for its instructions' })).toBeNull();
+    await expect(within(sheet).getByText('Its instructions name this skill already.')).toBeVisible();
   },
 };

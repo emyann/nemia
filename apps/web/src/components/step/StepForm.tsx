@@ -18,6 +18,7 @@ import { Button, Checkbox, Select, SelectItem, TextField } from '@/components/ui
 import { Markdown } from '../markdown/Markdown';
 import { AmountField } from '../field/AmountField';
 import { AgentLayers, PolicyLayer } from './StepLayers';
+import { SkillPicker } from '../agent/SkillPicker';
 
 /** A change to the whole draft, made in one step so a key and what comes with it land together. */
 export type DraftUpdate = (change: (steps: DraftStep[]) => DraftStep[]) => void;
@@ -262,6 +263,18 @@ function KeyInput({
       );
       break;
     }
+    case 'skills':
+      control = (
+        <SkillPicker
+          layer="step"
+          skills={((value as string[] | null) ?? []).join(', ')}
+          given={[]}
+          onSkills={(line) => set(key, listOf(line) as never)}
+          body={step.own ? step.own.body : step.body}
+          onBody={(words) => update((all) => setBody(all, step.name, words))}
+        />
+      );
+      break;
     case 'count':
     case 'dollars':
       control = (

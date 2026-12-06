@@ -1,3 +1,4 @@
+import type { LineOf, WithLine } from '../../contracts/skill-line.contract.ts';
 import type { OfferOf } from '../../contracts/skill-offer.contract.ts';
 import type { GivenSkill, SkillCost, SkillSource } from './api/library.ts';
 import type { SkillDetail, SkillPlace, SkillUser } from './api/skills.ts';
@@ -61,6 +62,31 @@ export const offerOf: OfferOf = (row, given) => {
   if (row.from === 'builtin' && row.found) return { kind: 'found', where: row.found };
   return { kind: given.includes(row.name) ? 'given' : 'add', copy: row.from === 'builtin' };
 };
+
+/**
+ * What the picker offers to write for the skill just added: nothing where the instructions name it already (its name in backticks), else a
+ * line, "Load the `name` skill when …", prefilled from its description: what the description says after an opening "Use when" or "When",
+ * else "the work calls for it" and the description whole.
+ * @param skill The skill added: its name and its description, null where none reads.
+ * @param body The instructions of the layer it is added to.
+ */
+export const lineOf: LineOf = (skill, body) => {
+  if (body.includes(`\`${skill.name}\``)) return { kind: 'named' };
+  const said = (skill.description ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.]+$/, '')
+    .trim();
+  const rest = said.replace(/^(?:use (?:this skill |it )?)?when\s+/i, '');
+  const when = rest !== said && rest.length > 0 ? rest : said.length > 0 ? `the work calls for it: ${said}` : 'the work calls for it';
+  return { kind: 'offer', line: `Load the \`${skill.name}\` skill when ${when}.` };
+};
+
+/**
+ * The instructions with the line written at their end, as a paragraph of its own.
+ * @param body The instructions of the layer, as written.
+ * @param line The line to write, one line with no white space around it.
+ */
+export const withLine: WithLine = (body, line) => (body.trim().length === 0 ? `${line}\n` : `${body.trimEnd()}\n\n${line}\n`);
 
 /**
  * A skill's form as a person types it: its name (its folder), a title, what it does, and its instructions, each a line or a text as

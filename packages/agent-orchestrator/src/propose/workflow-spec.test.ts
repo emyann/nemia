@@ -37,6 +37,11 @@ test("a step's keys in the form the spec carries them: a list a file writes `a, 
   assert.deepEqual(step?.keys, { after: ['a', 'c'], agent: 'x' });
 });
 
+test("a step's skills, which a file writes \`a, b\`, are carried as its names", () => {
+  const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nskills: a, b\n---\nDo b.\n' }]).steps;
+  assert.deepEqual(step?.keys, { skills: ['a', 'b'] });
+});
+
 test('markdown in capitals is markdown: a README.MD is the README, and no .MD is among the other files', () => {
   const spec = workflowSpecOf([
     { name: 'README.MD', text: '# Flow\n' },

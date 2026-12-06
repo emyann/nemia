@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Button, SideSheet } from '@/components/ui/ds';
+import { Button, SideSheet, TextField } from '@/components/ui/ds';
 import { copySkill, skillsQuery, type SkillPlace, type SkillRow } from '../../lib/api/skills.ts';
 import { type GivenSkill } from '../../lib/api/library.ts';
 import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
-import { costWords, givenRows, offerOf, PLACE_LABELS } from '../../lib/skills';
+import { costWords, givenRows, lineOf, offerOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
 import { Pending, Reading, ReadingLines } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
@@ -17,14 +17,21 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * name — and Nemia's builtin skills, which an agent of yours finds by name, last. Beside a builtin skill Copy writes it into your
  * library, for a person who wants to change it.
  *
- * Adding and removing edit the form's `skills:` line, saved with the agent. A copy does not wait for Save: it writes your library at
- * once, and the sheet says so.
+ * Adding and removing edit the form's `skills:` line, saved with the layer: the agent, or the step (`layer`). A copy does not wait for Save:
+ * it writes your library at once, and the sheet says so.
+ *
+ * Under a skill added while the sheet is open, it offers one line that names it, "Load the `skill` skill when …", prefilled from the skill's
+ * description and editable; Write the line puts it at the end of the layer's instructions (`body`, handed back by `onBody`). Never written
+ * unasked: a skill listed is offered to a session by its description. Where the instructions name the skill already, it says so.
  */
 export function SkillPicker({
   skills,
   given,
   onSkills,
   onCopied,
+  layer,
+  body,
+  onBody,
 }: {
   /** The form's `skills:` line. */
   skills: string;
@@ -33,8 +40,15 @@ export function SkillPicker({
   onSkills: (line: string) => void;
   /** Called once a copy is written, before anything is read again. */
   onCopied?: () => Promise<void>;
+  /** The layer the skills are given in: an agent's, or one step's. It sets the words the picker says. */
+  layer: 'agent' | 'step';
+  /** The instructions of that layer: the agent's, or the step's own words. */
+  body: string;
+  /** Called with the instructions once the line is written at their end. */
+  onBody: (body: string) => void;
 }) {
   const { data: places, error } = useQuery(skillsQuery);
+  const [added, setAdded] = useState<readonly string[]>([]);
   const names = skillList(skills);
   const rows = givenRows(names, given, places);
   const [open, setOpen] = useState(false);
@@ -44,7 +58,7 @@ export function SkillPicker({
       <p className="text-body-small font-medium">Skills</p>
       <GivenSkills
         rows={rows}
-        none="It gives no skills: its sessions are told its instructions alone."
+        none={layer === 'agent' ? 'It gives no skills: its sessions are told its instructions alone.' : 'It adds no skills.'}
         action={(row) => (
           <Button
             variant="outlined"
@@ -60,7 +74,15 @@ export function SkillPicker({
         <Button variant="outlined" size="xsmall" onPress={() => setOpen(true)}>
           Add a skill
         </Button>
-        <SideSheet variant="modal" title="Add a skill" isOpen={open} onClose={() => setOpen(false)}>
+        <SideSheet
+          variant="modal"
+          title="Add a skill"
+          isOpen={open}
+          onClose={() => {
+            setOpen(false);
+            setAdded([]);
+          }}
+        >
           {open && (
             <div className="space-y-5">
               <p className="text-body-small text-on-surface-variant">
@@ -82,8 +104,15 @@ export function SkillPicker({
                   key={place.from}
                   place={place}
                   given={names}
-                  onAdd={(name) => onSkills(withSkill(skills, name))}
+                  onAdd={(name) => {
+                    onSkills(withSkill(skills, name));
+                    setAdded((was) => (was.includes(name) ? was : [...was, name]));
+                  }}
                   onCopied={onCopied}
+                  added={added}
+                  layer={layer}
+                  body={body}
+                  onBody={onBody}
                 />
               ))}
             </div>
@@ -91,7 +120,8 @@ export function SkillPicker({
         </SideSheet>
         <p className="text-body-small text-on-surface-variant">
           <code className="font-mono">skills:</code> — Claude Code skills, found in your library, then the repository's{' '}
-          <code className="font-mono">.claude/skills/</code>, then Nemia's own. Saved with the agent.
+          <code className="font-mono">.claude/skills/</code>, then Nemia's own.{' '}
+          {layer === 'agent' ? 'Saved with the agent.' : 'Saved with the workflow.'}
         </p>
       </div>
     </div>
@@ -104,11 +134,19 @@ function Place({
   given,
   onAdd,
   onCopied,
+  added,
+  layer,
+  body,
+  onBody,
 }: {
   place: SkillPlace;
   given: readonly string[];
   onAdd: (name: string) => void;
   onCopied?: () => Promise<void>;
+  added: readonly string[];
+  layer: 'agent' | 'step';
+  body: string;
+  onBody: (body: string) => void;
 }) {
   const queryClient = useQueryClient();
   const copy = useMutation({
@@ -151,6 +189,10 @@ function Place({
               given={given}
               copying={copy.isPending && copy.variables === row.name}
               busy={copy.isPending}
+              added={added.includes(row.name)}
+              layer={layer}
+              body={body}
+              onBody={onBody}
               onAdd={() => onAdd(row.name)}
               onCopy={() => copy.mutate(row.name)}
             />
@@ -167,6 +209,10 @@ function Offered({
   given,
   copying,
   busy,
+  added,
+  layer,
+  body,
+  onBody,
   onAdd,
   onCopy,
 }: {
@@ -174,53 +220,107 @@ function Offered({
   given: readonly string[];
   copying: boolean;
   busy: boolean;
+  added: boolean;
+  layer: 'agent' | 'step';
+  body: string;
+  onBody: (body: string) => void;
   onAdd: () => void;
   onCopy: () => void;
 }) {
   const offer = offerOf(row, given);
   return (
-    <li data-offered-skill={row.name} className="flex items-start gap-3 px-3 py-2">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="font-mono text-body-small font-medium">{row.name}</span>
-          {row.entry && row.entry.name !== row.name && <span className="text-body-small text-on-surface-variant">{row.entry.name}</span>}
-          {row.usedBy.length > 0 && <span className="text-body-small text-on-surface-variant">given by {row.usedBy.join(', ')}</span>}
-        </p>
-        {row.entry && <p className="text-body-small text-on-surface-variant">{row.entry.description}</p>}
-        {offer.kind === 'refused' && (
-          <p data-offer-refused className="font-mono text-body-small whitespace-pre-wrap break-words text-failure">
-            {offer.why}
+    <li data-offered-skill={row.name} className="space-y-2 px-3 py-2">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-mono text-body-small font-medium">{row.name}</span>
+            {row.entry && row.entry.name !== row.name && <span className="text-body-small text-on-surface-variant">{row.entry.name}</span>}
+            {row.usedBy.length > 0 && <span className="text-body-small text-on-surface-variant">given by {row.usedBy.join(', ')}</span>}
           </p>
-        )}
-        {row.cost && offer.kind !== 'refused' && <p className="text-body-small text-on-surface-variant">{costWords(row.cost)}</p>}
-      </div>
-      <div className="shrink-0">
-        <div className="flex items-center gap-2">
-          {offer.kind === 'add' && (
-            <Button variant="outlined" size="xsmall" aria-label={`Add ${row.name}`} onPress={onAdd}>
-              Add
-            </Button>
+          {row.entry && <p className="text-body-small text-on-surface-variant">{row.entry.description}</p>}
+          {offer.kind === 'refused' && (
+            <p data-offer-refused className="font-mono text-body-small whitespace-pre-wrap break-words text-failure">
+              {offer.why}
+            </p>
           )}
-          {offer.kind === 'given' && <span className="text-body-small text-on-surface-variant">given</span>}
-          {(offer.kind === 'add' || offer.kind === 'given') && offer.copy && (
-            <Button
-              icon={copying ? Pending : undefined}
-              variant="outlined"
-              size="xsmall"
-              aria-label={`Copy ${row.name}`}
-              onPress={onCopy}
-              isDisabled={busy}
-            >
-              {copying ? 'Copying…' : 'Copy'}
-            </Button>
+          {row.cost && offer.kind !== 'refused' && <p className="text-body-small text-on-surface-variant">{costWords(row.cost)}</p>}
+        </div>
+        <div className="shrink-0">
+          <div className="flex items-center gap-2">
+            {offer.kind === 'add' && (
+              <Button variant="outlined" size="xsmall" aria-label={`Add ${row.name}`} onPress={onAdd}>
+                Add
+              </Button>
+            )}
+            {offer.kind === 'given' && <span className="text-body-small text-on-surface-variant">given</span>}
+            {(offer.kind === 'add' || offer.kind === 'given') && offer.copy && (
+              <Button
+                icon={copying ? Pending : undefined}
+                variant="outlined"
+                size="xsmall"
+                aria-label={`Copy ${row.name}`}
+                onPress={onCopy}
+                isDisabled={busy}
+              >
+                {copying ? 'Copying…' : 'Copy'}
+              </Button>
+            )}
+          </div>
+          {offer.kind === 'found' && (
+            <span className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
+              {offer.where === 'user' ? 'in' : 'given from'} <SkillSourceBadge from={offer.where} />
+            </span>
           )}
         </div>
-        {offer.kind === 'found' && (
-          <span className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
-            {offer.where === 'user' ? 'in' : 'given from'} <SkillSourceBadge from={offer.where} />
-          </span>
-        )}
       </div>
+      {added && <LineOffer name={row.name} description={row.entry?.description ?? null} layer={layer} body={body} onBody={onBody} />}
     </li>
+  );
+}
+
+/**
+ * The line that names a skill just added, offered for the layer's instructions: nothing but a note where they name it already; else the
+ * line, prefilled and editable, and Write the line, which puts it at their end. Blank, it is not written.
+ */
+function LineOffer({
+  name,
+  description,
+  layer,
+  body,
+  onBody,
+}: {
+  name: string;
+  description: string | null;
+  layer: 'agent' | 'step';
+  body: string;
+  onBody: (body: string) => void;
+}) {
+  const offer = lineOf({ name, description }, body);
+  const [typed, setTyped] = useState<string | null>(null);
+  if (offer.kind === 'named') {
+    return (
+      <p data-line-named className="text-body-small text-on-surface-variant">
+        {layer === 'agent' ? 'Its instructions' : "The step's words"} name this skill already.
+      </p>
+    );
+  }
+  const line = (typed ?? offer.line).trim();
+  return (
+    <div data-line-offer className="space-y-2">
+      <TextField
+        label={layer === 'agent' ? 'Line for its instructions' : "Line for the step's words"}
+        value={typed ?? offer.line}
+        onChange={setTyped}
+        supportingText="Optional: a session is offered the skill by its description, and this line says when to load it."
+      />
+      <Button
+        variant="outlined"
+        size="xsmall"
+        isDisabled={line.length === 0 || /[\r\n]/.test(line)}
+        onPress={() => onBody(withLine(body, line))}
+      >
+        Write the line
+      </Button>
+    </div>
   );
 }

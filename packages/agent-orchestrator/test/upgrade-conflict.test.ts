@@ -311,7 +311,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     assert.deepEqual(proposing.proposed, { kind: 'Workflow', name: 'dev', proposal }, 'the Workflow dev, as the choices compose it');
     const made = await proposalIn('crew', proposal);
     assert.equal(made.status.phase, 'waiting');
-    assert.deepEqual(made.status.proposedBy, {}, 'the person, from a shell with no session token');
+    assert.deepEqual(made.status.proposedBy, { user: 'owner' }, 'the owner, from a shell with no session token');
     assert.deepEqual(
       made.status.changes.map((c: { resource: string; name: string; verb: string }) => [c.resource, c.name, c.verb]),
       [['workflows', 'dev', 'update']],

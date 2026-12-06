@@ -113,7 +113,7 @@ test('the owner’s tokens survive the move: five of them, one named operator, s
       const who: Record<string, unknown> = {};
       for (const name of ['laptop', 'phone', 'board', 'operator', 'ci', 'moved']) {
         const record = yield* tokens.standing.read(tokenDigest(name));
-        who[name] = record === null ? null : callerOf(false, 'standing', standingOf(record), null, false, now);
+        who[name] = record === null ? null : callerOf(true, 'standing', standingOf(record), null, false, now);
       }
       return who;
     }),

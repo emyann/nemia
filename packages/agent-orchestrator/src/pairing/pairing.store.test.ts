@@ -70,7 +70,12 @@ test('a pairing asked, approved by its code and claimed answers a token of the p
   const claimed = claimedNow(home, asked.id, asked.secret, T0 + 3);
   assert.equal(claimed.phase, 'claimed');
   assert.equal(claimed.name, 'laptop');
-  assert.deepEqual(standingTokenOf(home, tokenDigest(claimed.token ?? '')), { name: 'laptop', createdAt: new Date(T0 + 3).toISOString() });
+  assert.deepEqual(standingTokenOf(home, tokenDigest(claimed.token ?? '')), {
+    name: 'laptop',
+    createdAt: new Date(T0 + 3).toISOString(),
+    user: 'owner',
+    mintedBy: 'owner',
+  });
   refusedAs(() => claimedNow(home, asked.id, asked.secret, T0 + 4), Conflict);
   assert.deepEqual(
     standingTokens(home).map((t) => t.name),

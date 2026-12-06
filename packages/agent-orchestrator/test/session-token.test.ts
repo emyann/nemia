@@ -123,8 +123,6 @@ describe('a step is filed a session token, which names its agent while its try i
       run: id,
       workflow: caller.workflow,
       step: 'implement',
-      token: null,
-      roles: null,
       asks: false,
     });
   });
@@ -235,8 +233,6 @@ describe("a session that is no run's is live while its task has not settled, in 
       run: null,
       workflow: null,
       step: null,
-      token: null,
-      roles: null,
       asks: false,
     });
     stage.board().settle(task, 'succeeded', undefined);
@@ -304,7 +300,10 @@ test('nemia token add mints a token for a user, answered once; ls lists it by na
   const text = JSON.stringify(listed);
   assert.ok(!text.includes(added.token) && !text.includes(tokenDigest(added.token)), 'neither the token nor its digest is listed');
 
-  await assert.rejects(handled(TOKEN_ADD, { name: 'cli-ops' }, over), (err: unknown) => (err as { _tag?: string })._tag === 'Conflict');
+  await assert.rejects(
+    handled(TOKEN_ADD, { name: 'cli-ops', user: 'operator' }, over),
+    (err: unknown) => (err as { _tag?: string })._tag === 'Conflict',
+  );
   await assert.rejects(
     handled(TOKEN_ADD, { name: 'cli-x', factory: 'a' }, over),
     (err: unknown) => (err as { _tag?: string })._tag === 'Invalid',

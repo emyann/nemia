@@ -20,10 +20,10 @@ import {
   type UserRole,
 } from 'objects';
 import type { Args } from '../command/command.ts';
-import { OWNER } from '../caller/caller.ts';
+import { OWNER } from '../caller/index.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { builtinClusterRoleBindings } from '../role/builtin.ts';
+import { builtinClusterRoleBindings } from '../role/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { reviewOf } from './review.ts';
 import { tokenExpired } from './token.ts';

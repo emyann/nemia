@@ -3,7 +3,7 @@
  * `system:<what its token was minted for>:<its factory, or store>:<its name>`, and every caller is in `system:authenticated`.
  */
 import type { SelfSubjectReview } from 'objects';
-import type { ProposalCaller } from '../caller/caller.ts';
+import type { ProposalCaller } from '../caller/index.ts';
 
 /**
  * The review a caller is: its name, and its groups.

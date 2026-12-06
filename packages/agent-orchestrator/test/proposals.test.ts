@@ -763,6 +763,7 @@ test('a user other than the owner approving is judged by the bindings that name 
       ],
     }),
   );
+  await bound('tokapp', 'reviewer-ops', ['workflows'], ['update']);
   await ruleConfirmed('reviewer-ops', {
     factory: 'tokapp',
     resources: ['workflows'],
@@ -786,7 +787,7 @@ test('a user other than the owner approving is judged by the bindings that name 
     'a user no binding names holds nothing',
   );
   await run(
-    roleBindingPut(OWNER, 'tokapp', 'reviewer-ops-approves', {
+    roleBindingPut(OWNER, 'tokapp', 'reviewer-ops-as-user', {
       roleRef: { kind: 'Role', name: 'approver' },
       subjects: [{ kind: 'User', name: 'reviewer-ops' }],
     }),
@@ -805,7 +806,7 @@ test('a user other than the owner approving is judged by the bindings that name 
     ),
   );
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
-  await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-approves'));
+  await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-as-user'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('tokapp', q.metadata.name));
   assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');

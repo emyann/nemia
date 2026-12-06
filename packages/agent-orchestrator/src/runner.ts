@@ -626,7 +626,7 @@ export { boardBase, linkClaimed, pairingClaimed } from './pairing/commands.verb.
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
 export { usersMoved } from './token/users.verb.ts';
-export { reviewOf } from './token/review.ts';
+export { reviewOf } from './token/index.ts';
 export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/ticket.ts';
 export {
   addressKind,
@@ -677,7 +677,7 @@ export {
 } from './role/index.ts';
 export { boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
-export type { TokenSubject } from './token/token.ts';
+export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';

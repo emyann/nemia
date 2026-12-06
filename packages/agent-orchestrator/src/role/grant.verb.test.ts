@@ -96,7 +96,10 @@ test('every request is handed the built-in binding that grants discovery and hea
         const builtin = (yield* boundGrantsFor(factory)).filter((grant) => grant.binding.name === 'system:discovery');
         assert.equal(builtin.length, 1);
         assert.deepEqual(builtin[0]?.subjects, [{ kind: 'Group', name: 'system:authenticated' }]);
-        assert.deepEqual(builtin[0]?.rules, [{ resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] }]);
+        assert.deepEqual(builtin[0]?.rules, [
+          { resources: ['discovery', 'health'], resourceNames: [], verbs: ['get'] },
+          { resources: ['selfsubjectreview'], resourceNames: [], verbs: ['get'] },
+        ]);
         assert.equal(builtin[0]?.binding.namespace, null);
       }
     }),
@@ -138,7 +141,7 @@ test('a user other than the owner is granted only what a binding that names it g
     Effect.gen(function* () {
       const door = yield* RoleDoor;
       yield* door.clusterRoles.write({ namespace: null, name: 'reader', since: SINCE, spec: { rules: [READ_RUNS] } });
-      const request = { resource: 'runs', verb: 'get', factory: 'acme', name: null } as never;
+      const request = { resource: 'runs', subresource: null, verb: 'get', factory: 'acme', name: null, run: null } as never;
       const operator = { kind: 'user', name: 'operator' } as const;
       assert.equal((yield* grantAnswered(request, operator)).decision, 'ungranted');
       yield* door.clusterBindings.write({

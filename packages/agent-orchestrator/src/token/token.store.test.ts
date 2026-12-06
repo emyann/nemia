@@ -89,7 +89,7 @@ test('two mints of one name at once make one token, and the other is a Conflict'
   );
 });
 
-test('a token file of before the keyspace is imported, read by its digest, and moved aside', () => {
+test('a token file of before the keyspace is imported and moved aside, and is unmoved until users move it', () => {
   const home = aStore();
   const digest = tokenDigest('an-old-token');
   fs.mkdirSync(path.join(home, 'person-tokens'), { recursive: true });
@@ -97,7 +97,12 @@ test('a token file of before the keyspace is imported, read by its digest, and m
     path.join(home, 'person-tokens', `${digest}.json`),
     JSON.stringify({ name: 'old', createdAt: '2026-01-01T00:00:00.000Z' }),
   );
-  assert.equal(standingTokenOf(home, digest)?.name, 'old');
+  assert.equal(standingTokenOf(home, digest), undefined, 'a record that says no user is not a standing token');
+  const unmoved = Effect.runSync(Effect.flatMap(TokenDoor, (door) => door.standing.unmoved()).pipe(Effect.provide(tokenDoorAt(home))));
+  assert.deepEqual(
+    unmoved.map((record) => record.name),
+    ['old'],
+  );
   assert.deepEqual(fs.readdirSync(path.join(home, 'person-tokens')), []);
   assert.ok(fs.existsSync(path.join(home, 'imported', 'person-tokens', `${digest}.json`)));
 });
@@ -125,7 +130,7 @@ test('the tokens are listed by name and date, never by digest', () => {
     ['laptop', 'phone'],
     'by name',
   );
-  for (const entry of listed) assert.deepEqual(Object.keys(entry).sort(), ['createdAt', 'name']);
+  for (const entry of listed) assert.deepEqual(Object.keys(entry).sort(), ['createdAt', 'mintedBy', 'name', 'user']);
   const text = JSON.stringify(listed);
   for (const token of [first, second]) {
     assert.ok(!text.includes(token), 'no token');

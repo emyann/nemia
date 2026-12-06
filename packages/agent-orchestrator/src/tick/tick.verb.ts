@@ -292,7 +292,14 @@ const followedEngine = Effect.fn('followedEngine')(function* (e: Engine, ws: Wor
     const { entries, cursor, expired } = yield* e.feed(ws.cursor);
     const back = cursor < ws.cursor || expired !== undefined;
     ws.cursor = cursor;
-    return back ? [...open] : [...evictedBy(entries.map((f) => f.taskId), new Set(ws.runs.keys()))];
+    return back
+      ? [...open]
+      : [
+          ...evictedBy(
+            entries.map((f) => f.taskId),
+            new Set(ws.runs.keys()),
+          ),
+        ];
   });
   return yield* read.pipe(
     Effect.catch((err) =>

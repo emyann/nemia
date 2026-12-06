@@ -148,7 +148,7 @@ export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
  */
 export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;
 
-/** Where every unfinished run's open mark is: a mark's key is its run's id beneath it, written by the Run door and closed by the run controller. */
+/** Where every unfinished run's open mark is: its key is the run's id beneath it, written by the Run door, closed by the run controller. */
 export const OPENRUNS_PREFIX = '/registry/openruns/';
 
 /** Where the keyspace says that the open marks were built for every run the store held when this version first opened it. */

@@ -90,10 +90,7 @@ const controlled = (
             passes++;
             seen.push(pass.runs.map((a) => a.run.id));
           }),
-        ).pipe(
-          Effect.provide(clock.layer),
-          Effect.provideService(StoreWrites, hub),
-        ),
+        ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub)),
       );
       yield* Effect.promise(() =>
         drive({ clock, passes: () => passes, seen: () => seen, publish: (name) => void Effect.runSync(PubSub.publish(hub, name)) }),
@@ -134,21 +131,36 @@ test('a write of the status the controller alone writes wakes nothing', WAITED, 
   });
 });
 
-test('with nothing written, nothing is read for twenty-nine seconds, and the backstop at thirty names every open run once', WAITED, async (t) => {
-  const planted = await plantedRuns();
-  await controlled(t, [{}], async ({ clock, passes, seen }) => {
-    await until(t, () => passes() >= 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-    assert.deepEqual([...(seen()[0] ?? [])].sort(), [...planted].sort(), 'the first pass reconciles every open run');
-    const before = seen().length;
-    await clock.adjust(29_000);
-    const clocked = seen().slice(before).flat();
-    assert.ok(clocked.every((id) => id === planted[0] || id === planted[1]), 'only runs a clock keeps from rest are looked at before the backstop');
-    await clock.adjust(1_000);
-    await until(t, () => seen().slice(before).some((ids) => planted.every((id) => ids.includes(id))), 'the backstop names both runs', {
-      bell: clock.bell,
+test(
+  'with nothing written, nothing is read for twenty-nine seconds, and the backstop at thirty names every open run once',
+  WAITED,
+  async (t) => {
+    const planted = await plantedRuns();
+    await controlled(t, [{}], async ({ clock, passes, seen }) => {
+      await until(t, () => passes() >= 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+      assert.deepEqual([...(seen()[0] ?? [])].sort(), [...planted].sort(), 'the first pass reconciles every open run');
+      const before = seen().length;
+      await clock.adjust(29_000);
+      const clocked = seen().slice(before).flat();
+      assert.ok(
+        clocked.every((id) => id === planted[0] || id === planted[1]),
+        'only runs a clock keeps from rest are looked at before the backstop',
+      );
+      await clock.adjust(1_000);
+      await until(
+        t,
+        () =>
+          seen()
+            .slice(before)
+            .some((ids) => planted.every((id) => ids.includes(id))),
+        'the backstop names both runs',
+        {
+          bell: clock.bell,
+        },
+      );
     });
-  });
-});
+  },
+);
 
 test('with no run and nothing unsettled, the loop reads nothing between backstops', WAITED, async (t) => {
   await controlled(t, [{}], async ({ clock, passes }) => {
@@ -187,28 +199,32 @@ test(
   },
 );
 
-test('a step that fails with a refusal is tried again after a wait that doubles, the keys held until then, and no pass is reported', WAITED, async (t) => {
-  let broken = true;
-  await controlled(
-    t,
-    [{}],
-    async ({ clock, passes }) => {
-      await until(t, () => clock.asked.includes(1_000), 'the first retry asked after one second', { bell: clock.bell });
-      await clock.adjust(1_000);
-      await until(t, () => clock.asked.includes(2_000), 'the second retry asked after two seconds', { bell: clock.bell });
-      assert.equal(passes(), 0, 'a step that failed is no pass');
-      broken = false;
-      await clock.adjust(2_000);
-      await until(t, () => passes() === 1, 'the step that reads again is a pass', { bell: clock.bell });
-    },
-    {
-      disk: () => {
-        if (broken) throw new Invalid({ message: 'the disk reading broke: read it with nemia doctor' });
-        return undefined;
+test(
+  'a step that fails with a refusal is tried again after a wait that doubles, the keys held until then, and no pass is reported',
+  WAITED,
+  async (t) => {
+    let broken = true;
+    await controlled(
+      t,
+      [{}],
+      async ({ clock, passes }) => {
+        await until(t, () => clock.asked.includes(1_000), 'the first retry asked after one second', { bell: clock.bell });
+        await clock.adjust(1_000);
+        await until(t, () => clock.asked.includes(2_000), 'the second retry asked after two seconds', { bell: clock.bell });
+        assert.equal(passes(), 0, 'a step that failed is no pass');
+        broken = false;
+        await clock.adjust(2_000);
+        await until(t, () => passes() === 1, 'the step that reads again is a pass', { bell: clock.bell });
       },
-    },
-  );
-});
+      {
+        disk: () => {
+          if (broken) throw new Invalid({ message: 'the disk reading broke: read it with nemia doctor' });
+          return undefined;
+        },
+      },
+    );
+  },
+);
 
 test('a lease that fails before a pass ends the loop with its failure', async () => {
   const lost = await stage.runWith(

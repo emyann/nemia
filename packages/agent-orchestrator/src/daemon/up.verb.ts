@@ -468,20 +468,11 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const ws = freshWorkingSet({ finished, settled });
     workingSetGiven(e, ws);
     const held = () => [...ws.advanced.values()];
-    for (const sweep of [free(held, finished, settled), recording(held, ws.statsTried, finished, settled)]) yield* Effect.forkScoped(over(e)(sweep));
+    for (const sweep of [free(held, finished, settled), recording(held, ws.statsTried, finished, settled)])
+      yield* Effect.forkScoped(over(e)(sweep));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
-    yield* Effect.forkScoped(
-      Deferred.await(answered).pipe(
-        Effect.andThen(
-          disk(
-            held,
-            (read) => void (measured = read),
-          ),
-        ),
-        over(e),
-      ),
-    );
+    yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(retain([leaseRelease(runningRelease())])), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(releaseCheck(runningRelease()))));
     let ready: Readiness | undefined;

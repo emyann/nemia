@@ -152,7 +152,8 @@ const MEMO = freshWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */
 const verified = () => runWith(h.e, tickRun({ repo: ROOT, workingSet: MEMO, verifyRest: true }));
 /** A pass as the daemon makes it: the memo trusted. */
-const measured = async (memo = MEMO) => (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
+const measured = async (memo = MEMO) =>
+  (await runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: false }))).cost! satisfies PassCost;
 
 /**
  * Passes until every run but those in flight has finished and the memo answers it: filed, admitted, started, signed, settled, at rest. A

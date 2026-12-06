@@ -342,21 +342,7 @@ export const feedPass = (
     foldFeed(memo.fold, read.lines);
     memo.cursor = read.cursor;
     memo.generation = end?.generation;
-    const lines = feedChanges(
-      memo.fold,
-      now,
-      at,
-      gone,
-      pause,
-      conflicts,
-      readiness,
-      resumed,
-      missing,
-      clashes,
-      waits,
-      ungranted,
-      nemia,
-    );
+    const lines = feedChanges(memo.fold, now, at, gone, pause, conflicts, readiness, resumed, missing, clashes, waits, ungranted, nemia);
     const size = end?.cursor ?? 0;
     if (!lines.length) return { lines, before: size, after: size, leading: '' };
     const appended = yield* door.lines.append(lines);

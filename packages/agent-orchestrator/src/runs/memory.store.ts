@@ -242,7 +242,8 @@ function runsOf(st: State) {
       return true;
     },
     stamps: () => new Map([...st.versions].filter(([id]) => st.records.has(id)).map(([id, v]) => [id, String(v)])),
-    fromCards: (cards) => cards.flatMap((card) => [...st.records.values()].filter((r) => r.from?.inbox === card).map((r) => readOf(st, r.id))),
+    fromCards: (cards) =>
+      cards.flatMap((card) => [...st.records.values()].filter((r) => r.from?.inbox === card).map((r) => readOf(st, r.id))),
     opened: () => [...st.open].filter((id) => st.records.has(id)).sort(),
     close: (id, stamp) => {
       if (String(st.versions.get(id)) !== stamp) return false;

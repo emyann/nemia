@@ -24,7 +24,6 @@ import {
   type KeyRecord,
   type Keyspace,
   type KeyTxn,
-  type KeyWriteOf,
 } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { runStampIn, stampsOf } from './stamps.store.ts';
@@ -95,44 +94,10 @@ import {
   runMarksPrefix,
   RUNMARKS_PREFIX,
   childClaimKey,
-  runOfKey,
-  OPENRUNS_PREFIX,
-  OPEN_MARKS_BUILT,
   openKey,
   RUNS_PREFIX,
 } from './run-keys.ts';
-
-/** The run a write of `key` opens: the run a key of its record, asks or markers names; none for any other key. */
-const openedBy = (key: string) =>
-  key.startsWith(RUNS_PREFIX) || key.startsWith(ASKS_PREFIX) || key.startsWith(RUNMARKS_PREFIX) ? runOfKey(key) : null;
-
-/** The open mark of the run `key` names, put in `tx` where the run has none: after a write of `key` that is not a delete. */
-const openedIn = (tx: KeyTxn, key: string, verb: KeyWriteOf['verb']) =>
-  Effect.gen(function* () {
-    const id = verb === 'delete' ? null : openedBy(key);
-    if (id === null || (yield* tx.get(openKey(id))) !== undefined) return;
-    yield* tx.write(openKey(id), create(''));
-  });
-
-/**
- * `ks` with every write that names a run (its record, an ask, a marker) putting the run's open mark in the same transaction, so a run
- * a daemon closed comes back by any write that names it, from any process. A delete puts none.
- * @param ks The keyspace the Run door writes.
- */
-const withOpenMarks = (ks: Keyspace) => {
-  const marked = (tx: KeyTxn) =>
-    ({
-      ...tx,
-      write: (key, write) => Effect.tap(tx.write(key, write), () => openedIn(tx, key, write.verb)),
-    }) satisfies KeyTxn as KeyTxn;
-  const within: Keyspace['within'] = (body) => ks.within((tx) => body(marked(tx)));
-  return {
-    ...ks,
-    within,
-    write: (key, write) => within((tx) => tx.write(key, write)),
-    txn: (writes) => within((tx) => Effect.forEach(writes, ([key, write]) => tx.write(key, write))),
-  } satisfies Keyspace as Keyspace;
-};
+import { openedRuns, withOpenMarks } from './open-marks.store.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -589,24 +554,7 @@ const removeRunFiles = (home: string, id: string) => {
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
   const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
-    opened: () =>
-      Effect.gen(function* () {
-        const ks = yield* open;
-        if ((yield* ks.get(OPEN_MARKS_BUILT)) === undefined) {
-          const ids = (yield* ks.keys(RUNS_PREFIX)).map((key) => key.slice(RUNS_PREFIX.length));
-          yield* racedOn(
-            ks.within((tx) =>
-              Effect.gen(function* () {
-                for (const id of ids) if ((yield* tx.get(openKey(id))) === undefined) yield* tx.write(openKey(id), create(''));
-                yield* tx.write(OPEN_MARKS_BUILT, create('')).pipe(
-                  Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(err))),
-                );
-              }),
-            ),
-          );
-        }
-        return (yield* ks.keys(OPENRUNS_PREFIX)).map((key) => key.slice(OPENRUNS_PREFIX.length)).sort();
-      }),
+    opened: () => Effect.flatMap(open, openedRuns),
     close: (id, stamp) =>
       Effect.flatMap(open, (ks) =>
         racedOn(

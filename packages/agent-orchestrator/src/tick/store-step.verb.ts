@@ -66,7 +66,7 @@ export type StoreStepOptions = {
   nemia?: () => FeedNemia | undefined;
 };
 
-/** What a store step did: what it did with the queue and the schedules, the forgotten tasks, why the feed was not written, and the pause. */
+/** What a store step did: what it did with the queue and the schedules, the forgotten tasks, why the feed was not written, the pause. */
 export type StoreStepped = {
   queue?: QueueStarted;
   scheduled?: ScheduleStarted;
@@ -119,7 +119,8 @@ const STATUS_PHASE: Readonly<Record<RunStatusWord, RunPhase>> = {
  * A run's phase as its word says it (`Assessment.status`), as a card's state reads it: `awaiting approval` waits on a person as
  * `waiting` does. Undefined for a run not judged.
  */
-const phaseOfStatus = (status: RunStatusWord | undefined) => (status === undefined ? undefined : STATUS_PHASE[status]) satisfies RunPhase | undefined;
+const phaseOfStatus = (status: RunStatusWord | undefined) =>
+  (status === undefined ? undefined : STATUS_PHASE[status]) satisfies RunPhase | undefined;
 
 /**
  * What the inbox owes the feed (`inboxNow`): its cards' clashes and their stalled waits, each run's wait read through `released` and its
@@ -190,7 +191,10 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
     if (rid === undefined || !(yield* (yield* RunDoor).runs.exists(rid))) return 'gone' satisfies RunState;
     const outcome = (yield* runStatusesHeld([id])).get(id)?.record.status.outcome;
     return outcome === 'succeeded' || outcome === 'failed' || outcome === 'cancelled' ? (outcome satisfies RunState) : undefined;
-  }).pipe(Effect.provideService(StoreRoot, home), Effect.orElseSucceed(() => undefined));
+  }).pipe(
+    Effect.provideService(StoreRoot, home),
+    Effect.orElseSucceed(() => undefined),
+  );
 
 /**
  * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
@@ -277,7 +281,8 @@ const feedErrorOf = (
 
 /**
  * Each run of the working set that is finished and owed nothing more taken out of it, its open mark closed while the stamp its record was
- * read at still holds (`leavesWorkingSet`): its status written, its stats tried by the recording sweep at that stamp, its worktrees freed or
+ * read at still holds (`leavesWorkingSet`): its status written, its stats tried by the recording sweep at that stamp, its worktrees freed
+ * or
  * kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. A write that named the run since leaves the
  * mark open, and the run is reconciled again on that write's account.
  * @param ws The working set.
@@ -288,7 +293,7 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
   const home = yield* StoreRoot;
   const keeps = yield* setting('keepWorktrees');
   const door = (yield* RunDoor).runs;
-  for (const id of [...ws.finishing]) {
+  for (const id of ws.finishing) {
     const run = ws.runs.get(id);
     const advanced = ws.advanced.get(id);
     const stamp = ws.stamps.get(id);
@@ -311,7 +316,11 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
  * @param ws The working set: every run not finished, with the judgement of it last made.
  * @param options Where a queued card starts, whether the informer verifies, and what the feed says beside the runs.
  */
-export const storeStep = Effect.fn('storeStep')(function* (e: Engine, ws: WorkingSet, { repo, verify, readiness, nemia }: StoreStepOptions) {
+export const storeStep = Effect.fn('storeStep')(function* (
+  e: Engine,
+  ws: WorkingSet,
+  { repo, verify, readiness, nemia }: StoreStepOptions,
+) {
   const home = yield* StoreRoot;
   const informer = yield* Informer;
   const config = yield* StoreConfig;

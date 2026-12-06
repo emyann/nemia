@@ -67,7 +67,8 @@ const QUIET = [RUNSTATUS_PREFIX, AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS
 /**
  * The run controller, for as long as it runs: `beforePass`, a step over the keys taken, `afterPass` on what it did, then the next keys.
  * It ends when `beforePass` fails.
- * @param every The daemon's interval: how long a run kept from rest by the clock, and an unsettled runtime, wait before they are named again.
+ * @param every The daemon's interval: how long a run kept from rest by the clock, and an unsettled runtime, wait before they are named
+ * again.
  * @param options What each step is given (`TickOptions`: the repository, the quota, the disk and the readiness it reads).
  * @param beforePass Run before each step; its failure ends the loop (the daemon's check that it still holds the store).
  * @param afterPass Run after each step, given what the step did (the daemon's write-down).
@@ -129,7 +130,9 @@ export const runController = <E>(
           };
           const stepped = yield* Effect.result(withProposalsPass(tickStep(given, plan)));
           if (stepped._tag === 'Failure') {
-            yield* Effect.logWarning(`the run controller's step failed, and its ${keys.length} key(s) are tried again after a wait: ${stepped.failure.message}`);
+            yield* Effect.logWarning(
+              `the run controller's step failed, and its ${keys.length} key(s) are tried again after a wait: ${stepped.failure.message}`,
+            );
             for (const key of keys) yield* Effect.andThen(queue.addRateLimited(key), queue.done(key));
             return;
           }

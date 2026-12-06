@@ -166,23 +166,99 @@ export const informedAndObserved = Effect.fn('informedAndObserved')(function* (
     },
   );
   yield* runStatusesObserved(e, informer, runs, informed.runs, Date.now(), gone).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`),
-    ),
+    Effect.catchCause((cause) => Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`)),
   );
   return informed;
 });
 
-/** What a reconcile of a batch of runs tells the controller: which runs to look at again by the clock, and whether the step across runs is due. */
+/** What a reconcile of a batch of runs tells the controller: the runs to look at again by the clock, and whether the store step is due. */
 export type Reconciled = {
-  /** The runs a person's hold, an assignee or a wait on another run keeps from rest: only the clock moves them, so they come back after the daemon's interval. */
+  /** The runs a hold, an assignee or a wait on another run keeps from rest: only the clock moves them, so they come back later. */
   again: string[];
-  /** Whether something moved that the step across runs reads: a run filed, finished, started or changed whether it is in flight, or one waits to be judged under the cap. */
+  /** Whether something moved that the store step reads: a run filed, finished, started or changed in flight, or one waits under the cap. */
   signal: boolean;
 };
 
 /** The blockers of rest that only the clock, or another run, lifts: what a reconcile asks to be woken again for. */
 const CLOCK_DRIVEN = new Set(['assignee', 'hold', 'waiting']);
+
+/**
+ * Each of `ids` read from the store, its stamp first, so a write between the two is read as changed next time: the runs found, and
+ * the ids the store no longer has, which leave the working set.
+ * @param ws The working set the runs are kept in.
+ * @param ids The runs to read.
+ * @param forgotten Called with each id the store no longer has, to take it out of what else holds it.
+ */
+const loaded = Effect.fnUntraced(function* (ws: WorkingSet, ids: readonly string[], forgotten: (id: string) => void) {
+  const door = (yield* RunDoor).runs;
+  const batch: Run[] = [];
+  const gone = new Set<string>();
+  for (const id of new Set(ids)) {
+    const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
+    const stamp = rid === undefined ? undefined : yield* door.stamp(rid);
+    const run = rid === undefined ? undefined : yield* door.find(rid);
+    if (run === undefined) {
+      dropped(ws, id, true);
+      gone.add(id);
+      forgotten(id);
+      continue;
+    }
+    ws.runs.set(id, run);
+    if (stamp !== undefined) ws.stamps.set(id, stamp);
+    batch.push(run);
+  }
+  return { batch, gone };
+});
+
+/**
+ * Each of `started` judged and kept: whether anything moved that the store step reads, and the runs only the clock moves.
+ * @param e The engine the runs are judged through.
+ * @param ws The working set the runs are kept in.
+ * @param judging What the pass keeps of each judgement.
+ * @param started The runs to judge.
+ */
+const judgedEach = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, judging: ReturnType<typeof judgingOf>, started: readonly Run[]) {
+  const home = yield* StoreRoot;
+  const listing = openRuns(ws);
+  const standing = yield* passStanding(listing, ws.standing);
+  const read = passRead(home, e, listing, yield* StoreConfig, standing, yield* passRevisions());
+  let signal = false;
+  const again: string[] = [];
+  for (const run of started) {
+    const before = ws.advanced.get(run.id);
+    const advanced = yield* judged(e, judging, read, run);
+    if (advanced === undefined) continue;
+    if (advanced.filed.length > 0 || before === undefined || before.inFlight !== advanced.inFlight || before.status !== advanced.status)
+      signal = true;
+    if (advanced.blockers?.some((b) => CLOCK_DRIVEN.has(b))) again.push(run.id);
+  }
+  kept(ws, judging);
+  return { signal, again };
+});
+
+/**
+ * The runs of `started` that are over, at rest and whose status is settled handed to the sweeps (`finishing`), the others taken back.
+ * @param ws The working set the runs are kept in.
+ * @param judging What the pass keeps of each judgement.
+ * @param started The runs judged.
+ * @param statusSettled Whether a run's observed status is written as finished.
+ */
+const finishing = Effect.fnUntraced(function* (
+  ws: WorkingSet,
+  judging: ReturnType<typeof judgingOf>,
+  started: readonly Run[],
+  statusSettled: (run: Run) => boolean,
+) {
+  for (const run of started) {
+    const advanced = judging.done.get(run.id);
+    if (advanced && statusSettled(run) && runOver(advanced.status) && advanced.feed.atRest === true) {
+      if (!ws.finishing.has(run.id)) {
+        ws.finishing.add(run.id);
+        yield* finishedSaid(ws, run.id);
+      }
+    } else ws.finishing.delete(run.id);
+  }
+});
 
 /**
  * The runs `ids` reconciled: each read from the store (its stamp first, so a write between the two is read as changed next time), those
@@ -195,67 +271,19 @@ const CLOCK_DRIVEN = new Set(['assignee', 'hold', 'waiting']);
  * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
  */
 export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: WorkingSet, ids: readonly string[], verify: boolean) {
-  const door = (yield* RunDoor).runs;
   const informer = yield* Informer;
-  const batch: Run[] = [];
-  const gone = new Set<string>();
-  for (const id of new Set(ids)) {
-    const rid = yield* Effect.try({ try: () => RunId.read(id), catch: () => undefined }).pipe(Effect.orElseSucceed(() => undefined));
-    const stamp = rid === undefined ? undefined : yield* door.stamp(rid);
-    const run = rid === undefined ? undefined : yield* door.find(rid);
-    if (run === undefined) {
-      dropped(ws, id, true);
-      gone.add(id);
-      if (informer) dropInformed(informer, id);
-      continue;
-    }
-    ws.runs.set(id, run);
-    if (stamp !== undefined) ws.stamps.set(id, stamp);
-    batch.push(run);
-  }
+  const { batch, gone } = yield* loaded(ws, ids, (id) => {
+    if (informer) dropInformed(informer, id);
+  });
   const started = batch.filter((run) => hasStarted(run) || run.cancelledAt !== undefined);
-  const waiting = batch.length - started.length;
-  const signal = { value: waiting > 0 || gone.size > 0 };
-  const again: string[] = [];
   const judging = judgingOf(informer);
-  if (started.length > 0) {
-    const home = yield* StoreRoot;
-    const listing = openRuns(ws);
-    const standing = yield* passStanding(listing, ws.standing);
-    const read = passRead(home, e, listing, yield* StoreConfig, standing, yield* passRevisions());
-    for (const run of started) {
-      const before = ws.advanced.get(run.id);
-      const advanced = yield* judged(e, judging, read, run);
-      if (advanced === undefined) continue;
-      if (advanced.filed.length > 0 || before === undefined || before.inFlight !== advanced.inFlight || before.status !== advanced.status)
-        signal.value = true;
-      if (advanced.blockers?.some((b) => CLOCK_DRIVEN.has(b))) again.push(run.id);
-    }
-    kept(ws, judging);
-  }
+  const moved = started.length > 0 ? yield* judgedEach(e, ws, judging, started) : { signal: false, again: [] };
   if (informer && (started.length > 0 || gone.size > 0)) {
     const informed = yield* informedAndObserved(e, informer, ws, started, judging, verify, gone);
-    for (const run of started) {
-      const advanced = judging.done.get(run.id);
+    yield* finishing(ws, judging, started, (run) => {
       const one = informed.runs.get(run.id);
-      const settledStatus = one !== undefined && 'judgement' in one && keptStatus(informer, run.id, one.judgement)?.finished === true;
-      if (advanced && settledStatus && runOver(advanced.status) && advanced.feed.atRest === true) {
-        if (!ws.finishing.has(run.id)) {
-          ws.finishing.add(run.id);
-          yield* finishedSaid(ws, run.id);
-        }
-      } else ws.finishing.delete(run.id);
-    }
-  } else if (!informer) {
-    for (const run of started) {
-      const advanced = judging.done.get(run.id);
-      if (advanced && runOver(advanced.status) && advanced.feed.atRest === true) {
-        if (!ws.finishing.has(run.id)) {
-          ws.finishing.add(run.id);
-          yield* finishedSaid(ws, run.id);
-        }
-      } else ws.finishing.delete(run.id);
-    }
-  }
-  return { again, signal: signal.value } satisfies Reconciled;
+      return one !== undefined && 'judgement' in one && keptStatus(informer, run.id, one.judgement)?.finished === true;
+    });
+  } else if (!informer) yield* finishing(ws, judging, started, () => true);
+  return { again: moved.again, signal: moved.signal || batch.length > started.length || gone.size > 0 } satisfies Reconciled;
 });

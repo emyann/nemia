@@ -18,7 +18,7 @@ const RUN_NAMING_PREFIXES = [
 ] as const;
 
 /** Where the run controller writes each run's observed status: no key under it names a run to wake. */
-const OWN_STATUS_PREFIX ='/registry/runstatus/';
+const OWN_STATUS_PREFIX = '/registry/runstatus/';
 
 /** The text of `key` after `prefix` up to its next slash, or null where `key` is not under `prefix`. */
 const segmentAfter = (key: string, prefix: string) => {

@@ -8,23 +8,36 @@
  * mark missing for a run not finished. Each row on a small store of its own, made for it and emptied by the next.
  *
  * Walked through the runtime itself, `plainEngine` over its own journal on disk, and a harness the test signs by hand, which takes what
- * it is said and lets a session go. On one test place for the file. A file of its own, since a step reads the store at `ROOT`, given as `ENV`.
+ * it is said and lets a session go. On one test place for the file. A file of its own, since a step reads the store at `ROOT`, given as
+ * `ENV`.
  */
-import { emptyRuns, listRuns, plantAsk, plantRecord, recordText, runKey, runRecord, markCancelled, plantMarker, dropMarker, acceptKey, approvalKey } from '../../testing.ts';
+import {
+  emptyRuns,
+  listRuns,
+  plantAsk,
+  plantRecord,
+  recordText,
+  runKey,
+  runRecord,
+  markCancelled,
+  plantMarker,
+  dropMarker,
+  acceptKey,
+  approvalKey,
+} from '../../testing.ts';
 import type { Env } from '../config/config.store.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, SynchronizedRef, Tracer } from 'effect';
-import { Engine, Journal, type Event, type Sighting } from 'agent-runtime';
+import { Engine, Journal, type Sighting } from 'agent-runtime';
 import { asyncOps, plainEngine, type AsyncRunner } from '../../test/promised.ts';
 import type { Run } from '../run.ts';
 import { scratch } from 'test-kit/scratch';
 import { runGiven, runOver } from '../../test/placed.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { placeOver, unreadBy } from '../../test/place-over.ts';
-import * as verbs from '../runner.ts';
 import { approveRun, forgetRun, isRepositoryRun, retryRun, startRun } from '../runner.ts';
 import { runsDir } from '../record/record.store.ts';
 import { tickRun, tickStep } from './tick.verb.ts';
@@ -147,7 +160,6 @@ const engine = () => {
   return { e, root, on, journal: Journal.filesOps(root), sessions, signAll, holdObserve };
 };
 
-const measuredEvent = (usage: object) => ({ kind: 'measured', at: new Date().toISOString(), attempt: 1, usage }) satisfies Event;
 /** A `pruned` marker, as `nemia prune` writes it. */
 const pruned = (run: Run) => plantMarker(ROOT, run.id, 'pruned', `${JSON.stringify({ at: new Date().toISOString(), worktrees: [] })}\n`);
 
@@ -295,7 +307,11 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     assert.ok(id);
     const stampOf = () => s.ws.stamps.get(id);
     const was = stampOf();
-    plantRecord(ROOT, acceptKey(id, 'work', 1), JSON.stringify({ step: 'work', try: 1, at: new Date().toISOString(), message: 'good enough' }));
+    plantRecord(
+      ROOT,
+      acceptKey(id, 'work', 1),
+      JSON.stringify({ step: 'work', try: 1, at: new Date().toISOString(), message: 'good enough' }),
+    );
     await s.step([id]);
     const accepted = stampOf();
     assert.notEqual(accepted, was, 'an acceptance is stamped');
@@ -310,7 +326,10 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 
   test('a run whose result branch moved is read afresh, its tip written; one deleted and the base branch moved change no tip', async () => {
     const s = await small({ isolated: 2 });
-    const run = s.resting().filter(isRepositoryRun).find((r) => r.isolate);
+    const run = s
+      .resting()
+      .filter(isRepositoryRun)
+      .find((r) => r.isolate);
     assert.ok(run);
     const [branch, tip] = Object.entries(runRecord(ROOT, run.id).tips ?? {})[0] ?? [];
     assert.ok(branch && tip, 'the run has a tip on its record');
@@ -324,7 +343,10 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 
   test('a repository whose standing is unread keeps the tips its runs hold', async () => {
     const s = await small({ isolated: 2 });
-    const run = s.resting().filter(isRepositoryRun).find((r) => r.isolate);
+    const run = s
+      .resting()
+      .filter(isRepositoryRun)
+      .find((r) => r.isolate);
     assert.ok(run);
     const [branch, tip] = Object.entries(runRecord(ROOT, run.id).tips ?? {})[0] ?? [];
     assert.ok(branch && tip, 'the run has a tip on its record');
@@ -332,7 +354,9 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     const unread = PlaceService.layer(
       placeOver(stand().place, {
         standing: (request) =>
-          path.resolve(request.repo) === path.resolve(run.repo) ? unreadBy('standing', 'the standing broke') : stand().place.askNow('standing', request),
+          path.resolve(request.repo) === path.resolve(run.repo)
+            ? unreadBy('standing', 'the standing broke')
+            : stand().place.askNow('standing', request),
       }),
     );
     await runWith(s.h.e, tickRun({ repo: ROOT, workingSet: s.ws, verifyRest: true }).pipe(Effect.provide(unread)));
@@ -345,7 +369,11 @@ describe('a finished run leaves the working set once nothing more is owed, and a
     const s = await small({ inPlace: 1 });
     const [id] = restingIds(s);
     assert.ok(id);
-    const opened = () => runWith(s.h.e, Effect.flatMap(RunDoor, (d) => d.runs.opened()));
+    const opened = () =>
+      runWith(
+        s.h.e,
+        Effect.flatMap(RunDoor, (d) => d.runs.opened()),
+      );
     assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its stats are untried');
     assert.ok(s.ws.runs.has(id));
     s.ws.statsTried.set(id, s.ws.stamps.get(id) ?? '');
@@ -392,7 +420,11 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
     const s = await small();
     const [id] = restingIds(s);
     assert.ok(id);
-    const stamp = () => runWith(s.h.e, Effect.flatMap(RunDoor, (d) => d.runs.stamp(RunId.read(id))));
+    const stamp = () =>
+      runWith(
+        s.h.e,
+        Effect.flatMap(RunDoor, (d) => d.runs.stamp(RunId.read(id))),
+      );
     const was = await stamp();
     assert.ok(was?.includes('record='), 'the record is stamped');
     fs.mkdirSync(path.join(runsDir(ROOT), id, 'inputs'), { recursive: true });

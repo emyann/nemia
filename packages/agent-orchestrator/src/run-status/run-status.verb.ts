@@ -26,6 +26,29 @@ import { runStatusesWritten } from './run-status.store.ts';
 const SAID = new Map<string, { cursor: string; line: string | null }>();
 
 /**
+ * Marks in the informer each observed status the write left at a revision, with the judgement it was built from.
+ * @param informer The informer the marks are kept in.
+ * @param observed The status observed of each run, by the run's id.
+ * @param judgements The judgement each status was built from.
+ * @param revisions The revision each written status is at.
+ * @param now The instant the marks are made at, in epoch ms.
+ */
+const keptAfterWrite = (
+  informer: InformerMemo,
+  observed: ReadonlyMap<string, StatusRecord>,
+  judgements: ReadonlyMap<string, Judgement>,
+  revisions: ReadonlyMap<string, number>,
+  now: number,
+) => {
+  for (const [id, record] of observed) {
+    const revision = revisions.get(id);
+    const judgement = judgements.get(id);
+    if (revision !== undefined && judgement !== undefined)
+      keepStatus(informer, id, judgement, { revision, at: now, finished: stateOfRecord(record) === 'finished' });
+  }
+};
+
+/**
  * Every run of `runs` observed as the lists serve it, measured at `now`, and its status written where it differs from the record: only
  * these runs' records are read, and the record of a run `gone` names, or of a run of `runs` that is observed as none, is deleted.
  * @param e The engine the runs are judged through.
@@ -48,7 +71,9 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const objectOf = objectsOf(e, { home, memo: informer, verify: false }, { memo: { said: SAID } }, false, git);
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const revisions = new Map(
-    (yield* Effect.forEach(runs, (run) => keyspace.get(runStatusKey(run.id)))).flatMap((r) => (r === undefined ? [] : [[r.key, r.revision] as const])),
+    (yield* Effect.forEach(runs, (run) => keyspace.get(runStatusKey(run.id)))).flatMap((r) =>
+      r === undefined ? [] : [[r.key, r.revision] as const],
+    ),
   );
   const observed = new Map<string, StatusRecord>();
   const judgements = new Map<string, Judgement>();
@@ -76,11 +101,6 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const dropped = new Set(gone);
   for (const run of runs) if (!observed.has(run.id) && !kept.has(run.id)) dropped.add(run.id);
   const written = yield* runStatusesWritten(observed, kept, dropped);
-  for (const [id, record] of observed) {
-    const revision = written.revisions.get(id);
-    const judgement = judgements.get(id);
-    if (revision !== undefined && judgement !== undefined)
-      keepStatus(informer, id, judgement, { revision, at: now, finished: stateOfRecord(record) === 'finished' });
-  }
+  keptAfterWrite(informer, observed, judgements, written.revisions, now);
   return written.written;
 });

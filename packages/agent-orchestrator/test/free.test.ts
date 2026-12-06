@@ -136,7 +136,8 @@ const counting = (asked: Asked) =>
     },
   });
 
-const tick = (memo?: ReturnType<typeof freshWorkingSet>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) }));
+const tick = (memo?: ReturnType<typeof freshWorkingSet>) =>
+  stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) }));
 
 /** Passes until `ok` holds of one, a dozen at most. */
 async function ticked(ok: (pass: Pass) => boolean, what: string) {

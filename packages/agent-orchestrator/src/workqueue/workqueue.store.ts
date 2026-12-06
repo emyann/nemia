@@ -88,5 +88,5 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
         down = true;
         return wake;
       }),
-    } satisfies WorkQueue as WorkQueue;
+    } satisfies WorkQueue;
   });

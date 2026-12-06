@@ -42,7 +42,10 @@ const shaped = (s: QueueState) => s.queued.every((k) => has(s.dirty, k)) && s.qu
 /** Whether `key` waits at most once in `xs`. */
 const once = (xs: readonly string[], key: string) => xs.filter((k) => k === key).length <= 1;
 
-/** What a move may be given: a queue of that shape, a key waiting at most once (the one the move names, or the next to be taken), and a done only of a key held. */
+/**
+ * What a move may be given: a queue of that shape, a key waiting at most once (the one the move names, or the next to be taken),
+ * and a done only of a key held.
+ */
 const given = (s: QueueState, m: QueueMove) =>
   shaped(s) &&
   (m.kind === 'take' ? s.queued.length === 0 || !has(s.queued.slice(1), s.queued.at(0) ?? '') : once(s.queued, m.key)) &&
@@ -70,9 +73,7 @@ const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>
     addWhileHeldWaitsForDone: {
       description: 'A key added while a worker holds it is marked, and not queued, so no second worker takes it at once',
       condition: ({ input: [s, m], output }) =>
-        m.kind === 'add' && has(s.processing, m.key)
-          ? has(output.state.dirty, m.key) && !has(output.state.queued, m.key)
-          : true,
+        m.kind === 'add' && has(s.processing, m.key) ? has(output.state.dirty, m.key) && !has(output.state.queued, m.key) : true,
     },
     addHandsNothing: {
       description: 'An add hands no worker a key',
@@ -90,16 +91,12 @@ const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>
     doneOfAMarkedKeyRunsAgain: {
       description: 'A key added while it was held is queued again once its worker is done, and is held no more',
       condition: ({ input: [s, m], output }) =>
-        m.kind === 'done' && has(s.dirty, m.key)
-          ? last(output.state.queued) === m.key && !has(output.state.processing, m.key)
-          : true,
+        m.kind === 'done' && has(s.dirty, m.key) ? last(output.state.queued) === m.key && !has(output.state.processing, m.key) : true,
     },
     doneOfAnUnmarkedKeyLetsItGo: {
       description: 'A key nobody added while it was held is neither queued nor held once its worker is done',
       condition: ({ input: [s, m], output }) =>
-        m.kind === 'done' && !has(s.dirty, m.key)
-          ? !has(output.state.queued, m.key) && !has(output.state.processing, m.key)
-          : true,
+        m.kind === 'done' && !has(s.dirty, m.key) ? !has(output.state.queued, m.key) && !has(output.state.processing, m.key) : true,
     },
     doneHandsNothing: {
       description: 'A done hands no worker a key',

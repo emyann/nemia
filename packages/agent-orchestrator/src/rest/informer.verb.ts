@@ -334,11 +334,24 @@ const stampsVerified = (read: () => Effect.Effect<ReadonlyMap<string, string>, R
   });
 
 /**
+ * The stamp of each of `ids` the store holds, one read each, by the run's id.
+ * @param stamp Reads a run's stamp, where it has one.
+ * @param ids The runs whose stamps are read.
+ */
+const stampsOf = Effect.fnUntraced(function* <E, R>(
+  stamp: (id: ReturnType<typeof RunId.read>) => Effect.Effect<string | undefined, E, R>,
+  ids: readonly string[],
+) {
+  const read = yield* Effect.forEach(ids, (id) => Effect.map(stamp(RunId.read(id)), (one) => [id, one] as const));
+  return new Map(read.flatMap(([id, one]) => (one === undefined ? [] : [[id, one] as const])));
+});
+
+/**
  * The informer brought up to the engine's feed (`followedFeed`) and the store stamped: made before the read takes a record, so what
  * changes between the two is read as changed on the next read, never missed. A read made while the feed cannot be read serves and keeps
  * nothing. The feed is read through `e`, `verify` is `WF_VERIFY_REST` as the caller's environment gives it, the tips a kept value is
- * checked against are what `git` read, with no process, and `same` says whether a value from memory and one judged afresh agree. With `ids`, only those
- * runs are stamped, one read each, and no other run's stamp is read.
+ * checked against are what `git` read, with no process, and `same` says whether a value from memory and one judged afresh agree. With
+ * `ids`, only those runs are stamped, one read each, and no other run's stamp is read.
  */
 export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = unknown>(
   e: Engine,
@@ -352,14 +365,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
   const fed = yield* followedFeed(e, memo);
   const readTo = memo.cursor;
   const door = (yield* RunDoor).runs;
-  const stamps =
-    ids === undefined
-      ? yield* door.stamps()
-      : new Map(
-          (yield* Effect.forEach(ids, (id) => Effect.map(door.stamp(RunId.read(id)), (stamp) => [id, stamp] as const))).flatMap(([id, stamp]) =>
-            stamp === undefined ? [] : [[id, stamp] as const],
-          ),
-        );
+  const stamps = ids === undefined ? yield* door.stamps() : yield* stampsOf(door.stamp, ids);
   if (verify && ids === undefined) yield* stampsVerified(door.stamps, stamps);
   const heads = new Map<string, ReadonlyMap<string, string>>();
   const now = (repo: string) => {

@@ -66,7 +66,9 @@ const addKeySpec = spec<(state: QueueState, key: string) => QueueState>({
     aMarkedKeyChangesNothing: {
       description: 'A key already marked as needing a reconcile, added again, changes nothing',
       condition: ({ input: [s, key], output }) =>
-        has(s.dirty, key) ? sameKeys(output.queued, s.queued) && sameKeys(output.dirty, s.dirty) && sameKeys(output.processing, s.processing) : true,
+        has(s.dirty, key)
+          ? sameKeys(output.queued, s.queued) && sameKeys(output.dirty, s.dirty) && sameKeys(output.processing, s.processing)
+          : true,
     },
     aHeldKeyIsMarkedNotQueued: {
       description: 'A key a worker holds, added, is marked and not queued',
@@ -132,7 +134,7 @@ const doneKeySpec = spec<(state: QueueState, key: string) => QueueState>({
         sameKeys(output.queued, s.queued) || (sameKeys(output.queued, [...s.queued, key]) && !has(s.queued, key)),
     },
     letsItGo: {
-      description: 'A done ends the worker\'s hold on its key',
+      description: "A done ends the worker's hold on its key",
       condition: ({ input: [, key], output }) => !has(output.processing, key),
     },
     namesItQueuedOnce: {

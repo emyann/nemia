@@ -108,7 +108,7 @@ const hold = (state: QueueState, moves: readonly QueueMove[]) => moves.reduce((s
 
 test('what the contract does not prove holds over every sequence of moves of three keys', () => {
   const keys = ['a', 'b', 'c'];
-  const walk = (state: QueueState, depth: number): void => {
+  const walk = (state: QueueState, depth: number) => {
     const shaped =
       state.queued.every((k) => state.dirty.includes(k) && !state.processing.includes(k)) &&
       new Set(state.queued).size === state.queued.length &&

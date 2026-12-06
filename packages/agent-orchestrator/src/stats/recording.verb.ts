@@ -67,7 +67,10 @@ export const recording = (
 ) =>
   paced(
     () =>
-      recordedOnce(new Map(answers().flatMap((a) => (a.feed.atRest === true ? [[a.run.id, runEnded(a.status)] as const] : []))), tried).pipe(
+      recordedOnce(
+        new Map(answers().flatMap((a) => (a.feed.atRest === true ? [[a.run.id, runEnded(a.status)] as const] : []))),
+        tried,
+      ).pipe(
         Effect.tap((read) => (settled ? Effect.forEach(read, (id) => PubSub.publish(settled, id), { discard: true }) : Effect.void)),
         Effect.map((read) => read.length),
       ),

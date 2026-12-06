@@ -77,7 +77,8 @@ export const proposalsPass = Effect.fn('proposalsPass')(function* (
 });
 
 /**
- * The proposals pass as the tick runs it (`ProposalsAct`): at the store's root the pass was given, its runs' states as the step judged them; a
+ * The proposals pass as the tick runs it (`ProposalsAct`): at the store's root the pass was given, its runs' states as the step judged
+ * them; a
  * refusal of the whole pass is said in the log and costs no other part of the tick. Each proposal's factory says its own repositories.
  * @param stateOf How a run's state is read by its id.
  */

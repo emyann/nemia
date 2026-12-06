@@ -3,7 +3,7 @@
  * worker holds, as Kubernetes' client-go workqueue keeps them (`contracts/work-queue.contract.ts`). Its shell, with the timers and the
  * blocking take, is `workqueue.store.ts`. Pure.
  */
-import type { QueueMove, QueueState, QueueStepped, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
+import type { QueueState, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
 import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
 

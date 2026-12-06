@@ -1,0 +1,464 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 5.6
+  },
+  "commit": "474543ea9a8986387938acd072d6b74ca42f7357",
+  "date": "2026-12-06T12:07:43.995Z",
+  "from": "~/.agent-workflows",
+  "engine": "~/.agent-workflows/runs/run-core-a-pass-rewrites-onl-molx/artifacts/implement/empty-engine",
+  "node": {
+    "execArgv": [
+      "--expose-gc",
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4496.293888
+  },
+  "counts": {
+    "runs": 578,
+    "finishedRuns": 569,
+    "openRuns": 9,
+    "tasks": 0
+  },
+  "warmup": 2,
+  "samplingIntervalBytes": 32768,
+  "passes": [
+    {
+      "ms": 1485.7969279999961,
+      "bytes": 703200272
+    },
+    {
+      "ms": 1414.1572940000333,
+      "bytes": 699737536
+    },
+    {
+      "ms": 1424.1595910000033,
+      "bytes": 693902760
+    },
+    {
+      "ms": 1454.8211609999998,
+      "bytes": 701180288
+    },
+    {
+      "ms": 1393.0196079999441,
+      "bytes": 707995176
+    }
+  ],
+  "pass": {
+    "ms": {
+      "p50": 1424.1595910000033,
+      "p99": 1485.7969279999961,
+      "max": 1485.7969279999961,
+      "count": 5
+    },
+    "bytes": {
+      "p50": 701180288,
+      "p99": 707995176,
+      "max": 707995176,
+      "count": 5
+    }
+  },
+  "perRun": {
+    "bytes": 1213114.6851211074,
+    "ms": 2.4639439290657497
+  },
+  "statusStep": {
+    "p50": 92.812367,
+    "p99": 98.814517,
+    "max": 98.814517,
+    "count": 5
+  },
+  "sites": [
+    {
+      "functionName": "try",
+      "at": "node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117",
+      "bytes": 431129992,
+      "share": 0.12296863108012165
+    },
+    {
+      "functionName": "sort",
+      "at": "(native)",
+      "bytes": 420454728,
+      "share": 0.11992378932738434
+    },
+    {
+      "functionName": "entries",
+      "at": "(native)",
+      "bytes": 300989240,
+      "share": 0.0858493621400531
+    },
+    {
+      "functionName": "try",
+      "at": "node_modules/effect/dist/SchemaGetter.js:947",
+      "bytes": 222510056,
+      "share": 0.06346521349848751
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/record/record.store.ts:454",
+      "bytes": 145774136,
+      "share": 0.04157828562947085
+    },
+    {
+      "functionName": "next",
+      "at": "(native)",
+      "bytes": 111668112,
+      "share": 0.03185042822987297
+    },
+    {
+      "functionName": "join",
+      "at": "(native)",
+      "bytes": 89542256,
+      "share": 0.025539602552507666
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1542",
+      "bytes": 81913864,
+      "share": 0.023363801891479772
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:775",
+      "bytes": 75572512,
+      "share": 0.021555095957986766
+    },
+    {
+      "functionName": "fromEntries",
+      "at": "(native)",
+      "bytes": 73635584,
+      "share": 0.02100263756010115
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:287",
+      "bytes": 70365240,
+      "share": 0.02006985688535494
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
+      "bytes": 66933200,
+      "share": 0.01909095662686348
+    },
+    {
+      "functionName": "join",
+      "at": "node:path:1332",
+      "bytes": 49586944,
+      "share": 0.014143387693442241
+    },
+    {
+      "functionName": "readdirSync",
+      "at": "node:fs:1559",
+      "bytes": 46271624,
+      "share": 0.01319777878300358
+    },
+    {
+      "functionName": "set",
+      "at": "(native)",
+      "bytes": 40764280,
+      "share": 0.011626951967115249
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/internal/effect.js:993",
+      "bytes": 40411432,
+      "share": 0.011526311240781
+    },
+    {
+      "functionName": "filter",
+      "at": "(native)",
+      "bytes": 38078232,
+      "share": 0.010860826548553557
+    },
+    {
+      "functionName": "looseAt",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
+      "bytes": 30664416,
+      "share": 0.008746228117647125
+    },
+    {
+      "functionName": "parseStringIndex",
+      "at": "node_modules/effect/dist/SchemaAST.js:1533",
+      "bytes": 27641176,
+      "share": 0.007883927440067108
+    },
+    {
+      "functionName": "resolve",
+      "at": "node:path:1245",
+      "bytes": 24887768,
+      "share": 0.007098589331265215
+    },
+    {
+      "functionName": "covers",
+      "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
+      "bytes": 24392120,
+      "share": 0.006957218614338612
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:44",
+      "bytes": 21258488,
+      "share": 0.006063431486328126
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1661",
+      "bytes": 19989144,
+      "share": 0.005701384083117621
+    },
+    {
+      "functionName": "values",
+      "at": "(native)",
+      "bytes": 19673984,
+      "share": 0.005611492879790687
+    },
+    {
+      "functionName": "readFileSync",
+      "at": "node:fs:434",
+      "bytes": 19605264,
+      "share": 0.005591892284878177
+    }
+  ],
+  "nemiaSites": [
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
+      "bytes": 743255040,
+      "share": 0.21199419318570875
+    },
+    {
+      "functionName": "(no frame of ours)",
+      "at": "(none)",
+      "bytes": 567307136,
+      "share": 0.16180962403539859
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/record/record.store.ts:454",
+      "bytes": 200954672,
+      "share": 0.057317100140402324
+    },
+    {
+      "functionName": "parsed",
+      "at": "packages/agent-orchestrator/src/proposal/proposal.store.ts:159",
+      "bytes": 192322080,
+      "share": 0.05485487751471868
+    },
+    {
+      "functionName": "decodeEvents",
+      "at": "packages/agent-runtime/src/core/engine/journal.ts:214",
+      "bytes": 130963360,
+      "share": 0.03735389650380241
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/meter/tally.store.ts:276",
+      "bytes": 112592384,
+      "share": 0.03211405280875795
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:775",
+      "bytes": 75605312,
+      "share": 0.021564451305965963
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:287",
+      "bytes": 70463688,
+      "share": 0.020097936620045668
+    },
+    {
+      "functionName": "walk",
+      "at": "packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244",
+      "bytes": 63494216,
+      "share": 0.018110075772751057
+    },
+    {
+      "functionName": "parsed",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54",
+      "bytes": 54653160,
+      "share": 0.015588394206179147
+    },
+    {
+      "functionName": "entriesIn",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:49",
+      "bytes": 48848920,
+      "share": 0.013932885518533762
+    },
+    {
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:90",
+      "bytes": 42186736,
+      "share": 0.01203267059105108
+    },
+    {
+      "functionName": "entryOf",
+      "at": "packages/agent-orchestrator/src/cards/cards.store.ts:319",
+      "bytes": 40372504,
+      "share": 0.011515208039984228
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
+      "bytes": 38306616,
+      "share": 0.010925967151995043
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:171",
+      "bytes": 34435352,
+      "share": 0.009821789656893388
+    },
+    {
+      "functionName": "cardWork",
+      "at": "packages/agent-orchestrator/src/inbox/card-work.ts:25",
+      "bytes": 33595888,
+      "share": 0.009582354357015103
+    },
+    {
+      "functionName": "looseAt",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
+      "bytes": 31944976,
+      "share": 0.009111474593508077
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:44",
+      "bytes": 31067616,
+      "share": 0.008861230444025535
+    },
+    {
+      "functionName": "markOf",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:168",
+      "bytes": 25143216,
+      "share": 0.007171449237685631
+    },
+    {
+      "functionName": "covers",
+      "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
+      "bytes": 24392120,
+      "share": 0.006957218614338612
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/budget/budget.ts:58",
+      "bytes": 23311648,
+      "share": 0.006649042042942946
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/parts/parts.ts:52",
+      "bytes": 23268992,
+      "share": 0.006636875526985611
+    },
+    {
+      "functionName": "isQuestionsSchema",
+      "at": "packages/agent-orchestrator/src/question/question.ts:137",
+      "bytes": 21952272,
+      "share": 0.006261315350425642
+    },
+    {
+      "functionName": "frontmatterValues",
+      "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:176",
+      "bytes": 20808896,
+      "share": 0.00593519704703963
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/runs/records.store.ts:516",
+      "bytes": 19960912,
+      "share": 0.005693331638478943
+    }
+  ],
+  "resident": {
+    "seconds": 60,
+    "every": 4000,
+    "boards": 2,
+    "passes": {
+      "p50": 1331.025924000016,
+      "p99": 6857.194451999967,
+      "max": 6857.194451999967,
+      "count": 15
+    },
+    "rssMb": {
+      "p50": 1294.577664,
+      "peak": 1968.64
+    },
+    "heapMb": {
+      "p50": 583.348152,
+      "peak": 1662.5726
+    },
+    "samples": 831,
+    "blindMs": 1301.2642009999836,
+    "reads": {
+      "runList": {
+        "answered": 24,
+        "refused": 0,
+        "ms": {
+          "p50": 171.16328799998155,
+          "p99": 1789.675586999976,
+          "max": 1789.675586999976,
+          "count": 24
+        }
+      },
+      "runFrame": {
+        "answered": 24,
+        "refused": 0,
+        "ms": {
+          "p50": 192.9836849999847,
+          "p99": 1655.3091170000262,
+          "max": 1655.3091170000262,
+          "count": 24
+        }
+      },
+      "level": {
+        "answered": 24,
+        "refused": 0,
+        "ms": {
+          "p50": 5.717080999980681,
+          "p99": 1491.1599220000207,
+          "max": 1491.1599220000207,
+          "count": 24
+        }
+      },
+      "readiness": {
+        "answered": 4,
+        "refused": 0,
+        "ms": {
+          "p50": 1544.7753609999781,
+          "p99": 3098.981488999969,
+          "max": 3098.981488999969,
+          "count": 4
+        }
+      },
+      "factories": {
+        "answered": 2,
+        "refused": 0,
+        "ms": {
+          "p50": 3129.72752700001,
+          "p99": 3348.000873000012,
+          "max": 3348.000873000012,
+          "count": 2
+        }
+      },
+      "cards": {
+        "answered": 60,
+        "refused": 0,
+        "ms": {
+          "p50": 98.96398800000316,
+          "p99": 2838.1072360000107,
+          "max": 2838.1072360000107,
+          "count": 60
+        }
+      }
+    },
+    "unanswered": []
+  },
+  "refusals": []
+}

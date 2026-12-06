@@ -6,7 +6,7 @@
  * kind the api gains does not compile until it says what it leaves out. A path is dotted from the object's root, `[]` standing for each
  * item of an array (`spec.steps[].body`).
  */
-import type { Kind } from './words.ts';
+import { KINDS, type Kind } from './words.ts';
 
 /** The paths of each kind's object that a list's item leaves out, its files' content; none for a kind that carries no file. */
 export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
@@ -88,3 +88,44 @@ const heldAt = (value: unknown, segments: readonly string[]): boolean => {
  * @param object The object they are looked for in, as a file or an answer holds it.
  */
 export const filesHeld = (paths: readonly string[], object: unknown) => paths.filter((path) => heldAt(object, path.split('.')));
+
+/**
+ * The preference a client asks a write's answer without its files' content by, in RFC 7240's `Prefer` header, and the api says it applied
+ * in `Preference-Applied`: every write that answers an object of a kind then answers it as a list serves it (`asListed`).
+ */
+export const RETURN_MINIMAL = 'return=minimal';
+
+/**
+ * Whether the `Prefer` header's value `prefer` asks `return=minimal` (RFC 7240: preferences separated by commas, each with its
+ * parameters after a semicolon, its name and value matched without case). Pure.
+ * @param prefer The header's value, null or undefined where the request carries none.
+ */
+export const prefersMinimal = (prefer: string | null | undefined) =>
+  (prefer ?? '').split(',').some((one) => (one.split(';')[0] ?? '').replace(/\s+/g, '').toLowerCase() === RETURN_MINIMAL);
+
+/** `value` without the path `segments`, as `LISTED_WITHOUT` writes it: each object along it copied, nothing changed in place. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- recursive: its type cannot be inferred through its own call
+const withoutAt = (value: unknown, segments: readonly string[]): unknown => {
+  const [segment, ...rest] = segments;
+  if (segment === undefined || !isRecord(value)) return value;
+  const many = segment.endsWith('[]');
+  const key = many ? segment.slice(0, -2) : segment;
+  if (!(key in value)) return value;
+  if (rest.length === 0) return Object.fromEntries(Object.entries(value).filter(([name]) => name !== key));
+  const inner = value[key];
+  const next = !many ? withoutAt(inner, rest) : Array.isArray(inner) ? inner.map((item) => withoutAt(item, rest)) : inner;
+  return { ...value, [key]: next };
+};
+
+/** Whether `kind` is a kind of the api's, which `LISTED_WITHOUT` holds. */
+const isKind = (kind: unknown): kind is Kind => typeof kind === 'string' && (KINDS as readonly string[]).includes(kind);
+
+/**
+ * `object` as a list serves it: an object of a kind (its `kind`) without each path its kind's `LISTED_WITHOUT` names, every other key
+ * kept; anything that is no object of a kind, as it is. What a write answers where it is asked `Prefer: return=minimal`. Pure.
+ * @param object The answer, as its JSON reads.
+ */
+export const asListed = (object: unknown) =>
+  isRecord(object) && isKind(object.kind)
+    ? LISTED_WITHOUT[object.kind].reduce<unknown>((at, path) => withoutAt(at, path.split('.')), object)
+    : object;

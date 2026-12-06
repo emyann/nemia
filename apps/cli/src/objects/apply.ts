@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import { parseAllDocuments } from 'yaml';
 import { API_VERSION, type APIResource, DEFAULT_NAMESPACE, filesHeld, filesLeftOut, LISTED_WITHOUT } from 'objects';
 import type { ApplyOf } from '../../contracts/apply.contract.ts';
-import { asked, discovered } from '../objects.ts';
+import { asked, discovered, MINIMAL } from '../objects.ts';
 import { Refused } from '../refused.ts';
 import { KIND_CALLS, orNone, type Prepared, type Served } from './kinds.ts';
 import { isObject } from 'effect/Predicate';
@@ -276,8 +276,8 @@ async function applied(
   const at = { ...appliedAt(read, served), noTrust };
   const said = (word: Said) => `${resource.name}/${name} ${word}`;
   if (action === 'no-create' || action === 'no-update') throw refusal(read, action, writes?.madeBy);
-  if (action === 'create' && create !== undefined) await asked('apply', create(at));
-  if (action === 'update' && update !== undefined) await asked('apply', update(at));
+  if (action === 'create' && create !== undefined) await asked('apply', create(at), undefined, undefined, MINIMAL);
+  if (action === 'update' && update !== undefined) await asked('apply', update(at), undefined, undefined, MINIMAL);
   return said(action === 'unchanged' ? 'unchanged' : action === 'update' && served !== null ? 'configured' : 'created');
 }
 

@@ -11,6 +11,7 @@
  *   sampling heap profiler with the objects already collected counted (`allocation.ts`). It reports each pass's milliseconds (the
  *   profiler slows it, so they are an upper bound) and bytes allocated, the top sites by the frame that allocated and by the nearest
  *   frame of the checkout, and the cost per run held;
+ *   It reports too the milliseconds of the pass's status step (the span `runStatusesObserved`), timed by a tracer given to the pass;
  * - resident memory: for `--seconds`, a pass every `--every` ms with `--boards` boards reading meanwhile (`board.ts`), the used heap and
  *   the current resident memory sampled every 50 ms, reported by p50 and peak.
  *
@@ -24,6 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { Tracer } from 'effect';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
 import { boardsReading, type BoardsRead } from './board.ts';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
@@ -146,6 +148,8 @@ export type WarmMeasure = {
   passes: PassReads[];
   pass: { ms: Spread; bytes: Spread };
   perRun: { bytes: number; ms: number } | null;
+  /** The milliseconds of the pass's status step, a span of each profiled pass. */
+  statusStep: Spread;
   sites: Site[];
   nemiaSites: Site[];
   resident: WarmResident;
@@ -169,6 +173,36 @@ function readsSince(fence: Fence, reads: ReadonlyMap<string, number>, spawned: n
     commands[name] = (commands[name] ?? 0) + 1;
   }
   return { reads: { readdir: total('readdir'), lstat: total('lstat'), stat: total('stat') }, top, spawned: commands };
+}
+
+/** The name of the span that is the pass's status step. */
+const STATUS_SPAN = 'runStatusesObserved';
+
+/** A tracer that times each span named `name`, in ms, into `times`, and keeps nothing else. */
+function spanTimer(name: string) {
+  const times: number[] = [];
+  const tracer = Tracer.make({
+    span: (options) => ({
+      _tag: 'Span',
+      name: options.name,
+      spanId: options.name,
+      traceId: options.name,
+      parent: options.parent,
+      annotations: options.annotations,
+      status: { _tag: 'Started', startTime: options.startTime },
+      attributes: new Map(),
+      links: options.links,
+      sampled: options.sampled,
+      kind: options.kind,
+      end: (endTime) => {
+        if (options.name === name) times.push(Number(endTime - options.startTime) / 1e6);
+      },
+      attribute: () => undefined,
+      event: () => undefined,
+      addLinks: () => undefined,
+    }),
+  });
+  return { tracer, times };
 }
 
 /** The passes of the allocation measure: each under the profiler, with nothing else running, and what each read and spawned. */
@@ -228,15 +262,18 @@ async function windowed(s: Served, pass: () => Promise<unknown>, asked: WarmAske
 async function measured(asked: WarmAsked, root: string, fence: Fence) {
   const s = await serving(root, fence);
   try {
-    const pass = passOf(s, fence);
+    const timer = spanTimer(STATUS_SPAN);
+    const pass = passOf(s, fence, timer.tracer);
     for (let i = 0; i <= asked.warmup; i++) await pass();
     const { listed } = await listedWithin(s);
     const runs = listed.items.length;
     const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
     const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: tasksIn(root) };
+    timer.times.length = 0;
     const cost = await profiled(pass, asked.passes, fence, root);
+    const statusStep = spreadOf(timer.times);
     const resident = await windowed(s, pass, asked);
-    return { counts, ...cost, resident };
+    return { counts, ...cost, statusStep, resident };
   } finally {
     await s.built.runtime.dispose();
   }
@@ -296,6 +333,7 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
     ['pass p50, ms (max)', (m) => `${one(m.pass.ms.p50)} (${one(m.pass.ms.max)})`],
     ['pass allocated p50, MB (max)', (m) => `${mb(m.pass.bytes.p50)} (${mb(m.pass.bytes.max)})`],
     ['per run held: KB, ms', (m) => (m.perRun ? `${one(m.perRun.bytes / 1e3)}, ${m.perRun.ms.toFixed(3)}` : '—')],
+    ['status step p50, ms (n)', (m) => (m.statusStep ? `${one(m.statusStep.p50)} (${m.statusStep.count})` : '—')],
     ['resident p50, MB', (m) => one(m.resident.rssMb.p50)],
     ['resident peak, MB', (m) => one(m.resident.rssMb.peak)],
     ['used heap p50, peak, MB', (m) => `${one(m.resident.heapMb.p50)}, ${one(m.resident.heapMb.peak)}`],
@@ -377,6 +415,7 @@ export async function main(args: readonly string[]) {
       pass: { ms: spreadOf(passes.map((p) => p.ms)), bytes: spreadOf(passes.map((p) => p.bytes)) },
       perRun:
         numbers.counts.runs === 0 ? null : { bytes: p50((p) => p.bytes) / numbers.counts.runs, ms: p50((p) => p.ms) / numbers.counts.runs },
+      statusStep: numbers.statusStep,
       sites: numbers.sites,
       nemiaSites: numbers.nemiaSites,
       resident: numbers.resident,

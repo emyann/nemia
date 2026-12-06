@@ -2,20 +2,24 @@
  * What the daemon's pass records of the runs it judged: each run's listed object built as the list builds it (`objectsOf`, the informer's
  * kept core with its disk parts read now), the frame's parts laid on its status at the pass's instant (`framedPartsOf`), made the run's
  * observed status record (`observedRecordOf`) and handed to the keyspace's writer (`runStatusesWritten`), which writes only what moved. A
+ * run that was finished when last observed is left as recorded (`statusKept`) while the informer holds the judgement it was observed on,
+ * its record stands at the revision the pass left it at and the backstop has not passed: nothing of it is built, read or compared. A
  * run the pass left unjudged, or whose object does not build, is observed as none: its record is deleted and the lists judge it on demand.
  * A program over the engine, the informer and the store's root.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { RUNSTATUS_PREFIX, runStatusKey } from '../runs/run-keys.ts';
 import type { Run } from '../run.ts';
 import type { Engine } from '../runtime-client.ts';
 import { objectsOf } from '../run-list/run-list.verb.ts';
 import { framed, framedPartsOf } from '../runlist/runlist.verb.ts';
-import type { InformerMemo } from '../rest/informer.verb.ts';
+import { keepStatus, keptStatus, type InformerMemo } from '../rest/informer.verb.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { summaryOf } from '../summary/summary.verb.ts';
-import type { JudgedOrWhy } from '../summary/judgement.verb.ts';
-import { observedRecordOf, type StatusRecord } from './run-status.ts';
+import type { Judgement, JudgedOrWhy } from '../summary/judgement.verb.ts';
+import { observedRecordOf, STATUS_BACKSTOP, stateOfRecord, statusKept, type StatusRecord } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
 
 /** Where the last line a session said is kept: a listed object reads none, so it holds nothing. */
@@ -39,14 +43,37 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const objectOf = objectsOf(e, { home, memo: informer, verify: false }, { memo: { said: SAID } }, false, git);
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const revisions = yield* keyspace.revisions(RUNSTATUS_PREFIX);
   const observed = new Map<string, StatusRecord>();
+  const judgements = new Map<string, Judgement>();
+  const kept = new Set<string>();
   for (const run of runs) {
     const one = judged.get(run.id);
     if (one === undefined || 'unjudged' in one) continue;
+    const mark = keptStatus(informer, run.id, one.judgement);
+    const verdict = statusKept({
+      finished: mark?.finished ?? false,
+      sameJudgement: mark !== undefined,
+      revisionHeld: mark !== undefined && revisions.get(runStatusKey(run.id)) === mark.revision,
+      withinBackstop: mark !== undefined && now - mark.at < STATUS_BACKSTOP,
+    });
+    if (verdict === 'keep') {
+      kept.add(run.id);
+      continue;
+    }
     const answer = yield* objectOf(run, one.judgement);
     if ('unjudged' in answer) continue;
     const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
     observed.set(run.id, observedRecordOf(framed(answer, parts), now, growing));
+    judgements.set(run.id, one.judgement);
   }
-  return yield* runStatusesWritten(observed);
+  const written = yield* runStatusesWritten(observed, kept);
+  for (const [id, record] of observed) {
+    const revision = written.revisions.get(id);
+    const judgement = judgements.get(id);
+    if (revision !== undefined && judgement !== undefined)
+      keepStatus(informer, id, judgement, { revision, at: now, finished: stateOfRecord(record) === 'finished' });
+  }
+  return written.written;
 });

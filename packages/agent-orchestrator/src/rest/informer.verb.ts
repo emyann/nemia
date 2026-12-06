@@ -13,8 +13,10 @@
  * a process started again starts with none and judges every run afresh.
  *
  * Beside a run's judgement it keeps the run's listed object built on it (`keepObject`), for the RunList: served exactly while that
- * judgement is (`keptObject`), and gone with it. The object's parts no stamp watches — what is on disk, a folder run's step files, what
- * the workflow folder says now — are read on every request instead (`diskPartsOf`, object/run.verb.ts).
+ * judgement is (`keptObject`), and gone with it. So is the mark of what the pass recorded of a run's observed status (`keepStatus`), which
+ * lets the pass leave a finished run's status unbuilt and uncompared while its judgement holds (`statusKept`). The object's parts no stamp
+ * watches — what is on disk, a folder run's step files, what the workflow folder says now — are read on every request instead
+ * (`diskPartsOf`, object/run.verb.ts).
  *
  * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it
  * (`informerRead`) starts once that pass has ended, so a cold start reads the store and judges each run once, whatever the number of
@@ -62,7 +64,15 @@ type Entry<T, O = unknown> = {
    * laid with them on every request (`withDiskParts`): served while `value` is.
    */
   object?: O;
+  /**
+   * What the daemon's pass recorded of the run's observed status on `value` (`keepStatus`): the revision the record was left at, the
+   * instant it was observed, and whether it says the run is finished. Served exactly while `value` is, and gone with it.
+   */
+  status?: StatusMark;
 };
+
+/** What the pass kept of a run's observed status: its record's revision, when it was observed (epoch ms), and whether it was finished. */
+export type StatusMark = { readonly revision: number; readonly at: number; readonly finished: boolean };
 
 /**
  * The informer's memory: each run's entry, where on the engine's feed it has read to (undefined until a read has read the feed), the
@@ -116,6 +126,30 @@ export const keptObject = <T, O>(memo: InformerMemo<T, O>, id: string, judgement
 export const keepObject = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T, object: O) => {
   const entry = memo.runs.get(id);
   if (entry !== undefined && entry.value === judgement) entry.object = object;
+};
+
+/**
+ * The mark of the run `id`'s observed status kept on the very entry that holds `judgement`: none where the entry holds another
+ * judgement, since a mark is served exactly while the judgement it was recorded on is.
+ * @param memo The informer.
+ * @param id The run's id.
+ * @param judgement The judgement the read was served or judged on.
+ */
+export const keptStatus = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T) => {
+  const entry = memo.runs.get(id);
+  return entry !== undefined && entry.value === judgement ? entry.status : undefined;
+};
+
+/**
+ * Keep `mark`, what the pass recorded of the run `id`'s status on `judgement`, on the entry that holds that judgement and on no other.
+ * @param memo The informer.
+ * @param id The run's id.
+ * @param judgement The judgement the status was observed on.
+ * @param mark The revision the record stands at, when it was observed, and whether the run is finished.
+ */
+export const keepStatus = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T, mark: StatusMark) => {
+  const entry = memo.runs.get(id);
+  if (entry !== undefined && entry.value === judgement) entry.status = mark;
 };
 
 /**

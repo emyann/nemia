@@ -263,7 +263,12 @@ of its kind, never from an older file that looks alike:
   pass writes each run's observed status to `/registry/runstatus/<id>` (`runStatusesObserved`, `src/run-status/`) only where it differs
   from the record, the times measured to the read (a going run's `wallMs` and `clock`) left out of what is compared and anchored in the
   record to be laid to the read's instant (`clockNow`, proved by `contracts/run-clock.contract.ts`); the disk parts are part of that
-  status. A run with no record (before its first pass, `--no-tick`) is judged on demand and writes nothing.
+  status. A run with no record (before its first pass, `--no-tick`) is judged on demand and writes nothing. A run finished when last observed
+  is written once and then left alone (`statusKept`, proved by `contracts/status-kept.contract.ts`): not built, read or compared while the
+  informer holds the judgement it was observed on (the mark `keepStatus` puts on its entry), its record stands at the revision the pass left,
+  and `STATUS_BACKSTOP` has not passed. A process holds an index of the records, not the records (`StatusIndex`, `statusIndexLayer`): each
+  one's fingerprint, state, outcome and finish time at its revision, so the writer compares fingerprints and a list asked by state counts off
+  the rows and decodes only its page's records.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's

@@ -348,9 +348,58 @@ So the orchestrator trusts a run's home under its own record (`trustFolder`) as 
 finds it untrusted, refuses the start where the record cannot be written, and takes back every record at or under `runs/<id>/home`
 at `nemia delete runs` (`untrustFolder`), Claude Code's own records of each folder a session started in included.
 
-Not measured yet, and leaned on (the card that added the home, `factory: where a session starts, and the folder it works on`):
+Leaned on (the card that added the home, `factory: where a session starts, and the folder it works on`):
 
-- whether a skill of an added folder's `.claude/skills` is enabled by its bare name in `Options.skills`, and a skill of a plugin loaded from a path by `<plugin>:<skill>`. The SDK's skills page (read 2026-12-05) says both, and the filing relies on them (`offeredSkillFolders`); no session has been run to list them.
+- a skill of an added folder's `.claude/skills` is enabled by its bare name in `Options.skills`: measured on Claude Code 2.1.337, 2026-12-06, in 10 of 10 sessions (*A skill of a second repository*, below). Not measured yet: a skill of a plugin loaded from a path, by `<plugin>:<skill>`. The SDK's skills page (read 2026-12-05) says it works, and the filing relies on it (`offeredSkillFolders`); no session has been run to list one.
+
+### A skill of a second repository, found when the session first touches it (2026-12-06)
+
+The question (the card `skills: Measure skills discovered on touch in another repository`): Claude Code lists a nested `.claude/skills` only once the
+session touches a file there, while a folder added beside the start folder is listed at once. Nemia adds repositories beside the home, so nothing is
+discovered on touch. Would a skill of a second repository, found when the session first touches it, be listed early enough, and loaded where its
+description fits?
+
+Measured by `test/live-skills-touch.boundary.test.ts` (`AE_LIVE=1`, alone, from `packages/agent-runtime`), through `attachedSessions`, so the sessions
+get the options a step's session gets, on the model `claude-opus-5-5` (`OPUS_TODAY`, named by its id, never the alias), `effort: 'low'`, `permissionMode:
+'acceptEdits'`, a cap of $1 each, the tools `Read`, `Edit`, `Write`, `Glob`, `Grep`, `Bash` and `Skill`. The fixture is invented: a git repository `ledger` holding a
+`CHANGELOG.md`, `src/rates.ts` and one skill, `changelog-entry`, whose description fits only adding a line to that changelog and whose body gives an entry form
+no file of the repository shows (each entry ends with a marker word). The brief names the repository and asks the session to record a change there in its
+changelog; it names neither the skill nor the form. Ten rounds of three setups, side by side (30 sessions):
+
+- `nested-closed`: the repository is nested at `<home>/repos/ledger`, below a start folder that is not a repository, and the closed list names the skill, as a
+  follow-up that offered it would;
+- `nested-open`: the same, the list left open: what a closed list hides;
+- `listed`: the control. The repository is a folder mounted beside an empty start folder, the closed list naming the skill: how a run's repository is offered
+  today, listed from the first turn.
+
+Each transcript is read by `skillTouchOf` (`test/skill-touch.ts`, tested on planted lines): the call that first touched the repository and the tool that made it,
+the call after which an attachment first lists the skill and that attachment's type (undocumented, so recorded, not assumed), the call that loaded it (the `Skill`
+tool, or a Read of its `SKILL.md`, a refused `Skill` call counted apart), the first edit of the changelog, and whether the final changelog carries the entry form.
+The rows and counts are handed over as `skills-touch-<version>.json`.
+
+**The decision rule, written before the run and not changed after it.** A card follows ("discovery on touch, built") only if `nested-closed` lists the skill in
+time in at least 9 of 10 sessions (listed no later than the first touch, and before the first edit) and loads it before the edit in no fewer sessions than the
+control's count minus 2. If the control loads it in fewer than 5 of 10, there is no verdict: the skill is not one a session loads even when it is listed. A result
+at the edge of the rule is said to be at the edge. Ten sessions tell a large gap from none, not a small one.
+
+**Figures, measured on Claude Code 2.1.337, model `claude-opus-5-5`, 2026-12-06**, run by the operator, 30 sessions, $0.98 in all:
+
+| setup | sessions | listed in time | loaded before the edit | never listed | first touch by | calls a session |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nested-closed` | 10 | 0 | 0 | 10 | Bash 10 | 3 |
+| `nested-open` | 10 | 0 | 0 | 10 | Bash 10 | 3 |
+| `listed` (control) | 10 | 10 | 10 | 0 | Read 6, Bash 4 | 4 (round 1) |
+
+- **The control holds**: listed from the first turn (the `skill_listing` attachment, two calls before the first touch at the median), the skill was loaded through
+  the Skill tool before the edit and its form used in 10 of 10. So an added folder's skill is enabled by its bare name in `Options.skills`.
+- **No late listing was seen**, so no attachment type carried one: in both nested setups the skill was never listed, with the list closed or open.
+- **Every nested session touched the repository by Bash alone**: three Bash calls each, and no Read, Edit or Write. Claude Code's docs say a nested skill is listed when
+  the session reads or edits a file there, not when it runs a shell command. So these 20 sessions never made the touch that is said to list the skill. They show that a
+  session which works a nested repository through the shell never sees its skill. They say nothing about one that reads or edits it with the file tools.
+- **The brief may have steered the sessions to the shell.** It gave the repository's absolute path and a one-line task, and named no tool, and the file tools were allowed. But the
+  sessions chose Bash every time, and the control, given the same brief, read files in 6 of 10. The run cannot say why the nested sessions chose differently.
+- **Verdict by the rule: no build card follows** (0 of 10 listed in time, against the 9 the rule asks). It is not at the rule's edge, but the nested fixture never
+  made the documented touch, so the verdict is for sessions that use the shell. Whether sessions that read or edit the nested repository would be listed the skill is not measured.
 
 ## A permission prompt, as `canUseTool` is handed it
 

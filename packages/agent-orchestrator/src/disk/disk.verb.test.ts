@@ -664,7 +664,7 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
   for (const name of ['a.json', 'a.asks', 'c.json']) fs.rmSync(path.join(ROOT, 'runs', name));
   plantRecord(ROOT, runKey('a'), '{}');
   plantRecord(ROOT, runKey('b'), '{}');
-  const answers = [{ ...answered('a', 'nemia'), feed: { atRest: true as const } }, answered('b', 'pipao'), answered('c')];
+  const answers = [{ ...answered('a', 'acme'), feed: { atRest: true as const } }, answered('b', 'beta'), answered('c')];
   const time = { now: 0 };
   const memory = freshDiskMemory();
   const sweep = () =>
@@ -691,6 +691,6 @@ test('a second sweep with nothing written walks no root of a run at rest, and re
   plantRecord(ROOT, runKey('a'), '{"moved":true}');
   const moved = await sweep();
   const bytesOf = (r: Awaited<ReturnType<typeof sweep>>) =>
-    r.reading.entries.find((e) => e.part === 'worktrees' && e.factory === 'nemia')?.bytes;
+    r.reading.entries.find((e) => e.part === 'worktrees' && e.factory === 'acme')?.bytes;
   assert.ok((bytesOf(moved) ?? 0) > (bytesOf(first) ?? 0), 'a stamp that moved: the run is walked again at once, and its new file counted');
 });

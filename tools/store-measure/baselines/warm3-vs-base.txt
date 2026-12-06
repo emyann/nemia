@@ -1,0 +1,55 @@
+| warm | before | now |
+|---|---|---|
+| heap limit, MB | 4496.3 | 4496.3 |
+| runs held (finished, open) | 578 (570, 8) | 578 (570, 8) |
+| pass p50, ms (max) | 2373.9 (2388.9) | 2358.4 (2449.4) |
+| pass allocated p50, MB (max) | 1757.7 (1771.9) | 1739.8 (1747.2) |
+| per run held: KB, ms | 3041.1, 4.107 | 3010.1, 4.080 |
+| resident p50, MB | 1539.3 | 1745.2 |
+| resident peak, MB | 1840.6 | 1970.7 |
+| used heap p50, peak, MB | 783.6, 1472.5 | 899.2, 1480.6 |
+| window passes p50, ms (n) | 2294.6 (5) | 2280.0 (5) |
+| samples (blind ms) | 190 (1431.1) | 166 (1814.9) |
+
+| top sites by nearest code of ours, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 2667.6 MB (30.3%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 2675.9 MB (30.7%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/shape/shape.ts:23: 752.7 MB (8.6%) | (anonymous) packages/agent-orchestrator/src/shape/shape.ts:23: 753.8 MB (8.7%) |
+| 3 | (no frame of ours) (none): 690.4 MB (7.8%) | (no frame of ours) (none): 687.8 MB (7.9%) |
+| 4 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:75: 676.9 MB (7.7%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:75: 674.4 MB (7.7%) |
+| 5 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:74: 397.1 MB (4.5%) | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:74: 394.8 MB (4.5%) |
+| 6 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 226.6 MB (2.6%) | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 227.3 MB (2.6%) |
+| 7 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 196.7 MB (2.2%) | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 200.9 MB (2.3%) |
+| 8 | parsed packages/agent-orchestrator/src/proposal/proposal.store.ts:159: 189.8 MB (2.2%) | parsed packages/agent-orchestrator/src/proposal/proposal.store.ts:159: 190.1 MB (2.2%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 159.7 MB (1.8%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 158.0 MB (1.8%) |
+| 10 | recordIn packages/agent-orchestrator/src/run-status/run-status.store.ts:22: 137.4 MB (1.6%) | recordIn packages/agent-orchestrator/src/run-status/run-status.store.ts:22: 140.8 MB (1.6%) |
+
+| top sites by allocating frame, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | join (native): 1377.9 MB (15.7%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 1358.2 MB (15.6%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 1347.4 MB (15.3%) | join (native): 1326.6 MB (15.2%) |
+| 3 | sort (native): 1196.8 MB (13.6%) | sort (native): 1185.0 MB (13.6%) |
+| 4 | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 554.4 MB (6.3%) | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 555.8 MB (6.4%) |
+| 5 | try node_modules/effect/dist/SchemaGetter.js:947: 439.9 MB (5.0%) | try node_modules/effect/dist/SchemaGetter.js:947: 444.7 MB (5.1%) |
+| 6 | entries (native): 331.8 MB (3.8%) | entries (native): 331.0 MB (3.8%) |
+| 7 | flatMap (native): 244.1 MB (2.8%) | flatMap (native): 238.7 MB (2.7%) |
+| 8 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 226.6 MB (2.6%) | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 227.3 MB (2.6%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 141.9 MB (1.6%) | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 142.7 MB (1.6%) |
+| 10 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 134.9 MB (1.5%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 132.2 MB (1.5%) |
+
+| disk and processes per warm pass | before | now |
+|---|---|---|
+| readdir per pass, p50 | 2295 | 1632 |
+| lstat per pass, p50 | 2699 | 2699 |
+| stat per pass, p50 | 2326 | 2327 |
+| spawned 1, first pass | git for-each-ref x3 | git for-each-ref x3 |
+| read most 1, first pass | stat wf/runs x460 | stat wf/runs x460 |
+| read most 2, first pass | stat wf/started x230 | stat wf/started x230 |
+| read most 3, first pass | readdir wf/runs x230 | stat wf/forgetting x230 |
+| read most 4, first pass | stat wf/forgetting x230 | stat wf/factories/design-system x78 |
+| read most 5, first pass | readdir wf/forgetting x230 | stat wf/factories/nemia x78 |
+| read most 6, first pass | readdir wf/factories x78 | stat wf/factories/pipao x78 |
+| read most 7, first pass | stat wf/factories/design-system x78 | stat wf/factories/tsverify x78 |
+| read most 8, first pass | stat wf/factories/nemia x78 | readdir wf/factories x39 |
+| read most 9, first pass | stat wf/factories/pipao x78 | stat wf/factories x39 |
+| read most 10, first pass | stat wf/factories/tsverify x78 | lstat ../../home/nemia/.agent-workflows/worktrees/run-core-a-warm-pass-walks-t-8bf2/run/packages/agent-orchestrator/place/git x16 |

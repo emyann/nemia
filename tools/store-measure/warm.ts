@@ -122,6 +122,18 @@ export type WarmResident = {
   unanswered: BoardsRead['unanswered'];
 };
 
+/**
+ * One profiled pass: its milliseconds and bytes, what it read of the disk (`reads`, by call), the paths it read most (`top`, from the
+ * copy's root) and the commands it spawned, counted by their first two words (`spawned`).
+ */
+export type PassReads = {
+  ms: number;
+  bytes: number;
+  reads: { readdir: number; lstat: number; stat: number };
+  top: { call: string; path: string; count: number }[];
+  spawned: Record<string, number>;
+};
+
 /** What the warm measure reports. */
 export type WarmMeasure = {
   machine: ReturnType<typeof machineNow>;
@@ -133,7 +145,7 @@ export type WarmMeasure = {
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
   warmup: number;
   samplingIntervalBytes: number;
-  passes: { ms: number; bytes: number }[];
+  passes: PassReads[];
   pass: { ms: Spread; bytes: Spread };
   perRun: { bytes: number; ms: number } | null;
   /** The milliseconds of the pass's status step, a span of each profiled pass. */
@@ -145,6 +157,25 @@ export type WarmMeasure = {
   resident: WarmResident;
   refusals: Fence['refusals'];
 };
+
+/**
+ * What the fence counted since `reads` and `spawned` were taken: the reads by call, the ten paths read most, relative to `root`, and
+ * the commands spawned by their first two words.
+ */
+function readsSince(fence: Fence, reads: ReadonlyMap<string, number>, spawned: number, root: string) {
+  const counted = [...fence.reads].map(([key, n]) => ({ key, n: n - (reads.get(key) ?? 0) })).filter((r) => r.n > 0);
+  const total = (call: string) => counted.filter((r) => r.key.startsWith(`${call} `)).reduce((sum, r) => sum + r.n, 0);
+  const top = [...counted]
+    .sort((a, b) => b.n - a.n)
+    .slice(0, 10)
+    .map((r) => ({ call: r.key.split(' ')[0] ?? '', path: path.relative(root, r.key.slice(r.key.indexOf(' ') + 1)), count: r.n }));
+  const commands: Record<string, number> = {};
+  for (const s of fence.spawned.slice(spawned)) {
+    const name = s.command.split(' ').slice(0, 2).join(' ');
+    commands[name] = (commands[name] ?? 0) + 1;
+  }
+  return { reads: { readdir: total('readdir'), lstat: total('lstat'), stat: total('stat') }, top, spawned: commands };
+}
 
 /** The name of the span that is the pass's status step. */
 const STATUS_SPAN = 'runStatusesObserved';
@@ -187,13 +218,18 @@ function heldOut(pass: { runs?: { run: { id: string }; blockers?: string[] }[] }
   return { runs: held.length, byClause } satisfies WarmMeasure['judgedInFull'];
 }
 
-/** The passes of the allocation measure: each under the profiler, with nothing else running. */
-async function profiled(pass: () => Promise<unknown>, passes: number) {
-  const taken: Awaited<ReturnType<typeof allocationOf>>[] = [];
-  for (let i = 0; i < passes; i++) taken.push(await allocationOf(pass));
+/** The passes of the allocation measure: each under the profiler, with nothing else running, and what each read and spawned. */
+async function profiled(pass: () => Promise<unknown>, passes: number, fence: Fence, root: string) {
+  const taken: (Awaited<ReturnType<typeof allocationOf>> & ReturnType<typeof readsSince>)[] = [];
+  for (let i = 0; i < passes; i++) {
+    const reads = new Map(fence.reads);
+    const spawned = fence.spawned.length;
+    const done = await allocationOf(pass);
+    taken.push({ ...done, ...readsSince(fence, reads, spawned, root) });
+  }
   const checkout = path.resolve(import.meta.dirname, '..', '..');
   return {
-    passes: taken.map((t) => ({ ms: t.ms, bytes: t.bytes })),
+    passes: taken.map((t) => ({ ms: t.ms, bytes: t.bytes, reads: t.reads, top: t.top, spawned: t.spawned })),
     ...sitesOf(
       taken.map((t) => t.profile),
       checkout,
@@ -247,7 +283,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
     const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: tasksIn(root) };
     timer.times.length = 0;
-    const cost = await profiled(pass, asked.passes);
+    const cost = await profiled(pass, asked.passes, fence, root);
     const statusStep = spreadOf(timer.times);
     const resident = await windowed(s, pass, asked);
     const judgedInFull = heldOut(await pass());
@@ -266,6 +302,45 @@ const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
  * @param before An earlier measure, read from `--compare`.
  */
 export function warmRendered(report: WarmMeasure, before?: WarmMeasure) {
+  return [warmTable(report, before), readsRendered(report, before)].join('\n\n');
+}
+
+/**
+ * What the profiled passes read of the disk and spawned, as a person reads it: the median of each call per pass, the commands of the
+ * first pass and its most-read paths, beside `before` where given.
+ * @param report The measure now.
+ * @param before An earlier measure, which may predate these figures.
+ */
+export function readsRendered(report: WarmMeasure, before?: WarmMeasure) {
+  const median = (m: WarmMeasure, call: 'readdir' | 'lstat' | 'stat') => spreadOf((m.passes ?? []).map((p) => p.reads?.[call] ?? 0)).p50;
+  const rows: [string, (m: WarmMeasure) => string][] = (['readdir', 'lstat', 'stat'] as const).map((call) => [
+    `${call} per pass, p50`,
+    (m) => (m.passes?.[0]?.reads ? String(median(m, call)) : '—'),
+  ]);
+  const commands = (m: WarmMeasure) => Object.entries(m.passes?.[0]?.spawned ?? {}).sort((a, b) => b[1] - a[1]);
+  const commandRows = Array.from(
+    { length: Math.min(8, Math.max(commands(report).length, before ? commands(before).length : 0)) },
+    (_, i) => [
+      `spawned ${i + 1}, first pass`,
+      (m: WarmMeasure) => {
+        const c = commands(m)[i];
+        return c ? `${c[0]} x${c[1]}` : '—';
+      },
+    ],
+  ) satisfies [string, (m: WarmMeasure) => string][];
+  const paths = (m: WarmMeasure) => m.passes?.[0]?.top ?? [];
+  const pathRows = Array.from({ length: Math.min(10, Math.max(paths(report).length, before ? paths(before).length : 0)) }, (_, i) => [
+    `read most ${i + 1}, first pass`,
+    (m: WarmMeasure) => {
+      const p = paths(m)[i];
+      return p ? `${p.call} ${p.path} x${p.count}` : '—';
+    },
+  ]) satisfies [string, (m: WarmMeasure) => string][];
+  return tabled('disk and processes per warm pass', [...rows, ...commandRows, ...pathRows], report, before);
+}
+
+/** The table of the pass's cost and the resident window, beside `before` where given. */
+function warmTable(report: WarmMeasure, before?: WarmMeasure) {
   const rows: [string, (m: WarmMeasure) => string][] = [
     ['heap limit, MB', (m) => one(m.node.heapLimitMb)],
     ['runs held (finished, open)', (m) => `${m.counts.runs} (${m.counts.finishedRuns}, ${m.counts.openRuns})`],

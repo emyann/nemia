@@ -71,7 +71,10 @@ export const DISK_SPAN_KEYS = ['run', 'value'] as const;
  */
 export type DiskMemory = { said: Set<string>; tallies: Map<string, DiskTally> };
 
-/** What one walk read of one root, kept with the stamp of its run and when it was walked: `bytes`, `kinds`, `unread` and `read` as `Walked` has them. */
+/**
+ * What one walk read of one root, kept with the stamp of its run and when it was walked: `bytes`, `kinds`, `unread` and `read` as
+ * `Walked` has them.
+ */
 type DiskTally = {
   readonly path: string;
   readonly stamp: string | null;

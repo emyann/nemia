@@ -156,8 +156,9 @@ test(
           seen()
             .slice(before)
             .some((ids) => planted.every((id) => ids.includes(id))),
-        'the backstop names both runs',
-        { bell: clock.bell },
+        () =>
+          `the backstop names both runs: passes named ${JSON.stringify(seen().slice(before))}, the clock was asked ${JSON.stringify(clock.asked)} and woke ${JSON.stringify(clock.woken)}`,
+        { bell: clock.bell, everyMs: 50 },
       );
     });
   },

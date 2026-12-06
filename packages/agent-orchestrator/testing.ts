@@ -56,7 +56,7 @@ import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.s
 import { create } from './src/runs/marks.store.ts';
 import { openedRuns } from './src/runs/open-marks.store.ts';
 import { runFilesOf, runsImported } from './src/runs/records.store.ts';
-import { askKey, askKeyOf, asksPrefix, runKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
+import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
@@ -647,15 +647,21 @@ export const plantRecord = (root: string, key: string, text: string) =>
         Effect.flatMap(tx.get(key), (there) =>
           tx
             .write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text })
-            .pipe(Effect.andThen(() => (key.startsWith(RUNS_PREFIX) ? openedByHand(tx, key.slice(RUNS_PREFIX.length)) : Effect.void))),
+            .pipe(Effect.andThen(() => openedByHand(tx, key))),
         ),
       ),
     ),
   );
 
-/** The open mark of the run `id` put in `tx` where it has none, as the Run door puts it beside a write that names the run. */
-const openedByHand = (tx: KeyTxn, id: string) =>
-  Effect.flatMap(tx.get(openKey(id)), (there) => (there === undefined ? Effect.asVoid(tx.write(openKey(id), create(''))) : Effect.void));
+/** The open mark of the run a write of `key` names (its record, ask or marker) put in `tx` where it has none, as the Run door puts it. */
+const openedByHand = (tx: KeyTxn, key: string) => {
+  const id = key.startsWith(RUNS_PREFIX) || key.startsWith(ASKS_PREFIX) || key.startsWith(RUNMARKS_PREFIX) ? runOfKey(key) : null;
+  return id === null
+    ? Effect.void
+    : Effect.flatMap(tx.get(openKey(id)), (there) =>
+        there === undefined ? Effect.asVoid(tx.write(openKey(id), create(''))) : Effect.void,
+      );
+};
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that

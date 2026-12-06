@@ -393,9 +393,10 @@ describe('where nothing sweeps, a finished run is owed no stats and no worktree'
     const s = storeOf(false);
     const [run] = await s.started(1);
     assert.ok(run);
-    for (let k = 0; k < 12 && s.ws.runs.has(run.id); k++) {
+    for (let k = 0; k < 12; k++) {
       await s.pass();
       await s.h.signAll([]);
+      if (!s.ws.runs.has(run.id)) break;
     }
     assert.equal(s.ws.runs.has(run.id), false, 'a finished run owed nothing is not held');
     assert.equal(

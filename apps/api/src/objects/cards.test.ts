@@ -4,7 +4,17 @@
  * `labelSelector` and its retired spelling select alike. The guard before every write is `test/guarded.test.ts`'s.
  */
 import { root } from '../../test/harness.ts';
-import { cardKey, cardText, dropMarker, dropRecord, plantMarker, plantRecord, runKey } from 'agent-orchestrator/testing';
+import {
+  cardKey,
+  cardText,
+  dropMarker,
+  dropFactory,
+  dropRecord,
+  plantFactory,
+  plantMarker,
+  plantRecord,
+  runKey,
+} from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -399,4 +409,28 @@ test('POST a run no card started to resend: filed as <run>-resent from its brief
   assert.equal((await post('/api/namespaces/default/runs/no-such-h8/resend', {})).status, 404);
   assert.equal((await post('/api/namespaces/default/runs/working-f6/resend', { workflow: 'a/b' })).status, 422);
   assert.ok(cardText(root, 'working-f6-resent') === null, 'nothing filed for a refused run');
+});
+
+test('a card filed into a factory that requires a label key it lacks is filed, and says the key on its answer and on every read', async (t) => {
+  const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  const filedAs: string[] = [];
+  plantFactory(root, 'needy', JSON.stringify({ volumes: [], requiredLabels: ['team'], labelValues: { team: ['core', 'web'] } }));
+  plantFactory(root, 'easy', JSON.stringify({ volumes: [] }));
+  t.onTestFinished(() => {
+    for (const name of filedAs) dropRecord(root, cardKey(name));
+    for (const name of ['needy', 'easy']) dropFactory(root, name);
+  });
+  const file = async (namespace: string, payload: object) => {
+    const res = await app.request(`/api/namespaces/${namespace}/cards`, { method: 'POST', headers, body: JSON.stringify(payload) });
+    assert.equal(res.status, 201, await res.clone().text());
+    const made = (await res.json()) as Card;
+    filedAs.push(made.metadata.name);
+    return made;
+  };
+  const bare = await file('needy', { body: 'Needs a team' });
+  assert.deepEqual(bare.status.labelsMissing, [{ key: 'team', takes: ['core', 'web'] }]);
+  const read = (await (await app.request(`/api/namespaces/needy/cards/${bare.metadata.name}`)).json()) as Card;
+  assert.deepEqual(read.status.labelsMissing, [{ key: 'team', takes: ['core', 'web'] }]);
+  assert.equal((await file('needy', { body: 'Has a team', label: ['team=core'] })).status.labelsMissing, undefined);
+  assert.equal((await file('easy', { body: 'Needs nothing' })).status.labelsMissing, undefined);
 });

@@ -7,7 +7,7 @@ import { Cause, Effect, Queue, Stream } from 'effect';
 import fs from 'node:fs';
 import net from 'node:net';
 import { TaskId } from '../../core/model.ts';
-import { EndedRefused } from '../../service/ended.ts';
+import { EndedRefused } from './ended-refused.ts';
 import { taskOfWake, wakeSocketOf } from './wake.ts';
 
 /** Whether another process listens on `socket`: a connection that is refused or finds no file is nobody, and a file it leaves is stale. */
@@ -64,7 +64,7 @@ export const endedOf = (root: string) =>
       });
       yield* Effect.acquireRelease(
         Effect.callback<void, EndedRefused>((resume) => {
-          server.once('error', (e) => resume(Effect.fail(refused(`${e.message}: use a shorter store root (\`AE_ROOT\`)`))));
+          server.once('error', (e) => resume(Effect.fail(refused(`${e.message}: use a shorter store root`))));
           server.listen(socket, () => {
             server.on('error', (e) => Queue.failCauseUnsafe(queue, Cause.fail(refused(e.message))));
             resume(Effect.void);

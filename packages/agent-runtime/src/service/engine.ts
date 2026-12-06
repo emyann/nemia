@@ -78,7 +78,7 @@ import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
 import type { CompactRefused, CompactReport } from './compact.ts';
 import { watchOf } from './watch.ts';
-import { EndedRefused } from './ended.ts';
+import type { EndedRefused } from '../harness/detached/ended-refused.ts';
 import { endingVerbsOf } from './ending.ts';
 import type { LookReport } from '../core/engine/look.ts';
 import { sayVerbOf, type SayRefused, type SayUnsent } from './say.ts';

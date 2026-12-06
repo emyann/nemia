@@ -60,7 +60,7 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
         waiters.push(waiter);
         return Effect.andThen(Deferred.await(waiter), take);
       }
-      return move({ kind: 'take' });
+      return Effect.map(move({ kind: 'take' }), (taken) => taken ?? undefined);
     });
     const addAfter = (key: string, delay: Duration.Input) =>
       Effect.sleep(delay).pipe(Effect.andThen(add(key)), Effect.forkIn(scope), Effect.asVoid);

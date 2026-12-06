@@ -93,6 +93,7 @@ type State = {
   routes: Map<string, Map<string, PersonRoute>>;
   conditions: Map<string, Map<string, ConditionWritten>>;
   versions: Map<string, number>;
+  open: Set<string>;
 };
 
 const stateOf = () =>
@@ -114,6 +115,7 @@ const stateOf = () =>
     routes: new Map(),
     conditions: new Map(),
     versions: new Map(),
+    open: new Set(),
   }) satisfies State;
 
 /** The marks the stand-in holds of `id` (`runMarkOf`), which each writer of one asks the machine with, as the files' writers do. */
@@ -121,7 +123,10 @@ const marksIn = (st: State, id: string) =>
   runMarkOf({ cancelled: st.cancelled.has(id), pruned: st.pruned.has(id), held: st.holds.has(id) });
 
 /** A change to what the stand-in holds of `id`: its stamp moves. */
-const touch = (st: State, id: string) => void st.versions.set(id, (st.versions.get(id) ?? 0) + 1);
+const touch = (st: State, id: string) => {
+  st.versions.set(id, (st.versions.get(id) ?? 0) + 1);
+  st.open.add(id);
+};
 const asksOf = (st: State, id: string) => (st.asks.get(id) ?? new Map()) satisfies Map<string, Held> as Map<string, Held>;
 const waiting = (st: State, id: string, of: AskOf) =>
   [...asksOf(st, id).values()].filter((h) => !h.done && h.person.of === of).map((h) => structuredClone(h.person.ask));
@@ -194,6 +199,7 @@ function forgetOf(st: State, id: string) {
   removed.push(...marks.sort());
   st.cancellers.delete(id);
   st.versions.delete(id);
+  st.open.delete(id);
   return removed;
 }
 
@@ -236,6 +242,13 @@ function runsOf(st: State) {
       return true;
     },
     stamps: () => new Map([...st.versions].filter(([id]) => st.records.has(id)).map(([id, v]) => [id, String(v)])),
+    opened: () => [...st.open].filter((id) => st.records.has(id)).sort(),
+    close: (id, stamp) => {
+      if (String(st.versions.get(id)) !== stamp) return false;
+      st.open.delete(id);
+      return true;
+    },
+    stamp: (id) => (st.records.has(id) ? String(st.versions.get(id)) : undefined),
     exists: (id) => st.records.has(id),
     taken: (id) =>
       [st.records, st.cancelled, st.pruned, st.holds, st.labels, st.refresh, st.asks, st.said, st.routes, st.conditions].some((m) =>

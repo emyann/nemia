@@ -24,9 +24,10 @@ import {
   type KeyRecord,
   type Keyspace,
   type KeyTxn,
+  type KeyWriteOf,
 } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
-import { stampsOf } from './stamps.store.ts';
+import { runStampIn, stampsOf } from './stamps.store.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -94,8 +95,49 @@ import {
   runMarksPrefix,
   RUNMARKS_PREFIX,
   childClaimKey,
+  runOfKey,
+  OPENRUNS_PREFIX,
+  openKey,
   RUNS_PREFIX,
 } from './run-keys.ts';
+
+/**
+ * Where the keyspace says that the open marks were built for every run the store held when this version first opened it: the marks of
+ * a store written before them are made once, then every write that names a run keeps its own.
+ */
+const OPEN_MARKS_BUILT = '/registry/openrunsbuilt';
+
+/** The run a write of `key` opens: the run a key of its record, asks or markers names; none for any other key. */
+const openedBy = (key: string) =>
+  key.startsWith(RUNS_PREFIX) || key.startsWith(ASKS_PREFIX) || key.startsWith(RUNMARKS_PREFIX) ? runOfKey(key) : null;
+
+/** The open mark of the run `key` names, put in `tx` where the run has none: after a write of `key` that is not a delete. */
+const openedIn = (tx: KeyTxn, key: string, verb: KeyWriteOf['verb']) =>
+  Effect.gen(function* () {
+    const id = verb === 'delete' ? null : openedBy(key);
+    if (id === null || (yield* tx.get(openKey(id))) !== undefined) return;
+    yield* tx.write(openKey(id), create(''));
+  });
+
+/**
+ * `ks` with every write that names a run (its record, an ask, a marker) putting the run's open mark in the same transaction, so a run
+ * a daemon closed comes back by any write that names it, from any process. A delete puts none.
+ * @param ks The keyspace the Run door writes.
+ */
+const withOpenMarks = (ks: Keyspace) => {
+  const marked = (tx: KeyTxn) =>
+    ({
+      ...tx,
+      write: (key, write) => Effect.tap(tx.write(key, write), () => openedIn(tx, key, write.verb)),
+    }) satisfies KeyTxn as KeyTxn;
+  const within: Keyspace['within'] = (body) => ks.within((tx) => body(marked(tx)));
+  return {
+    ...ks,
+    within,
+    write: (key, write) => within((tx) => tx.write(key, write)),
+    txn: (writes) => within((tx) => Effect.forEach(writes, ([key, write]) => tx.write(key, write))),
+  } satisfies Keyspace as Keyspace;
+};
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -418,7 +460,9 @@ function listedRuns(home: string, held: Held) {
 /** The Run door's reads of one run and of every run in `held`, the store's pause read in `home`. */
 function runReads(home: string, held: Held) {
   const { asksOf, marksOf, recordOf } = keyReads(held);
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids'> = {
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp'> = {
+    stamp: (id) =>
+      Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id))))),
     read: (id) =>
       Effect.gen(function* () {
         const record = yield* recordOf(id);
@@ -508,6 +552,7 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
           yield* tx.write(key, remove);
           removed.push(key);
         }
+        if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
         return removed;
       }),
     ),
@@ -534,7 +579,37 @@ const removeRunFiles = (home: string, id: string) => {
 
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
-  const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget'> = {
+  const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
+    opened: () =>
+      Effect.gen(function* () {
+        const ks = yield* open;
+        if ((yield* ks.get(OPEN_MARKS_BUILT)) === undefined) {
+          const ids = (yield* ks.keys(RUNS_PREFIX)).map((key) => key.slice(RUNS_PREFIX.length));
+          yield* racedOn(
+            ks.within((tx) =>
+              Effect.gen(function* () {
+                for (const id of ids) if ((yield* tx.get(openKey(id))) === undefined) yield* tx.write(openKey(id), create(''));
+                yield* tx.write(OPEN_MARKS_BUILT, create('')).pipe(
+                  Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(err))),
+                );
+              }),
+            ),
+          );
+        }
+        return (yield* ks.keys(OPENRUNS_PREFIX)).map((key) => key.slice(OPENRUNS_PREFIX.length)).sort();
+      }),
+    close: (id, stamp) =>
+      Effect.flatMap(open, (ks) =>
+        racedOn(
+          ks.within((tx) =>
+            Effect.gen(function* () {
+              if ((yield* runStampIn(tx, id)) !== stamp) return false;
+              if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
+              return true;
+            }),
+          ),
+        ),
+      ),
     create: createdRun(open),
     rewrite: (run) =>
       Effect.flatMap(open, (ks) =>
@@ -961,7 +1036,11 @@ const runKeyspaceHeld = (home: string) =>
  * The keyspace of the store `home` with its run files and then its run's marker files imported (`runKeyspace`, `RUN_MARK_FILES`).
  * @param home The store's root folder.
  */
-export const markedKeyspace = (home: string) => Effect.flatMap(runKeyspace(home), () => kindKeyspace(home, RUN_MARK_FILES));
+export const markedKeyspace = (home: string) =>
+  Effect.map(
+    Effect.flatMap(runKeyspace(home), () => kindKeyspace(home, RUN_MARK_FILES)),
+    withOpenMarks,
+  );
 
 /**
  * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file and no run or marker file to import.

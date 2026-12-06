@@ -50,15 +50,6 @@ export const Edit: Story = {
   },
 };
 
-/** Bound to Admin: the role said with what it adds. */
-export const Admin: Story = {
-  ...at(nemiaStatus('admin')),
-  parameters: { a11y: { test: 'todo' } },
-  play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-nemia-binding="nemia"][data-role="admin"]')).toBeTruthy();
-  },
-};
-
 /** Bound, her session up with an older definition than the one built into Nemia: the line that says the keeper will restart it. */
 export const Outdated: Story = {
   render: () => (

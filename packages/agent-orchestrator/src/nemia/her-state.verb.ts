@@ -8,7 +8,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { bindingsNaming } from '../role/bound.verb.ts';
+import { bindingsNaming } from '../role/role.verb.ts';
 import { SubscriptionDoor } from '../subscription/subscription.store.ts';
 import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';

@@ -371,15 +371,13 @@ export const unreadByPart = (entries: readonly DiskEntry[]) =>
  */
 export const diskWalked: DiskWalked = (roots, kept, now, again) =>
   roots
-    .filter((root) => {
-      const tally = kept.find((k) => k.path === root.path);
-      return !(
-        root.run !== null &&
-        root.atRest &&
-        root.stamp !== null &&
-        tally !== undefined &&
-        tally.stamp === root.stamp &&
-        now - tally.at < again
-      );
-    })
+    .filter(
+      (root) =>
+        !(
+          root.run !== null &&
+          root.atRest &&
+          root.stamp !== null &&
+          kept.some((k) => k.path === root.path && k.stamp === root.stamp && now - k.at < again)
+        ),
+    )
     .map((root) => root.path);

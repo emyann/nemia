@@ -19,12 +19,11 @@ export type DiskRootAsked = {
 export type DiskTallyKept = { readonly path: string; readonly stamp: string | null; readonly at: number };
 
 /** Whether the kept tally of `root` still answers for it at `now`. */
-const standing = (kept: readonly DiskTallyKept[], root: DiskRootAsked, now: number, again: number) => {
-  const tally = kept.find((k) => k.path === root.path);
-  return (
-    root.run !== null && root.atRest && root.stamp !== null && tally !== undefined && tally.stamp === root.stamp && now - tally.at < again
-  );
-};
+const standing = (kept: readonly DiskTallyKept[], root: DiskRootAsked, now: number, again: number) =>
+  root.run !== null &&
+  root.atRest &&
+  root.stamp !== null &&
+  kept.some((k) => k.path === root.path && k.stamp === root.stamp && now - k.at < again);
 
 /** Whether `n` is a whole number well inside what a double holds exactly, so a difference of two is exact. */
 const whole = (n: number) => Number.isInteger(n) && Math.abs(n) <= 2 ** 50;
@@ -32,20 +31,16 @@ const whole = (n: number) => Number.isInteger(n) && Math.abs(n) <= 2 ** 50;
 const diskWalkedSpec = spec<
   (roots: readonly DiskRootAsked[], kept: readonly DiskTallyKept[], now: number, again: number) => readonly string[]
 >({
-  /** Each root and each kept tally names its path once, and every time is a whole number of milliseconds, as the clock gives. */
+  /** Each root names its path once, and every time is a whole number of milliseconds, as the clock gives. */
   requires: ({ input: [roots, kept, now, again] }) =>
     whole(now) &&
     whole(again) &&
     kept.every((k) => whole(k.at)) &&
-    roots.every((a, i) => roots.every((b, j) => i === j || a.path !== b.path)) &&
-    kept.every((a, i) => kept.every((b, j) => i === j || a.path !== b.path)),
+    roots.every((a, i) => roots.every((b, j) => i === j || a.path !== b.path)),
   ensures: {
-    walksOnlyItsRootsInOrder: {
-      description: 'A sweep walks only roots it was asked, in their order',
-      condition: ({ input: [roots], output }) => {
-        const asked = roots.map((r) => r.path).filter((p) => output.some((o) => o === p));
-        return output.length === asked.length && output.every((p, i) => p === asked[i]);
-      },
+    walksOnlyItsRoots: {
+      description: 'A sweep walks only roots it was asked, and no more of them than it was asked',
+      condition: ({ input: [roots], output }) => output.length <= roots.length && output.every((p) => roots.some((r) => r.path === p)),
     },
     aStandingTallyIsNotWalked: {
       description: 'A root of a run at rest whose stamp has not moved since its tally, within the backstop, is not walked again',

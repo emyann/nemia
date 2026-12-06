@@ -28,7 +28,7 @@ import {
 import { StoreRoot } from '../../config/root.store.ts';
 import { endLeftBehind, LEFT_GRACE } from './left-behind.verb.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
-import type { FreeLeft } from '../../../contracts/free-turn.contract.ts';
+import type { FreeJudged } from '../../../contracts/free-turn.contract.ts';
 
 /** The sweep's pace when it is given none. */
 const FREE_EVERY: Duration.Input = '5 seconds';
@@ -47,7 +47,7 @@ export const FREE_AGAIN = 10 * 60 * 1000;
  * (`left`), which a sweep reads to leave a judgement that still stands alone (`freeTurn`), and what was last said of each run left
  * (`said`), to say a thing once. Lost at a restart, every candidate is judged again and each standing refusal said once more.
  */
-export type FreeMemory = { left: Map<string, FreeLeft>; said: Map<string, string> };
+export type FreeMemory = { left: Map<string, FreeJudged>; said: Map<string, string> };
 
 /** What a daemon's sweeps remember when it starts: nothing. */
 export const freshFreeMemory = () => ({ left: new Map(), said: new Map() }) satisfies FreeMemory;
@@ -174,8 +174,7 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
   const stamps = yield* (yield* RunDoor).runs.stamps();
   const now = yield* Clock.currentTimeMillis;
   const turn = freeTurn(
-    candidates.filter((id) => !holds.has(id)).map((id) => ({ id, stamp: stamps.get(id) ?? null })),
-    [...memory.left.values()],
+    candidates.filter((id) => !holds.has(id)).map((id) => ({ id, stamp: stamps.get(id) ?? null, judged: memory.left.get(id) ?? null })),
     FREE_A_SWEEP,
     now,
     FREE_AGAIN,
@@ -186,7 +185,7 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
   const removed = (yield* freedByRepo(ready, FREE_A_SWEEP)).flatMap(freedTogether);
 
   const freed = removed.filter((p) => p.kind === 'pruned' && p.worktrees.length > 0);
-  for (const id of turn) memory.left.set(id, { id, stamp: stamps.get(id) ?? null, at: now });
+  for (const id of turn) memory.left.set(id, { stamp: stamps.get(id) ?? null, at: now });
   for (const p of freed) memory.left.delete(p.id);
   const left = [
     ...untakenLeft,

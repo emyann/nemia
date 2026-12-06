@@ -15,7 +15,7 @@ import { sizeOf } from '../../artifacts/artifacts.ts';
 import type { Decision } from '../../decide/decide.ts';
 import { engineWords, type EngineForgetting } from '../forgetting/forgetting.ts';
 import type { Untaken, UntakenWhy } from '../../../contracts/sweep-untaken.contract.ts';
-import type { FreeCandidate, FreeTurn } from '../../../contracts/free-turn.contract.ts';
+import type { FreeTurn } from '../../../contracts/free-turn.contract.ts';
 import type { LeftBehindOf } from '../../../contracts/left-behind.contract.ts';
 import { runOver } from '../../run-ending/run-ending.ts';
 import type { RunStatusWord } from 'objects';
@@ -276,23 +276,21 @@ export const freeable = (answers: readonly Answered[]) =>
  * no longer stands, the one judged longest ago. A judgement stands while the run's stamp is the one it was judged at and less than
  * `again` milliseconds have passed (`contracts/free-turn.contract.ts`). Pure. So a store with many finished runs is freed `bound` a
  * sweep, and a run that stays — one awaiting its merge, a worktree a person must see to — costs no judgement while nothing it read moved.
- * @param candidates The runs the daemon may free, in order (`freeable`), each with its stamp now, or null where the store gives none.
- * @param left The runs an earlier sweep judged and did not free, each with the stamp it was judged at and when.
+ * @param candidates The runs the daemon may free, in order (`freeable`), each with its stamp now and the judgement kept of it, if any.
  * @param bound The most candidates one sweep judges.
  * @param now The time now, in milliseconds.
  * @param again How long a judgement stands, in milliseconds, whatever the stamp says.
  */
-export const freeTurn: FreeTurn = (candidates, left, bound, now, again) => {
-  const kept = (id: string) => left.find((l) => l.id === id);
-  const fresh = candidates.filter((c) => kept(c.id) === undefined).slice(0, Math.max(0, Math.floor(bound)));
+export const freeTurn: FreeTurn = (candidates, bound, now, again) => {
+  const fresh = candidates.filter((c) => c.judged === null).slice(0, Math.max(0, bound));
   if (fresh.length || bound < 1) return fresh.map((c) => c.id);
-  const owed = candidates.filter((c) => {
-    const k = kept(c.id);
-    return k !== undefined && !(c.stamp !== null && k.stamp === c.stamp && now - k.at < again);
-  });
-  const atOf = (c: FreeCandidate) => kept(c.id)?.at ?? 0;
-  const next = owed.find((c) => owed.every((o) => atOf(c) <= atOf(o)));
-  return next === undefined ? [] : [next.id];
+  const owed = candidates.filter(
+    (c) => c.judged !== null && !(c.stamp !== null && c.judged.stamp === c.stamp && now - c.judged.at < again),
+  );
+  return owed
+    .filter((c) => owed.every((o) => (c.judged?.at ?? 0) <= (o.judged?.at ?? 0)))
+    .slice(0, 1)
+    .map((c) => c.id);
 };
 
 /**

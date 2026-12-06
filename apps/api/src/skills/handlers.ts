@@ -281,7 +281,7 @@ async function libraryObjectsOf(s: Served, served: ReturnType<typeof servedOf<Ro
   return Promise.all(
     objects.map(async (one) => {
       const name = one.metadata.name;
-      const copiedAt = one.status.origin === 'user' ? copies[`Skill/${name}`] : undefined;
+      const copiedAt = one.status.origin === 'user' ? copies[name] : undefined;
       const builtinNow = copiedAt === undefined ? undefined : await builtinVersion(s, name);
       return {
         ...one,
@@ -312,11 +312,11 @@ async function libraryAt(s: Served, name: string, asked?: Origin) {
   return one satisfies Skill as Skill;
 }
 
-/** The builtin skill `name` copied to the person's, its digest at the copy recorded so a later change of it is flagged. */
+/** The builtin skill `name` copied to the person's, its digest at the copy recorded in the lock so a later change of it is flagged. */
 async function copied(s: Served, name: string) {
   const version = await builtinVersion(s, name);
   await s.inRequest(SKILLS_WRITE.handler({ from: 'user', copy: name, builtin: BUILTIN_SKILLS }));
-  if (version !== undefined) recordBuiltinCopy(s.home, `Skill/${name}`, version);
+  if (version !== undefined) recordBuiltinCopy(s.home, name, version);
 }
 
 /** The skill `name` the namespace serves (from `asked`, where one is), read now. */

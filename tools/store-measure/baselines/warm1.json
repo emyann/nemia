@@ -5,10 +5,10 @@
     "memoryBytes": 16366510080,
     "node": "v24.16.0",
     "platform": "linux",
-    "load": 4.02
+    "load": 4.36
   },
-  "commit": "6893a7e04ee45fe05f5f4647baa695ce9c4c4b74",
-  "date": "2026-12-06T06:22:58.508Z",
+  "commit": "ff5f63f7705e3e82ba09805dae77068fe28258b7",
+  "date": "2026-12-06T07:36:31.485Z",
   "from": "~/.agent-workflows",
   "engine": "~/.agent-workflows/engine",
   "node": {
@@ -18,355 +18,355 @@
     "heapLimitMb": 4496.293888
   },
   "counts": {
-    "runs": 563,
-    "finishedRuns": 552,
-    "openRuns": 11,
-    "tasks": 9324
+    "runs": 565,
+    "finishedRuns": 556,
+    "openRuns": 9,
+    "tasks": 9400
   },
   "warmup": 2,
   "samplingIntervalBytes": 32768,
   "passes": [
     {
-      "ms": 2370.300103000016,
-      "bytes": 1722477568
+      "ms": 2656.845842000039,
+      "bytes": 1713948840
     },
     {
-      "ms": 2419.764632000006,
-      "bytes": 1723376456
+      "ms": 2628.611819999991,
+      "bytes": 1723310680
     },
     {
-      "ms": 2354.811812,
-      "bytes": 1715599544
+      "ms": 2538.0238749999553,
+      "bytes": 1710304600
     },
     {
-      "ms": 2320.337937000033,
-      "bytes": 1727147952
+      "ms": 2601.399054999987,
+      "bytes": 1711731192
     },
     {
-      "ms": 2322.5170130000333,
-      "bytes": 1721386824
+      "ms": 2451.9003749999683,
+      "bytes": 1714279048
     }
   ],
   "pass": {
     "ms": {
-      "p50": 2354.811812,
-      "p99": 2419.764632000006,
-      "max": 2419.764632000006,
+      "p50": 2601.399054999987,
+      "p99": 2656.845842000039,
+      "max": 2656.845842000039,
       "count": 5
     },
     "bytes": {
-      "p50": 1722477568,
-      "p99": 1727147952,
-      "max": 1727147952,
+      "p50": 1713948840,
+      "p99": 1723310680,
+      "max": 1723310680,
       "count": 5
     }
   },
   "perRun": {
-    "bytes": 3059462.8206039076,
-    "ms": 4.182614230905862
+    "bytes": 3033537.7699115044,
+    "ms": 4.604246115044225
   },
   "sites": [
     {
       "functionName": "join",
       "at": "(native)",
-      "bytes": 1335155512,
-      "share": 0.15507053652754632
+      "bytes": 1346497600,
+      "share": 0.15705206993737442
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.ts:79",
-      "bytes": 1284972712,
-      "share": 0.14924209658140275
+      "bytes": 1296241576,
+      "share": 0.15119033457592826
     },
     {
       "functionName": "sort",
       "at": "(native)",
-      "bytes": 1181273024,
-      "share": 0.13719798178625733
+      "bytes": 1156848120,
+      "share": 0.13493183489458882
     },
     {
       "functionName": "try",
       "at": "node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117",
-      "bytes": 555535072,
-      "share": 0.06452216307437082
+      "bytes": 550122464,
+      "share": 0.06416489096619907
     },
     {
       "functionName": "try",
       "at": "node_modules/effect/dist/SchemaGetter.js:947",
-      "bytes": 427309736,
-      "share": 0.04962953710590993
+      "bytes": 432914528,
+      "share": 0.05049405415082911
     },
     {
       "functionName": "entries",
       "at": "(native)",
-      "bytes": 329498824,
-      "share": 0.03826936934585007
+      "bytes": 315246776,
+      "share": 0.03676958556174464
     },
     {
       "functionName": "flatMap",
       "at": "(native)",
-      "bytes": 239684392,
-      "share": 0.027837946164820035
+      "bytes": 235162960,
+      "share": 0.027428812082992186
     },
     {
       "functionName": "recordDue",
       "at": "packages/agent-orchestrator/src/observed/observed.ts:13",
-      "bytes": 220838456,
-      "share": 0.025649100460617302
+      "bytes": 222875560,
+      "share": 0.025995640865941007
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/record/record.store.ts:454",
-      "bytes": 139002144,
-      "share": 0.01614428945154911
+      "bytes": 138680208,
+      "share": 0.016175308240984336
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:40",
-      "bytes": 127674104,
-      "share": 0.01482860358213744
+      "bytes": 129418520,
+      "share": 0.015095048408724596
     },
     {
       "functionName": "next",
       "at": "(native)",
-      "bytes": 125959704,
-      "share": 0.01462948600711834
+      "bytes": 123672464,
+      "share": 0.01442484298928971
     },
     {
       "functionName": "keys",
       "at": "(native)",
-      "bytes": 102569008,
-      "share": 0.011912792898433685
+      "bytes": 103751680,
+      "share": 0.012101333194712035
     },
     {
       "functionName": "(anonymous)",
       "at": "node_modules/effect/dist/SchemaAST.js:1542",
-      "bytes": 81400304,
-      "share": 0.00945417121925897
+      "bytes": 78667824,
+      "share": 0.009175615757999911
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:770",
-      "bytes": 77093376,
-      "share": 0.00895394661639974
+      "bytes": 72504320,
+      "share": 0.008456720261069736
     },
     {
       "functionName": "fromEntries",
       "at": "(native)",
-      "bytes": 75948280,
-      "share": 0.008820950385249441
-    },
-    {
-      "functionName": "filter",
-      "at": "(native)",
-      "bytes": 71050784,
-      "share": 0.008252134748766855
-    },
-    {
-      "functionName": "join",
-      "at": "node:path:1332",
-      "bytes": 69788832,
-      "share": 0.008105566373807393
+      "bytes": 72094224,
+      "share": 0.008408887702234847
     },
     {
       "functionName": "looseAt",
       "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
-      "bytes": 68671384,
-      "share": 0.007975781296830058
+      "bytes": 71332768,
+      "share": 0.00832007340285085
+    },
+    {
+      "functionName": "join",
+      "at": "node:path:1332",
+      "bytes": 70181152,
+      "share": 0.008185751829182245
+    },
+    {
+      "functionName": "filter",
+      "at": "(native)",
+      "bytes": 70127928,
+      "share": 0.008179543916616827
     },
     {
       "functionName": "recordDigest",
       "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:213",
-      "bytes": 68514640,
-      "share": 0.00795757639413594
+      "bytes": 66882720,
+      "share": 0.007801031074278803
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
-      "bytes": 66899856,
-      "share": 0.007770028637334936
-    },
-    {
-      "functionName": "sumUsage",
-      "at": "packages/agent-orchestrator/src/usage/usage.ts:60",
-      "bytes": 64297400,
-      "share": 0.007467768530117304
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:75",
-      "bytes": 54954592,
-      "share": 0.006382655795149355
+      "bytes": 64965424,
+      "share": 0.007577402524563862
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:57",
-      "bytes": 53009968,
-      "share": 0.006156799043397172
+      "bytes": 55677488,
+      "share": 0.006494081192059551
     },
     {
-      "functionName": "Map",
-      "at": "(native)",
-      "bytes": 48235944,
-      "share": 0.005602323960590951
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:75",
+      "bytes": 55217080,
+      "share": 0.006440380368964339
+    },
+    {
+      "functionName": "sumUsage",
+      "at": "packages/agent-orchestrator/src/usage/usage.ts:60",
+      "bytes": 47173712,
+      "share": 0.005502222295999309
+    },
+    {
+      "functionName": "taskUsage",
+      "at": "packages/agent-orchestrator/src/timeline/timeline.ts:91",
+      "bytes": 46879192,
+      "share": 0.005467870229097774
     },
     {
       "functionName": "readdirSync",
       "at": "node:fs:1559",
-      "bytes": 45624912,
-      "share": 0.00529906780092152
+      "bytes": 46640144,
+      "share": 0.005439988275788396
     }
   ],
   "nemiaSites": [
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.ts:79",
-      "bytes": 2566756448,
-      "share": 0.29811381217358823
+      "bytes": 2583190544,
+      "share": 0.3012968028891045
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
-      "bytes": 761984968,
-      "share": 0.0885001160926078
+      "bytes": 725863984,
+      "share": 0.08466293677774785
+    },
+    {
+      "functionName": "(no frame of ours)",
+      "at": "(none)",
+      "bytes": 675899512,
+      "share": 0.07883520730319997
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.ts:75",
-      "bytes": 651097984,
-      "share": 0.07562123872719612
-    },
-    {
-      "functionName": "try",
-      "at": "node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117",
-      "bytes": 462492376,
-      "share": 0.053715795831744045
+      "bytes": 648265688,
+      "share": 0.0756120680569918
     },
     {
       "functionName": "sortedText",
       "at": "packages/agent-orchestrator/src/run-status/run-status.ts:74",
-      "bytes": 385963608,
-      "share": 0.044827425146163474
+      "bytes": 395345600,
+      "share": 0.04611210953560797
     },
     {
       "functionName": "recordDue",
       "at": "packages/agent-orchestrator/src/observed/observed.ts:13",
-      "bytes": 220838456,
-      "share": 0.025649100460617302
+      "bytes": 222875560,
+      "share": 0.025995640865941007
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/record/record.store.ts:454",
-      "bytes": 194284000,
-      "share": 0.022564955054252742
+      "bytes": 192845048,
+      "share": 0.022492958001241386
     },
     {
       "functionName": "parsed",
       "at": "packages/agent-orchestrator/src/proposal/proposal.store.ts:159",
-      "bytes": 186408344,
-      "share": 0.021650243479121718
+      "bytes": 190728616,
+      "share": 0.02224610273281633
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:40",
-      "bytes": 151504912,
-      "share": 0.017596413136328863
-    },
-    {
-      "functionName": "recordIn",
-      "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:22",
-      "bytes": 131896552,
-      "share": 0.015319016325023726
+      "bytes": 154497392,
+      "share": 0.01802018452429915
     },
     {
       "functionName": "decodeEvents",
       "at": "packages/agent-runtime/src/core/engine/journal.ts:214",
-      "bytes": 124973480,
-      "share": 0.014514941833468294
+      "bytes": 120004312,
+      "share": 0.013996999029935514
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/meter/tally.store.ts:276",
-      "bytes": 113547136,
-      "share": 0.013187838526997198
+      "bytes": 107164144,
+      "share": 0.012499354353299153
     },
     {
       "functionName": "parsed",
       "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54",
-      "bytes": 94452312,
-      "share": 0.01097008593116395
-    },
-    {
-      "functionName": "ranIn",
-      "at": "packages/agent-orchestrator/src/timeline/took.ts:31",
-      "bytes": 79131024,
-      "share": 0.00919060756396304
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:770",
-      "bytes": 77226944,
-      "share": 0.008969459761675144
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:57",
-      "bytes": 76548808,
-      "share": 0.008890698214863924
-    },
-    {
-      "functionName": "looseAt",
-      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
-      "bytes": 70773736,
-      "share": 0.00821995723714536
-    },
-    {
-      "functionName": "recordDigest",
-      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:213",
-      "bytes": 68547456,
-      "share": 0.00796138778140952
-    },
-    {
-      "functionName": "sumUsage",
-      "at": "packages/agent-orchestrator/src/usage/usage.ts:60",
-      "bytes": 66823984,
-      "share": 0.007761216546427418
-    },
-    {
-      "functionName": "walk",
-      "at": "packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244",
-      "bytes": 62794512,
-      "share": 0.0072932168420134155
-    },
-    {
-      "functionName": "parseCloseout",
-      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
-      "bytes": 59874672,
-      "share": 0.006954094431698571
-    },
-    {
-      "functionName": "entriesIn",
-      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:49",
-      "bytes": 48189104,
-      "share": 0.005596883767395725
+      "bytes": 99310600,
+      "share": 0.01158333687094772
     },
     {
       "functionName": "heldCompared",
       "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:29",
-      "bytes": 45343480,
-      "share": 0.005266381113233247
+      "bytes": 90719712,
+      "share": 0.010581317451826475
+    },
+    {
+      "functionName": "recordIn",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:22",
+      "bytes": 87143224,
+      "share": 0.010164164949284933
+    },
+    {
+      "functionName": "ranIn",
+      "at": "packages/agent-orchestrator/src/timeline/took.ts:31",
+      "bytes": 80675944,
+      "share": 0.00940983778905488
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.store.ts:57",
+      "bytes": 78877656,
+      "share": 0.009200090031061444
+    },
+    {
+      "functionName": "looseAt",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
+      "bytes": 73138880,
+      "share": 0.008530733732389299
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:770",
+      "bytes": 72537200,
+      "share": 0.00846055530099817
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:213",
+      "bytes": 66882720,
+      "share": 0.007801031074278803
+    },
+    {
+      "functionName": "walk",
+      "at": "packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244",
+      "bytes": 63619816,
+      "share": 0.0074204542153174955
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
+      "bytes": 61511232,
+      "share": 0.007174514317736669
+    },
+    {
+      "functionName": "taskUsage",
+      "at": "packages/agent-orchestrator/src/timeline/timeline.ts:91",
+      "bytes": 51539432,
+      "share": 0.006011428820219622
+    },
+    {
+      "functionName": "entriesIn",
+      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:49",
+      "bytes": 50265744,
+      "share": 0.005862869077629368
+    },
+    {
+      "functionName": "sumUsage",
+      "at": "packages/agent-orchestrator/src/usage/usage.ts:60",
+      "bytes": 49437552,
+      "share": 0.00576627086022031
     },
     {
       "functionName": "entryOf",
       "at": "packages/agent-orchestrator/src/cards/cards.store.ts:319",
-      "bytes": 39646072,
-      "share": 0.004604660356785264
-    },
-    {
-      "functionName": "sameSchema",
-      "at": "packages/agent-orchestrator/src/shape/shape.ts:44",
-      "bytes": 36304520,
-      "share": 0.0042165585537986645
+      "bytes": 39684032,
+      "share": 0.004628644989089475
     }
   ],
   "resident": {
@@ -374,80 +374,80 @@
     "every": 4000,
     "boards": 2,
     "passes": {
-      "p50": 6617.920791000011,
-      "p99": 32422.77031500003,
-      "max": 32422.77031500003,
-      "count": 25
+      "p50": 4101.854193999898,
+      "p99": 35811.64843,
+      "max": 35811.64843,
+      "count": 23
     },
     "rssMb": {
-      "p50": 2615.93088,
-      "peak": 4481.601536
+      "p50": 2495.025152,
+      "peak": 4173.070336
     },
     "heapMb": {
-      "p50": 1524.353064,
-      "peak": 3321.358888
+      "p50": 1561.288816,
+      "peak": 3344.307368
     },
-    "samples": 996,
-    "blindMs": 4287.975389999978,
+    "samples": 781,
+    "blindMs": 5597.3049599999795,
     "reads": {
       "runList": {
         "answered": 105,
         "refused": 0,
         "ms": {
-          "p50": 181.93299900001148,
-          "p99": 2689.57310899999,
-          "max": 3903.55553100002,
+          "p50": 168.45021399995312,
+          "p99": 2313.1203189999796,
+          "max": 2521.855940999987,
           "count": 105
         }
       },
       "runFrame": {
-        "answered": 106,
+        "answered": 105,
         "refused": 0,
         "ms": {
-          "p50": 128.33387999999104,
-          "p99": 2962.147035000031,
-          "max": 2962.44299999997,
-          "count": 106
+          "p50": 123.61913099995581,
+          "p99": 2313.567671000026,
+          "max": 2522.1108539999695,
+          "count": 105
         }
       },
       "level": {
         "answered": 106,
         "refused": 0,
         "ms": {
-          "p50": 5.940801999997348,
-          "p99": 1586.2166750000324,
-          "max": 1696.6106209999998,
+          "p50": 5.956828999973368,
+          "p99": 1614.7600840000669,
+          "max": 1880.9790159999975,
           "count": 106
         }
       },
       "readiness": {
-        "answered": 10,
+        "answered": 12,
         "refused": 0,
         "ms": {
-          "p50": 5709.185647999984,
-          "p99": 10583.415206000034,
-          "max": 10583.415206000034,
-          "count": 10
+          "p50": 6938.2857320000185,
+          "p99": 17433.120903000003,
+          "max": 17433.120903000003,
+          "count": 12
         }
       },
       "factories": {
         "answered": 2,
         "refused": 0,
         "ms": {
-          "p50": 3019.1191469999612,
-          "p99": 3457.657797999971,
-          "max": 3457.657797999971,
+          "p50": 3286.230979999993,
+          "p99": 3726.0623459999915,
+          "max": 3726.0623459999915,
           "count": 2
         }
       },
       "cards": {
-        "answered": 229,
+        "answered": 263,
         "refused": 0,
         "ms": {
-          "p50": 5250.195492000086,
-          "p99": 68800.07961700001,
-          "max": 69348.06066999998,
-          "count": 229
+          "p50": 8888.257733999984,
+          "p99": 20848.758394000004,
+          "max": 75200.64682999998,
+          "count": 263
         }
       }
     },

@@ -5,36 +5,104 @@
     "memoryBytes": 16366510080,
     "node": "v24.16.0",
     "platform": "linux",
-    "load": 7.39
+    "load": 3.66
   },
-  "commit": "6893a7e04ee45fe05f5f4647baa695ce9c4c4b74",
-  "date": "2026-12-06T05:33:54.643Z",
+  "commit": "ff5f63f7705e3e82ba09805dae77068fe28258b7",
+  "date": "2026-12-06T07:23:56.981Z",
   "from": "~/.agent-workflows",
   "engine": "~/.agent-workflows/engine",
   "node": {
-    "execArgv": [],
-    "heapLimitMb": 2348.81024
+    "execArgv": [
+      "--max-old-space-size=4096"
+    ],
+    "heapLimitMb": 4496.293888
   },
   "boards": 2,
-  "ended": "crashed",
-  "completed": false,
+  "ended": "answered",
+  "completed": true,
   "exit": {
-    "code": null,
-    "signal": "SIGABRT"
+    "code": 0,
+    "signal": null
   },
-  "firstPassMs": null,
+  "firstPassMs": 498278.539036,
   "peak": {
-    "heapMb": 1833.426552,
-    "rssMb": 2358.276096,
-    "rssAtMs": 21760.389729
+    "heapMb": 3403.355952,
+    "rssMb": 4161.421312,
+    "rssAtMs": 490941.51584899996
   },
   "samples": {
-    "count": 14,
-    "blindMs": 6792.155641
+    "count": 756,
+    "blindMs": 6478.506002
   },
-  "maxRssMb": null,
-  "reads": null,
+  "maxRssMb": 3970.00390625,
+  "reads": {
+    "runList": {
+      "answered": 180,
+      "refused": 0,
+      "ms": {
+        "p50": 2104.4350580000028,
+        "p99": 8201.538888,
+        "max": 9468.215009,
+        "count": 180
+      }
+    },
+    "runFrame": {
+      "answered": 180,
+      "refused": 0,
+      "ms": {
+        "p50": 2072.984156999999,
+        "p99": 9597.386711,
+        "max": 9627.369002,
+        "count": 180
+      }
+    },
+    "level": {
+      "answered": 183,
+      "refused": 0,
+      "ms": {
+        "p50": 5.675256000002264,
+        "p99": 3258.5061030000215,
+        "max": 4592.660295999958,
+        "count": 183
+      }
+    },
+    "readiness": {
+      "answered": 18,
+      "refused": 0,
+      "ms": {
+        "p50": 7267.834793000016,
+        "p99": 37581.198793,
+        "max": 37581.198793,
+        "count": 18
+      }
+    },
+    "factories": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 14511.638922999999,
+        "p99": 19637.207146,
+        "max": 19637.207146,
+        "count": 2
+      }
+    },
+    "cards": {
+      "answered": 30,
+      "refused": 0,
+      "ms": {
+        "p50": 13573.011739000038,
+        "p99": 458823.22049599997,
+        "max": 458823.22049599997,
+        "count": 30
+      }
+    }
+  },
   "unanswered": [],
-  "counts": null,
+  "counts": {
+    "runs": 565,
+    "finishedRuns": 555,
+    "openRuns": 10,
+    "tasks": 9397
+  },
   "refusals": []
 }

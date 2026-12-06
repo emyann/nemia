@@ -74,6 +74,9 @@ test("her bindings in a factory: the factory's own and a ClusterRoleBinding of e
   assert.match(await nemiaWith(status, [], 'quay'), /data-nemia-binding="nemia" data-role="admin"/);
   const harbour = await nemiaWith({ bindings: [binding('mill', 'edit')] }, [], 'harbour');
   assert.match(harbour, /data-nemia-unbound/);
+  assert.match(harbour, /data-nemia-turn-on/, 'a factory she is not bound in offers to turn her on');
+  assert.doesNotMatch(harbour, /data-nemia-turn-off/);
+  assert.match(mill, /data-nemia-turn-off/, 'a binding of the factory can be taken back');
   assert.doesNotMatch(harbour, /data-nemia-binding=/);
 });
 

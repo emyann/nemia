@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Decorator, Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { skillsQuery } from '@/lib/api/skills';
 import { SkillPicker } from './SkillPicker';
@@ -21,6 +21,13 @@ const meta: Meta<typeof SkillPicker> = {
 export default meta;
 
 type Story = StoryObj<typeof SkillPicker>;
+
+/** A frame tall enough for the open sheet's rows, so the picture shows the line and its button. */
+const tall: Decorator = (Story) => (
+  <div style={{ minHeight: 900 }}>
+    <Story />
+  </div>
+);
 
 /** One skill given, the sheet closed. */
 export const Given: Story = {};
@@ -75,6 +82,7 @@ export const ReadingTheSkills: Story = {
 
 /** Added, a skill offers the line that names it, prefilled from its description; Write the line hands the instructions back with it. */
 export const LineOffered: Story = {
+  decorators: [tall],
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a skill' }));
     const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
@@ -91,6 +99,7 @@ export const LineOffered: Story = {
 
 /** Added where the instructions name the skill already: no line is offered, and the sheet says so. */
 export const NamedAlready: Story = {
+  decorators: [tall],
   args: { body: 'Load the `ask-first` skill when a decision is open.' },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Add a skill' }));

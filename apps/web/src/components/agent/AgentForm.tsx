@@ -203,7 +203,6 @@ export function AgentForm({
   );
 }
 
-/** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
 /** The skills the agent gives, with the picker that adds one and may write the line naming it into the agent's instructions. */
 function AgentSkills({
   form,
@@ -229,6 +228,7 @@ function AgentSkills({
   );
 }
 
+/** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
 function SaveRow({
   saving,
   isNew,

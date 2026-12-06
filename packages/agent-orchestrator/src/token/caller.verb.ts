@@ -14,7 +14,7 @@ import { callerOf, type CallerOf, type TokenNeed } from './token.ts';
 import { TokenDoor, standingOf, tokenDigest, type TokenFiled } from './token.store.ts';
 
 export { type CallerOf, type StandingRecord, type TokenNeed } from './token.ts';
-export { TokenDoor, tokenDoorAt, tokenDigest, type StandingTokenFiled, type TokenFiled } from './token.store.ts';
+export { TokenDoor, tokenDoorAt, tokenDigest, type StandingTokenFiled, type TokenFiled, type UnmovedRecord } from './token.store.ts';
 export { SESSION_TOKEN } from '../filed/filed.ts';
 
 /** Whether the engine's task `task` was filed and has not settled: a session that still runs, or will run again. */

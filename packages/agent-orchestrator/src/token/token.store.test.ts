@@ -7,7 +7,7 @@
  * removal, is `test/session-token.test.ts`'s. And the store's credential, as the daemon puts it in place at its start: the file
  * written 0600 holding a token the store keeps as the owner's under `local`; a live one left as it is; and a new one minted where the
  * file's token was retired, is another user's, or the file holds no token at all. A record filed before users says no user and is not
- * listed: `usersMoved` moves it (`users.test.ts`).
+ * listed: `usersMoved` moves it (`users.verb.test.ts`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

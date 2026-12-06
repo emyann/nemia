@@ -12,7 +12,7 @@
 import { Effect } from 'effect';
 import { OWNER_USER, type RoleRef } from 'objects';
 import { RoleDoor } from '../role/role.store.ts';
-import { TokenDoor, type UnmovedRecord } from './token.store.ts';
+import { TokenDoor, type UnmovedRecord } from './caller.verb.ts';
 
 /** What an old record's holder said of the roles and factory of an agent's token: the holder's agent, its factory, and the roles it
  * held. */

@@ -52,6 +52,7 @@ type WorkflowStepPage = import('objects').WorkflowStepPage;
 type Factory = import('objects').Factory;
 type FactoryList = import('objects').FactoryList;
 type FactoryCommands = import('objects').FactoryCommands;
+type AllFactoryCommands = import('objects').AllFactoryCommands;
 type FactoryHome = import('objects').FactoryHome;
 type VolumeList = import('objects').VolumeList;
 type Schedule = import('objects').Schedule;
@@ -515,6 +516,18 @@ describe('a person reads the factories: the default first, each by name, a broke
             (await get<FactoryCommands>(`/api/factories/${name}/commands`)).body,
             commandsOf(name),
             `${name}'s lines; a file that does not read is filed again by the same lines`,
+          );
+        const every = (await get<AllFactoryCommands>('/api/factorycommands')).body;
+        assert.deepEqual(
+          every.items.map((item) => item.name),
+          (await listed()).map((f) => f.metadata.name),
+          "one read answers every factory, in the factories list's order",
+        );
+        for (const item of every.items)
+          assert.deepEqual(
+            item.commands,
+            (await get<FactoryCommands>(`/api/factories/${item.name}/commands`)).body,
+            `${item.name}'s lines`,
           );
         assert.deepEqual(
           byName('pair')?.spec.volumes.map((v) => v.path),

@@ -1,10 +1,10 @@
 /**
- * The factories, as the board's pages draw them: each read as a nemia/v1 `Factory` through the objects' client (`objects.ts`), beside the
- * lines a person types for it (`/api/factories/<name>/commands`), and made the board's view of it in one place (`factoryViewOf`); its
- * schedules (`/api/namespaces/<name>/schedules`) are read for the one factory whose Settings draws them (`factorySchedulesQuery`). A
- * factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step is told, are its sub-resources; its
- * hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects, their headers served masked, beside Nemia's
- * builtin ones.
+ * The factories, as the board's pages draw them: each read as a nemia/v1 `Factory` through the objects' client (`objects.ts`), beside
+ * the lines a person types for it (`/api/factorycommands`, every factory's in one read), and made the board's view of it in one place
+ * (`factoryViewOf`); its schedules (`/api/namespaces/<name>/schedules`) are read for the one factory whose Settings draws them
+ * (`factorySchedulesQuery`). A factory's rules, what every agent hired into it is told, and its instruction, Nemia's, which no step
+ * is told, are its sub-resources; its hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects,
+ * their headers served masked, beside Nemia's builtin ones.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { SIGN_IN_HELD } from './signInHeld.ts';
@@ -187,16 +187,23 @@ export const factoryViewOf = (factory: FactoryObject, commands: FactoryCommands)
   };
 };
 
-/** The view of one factory: its object and its lines. */
-const viewRead = async (factory: FactoryObject) => factoryViewOf(factory, await factories.commands(factory.metadata.name));
+/** The lines of every factory by name, in one read. */
+const commandsByName = async () => new Map((await factories.commandsAll()).items.map((item) => [item.name, item.commands]));
 
 /**
  * The factories: the default factory first, then each in the store, each with its lines. Not polled: a factory changes when
- * a person runs the CLI's `factory`. Read again on each visit.
+ * a person runs the CLI's `factory`. Read again on each visit. A factory filed between the list's read and the lines' read has no lines
+ * yet, and is left out until the next read.
  */
 export const factoriesQuery = queryOptions({
   queryKey: ['factories'],
-  queryFn: async () => Promise.all((await factories.listAll()).items.map(viewRead)),
+  queryFn: async () => {
+    const [listed, commands] = await Promise.all([factories.listAll(), commandsByName()]);
+    return listed.items.flatMap((factory) => {
+      const lines = commands.get(factory.metadata.name);
+      return lines === undefined ? [] : [factoryViewOf(factory, lines)];
+    });
+  },
 });
 
 /**
@@ -219,8 +226,9 @@ export const factorySchedulesQuery = (name: string) =>
   queryOptions({
     queryKey: ['factories', 'schedules', name],
     queryFn: async () => {
-      const [scheduled, commands] = await Promise.all([schedules.list(name), factories.commands(name)]);
-      const viewed: FactorySchedule[] = scheduled.items.map((s) => scheduleViewOf(s, commands.unschedule[s.metadata.name] ?? ''));
+      const [scheduled, commands] = await Promise.all([schedules.list(name), commandsByName()]);
+      const unschedule = commands.get(name)?.unschedule ?? {};
+      const viewed: FactorySchedule[] = scheduled.items.map((s) => scheduleViewOf(s, unschedule[s.metadata.name] ?? ''));
       return viewed;
     },
   });
@@ -283,8 +291,10 @@ export const factoryViewQuery = (name: string) =>
   queryOptions({
     queryKey: ['factories', 'view', name],
     queryFn: async () => {
-      const [factory, commands] = await Promise.all([factories.get(name), factories.commands(name)]);
-      return factoryViewOf(factory, commands);
+      const [factory, commands] = await Promise.all([factories.get(name), commandsByName()]);
+      const lines = commands.get(name);
+      if (lines === undefined) throw new Error(`The factory ${name} has no command lines yet: read the page again.`);
+      return factoryViewOf(factory, lines);
     },
   });
 

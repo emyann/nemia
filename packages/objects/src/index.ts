@@ -175,6 +175,7 @@ export {
 export { CARD_FILE_REF, CARD_PHASES, CardAttach, CardFileRef, CardFileStatus, filedNamespace, type CardPhase } from './card.ts';
 export {
   Factory,
+  AllFactoryCommands,
   FactoryCommands,
   FactoryCondition,
   FactoryInstruction,

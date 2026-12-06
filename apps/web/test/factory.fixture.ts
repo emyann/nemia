@@ -212,6 +212,9 @@ export const factoryObject = (over: FactoryOver = {}) =>
 export const factoryList = (...items: Factory[]) =>
   ({ apiVersion: 'nemia/v1', kind: 'FactoryList', metadata: {}, items }) satisfies FactoryList;
 
+/** The answer of `/api/factorycommands` for the factories `names`: each one's lines, by name. */
+export const allFactoryCommands = (...names: string[]) => ({ items: names.map((name) => ({ name, commands: factoryCommands(name) })) });
+
 /** The lines a person types for `name`, as `/api/factories/<name>/commands` answers them. */
 export const factoryCommands = (name = 'mill', over: Partial<FactoryCommands> = {}) =>
   ({

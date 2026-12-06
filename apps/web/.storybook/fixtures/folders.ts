@@ -7,6 +7,7 @@
  */
 import { delay, http, HttpResponse } from 'msw';
 import type {
+  AllFactoryCommands,
   Factory,
   FactoryCommands,
   FactoryList,
@@ -52,6 +53,13 @@ export const ACME_COMMANDS: FactoryCommands = {
   trigger: `nemia apply -f trigger.yaml -n ${ACME}`,
   unschedule: {},
   volumeRm: {},
+};
+
+const ACME_ALL_COMMANDS: AllFactoryCommands = {
+  items: [
+    { name: 'default', commands: ACME_COMMANDS },
+    { name: ACME, commands: ACME_COMMANDS },
+  ],
 };
 
 /** The milestones with the volume in `state`: the harness and the factory done, the landing later. */
@@ -127,7 +135,7 @@ export const volumeStore = ({ held = false, keepsTrust = true }: { held?: boolea
       } satisfies FactoryList),
     ),
     http.get('/api/factories/:name', () => HttpResponse.json(factoryHeld(store))),
-    http.get('/api/factories/:name/commands', () => HttpResponse.json(ACME_COMMANDS)),
+    http.get('/api/factorycommands', () => HttpResponse.json(ACME_ALL_COMMANDS)),
     http.get('/api/server', ({ request }) => {
       const part = new URL(request.url).searchParams.get('include');
       return HttpResponse.json(

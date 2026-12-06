@@ -10,6 +10,7 @@ import {
   Factory,
   FactoryAdopted,
   FactoryAdoptWrite,
+  AllFactoryCommands,
   FactoryCommands,
   FactoryCreate,
   FactoryCreated,
@@ -75,6 +76,7 @@ export type FactoryAccess = typeof FactoryAccess.Type;
 /** The factory's kinds and a page of each, named so that the document holds each as a component. */
 const FactoryObject = Factory.annotate({ identifier: 'Factory' });
 const FactoryListObject = FactoryList.annotate({ identifier: 'FactoryList' });
+const AllFactoryCommandsObject = AllFactoryCommands.annotate({ identifier: 'AllFactoryCommands' });
 const FactoryCommandsObject = FactoryCommands.annotate({ identifier: 'FactoryCommands' });
 const FactoryTrustedObject = FactoryTrusted.annotate({ identifier: 'FactoryTrusted' });
 const FactoryRemovedObject = FactoryRemoved.annotate({ identifier: 'FactoryRemoved' });
@@ -151,6 +153,10 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Reads the command lines a person types for a factory, built off the command table: each of its verbs with the factory's name filled in, and the line that takes back each schedule and volume. Answers FactoryCommands.",
+  ),
+  HttpApiEndpoint.get('commandsAll', '/api/factorycommands', { success: AllFactoryCommandsObject, error: objectErrors }).annotate(
+    OpenApi.Description,
+    "Reads the command lines of every factory in one answer: the default factory included, in the order the factories list gives, each as the factory's own commands read answers it. Answers AllFactoryCommands.",
   ),
   HttpApiEndpoint.delete('delete', '/api/factories/:name', {
     params: factoryParams,

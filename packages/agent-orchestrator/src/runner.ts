@@ -461,7 +461,7 @@ export { kindRevisions } from './list-watch/kind-revisions.verb.ts';
 export { cardHeld } from './cards/cards.store.ts';
 export { definitionJudged, definitionRevisionNow, definitionRevisionsNow } from './definition-index/definition-index.store.ts';
 export { runHeld } from './runs/run-held.store.ts';
-export { factoryCommandsOf, factoryHomeOf, factoryList, factoryObject } from './factory/object/factory.verb.ts';
+export { factoryCommandsAll, factoryCommandsOf, factoryHomeOf, factoryList, factoryObject } from './factory/object/factory.verb.ts';
 export { objectsListed, type ObjectQuery } from './object/listed.verb.ts';
 export { builtinServerList, mcpServerList, mcpServerMetadata, mcpServerObject } from './factory/object/mcp-server.verb.ts';
 export { scheduleList, scheduleObject } from './factory/object/schedule.verb.ts';

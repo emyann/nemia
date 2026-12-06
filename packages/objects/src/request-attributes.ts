@@ -23,6 +23,12 @@ export type RequestAttributes = {
 const at = (verb: ResourceVerb, resource: string, subresource: string | null, command: string | null) =>
   ({ verb, resource, subresource, command }) satisfies RequestAttributes;
 
+/**
+ * The endpoints the `Api` serves by POST that only read, a body being too much for a query: a draft of a file's spec. Each is `create`
+ * in `REQUEST_ATTRIBUTES`, which is what the verb is to access, and writes nothing, so the record of writes leaves it out.
+ */
+export const READS_BY_POST: readonly ApiEndpointName[] = ['agents.read', 'skills.read', 'workflows.read'];
+
 /** The attributes of each endpoint of the `Api`, by its `<group>.<endpoint>` name. */
 export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttributes } = {
   'runs.listAll': at('list', 'runs', null, 'get'),
@@ -237,6 +243,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'tokens.mint': at('create', 'tokens', null, 'token add'),
   'tokens.retire': at('delete', 'tokens', null, 'token rm'),
   'auth.whoami': at('get', 'selfsubjectreview', null, 'auth whoami'),
+  'audit.list': at('list', 'auditevents', null, 'audit'),
   'session.signIn': at('create', 'session', null, null),
   'session.signOut': at('delete', 'session', null, null),
   'roles.list': at('list', 'roles', null, 'get'),
@@ -295,7 +302,8 @@ export const RULE_VOCABULARY = ruleVocabularyOf();
 /**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
  * pairings and links, the session, the policy, the level (Nemia's autonomy, which is what she may do unasked) and a factory's access
- * mode (`factories/access`). Only the built-in `admin` role reaches them.
+ * mode (`factories/access`), and the audit record (`auditevents`, which names every caller's token and what each wrote). Only the
+ * built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
@@ -309,6 +317,7 @@ export const ACCESS_RESOURCES: readonly string[] = [
   'policy',
   'level',
   'factories/access',
+  'auditevents',
 ];
 
 /** The verb a kind route does, as discovery reads it. */

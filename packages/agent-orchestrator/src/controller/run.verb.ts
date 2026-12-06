@@ -15,7 +15,7 @@
 import { Effect, type Duration } from 'effect';
 import type { PassMovedOf, PassMoves } from '../../contracts/pass-moved.contract.ts';
 import { paced } from '../forget/prune/free.verb.ts';
-import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
+import { AUDITEVENTS_PREFIX, RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { tickRun, type Pass } from '../tick/tick.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 
@@ -60,5 +60,5 @@ export const runController = <E>(
         yield* afterPass(pass);
         return pass;
       }),
-    { every, wakes: { under: ['/registry/'], except: [RUNSTATUS_PREFIX] }, again: (pass) => passMoved(movesOf(pass)) },
+    { every, wakes: { under: ['/registry/'], except: [RUNSTATUS_PREFIX, AUDITEVENTS_PREFIX] }, again: (pass) => passMoved(movesOf(pass)) },
   );

@@ -54,6 +54,7 @@ import { UpgradesGroup } from './upgrade.ts';
 import { LinksGroup, PairingsGroup } from './pairing.ts';
 import { SessionGroup } from './session.ts';
 import { TokensGroup } from './token.ts';
+import { AuditGroup } from './audit.ts';
 import { AuthGroup } from './auth.ts';
 import { CardsGroup } from './card-api.ts';
 import {
@@ -311,7 +312,8 @@ export const Api = HttpApi.make('nemia')
   .add(LinksGroup)
   .add(TokensGroup)
   .add(AuthGroup)
-  .add(SessionGroup);
+  .add(SessionGroup)
+  .add(AuditGroup);
 
 /** The groups `Api` holds. */
 type GroupsOf<A> = A extends HttpApi.HttpApi<string, infer G> ? G : never;

@@ -110,6 +110,13 @@ Around these four sit two more, which are not the factory's:
 instruction reaches only runs started after it lands: a run freezes its workflow at `nemia start`. When a lesson comes out of a session,
 say which level it belongs to before writing it anywhere.
 
+## Review what was written
+
+Every write the api takes is recorded: who made it, what it was aimed at, how it was answered and, where one exists, the command that takes
+it back. Read it with `nemia audit --user <name> --since 12h`, or on the board's Audit log page, which links each row to what was
+written and offers the take-back command to copy (None where there is none). Only the owner reads it, entries are kept 30 days, reads are
+not recorded, and a write made with `--local` never reaches the api, so it is not there.
+
 ## Reading what an agent handed on
 
 A step's closeout is in its task journal, `~/.agent-workflows/engine/tasks/<run>-<step>[-tryN].jsonl`, the newest file for the latest

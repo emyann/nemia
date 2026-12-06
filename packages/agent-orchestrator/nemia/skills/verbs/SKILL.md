@@ -186,6 +186,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
   nemia auth whoami
                                the user you are, as the api knows you: your name and groups
                                CLI only: it answers who the caller of the api is, which the command line prints; a session has no use for the words
+  nemia audit [--user <name>] [--since <duration>] [--since-time <time>] [--limit <n>]
+                               the writes the api recorded, newest first: who made each, when, the
+                               endpoint, what it was aimed at, how it was answered and its take-back
+                               where one exists. --user keeps one user's writes, --since 12h (s, m,
+                               h or d) or --since-time <ISO time> keeps the writes after a time.
+                               Reads are not recorded, and nor are the writes of nemia --local
+                               CLI only: the api serves its endpoint with a handler of its own, which the roles take from the owner's token alone; no session has use for the record of every caller's writes
   nemia pairings ls
                                the pairings the store keeps, newest first: the client that asked, and
                                whether it waits for your approval, is approved, was claimed or lapsed.

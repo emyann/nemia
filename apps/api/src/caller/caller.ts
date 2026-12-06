@@ -151,6 +151,7 @@ export const callerGate: MiddlewareHandler<ApiEnv> = async (c, next) => {
     throw err;
   }
   c.set('caller', judged.caller);
+  c.set('presented', judged.presented);
   await next();
   const token = cookieTokenOf(c);
   if (token === undefined) return;

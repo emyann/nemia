@@ -49,6 +49,7 @@ test("a tab's page is drawn under the strip of Settings' tabs, each a link to it
     { tag: 'a', href: '/setup', name: 'Setup', selected: true },
     { tag: 'a', href: '/tokens', name: 'Tokens', selected: false },
     { tag: 'a', href: '/roles', name: 'Roles', selected: false },
+    { tag: 'a', href: '/audit', name: 'Audit log', selected: false },
   ]);
   assert.match(
     html,

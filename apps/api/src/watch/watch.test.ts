@@ -464,11 +464,12 @@ test('aborting a watch lets its feed reader go', async (t) => {
  * Every GET of a collection the `Api` serves, its params filled: a namespace `default`, a template the store builds in (`sdlc`). A
  * collection is what the Api declares one: an endpoint whose success has a `kind` ending in `List` (`ENDPOINTS`, read off `Api`) — so
  * neither the builder's `keys` (a `KeyForm`), nor the server's reads, nor a run's reads under its name, which are no list of a kind; nor
- * the discovery document (`/api`), a list of resources rather than of objects.
+ * the discovery document (`/api`), a list of resources rather than of objects, nor the record of writes (`/api/auditevents`), which is
+ * append-only and read by a page, from a cursor, never followed.
  */
-const collections = ENDPOINTS.filter((e) => e.method === 'GET' && e.path !== '/api' && e.kinds.some((k) => k.endsWith('List'))).map((e) =>
-  e.path.replace(':namespace', 'default').replace(':name', 'sdlc'),
-);
+const collections = ENDPOINTS.filter(
+  (e) => e.method === 'GET' && e.path !== '/api' && e.path !== '/api/auditevents' && e.kinds.some((k) => k.endsWith('List')),
+).map((e) => e.path.replace(':namespace', 'default').replace(':name', 'sdlc'));
 
 test('every list the Api serves answers ?watch=true with its objects ADDED, then a BOOKMARK of its kind', async (t) => {
   assert.ok(collections.length >= 15, `${collections.length} lists found`);

@@ -48,6 +48,7 @@ import {
   type Opened,
 } from './marks.store.ts';
 import { kindKeyspace, kindKeyspaceHeld } from '../keyspace/import.store.ts';
+import { readOnceAtHead } from '../keyspace/at-head.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -303,11 +304,18 @@ const composedOf = (
   pause: ReturnType<typeof readPause>,
 ) =>
   Effect.gen(function* () {
+    const run = yield* composedBare(record, asks, marks, said);
+    return run === undefined ? undefined : yield* fromThrow(() => paused(home, run, pause));
+  });
+
+/** The run at `record` with its asks and markers, before the pause: undefined where its record cannot be read, which `said` says. */
+const composedBare = (record: KeyRecord, asks: readonly KeyRecord[], marks: readonly KeyRecord[], said: (line: string) => void) =>
+  Effect.gen(function* () {
     const id = record.key.slice(RUNS_PREFIX.length);
     const run = yield* Effect.result(
       fromThrow(() => composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks))),
     );
-    if (run._tag === 'Success') return yield* fromThrow(() => paused(home, run.success, pause));
+    if (run._tag === 'Success') return run.success;
     if (!(run.failure instanceof UnreadableRecord)) return yield* Effect.fail(run.failure);
     said(`left out: ${run.failure.message}`);
     return undefined;
@@ -359,6 +367,25 @@ const dueRecords = (ks: Keyspace, ids: readonly string[], due: readonly string[]
     return { records, asks, marks };
   });
 
+/**
+ * Every run of the keyspace composed before the pause, from a whole list of the runs, the asks and the markers, and the line each
+ * unreadable record is left out by. Callers that overlap at one head share one read (`readOnceAtHead`): what it answers is only read, each
+ * caller applying its own pause and replaying the lines to its own `said`.
+ */
+const coldRuns = readOnceAtHead((ks: Keyspace) =>
+  Effect.gen(function* () {
+    const ids = [...(yield* ks.keys(RUNS_PREFIX))].map((key) => key.slice(RUNS_PREFIX.length));
+    const { records, asks, marks } = yield* dueRecords(ks, ids, ids);
+    const lines: string[] = [];
+    const runs: Run[] = [];
+    for (const [id, record] of records) {
+      const run = yield* composedBare(record, asks.get(id) ?? [], marks.get(id) ?? [], (line) => lines.push(line));
+      if (run !== undefined) runs.push(run);
+    }
+    return { runs, lines } as const;
+  }),
+);
+
 /** Every run of the store `home`, a run a memo kept (`kept`) taken as kept, one whose record cannot be read said and left out. */
 function listedRuns(home: string, held: Held) {
   const method: Shape['runs']['list'] = (said = sayOnce, kept) =>
@@ -369,6 +396,12 @@ function listedRuns(home: string, held: Held) {
       const given = new Set<Run>();
       const ids = (yield* ks.keys(RUNS_PREFIX)).map((key) => key.slice(RUNS_PREFIX.length));
       const due = ids.filter((id) => givenOf(given, kept?.(id)) === undefined);
+      if (ids.length > 0 && due.length === ids.length) {
+        const cold = yield* coldRuns(ks);
+        for (const line of cold.lines) said(line);
+        const whole = yield* fromThrow(() => cold.runs.map((run) => paused(home, run, pause)));
+        return whole.sort((a, b) => a.id.localeCompare(b.id));
+      }
       const { records, asks, marks } = yield* dueRecords(ks, ids, due);
       const out: Run[] = [...given].map((run) => paused(home, run, pause));
       for (const [id, record] of records) {

@@ -53,7 +53,7 @@ import {
   standingSnapshot,
   type StandingMemo,
 } from '../standing/standing.verb.ts';
-import { informedJudgements, Informer, type InformerMemo, informerRead, passStarted } from '../rest/informer.verb.ts';
+import { informedJudgements, Informer, informerFilling, type InformerMemo, informerReadNow, passStarted } from '../rest/informer.verb.ts';
 import { sameJudgement } from '../summary/judgement.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runStatusesObserved } from '../run-status/run-status.verb.ts';
@@ -290,7 +290,8 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  *   its slot (`waitingJudged`); then one queued card, while a slot is free and the store is not paused, read again; else, on the same
  *   terms, one schedule's due fire (`startDue`).
  * - where the process keeps an informer (`Informer`, the api's daemon), the pass begins its number first (`passStarted`), and once every
- *   run is advanced, judges each as the api serves it and keeps it there (`informed`), so a request reads what the pass judged.
+ *   run is advanced, judges each as the api serves it and keeps it there (`informed`), so a request reads what the pass judged. The first
+ *   pass runs under `informerFilling`, which holds the requests back until it ends and which it never waits on itself.
  * - and once they are judged, each run's observed status is written to the keyspace where it differs from the record
  *   (`runStatusesObserved`, `/registry/runstatus/<id>`), the record of a run no longer judged removed, so the runs' lists are served from
  *   records and their revisions move exactly when a run's status does.
@@ -309,7 +310,7 @@ export const tickRun = Effect.fn('tick')(function* ({ repo, memo, verifyRest, qu
  * Its span says how many runs the store listed (`runs`) and how many of them were answered from memory (`rested`), which make no span of
  * their own: a pass traces what it does, as many spans over many runs at rest as over few.
  */
-const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, readiness, nemia }: PassOptions) {
+const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, readiness, nemia }: PassOptions) {
   const home = yield* StoreRoot;
   const informer = yield* Informer;
   if (informer) passStarted(informer);
@@ -382,6 +383,10 @@ const pass = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verify, 
   };
 });
 
+/** `passRun` under `informerFilling` where the process keeps an informer: the first pass holds the requests' reads back until it ends. */
+const pass = (engine: Engine, options: PassOptions) =>
+  Effect.flatMap(Informer, (informer) => (informer ? informerFilling(informer, passRun(engine, options)) : passRun(engine, options)));
+
 /**
  * Lifts a take-over's pause whose process the process table says is gone (`liftLapsedPause`), so a `nemia service restart` killed while
  * it waits never leaves the store paused past the next pass, and says so in the daemon's log: the feed reads the lift off the file's
@@ -443,7 +448,7 @@ const informed = Effect.fnUntraced(function* (
   verify: boolean,
 ) {
   const git = standingReader(yield* standingSnapshot());
-  const read = yield* informerRead(e, informer, verify, git, sameJudgement);
+  const read = yield* informerReadNow(e, informer, verify, git, sameJudgement);
   read.only(runs.map((run) => run.id));
   for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
   return yield* informedJudgements(

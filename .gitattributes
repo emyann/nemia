@@ -20,6 +20,8 @@ CLAUDE.md merge=union
 /apps/web/src/routeTree.gen.ts linguist-generated
 # MSW's worker, written by `npx msw init .storybook/public` from apps/web and served to the board's Storybook alone: written again, never edited.
 /apps/web/.storybook/public/mockServiceWorker.js linguist-generated
+# The board's PNG icons, drawn from apps/web/icons/icon.svg by `npm run icons`: drawn again, never edited.
+/apps/web/public/*.png linguist-generated
 
 # What is not ours: another project's files, vendored unchanged, and what a tool writes. Marked once here, in git's own words, so that
 # GitHub folds them in a diff and every guard that leaves them unread asks git rather than keeping a list of its own (test-kit's `notOurs`,

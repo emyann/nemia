@@ -98,6 +98,9 @@ here.
 
 ## Build and e2e
 
+- `public/` holds the install files (manifest, favicon, icons), which the build copies into `dist/` unchanged. The PNGs are drawn from
+  `icons/icon.svg` by `npm run icons` and never edited by hand; `test/manifest.test.ts` holds them. There is no service worker, on purpose:
+  the board shows a live store, and a cached shell would show it stale.
 - `npm run build` regenerates `src/routeTree.gen.ts`: a new route file fails `typecheck` until a build has run once.
 - `npm run e2e -- --pages <the pages the change touches>` runs its assertions in the dark theme, `--photos` too when pictures are due,
   which pictures them in dark alone, and `--light` beside it when a light picture is asked for on purpose (`themesOf`, `e2e/pages.ts`);

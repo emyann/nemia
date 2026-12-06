@@ -37,8 +37,8 @@ const started = (state: InboxEntry['state'], phase: InboxEntry['phase']) => ({
 
 /**
  * A card of the Inbox, one story a state: filed with its one Start, queued behind a chain, at work, waiting on its person, done,
- * refused, stuck behind a card only a person can release, in the compact size of a chain, and as the list, wide and narrow. The frame
- * takes a colour only for a card at work, waiting, refused or stuck.
+ * refused, stuck behind a card only a person can release, filed without the labels its factory requires, in the compact size of a
+ * chain, and as the list, wide and narrow. The frame takes a colour only for a card at work, waiting, refused or stuck.
  */
 const meta: Meta<typeof InboxCard> = { title: 'Store/InboxCard', component: InboxCard, tags: ['network'] };
 export default meta;
@@ -54,6 +54,36 @@ export const Filed: Story = {
     await expect(within(card).getByRole('button', { name: 'Start' })).toBeVisible();
     await expect(within(card).getByRole('button', { name: 'More actions on decode-the-reads' })).toBeVisible();
     await expect(card.querySelector('[data-card-labels] [title="area: board"]')).toHaveTextContent('board');
+  },
+};
+
+/** The two label keys the factory requires that a card lacks: `team`, which takes two values, and `area`, which names none. */
+const LACKING = [
+  { key: 'team', takes: ['core', 'web'] },
+  { key: 'area', takes: [] },
+];
+
+/**
+ * A card filed without the label keys its factory requires: a quiet tag under its labels names them, and its hover the values its
+ * factory takes. Nothing is refused: its Start stands as on any card filed.
+ */
+export const LabelsMissing: Story = {
+  args: {
+    entry: {
+      ...unstartedCard('decode-the-reads', FACTORY),
+      title: 'Decode the reads',
+      labels: { work: 'feature' },
+      labelsMissing: LACKING,
+    },
+  },
+  render: (args) => drawn(args.entry, args.size),
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByRole('article', { name: 'Card decode-the-reads' });
+    const tag = card.querySelector('[data-card-labels-missing="team area"]');
+    await expect(tag).toHaveTextContent('team, area');
+    await expect(tag?.getAttribute('title')).toContain('team (core, web), area');
+    await expect(card.querySelector('[data-card-state]')).toBeNull();
+    await expect(within(card).getByRole('button', { name: 'Start' })).toBeEnabled();
   },
 };
 
@@ -208,6 +238,27 @@ export const List: Story = {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     await userEvent.unhover(row);
     await waitFor(() => expect(row).not.toHaveAttribute('data-hovered'));
+  },
+};
+
+/** The list, wide, with a row filed without the label keys its factory requires: the tag that names them stands under its labels. */
+export const ListLabelsMissing: Story = {
+  args: { entry: started('running', 'working') },
+  render: () =>
+    listed(
+      [
+        started('running', 'working'),
+        { ...unstartedCard('decode-the-reads', FACTORY), title: 'Decode the reads', labels: { work: 'feature' }, labelsMissing: LACKING },
+      ],
+      1040,
+    ),
+  play: async ({ canvasElement }) => {
+    const table = within(canvasElement).getByRole('grid', { name: 'Cards' });
+    await expect(table.querySelector('tr[data-card="decode-the-reads"] [data-card-labels-missing="team area"]')).toHaveTextContent(
+      'team, area',
+    );
+    await expect(table.querySelector('tr[data-card="ship-it"] [data-card-labels-missing]')).toBeNull();
+    await expect(pastCardOf(table)).toEqual([]);
   },
 };
 

@@ -290,6 +290,11 @@ export const ENDED: Record<RunOutcome, Ended> = {
   cancelled: { word: 'cancelled', title: 'Somebody called it off.', hue: 'grey' },
   failed: { word: 'failed', title: 'It stopped on a step that failed.', hue: 'failure' },
   undecided: { word: 'undecided', title: 'Nobody has decided its result.', hue: 'yours' },
+  pruned: {
+    word: 'pruned',
+    title: 'It was pruned before it ended, so nothing more of it can run. Open it to see what it kept.',
+    hue: 'grey',
+  },
 };
 
 /**

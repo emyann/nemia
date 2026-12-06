@@ -5,7 +5,7 @@
  * `nemia retry` and `nemia approve` were typed as `--answer` (`typedOf`).
  */
 import { Effect } from 'effect';
-import { actorWords, type Actor } from 'objects';
+import { actorWords, OWNER_USER, type Actor } from 'objects';
 import type { Args } from '../command/command.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
@@ -18,7 +18,7 @@ import { RunId } from '../record/record.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
 /** Who answered at the terminal, in-process: the person, and where. */
-const AT_THE_TERMINAL = `${actorWords({ kind: 'person' })}, at the terminal`;
+const AT_THE_TERMINAL = `${actorWords({ kind: 'user', user: OWNER_USER })}, at the terminal`;
 
 /** How a person says what they mean to a step that asks no questions, at the terminal. */
 const INSTEAD = 'with --message "<words>", without --answer';

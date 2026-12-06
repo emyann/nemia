@@ -31,7 +31,7 @@ import { FACTORY_UPGRADE } from './upgrade.verb.ts';
 import { withBuiltins } from '../../../test/templated.ts';
 import type { Env } from '../../config/config.store.ts';
 import { approveProgram, declineProgram } from '../../approval/approve.verb.ts';
-import { PERSON } from '../../caller/caller.ts';
+import { OWNER } from '../../caller/caller.ts';
 
 const ROOT = scratch('wf-upgrade-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -398,7 +398,7 @@ describe("a factory's rules carried by an upgrade: taken where the tree has none
     const recorded = await reconciled(templated('both'));
     assert.equal(recorded.version, '0.1.0', 'the merge waits on the proposal');
     assert.deepEqual(recorded.upgrade?.conflicts[0]?.proposal, { name: proposal, phase: 'waiting' }, 'the status names it');
-    await runWith(noEngine(), approveProgram(PERSON, 'both', proposal, { home: ROOT }));
+    await runWith(noEngine(), approveProgram(OWNER, 'both', proposal, { home: ROOT }));
     const merged = await reconciled(templated('both'));
     assert.equal(merged.version, '0.2.0');
     assert.equal(merged.upgrade, undefined);
@@ -565,7 +565,7 @@ describe('a parameter set again at the version applied: previewed, filed with it
       seen: { [`${REVIEW}#budget`]: conflictDigest(waiting.upgrade?.conflicts.find((c) => c.at === `${REVIEW}#budget`) as never) },
     });
     assert.equal((await reconciled(templated('clash'))).conditions[0].reason, 'UpgradePending', 'the workflow waits on its proposal');
-    await runWith(noEngine(), approveProgram(PERSON, 'clash', proposal, { home: ROOT }));
+    await runWith(noEngine(), approveProgram(OWNER, 'clash', proposal, { home: ROOT }));
     assert.equal((await reconciled(templated('clash'))).conditions[0].reason, 'Upgraded');
     assert.match(textIn(treeDir(ROOT, 'clash'), REVIEW), /^budget: 9$/m);
     rewrite(treeDir(ROOT, 'clash'), REVIEW, 'budget: 9', 'budget: 6');
@@ -645,10 +645,10 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
       ],
       'the hire is fired before the agent goes, in the same proposal',
     );
-    await runWith(noEngine(), approveProgram(PERSON, 'wait', agent, { home: ROOT }));
+    await runWith(noEngine(), approveProgram(OWNER, 'wait', agent, { home: ROOT }));
     const removed = await proposalHeld(ROOT, 'wait', agent);
     assert.equal(removed.status.phase, 'applied', removed.status.message);
-    await runWith(noEngine(), approveProgram(PERSON, 'wait', proposal, { home: ROOT }));
+    await runWith(noEngine(), approveProgram(OWNER, 'wait', proposal, { home: ROOT }));
     const decided = await proposalHeld(ROOT, 'wait', proposal);
     assert.equal(decided.status.phase, 'applied', decided.status.message);
     const merged = await reconciled(templated('wait'));
@@ -680,7 +680,7 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'tidy'), 'utf8'));
     const proposal: string = kept.proposals?.['Workflow/dev'] ?? '';
     assert.ok(proposal, 'both choices proposed the workflow');
-    await runWith(noEngine(), declineProgram(PERSON, 'tidy', proposal));
+    await runWith(noEngine(), declineProgram(OWNER, 'tidy', proposal));
     const declined = await reconciled(templated('tidy'));
     assert.equal(
       (declined.conditions[1].message.match(/nemia factory resolve tidy/g) ?? []).length,
@@ -833,7 +833,7 @@ test("a conflict's resolution is checked against the tree the upgrade composes: 
   assert.doesNotMatch(textIn(treeDir(ROOT, 'tallied'), schema), /missed/, "the tree holds the schema before the upgrade's");
   await main(['factory', 'resolve', 'tallied', `${REVIEW}#budget`, '--theirs'], noEngine());
   const proposal: string = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'tallied'), 'utf8')).proposals?.['Workflow/dev'] ?? '';
-  const approved = await runWith(noEngine(), approveProgram(PERSON, 'tallied', proposal, { home: ROOT }));
+  const approved = await runWith(noEngine(), approveProgram(OWNER, 'tallied', proposal, { home: ROOT }));
   assert.equal(approved?.status.phase, 'applied', approved?.status.message);
   assert.equal((await reconciled(templated('tallied'))).conditions[0].reason, 'Upgraded');
   assert.match(textIn(treeDir(ROOT, 'tallied'), REVIEW), /^tally: findings\.missed$/m);

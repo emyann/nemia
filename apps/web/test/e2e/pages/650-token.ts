@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { BrowserContext, Page } from 'playwright';
 import { photograph, themeOf, topBarOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
-import { mintPersonToken, serveExposed } from '../served.ts';
+import { mintStandingToken, serveExposed } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
 import { TOKEN_COOKIE as COOKIE } from 'objects';
 import { dropStoredKey, OUT, store, storedKeys } from '../world.ts';
@@ -35,7 +35,7 @@ export default {
    * On a store marked exposed (`WF_EXPOSED=1`), as on every store, a browser with no token is shown the token page in place of every
    * page: the way in it names (`nemia open --no-browser`), a field that hides what is pasted, and the press that sends it. A token the
    * store
-   * does not keep is refused there and the page stays; one of the person's minted on the store (`mintPersonToken`, as `nemia token add`
+   * does not keep is refused there and the page stays; one of the person's minted on the store (`mintStandingToken`, as `nemia token add`
    * mints one) is kept by the api as an HttpOnly cookie, and the page loads again to the runs. Settings' Forget has the api clear it,
    * and the token page is back. A second seat serves the worker's store marked exposed, in a browser context of its own with no cookie,
    * so its cookie reaches neither the worker's seat nor another page; the token is removed and the seat stopped at the end. Its 401s
@@ -84,7 +84,7 @@ export default {
       .browser()!
       .newContext({ colorScheme: await themeOf(page), viewport: { width: 1280, height: 800 } });
     try {
-      const token = mintPersonToken(store!, NAME);
+      const token = mintStandingToken(store!, NAME);
       const other = await context.newPage();
       const { problems } = watch(other);
       await other.goto(new URL('/runs', seat.base).href, { waitUntil: 'load' });

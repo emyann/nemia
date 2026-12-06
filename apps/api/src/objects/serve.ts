@@ -63,6 +63,7 @@ import { foldersHandlers } from '../folders/folders.ts';
 import { upgradesHandlers } from '../upgrades/index.ts';
 import { linksHandlers, pairingsHandlers } from '../pairing/pairing.ts';
 import { tokensHandlers } from '../tokens/tokens.ts';
+import { authHandlers } from '../auth/auth.ts';
 
 /** Where every path the api serves is listed, with what each takes. */
 const DOCUMENT = 'GET /openapi/v3/nemia/v1';
@@ -221,6 +222,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         pairingsHandlers,
         linksHandlers,
         tokensHandlers,
+        authHandlers,
         sessionHandlers,
       ]),
       Layer.provide(decodeRefused),

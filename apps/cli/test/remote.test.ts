@@ -39,7 +39,7 @@ const exposed = await servedStore('nemia-remote-', () => {}, { WF_EXPOSED: '1' }
 afterAll(exposed.stop);
 
 /** A token of the person's for the exposed store, minted there by a verb of its machine. */
-const minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
 assert.equal(minted.code, 0, minted.err);
 const TOKEN = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
 

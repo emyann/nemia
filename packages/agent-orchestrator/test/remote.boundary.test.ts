@@ -30,7 +30,7 @@ import { scratch } from 'test-kit/scratch';
 import { story, staged } from './story.ts';
 import { decidedOf } from './screens.ts';
 import { bell, until, WAITED, type Waiter } from 'agent-runtime/testing';
-import { EngineService, engine, feedHubLayer, followStep, retryRun, tickRun, runWith, withProposalsPass } from '../src/runner.ts';
+import { OWNER, EngineService, engine, feedHubLayer, followStep, retryRun, tickRun, runWith, withProposalsPass } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { handled, listedRow, stepRow, told, type StartedAnswer } from './typed.ts';
@@ -364,11 +364,7 @@ describe(
           assert.equal(decided.includes('claude agents'), false, decided);
           assert.match((await printed(['logs', id, 'ask'], e)).join('\n'), /Which tide tables — Brest or Dover\?/);
 
-          await handled(
-            SAY,
-            { runId: id, step: 'ask', text: 'Brest, please.', caller: { kind: 'person' } },
-            { e, place: builtinGitPlace, env: ENV },
-          );
+          await handled(SAY, { runId: id, step: 'ask', text: 'Brest, please.', caller: OWNER }, { e, place: builtinGitPlace, env: ENV });
           await settle(c, e, id);
           assert.deepEqual(server.sent.slice(1), ['Brest, please.'], 'the answer went as a follow-up on the Task');
           assert.equal((await Effect.runPromise(e.view(`${id}-ask`))).phase, 'succeeded');

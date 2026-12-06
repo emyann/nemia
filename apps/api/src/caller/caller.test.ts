@@ -1,16 +1,17 @@
 /**
  * What a request's route needs of a token (`callerGate`): every route the api answers takes one, on a store marked exposed
  * (`WF_EXPOSED=1` in the environment record its settings are read from) or not, loopback included, so a request with none is refused
- * 401 `token-required` and never the person; a token the person holds is the person under its name, by the bearer or the board's cookie,
- * one minted before tokens said their holder included; a live session's is its agent; and the MCP port takes a standing token, the
- * person's or an agent's, and refuses none and a session's, saying `WWW-Authenticate: Bearer`. Statuses and refusal words are asserted,
+ * 401 `token-required` and never the person; a token of the owner's is the owner under its name, by the bearer or the board's cookie,
+ * and one
+ * of another user is that user; a live session's is its agent; and the MCP port takes a standing token, any user's, and refuses none
+ * and a session's, saying `WWW-Authenticate: Bearer`. Statuses and refusal words are asserted,
  * never a sentence.
  *
  * On the stand-ins: the runtime's test engine, a session's task filed on it and left working (its token live), and the test place; the
  * tokens minted through the package's `TokenDoor` under the harness's store. Who the gate made a request out to be is read off a route
  * of the test's own behind the gate (`whoIs`), over the app's runtime.
  */
-import { NO_TOKEN, root } from '../../test/harness.ts';
+import { NO_TOKEN, root, userToken } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ import { Effect, Layer } from 'effect';
 import { Hono } from 'hono';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
-import { storeConfigLayer, tokenDigest, TokenDoor, tokenDoorAt, type ProposalCaller, type TokenHolder } from 'agent-orchestrator';
+import { storeConfigLayer, tokenDigest, TokenDoor, tokenDoorAt, type ProposalCaller } from 'agent-orchestrator';
 import { Api, TOKEN_COOKIE } from 'objects';
 import { answerError, appOf, liveOf } from '../app.ts';
 import { Engine } from '../store.ts';
@@ -35,28 +36,23 @@ const app = eachTest(() => appOver(standIn(), stand()));
 /** The app over the same store, marked exposed. */
 const exposed = eachTest(() => appOver(standIn(), stand(), storeConfigLayer({ ...process.env, WF_ROOT: root, WF_EXPOSED: '1' })));
 
-/** A token minted through the token door over the harness's store, under `name`, held by `holder` (the person where left out). */
-const minted = (name: string, holder?: TokenHolder, expiresAt?: string) =>
+/** A token minted through the token door over the harness's store, under `name`, of `user` (the owner where left out). */
+const minted = (name: string, user: string = 'owner', expiresAt?: string) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, holder, undefined, expiresAt);
+      return yield* (yield* TokenDoor).standing.mint(name, user, 'owner', undefined, expiresAt);
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
-/** A token of the person's, named `caller-laptop`. */
+/** A token of the owner's, named `caller-laptop`. */
 const personToken = minted('caller-laptop');
 
-/** A token the person minted for the agent `operator`, store-wide and holding edit, named `caller-ops`. */
-const agentToken = minted('caller-ops', {
-  kind: 'agent',
-  agent: 'operator',
-  factory: null,
-  roles: [{ kind: 'ClusterRole', name: 'edit' }],
-});
+/** A token of the user `operator`, bound to edit store-wide, named `caller-ops`. */
+const agentToken = userToken('caller-ops', 'operator', 'edit');
 
 /**
- * A standing token kept as one minted before tokens said who holds them: its record a name and a time, and no `holder`, as the store
- * kept every standing token then.
+ * A standing token kept as one minted before users: its record a name and a time, and no user, as the store kept every standing token
+ * then, which no one signs in until the daemon's start moves it.
  */
 const formerToken = 'caller-former-0123456789abcdefghijklmnopqrstuvw';
 fs.mkdirSync(path.join(root, 'person-tokens'), { recursive: true, mode: 0o700 });
@@ -148,19 +144,15 @@ test('REFUSED 401 token-required: a store marked exposed refuses a request with 
 
 test("a store not marked exposed: a token of the person's is the person under the token's name, by the bearer or the board's cookie", async () => {
   assert.equal((await get(app, '/api/runs', personToken)).status, 200);
-  assert.deepEqual(await whoIs({ authorization: `Bearer ${personToken}` }), { kind: 'person', token: 'caller-laptop' });
-  assert.deepEqual(await whoIs({ cookie: `${TOKEN_COOKIE}=${personToken}` }), { kind: 'person', token: 'caller-laptop' });
+  assert.deepEqual(await whoIs({ authorization: `Bearer ${personToken}` }), { kind: 'user', name: 'owner', token: 'caller-laptop' });
+  assert.deepEqual(await whoIs({ cookie: `${TOKEN_COOKIE}=${personToken}` }), { kind: 'user', name: 'owner', token: 'caller-laptop' });
 });
 
 test("REFUSED 401 token-expired: a standing token past its expiry, the person's or an agent's, on any route; one not yet at it is answered", async () => {
   const past = '2020-01-01T00:00:00.000Z';
-  const lapsedPerson = minted('caller-lapsed', undefined, past);
-  const lapsedAgent = minted(
-    'caller-lapsed-ops',
-    { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: 'view' }] },
-    past,
-  );
-  const later = minted('caller-later', undefined, '2099-01-01T00:00:00.000Z');
+  const lapsedPerson = minted('caller-lapsed', 'owner', past);
+  const lapsedAgent = minted('caller-lapsed-ops', 'operator', past);
+  const later = minted('caller-later', 'owner', '2099-01-01T00:00:00.000Z');
   for (const token of [lapsedPerson, lapsedAgent]) {
     const res = await get(app, '/api/runs', token);
     assert.equal(res.status, 401);
@@ -169,24 +161,14 @@ test("REFUSED 401 token-expired: a standing token past its expiry, the person's 
   assert.equal((await get(app, '/api/runs', later)).status, 200);
 });
 
-test('a standing token minted before tokens said their holder, its record naming none, is the person under its name', async () => {
-  assert.equal((await get(app, '/api/runs', formerToken)).status, 200);
-  assert.deepEqual(await whoIs({ authorization: `Bearer ${formerToken}` }), { kind: 'person', token: 'caller-former' });
+test('a standing token filed before users, its record naming none, signs no one in until it is moved: it is an unknown token', async () => {
+  const res = await get(app, '/api/runs', formerToken);
+  assert.equal(res.status, 401);
+  assert.deepEqual(await refusalOf(res), { reason: 'unknown-token', exposed: false });
 });
 
-test("an agent's standing token is that agent under the token's name, store-wide and holding edit, of no run", async () => {
-  assert.deepEqual(await whoIs({ authorization: `Bearer ${agentToken}` }), {
-    kind: 'agent',
-    agent: 'operator',
-    holds: 'agent',
-    factory: null,
-    run: null,
-    workflow: null,
-    step: null,
-    token: 'caller-ops',
-    roles: [{ kind: 'ClusterRole', name: 'edit' }],
-    asks: false,
-  });
+test("a token of another user is that user under the token's name: it holds what its bindings give and nothing the owner holds", async () => {
+  assert.deepEqual(await whoIs({ authorization: `Bearer ${agentToken}` }), { kind: 'user', name: 'operator', token: 'caller-ops' });
 });
 
 test("a store marked exposed: a token of the person's is the person, and a live session's is its agent", async () => {
@@ -203,7 +185,7 @@ test("REFUSED 401 on the MCP port, exposed or not: no token, and a session's, ea
   sessionRunning();
   for (const [bearer, reason] of [
     [undefined, 'token-required'],
-    [sessionToken, 'person-token-required'],
+    [sessionToken, 'user-token-required'],
     ['never-minted', 'unknown-token'],
   ] as const) {
     const res = await get(app, '/mcp', bearer);
@@ -212,9 +194,8 @@ test("REFUSED 401 on the MCP port, exposed or not: no token, and a session's, ea
     assert.equal(res.headers.get('www-authenticate'), 'Bearer', reason);
   }
   for (const [token, holder] of [
-    [personToken, "the person's"],
-    [agentToken, "an agent's"],
-    [formerToken, 'one minted before tokens said their holder'],
+    [personToken, "the owner's"],
+    [agentToken, "another user's"],
   ] as const) {
     const passed = await get(app, '/mcp', token);
     assert.notEqual(passed.status, 401, `${holder} standing token passes the gate`);
@@ -334,19 +315,17 @@ test("the board's sign-in renews itself: a GET the person's cookie alone signed 
   assert.ok(setCookieOf(https).includes('secure'), 'Secure over https');
 });
 
-test("REFUSED a renewal: a bearer, an agent's token or a session's in the cookie, and a write by the person's cookie set no cookie", async () => {
+test("REFUSED a renewal: a bearer, a session's token in the cookie, and a write by the person's cookie set no cookie; another user's cookie renews as the owner's does", async () => {
   sessionRunning();
   const bearer = await get(exposed, '/api/runs', personToken);
   assert.equal(bearer.status, 200);
   assert.equal(bearer.headers.get('set-cookie'), null, "the person's token as a bearer");
-  for (const [token, who] of [
-    [agentToken, "an agent's standing token"],
-    [sessionToken, "a session's token"],
-  ] as const) {
-    const res = await byCookie(exposed, '/api/runs', token);
-    assert.equal(res.status, 200, who);
-    assert.equal(res.headers.get('set-cookie'), null, who);
-  }
+  const session = await byCookie(exposed, '/api/runs', sessionToken);
+  assert.equal(session.status, 200, "a session's token");
+  assert.equal(session.headers.get('set-cookie'), null, "a session's token");
+  const other = await byCookie(exposed, '/api/runs', agentToken);
+  assert.equal(other.status, 200, "another user's standing token");
+  assert.equal(setCookieOf(other)[0], `${TOKEN_COOKIE}=${agentToken}`, "another user's standing token");
   const write = await exposed().request('http://127.0.0.1:8787/api/session', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', cookie: `${TOKEN_COOKIE}=${personToken}` },

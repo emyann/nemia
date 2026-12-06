@@ -8,7 +8,7 @@
  * On the stand-ins: the runtime's test engine, its task `t-implement` at work so the session's token is live, and the test place, under
  * the run record this file seeds.
  */
-import { root } from './harness.ts';
+import { root, userToken } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -57,17 +57,7 @@ const BOARD = {
 };
 
 /** A token the person minted for `operator`, store-wide, holding the built-in ClusterRole `role`. */
-const tokenHolding = (name: string, role: string) =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, {
-        kind: 'agent',
-        agent: 'operator',
-        factory: null,
-        roles: [{ kind: 'ClusterRole', name: role }],
-      });
-    }).pipe(Effect.provide(tokenDoorAt(root))),
-  );
+const tokenHolding = (name: string, role: string) => userToken(name, name, role);
 const VIEWER = { ...BOARD, authorization: `Bearer ${tokenHolding('roles-viewer', 'view')}` };
 const EDITOR = { ...BOARD, authorization: `Bearer ${tokenHolding('roles-editor', 'edit')}` };
 

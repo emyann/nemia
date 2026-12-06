@@ -17,7 +17,7 @@ import { templated as programsAt } from './templated.ts';
 import { readFactoryAt } from '../testing.ts';
 import { readResolutions, resolutionsFile, treeDir } from '../src/factory/applied/applied.store.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { factoryTyped } from './factory-typed.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -175,7 +175,7 @@ describe("an upgrade's conflicts in an Agent, a Skill and a Hire, each resolved 
   });
   s.test('each is approved in turn, a pass between, and applies; then the controller merges, each owner taken from the tree', async () => {
     for (const name of [proposed.hire, proposed.agent, proposed.skill]) {
-      const applied = await stage.runWith(stage.board().e, approveProgram(PERSON, 'owners', name ?? '', PLACE));
+      const applied = await stage.runWith(stage.board().e, approveProgram(OWNER, 'owners', name ?? '', PLACE));
       assert.equal(applied.status.phase, 'applied', name);
       await reconciled(factory('owners'));
     }

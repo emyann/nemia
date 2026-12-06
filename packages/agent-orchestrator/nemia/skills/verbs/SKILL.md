@@ -179,11 +179,13 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                retired: nemia doctor reads what it read
                                CLI only: retired: nemia doctor is the read, served on the port
   nemia token ls
-                               the tokens you minted, by name: who holds each, the factory and the
-                               roles of an agent’s, when it was minted and when it expires. Never a
-                               token itself
+                               the tokens, by name: the user each signs in, its roles, who minted it,
+                               when it was minted and when it expires. Never a token itself
                                each tool's words: tools.md#token_ls
                                on the port: token_ls
+  nemia auth whoami
+                               the user you are, as the api knows you: your name and groups
+                               CLI only: it answers who the caller of the api is, which the command line prints; a session has no use for the words
   nemia pairings ls
                                the pairings the store keeps, newest first: the client that asked, and
                                whether it waits for your approval, is approved, was claimed or lapsed.
@@ -402,7 +404,7 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                as ## Said before you started, and no try after it.
                                Words are from whoever holds the token sent: a session its run filed
                                speaks as its agent (WF_SESSION_TOKEN), an agent given a token of its
-                               own (nemia token add <name> --agent <agent>) as that agent. An
+                               own (nemia token add <name> --user <user>) as that agent. An
                                agent's words reach the step under its name, never as yours
                                each tool's words: tools.md#say
                                on the port: say

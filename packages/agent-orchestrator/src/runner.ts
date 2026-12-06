@@ -629,11 +629,13 @@ import * as RunObject from './object/run.model.ts';
 export { RunModel, RunObject };
 
 export { sessionCaller, SESSION_TOKEN, TokenDoor, tokenDigest, tokenDoorAt } from './token/caller.verb.ts';
-export type { CallerOf, PersonTokenFiled, StandingRecord, TokenHolder, TokenNeed } from './token/caller.verb.ts';
+export type { CallerOf, StandingTokenFiled, StandingRecord, TokenNeed } from './token/caller.verb.ts';
 export { linkMinted, pairingApproved, pairingAsked, pairingsListed } from './pairing/pairing.store.ts';
 export { boardBase, linkClaimed, pairingClaimed } from './pairing/commands.verb.ts';
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
+export { usersMoved } from './token/users.verb.ts';
+export { reviewOf } from './token/index.ts';
 export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/ticket.ts';
 export {
   addressKind,
@@ -646,7 +648,7 @@ export {
   type MachineAddress,
   type Parsed,
 } from './service/index.ts';
-export { PERSON, actorOf, type Caller, type ProposalCaller } from './caller/index.ts';
+export { OWNER, actorOf, type Caller, type ProposalCaller } from './caller/index.ts';
 export { proposeProgram, undoProgram } from './propose/propose.verb.ts';
 export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';
@@ -682,9 +684,9 @@ export {
   type GrantCaller,
   type GrantRequest,
 } from './role/index.ts';
-export { boundGrantsFor, tokenGrantsFor } from './role/grant.verb.ts';
+export { boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
-export type { TokenSubject } from './token/token.ts';
+export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';
 export { slotsRead } from './cap/slots-read.verb.ts';
 export { PAUSE, pauseNowOf, PAUSED, RESUME } from './pause/commands.verb.ts';

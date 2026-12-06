@@ -11,7 +11,7 @@
  * of a person's words handed to a working session and read back on the step; then who says them: a session by its token, an agent by
  * a standing token the person minted for it, the person by theirs, and the refusal of words that say they are from an agent.
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -24,7 +24,7 @@ import type { Said } from 'agent-orchestrator';
 import type { RunSaid } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { listedOf, objectOf } from '../../test/run-reads.ts';
-import { list, PERSON, sayRun, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { list, OWNER, sayRun, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { story } from 'test-kit/checkpoints';
 
 const stand = eachTest(testPlace);
@@ -100,7 +100,7 @@ const written = () => ({
 /** What the package's `sayRun` refuses the words for, word for word: what `nemia say` prints. */
 const sayRefuses = async (step: string, text: string, run = R) => {
   try {
-    await runWith(engine(), sayRun(run, step, text, { caller: PERSON }));
+    await runWith(engine(), sayRun(run, step, text, { caller: OWNER }));
   } catch (err) {
     return (err as Error).message;
   }
@@ -243,16 +243,7 @@ describe("who says words to a step: a session by its token as its agent, framed;
       }).pipe(Effect.provide(tokenDoorAt(root))),
     );
     asSession = { ...BOARD, authorization: `Bearer ${token}` };
-    ops = Effect.runSync(
-      Effect.gen(function* () {
-        return yield* (yield* TokenDoor).persons.mint('say-ops', {
-          kind: 'agent',
-          agent: 'operator',
-          factory: null,
-          roles: [{ kind: 'ClusterRole', name: 'edit' }],
-        });
-      }).pipe(Effect.provide(tokenDoorAt(root))),
-    );
+    ops = userToken('say-ops', 'operator', 'edit');
     asOperator = { ...BOARD, authorization: `Bearer ${ops}` };
     storeAtSemiAuto();
     return t.end;

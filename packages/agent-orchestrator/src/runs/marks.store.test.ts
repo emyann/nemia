@@ -56,7 +56,7 @@ describe("a store's marker files imported into its keyspace once, moved aside an
     planted(root, 'forgetting/m-gone.json', JSON.stringify({ run: 'm-gone', taskIds: ['t-1'] }));
     const run = act(door.runs.read(idOf('m-run'))) as Run;
     assert.equal(run.cancelledAt, at);
-    assert.deepEqual(run.cancelledBy, { kind: 'person', token: 'laptop' });
+    assert.deepEqual(run.cancelledBy, { kind: 'user', user: 'owner', token: 'laptop' });
     assert.deepEqual(run.pruned, { at, worktrees: [] });
     assert.deepEqual(run.hold?.until, ['m-other']);
     assert.ok(run.unheld);
@@ -128,7 +128,7 @@ describe('a guarded write is one transaction', () => {
   test('two releases at once keep the first: the second is answered null, and one marker stands', () => {
     const { root, door } = stored('m-free');
     const both = act(
-      Effect.all([door.released.put(idOf('m-free')), door.released.put(idOf('m-free'), { kind: 'person', token: 'laptop' })], {
+      Effect.all([door.released.put(idOf('m-free')), door.released.put(idOf('m-free'), { kind: 'user', user: 'owner', token: 'laptop' })], {
         concurrency: 'unbounded',
       }),
     ) as unknown[];
@@ -138,7 +138,7 @@ describe('a guarded write is one transaction', () => {
   test('a hold lifted by a person writes who, and the hold is gone', () => {
     const { root, door } = stored('m-lift');
     const hold = act(door.holds.put(idOf('m-lift'), [], {})) as { at: string };
-    assert.equal(act(door.holds.lift(idOf('m-lift'), hold.at, { kind: 'person', token: 'laptop' })), true);
+    assert.equal(act(door.holds.lift(idOf('m-lift'), hold.at, { kind: 'user', user: 'owner', token: 'laptop' })), true);
     assert.deepEqual(markerKeys(root, 'm-lift'), ['unheld']);
   });
 });

@@ -454,7 +454,7 @@ const HELD = staged({
       waitingOnYou: false,
       why: 'merge conflicts with 1sw7’s schema change',
       by: 'ann',
-      actor: { kind: 'person', token: 'laptop' },
+      actor: { kind: 'user', user: 'owner', token: 'laptop' },
     },
   },
 });

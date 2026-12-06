@@ -279,7 +279,7 @@ test("REFUSED, exit 2, before anything is asked: a folder or a path to no file a
 test('under a remote context pointed at another store, the same writes land there, the idea read on this machine', async () => {
   const exposed = await servedStore('nemia-inbox-remote-', seeded, { WF_EXPOSED: '1', ...STARTS });
   afterAll(exposed.stop);
-  const minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
   ok(minted, 'token add');
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-inbox-laptop-');

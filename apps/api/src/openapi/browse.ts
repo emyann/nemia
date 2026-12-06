@@ -34,7 +34,7 @@ function titled(browsed: Browsed) {
     'reads that endpoint directly — the board, a sub-resource, a stream.',
     '',
     '**Try it.** A request sent from this page goes to the address under Server, through the page: set it to the api you mean, a',
-    "server's or this machine's. Give it a token under Authentication (`nemia token add <name>` mints one on that store): it is",
+    "server's or this machine's. Give it a token under Authentication (`nemia token add <name> --user owner` mints one on that store): it is",
     'sent with every request after it, and kept by this browser for this page until you clear it. A write acts on that store as any',
     'client does.',
     '',

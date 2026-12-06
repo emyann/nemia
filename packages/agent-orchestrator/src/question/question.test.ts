@@ -382,8 +382,8 @@ describe('answerText and approvedAnswerText', () => {
   test("each says who answered in the actor's words, where they are handed", () => {
     const answers = [{ question: cut.title, chose: ['a'] }];
     const actors: Array<[Actor, readonly string[]]> = [
-      [{ kind: 'person', token: 'laptop' }, ['laptop']],
-      [{ kind: 'agent', agent: 'operator', token: 'ops' }, ['operator', 'ops']],
+      [{ kind: 'user', user: 'owner', token: 'laptop' }, ['laptop']],
+      [{ kind: 'user', user: 'operator', token: 'ops' }, ['operator', 'ops']],
       [{ kind: 'agent', agent: 'review', run: 'r-1', step: 'review' }, ['review', 'r-1/review']],
     ];
     for (const [actor, named] of actors) {

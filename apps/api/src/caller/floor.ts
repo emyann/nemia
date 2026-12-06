@@ -119,22 +119,23 @@ const raiseWords = (factory: string | undefined, least: string) =>
   factory === undefined || factory === DEFAULT_NAMESPACE ? `nemia level ${least}` : `nemia level ${least} --factory ${factory}`;
 
 /**
- * The words of the floor's refusal of `route` (`<METHOD> <path>`), served as `entry`, of the agent `caller`, for `reason`: what reached
+ * The words of the floor's refusal of `route` (`<METHOD> <path>`), served as `entry`, of `caller`, for `reason`: what reached
  * past the floor, and what the person types or clicks instead. `factory` is the factory the request names, where it names one.
  * @param route The request's method and path.
  * @param entry The command entry the endpoint serves (floorEntryOf).
- * @param caller The agent that called, by a session's token or a standing one.
+ * @param caller The user or agent that called.
  * @param reason Why the floor refused it.
  * @param factory The factory the request names, or undefined where it names none.
  */
 export function floorWords(
   route: string,
   entry: AdmissionEntry,
-  caller: Extract<ProposalCaller, { kind: 'agent' }>,
+  caller: ProposalCaller,
   reason: FloorRefusal,
   factory: string | undefined,
 ) {
-  const held = caller.token ? `the token ${caller.token} that ${caller.agent} holds` : `the session of ${caller.agent}`;
+  const name = caller.kind === 'agent' ? caller.agent : caller.name;
+  const held = caller.kind === 'user' ? `the user ${name}` : `the session of ${name}`;
   const command = ![...TABLED].includes(entry)
     ? `the board, or their own nemia`
     : `\`nemia ${entry.name}\` with their own nemia, or the board`;
@@ -142,6 +143,6 @@ export function floorWords(
     case 'below-level':
       return `${route} acts in the factory ${factory ?? DEFAULT_NAMESPACE}, below ${FLOOR_LEAST}, which ${held} leaves alone: raising it is the person's, \`${raiseWords(factory, FLOOR_LEAST)}\`, or the person does it through ${command}.`;
     case 'waits-on-person':
-      return `${route} answers what waits on the person, and no rule they confirmed for ${caller.agent} lets it through: the person answers it through ${command}, or confirms a rule for it (\`nemia policy ${caller.agent}\`).`;
+      return `${route} answers what waits on the person, and no rule they confirmed for ${name} lets it through: the person answers it through ${command}, or confirms a rule for it (\`nemia policy ${name}\`).`;
   }
 }

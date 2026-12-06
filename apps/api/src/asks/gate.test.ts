@@ -494,7 +494,7 @@ describe('a person approves a gate on the board: the need on the list and the de
       const written = JSON.parse(recordText(root, approvalKey(id, 'design', 1)) ?? '') as { message: string };
       assert.equal(written.message, words);
       assert.ok(words.startsWith("The person's answers to design's questions:"), words);
-      assert.ok(words.endsWith('Note: Go.\n\nAnswered by: the person, on harness'), words);
+      assert.ok(words.endsWith('Note: Go.\n\nAnswered by: owner, on harness'), words);
       assert.deepEqual((await object(id)).status.steps[0].gate, {
         awaiting: false,
         approval: { try: 1, at: answered.at, message: words, actor: SEATED },

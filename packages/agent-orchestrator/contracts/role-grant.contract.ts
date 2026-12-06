@@ -3,15 +3,17 @@
  * RBAC authorizer judges one: a request's attributes (its verb, resource, sub-resource, the name it reaches, the factory it acts in and
  * the run it reaches), the caller, and every binding that could hold it, each with the rules of the role it names. Rules only add, so a
  * request is granted exactly where one rule of one binding that holds the caller covers it, and the answer names that binding, its role and
- * the rule. The person is granted everything, as the built-in `admin` holds them, with no binding object: Kubernetes' `system:masters`,
- * bound to `cluster-admin` by the server itself. A caller's subjects, by what its token was minted for (`TokenSubject`): a session
- * that runs as an agent is its agent, and its step where it is a run's; a command node or a check with no agent its step alone; a
- * program itself. A subject's namespace, or else a RoleBinding's own, must be the caller's factory; a ClusterRoleBinding's subject with
- * none holds the caller in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
+ * the rule. Nobody is granted but by a binding: the user `owner` holds everything by the built-in ClusterRoleBinding `system:owner`, which
+ * binds `admin` to it, as Kubernetes binds `cluster-admin` to `system:masters`, and is judged here as any user is. A caller is a user,
+ * signed in by a standing token, or a subject by what its session's token was minted for (`TokenSubject`): a session that runs as an
+ * agent is its agent, and its step where it is a run's; a command node or a check with no agent its step alone; a program itself. A User
+ * subject holds the user of its name, in every factory a binding naming it reaches, and no session; an Agent, Step or Program subject
+ * holds no user. A subject's namespace, or else a RoleBinding's own, must be a session's factory; a ClusterRoleBinding's subject with none
+ * holds the session in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
  * request where it names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and,
- * where it is limited to the caller's own run (`ownRun`), the request reaches that run. A subject that is the group of every caller
- * (`system:authenticated`, Kubernetes' group of the same name) holds every subject caller in every factory. Judging grants or refuses
- * nothing: what an ungranted call becomes, recorded or refused, is the factory's access mode's (`access-verdict.contract.ts`). Pure.
+ * where it is limited to the caller's own run (`ownRun`), the request reaches that run, which a user, in no run, never does. The group of
+ * every caller (`system:authenticated`, Kubernetes' group of the same name) holds every caller, user or session, in every factory.
+ * Judging grants or refuses nothing: what an ungranted call becomes is `access-verdict.contract.ts`'s. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { ResourceVerb, RoleRule, RoleSubject } from 'objects';
@@ -32,11 +34,12 @@ export type GrantRequest = {
 };
 
 /**
- * Who calls, as the judgement reads it: the person; or a subject, by what its token was minted for (`holds`), under its name (an agent's,
- * a step's, a program's), in its factory (null: store-wide), and the run, step and workflow its token was minted for (null: none).
+ * Who calls, as the judgement reads it: a user by its name, store-wide and in no run; or a subject, by what its session's token was
+ * minted for (`holds`), under its name (an agent's, a step's, a program's), in its factory (null: store-wide), and the run, step and
+ * workflow its token was minted for (null: none).
  */
 export type GrantCaller =
-  | { readonly kind: 'person' }
+  | { readonly kind: 'user'; readonly name: string }
   | {
       readonly kind: 'subject';
       readonly holds: TokenSubject;
@@ -47,12 +50,9 @@ export type GrantCaller =
       readonly workflow: string | null;
     };
 
-/**
- * A binding by its kind, name and namespace (null: store-wide): a RoleBinding, a ClusterRoleBinding, or a standing token, by its name,
- * which binds the roles it holds to the agent it was minted for, in the factory it is bound to (`token-grants.contract.ts`).
- */
+/** A binding by its kind, name and namespace (null: store-wide): a RoleBinding or a ClusterRoleBinding, written or built in. */
 export type GrantBinding = {
-  readonly kind: 'RoleBinding' | 'ClusterRoleBinding' | 'Token';
+  readonly kind: 'RoleBinding' | 'ClusterRoleBinding';
   readonly name: string;
   readonly namespace: string | null;
 };
@@ -61,11 +61,12 @@ export type GrantBinding = {
 export type GrantRole = { readonly kind: 'Role' | 'ClusterRole'; readonly name: string };
 
 /**
- * A subject of a binding as the judgement reads it: an agent, a step, a program, or the group of every caller (`system:authenticated`,
- * Kubernetes' group of the same name), which holds every subject caller, in every factory: the built-in binding `system:discovery`
- * grants health and discovery through it.
+ * A subject of a binding as the judgement reads it: a user, an agent, a step, a program, or the group of every caller
+ * (`system:authenticated`), which holds every caller in every factory: the built-in binding `system:discovery` grants health and
+ * discovery through it.
  */
 export type GrantSubject = RoleSubject;
+
 /**
  * One binding as the judgement is handed it: the binding, its subjects, the role it names and that role's rules (none where it is gone).
  */
@@ -76,31 +77,28 @@ export type BoundGrant = {
   readonly rules: readonly RoleRule[];
 };
 
-/** What grants a request: the person, as the built-in `admin` holds them; or one rule of the role one binding names. */
-export type GrantBy =
-  | { readonly kind: 'person' }
-  | { readonly kind: 'binding'; readonly binding: GrantBinding; readonly role: GrantRole; readonly rule: RoleRule };
+/** What grants a request: one rule of the role one binding names. */
+export type GrantBy = { readonly binding: GrantBinding; readonly role: GrantRole; readonly rule: RoleRule };
 
 /** The judgement: granted, and by what; or ungranted, which no rule bound to the caller covers. */
 export type GrantAnswer = { readonly decision: 'granted'; readonly by: GrantBy } | { readonly decision: 'ungranted' };
-
-type Subject = Extract<GrantCaller, { readonly kind: 'subject' }>;
 
 /** The resource a rule names for `request`: its resource, and `<resource>/<sub-resource>` where it has one. */
 const resourceOf = (request: GrantRequest) =>
   request.subresource === null ? request.resource : request.resource + '/' + request.subresource;
 
-/** The factory `subject` of `binding` names: its own, else a RoleBinding's; null (none) for a ClusterRoleBinding's with none. */
-const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' }>, binding: GrantBinding) =>
-  subject.namespace !== undefined ? subject.namespace : binding.namespace;
+/** The run `caller` is in: a session's, or none for a user. */
+const runOf = (caller: GrantCaller) => (caller.kind === 'user' ? null : caller.run);
 
 /**
- * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; else its kind is what the caller's token was minted
- * for, its names the caller's.
+ * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; a User subject is the user of its name and no
+ * session; any other is a session whose token was minted for its kind, under its names, in the factory it names, else the binding's.
  */
-const isCaller = (subject: GrantSubject, binding: GrantBinding, caller: Subject) => {
+const isCaller = (subject: GrantSubject, binding: GrantBinding, caller: GrantCaller) => {
   if (subject.kind === 'Group') return subject.name === 'system:authenticated';
-  const namespace = namespaceOf(subject, binding);
+  if (subject.kind === 'User') return caller.kind === 'user' && subject.name === caller.name;
+  if (caller.kind === 'user') return false;
+  const namespace = subject.namespace !== undefined ? subject.namespace : binding.namespace;
   if (namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;
   if (subject.kind === 'Program') return caller.holds === 'program' && subject.name === caller.name;
@@ -108,7 +106,7 @@ const isCaller = (subject: GrantSubject, binding: GrantBinding, caller: Subject)
 };
 
 /** Whether `grant` holds `caller`: one of its subjects is the caller. */
-const holds = (grant: BoundGrant, caller: Subject) => grant.subjects.some((subject) => isCaller(subject, grant.binding, caller));
+const holds = (grant: BoundGrant, caller: GrantCaller) => grant.subjects.some((subject) => isCaller(subject, grant.binding, caller));
 
 /** Whether `grant`'s binding covers `request`'s factory: a ClusterRoleBinding every one, a RoleBinding its own. */
 const inScope = (grant: BoundGrant, request: GrantRequest) =>
@@ -117,14 +115,18 @@ const inScope = (grant: BoundGrant, request: GrantRequest) =>
 /**
  * Whether `rule` covers `request` of `caller`: its resource, its verb, its name where the rule names any, and its own run where limited.
  */
-const covers = (rule: RoleRule, request: GrantRequest, caller: Subject) =>
-  rule.resources.includes(resourceOf(request)) &&
-  rule.verbs.includes(request.verb) &&
-  (rule.resourceNames.length === 0 || (request.name !== null && rule.resourceNames.includes(request.name))) &&
-  (rule.ownRun !== true || (request.run !== null && request.run === caller.run));
+const covers = (rule: RoleRule, request: GrantRequest, caller: GrantCaller) => {
+  const run = runOf(caller);
+  return (
+    rule.resources.includes(resourceOf(request)) &&
+    rule.verbs.includes(request.verb) &&
+    (rule.resourceNames.length === 0 || (request.name !== null && rule.resourceNames.includes(request.name))) &&
+    (rule.ownRun !== true || (request.run !== null && run !== null && request.run === run))
+  );
+};
 
 /** Whether some rule of some binding of `bound` that holds `caller` covers `request`. */
-const anyGrants = (request: GrantRequest, caller: Subject, bound: readonly BoundGrant[]) =>
+const anyGrants = (request: GrantRequest, caller: GrantCaller, bound: readonly BoundGrant[]) =>
   bound.some((grant) => holds(grant, caller) && inScope(grant, request) && grant.rules.some((rule) => covers(rule, request, caller)));
 
 /** Whether two lists hold the same words in the same order. */
@@ -142,42 +144,28 @@ const sameBinding = (a: GrantBinding, b: GrantBinding) => a.kind === b.kind && a
 
 const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: readonly BoundGrant[]) => GrantAnswer>({
   ensures: {
-    thePersonIsAdmin: {
-      description: 'The person is granted every request, as the built-in admin holds them, whatever is bound',
-      condition: ({ input: [, caller], output }) =>
-        caller.kind !== 'person' || (output.decision === 'granted' && output.by.kind === 'person'),
-    },
-    onlyThePersonIsGrantedAsThePerson: {
-      description: 'A subject is never granted as the person: what grants it is a binding',
-      condition: ({ input: [, caller], output }) =>
-        caller.kind === 'person' || output.decision === 'ungranted' || output.by.kind === 'binding',
-    },
     aCoveringRuleGrants: {
-      description: 'A subject is granted where a rule of a binding that holds it, in the binding’s scope, covers the request',
-      condition: ({ input: [request, caller, bound], output }) =>
-        caller.kind === 'person' || !anyGrants(request, caller, bound) || output.decision === 'granted',
+      description:
+        'A caller, user or session, is granted where a rule of a binding that holds it, in the binding’s scope, covers the request',
+      condition: ({ input: [request, caller, bound], output }) => !anyGrants(request, caller, bound) || output.decision === 'granted',
     },
     noCoveringRuleIsUngranted: {
-      description: 'A subject no rule bound to it covers is ungranted: rules only add, and nothing else grants',
-      condition: ({ input: [request, caller, bound], output }) =>
-        caller.kind === 'person' || anyGrants(request, caller, bound) || output.decision === 'ungranted',
+      description: 'A caller no rule bound to it covers is ungranted, the owner as any other: rules only add, and nothing else grants',
+      condition: ({ input: [request, caller, bound], output }) => anyGrants(request, caller, bound) || output.decision === 'ungranted',
     },
     theGrantNamedGrants: {
       description:
-        'The binding a subject is granted by is one of those handed, it holds the subject in the request’s scope, and the rule named is one of that role’s and covers the request',
+        'The binding a caller is granted by is one of those handed, it holds the caller in the request’s scope, and the rule named is one of that role’s and covers the request',
       condition: ({ input: [request, caller, bound], output }) =>
-        caller.kind === 'person' ||
         output.decision === 'ungranted' ||
-        output.by.kind === 'person' ||
         bound.some(
           (grant) =>
-            output.by.kind === 'binding' &&
             sameBinding(grant.binding, output.by.binding) &&
             grant.role.kind === output.by.role.kind &&
             grant.role.name === output.by.role.name &&
             holds(grant, caller) &&
             inScope(grant, request) &&
-            grant.rules.some((rule) => output.by.kind === 'binding' && sameRule(rule, output.by.rule) && covers(rule, request, caller)),
+            grant.rules.some((rule) => sameRule(rule, output.by.rule) && covers(rule, request, caller)),
         ),
     },
   },

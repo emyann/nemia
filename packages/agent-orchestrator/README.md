@@ -1975,7 +1975,7 @@ its own, and everything below reads the words back off the engine's view of the 
   everything after the step, so an unquoted sentence is one message.
 - **Who said them.** Whoever holds the token the request presents (`stepSpeaker`): a session its run filed (a step's, or
   Nemia's) by its session token (`WF_SESSION_TOKEN`, or the api's `Authorization: Bearer`), and an agent by a standing
-  token the person minted for it (`nemia token add <name> --agent <agent>`), each speaking as its own agent; the person,
+  token the person minted for it (`nemia token add <name> --user <user>`), each speaking as its own agent; the person,
   under any token of theirs, the board's cookie as a shell's, as the person. No word of the request says who it is from:
   `--as` and the api's `from` naming an agent are retired and refused (`Invalid`, naming the mint). The person's words reach
   the session as typed; an agent's in her chat's frame, `The agent <name> writes, not the person: …` (`framedForStep`), and
@@ -3933,7 +3933,7 @@ the person's read mark (`read.json`), written by the api's routes (`chatSay`, `c
 entry says who wrote it (`from`, a `Speaker`): the caller the send's token says (`stepSpeaker`), the person under any token of theirs,
 the board's cookie included, over plain http as over https, or an agent under its own name, by its session's token or a standing one
 minted for it; a line with none is the person's. A send whose `from` names an agent is refused (`Invalid`, `fromRefusal`, naming
-`nemia token add <name> --agent <agent>`), and an agent under a name no agent speaks under (`Invalid`, `speakerRefusal`). The rest is
+`nemia token add <name> --user <user>`), and an agent under a name no agent speaks under (`Invalid`, `speakerRefusal`). The rest is
 projected on every read (`projectChat`): her words and her tool calls from her transcripts, attempt by attempt with a line between them, and what was said to
 her from the runtime's `said`, the entry's where a mark claims it — the person's message, or a `peer`'s under its name — else the
 keeper's quiet marker. The keeper delivers while she is kept and her session live, framed by who wrote it (`framedFor`: the person's as

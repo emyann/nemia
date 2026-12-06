@@ -22,7 +22,7 @@ const app = eachTest(() => appOver(standIn(), stand()));
 /** A token of the person's, minted for this file through the package's token door. */
 const personToken = Effect.runSync(
   Effect.gen(function* () {
-    return yield* (yield* TokenDoor).persons.mint('general-laptop');
+    return yield* (yield* TokenDoor).standing.mint('general-laptop', 'owner', 'owner');
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 

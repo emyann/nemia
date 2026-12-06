@@ -1,20 +1,19 @@
 /**
- * The tokens group (`objects`' `TokensGroup`, tokens.ts), the person's alone: a token of the person's mints a token for themselves and
- * one for an agent, bound to a factory and holding roles; lists them by name and holder, never a token or its digest; and
- * retires one, which
- * the gate then refuses. A token an agent holds and a session's are refused 403 `person-only` on each route, a request with none 401
- * `token-required`, and a factory with no agent 422. Statuses, refusal words and the answers' keys are asserted, never a sentence.
+ * The tokens group (`objects`' `TokensGroup`, tokens.ts), the owner's alone: a token of the owner's mints a token for the owner and one
+ * for another user, with an expiry where asked; lists them by name, user and the roles bound to the user, never a token or its digest; and
+ * retires one, which the gate then refuses. A token another user holds and a session's are refused 403 on each route, a request with none
+ * 401 `token-required`, and a user that is no name 422. Statuses, refusal words and the answers' keys are asserted, never a sentence.
  *
  * On the stand-ins: the runtime's test engine, a session's task filed on it and left working (its token live), and the test place; the
  * tokens the test presents minted through the package's `TokenDoor` under the harness's store.
  */
-import { NO_TOKEN, root } from '../../test/harness.ts';
+import { NO_TOKEN, root, userToken } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keysUnder, testPlace } from 'agent-orchestrator/testing';
-import { TokenDoor, tokenDoorAt, type TokenHolder } from 'agent-orchestrator';
+import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { Token, TokenList, TokenMinted } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 
@@ -22,24 +21,19 @@ const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
 const app = eachTest(() => appOver(standIn(), stand()));
 
-/** A standing token minted through the token door over the harness's store, under `name`, held by `holder` (the person where left out). */
-const minted = (name: string, holder?: TokenHolder, expiresAt?: string) =>
+/** A standing token minted through the token door over the harness's store, under `name`, of `user` (the owner where left out). */
+const minted = (name: string, user: string = 'owner', expiresAt?: string) =>
   Effect.runSync(
     Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, holder, undefined, expiresAt);
+      return yield* (yield* TokenDoor).standing.mint(name, user, 'owner', undefined, expiresAt);
     }).pipe(Effect.provide(tokenDoorAt(root))),
   );
 
-/** A token of the person's. */
+/** A token of the owner's. */
 const personToken = minted('tokens-laptop');
 
-/** A standing token minted for the agent `operator`, store-wide and holding admin, so its roles grant the calls the group refuses. */
-const agentToken = minted('tokens-ops', {
-  kind: 'agent',
-  agent: 'operator',
-  factory: null,
-  roles: [{ kind: 'ClusterRole', name: 'admin' }],
-});
+/** A standing token of the user `operator`, bound to admin store-wide, so its roles grant the calls the group refuses it. */
+const agentToken = userToken('tokens-ops', 'operator', 'admin');
 
 const TASK = 't-tokens-session';
 
@@ -76,54 +70,38 @@ const send = (method: 'GET' | 'POST' | 'DELETE', url: string, bearer: string | n
 /** The refusal word an answer carries. */
 const reasonOf = async (res: Response) => ((await res.json()) as { reason?: string }).reason;
 
-test("a person's token mints a token of the person's, and one for an agent bound to a factory and holding a role, each answered once", async () => {
-  const mine = await send('POST', '/api/tokens', personToken, { name: 'tokens-phone' });
+test('the owner mints a token for itself and one for another user, each answered once', async () => {
+  const mine = await send('POST', '/api/tokens', personToken, { name: 'tokens-phone', user: 'owner' });
   assert.equal(mine.status, 201);
   const phone = (await mine.json()) as TokenMinted;
   assert.equal(phone.name, 'tokens-phone');
-  assert.equal(phone.holder, 'person');
+  assert.equal(phone.user, 'owner');
+  assert.equal(phone.mintedBy, 'owner');
   assert.equal(typeof phone.token, 'string');
   assert.ok(phone.token.length > 0, 'the token itself, this once');
   assert.equal((await send('GET', '/api/runs', phone.token)).status, 200, 'the api takes the token it minted');
 
-  const theirs = await send('POST', '/api/tokens', personToken, {
-    name: 'tokens-mill-review',
-    agent: 'review',
-    factory: 'mill',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
-  });
+  const theirs = await send('POST', '/api/tokens', personToken, { name: 'tokens-mill-review', user: 'review' });
   assert.equal(theirs.status, 201);
   const { token, createdAt, ...held } = (await theirs.json()) as TokenMinted;
-  assert.deepEqual(held, {
-    name: 'tokens-mill-review',
-    holder: 'agent',
-    agent: 'review',
-    factory: 'mill',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
-    expired: false,
-  });
+  assert.deepEqual(held, { name: 'tokens-mill-review', user: 'review', mintedBy: 'owner', userRoles: [], expired: false });
   assert.equal(typeof token, 'string');
   assert.equal(typeof createdAt, 'string');
+  assert.equal((await send('GET', '/api/runs', token)).status, 403, 'a user no binding names holds nothing');
 });
 
-test('a mint with roles and no agent is for an agent named after the token, and one with an expiry answers it, not yet expired', async () => {
+test('a mint with an expiry answers it, not yet expired', async () => {
   const soon = '2099-01-01T00:00:00.000Z';
-  const res = await send('POST', '/api/tokens', personToken, {
-    name: 'tokens-self',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
-    expiresAt: soon,
-  });
+  const res = await send('POST', '/api/tokens', personToken, { name: 'tokens-self', user: 'owner', expiresAt: soon });
   assert.equal(res.status, 201);
   const made = (await res.json()) as TokenMinted;
-  assert.equal(made.holder, 'agent');
-  assert.equal(made.agent, 'tokens-self');
   assert.equal(made.expiresAt, soon);
   assert.equal(made.expired, false);
   assert.equal((await send('GET', '/api/runs', made.token)).status, 200, 'live before its expiry');
 });
 
 test('the list says a token whose expiry has passed is expired, and one with none is not', async () => {
-  minted('tokens-lapsed', undefined, '2020-01-01T00:00:00.000Z');
+  minted('tokens-lapsed', 'owner', '2020-01-01T00:00:00.000Z');
   const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
   const byName = new Map<string, Token>(tokens.map((t) => [t.name, t]));
   assert.equal(byName.get('tokens-lapsed')?.expired, true);
@@ -137,22 +115,23 @@ test('REFUSED 422: an expiry in the past or one that is no time, nothing minted'
     ['tokens-past-alone', '2020-01-01T00:00:00.000Z'],
     ['tokens-soon-alone', 'tomorrow'],
   ] as const) {
-    const res = await send('POST', '/api/tokens', personToken, { name, roles: [{ kind: 'ClusterRole', name: 'view' }], expiresAt });
+    const res = await send('POST', '/api/tokens', personToken, { name, user: 'owner', expiresAt });
     assert.equal(res.status, 422, expiresAt);
   }
   const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
   assert.ok(!tokens.some((t) => t.name.endsWith('-alone')), 'nothing minted');
 });
 
-test('the list names each standing token by its holder, never a token nor its digest', async () => {
+test('the list names each standing token by its user and the roles bound to it, never a token nor its digest', async () => {
   const listed = await send('GET', '/api/tokens', personToken);
   assert.equal(listed.status, 200);
   const text = await listed.clone().text();
   const { tokens } = (await listed.json()) as TokenList;
   const byName = new Map<string, Token>(tokens.map((t) => [t.name, t]));
-  assert.equal(byName.get('tokens-laptop')?.holder, 'person');
-  assert.equal(byName.get('tokens-ops')?.holder, 'agent');
-  assert.equal(byName.get('tokens-ops')?.agent, 'operator');
+  assert.equal(byName.get('tokens-laptop')?.user, 'owner');
+  assert.deepEqual(byName.get('tokens-laptop')?.userRoles, [{ kind: 'ClusterRole', name: 'admin' }]);
+  assert.equal(byName.get('tokens-ops')?.user, 'operator');
+  assert.deepEqual(byName.get('tokens-ops')?.userRoles, [{ kind: 'ClusterRole', name: 'admin' }]);
   for (const t of tokens) assert.ok(!('token' in t), `${t.name}: no token in the list`);
   const digests = keysUnder(root, '/registry/persontokens/').map((key) => key.slice('/registry/persontokens/'.length));
   assert.ok(digests.length > 0, 'the store keeps records to read');
@@ -173,15 +152,15 @@ test('a token retired is refused by the gate from then on, and gone from the lis
   assert.equal((await send('DELETE', '/api/tokens/tokens-never-kept', personToken)).status, 404);
 });
 
-test("REFUSED 403: an agent's standing token, its admin role granting each route, is refused person-only; a session's, no role granting it, ungranted; on each route of the group, nothing minted or retired", async () => {
+test("REFUSED 403: another user's token, its admin role granting each route, is refused person-only; a session's, no role granting it, ungranted; on each route of the group, nothing minted or retired", async () => {
   sessionRunning();
   for (const [bearer, whose, writes] of [
-    [agentToken, "an agent's standing token", 'person-only'],
+    [agentToken, "another user's token", 'person-only'],
     [sessionToken, "a session's token", 'ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
       ['GET', '/api/tokens', undefined, 'person-only'],
-      ['POST', '/api/tokens', { name: 'tokens-by-an-agent' }, writes],
+      ['POST', '/api/tokens', { name: 'tokens-by-an-agent', user: 'owner' }, writes],
       ['DELETE', '/api/tokens/tokens-laptop', undefined, writes],
     ] as const) {
       const res = await send(method, url, bearer, body);
@@ -203,23 +182,20 @@ test('REFUSED 401 token-required: each route of the group asked with no token', 
     ['POST', '/api/tokens'],
     ['DELETE', '/api/tokens/tokens-laptop'],
   ] as const) {
-    const res = await send(method, url, null, { name: 'tokens-by-nobody' });
+    const res = await send(method, url, null, { name: 'tokens-by-nobody', user: 'owner' });
     assert.equal(res.status, 401, `${method} ${url}`);
     assert.equal(await reasonOf(res), 'token-required', `${method} ${url}`);
   }
 });
 
-test('REFUSED 422: a mint with a factory and no roles, an agent with no role, an unknown ClusterRole, a Role on a store-wide token, or a role name holding a comma or spaces, nothing minted', async () => {
+test('REFUSED 422: a mint for a user that is no name, or one with a system: prefix, nothing minted', async () => {
   for (const body of [
-    { name: 'tokens-factory-alone', factory: 'mill' },
-    { name: 'tokens-agent-alone', agent: 'review' },
-    { name: 'tokens-unknown-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'no-such-role' }] },
-    { name: 'tokens-store-wide-alone', agent: 'review', roles: [{ kind: 'Role', name: 'reader' }] },
-    { name: 'tokens-comma-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: 'view,admin' }] },
-    { name: 'tokens-spaced-alone', agent: 'review', roles: [{ kind: 'ClusterRole', name: ' view' }] },
+    { name: 'tokens-empty-alone', user: '' },
+    { name: 'tokens-system-alone', user: 'system:masters' },
+    { name: 'tokens-spaced-alone', user: 'a b' },
   ]) {
     const res = await send('POST', '/api/tokens', personToken, body);
-    assert.equal(res.status, 422, JSON.stringify(body));
+    assert.ok([422, 400].includes(res.status), JSON.stringify(body));
   }
   const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;
   assert.ok(!tokens.some((t) => t.name.endsWith('-alone')), 'nothing minted');

@@ -24,7 +24,7 @@ type Door = RunDoorShape;
 const at = '2026-09-30T09:00:00.000Z';
 
 /** Who acted, as the api hands each write its caller's actor: the person on a token, and an agent's session. */
-const ON_LAPTOP: Actor = { kind: 'person', token: 'laptop' };
+const ON_LAPTOP: Actor = { kind: 'user', user: 'owner', token: 'laptop' };
 const REVIEWER: Actor = { kind: 'agent', agent: 'reviewer', run: 'r-1', step: 'review' };
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
 

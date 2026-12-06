@@ -7,7 +7,7 @@
  * On the stand-ins: the runtime's test engine, its task `t-implement` at work so the session's token is live, and the test place, under
  * the run record this file seeds.
  */
-import { root } from './harness.ts';
+import { root, userToken } from './harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -97,14 +97,9 @@ describe('a session’s call that no role grants is answered as today and record
     assert.equal(recorded(), 2);
   });
   s.test(
-    'a standing agent token’s call past its floor is answered 403 as today, its own roles granting it so nothing is recorded',
+    'a standing token of another user, past its floor, is answered 403 as today, its own roles granting it so nothing is recorded',
     async () => {
-      const minted = await request('/api/tokens', BOARD, {
-        method: 'POST',
-        body: JSON.stringify({ name: 'ungranted-ops', agent: 'operator', roles: [{ kind: 'ClusterRole', name: 'edit' }] }),
-      });
-      assert.equal(minted.status, 201, await minted.clone().text());
-      const { token } = (await minted.json()) as { token: string };
+      const token = userToken('ungranted-ops', 'operator', 'edit');
       const res = await request(
         `/api/namespaces/default/runs/${R}/steps/implement/say`,
         { ...BOARD, authorization: `Bearer ${token}` },

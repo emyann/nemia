@@ -33,11 +33,12 @@ export type RoleRecord<Spec> = {
 
 /**
  * One collection of the door: a namespace's (or every, for a store-wide kind) records listed, the template's own in every namespace
- * (`templated`), one read, written whole, removed.
+ * (`templated`), every record in every namespace (`every`), one read, written whole, removed.
  */
 export type RoleCollection<Spec> = {
   readonly list: (namespace: string | null) => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
   readonly templated: () => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
+  readonly every: () => Effect.Effect<readonly RoleRecord<Spec>[], Refusal>;
   readonly read: (namespace: string | null, name: string) => Effect.Effect<RoleRecord<Spec> | undefined, Refusal>;
   readonly write: (record: RoleRecord<Spec>) => Effect.Effect<RoleRecord<Spec>, Refusal>;
   readonly remove: (namespace: string | null, name: string, origin?: RoleRecord<Spec>['origin']) => Effect.Effect<boolean, Refusal>;
@@ -146,10 +147,11 @@ function recordIn<Spec>(text: string, key: string, namespace: string | null, nam
   } satisfies RoleRecord<Spec>;
 }
 
-/** The records of the template's own that the collection kept under `entry` holds, in every namespace. */
-function templatedIn<Spec>(
+/** The records the collection kept under `entry` holds, in every namespace: the template's own alone where `only` says `template`. */
+function recordsIn<Spec>(
   held: Effect.Effect<Keyspace | undefined, Refusal>,
   entry: { readonly prefix: string; readonly namespaced: boolean; readonly schema: Schema.Top },
+  only: 'template' | undefined,
 ) {
   return Effect.gen(function* () {
     const keyspace = yield* held;
@@ -163,7 +165,7 @@ function templatedIn<Spec>(
       const namespace = entry.namespaced ? rest.slice(0, slash) : null;
       const name = entry.namespaced ? rest.slice(slash + 1) : rest;
       const read = yield* fromThrow(() => recordIn<Spec>(record.value, record.key, namespace, name, entry.schema));
-      if (read.origin === 'template') out.push(read);
+      if (only === undefined || read.origin === only) out.push(read);
     }
     return out;
   });
@@ -191,7 +193,8 @@ function collectionOf<Spec>(
         }
         return out;
       }),
-    templated: () => templatedIn<Spec>(held, entry),
+    templated: () => recordsIn<Spec>(held, entry, 'template'),
+    every: () => recordsIn<Spec>(held, entry, undefined),
     read: (namespace, name) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(namespace, name));

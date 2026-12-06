@@ -1,23 +1,14 @@
 /**
- * A standing token in the board's words, as the Tokens page lists it (`TokenTable`): who holds it and where it reaches. Pure.
+ * A standing token in the board's words, as the Tokens page lists it (`TokenTable`): the roles bound to its user. Pure.
  */
 import type { Token } from 'objects';
 
 /**
- * Who holds a token, in the board's words: `yours` for the person's, the agent's name for an agent's.
- * @param token The token: its holder and, for an agent's, the agent's name.
+ * The roles bound to a token's user, in the board's words: their names (with the factory of a Role in one), or `none` where nothing
+ * binds the user.
+ * @param token The token: the roles bound to its user.
  */
-export const holderWord = (token: Pick<Token, 'holder' | 'agent'>) => (token.holder === 'person' ? 'yours' : (token.agent ?? 'an agent'));
-
-/**
- * The roles a token holds, in the board's words: their names, or `everything` for the person's, which holds all.
- * @param token The token: the roles an agent's holds.
- */
-export const rolesWord = (token: Pick<Token, 'roles'>) =>
-  token.roles === undefined ? 'everything' : token.roles.map((role) => role.name).join(', ');
-
-/**
- * Where a token reaches: the factory it is bound to, or `store-wide` where it names none.
- * @param token The token: the factory it is bound to, if any.
- */
-export const reachWord = (token: Pick<Token, 'factory'>) => token.factory ?? 'store-wide';
+export const rolesWord = (token: Pick<Token, 'userRoles'>) =>
+  token.userRoles.length === 0
+    ? 'none'
+    : token.userRoles.map((role) => (role.namespace === undefined ? role.name : `${role.name} in ${role.namespace}`)).join(', ');

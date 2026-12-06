@@ -197,7 +197,7 @@ test('`nemia delete workflows/<name>` removes a folder of yours; `apply` of an A
 test('under a remote context pointed at the served store: the same verbs land there, a path typed as the daemon reads it', async () => {
   const exposed = await servedStore('nemia-definitions-remote-', seed, { WF_EXPOSED: '1' });
   afterAll(exposed.stop);
-  const minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-definitions-laptop-');

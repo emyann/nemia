@@ -382,6 +382,9 @@ time in at least 9 of 10 sessions (listed no later than the first touch, and bef
 control's count minus 2. If the control loads it in fewer than 5 of 10, there is no verdict: the skill is not one a session loads even when it is listed. A result
 at the edge of the rule is said to be at the edge. Ten sessions tell a large gap from none, not a small one.
 
+**Figures: not yet measured.** The live run was refused to the step that built the file; the operator runs it, and writes the version, the date, the per-setup table, the
+attachment type that carried a late listing, the tools that made the first touch and the verdict by the rule above, here.
+
 ## A permission prompt, as `canUseTool` is handed it
 
 What Claude Code hands `canUseTool` (`sdk.d.ts:246`) for a call it would prompt for, and what it does with an always allow, measured

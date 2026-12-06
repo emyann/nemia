@@ -2,7 +2,8 @@
  * Nemia's Storybook: the look's own parts (`src/components/look`), the board's components that have stories and the page bodies with
  * stories (`Pages/`), each in the stories beside it, anywhere under `src/components` but the vendored `ui/` and `ai-elements/`, for a
  * person to open with `npm run storybook` and for the checks to run through Vitest (`npm run stories`, `vitest.config.ts`). It is built
- * from the board's own Vite config but for the router's plugin, which would write the route tree again (`router.ts`). Its addons: the
+ * from the board's own Vite config but for the router's plugin, which would write the route tree again (`router.ts`), and the one that
+ * writes compressed copies of a build (`precompressed.ts`), which a static Storybook has no use for. Its addons: the
  * docs, the accessibility panel (axe, held to `error` by the preview), the Vitest addon, the theme switch (`@storybook/addon-themes`,
  * dark by default: its classes are copied onto the board's dark rules by the scheme transform, `schemeBuild.ts`, in Storybook's
  * toolchain alone), and MSW, whose worker is served from
@@ -11,6 +12,7 @@
  * runs them. It sends no telemetry and asks for no update.
  */
 import type { StorybookConfig } from '@storybook/react-vite';
+import { PRECOMPRESSED } from '../precompressed.ts';
 import { withoutTheRouter } from './router.ts';
 import { schemePlugins } from './schemeBuild.ts';
 
@@ -23,7 +25,9 @@ const config: StorybookConfig = {
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   viteFinal: (vite) => ({
     ...vite,
-    plugins: withoutTheRouter(vite.plugins),
+    plugins: withoutTheRouter(vite.plugins).filter(
+      (plugin) => !(typeof plugin === 'object' && plugin !== null && 'name' in plugin && plugin.name === PRECOMPRESSED),
+    ),
     css: { ...vite.css, postcss: { plugins: schemePlugins() } },
   }),
 };

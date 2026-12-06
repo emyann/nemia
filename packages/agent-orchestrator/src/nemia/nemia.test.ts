@@ -169,10 +169,14 @@ describe('her machine: the state read from the facts, and what each act of the k
       '  due --> talking: file [unbound]',
       '  untrusted --> due: trust',
       '  stopped --> due: message (by person)',
-      '  stopped --> resting: unbound (by person)',
+      '  stopped --> due: bound (by person)',
       '  kept --> stopped: ended (by engine)',
     ])
       assert.ok(drawn.includes(line), line);
+    assert.ok(
+      !drawn.includes('  stopped --> resting: unbound (by person)'),
+      'a binding taken back leaves no time, so it does not end a stop',
+    );
     assert.ok(
       drawn.every((line) => !line.startsWith('  stopped -->') || line.startsWith('  stopped --> stopped:') || line.includes('(by ')),
       'no act of the keeper leaves stopped',

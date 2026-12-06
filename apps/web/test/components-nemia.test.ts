@@ -56,9 +56,13 @@ async function nemiaWith(status: Record<string, unknown>, facts: string[] = [], 
   client.setQueryData(['nemia', 'memory'], { dir: '/store/nemia/memory', facts, fact: null });
   for (const name of facts)
     client.setQueryData(['nemia', 'memory', name], { dir: '/store/nemia/memory', facts, fact: { name, text: `What ${name} says.` } });
-  return factory === undefined
-    ? renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(NemiaPage)))
-    : routedWith(createElement(QueryClientProvider, { client }, createElement(NemiaFactoryBinding, { name: factory })));
+  return routedWith(
+    createElement(
+      QueryClientProvider,
+      { client },
+      factory === undefined ? createElement(NemiaPage) : createElement(NemiaFactoryBinding, { name: factory }),
+    ),
+  );
 }
 
 /** A binding of her, as the api lists one. */

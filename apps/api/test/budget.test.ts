@@ -36,7 +36,7 @@ import {
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 import { story } from 'test-kit/checkpoints';
-import { listedOf, objectOf, stepOf } from './run-reads.ts';
+import { listedOf, objectOf, stepOf, timelineOf } from './run-reads.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
@@ -361,6 +361,8 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
     "a measured try's cost is on the detail — the engine's costUsd, apiMs and toolMs beside `nemia decide`'s words — an unmeasured one is null, never 0, and the run's total is `nemia get runs`'s",
     async () => {
       const run = await detail();
+      const clock = await timelineOf(app(), R);
+      const triesOf = (name: string) => clock.steps.find((x) => x.name === name)!.tries;
       const tokens = stepOf(run, 'tokens');
       const [used, cost] = wordsOf(USAGE.tokens2);
       assert.deepEqual(tokens.used, {
@@ -377,7 +379,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       assert.equal(cost, '$2.50');
       assert.match(used, / · api 7m00s · tools 31s$/);
       assert.deepEqual(
-        tokens.timeline.map((t) => [t.used?.costUsd, t.used?.cost]),
+        triesOf('tokens').map((t) => [t.used?.costUsd, t.used?.cost]),
         [
           [1.75, '$1.75'],
           [2.5, '$2.50'],
@@ -402,7 +404,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
         'Codex priced nothing: null, and not measured, never 0, nor $0.00',
       );
       assert.deepEqual(
-        review.timeline.map((t) => [t.used?.costUsd, t.used?.apiMs, t.used?.toolMs, t.used?.cost]),
+        triesOf('review').map((t) => [t.used?.costUsd, t.used?.apiMs, t.used?.toolMs, t.used?.cost]),
         [
           [null, null, null, 'not measured'],
           [null, null, null, 'not measured'],
@@ -429,19 +431,19 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
       assert.equal(run.status.cost.said, words.cost, "as nemia get runs says it on the run's line");
       assert.deepEqual((await summary()).cost, run.status.cost, 'the list carries it too');
       assert.deepEqual(
-        run.status.timeline.rounds.map((r) => [r.round, r.cost?.said, r.cost?.measured, r.cost?.unmeasured]),
+        clock.rounds.map((r) => [r.round, r.cost?.said, r.cost?.measured, r.cost?.unmeasured]),
         [
           [1, '≥$1.20', 1, 1],
           [2, '≥$0.90', 1, 1],
         ],
         "on the timeline's totals: each round's sessions",
       );
-      assert.deepEqual(run.status.timeline.run.cost, run.status.cost, "and the run's");
+      assert.deepEqual(clock.run.cost, run.status.cost, "and the run's");
 
       const free = await detail(FREE);
       assert.equal(free.status.cost, null, 'a run nobody priced has no cost on either endpoint, and neither has its step: null, never 0');
       assert.equal((await summary(FREE)).cost, null);
-      assert.equal(free.status.timeline.run.cost, null);
+      assert.equal((await timelineOf(app(), FREE)).run.cost, null);
       const plan = stepOf(free, 'plan');
       assert.deepEqual([plan.spent, plan.used?.costUsd, plan.used?.cost], [null, null, 'not measured']);
       assert.deepEqual(

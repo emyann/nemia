@@ -80,6 +80,11 @@
  * for word: a run file that says no pid says it of the next run as well, spawned again under the name once the scope's worker ran
  * this one to its end unseen, and a file that changed or went is no run of this worker's to start.
  *
+ * Once it has written the run's last state (the harness's exit, a spawn error, or a stop found before the start) it sends the session's
+ * name as one line on the plan's `wake` socket (`harness/detached/wake.ts`), and only then leaves. The send is bounded, drops every
+ * error, and is skipped for a run that vanished: the engine's listener only wakes, and the run file is the record. A run file with no
+ * `wake` sends nothing.
+ *
  * argv: <runFile> [--scope-by <scope argv> --]  — JSON: { cmd, args, cwd, logFile, env?, streams?, stopFile?, start?, input?,
  * inputAt?, stopGraceMs?, beatMs?, terminationMessagePath?, memoryLimit?, scoped? }
  */
@@ -90,6 +95,7 @@ import { terminationMessageAt } from '../src/harness/detached/termination-messag
 import { cgroupMemoryOf, cgroupNow, type CgroupMemory } from '../src/harness/cgroup.ts';
 import { monoNow } from '../src/core/engine/now.ts';
 import { processStart } from '../src/process/alive.ts';
+import { sendWake } from '../src/harness/detached/wake.ts';
 
 /** The run file the worker is started on, its one argument; a worker started without one says how to start it, and exits 2. */
 const runFile = ((given: string | undefined) => {
@@ -100,6 +106,8 @@ const runFile = ((given: string | undefined) => {
 /** The run file as the spawn wrote it and this worker read it: one that still reads so has had no worker publish on it. */
 const handed = fs.readFileSync(runFile, 'utf8');
 const plan = JSON.parse(handed) as {
+  name?: string;
+  wake?: string;
   cmd: string;
   args: string[];
   cwd: string;
@@ -304,12 +312,17 @@ const leave = async (code: number) => {
   }
   process.exit(code);
 };
+/** Tells the engine the run has ended, once its last state is written: nothing for a run taken away, or one that names no socket. */
+const tell = async () => {
+  if (!gone && plan.wake !== undefined && plan.name !== undefined) await sendWake(plan.wake, plan.name);
+};
 for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, stop);
 /** The scope this worker was started in, read in its first write, before it starts anything: absent where it was started in none. */
 const scope = plan.scoped && !plan.pid && !unscoped ? cgroupNow('self') : undefined;
 write(unscoped ? { unscoped: UNSCOPED } : scope === undefined ? {} : { cgroup: scope });
 if (!plan.pid && plan.stopFile && fs.existsSync(plan.stopFile)) {
   write({ state: 'stopped', exitCode: -1 });
+  await tell();
   process.exit(0);
 }
 
@@ -529,7 +542,7 @@ child.on('exit', (code) => {
         terminationMessage: said,
         ...memoryNow(),
       });
-      setTimeout(() => void leave(0), 50);
+      void tell().then(() => setTimeout(() => void leave(0), 50));
     }),
   );
 });
@@ -540,5 +553,5 @@ child.on('error', (e) => {
   write({ state: 'failed', exitCode: -1 });
   log.write(`\n[worker] spawn failed: ${String(e)}\n`);
   endFiles(() => {});
-  setTimeout(() => process.exit(1), 50);
+  void tell().then(() => setTimeout(() => process.exit(1), 50));
 });

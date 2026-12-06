@@ -48,5 +48,7 @@ export type { JournalKept } from './kept.ts';
 export { BodyRefused } from './bodies.ts';
 export type { BodyEntry, BodyOps, BodyRef } from './bodies.ts';
 export { tickMemoLayer } from './memo.ts';
+export { look } from './look.ts';
+export type { LookReport } from './look.ts';
 export { countsHere, ioCounts, noCounts, tallied, talliesHere } from './tally.ts';
 export type { IoCounts, ObserveCount } from './tally.ts';

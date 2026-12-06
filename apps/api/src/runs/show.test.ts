@@ -70,6 +70,31 @@ test('the run takes no view: `?view=` and `?raw=` are no query of its endpoint, 
   }
 });
 
+test("GET /api/runs/:name/record?include=timeline answers where the run's time went, which the run object no longer holds", async () => {
+  const res = await app().request(`/api/runs/${R}/record?include=timeline`);
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as {
+    timeline: { rounds: unknown[]; run: { tasks: number }; slot: unknown; steps: { name: string; tries: unknown[] }[] };
+  };
+  assert.deepEqual(Object.keys(body), ['timeline'], 'the part asked, and none beside it');
+  assert.deepEqual(Object.keys(body.timeline), ['rounds', 'run', 'slot', 'steps']);
+  assert.deepEqual(
+    body.timeline.steps.map((x) => [x.name, x.tries.length]),
+    [['implement', 1]],
+    "each step by its name, in the workflow's order, with its tries on the clock",
+  );
+  assert.equal(body.timeline.run.tasks, 1);
+  const both = await (await app().request(`/api/runs/${R}/record?include=record,lines,concluded,timeline`)).json();
+  assert.deepEqual(Object.keys(both as object), ['record', 'lines', 'concluded', 'timeline'], 'each part asked');
+  const object = (await (await app().request(`/api/runs/${R}`)).json()) as RunAnswer;
+  assert.equal('timeline' in object.status, false, "the run's status holds no timeline");
+  assert.deepEqual(
+    object.status.steps.map((x) => 'timeline' in x),
+    [false],
+    "nor does a step's",
+  );
+});
+
 test("GET /api/runs/:name/record answers the run's record as nemia record prints it; no such run a 404, a part it has not a 400", async () => {
   const res = await app().request(`/api/runs/${R}/record`);
   assert.equal(res.status, 200);

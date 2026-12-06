@@ -45,7 +45,7 @@ import {
   retryRun,
   signoffsSpent,
   startRun,
-  runObject,
+  runTimelineOf,
   runWith,
   tryNote,
 } from '../src/runner.ts';
@@ -857,15 +857,12 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
       assert.ok(d.unloaded?.said.includes('tsverify'));
     },
   );
-  s.test("the run object's timeline carries the same rows, the one read by path with the file it read", async () => {
+  s.test("the run's timeline carries the same rows, the one read by path with the file it read", async () => {
     const e = stage.board().e;
-    const object = await stage.runWith(
-      e,
-      Effect.provideService(runObject(runRecord(ROOT, id), { memo: { said: new Map() } }), StoreRoot, ROOT),
-    );
+    const object = await stage.runWith(e, Effect.provideService(runTimelineOf(runRecord(ROOT, id)), StoreRoot, ROOT));
     assert.ok(!('unjudged' in object), 'the run is judged');
-    const step = object.status.steps.find((x) => x.name === 'implement');
-    assert.deepEqual(step?.timeline[0]?.skills, [
+    const step = object.steps.find((x) => x.name === 'implement');
+    assert.deepEqual(step?.tries[0]?.skills, [
       { skill: 'look', by: 'tool', file: null, origin: 'repository' },
       { skill: 'git', by: 'tool', file: null, origin: 'builtin' },
       { skill: 'grill-me', by: 'path', file: path.join(repo, '.claude/skills/grill-me/SKILL.md'), origin: 'repository' },

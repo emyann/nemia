@@ -6,6 +6,7 @@
  * An approval standing is the gate's (`takeBackJudged`, `src/gate/gate.ts`). Pure.
  */
 import type { AskHeld, AskTakeBackStop, AskTakeBackStopOf, AskTakenOf } from '../../contracts/ask-take-back.contract.ts';
+import type { WriteTakeBackOf } from '../../contracts/audit.contract.ts';
 import { tryOf, type AskKey, type Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
 import { roundOf } from '../status/status.ts';
@@ -23,6 +24,22 @@ const ofALoop = (of: AskTakenOf) => of === 'round' || of === 'base' || of === 'l
  */
 export const askTakeBackStop: AskTakeBackStopOf = ({ of, known, looping, held, handedOn }) =>
   !known ? 'unknown' : ofALoop(of) && !looping ? 'loopless' : held === 'none' ? 'unasked' : held === 'ask' && handedOn ? 'handed-on' : null;
+
+/**
+ * The take-back a write the api recorded has, where one exists: a try or a round asked of a step (`runs.retry`), a merge of the base asked
+ * of a loop (`runs.refresh`) and an approval (`runs.approve`), each by the run and step it names; none for a write that was itself a
+ * take-back, one naming no run, or any other endpoint's. Proved by `contracts/audit.contract.ts`.
+ * @param write The write: its endpoint, the run and step it names, and what its body asked.
+ * @public
+ */
+export const writeTakeBack: WriteTakeBackOf = (write) => {
+  if (write.off || write.run === null) return null;
+  if (write.endpoint === 'runs.retry' && write.step !== null)
+    return { of: write.round ? 'round' : 'try', run: write.run, step: write.step };
+  if (write.endpoint === 'runs.approve' && write.step !== null) return { of: 'gate', run: write.run, step: write.step };
+  if (write.endpoint === 'runs.refresh' && write.base) return { of: 'base', run: write.run, step: write.step };
+  return null;
+};
 
 /** What each kind of ask is, as a refusal names it. */
 const ASK_WORDS: Record<AskTakenOf, string> = {

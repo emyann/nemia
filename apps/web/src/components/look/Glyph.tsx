@@ -1,6 +1,6 @@
 import { cn } from '@/components/ui/ds/utils';
 
-/** The navigation's glyphs, in the owner's drawing's order, then the two the account menu adds. */
+/** The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds. */
 export const GLYPH_NAMES = [
   'home',
   'waiting',
@@ -19,6 +19,7 @@ export const GLYPH_NAMES = [
   'tokens',
   'setup',
   'roles',
+  'audit',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
@@ -43,6 +44,7 @@ const LINES: Record<GlyphName, string> = {
   tokens: 'M4 9h6v6H4z M10 12h10 M17 12v3 M20 12v3',
   setup: 'M4 6h3v3H4z M4 15h3v3H4z M10 7.5h10 M10 16.5h10',
   roles: 'M5 4h14v9l-7 7-7-7z M9 11l2 2 4-4',
+  audit: 'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',
 };
 
 /** The glyph that is filled where the others are lines: Runs' middle box. */

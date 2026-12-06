@@ -122,6 +122,8 @@ export {
   type ChangeVerb,
   ACCESS_CHANGES,
   type AccessChange,
+  AUDIT_OUTCOMES,
+  type AuditOutcome,
   CALLER_KINDS,
   type CallerKind,
   APPROVED_BY,

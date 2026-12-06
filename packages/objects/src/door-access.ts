@@ -31,6 +31,7 @@ export {
 } from './role.ts';
 export {
   ACCESS_RESOURCES,
+  READS_BY_POST,
   REQUEST_ATTRIBUTES,
   RULE_VOCABULARY,
   attributesUnread,
@@ -55,3 +56,4 @@ export {
 } from './pairing.ts';
 export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, UserRole } from './token.ts';
 export { AuthGroup, SelfSubjectReview, UserInfo } from './auth.ts';
+export { AuditEvent, AuditEventList, AuditGroup, AuditObjectRef } from './audit.ts';

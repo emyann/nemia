@@ -62,8 +62,8 @@ async function underHeader(page: Page) {
   await expectVisible(header.locator('[data-page-name]').getByText(PLACE, { exact: true }), `the header names the place, ${PLACE}`);
   await expectTexts(
     frameTabsOf(page, PLACE).getByRole('tab'),
-    ['Server', 'Setup', 'Tokens', 'Roles'],
-    'the strip holds Server, Setup, Tokens, then Roles',
+    ['Server', 'Setup', 'Tokens', 'Roles', 'Audit log'],
+    'the strip holds Server, Setup, Tokens, Roles, then Audit log',
   );
   await expectTab(page, 'Server', 'on /settings the Server tab is selected');
   const top = (await header.boundingBox())!;
@@ -129,7 +129,7 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Setup, Tokens and Roles, in a strip
+   * The frame's tabs: Settings is one destination in the rail with a tab each, Settings, Setup, Tokens, Roles and Audit log, in a strip
    * under the top bar and above the page. A tab is its own address: a click opens it, closing the side sheet, and a next visit opens
    * the same tab. The arrow keys move between the tabs without opening one, and Enter opens one, once. The Library has a strip of its
    * own, Library, Agents and skills, Workflows and Catalogs: a press on one tab opens its page, the rail and the header saying

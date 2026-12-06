@@ -63,6 +63,7 @@ import { foldersHandlers } from '../folders/folders.ts';
 import { upgradesHandlers } from '../upgrades/index.ts';
 import { linksHandlers, pairingsHandlers } from '../pairing/pairing.ts';
 import { tokensHandlers } from '../tokens/tokens.ts';
+import { auditHandlers } from '../audit/index.ts';
 import { authHandlers } from '../auth/auth.ts';
 
 /** Where every path the api serves is listed, with what each takes. */
@@ -223,6 +224,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         linksHandlers,
         tokensHandlers,
         authHandlers,
+        auditHandlers,
         sessionHandlers,
       ]),
       Layer.provide(decodeRefused),

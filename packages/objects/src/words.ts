@@ -672,6 +672,12 @@ export const ACCESS_CHANGES = ['widens', 'narrows', 'same'] as const;
 /** One of `ACCESS_CHANGES`. */
 export type AccessChange = (typeof ACCESS_CHANGES)[number];
 
+/** How the api answered a write it recorded: `Success` for a 2xx status, `Failure` for any other. */
+export const AUDIT_OUTCOMES = ['Success', 'Failure'] as const;
+
+/** One of `AUDIT_OUTCOMES`. */
+export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
+
 /**
  * Who calls the api: a user (by a standing token that signs it in, or the user `owner` for an in-process program, which presents none),
  * or an agent (by its session's token).

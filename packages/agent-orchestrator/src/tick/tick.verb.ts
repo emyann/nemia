@@ -40,6 +40,7 @@ import { feedFile } from '../feed/feed.store.ts';
 import type { FeedClashes, FeedConflicts, FeedMissing, FeedNemia, FeedReadiness, FeedWaits } from '../feed/index.ts';
 import { emitFeed } from '../feed/feed.verb.ts';
 import type { UngrantedRecord } from '../role/ungranted.model.ts';
+import { auditSwept } from '../audit/audit.verb.ts';
 import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
 import { levelsNow } from '../level/levels.verb.ts';
 import { conflictsNow } from '../factory/applied/applied.verb.ts';
@@ -332,6 +333,7 @@ const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verif
   const conflicts = yield* conflictsNow().pipe(Effect.orElseSucceed(() => undefined));
   const missing = yield* addsMissingNow(home).pipe(Effect.orElseSucceed(() => undefined));
   yield* withinEffect('act', ungrantedSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
+  yield* withinEffect('act', auditSwept(new Date())).pipe(Effect.orElseSucceed(() => 0));
   const ungranted = yield* ungrantedOf.pipe(
     Effect.map((kept) => kept.map((one) => one.record)),
     Effect.orElseSucceed(() => undefined),

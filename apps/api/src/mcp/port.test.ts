@@ -31,7 +31,7 @@ import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
-import { Api, type Decidable, EventList, QUOTA_STATES, RUN_STATES } from 'objects';
+import { Api, type AuditEventList, type Decidable, EventList, QUOTA_STATES, RUN_STATES } from 'objects';
 import { INSTRUCTIONS_BOUND } from './instructions.ts';
 import { mcpPort, PORT_LIST_TTL_MS, SKILLS_CACHE_HINT } from './port.ts';
 import { portTools } from './tools.ts';
@@ -246,6 +246,23 @@ for (const era of ERAS)
     assert.equal((result.structuredContent as { id?: string } | undefined)?.id, id);
     assert.ok(markerText(root, id, 'hold') !== undefined, 'the hold is written');
     await client.close();
+  });
+
+for (const era of ERAS)
+  test(`${era}: a tool's write is recorded once, as the person whose token the port was given; the port's own POST is not`, async () => {
+    const id = `r-port-audited-${era}`;
+    planted(id);
+    const client = await connected(app, era);
+    const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: id, why: 'to be recorded' } });
+    assert.notEqual(result.isError, true, textOf(result));
+    await client.close();
+    const read = await app().request('/api/auditevents', { headers: { authorization: `Bearer ${personToken}` } });
+    assert.equal(read.status, 200);
+    const kept = ((await read.json()) as AuditEventList).items;
+    const mine = kept.filter((e) => e.objectRef?.name === id);
+    assert.equal(mine.length, 1, 'the tool wrote once, and the record holds it once');
+    assert.equal(mine[0]?.actor?.token, 'port-laptop');
+    assert.equal(kept.filter((e) => e.requestURI.startsWith('/mcp')).length, 0, 'the port’s own POST wrote nothing');
   });
 
 for (const era of ERAS)

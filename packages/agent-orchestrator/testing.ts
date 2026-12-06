@@ -54,6 +54,7 @@ import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { create } from './src/runs/marks.store.ts';
+import { openedRuns } from './src/runs/open-marks.store.ts';
 import { runFilesOf, runsImported } from './src/runs/records.store.ts';
 import { askKey, askKeyOf, asksPrefix, runKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
@@ -902,11 +903,14 @@ export const emptyCards = (root: string) => {
 
 /**
  * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
- * cards and tries — as each door's first read takes them up: what a test that prints a store
+ * cards and tries — as each door's first read takes them up, and the open marks of its runs built, as the daemon's first read builds
+ * them: what a test that prints a store
  * before its first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
 export const kindsTakenUp = (root: string) => {
   for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, RUN_MARK_FILES, FACTORY_FILES])
     void Effect.runSync(kindKeyspaceHeld(root, kind));
+  const runs = keyspaceRead(root);
+  if (runs !== undefined) void Effect.runSync(openedRuns(runs));
 };

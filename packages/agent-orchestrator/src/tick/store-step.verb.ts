@@ -40,6 +40,7 @@ import { conflictsNow } from '../factory/applied/applied.verb.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { Informer } from '../rest/informer.verb.ts';
+import { runOver } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { passParents } from '../views/views.verb.ts';
 import { inboxNow, releasedThrough, startQueued, type RunReleased } from '../inbox/inbox.verb.ts';
@@ -198,20 +199,25 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
 
 /**
  * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
- * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds (one that does not
- * read, which a pass leaves out, is held, and no record is decoded). A run that finished keeps its mark until it leaves the working set,
+ * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds (no record is
+ * decoded). Where the process keeps no informer no status is written, and the one unfinished run is one the working set has judged and
+ * found not over. A run that finished keeps its mark until it leaves the working set,
  * and one may still have a stale status for a moment after a retry, so a mark of a finished run is no difference. Dies naming the runs
  * on a difference: a write that named a run without marking it would leave the run unreconciled for good.
  */
-const marksVerified = Effect.fnUntraced(function* () {
+const marksVerified = Effect.fnUntraced(function* (ws: WorkingSet, informed: boolean) {
   const door = (yield* RunDoor).runs;
   const marked = new Set(yield* door.opened());
   const ids = yield* door.ids();
   const held = yield* runStatusesHeld(ids);
-  const unmarked = ids.filter((id) => {
+  const finished = (id: string) => {
     const outcome = held.get(id)?.record.status.outcome;
-    return outcome !== 'succeeded' && outcome !== 'failed' && outcome !== 'cancelled' && !marked.has(id);
-  });
+    if (outcome !== undefined && outcome !== null) return true;
+    if (informed) return false;
+    const advanced = ws.advanced.get(id);
+    return advanced === undefined || runOver(advanced.status);
+  };
+  const unmarked = ids.filter((id) => !marked.has(id) && !finished(id));
   const known = new Set(ids);
   const orphans = [...marked].filter((id) => !known.has(id));
   if (unmarked.length === 0 && orphans.length === 0) return;
@@ -328,7 +334,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   yield* liftedLapsed();
   const ran = yield* tried(() => ceilings(config));
   yield* tried(() => within('act', () => recordCeilings(home, ran)));
-  if (verify) yield* marksVerified();
+  if (verify) yield* marksVerified(ws, informer !== undefined);
   const runs = openRuns(ws);
   noteSeen({ runs: runs.length });
   const pause = yield* tried(() => readPause(home));

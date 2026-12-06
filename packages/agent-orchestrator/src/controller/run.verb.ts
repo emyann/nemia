@@ -61,6 +61,14 @@ const movesOf = (pass: Pass) =>
     paused: pass.pause !== undefined,
   }) satisfies PassMoves;
 
+/**
+ * Whether a card's start or a schedule's failed without a refusal: the step across runs tries it again after the daemon's interval, since
+ * nothing is written when only the cause clears.
+ * @param pass What the pass did and read.
+ */
+const startsFailed = (pass: Pass) =>
+  (pass.queue !== undefined && 'failed' in pass.queue) || (pass.scheduled !== undefined && 'failed' in pass.scheduled);
+
 /** The prefixes whose writes wake nothing: what this controller writes itself, and what no decision reads. */
 const QUIET = [RUNSTATUS_PREFIX, AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS_BUILT];
 
@@ -95,6 +103,18 @@ export const runController = <E>(
         yield* queue.add(STORE_KEY);
         yield* queue.add(ENGINE_KEY);
       });
+      const takeAll = Effect.gen(function* () {
+        const first = yield* queue.take;
+        if (first === undefined) return yield* Effect.interrupt;
+        const keys = [first];
+        for (;;) {
+          if ((yield* queue.waiting).length === 0) break;
+          const next = yield* queue.take;
+          if (next === undefined) break;
+          keys.push(next);
+        }
+        return keys;
+      });
       yield* everyRun;
       if (writes)
         yield* Effect.forkScoped(
@@ -112,15 +132,7 @@ export const runController = <E>(
       const floor = Duration.toMillis(Duration.fromInputUnsafe(RUN_FLOOR));
       return yield* Effect.forever(
         Effect.gen(function* () {
-          const first = yield* queue.take;
-          if (first === undefined) return yield* Effect.interrupt;
-          const keys = [first];
-          for (;;) {
-            if ((yield* queue.waiting).length === 0) break;
-            const next = yield* queue.take;
-            if (next === undefined) break;
-            keys.push(next);
-          }
+          const keys = yield* takeAll;
           const began = yield* Clock.currentTimeMillis;
           yield* beforePass;
           const plan = {
@@ -140,6 +152,7 @@ export const runController = <E>(
           for (const key of keys) yield* Effect.andThen(queue.forget(key), queue.done(key));
           yield* afterPass(pass);
           for (const id of again) yield* queue.addAfter(id, every);
+          if (startsFailed(pass)) yield* queue.addAfter(STORE_KEY, every);
           if (passMoved(movesOf(pass))) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
           else if (plan.engine && unsettled) yield* queue.addAfter(ENGINE_KEY, every);
           const left = floor - ((yield* Clock.currentTimeMillis) - began);

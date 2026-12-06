@@ -149,18 +149,11 @@ test(
         clocked.every((id) => id === planted[0] || id === planted[1]),
         'only runs a clock keeps from rest are looked at before the backstop',
       );
+      const named = seen().length;
       await clock.adjust(1_000);
-      await until(
-        t,
-        () =>
-          seen()
-            .slice(before)
-            .some((ids) => planted.every((id) => ids.includes(id))),
-        'the backstop names both runs',
-        {
-          bell: clock.bell,
-        },
-      );
+      await until(t, () => planted.every((id) => seen().slice(named).flat().includes(id)), 'the backstop names both runs', {
+        bell: clock.bell,
+      });
     });
   },
 );

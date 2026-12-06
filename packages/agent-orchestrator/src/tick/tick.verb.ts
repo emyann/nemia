@@ -27,7 +27,7 @@ import type { ForgettingLine } from '../forget/forgetting/forgetting.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
 import { costOf, ioOf, meteredEngine, recordPassMetrics, recordStepMetrics, talliedIn } from '../meter/meter.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { evictedBy } from '../rest/rest.ts';
+import { evictedBy } from '../rest/index.ts';
 import { reconciled } from './reconcile.verb.ts';
 import { storeStep, type StoreStepped } from './store-step.verb.ts';
 import { workingSetOf, type WorkingSet } from './working-set.verb.ts';

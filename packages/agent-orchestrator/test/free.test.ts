@@ -70,6 +70,10 @@ const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 
 /** The stage's engine with a pass of its own that does nothing, and no tally: what a whole-store pass asks of the engine first. */
 const engine = () => Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET), tallied: undefined });
+/** A task still at work, which the daemon's controller ticks the runtime for on each interval. */
+const unsettled = [{ id: 'at-work', phase: 'running' }] as unknown as (typeof QUIET)['views'];
+/** The stage's engine, with a pass that leaves a task at work: a daemon that passes more than once. */
+const engineAtWork = () => Object.assign(engine(), { tick: () => Effect.succeed({ ...QUIET, views: unsettled }) });
 
 /** A repository with one commit on main. */
 const aRepo = () => {
@@ -593,7 +597,7 @@ describe(
         const turn = Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
         const turns = Effect.forEach(Array.from({ length: 200 }), () => turn, { discard: true });
         const daemon = Effect.runFork(
-          Effect.scoped(up(engine(), { every: 20, repo: ROOT, holder: 'up', onTaken: () => turns })).pipe(
+          Effect.scoped(up(engineAtWork(), { every: 20, repo: ROOT, holder: 'up', onTaken: () => turns })).pipe(
             Effect.provide(stage.place().layer),
             Effect.provide(storeConfigLayer(ENV)),
             Effect.provide(Logger.layer([])),

@@ -6,7 +6,7 @@
  *
  * On a store of its own at `ROOT`, given as `ENV`.
  */
-import { emptyRuns, runRecord } from '../../testing.ts';
+import { emptyRuns, plantRecord, recordText, runKey, runRecord } from '../../testing.ts';
 import { beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -174,13 +174,15 @@ test('a finished run is written once: the passes after read, build and write not
   get.mockRestore();
   txn.mockRestore();
   dropInformed(memo, done[0].id);
+  plantRecord(ROOT, runKey(done[0].id), recordText(ROOT, runKey(done[0].id)) ?? '');
   const again = vi.spyOn(keyspace, 'get');
   await passOver(memo, rest);
+  const statusReads = (id: string) => again.mock.calls.filter(([key]) => key.startsWith('/registry/runstatus/') && key.endsWith(id)).length;
   assert.equal(
-    again.mock.calls.filter(([key]) => key.endsWith(done[0].id)).length,
+    statusReads(done[0].id),
     1,
-    'a run the informer judges again is observed again, its record read once to compare',
+    'a run a write names comes back, is judged again and observed again, its status read once to compare',
   );
-  assert.equal(again.mock.calls.filter(([key]) => key.endsWith(done[1].id)).length, 0, 'its neighbours stay kept');
+  assert.equal(statusReads(done[1].id), 0, 'its neighbours stay out of the working set');
   again.mockRestore();
 });

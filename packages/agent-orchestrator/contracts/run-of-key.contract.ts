@@ -4,7 +4,9 @@
  * (`/registry/asks/<id>/…`), one of its markers (`/registry/runmarks/<id>/…`), its stats record (`/registry/runstats/<id>`) or the marker
  * `nemia delete runs` keeps of it (`/registry/forgetting/<id>`): the run is the first segment after the prefix. Its observed status
  * (`/registry/runstatus/<id>`) names none, since the run controller alone writes it and its own write must not wake it; nor does any
- * other key (a card, a claim, a proposal, a factory), which the step across runs wakes on instead.
+ * other key (a card, a claim, a proposal, a factory), which the step across runs wakes on instead. That a run named holds no slash, an id
+ * and never a path, rests on `firstSegment`'s law of the same words, which the solver cannot yet prove: both are held on generated
+ * inputs by `src/runs/run-keys.test.ts`, and return to these specs when the verifier can prove them.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -38,16 +40,13 @@ const namedUnder = (key: string) => {
 };
 
 /**
- * The first segment of a path, `runOfKey`'s one string step. Verdict: `holdsNoSlash` is not proved — the solver runs out of work on it
- * (`--work` 15,000,000 and 80,000,000, ten minutes) with no counterexample found; the other three laws prove, and `runOfKey`'s
- * `aNameIsOneSegment` proves on the strength of `holdsNoSlash`, taken as stated.
+ * The first segment of a path, `runOfKey`'s one string step. The law that it holds no slash is not here: the solver runs out of work on
+ * it (`--work` 15,000,000 and 80,000,000, ten minutes) with no counterexample found, so it is held on generated inputs, with a planted
+ * implementation it must refuse, by `src/runs/run-keys.test.ts`, and returns to this spec when the verifier can prove it. The three laws
+ * below prove.
  */
 const firstSegmentSpec = spec<(rest: string) => string>({
   ensures: {
-    holdsNoSlash: {
-      description: 'The first segment of a path holds no slash',
-      condition: ({ output }) => output.indexOf('/') < 0,
-    },
     isItsStart: {
       description: 'The first segment of a path is what the path starts with',
       condition: ({ input: [rest], output }) => rest.startsWith(output),
@@ -76,9 +75,9 @@ const runOfKeySpec = spec<(key: string) => string | null>({
       description: "A run's observed status, which the run controller alone writes, wakes no run",
       condition: ({ input: [key], output }) => (key.startsWith(OWN_STATUS_PREFIX) ? output === null : true),
     },
-    aNameIsOneSegment: {
-      description: 'A run named is never empty and holds no slash: it is an id, never a path',
-      condition: ({ output }) => (output === null ? true : output.length > 0 && !output.includes('/')),
+    aNameIsNeverEmpty: {
+      description: 'A run named is never empty',
+      condition: ({ output }) => (output === null ? true : output.length > 0),
     },
     otherKeysNameNone: {
       description: 'A key under none of the prefixes that name a run (a card, a claim, a proposal, a factory) names no run',

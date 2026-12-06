@@ -111,7 +111,8 @@ test('every write whose success is an object of a kind admits it without the pat
     checked.includes('cards.create') && checked.includes('workflows.replace') && checked.includes('proposals.approve'),
     'each kind with text is checked',
   );
-  const workflow = [...groups.workflows!.endpoints.get!.success][0]!;
+  const [workflow] = [...groups.workflows.endpoints.get.success];
+  assert.ok(workflow, 'the workflow read answers a Workflow');
   assert.equal(
     admitsWithout(workflow.ast, ['spec', 'steps[]', 'body']),
     false,

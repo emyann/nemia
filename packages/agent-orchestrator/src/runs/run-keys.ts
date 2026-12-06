@@ -6,6 +6,7 @@
  * Pure.
  */
 import type { AskKey, AskOf } from '../record/record.ts';
+import type { RunOfKey } from '../../contracts/run-of-key.contract.ts';
 
 /** Where every run's record is: a run's key is its id beneath it. */
 export const RUNS_PREFIX = '/registry/runs/';
@@ -146,3 +147,30 @@ export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
  * @param id The run's id.
  */
 export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;
+
+/** Where every unfinished run's open mark is: a mark's key is its run's id beneath it, written by the Run door and closed by the run controller. */
+export const OPENRUNS_PREFIX = '/registry/openruns/';
+
+/**
+ * The key of a run's open mark.
+ * @param id The run's id.
+ */
+export const openKey = (id: string) => `${OPENRUNS_PREFIX}${id}`;
+
+/** The prefixes of the keys that name a run, its id the first segment after each. */
+const RUN_NAMING_PREFIXES = [RUNS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX, RUNSTATS_PREFIX, FORGETTING_PREFIX] as const;
+
+/**
+ * Which run a key the store wrote names, if any (`contracts/run-of-key.contract.ts`): its first segment under a prefix of a run's records.
+ * @param key The key the store wrote.
+ */
+export const runOfKey: RunOfKey = (key) => {
+  for (const prefix of RUN_NAMING_PREFIXES) {
+    if (!key.startsWith(prefix)) continue;
+    const rest = key.slice(prefix.length);
+    const slash = rest.indexOf('/');
+    const id = slash < 0 ? rest : rest.slice(0, slash);
+    return id.length > 0 ? id : null;
+  }
+  return null;
+};

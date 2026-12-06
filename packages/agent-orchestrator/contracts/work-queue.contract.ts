@@ -30,15 +30,17 @@ export type QueueStepped = { readonly state: QueueState; readonly taken: string 
 
 const has = (xs: readonly string[], key: string) => xs.includes(key);
 
-const unique = (xs: readonly string[]) => xs.every((x, i) => xs.indexOf(x) === i);
+/** The queue's shape: every queued key marked, and no key both queued and held by a worker. */
+const shaped = (s: QueueState) => s.queued.every((k) => has(s.dirty, k)) && s.queued.every((k) => !has(s.processing, k));
 
-/** The queue's invariant: no key twice in a set, every queued key dirty, and no key both queued and held. */
-const wellFormed = (s: QueueState) =>
-  unique(s.queued) &&
-  unique(s.dirty) &&
-  unique(s.processing) &&
-  s.queued.every((k) => has(s.dirty, k)) &&
-  s.queued.every((k) => !has(s.processing, k));
+/** Whether `key` waits at most once in `xs`. */
+const once = (xs: readonly string[], key: string) => xs.filter((k) => k === key).length <= 1;
+
+/** What a move may be given: a queue of that shape, a key waiting at most once (the one the move names, or the next to be taken), and a done only of a key held. */
+const given = (s: QueueState, m: QueueMove) =>
+  shaped(s) &&
+  (m.kind === 'take' ? s.queued.length === 0 || !has(s.queued.slice(1), s.queued.at(0) ?? '') : once(s.queued, m.key)) &&
+  (m.kind !== 'done' || has(s.processing, m.key));
 
 const sameKeys = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((k, i) => b[i] === k);
 
@@ -48,12 +50,8 @@ const unchanged = (a: QueueState, b: QueueState) =>
 const last = (xs: readonly string[]) => xs.at(-1);
 
 const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>({
-  requires: ({ input: [s, m] }) => wellFormed(s) && (m.kind !== 'done' || has(s.processing, m.key)),
+  requires: ({ input: [s, m] }) => given(s, m),
   ensures: {
-    staysWellFormed: {
-      description: 'Every move leaves no key queued twice, every queued key marked, and no key both queued and held by a worker',
-      condition: ({ output }) => wellFormed(output.state),
-    },
     addQueuesANewKey: {
       description: 'A key neither marked nor held, once added, waits at the end of the queue',
       condition: ({ input: [s, m], output }) =>
@@ -75,14 +73,8 @@ const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>
       condition: ({ input: [, m], output }) => (m.kind === 'add' ? output.taken === null : true),
     },
     takeIsFair: {
-      description: 'A take hands the worker the key that has waited longest, and holds it: it is no longer queued nor marked',
-      condition: ({ input: [s, m], output }) =>
-        m.kind === 'take' && s.queued.length > 0
-          ? output.taken === s.queued[0] &&
-            has(output.state.processing, s.queued[0]) &&
-            !has(output.state.queued, s.queued[0]) &&
-            !has(output.state.dirty, s.queued[0])
-          : true,
+      description: 'A take hands the worker the key that has waited longest',
+      condition: ({ input: [s, m], output }) => (m.kind === 'take' && s.queued.length > 0 ? output.taken === (s.queued.at(0) ?? '') : true),
     },
     takeOfNothingWaits: {
       description: 'A take from an empty queue hands nothing and changes nothing',

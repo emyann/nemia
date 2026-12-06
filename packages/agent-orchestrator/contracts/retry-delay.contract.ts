@@ -10,7 +10,14 @@ const capped = (ms: number, maxMs: number) => (ms < maxMs ? ms : maxMs);
 
 const retryDelaySpec = spec<(failures: number, baseMs: number, maxMs: number) => number>({
   requires: ({ input: [failures, baseMs, maxMs] }) =>
-    Number.isInteger(failures) && failures >= 0 && failures <= 64 && baseMs > 0 && baseMs <= maxMs,
+    Number.isInteger(failures) &&
+    failures >= 0 &&
+    failures <= 64 &&
+    Number.isInteger(baseMs) &&
+    Number.isInteger(maxMs) &&
+    baseMs > 0 &&
+    baseMs <= maxMs &&
+    maxMs <= 1_000_000_000,
   ensures: {
     firstWaitsTheBase: {
       description: 'A run that has failed no time before waits the base',

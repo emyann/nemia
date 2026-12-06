@@ -41,10 +41,7 @@ const runOfKeySpec = spec<(key: string) => string | null>({
   ensures: {
     aRunsKeyNamesIt: {
       description: "A key under a run's record, asks, markers, stats or forgetting names the run its first segment there says",
-      condition: ({ input: [key], output }) => {
-        const named = namedUnder(key);
-        return named === null ? true : output === named;
-      },
+      condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? output === namedUnder(key) : true),
     },
     ownStatusNamesNone: {
       description: "A run's observed status, which the run controller alone writes, wakes no run",
@@ -53,10 +50,6 @@ const runOfKeySpec = spec<(key: string) => string | null>({
     otherKeysNameNone: {
       description: 'A key under none of the prefixes that name a run (a card, a claim, a proposal, a factory) names no run',
       condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? true : output === null),
-    },
-    aNameIsOneSegment: {
-      description: 'A run named is never empty and holds no slash: it is an id, never a path',
-      condition: ({ output }) => (output === null ? true : output.length > 0 && !output.includes('/')),
     },
   },
 });

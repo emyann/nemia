@@ -180,7 +180,7 @@ export const advancePass = Effect.fn('advancePass')(
       adopted,
     } = yield* readAndAdopt(e, run, { earlierTries: 'budgeted', unrecorded: Boolean(run.cancelledAt) });
     const { steps, phaseOf, spendOf, asks, roundAsks } = reads;
-    if (run.cancelledAt) yield* stopCancelled(e, run, reads);
+    const stopped = run.cancelledAt ? yield* stopCancelled(e, run, reads) : false;
     const place = yield* PlaceService;
     const handed = yield* withinEffect('act', handOffAll(run, reads, place));
     const lacking = readFiles(home, run, reads);
@@ -230,7 +230,7 @@ export const advancePass = Effect.fn('advancePass')(
 
     const facts = [...settled.facts, ...roundsGranted(ran, steps, looped), ...marked, ...(timed ?? [])];
     const done = { filed, checked, tried, looped, notes, feed, facts };
-    return answerOf(ran, reads, assessed, admission, done, { acted: wrote || closer.closed.size > 0, tipped });
+    return answerOf(ran, reads, assessed, admission, done, { acted: wrote || stopped || closer.closed.size > 0, tipped });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
 );
@@ -346,9 +346,13 @@ export const mayFileOf = (run: Run) => {
  * stop the engine refuses (`stopAsked`) is one of a task that settled or was asked to stop since this pass read it: nothing left to do.
  */
 const stopCancelled = Effect.fnUntraced(function* (e: Engine, run: Run, r: RunRead) {
+  let asked = false;
   for (const { taskId } of inFlight(run, r.phaseOf)) {
-    if (!r.views.get(taskId)?.state.stopRequested) yield* stopAsked(e, taskId);
+    if (r.views.get(taskId)?.state.stopRequested) continue;
+    yield* stopAsked(e, taskId);
+    asked = true;
   }
+  return asked;
 });
 
 /**

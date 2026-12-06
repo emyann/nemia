@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { Effect, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
+import { asksPrefix } from './run-keys.ts';
 import { stampIndexLayer } from './stamps.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -61,6 +62,13 @@ test('after a sequence of writes the stamps equal a whole read', async () => {
     (id) => act(s.door.holds.put(idOf(id), ['x'], {})),
     (id) => act(s.door.runs.cancel(idOf(id))),
     (id) => act(s.door.labels.put(idOf(id), {})),
+    () => Effect.runSync(s.keyspace.write(`${asksPrefix('s-d')}retry-1`, { verb: 'create', expected: null, value: '{}' })),
+    () =>
+      Effect.runSync(
+        Effect.flatMap(s.keyspace.get(`${asksPrefix('s-d')}retry-1`), (held) =>
+          s.keyspace.write(`${asksPrefix('s-d')}retry-1`, { verb: 'delete', expected: held?.revision ?? null, value: '' }),
+        ),
+      ),
   ];
   for (const [i, step] of steps.entries()) {
     step(IDS[i % IDS.length] ?? 's-a');

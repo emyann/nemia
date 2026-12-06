@@ -75,7 +75,6 @@ export const proposalsPass = Effect.fn('proposalsPass')(function* (
   for (const factory of yield* door.factories()) {
     for (const proposal of yield* door.inPhases(factory, ACTING_PHASES)) {
       const pass = PROPOSAL_PASS[proposal.status.phase];
-      if (pass === 'leave') continue;
       const did = pass === 'settle' ? yield* settled(factory, proposal, holder) : yield* acted(factory, proposal, place, stateOf);
       if (did) moved.push(`${factory}/${proposal.metadata.name}`);
     }

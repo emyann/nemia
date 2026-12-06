@@ -98,7 +98,7 @@ const unjudgedSteps = (run: Run, names: readonly string[], views: Views, unreada
 type Listed = { readonly views: Views; readonly tasksOf: ReadonlyMap<string, readonly string[]>; readonly unreadable: Unreadable };
 
 /** The programs' standing, read once for the runs of one listing that a step waits on a condition of (`programsStanding`). */
-type ProgramsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]> };
+export type ProgramsHeld = { current?: ReadonlyMap<string, readonly ProgramStanding[]> };
 
 /** One run judged off `listed`, or why it is not (`JudgedOrWhy`): what `judgementsOf` does for each run and `judgementOfRead` for one. */
 const judgedOne = Effect.fnUntraced(function* (
@@ -167,6 +167,7 @@ export const judgementsOf = Effect.fn('judgementsOf')(function* (
  * @param read The views the pass read of the run's tasks.
  * @param git Where the run's branches stand.
  * @param store The runs of the store, which a gate's wait on another run is read among.
+ * @param programs The programs' standing as the pass's judgements share it, read once for all of them.
  */
 export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   e: Engine,
@@ -175,11 +176,12 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   read: { readonly views: ReadonlyMap<string, TaskView> },
   git: BranchReader,
   store?: () => readonly Run[],
+  programs: ProgramsHeld = {},
 ) {
   if (run.after?.length || (run.hold && !run.cancelledAt)) return undefined;
   if (!runTasks(run).every((id) => read.views.has(id))) return undefined;
   const listed: Listed = { views: read.views, tasksOf: new Map(), unreadable: new Map() };
-  return yield* judgedOne(e, home, run, listed, git, {}, store);
+  return yield* judgedOne(e, home, run, listed, git, programs, store);
 });
 
 /**

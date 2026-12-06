@@ -54,7 +54,7 @@ import {
   type StandingMemo,
 } from '../standing/standing.verb.ts';
 import { informedJudgements, Informer, informerFilling, type InformerMemo, informerReadNow, passStarted } from '../rest/informer.verb.ts';
-import { judgementOfRead, sameJudgement } from '../summary/judgement.verb.ts';
+import { judgementOfRead, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
 import type { RunRead } from './told.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runStatusesObserved } from '../run-status/run-status.verb.ts';
@@ -336,7 +336,7 @@ const passRun = Effect.fn('pass')(function* (engine: Engine, { repo, memo, verif
     Effect.map((kept) => kept.map((one) => one.record)),
     Effect.orElseSucceed(() => undefined),
   );
-  const judging: Judging = { done: new Map(), unjudged: new Map(), reads: new Map() };
+  const judging = judgingOf(informer);
   const standing = yield* passStanding(runs, memo.standing);
   const read: PassRead = passRead(home, e, runs, config, standing, yield* passRevisions());
   for (const run of runs.filter(hasStarted)) yield* judged(e, judging, read, run, resting);
@@ -451,6 +451,7 @@ const informed = Effect.fnUntraced(function* (
   const git = standingReader(yield* standingSnapshot());
   const home = yield* StoreRoot;
   const read = yield* informerReadNow(e, informer, verify, git, sameJudgement);
+  const programs: ProgramsHeld = {};
   read.only(runs.map((run) => run.id));
   for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
   return yield* informedJudgements(
@@ -461,8 +462,8 @@ const informed = Effect.fnUntraced(function* (
     git,
     () => runs,
     (run) => {
-      const own = reads.get(run.id);
-      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => runs);
+      const own = reads?.get(run.id);
+      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => runs, programs);
     },
   );
 });
@@ -498,9 +499,16 @@ const STATUS_PHASE: Readonly<Record<RunStatusWord, RunPhase>> = {
 type Judging = {
   done: Map<string, Advanced>;
   unjudged: Map<string, Pick<Unjudged, 'why' | 'by'>>;
-  /** The read of each run the pass advanced without acting, which the informer's judgement of it is made off (`judgementOfRead`). */
-  reads: Map<string, RunRead>;
+  /**
+   * The read of each run the pass advanced without acting, which the informer's judgement of it is made off (`judgementOfRead`): kept
+   * only where there is an informer.
+   */
+  reads?: Map<string, RunRead>;
 };
+
+/** A pass's empty `Judging`, which keeps the runs' reads only where the process keeps an informer. */
+const judgingOf = (informer: InformerMemo | undefined) =>
+  ({ done: new Map(), unjudged: new Map(), ...(informer ? { reads: new Map() } : {}) }) satisfies Judging;
 
 /**
  * End each assignee that no longer stands, once its run is advanced: every run the pass judged that someone has in hand is judged as the

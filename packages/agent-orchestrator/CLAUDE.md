@@ -270,7 +270,7 @@ of its kind, never from an older file that looks alike:
   one's fingerprint, state, outcome and finish time at its revision, so the writer compares fingerprints and a list asked by state counts off
   the rows and decodes only its page's records.
 - **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
-  `runs/records.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
+  `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
   first read or a refused watch reads the three prefixes whole. The proposals' phases are kept the same way (`ProposalPhases`,
   `proposalPhasesLayer`): `proposals.inPhases` decodes only the records whose revision moved. A run the pass advanced without acting is
   judged once, off the views its advance read (`judgementOfRead`, handed to `informedJudgements` as `made`), where those views are every

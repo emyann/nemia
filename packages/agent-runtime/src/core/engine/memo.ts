@@ -44,15 +44,25 @@ export const releasableOf = (state: State) => ({
   })),
 });
 
+/** What a memo keeps of a task its last pass left at work: what `expectedOf` needs, and its last attempt alone. */
+export type InFlight = Pick<State, 'taskId' | 'harness' | 'restartPolicy'> & { attempts: Array<Pick<Attempt, 'n' | 'startedAt'>> };
+
 /**
  * One engine's memo. `cursor` is where the last pass read the feed to, unset until the first pass; `settled` is each
  * settled task folded since, by id. `listed` is those of them a finished session of which could still move on the last pass
  * that looked — its release refused, its harness listing it at work, or its harness unread: a pass tells its runner to look
  * for them again (`expectedOf`), so a refused release is asked again, and a task whose sessions are let go of ended, or seen
- * gone, is dropped. `verify` is the proof's switch: each skipped task is folded again
- * all the same, and a difference fails the pass (`TickMemoDiverged`) — on in the engine's tick tests, off in an engine.
+ * gone, is dropped. `inFlight` is each task the last pass left unsettled with its last attempt open (`InFlight`), the sessions the look
+ * reads. `verify` is the proof's switch: each skipped task is folded again all the same, and a difference fails the pass
+ * (`TickMemoDiverged`) — on in the engine's tick tests, off in an engine.
  */
-export type TickMemoState = { cursor: Cursor | undefined; settled: Map<string, Releasable>; listed: Set<string>; readonly verify: boolean };
+export type TickMemoState = {
+  cursor: Cursor | undefined;
+  settled: Map<string, Releasable>;
+  listed: Set<string>;
+  inFlight: Map<string, InFlight>;
+  readonly verify: boolean;
+};
 
 /** The memo a pass skips by, when it has one. None by default: a pass without one folds every task. */
 export const TickMemo = Context.Reference<TickMemoState | undefined>('engine/TickMemo', { defaultValue: () => undefined });
@@ -62,7 +72,13 @@ export const TickMemo = Context.Reference<TickMemoState | undefined>('engine/Tic
  * @param options Whether each skipped task is folded again to prove the skip (`verify`); off where absent.
  */
 export const tickMemoLayer = (options: { verify?: boolean } = {}) =>
-  Layer.succeed(TickMemo)({ cursor: undefined, settled: new Map(), listed: new Set(), verify: options.verify === true });
+  Layer.succeed(TickMemo)({
+    cursor: undefined,
+    settled: new Map(),
+    listed: new Set(),
+    inFlight: new Map(),
+    verify: options.verify === true,
+  });
 
 /**
  * The task `id` as `memo` keeps it settled, with the memo that keeps it; none for a task it does not keep, or without a memo.

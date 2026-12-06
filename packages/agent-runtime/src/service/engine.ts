@@ -78,6 +78,9 @@ import type { ForgetFailure, ForgetReport } from './forget.ts';
 import { keepingVerbsOf, type KeptRefused, type KeptReport } from './kept.ts';
 import type { CompactRefused, CompactReport } from './compact.ts';
 import { watchOf } from './watch.ts';
+import { EndedRefused } from './ended.ts';
+import { endingVerbsOf } from './ending.ts';
+import type { LookReport } from '../core/engine/look.ts';
 import { sayVerbOf, type SayRefused, type SayUnsent } from './say.ts';
 import { interruptVerbOf, type Interrupted, type InterruptRefused, type InterruptUnsent } from './interrupt.ts';
 import { answerVerbOf, type Answering, type AnswerRefused, type AnswerUnsent, type AskAnswered } from './answer.ts';
@@ -564,6 +567,18 @@ export type EngineShape = {
     intervalMs?: number;
     onError?: (e: unknown) => void;
   }) => Effect.Effect<{ stop: () => void }>;
+  /**
+   * The ids of the tasks whose detached sessions have just ended, as their workers say it on the store's socket, one for each message. It
+   * only wakes: the run file is the record and `tick` the only thing that takes an end. The socket opens when the stream runs and closes
+   * with it, so one process subscribes per store; a second is refused (`EndedRefused`). A message lost, or sent while nobody listens, is
+   * found by `look`.
+   */
+  readonly ended: () => Stream.Stream<TaskId, EndedRefused>;
+  /**
+   * A look at the sessions the last pass left at work, and only them: the tasks whose sessions have ended since, for the next pass to
+   * take. It reads no feed and no journal and writes nothing. An engine that has made no pass names none.
+   */
+  readonly look: () => Effect.Effect<LookReport, RunnerError>;
   /** What this engine's reads, spawns and observes have cost so far (`EngineIo`): running totals, read by nothing in the engine. */
   readonly io: () => Effect.Effect<EngineIo>;
   /**
@@ -1009,7 +1024,7 @@ const make = (options: EngineOptions) =>
       feed: feedVerb,
       ...bodyVerbsOf(go),
       ...keepingVerbsOf(go, journalOps, runners, harnessOf, fallback),
-      watch: watchOf(feedVerb, journalOps.subscribe),
+      ...endingVerbsOf(root, go, watchOf(feedVerb, journalOps.subscribe)),
       ...ioVerbsOf(observedNow),
       up: upOf(tickVerb),
       ...attachVerbsOf(attached, root, servingOf(declared, made, events)),

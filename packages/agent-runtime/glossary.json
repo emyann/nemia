@@ -230,6 +230,10 @@
       "type": "ListedModel"
     },
     {
+      "term": "Look",
+      "meaning": "the engine's read of the sessions its last pass left at work, and only them, naming each task whose session has ended: cheap enough to run every few seconds, and it decides nothing, since the next pass takes the end (`packages/agent-runtime/src/core/engine/look.ts`)."
+    },
+    {
       "term": "MCP transport",
       "meaning": "what Claude Code loads an MCP server of a `.mcp.json` over, in the Agent SDK's words for a server a file declares (`MCP_TRANSPORTS`: stdio, http, sse); a written `type` that is none of them reads as `unknown` (`transportOf`).",
       "type": "McpTransport"
@@ -394,6 +398,10 @@
         "label": "A subscription",
         "href": "/a2a/#a-subscription"
       }
+    },
+    {
+      "term": "Wake",
+      "meaning": "the one line a detached worker sends on the engine's socket under the store once it has written its run's end, naming its session: it only says a task has an end to take, and the run file stays the record (`packages/agent-runtime/src/harness/detached/wake.ts`)."
     },
     {
       "term": "Task",

@@ -1817,6 +1817,24 @@ waits, its closeout its Artifact, and each turn's attempt is a Task of its own i
 not yet one A2A Task across its turns. Measured live on Claude Code jobs (M12) and on Codex threads (M13,
 open issue 31).
 
+## A session's end, at once: `ended` and `look`
+
+A detached session's end is on its run file as soon as its worker writes it, and the engine takes it at its next pass. Two verbs say
+it sooner. Neither decides anything: the run file stays the record, and only `tick` writes an end.
+
+- **The wake.** Once its worker has written the run's last state, it sends one line, the session's name, on a Unix socket under the
+  store, `<root>/wake.sock` (`harness/detached/wake.ts`). The send is bounded (`WAKE_MS`, 500 ms) and every error is dropped, so a
+  worker never waits long on a listener that is gone. A run that was taken away sends nothing, nor does a run file written before
+  the `wake` field.
+- **`ended()`** is a `Stream` of the task ids those lines name. The socket opens when the stream runs and closes, its file removed,
+  when it ends. One process subscribes per store: a second is refused with `EndedRefused`, as is a root whose socket path is past
+  the 108 bytes a Unix socket allows; the refusal names the path. A socket file a killed listener left is taken over.
+- **`look()`** reads the sessions the last pass left at work and no others (the memo's `inFlight`), through the harness look the pass
+  makes, and answers the tasks whose sessions have ended. It reads no feed and lists no journal, so it costs what the sessions at work
+  cost. An engine that has made no pass names none.
+
+A message lost, or sent while nobody listens, costs the next look, never an end.
+
 ## What a read asks of the harness: `observe` and `find`
 
 `observe` lists every session a harness has: for Claude Code its jobs' run files and the holder's, as for Codex; until

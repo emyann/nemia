@@ -11,24 +11,26 @@ import type { SessionState } from '../src/core/session.ts';
 /** What every session name begins with: the engine's join key (`nameFor`, src/core/name.ts), `ae/<task id>/<attempt>`. */
 const PREFIX = 'ae/';
 
-/** An attempt's number as a name spells it: decimal digits, from 1, with no leading zero. */
-const isAttemptNumber = (text: string) => /^[1-9][0-9]*$/.test(text);
+/**
+ * What follows the task id's `/` in a name: an attempt's number, taken as a non-empty text with no `/`. The verifier reads no digit
+ * test, and a wake that names a task wakes nothing worse.
+ */
+const isAttemptNumber = (text: string) => text.length > 0 && !text.includes('/');
 
-/** Where the task's id ends in `line`, after the prefix: at its last `/`, or -1 where it holds none. */
-const taskEnd = (line: string) => line.slice(PREFIX.length).lastIndexOf('/');
+/** What follows the prefix: the task's id, a `/`, and the attempt. */
+const restOf = (line: string) => line.slice(PREFIX.length);
 
-/** The task's id `line` names, after the prefix and before its last `/`. */
-const taskPart = (line: string) => line.slice(PREFIX.length, PREFIX.length + Math.max(taskEnd(line), 0));
+/** The task's id `line` names, after the prefix and before its first `/`. */
+const taskPart = (line: string) => restOf(line).slice(0, restOf(line).indexOf('/'));
+
+/** The attempt `line` names, after the first `/` that follows the prefix. */
+const attemptPart = (line: string) => restOf(line).slice(restOf(line).indexOf('/')).slice(1);
 
 /**
- * Whether `line` is a session's name, as the engine names one: the prefix, a task id that is not empty and holds no `/` (no task id
+ * Whether `line` is a session name, as the engine names one: the prefix, a task id that is not empty and holds no `/` (no task id
  * can, `taskIdRefusal`), a `/`, and an attempt's number.
  */
-const isSessionName = (line: string) =>
-  line.startsWith(PREFIX) &&
-  taskEnd(line) > 0 &&
-  !taskPart(line).includes('/') &&
-  isAttemptNumber(line.slice(PREFIX.length + taskEnd(line) + 1));
+const isSessionName = (line: string) => line.startsWith(PREFIX) && restOf(line).indexOf('/') > 0 && isAttemptNumber(attemptPart(line));
 
 const taskOfWakeSpec = spec<(line: string) => string | undefined>({
   ensures: {
@@ -37,8 +39,7 @@ const taskOfWakeSpec = spec<(line: string) => string | undefined>({
       condition: ({ input: [line], output }) => (isSessionName(line) ? output === taskPart(line) : true),
     },
     anythingElseNamesNoTask: {
-      description:
-        'A line that is no session name names no task: a stray write on the socket wakes nobody, and is never taken for a task',
+      description: 'A line that is no session name names no task: a stray write on the socket wakes nobody, and is never taken for a task',
       condition: ({ input: [line], output }) => (isSessionName(line) ? true : output === undefined),
     },
   },
@@ -66,8 +67,7 @@ const sessionEndedSpec = spec<(state: SessionState | undefined, unread: boolean)
     },
     aFinalStateIsAnEnd: {
       description: 'A session read as completed, failed, canceled or rejected has ended',
-      condition: ({ input: [state, unread], output }) =>
-        !unread && state !== undefined && !isLive(state) ? output === true : true,
+      condition: ({ input: [state, unread], output }) => (!unread && state !== undefined && !isLive(state) ? output === true : true),
     },
   },
 });

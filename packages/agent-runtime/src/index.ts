@@ -27,7 +27,8 @@
  * - the engine as a service (`Engine`, `service/engine.ts`): a layer made from the engine's options (`service/options.ts`), whose
  *   verbs are Effects with typed errors, and `refusalWords`, which words a refusal as `ae` says it;
  * - filing work, asking about it and stopping it, verb by verb (`filing.ts`, `engine.ts`);
- * - the feed: how an upper layer reacts without polling a task (`journal.ts`);
+ * - the feed: how an upper layer reacts without polling a task (`journal.ts`), and the ended stream, which names a task whose detached
+ *   session just ended (`Engine.ended`), with the look at the live sessions that finds an end it missed (`Engine.look`);
  * - the harnesses: bring your own (`Runner`, and each runner the package ships);
  * - the model (`core/model.ts`), as one namespace;
  * - the vocabulary (`domain.ts`), with the words each harness takes, as lists: what an upper layer
@@ -56,8 +57,10 @@ export {
   ForgetRefused,
   KeptRefused,
   CompactRefused,
+  EndedRefused,
   refusalWords,
 } from './service/index.ts';
+export type { LookReport } from './core/engine/look.ts';
 export type {
   Answering,
   AskAnswered,

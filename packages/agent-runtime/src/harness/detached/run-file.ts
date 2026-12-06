@@ -212,6 +212,8 @@ const RunFileSchema = Schema.StructWithRest(
     /** The worker's stop grace and heartbeat, as the spawn wrote them (`DetachedOptions`); absent from a run file written before. */
     stopGraceMs: Schema.optionalKey(Schema.Finite),
     beatMs: Schema.optionalKey(Schema.Finite),
+    /** The socket the worker wakes the engine on at its end (`wakeSocketOf`); absent from one spawned before. */
+    wake: Schema.optionalKey(Schema.String),
     /** The harness printed the line that closes its input, and the worker ended its stdin: words said now reach nobody. */
     inputClosed: Schema.optionalKey(Schema.Literal(true)),
     /**

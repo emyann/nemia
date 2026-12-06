@@ -27,9 +27,10 @@ import { phaseOf } from '../phase.ts';
 import { atWorkState, WAITS_ON_A_PERSON_IN, type SessionState, type TaskPhase } from '../session.ts';
 import { Journal } from './journal.ts';
 import { configForTurn } from '../../harness/args.ts';
-import { Runner, type ExpectedSession, type Observation, type RunnerOps } from '../../harness/seam.ts';
+import { Runner, type Observation, type RunnerOps } from '../../harness/seam.ts';
 import { TASK_LABEL } from '../labels.ts';
 import { transition, type Move, type Refusal } from '../lifecycle.ts';
+import { dropInFlight, expectedOf, keepInFlight, lookAt, ALL_READ } from './look.ts';
 import { divergence, keptIn, keptLooked, releasableOf, TickMemo, TickMemoDiverged, type Releasable, type TickMemoState } from './memo.ts';
 import { CEILING_INSTEAD } from './filing.ts';
 import { ReconcileRefused, reconcileRefusalOf, settleRefusalOf } from './reconcile-refusal.ts';
@@ -230,9 +231,6 @@ const endedOnStatement = (state: State, observed: ReadonlyMap<string, Sighting>)
 
 /** What one look saw of the sessions, by name: what `reconcile` and `settleTask` are handed. */
 type Observed = ReadonlyMap<string, Sighting>;
-
-/** Nothing left unread: what `reconcile` and `settleTask` decide on, handed an observation and no more. */
-const ALL_READ: ReadonlySet<string> = new Set();
 
 /** The pass's world with nothing left unread, the drain read now: what `reconcile` and `settleTask` decide on. */
 const allRead = Effect.map(SessionsDrained, (drained) => ({ unread: ALL_READ, drained: drained() }));
@@ -606,31 +604,6 @@ const atWork = (state: State, observed: ReadonlyMap<string, Sighting>) => {
 };
 
 /**
- * The sessions a pass expects its harnesses to list: every attempt of every task it folds, on the harness the task was filed on,
- * and of every settled task the memo keeps a finished session of which could still move on the last pass that looked.
- * A pass folds every task not settled, so every session that can still move is on it; a settled task it folds is — on an
- * engine's first pass, every one — so a session whose release a crash cut short is let go after a restart. A kept task stays on
- * it while its release is refused or its session listed at work, so a refused release is asked again on every pass, as
- * `releaseFinished` promises, and drops off on the first pass that lets it go ended or sees it gone: an absence read as every
- * absence is, off the pass's one observation — and only an absence: a pass that could not read its harness keeps it (`unread`).
- * Off the journal and the last observation, never off what a pass did: a session started before a restart is expected on the
- * first pass after it. A long-lived task's attempt is expected with when the journal says it began (`since`), which its runner
- * counts its spend from across every process of it.
- */
-const expectedOf = (
-  states: Iterable<Pick<State, 'taskId' | 'harness' | 'restartPolicy'> & { attempts: ReadonlyArray<{ n: number; startedAt: string }> }>,
-) => {
-  const expected: ExpectedSession[] = [];
-  for (const state of states) {
-    for (const a of state.attempts) {
-      const since = state.restartPolicy === 'Always' ? { since: Date.parse(a.startedAt) } : {};
-      expected.push({ name: nameFor(state.taskId, a.n), harness: state.harness, ...since });
-    }
-  }
-  return expected satisfies ExpectedSession[];
-};
-
-/**
  * Read the feed on from the memo's cursor, and forget every task it names: each is folded again on this pass. An entry no runtime
  * wrote is past the cursor all the same, and the task it names, when it names one, is forgotten too; returns why each was skipped.
  * A cursor the store no longer keeps (`expired`) forgets every task: the pass folds them all again, as an engine's first pass does.
@@ -733,16 +706,6 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
 });
 
 /**
- * The pass's one look at the harnesses: told what to look for (`observeFor`), or listing everything when the runner cannot be told,
- * which reads every name; and what each failed part of the look said (`Observation.why`), as the pass reports it.
- */
-const lookAt = (runner: RunnerOps, expected: readonly ExpectedSession[]) =>
-  (runner.observeFor
-    ? runner.observeFor(expected)
-    : runner.observe.pipe(Effect.map((seen) => ({ seen, unread: ALL_READ }) satisfies Observation as Observation))
-  ).pipe(Effect.map((o) => ({ ...o, unobserved: [...(o.why ?? [])] })));
-
-/**
  * One pass over every task in the store. This is the whole daemon.
  *
  * Each task is stepped in the order `journal.list` gives, against one observation of every harness. A task filed unqueued
@@ -784,7 +747,8 @@ const lookAt = (runner: RunnerOps, expected: readonly ExpectedSession[]) =>
  *    (`settleOn`), then released against its journal as this pass left it — read again only when the pass wrote to it, so an
  *    end written now is let go now — and read again when the release wrote down what an attempt consumed, so the view the
  *    pass reports is what `view` reads after it.
- * 6. It drops from the memo every task the store no longer lists.
+ *    A task left unsettled with its last attempt open is kept in the memo's `inFlight`, for the look (`look`).
+ * 6. It drops from the memo every task the store no longer lists, and from `inFlight` each that settled.
  * 7. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
  *
  * Its span says how many tasks the store listed (`tasks`) and how many the memo kept (`kept`): a kept task makes no span of its own.
@@ -841,6 +805,7 @@ export const tick = Effect.fn('tick')(function* () {
       if (released.listed) memo.listed.add(id);
       else memo.listed.delete(id);
     }
+    keepInFlight(memo, id, after);
     if (after.settled) continue;
     views.push(viewOfState(after, observed, unreadWhy, runner.bridgeAsked));
     if (atWork(after, observed)) running[after.harness ?? 'default'] = (running[after.harness ?? 'default'] ?? 0) + 1;
@@ -850,6 +815,7 @@ export const tick = Effect.fn('tick')(function* () {
     const listed = new Set(ids);
     for (const id of memo.settled.keys()) if (!listed.has(TaskId.read(id))) memo.settled.delete(id);
     for (const id of memo.listed) if (!memo.settled.has(id)) memo.listed.delete(id);
+    dropInFlight(memo, listed);
   }
 
   yield* Effect.annotateCurrentSpan({ tasks: ids.length, kept: keptCount });

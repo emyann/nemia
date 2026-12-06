@@ -144,7 +144,7 @@ export const Skill = Schema.Struct({
 export type Skill = typeof Skill.Type;
 
 /** A page of a namespace's skills. */
-const SkillListed = Schema.Struct({
+export const SkillListed = Schema.Struct({
   ...Skill.fields,
   spec: SkillSpec.mapFields((fields) => ({
     ...Struct.omit(fields, ['body', 'files']),

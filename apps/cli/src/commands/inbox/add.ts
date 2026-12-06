@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { filedNamespace, INBOX_ADD_WORDS, type Args, type Card } from 'objects';
-import { asked } from '../../objects.ts';
+import { asked, MINIMAL } from '../../objects.ts';
 import { listArg, said, textArg } from '../requests.ts';
 import { inputsOf, uploaded } from '../runs/start.ts';
 import { cardFileLines } from './attach.ts';
@@ -108,7 +108,7 @@ export async function inboxAdd(args: Args) {
     ...(after.length ? { after } : {}),
     ...(files.length ? { files } : {}),
   };
-  const card = await asked(COMMAND, (c) => c.cards.create({ params: { namespace }, payload }));
+  const card = await asked(COMMAND, (c) => c.cards.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL);
   said(filedLines(card));
   warned(missingLines(card.metadata.name, card.status.labelsMissing));
   if (card.status.files?.length) said(cardFileLines(card));

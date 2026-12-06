@@ -281,6 +281,18 @@ const listed = <L>(answer: L | Table) =>
     ? Effect.die(new UnreadAnswer('a list the board read', `The api answered a Table the board did not ask for. ${BUILT_APART}`))
     : Effect.succeed(answer);
 
+/**
+ * A write's answer, its object whole: one as a list serves it, which the api answers only to `Prefer: return=minimal` and the board never
+ * sends, is a defect of the api's.
+ * @param schema The schema of the object whole.
+ */
+const whole =
+  <W>(schema: Schema.Codec<W, unknown>) =>
+  <A>(answer: A) =>
+    Schema.is(schema)(answer)
+      ? Effect.succeed(answer)
+      : Effect.die(new UnreadAnswer('a write the board made', `The api answered the object without its files' content. ${BUILT_APART}`));
+
 /** The page of a list asked: the most a page holds, and past the first page the `continue` the page before answered, sent as it is. */
 type PageAsked = { limit: string; continue?: string };
 
@@ -870,10 +882,16 @@ export const proposals = {
   get: (namespace: string, name: string) => call((c) => c.proposals.get({ params: { namespace, name } }), read(Proposal)),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>
-    call((c) => c.proposals.approve({ params: { namespace, name } }), write(Proposal, PROPOSAL_JUDGED)),
+    call(
+      (c) => c.proposals.approve({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
+      write(Proposal, PROPOSAL_JUDGED),
+    ),
   /** The proposal `name` declined, the person's: answers it as it then reads. */
   decline: (namespace: string, name: string) =>
-    call((c) => c.proposals.decline({ params: { namespace, name } }), write(Proposal, PROPOSAL_JUDGED)),
+    call(
+      (c) => c.proposals.decline({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
+      write(Proposal, PROPOSAL_JUDGED),
+    ),
 };
 
 /** What a write of a catalog may have done, and what to look at before writing again. */
@@ -968,11 +986,14 @@ export const workflows = {
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.workflows.get({ params: { namespace, name }, query: originOf(at) }), read(Workflow, repoOf(at))),
   replace: (name: string, body: WorkflowWrite, refuse?: Refuse) =>
-    call((c) => c.workflows.replaceLibrary({ params: { name }, payload: body }), write(Workflow, WORKFLOW_WRITTEN, undefined, refuse)),
+    call(
+      (c) => c.workflows.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Workflow))),
+      write(Workflow, WORKFLOW_WRITTEN, undefined, refuse),
+    ),
   /** The workflow `name` removed, against the `resourceVersion` it was read at. */
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
     call(
-      (c) => c.workflows.deleteLibrary({ params: { name }, query: { resourceVersion } }),
+      (c) => c.workflows.deleteLibrary({ params: { name }, query: { resourceVersion } }).pipe(Effect.flatMap(whole(Workflow))),
       write(Workflow, 'The folder may be removed: reload the Workflows page before removing it again.', undefined, refuse),
     ),
   /** A step of the workflow `name`, for its page: its keys, its layers, its hires and its recent runs, read where `at` says. */
@@ -997,9 +1018,15 @@ export const agents = {
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.agents.get({ params: { namespace, name }, query: originOf(at) }), read(Agent, repoOf(at))),
   replace: (name: string, body: AgentWrite, refuse?: Refuse) =>
-    call((c) => c.agents.replaceLibrary({ params: { name }, payload: body }), write(Agent, AGENT_WRITTEN, undefined, refuse)),
+    call(
+      (c) => c.agents.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Agent))),
+      write(Agent, AGENT_WRITTEN, undefined, refuse),
+    ),
   delete: (name: string, resourceVersion: string, refuse?: Refuse) =>
-    call((c) => c.agents.deleteLibrary({ params: { name }, query: { resourceVersion } }), write(Agent, AGENT_WRITTEN, undefined, refuse)),
+    call(
+      (c) => c.agents.deleteLibrary({ params: { name }, query: { resourceVersion } }).pipe(Effect.flatMap(whole(Agent))),
+      write(Agent, AGENT_WRITTEN, undefined, refuse),
+    ),
   /** A try of the agent `name` on `brief`: the run it started. */
   try: (name: string, brief: string, refuse?: Refuse) =>
     call(
@@ -1025,10 +1052,16 @@ export const skills = {
   get: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.get({ params: { namespace, name }, query: originOf(at) }), read(Skill, repoOf(at))),
   replace: (name: string, body: SkillWrite, refuse?: Refuse) =>
-    call((c) => c.skills.replaceLibrary({ params: { name }, payload: body }), write(Skill, SKILL_WRITTEN, undefined, refuse)),
+    call(
+      (c) => c.skills.replaceLibrary({ params: { name }, payload: body }).pipe(Effect.flatMap(whole(Skill))),
+      write(Skill, SKILL_WRITTEN, undefined, refuse),
+    ),
   /** The builtin skill `name` copied into your library: the copy, as yours. */
   copy: (name: string, refuse?: Refuse) =>
-    call((c) => c.skills.copyLibrary({ params: { name } }), write(Skill, SKILL_WRITTEN, undefined, refuse)),
+    call(
+      (c) => c.skills.copyLibrary({ params: { name } }).pipe(Effect.flatMap(whole(Skill))),
+      write(Skill, SKILL_WRITTEN, undefined, refuse),
+    ),
   files: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.files({ params: { namespace, name }, query: originOf(at) }), read(SkillFiles, repoOf(at))),
 };

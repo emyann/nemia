@@ -573,7 +573,7 @@ const ListedStepStatus = WorkflowStepStatus.mapFields((fields) => ({
 }));
 
 /** A workflow as a list serves it: its object without its README, its steps' notes or its files' text, which a read of it answers. */
-const WorkflowListed = Schema.Struct({
+export const WorkflowListed = Schema.Struct({
   ...Workflow.fields,
   spec: WorkflowSpec.mapFields(() => ({
     steps: Schema.Array(ListedStep).annotate({

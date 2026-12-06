@@ -5,7 +5,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
-import { Proposal, ProposalCreate, ProposalList } from './proposal.ts';
+import { Proposal, ProposalCreate, ProposalList, ProposalListed } from './proposal.ts';
 import { Table } from './table.ts';
 
 /** An object a namespace holds, by its namespace and its name. */
@@ -35,6 +35,9 @@ const namespaceParams = { namespace: cardParams.namespace };
 /** The proposals and a page of them, named so that the document holds each as a component. */
 const ProposalObject = Proposal.annotate({ identifier: 'Proposal' });
 const ProposalListObject = ProposalList.annotate({ identifier: 'ProposalList' });
+/** What a write answers: the proposal whole, or as a list serves it where the request asks `Prefer: return=minimal`. */
+const ProposalListedObject = ProposalListed.annotate({ identifier: 'ProposalListed' });
+const ProposalWritten = [ProposalObject, ProposalListedObject] as const;
 /** A page of proposals, or the same page as a `Table` where the request asks for one, as the agents'. */
 const ProposalListOrTable = [ProposalListObject, Table] as const;
 
@@ -68,7 +71,10 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/proposals', {
     params: namespaceParams,
     payload: ProposalCreate,
-    success: ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+    success: [
+      ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+      ProposalListedObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+    ],
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
@@ -76,7 +82,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   ),
   HttpApiEndpoint.post('approve', '/api/namespaces/:namespace/proposals/:name/approve', {
     params: cardParams,
-    success: ProposalObject,
+    success: ProposalWritten,
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
@@ -84,7 +90,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   ),
   HttpApiEndpoint.post('decline', '/api/namespaces/:namespace/proposals/:name/decline', {
     params: cardParams,
-    success: ProposalObject,
+    success: ProposalWritten,
     error: proposalErrors,
   }).annotate(OpenApi.Description, "Declines a factory's proposal, by the person alone. Answers the Proposal as it stands after."),
 ) {}

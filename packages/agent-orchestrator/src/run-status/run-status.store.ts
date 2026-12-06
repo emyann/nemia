@@ -116,6 +116,7 @@ const indexed = (
   pending: ReadonlyMap<string, { record: StatusRecord }>,
   records: readonly KeyRecord[],
   standing: ReadonlyMap<string, number>,
+  whole: boolean,
 ) => {
   for (const [key, write] of writes) if (write.verb === 'delete') index.delete(key);
   const revisionsNow = new Map(standing);
@@ -125,27 +126,38 @@ const indexed = (
     index.set(written.key, rowOf(written.value, made.record, written.revision));
     revisionsNow.set(written.key.slice(RUNSTATUS_PREFIX.length), written.revision);
   }
-  for (const key of index.keys()) if (!revisions.has(key) && !pending.has(key)) index.delete(key);
+  if (whole) for (const key of index.keys()) if (!revisions.has(key) && !pending.has(key)) index.delete(key);
   return revisionsNow;
 };
 
 /**
  * Each observed run's status written where it differs from the keyspace's record of it (`recordDue`, by fingerprint), the record of every
- * run neither observed nor kept deleted, all in one transaction by the revisions it read. A status whose record would pass what a record
+ * run neither observed nor kept deleted (only the runs `dropped` names, where it is given), all in one transaction by the revisions it read. A status whose record would pass what a record
  * holds (`RECORD_CEILING`) is left unwritten, its run served as one with no record, and named in the log. A write another hand raced is
  * refused and left to the next pass.
  * @param observed The status of each run the pass judged and built, by the run's id.
  * @param kept The ids of the runs whose status the pass left as recorded: their records are neither read nor compared nor deleted.
+ * @param dropped The runs whose record is deleted where nothing is observed of it; none given, every record neither observed nor kept
+ * is, and every record of the prefix is read for that.
  */
 export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (
   observed: ReadonlyMap<string, StatusRecord>,
   kept: ReadonlySet<string> = new Set(),
+  dropped?: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const index = (yield* StatusIndex) ?? new Map<string, StatusRow>();
-  const revisions = yield* keyspace.revisions(RUNSTATUS_PREFIX);
+  const revisions: ReadonlyMap<string, number> =
+    dropped === undefined
+      ? yield* keyspace.revisions(RUNSTATUS_PREFIX)
+      : new Map(
+          (yield* Effect.forEach([...new Set([...observed.keys(), ...dropped])].map(runStatusKey), (key) => keyspace.get(key))).flatMap((r) =>
+            r === undefined ? [] : [[r.key, r.revision] as const],
+          ),
+        );
   const keptKeys = new Set([...kept].map(runStatusKey));
+  const droppedKeys = dropped === undefined ? undefined : new Set([...dropped].map(runStatusKey));
   const writes: [string, KeyWriteOf][] = [];
   const pending = new Map<string, { record: StatusRecord }>();
   const standing = new Map<string, number>();
@@ -162,10 +174,10 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (
   }
   const wanted = new Set([...observed.keys()].map(runStatusKey));
   for (const [key, at] of revisions)
-    if (!wanted.has(key) && !keptKeys.has(key)) writes.push([key, { verb: 'delete', expected: at, value: '' }]);
+    if (!wanted.has(key) && !keptKeys.has(key) && (droppedKeys === undefined || droppedKeys.has(key))) writes.push([key, { verb: 'delete', expected: at, value: '' }]);
   const records = writes.length === 0 ? [] : yield* keyspace.txn(writes).pipe(Effect.catchTag('KeyRefused', () => Effect.succeed(null)));
   if (records === null) return { written: 0, revisions: standing };
-  const revisionsNow = indexed(index, revisions, writes, pending, records, standing);
+  const revisionsNow = indexed(index, revisions, writes, pending, records, standing, dropped === undefined);
   return { written: writes.length, revisions: revisionsNow };
 });
 

@@ -5,7 +5,8 @@
  *
  * Its loops wake on the writes of the process they run in (`StoreWrites`, which the keyspace and the chat publish to) and keep their timer
  * as backstop (`paced`): a write the api's handlers make wakes them at once, and a write another process makes is read at the backstop.
- * The retention wakes after each run pass, on a hub of its own that `afterPass` publishes to.
+ * The retention and the recording wake when a run reaches finished, on a hub of their own that the run controller publishes to, and tell
+ * the controller on another when they have settled a run's due, so a finished run leaves the working set.
  */
 import { Cause, Deferred, Effect, Exit, Fiber, Metric, PubSub, type Scope } from 'effect';
 import fs from 'node:fs';
@@ -27,6 +28,7 @@ import { PASS_SERIES } from '../meter/meter.verb.ts';
 import { seriesBorn } from '../telemetry/telemetry.store.ts';
 import { heldLines, pausedWords, RESUMED } from '../pause/pause.ts';
 import { refusalLines, type Pass } from '../tick/tick.verb.ts';
+import { freshWorkingSet, workingSetGiven } from '../tick/working-set.store.ts';
 import { runController } from '../controller/run.verb.ts';
 import { beat, ceilings, heldServes, heldUrl, passed, releaseStore, stillHeld, takeStore, type TakenStore } from './daemon.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -461,16 +463,19 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* Effect.forkScoped(compaction());
     yield* Effect.forkScoped(definitionSweep());
     yield* Effect.forkScoped(needs(memo));
-    let rested: Pass['runs'] = [];
-    const passes = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
-    for (const sweep of [free(() => rested, passes), recording(() => rested, passes)]) yield* Effect.forkScoped(over(e)(sweep));
+    const finished = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
+    const settled = yield* Effect.acquireRelease(PubSub.sliding<string>(1), PubSub.shutdown);
+    const ws = freshWorkingSet({ finished, settled });
+    workingSetGiven(e, ws);
+    const held = () => [...ws.advanced.values()];
+    for (const sweep of [free(held, finished, settled), recording(held, ws.statsTried, finished, settled)]) yield* Effect.forkScoped(over(e)(sweep));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(
       Deferred.await(answered).pipe(
         Effect.andThen(
           disk(
-            () => rested,
+            held,
             (read) => void (measured = read),
           ),
         ),
@@ -486,13 +491,12 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     let said = NOTHING_SAID;
     return yield* runController(
       every,
-      { repo, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },
+      { repo, workingSet: ws, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },
       stillOwned(home, taken.held, holder),
       (pass) =>
         Effect.gen(function* () {
           passed(home, taken.held);
-          rested = pass.runs;
-          yield* Effect.all([PubSub.publish(passes, 'pass'), Deferred.succeed(answered, undefined)], { discard: true });
+          yield* Deferred.succeed(answered, undefined);
           said = yield* logPass(pass, said);
         }),
     ).pipe(Effect.provideService(NeedsMemory, memo), over(e));

@@ -10,7 +10,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { RUNSTATUS_PREFIX, runStatusKey } from '../runs/run-keys.ts';
+import { runStatusKey } from '../runs/run-keys.ts';
 import type { Run } from '../run.ts';
 import type { Engine } from '../runtime-client.ts';
 import { objectsOf } from '../run-list/run-list.verb.ts';
@@ -26,12 +26,14 @@ import { runStatusesWritten } from './run-status.store.ts';
 const SAID = new Map<string, { cursor: string; line: string | null }>();
 
 /**
- * Every run of `runs` observed as the lists serve it, measured at `now`, and its status written where it differs from the record.
+ * Every run of `runs` observed as the lists serve it, measured at `now`, and its status written where it differs from the record: only
+ * these runs' records are read, and the record of a run `gone` names, or of a run of `runs` that is observed as none, is deleted.
  * @param e The engine the runs are judged through.
  * @param informer The informer the pass keeps each run's judgement and listed object in.
- * @param runs Every run of the pass's listing.
+ * @param runs The runs reconciled, which the pass judged.
  * @param judged What the pass's informer holds of each of them: its judgement, or why it has none.
  * @param now The instant the frame is measured at, in epoch ms.
+ * @param gone The runs the store no longer has, whose records are deleted.
  */
 export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   e: Engine,
@@ -39,12 +41,15 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   runs: readonly Run[],
   judged: ReadonlyMap<string, JudgedOrWhy>,
   now: number,
+  gone: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const objectOf = objectsOf(e, { home, memo: informer, verify: false }, { memo: { said: SAID } }, false, git);
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const revisions = yield* keyspace.revisions(RUNSTATUS_PREFIX);
+  const revisions = new Map(
+    (yield* Effect.forEach(runs, (run) => keyspace.get(runStatusKey(run.id)))).flatMap((r) => (r === undefined ? [] : [[r.key, r.revision] as const])),
+  );
   const observed = new Map<string, StatusRecord>();
   const judgements = new Map<string, Judgement>();
   const kept = new Set<string>();
@@ -68,7 +73,9 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
     observed.set(run.id, observedRecordOf(framed(answer, parts), now, growing));
     judgements.set(run.id, one.judgement);
   }
-  const written = yield* runStatusesWritten(observed, kept);
+  const dropped = new Set(gone);
+  for (const run of runs) if (!observed.has(run.id) && !kept.has(run.id)) dropped.add(run.id);
+  const written = yield* runStatusesWritten(observed, kept, dropped);
   for (const [id, record] of observed) {
     const revision = written.revisions.get(id);
     const judgement = judgements.get(id);

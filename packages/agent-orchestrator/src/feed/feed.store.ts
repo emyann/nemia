@@ -284,8 +284,8 @@ export const feedDoorFiles = (root: string) => Layer.succeed(FeedDoor)(feedDoorO
 
 /**
  * One pass's words written on `door` where they are not what the feed said of them last: the lines written, and where their bytes went
- * (`FeedAppended`). `now` is every run the pass judged: one the feed still names that is not in it is gone, and gets its `removed` — but
- * for one of `unjudged`, which the pass read and could not judge (`feedChanges`). `pause` is the store's pause as the pass read it
+ * (`FeedAppended`). `now` is the runs reconciled since the last emit, and `gone` the runs the store no longer has, which the feed says
+ * removed (`feedChanges`). `pause` is the store's pause as the pass read it
  * (`readPause`), whose put and lift the feed says once each; a caller that read none gives none, and nothing is said of the store.
  * `conflicts` is each factory's `ConflictsPending` condition as the pass read it (`conflictsNow`), whose turns the feed says
  * (`conflictLines`); none given, none said. `missing` is each recorded factory's library adds as the pass read them
@@ -307,7 +307,7 @@ export const feedPass = (
   now: ReadonlyMap<string, FeedWords>,
   {
     at = new Date().toISOString(),
-    unjudged = new Set<string>(),
+    gone = new Set<string>(),
     pause,
     resumed,
     conflicts,
@@ -319,7 +319,7 @@ export const feedPass = (
     nemia,
   }: {
     at?: string;
-    unjudged?: ReadonlySet<string>;
+    gone?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
     conflicts?: FeedConflicts;
@@ -346,7 +346,7 @@ export const feedPass = (
       memo.fold,
       now,
       at,
-      unjudged,
+      gone,
       pause,
       conflicts,
       readiness,
@@ -390,7 +390,7 @@ export const recordFeed = (
   }: {
     at?: string;
     memo?: FeedMemo;
-    unjudged?: ReadonlySet<string>;
+    gone?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
     conflicts?: FeedConflicts;

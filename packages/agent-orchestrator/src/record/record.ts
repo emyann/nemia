@@ -674,6 +674,11 @@ export type RunStore = {
     readonly close: (id: string, stamp: string) => boolean;
     /** One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. */
     readonly stamp: (id: string) => string | undefined;
+    /**
+     * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
+     * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
+     */
+    readonly fromCards: (cards: readonly string[]) => Run[];
     /** Whether the run's record is there. */
     readonly exists: (id: string) => boolean;
     /** Whether a new run may not take the id: a record, a person's file, an ask or a directory of the store already has it. */

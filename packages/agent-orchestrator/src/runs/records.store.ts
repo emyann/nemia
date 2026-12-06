@@ -97,15 +97,10 @@ import {
   childClaimKey,
   runOfKey,
   OPENRUNS_PREFIX,
+  OPEN_MARKS_BUILT,
   openKey,
   RUNS_PREFIX,
 } from './run-keys.ts';
-
-/**
- * Where the keyspace says that the open marks were built for every run the store held when this version first opened it: the marks of
- * a store written before them are made once, then every write that names a run keeps its own.
- */
-const OPEN_MARKS_BUILT = '/registry/openrunsbuilt';
 
 /** The run a write of `key` opens: the run a key of its record, asks or markers names; none for any other key. */
 const openedBy = (key: string) =>
@@ -460,7 +455,13 @@ function listedRuns(home: string, held: Held) {
 /** The Run door's reads of one run and of every run in `held`, the store's pause read in `home`. */
 function runReads(home: string, held: Held) {
   const { asksOf, marksOf, recordOf } = keyReads(held);
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp'> = {
+  const find: Shape['runs']['find'] = (id, said = sayOnce) =>
+    Effect.gen(function* () {
+      const pause = yield* fromThrow(() => readPause(home));
+      const record = yield* recordOf(id);
+      return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
+    });
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards'> = {
     stamp: (id) =>
       Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id))))),
     read: (id) =>
@@ -473,11 +474,19 @@ function runReads(home: string, held: Held) {
         );
         return yield* fromThrow(() => paused(home, run));
       }),
-    find: (id, said = sayOnce) =>
+    find,
+    fromCards: (cards) =>
       Effect.gen(function* () {
-        const pause = yield* fromThrow(() => readPause(home));
-        const record = yield* recordOf(id);
-        return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
+        const ks = yield* held;
+        if (ks === undefined) return [];
+        const found: Run[] = [];
+        for (const card of cards) {
+          const claim = yield* ks.get(claimKey(card));
+          const id = claim === undefined ? undefined : claimedBy(claim.value);
+          const run = id === undefined || !ownKey(id) ? undefined : yield* find(id as RunId);
+          if (run?.from?.inbox === card) found.push(run);
+        }
+        return found;
       }),
     list: listedRuns(home, held),
     exists: (id) => Effect.map(recordOf(id), (record) => record !== undefined),

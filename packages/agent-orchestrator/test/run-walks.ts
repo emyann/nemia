@@ -367,6 +367,17 @@ const RUNS: Record<string, Walk[]> = {
       says: [true, false, true],
     },
   ],
+  'runs.fromCards': [
+    {
+      name: 'the run a card was started from is found by its claim, and a card nothing was started from has none',
+      walk: ({ door }) => {
+        act(door.runs.create(fromCard('w-from-card', 'w-card-started')));
+        const found = act(door.runs.fromCards(['w-card-started', 'w-card-unstarted'])) as Run[];
+        return found.map((run) => run.id);
+      },
+      says: ['w-from-card'],
+    },
+  ],
   'runs.opened': [
     {
       name: 'a run made is open, and a run forgotten is not',

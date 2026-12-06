@@ -151,6 +151,9 @@ export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;
 /** Where every unfinished run's open mark is: a mark's key is its run's id beneath it, written by the Run door and closed by the run controller. */
 export const OPENRUNS_PREFIX = '/registry/openruns/';
 
+/** Where the keyspace says that the open marks were built for every run the store held when this version first opened it. */
+export const OPEN_MARKS_BUILT = '/registry/openrunsbuilt';
+
 /**
  * The key of a run's open mark.
  * @param id The run's id.

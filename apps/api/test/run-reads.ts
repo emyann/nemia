@@ -73,6 +73,11 @@ export const toldOf = async (app: Asked, id: string, step: string) =>
 export const linesOf = async (app: Asked, id: string) =>
   ((await ok(app, `/api/runs/${encodeURIComponent(id)}/record?include=lines`)) as RunRecordRead).lines! satisfies RunLinesAnswer;
 
+/** The run's timeline read beside the run object (`…/record?include=timeline`): where its time went, which the object leaves out
+on purpose. */
+export const timelineOf = async (app: Asked, id: string) =>
+  ((await ok(app, `/api/runs/${encodeURIComponent(id)}/record?include=timeline`)) as RunRecordRead).timeline!;
+
 /**
  * The RunList `GET /api/runs` answers with `query` (`labelSelector=`, `fieldSelector=`, … without its `?`): its first
  * page, `LIST_PAGE.byDefault` runs, where it says no limit.

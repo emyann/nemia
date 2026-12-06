@@ -18,6 +18,7 @@ import {
   StepTry,
   StepUsed,
   TryShort,
+  RunTimeline,
 } from './run.model.ts';
 import type { judgedFields } from '../summary/summary.verb.ts';
 import type { ObjectGraph } from '../summary/graph.ts';
@@ -42,8 +43,10 @@ const graphSame: Same<RunStatus['graph'], ObjectGraph> = true;
 /** A round's or the run's totals, with what it cost; a try's span, with what its sessions used, as the timeline judges them. */
 type CostedTotal = TimelineTotal & { cost: Spent | null };
 type UsedTry = Omit<TimelineTry, 'used' | 'skills'> & { used: UsedType | null; skills: LoadedSkill[] | null };
-const timelineSame: Same<RunStatus['timeline'], { rounds: CostedTotal[]; run: CostedTotal; slot: Timeline['slot'] }> = true;
-const stepTimelineSame: Same<RunStepStatus['timeline'], UsedTry[]> = true;
+const timelineSame: Same<
+  RunTimeline,
+  { rounds: CostedTotal[]; run: CostedTotal; slot: Timeline['slot']; steps: { name: string; tries: UsedTry[] }[] }
+> = true;
 const stepWordSame: Same<RunStepStatus['status'], StepStatus> = true;
 const modesSame: Same<StepRaise['modes'][number], RetryMode> = true;
 
@@ -212,7 +215,6 @@ const fixture = {
         { from: 'review', to: 'build', kind: 'loop', rounds: 3 },
       ],
     },
-    timeline: { rounds: [], run: total, slot: null },
     startedAt: '2026-10-14T09:00:00.000Z',
     cancelledAt: null,
     pruned: null,
@@ -231,7 +233,6 @@ const fixture = {
         reason: 'OverBudget',
         status: 'over budget',
         raise: { by: 'retry', above: 4.25, said: '$4.25', modes: ['continue', 'fresh'], own: 'verified' },
-        timeline: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }],
         current,
         ...unfiled('build'),
       },
@@ -241,7 +242,6 @@ const fixture = {
         reason: 'Pending',
         status: 'pending',
         raise: null,
-        timeline: [],
         current: null,
         ...unfiled('review'),
       },
@@ -251,8 +251,8 @@ const fixture = {
 
 test('a hand-built run decodes through `Run`, and a state not among its words is refused', () => {
   assert.deepEqual(
-    [judgedSame, graphSame, timelineSame, stepTimelineSame, stepWordSame, modesSame, ...subResourcesSame],
-    [true, true, true, true, true, true, ...subResourcesSame.map(() => true)],
+    [judgedSame, graphSame, timelineSame, stepWordSame, modesSame, ...subResourcesSame],
+    [true, true, true, true, true, ...subResourcesSame.map(() => true)],
     'the types the object says agree with the ones the package judges by',
   );
   const run = Schema.decodeUnknownSync(Run)(fixture);
@@ -261,6 +261,19 @@ test('a hand-built run decodes through `Run`, and a state not among its words is
   assert.equal(Schema.decodeUnknownResult(Run)(opened)._tag, 'Failure', 'a phase is one of its words');
   const kinded = { ...fixture, kind: 'Step' };
   assert.equal(Schema.decodeUnknownResult(Run)(kinded)._tag, 'Failure', 'the kind is `Run`');
+});
+
+test('a hand-built timeline decodes through `RunTimeline`, a step named with its tries', () => {
+  const timeline = {
+    rounds: [{ ...total, loop: 'review', round: 1 }],
+    run: total,
+    slot: null,
+    steps: [
+      { name: 'build', tries: [{ try: 1, round: 1, session: span, sessionOf: null, said: null, check: null, used, skills: null }] },
+      { name: 'review', tries: [] },
+    ],
+  };
+  assert.deepEqual(Schema.decodeUnknownSync(RunTimeline)(timeline), timeline, 'the timeline decodes as it was built');
 });
 
 test("a step's latest attempt says the release, harness and model it ran on, each null when unrecorded, and a release of another kind is refused", () => {

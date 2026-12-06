@@ -298,15 +298,15 @@ export class RunsGroup extends HttpApiGroup.make('runs').add(
     query: {
       include: Schema.optionalKey(
         Schema.String.annotate({
-          description: 'The parts the read answers, comma-separated: record, lines, concluded; record where none is named.',
+          description: 'The parts the read answers, comma-separated: record, lines, concluded, timeline; record where none is named.',
         }),
       ),
     },
     success: RunRecordRead,
-    error: [BadRequest, Missing, Invalid],
+    error: [BadRequest, Missing, Invalid, Unjudged],
   }).annotate(
     OpenApi.Description,
-    "Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded). The parts named by include, record where none is. Answers RunRecordRead.",
+    "Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.",
   ),
   HttpApiEndpoint.get('decision', '/api/runs/:runId/decision', {
     params: { runId: Schema.String.annotate({ description: "The run's id." }) },

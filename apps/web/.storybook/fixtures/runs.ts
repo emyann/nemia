@@ -27,7 +27,6 @@ const step = (
   message,
   verdict: null,
   raise: null,
-  timeline: [],
   current: null,
   filed: null,
   taskId: null,
@@ -72,6 +71,26 @@ const chainOf = (names: readonly string[]) => ({
   ],
 });
 
+/** Where the time of a run with nothing on the clock went, as its timeline reads. */
+const NO_TIME = {
+  rounds: [],
+  run: {
+    loop: null,
+    round: null,
+    tasks: 0,
+    inFlight: 0,
+    queuedMs: 0,
+    ranMs: 0,
+    wallMs: null,
+    queued: '0s',
+    ran: '0s',
+    wall: '0s',
+    cost: null,
+  },
+  slot: null,
+  steps: [],
+};
+
 /** A run of the `factory` factory as a list asked by state answers it. */
 const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
   apiVersion: 'nemia/v1',
@@ -104,23 +123,6 @@ const run = ({ name, brief, createdAt, steps, status }: Shape) => ({
     assignee: null,
     toDecide: null,
     graph: chainOf(steps.map((step) => step.name)),
-    timeline: {
-      rounds: [],
-      run: {
-        loop: null,
-        round: null,
-        tasks: 0,
-        inFlight: 0,
-        queuedMs: 0,
-        ranMs: 0,
-        wallMs: null,
-        queued: '0s',
-        ran: '0s',
-        wall: '0s',
-        cost: null,
-      },
-      slot: null,
-    },
     steps,
     startedAt: createdAt,
     cancelledAt: null,
@@ -473,7 +475,13 @@ const answering = (open: Run[], counts: { waiting: number; inFlight: number; fin
   http.get('/api/runs', ({ request }) =>
     HttpResponse.json(asksFinished(request) ? finishedOf(counts) : listOf(open, counts)),
   ),
-  http.get('/api/runs/:name/record', ({ params }) => HttpResponse.json({ lines: linesOf(String(params.name)) })),
+  http.get('/api/runs/:name/record', ({ params, request }) => {
+    const parts = (new URL(request.url).searchParams.get('include') ?? 'record').split(',');
+    return HttpResponse.json({
+      ...(parts.includes('lines') ? { lines: linesOf(String(params.name)) } : {}),
+      ...(parts.includes('timeline') ? { timeline: NO_TIME } : {}),
+    });
+  }),
 ];
 
 /** A run whose implement failed, waiting on nobody: the targets have none, and a part's story draws it. */

@@ -1,7 +1,8 @@
 /**
  * A run's detail (`RunDetail`), as its page, its bar and its previews draw it: the board's one view of the run (`RunView`, api/judged.ts)
- * with what its page reads beside the object — every step's tries and what it was told (`stepTriesQuery`, `stepToldQuery`), and the
- * run's lines (`runLinesQuery`). Not a mirror of the api: every type here is made from the objects' own types (`objects`) and the lines'
+ * with what its page reads beside the object — every step's tries and what it was told (`stepTriesQuery`, `stepToldQuery`), the
+ * run's lines (`runLinesQuery`) and its timeline (`runTimelineQuery`). Not a mirror of the api: every type here is made from the
+ * objects' own types (`objects`) and the lines'
  * (`RunLines`), under the names the board's components read.
  */
 import { useMemo } from 'react';
@@ -15,11 +16,20 @@ import {
   type QueryKey,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import type { Run, RunStepStatus, StepTold, StepTry } from 'objects';
+import type { Run, RunStepStatus, RunTimeline, StepTimeline, StepTold, StepTry } from 'objects';
 import { runViewOf, type RunStep, type RunView } from './api/judged.ts';
 import type { StepCloseout, StepTry as StepTryRead, StepUnreadable } from './api/tries.ts';
 import type { WorkflowPageAddress } from './api/address.ts';
-import { readGone, runLinesQuery, runObjectQuery, stepToldQuery, stepTriesQuery, type RunLines, type StepCommands } from './api/run.ts';
+import {
+  readGone,
+  runLinesQuery,
+  runObjectQuery,
+  runTimelineQuery,
+  stepToldQuery,
+  stepTriesQuery,
+  type RunLines,
+  type StepCommands,
+} from './api/run.ts';
 import { ensured } from './ensured.ts';
 import { stepStamp } from './lifecyclePath.ts';
 import type { Frozen } from './frozen.ts';
@@ -39,6 +49,8 @@ export type StepView = RunStep & {
   readonly closeout: Frozen<StepCloseout> | null;
   readonly unreadable: Frozen<StepUnreadable> | null;
   readonly tries: readonly Frozen<StepTryRead>[];
+  /** Each try of the step on the clock, as the run's timeline reads it; none for a step the timeline names none of. */
+  readonly timeline: StepTimeline['tries'];
   /** The number of the try every surface draws of the step; null for a step with no try. */
   readonly shown: number | null;
 };
@@ -68,13 +80,22 @@ export type RunDetail = Omit<RunView, 'steps'> & {
   /** The words that say which inbox card the run was started from: absent for a run started from none. */
   readonly fromNote?: string;
   readonly steps: readonly StepView[];
+  /** Where the run's time went as a whole: each round of its loops and the run in total. */
+  readonly timeline: Pick<RunTimeline, 'rounds' | 'run'>;
 };
 
 /** No lines for a step the lines name none of: a step not frozen, which the api builds none for. */
 const NO_LINES: StepCommands = { approve: '', retry: '', say: '' };
 
 /** One step of the detail, from the step, the lines, its tries whole, what it was told, and the try the address asks it to show. */
-const stepViewOf = (step: RunStep, lines: RunLines, tries: readonly StepTry[], told: StepTold | null, asked: number | null) => {
+const stepViewOf = (
+  step: RunStep,
+  lines: RunLines,
+  tries: readonly StepTry[],
+  told: StepTold | null,
+  clock: StepTimeline['tries'],
+  asked: number | null,
+) => {
   const shown = tryShown(
     tries.map((t) => t.try),
     tries.find((t) => t.current)?.try ?? null,
@@ -91,6 +112,7 @@ const stepViewOf = (step: RunStep, lines: RunLines, tries: readonly StepTry[], t
     closeout: drawn?.closeout ?? null,
     unreadable: drawn?.unreadable ?? null,
     tries,
+    timeline: clock,
     shown,
   };
 };
@@ -102,6 +124,7 @@ const stepViewOf = (step: RunStep, lines: RunLines, tries: readonly StepTry[], t
  * @param lines The run's lines, as the api words them.
  * @param tries Each step's tries, by its name; undefined for a step whose tries were not read.
  * @param told What each step was told, by its name; null or undefined for a step with none read.
+ * @param timeline The run's timeline, as the api answers it: its rounds, the run in total, and each step's tries by its name.
  * @param chosen The try the address names for each step, by its name; none by default, each step showing its current.
  */
 export const runDetailOf = (
@@ -109,6 +132,7 @@ export const runDetailOf = (
   lines: RunLines,
   tries: Readonly<Record<string, readonly StepTry[] | undefined>>,
   told: Readonly<Record<string, StepTold | null | undefined>>,
+  timeline: RunTimeline,
   chosen: TryChoices = {},
 ) => {
   const view = runViewOf(object);
@@ -118,12 +142,14 @@ export const runDetailOf = (
     decide: lines.decide,
     refresh: lines.refresh,
     workflowPage: lines.workflowPage,
+    timeline: { rounds: timeline.rounds, run: timeline.run },
     steps: view.steps.map((step) =>
       stepViewOf(
         step,
         lines,
         tries[step.name] ?? [],
         told[step.name] ?? null,
+        timeline.steps.find((s) => s.name === step.name)?.tries ?? [],
         Object.hasOwn(chosen, step.name) ? (chosen[step.name] ?? null) : null,
       ),
     ),
@@ -185,12 +211,28 @@ function useStepReads(id: string, steps: readonly RunStepStatus[]) {
   return { tries: tries.data, told: told.data, error: tries.error ?? told.error };
 }
 
+/** The stamp of the run's steps joined: the timeline is read again when it changes. */
+const stampOf = (steps: readonly RunStepStatus[]) => steps.map(stepStamp).join(';');
+
+/**
+ * The run's timeline, read under its steps' stamp (`stampOf`); while it is read again, the last read stays (`lastRead`). Undefined for a
+ * read not answered yet.
+ */
+function useTimeline(id: string, steps: readonly RunStepStatus[]) {
+  const client = useQueryClient();
+  return useQuery({
+    ...runTimelineQuery(id, stampOf(steps)),
+    placeholderData: () => lastRead<RunTimeline>(client, ['runs', id, 'timeline']),
+  });
+}
+
 /** The detail of `object` with its lines and its steps' reads, each step's by its name, each showing the try `chosen` names for it. */
 const detailOf = (
   object: Run,
   lines: RunLines,
   tries: ReadonlyArray<readonly StepTry[] | undefined>,
   told: ReadonlyArray<StepTold | null | undefined>,
+  timeline: RunTimeline,
   chosen: TryChoices,
 ) => {
   const steps = object.status.steps;
@@ -199,6 +241,7 @@ const detailOf = (
     lines,
     Object.fromEntries(steps.map((step, i) => [step.name, tries[i]])),
     Object.fromEntries(steps.map((step, i) => [step.name, told[i]])),
+    timeline,
     chosen,
   );
 };
@@ -213,8 +256,12 @@ export function useRunView(id: string) {
   const { data: object, error } = useSuspenseQuery(runObjectQuery(id));
   const { data: lines } = useSuspenseQuery(runLinesQuery(id));
   const { tries, told } = useStepReads(id, object.status.steps);
+  const { data: timeline } = useSuspenseQuery(runTimelineQuery(id, stampOf(object.status.steps)));
   const chosen = useChosenTries();
-  const view = useMemo(() => detailOf(object, lines, tries, told, triesOf(chosen)), [object, lines, tries, told, chosen]);
+  const view = useMemo(
+    () => detailOf(object, lines, tries, told, timeline, triesOf(chosen)),
+    [object, lines, tries, told, timeline, chosen],
+  );
   return { view, error };
 }
 
@@ -228,21 +275,24 @@ export function useRunRead(id: string) {
   const object = useQuery(runObjectQuery(id));
   const lines = useQuery(runLinesQuery(id));
   const { tries, told, error: stepError } = useStepReads(id, object.data?.status.steps ?? NO_STEPS);
+  const clock = useTimeline(id, object.data?.status.steps ?? NO_STEPS);
   const run = object.data;
   const said = lines.data;
+  const timeline = clock.data;
   const chosen = useChosenTries();
   const view = useMemo(
     () =>
-      run && said && tries.every((t) => t !== undefined) && told.every((t) => t !== undefined)
-        ? detailOf(run, said, tries, told, triesOf(chosen))
+      run && said && timeline && tries.every((t) => t !== undefined) && told.every((t) => t !== undefined)
+        ? detailOf(run, said, tries, told, timeline, triesOf(chosen))
         : undefined,
-    [run, said, tries, told, chosen],
+    [run, said, timeline, tries, told, chosen],
   );
-  return { view, error: object.error ?? lines.error ?? stepError };
+  return { view, error: object.error ?? lines.error ?? clock.error ?? stepError };
 }
 
 /**
- * What a run's page loads before it draws: the run object into `client`'s cache (`runObjectQuery`), then its lines and every step's tries
+ * What a run's page loads before it draws: the run object into `client`'s cache (`runObjectQuery`), then its lines, its timeline
+ * and every step's tries
  * and told at once, so the page draws whole on its first paint; and `gone` when the store has no such run (`readGone`), so the page says so
  * in place of a failure, else the run's namespace, which says the factory whose path its page belongs at. Any other failure is thrown, for
  * the route's error to say.
@@ -254,6 +304,7 @@ export const loadRun = (client: QueryClient, id: string) =>
     (run) =>
       Promise.all([
         client.ensureQueryData(runLinesQuery(id)),
+        client.ensureQueryData(runTimelineQuery(id, stampOf(run.status.steps))),
         ...run.status.steps.flatMap((step) => {
           const stamp = stepStamp(step);
           return [

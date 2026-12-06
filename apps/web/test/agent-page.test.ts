@@ -11,6 +11,7 @@ import { longestFirstOf, type AtWorkRow } from '../contracts/agent-activity.cont
 import type { KeyForm } from '../src/lib/api/builder.ts';
 import type { SkillPlace } from '../src/lib/api/skills.ts';
 import type { SkillSource } from '../src/lib/api/library.ts';
+import { sinceOf } from '../src/lib/api/judged.ts';
 import {
   editedDayOf,
   historyOf,
@@ -301,11 +302,38 @@ describe("an agent page's small counts", () => {
 
   test('the last session ended is the latest end of a step given to the agent, null with none', () => {
     const at = '2026-11-27T10:00:00.000Z';
-    const [open] = atWorkSince(at);
+    const open = atWorkSince(at);
     const run = summary([['review', 'running']], { id: 'r1' });
-    const step = { ...run.steps[0], spec: givenAgent('reviewer'), timeline: [{ ...open, session: { ...open.session, endedAt: at } }] };
+    const ended = { ...open, latest: { ...open.latest, ended: 'succeeded' as const, endedAt: at } };
+    const step = { ...run.steps[0], spec: givenAgent('reviewer'), attempts: ended };
     assert.equal(lastEndedOf([{ ...run, steps: [step] }], 'reviewer'), Date.parse(at));
     assert.equal(lastEndedOf([{ ...run, steps: [step] }], 'other'), null);
+    assert.equal(
+      lastEndedOf([{ ...run, steps: [{ ...step, attempts: open }] }], 'reviewer'),
+      null,
+      'a session still at work has not ended',
+    );
+  });
+
+  test('a step is at work since its open session or its open check started, the earlier of both, null with neither', () => {
+    const [early, late] = ['2026-11-27T10:00:00.000Z', '2026-11-27T10:05:00.000Z'];
+    const run = summary([['review', 'running']], { id: 'r1' });
+    const base = run.steps[0];
+    const check = (started: string | null, ended: string | null) => ({
+      name: 'check',
+      command: 'npm test',
+      started,
+      ended,
+      taskId: 't-3',
+      verdict: null,
+      refused: null,
+    });
+    const session = atWorkSince(late);
+    assert.equal(sinceOf({ ...base, attempts: session, check: null }), late, 'a running session');
+    assert.equal(sinceOf({ ...base, attempts: { count: 0, latest: null }, check: check(late, null) }), late, 'a running check');
+    assert.equal(sinceOf({ ...base, attempts: session, check: check(early, null) }), early, 'the earlier of both');
+    assert.equal(sinceOf({ ...base, attempts: session, check: check(early, late) }), late, 'a check that ended is not at work');
+    assert.equal(sinceOf({ ...base, attempts: { count: 0, latest: null }, check: null }), null, 'neither');
   });
 });
 

@@ -1,29 +1,34 @@
 /**
- * The store's library on disk, beside what a factory added from it. Four files, each read and written whole through a hidden file
+ * The store's library on disk, beside what a factory added from it. Five files, each read and written whole through a hidden file
  * renamed over it:
  *
  * - `$WF_ROOT/factories/<name>/library.json`, a factory's adds: a per-factory folder file, as `servers.json` is, legal for `default` too,
  *   whose record is no file. Absent, the factory is *unrecorded*: its adds are those its workflows resolve today, and nothing is migrated.
  * - `$WF_ROOT/workflows/mcpservers.json`, the person's library servers, in the shape of a factory's `servers.json`.
  * - `$WF_ROOT/workflows/skills-lock.json`, the skills installed from a source (`nemia skills add`), pinned, by name, in the shape of the
- *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia adds
- *   `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched). Beside them, each
- *   builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest.
+ *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia
+ *   adds `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched). Beside them, each
+ *   builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest. A
+ *   skill a plugin brought carries `plugin` (`<plugin>@<catalog>`), and its plugin's pin is in `plugins-lock.json`, below.
+ * - `$WF_ROOT/workflows/plugins-lock.json`, the plugins installed from a catalog (`nemia plugins add`), by `<plugin>@<catalog>`: where each
+ *   was fetched from and at which commit, the digest of its folder and of each skill and server it brought, and each part it left out. A
+ *   skill it brought is also pinned in the skills lock, with its `plugin`; a server has no other pin.
  *
  * The lock replaced `$WF_ROOT/workflows/copies.json`, which held the builtins' digests by `Skill/<name>`: where one is left, the first read
  * of the lock takes its entries in and removes it. An agent copied from a builtin keeps its own record (`copyRecordFile`).
  *
  * Every function takes the store's root first, as a required `home: string`, as `servers.store.ts` does.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema } from 'effect';
-import { LIBRARY_KINDS, SKILL_SOURCE_TYPES } from 'objects';
+import { LIBRARY_KINDS, PluginLeft, SKILL_SOURCE_TYPES } from 'objects';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
+import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';
 import type { LibraryKind, LibraryRef } from './library.ts';
 
@@ -54,6 +59,7 @@ const InstallSchema = Schema.StructWithRest(
     computedHash: Schema.String,
     license: Schema.Struct({ name: Schema.NullOr(Schema.String), file: Schema.NullOr(Schema.String) }),
     files: Schema.Record(Schema.String, Schema.String),
+    plugin: Schema.optionalKey(Schema.String),
   }),
   [...REST],
 );
@@ -74,6 +80,29 @@ const LockSchema = Schema.StructWithRest(
   Schema.Struct({ version: Schema.Number, skills: Schema.Record(Schema.String, Schema.Union([InstallSchema, BuiltinCopySchema])) }),
   [...REST],
 );
+
+/** One installed plugin as the file holds it. */
+const PluginSchema = Schema.Struct({
+  catalog: Schema.String,
+  plugin: Schema.String,
+  source: Schema.String,
+  sourceType: Schema.Literals(SKILL_SOURCE_TYPES),
+  sourceUrl: Schema.String,
+  ref: Schema.String,
+  commit: Schema.String,
+  path: Schema.String,
+  computedHash: Schema.String,
+  license: Schema.NullOr(Schema.String),
+  skills: Schema.Record(Schema.String, Schema.String),
+  servers: Schema.Record(Schema.String, Schema.String),
+  left: Schema.Array(PluginLeft),
+});
+
+/** What the lock pins of one installed plugin. */
+export type PluginInstall = typeof PluginSchema.Type;
+
+/** The plugins lock as the file holds it. */
+const PluginsFileSchema = Schema.Struct({ version: Schema.Number, plugins: Schema.Record(Schema.String, PluginSchema) });
 
 /** One entry of the lock: a skill installed from a source, or a builtin copied. */
 type LockEntry = typeof InstallSchema.Type | typeof BuiltinCopySchema.Type;
@@ -194,6 +223,72 @@ export function addedOf(home: string, name: string | undefined) {
   const of = (kind: LibraryKind) => new Set(recorded.filter((a) => a.kind === kind).map((a) => a.name));
   return { agents: of('Agent'), skills: of('Skill') };
 }
+
+/** The plugins lock's file under the store `home`. */
+const pluginsFile = (home: string) => path.join(libraryDir(home), 'plugins-lock.json');
+
+/**
+ * The plugins installed, by their id, each as the plugins lock pins it; `{}` where none was installed. Refused (`Invalid`), naming the file
+ * and the fix, where the file does not read.
+ * @param home The store's root.
+ */
+export const installedPlugins = (home: string) =>
+  ({
+    ...readJson(
+      pluginsFile(home),
+      PluginsFileSchema,
+      'remove it to forget every installed plugin, then install them again with nemia plugins add <plugin>@<catalog>',
+    )?.plugins,
+  }) satisfies Record<string, PluginInstall>;
+
+/**
+ * Pins the plugin `id` as installed now, keeping every other.
+ * @param home The store's root.
+ * @param id The plugin's id, `<plugin>@<catalog>`.
+ * @param entry What the install pins.
+ */
+export function recordPlugin(home: string, id: string, entry: PluginInstall) {
+  const file = pluginsFile(home);
+  const plugins = Object.fromEntries(
+    Object.entries({ ...installedPlugins(home), [id]: entry }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  writeWhole(file, `${JSON.stringify({ version: 1, plugins }, null, 2)}\n`);
+}
+
+/**
+ * The digest of a library server as it is held: of its type, url, headers and oauth client, whatever order its keys were written in.
+ * @param server The server as the library records it.
+ */
+export function serverDigest(server: {
+  readonly type?: string;
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly oauth?: { readonly clientId: string; readonly callbackPort?: number };
+}) {
+  const headers = Object.entries(server.headers ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return createHash('sha256')
+    .update(JSON.stringify({ type: server.type ?? 'http', url: server.url, headers, oauth: server.oauth ?? null }))
+    .digest('hex');
+}
+
+/**
+ * Where the library holds the server `name`: the user library, Nemia's builtins, or none.
+ * @param home The store's root.
+ * @param name The server's name.
+ */
+export const libraryServerThere = (home: string, name: string) => {
+  if (libraryServers(home)[name] !== undefined) return 'user';
+  return builtinServers(BUILTIN_SERVERS).some((s) => s.name === name) ? 'builtin' : 'none';
+};
+
+/**
+ * The user library's server `name` taken off its record; nothing where it holds none.
+ * @param home The store's root.
+ * @param name The server's name.
+ */
+export const libraryServerTaken = (home: string, name: string) =>
+  writeLibraryServers(home, Object.fromEntries(Object.entries(libraryServers(home)).filter(([held]) => held !== name)));
 
 /** The lock's file under the store `home`. */
 const lockFile = (home: string) => path.join(libraryDir(home), 'skills-lock.json');

@@ -135,6 +135,8 @@ test("each command is served on the CLI alone, on the api alone, or on both and 
       ['catalogs add', 'cli'],
       ['catalogs update', 'cli'],
       ['catalogs trust', 'cli'],
+      ['plugins add', 'cli'],
+      ['plugins update', 'cli'],
       ['agents run', 'cli'],
       ['cancel', 'typed'],
       ['hold', 'cli'],

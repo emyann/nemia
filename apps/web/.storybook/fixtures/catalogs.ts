@@ -21,7 +21,7 @@ export const MARKETPLACE = {
     commit: '3f42807e90eff3946e623afa0688ee54c3b6843f',
     readAt: AT,
     items: [
-      { name: 'formatter', kind: 'plugin', description: 'Formats a change before it is reviewed.', path: null, source: './plugins/formatter', installed: false },
+      { name: 'formatter', kind: 'plugin', description: 'Formats a change before it is reviewed.', path: null, source: './plugins/formatter', installed: true },
       { name: 'deploy-tools', kind: 'plugin', description: null, path: null, source: 'acme/deploy-tools', installed: false },
     ],
   },

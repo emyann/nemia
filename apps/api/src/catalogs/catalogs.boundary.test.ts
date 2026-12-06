@@ -12,7 +12,16 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { WatchedObject, watchEventOf, type Catalog, type CatalogList, type Skill, type Table } from 'objects';
+import {
+  WatchedObject,
+  watchEventOf,
+  type Catalog,
+  type CatalogList,
+  type PluginInstalled,
+  type PluginUpdated,
+  type Skill,
+  type Table,
+} from 'objects';
 import { app, appOf, liveOf } from '../app.ts';
 import { Beats } from '../layer.ts';
 import { until } from '../../test/waits.ts';
@@ -121,6 +130,30 @@ test('a catalog is added, listed, read and given a trust label, which an install
   const after = (await (await send('GET', '/api/skills/tidy')).json()) as Skill;
   assert.equal(after.status.installed?.catalog, undefined);
   assert.equal(fs.existsSync(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md')), true, 'the skill stays installed');
+});
+
+test('a plugin of a marketplace is installed (201) with each part it left out named, then judged by a dry-run update that writes nothing', async () => {
+  const kit = repository('kitmarket', {
+    '.claude-plugin/marketplace.json': JSON.stringify({ name: 'kitmarket', plugins: [{ name: 'kit', source: './kit' }] }),
+    'kit/skills/greet/SKILL.md': '---\nname: greet\ndescription: Greets.\n---\nSay hello.\n',
+    'kit/hooks/hooks.json': JSON.stringify({ hooks: { PostToolUse: [] } }),
+  });
+  assert.equal((await send('POST', '/api/catalogs', { source: kit })).status, 201);
+  const made = await send('POST', '/api/catalogs/kitmarket/install', { plugin: 'kit' });
+  assert.equal(made.status, 201, await made.clone().text());
+  const done = (await made.json()) as PluginInstalled;
+  assert.deepEqual([done.plugin, done.skills, done.servers], ['kit@kitmarket', ['greet'], []]);
+  assert.deepEqual(
+    done.left.map((l) => [l.kind, l.name, l.reason]),
+    [['hook', 'PostToolUse', 'not-installed']],
+  );
+  assert.equal((await send('POST', '/api/catalogs/kitmarket/install', { plugin: 'kit' })).status, 409, 'installed already');
+  const dry = await send('POST', '/api/catalogs/kitmarket/plugins/kit/update', { dryRun: true });
+  assert.equal(dry.status, 200, await dry.clone().text());
+  const judged = (await dry.json()) as PluginUpdated;
+  assert.deepEqual([judged.kind, judged.parts.map((p) => p.change)], ['current', ['same']]);
+  assert.equal((await send('POST', '/api/catalogs/kitmarket/plugins/ghost/update', {})).status, 404);
+  assert.equal((await send('DELETE', '/api/catalogs/kitmarket')).status, 200);
 });
 
 const WatchEvent = watchEventOf(WatchedObject);

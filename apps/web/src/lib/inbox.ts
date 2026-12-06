@@ -1,7 +1,7 @@
 import type { CardState, InboxEntry } from './api/inbox.ts';
 import type { Factory } from './api/factories.ts';
 import type { WorkflowListing } from './api/workflows.ts';
-import { type CardPhase, type CardWait, DEFAULT_NAMESPACE, INBOX_SORTS } from 'objects';
+import { type CardLabelMissing, type CardPhase, type CardWait, DEFAULT_NAMESPACE, INBOX_SORTS } from 'objects';
 import { startRepo, type StartRepo } from './factories.ts';
 import type { Hue } from './meaning.ts';
 import type { InboxAsked } from './api/inbox.ts';
@@ -389,6 +389,21 @@ export function cardWord(entry: Pick<InboxEntry, 'state' | 'phase' | 'queued' | 
  * @param entry The card: its state, phase, queue record and waits.
  */
 export const cardTag = (entry: Pick<InboxEntry, 'state' | 'phase' | 'queued' | 'waits'>) => TAGS[cardWord(entry) ?? ''] ?? null;
+
+/**
+ * What is said of a card that lacks label keys its factory requires: the tag that names the keys, and the sentence its hover and the
+ * notice after a filing say, each key with the values its factory takes; null where it lacks none. A warning, never a refusal: the card
+ * is filed all the same.
+ * @param missing The keys the api answered as missing (`status.labelsMissing`), each with the values its factory takes.
+ */
+export function labelsMissingSaid(missing: readonly CardLabelMissing[] | undefined) {
+  if (missing === undefined || missing.length === 0) return null;
+  const each = missing.map(({ key, takes }) => (takes.length > 0 ? `${key} (${takes.join(', ')})` : key)).join(', ');
+  return {
+    tag: `needs ${missing.map(({ key }) => key).join(', ')}`,
+    sentence: `Its factory requires ${missing.length === 1 ? 'a label' : 'labels'} it does not carry: ${each}.`,
+  };
+}
 
 /**
  * The cards in chains laid out: each chain a set of cards joined by what they wait on, its cards in columns by how many cards come

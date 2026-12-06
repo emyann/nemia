@@ -36,6 +36,7 @@ import {
   inboxAskedOf,
   inboxSearch,
   INBOX_PAGE,
+  labelsMissingSaid,
   factoriesOffered,
   factoryPreset,
   cardRepo,
@@ -155,6 +156,20 @@ describe('fileCard, dropCard, startCard, queueCard: what the board sends the api
     const sent = sending(t, () => answer());
     const card = { body: 'Cache the views', workflow: 'dev', factory: 'pair' };
     assert.deepEqual(await fileCard(card), { name: 'cache-the-views-k2q9' });
+    const lacking = [{ key: 'team', takes: ['core', 'web'] }];
+    answer = () =>
+      answered(
+        201,
+        { ...cardAnswer('cache-the-views-k2q9', 'pair'), status: { ...cardAnswer('x').status, labelsMissing: lacking } },
+        'Created',
+      );
+    assert.deepEqual(
+      await fileCard(card),
+      { name: 'cache-the-views-k2q9', labelsMissing: lacking },
+      'the keys its factory requires that it lacks',
+    );
+    sent.splice(1);
+    answer = () => answered(201, cardAnswer('cache-the-views-k2q9', 'pair'), 'Created');
     const [{ url, init }] = sent as [(typeof sent)[number]];
     assert.deepEqual(
       [url, init?.method, new Headers(init?.headers).get('content-type')],
@@ -562,6 +577,9 @@ describe("cardPlace, cardFiling, factoriesOffered: a card's factory and place, t
     assert.equal(byName.get('late')?.factory, 'pair');
     assert.equal(byName.get('late')?.file, 'late.md');
     assert.deepEqual(cardEntryOf(cardObject({ metadata: { labels: { team: 'core' } } })).labels, { team: 'core' });
+    const lacking = [{ key: 'team', takes: ['core', 'web'] }];
+    assert.deepEqual(cardEntryOf(cardObject({ status: { labelsMissing: lacking } })).labelsMissing, lacking);
+    assert.equal(cardEntryOf(cardObject()).labelsMissing, undefined, 'a card that lacks none carries no key');
   });
   test("each card state has a person's word, its sentence and a hue: a run called off is never said cancelled", () => {
     for (const state of CARD_STATES) {
@@ -694,6 +712,19 @@ describe('cardTag, chainsOf: how a card is drawn and how chains are laid out', (
     assert.equal(frames({ state: 'succeeded', phase: 'done' }), 'none');
     assert.equal(frames({ state: 'failed', phase: 'failed' }), 'none');
     assert.equal(cardTag(entry('x', at)), null);
+  });
+  test('a card that lacks label keys its factory requires is tagged with the keys, and its sentence names the values each takes', () => {
+    assert.equal(labelsMissingSaid(undefined), null);
+    assert.equal(labelsMissingSaid([]), null);
+    const one = labelsMissingSaid([{ key: 'team', takes: ['core', 'web'] }]);
+    assert.equal(one?.tag, 'needs team');
+    assert.ok(one?.sentence.includes('team (core, web)'));
+    const two = labelsMissingSaid([
+      { key: 'team', takes: ['core', 'web'] },
+      { key: 'area', takes: [] },
+    ]);
+    assert.equal(two?.tag, 'needs team, area');
+    assert.ok(two?.sentence.includes('team (core, web), area.'));
   });
   test('a chain is a set of cards joined by what they wait on, in columns by how many cards come before each', () => {
     const at = '2026-09-16T10:00:00.000Z';

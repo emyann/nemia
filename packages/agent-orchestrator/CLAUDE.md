@@ -252,7 +252,10 @@ of its kind, never from an older file that looks alike:
   inputs before it is served and rebuilt on a restart: a new input of a run's judgement goes into what it checks too. A judgement's
   views are those of its own run's tasks and its parents', each task's brief left out (`BRIEF_LEFT_OUT`, `src/summary/judgement.verb.ts`):
   read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads
-  (`src/shared-text/shared-text.ts`). Beside a run's
+  (`src/shared-text/shared-text.ts`). A read through the informer (`informerRead`) waits while the first pass of a process that ticks
+  fills it (`firstPass`, closed by the api's `main.ts` before it listens, opened by `informerFilling`'s end and `up`'s), and the pass reads
+  through `informerReadNow`, never the waiting door; a whole list of the runs and the status records are read once for the callers that
+  overlap at one keyspace head (`readOnceAtHead`, `src/keyspace/at-head.store.ts`), holding nothing between reads. Beside a run's
   judgement it keeps the RunList's object built on it (`keepObject`), served exactly while that judgement is (`keptObject`); the
   object's parts no stamp watches — `onDisk`, a folder run's step files, the workflow folder's `warning` — are read on every pass
   (`diskPartsOf`, `src/object/run.verb.ts`), each step's artifacts folder by the run's own read alone: a listed object reads none.

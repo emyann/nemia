@@ -13,7 +13,7 @@ import { beforeEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Tracer } from 'effect';
+import { Effect, Exit, Fiber, Tracer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
@@ -21,7 +21,15 @@ import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { advanceRun, approveRun, startRun, tickRun, runWith as runEngine } from '../runner.ts';
 import { runObject } from '../object/run.verb.ts';
 import { runsSummarized } from '../summary/summary.verb.ts';
-import { Informer, informerMemo, passStarted, type InformerMemo } from './informer.verb.ts';
+import {
+  awaitingFirstPass,
+  firstPassOver,
+  Informer,
+  informerFilling,
+  informerMemo,
+  passStarted,
+  type InformerMemo,
+} from './informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 
 const ROOT = scratch('wf-informer-');
@@ -212,4 +220,49 @@ test('REFUSED: a judgement the informer holds otherwise than a fresh one makes a
   assert.ok(!('unjudged' in served));
   assert.deepEqual(served.status.waitingOnYou, [], 'unverified, the informer answers what it holds');
   await assert.rejects(objectOf(id, informer), (err: Error) => err.message.includes(id) && /WF_VERIFY_REST/.test(err.message));
+});
+
+test('a read begun while the first pass has not ended waits for it, then answers from what the pass kept, judging nothing', async () => {
+  await atItsGate();
+  const informer = informerMemo();
+  awaitingFirstPass(informer);
+  const waiting = judges((traced) => listOf(informer, traced));
+  assert.equal(informer.firstPass.isOpen(), false);
+  await tick(informer);
+  assert.equal(informer.firstPass.isOpen(), true);
+  assert.equal(await waiting, 0, 'it judged no run of its own: the pass had kept each');
+  assert.ok(informer.hits > 0);
+});
+
+test('the first pass holds the gate while it runs, however it ends: done, failed or interrupted', async () => {
+  const informer = informerMemo();
+  const during = Effect.sync(() => informer.firstPass.isOpen());
+  assert.equal(await Effect.runPromise(informerFilling(informer, during)), false, 'closed while the first pass runs');
+  assert.equal(informer.firstPass.isOpen(), true, 'open after it');
+  const failed = informerMemo();
+  assert.ok(Exit.isFailure(await Effect.runPromiseExit(informerFilling(failed, Effect.fail('refused')))));
+  assert.equal(failed.firstPass.isOpen(), true);
+  const interrupted = informerMemo();
+  const fiber = Effect.runFork(informerFilling(interrupted, Effect.never));
+  assert.equal(interrupted.firstPass.isOpen(), false);
+  await Effect.runPromise(Fiber.interrupt(fiber));
+  assert.equal(interrupted.firstPass.isOpen(), true);
+});
+
+test('a fresh informer never waits, and a pass after the first leaves the gate open', async () => {
+  const informer = informerMemo();
+  assert.equal(informer.firstPass.isOpen(), true);
+  passStarted(informer);
+  assert.equal(
+    await Effect.runPromise(
+      informerFilling(
+        informer,
+        Effect.sync(() => informer.firstPass.isOpen()),
+      ),
+    ),
+    true,
+  );
+  awaitingFirstPass(informer);
+  await Effect.runPromise(firstPassOver(informer));
+  assert.equal(informer.firstPass.isOpen(), true);
 });

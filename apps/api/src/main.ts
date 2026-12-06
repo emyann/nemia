@@ -21,16 +21,20 @@
  * port.ts), so a client's first call after a pause is answered rather than reset. Refused first (`Conflict`), binding nothing: a
  * checkout's api on a store that runs an install (`trialRefusal`), unless `NEMIA_ON_INSTALLED=1`. The pass ticks in the api's own
  * repository (`repoOf`) — an install's the folder it was built from, none for an address, where it ticks in the folder it runs in — which
- * is the tick's folder alone: no request is placed on it.
+ * is the tick's folder alone: no request is placed on it. The daemon's informer holds the requests' reads back from the moment the server
+ * listens until the first pass ends, fails or is interrupted, or the daemon's scope closes (`awaitingFirstPass`, `firstPassOver`).
  */
 import fs from 'node:fs';
 import { serve } from '@hono/node-server';
 import { Context, Effect } from 'effect';
 import {
+  awaitingFirstPass,
   BIND_PUBLIC_VARIABLE,
   Conflict,
   currentRelease,
+  firstPassOver,
   holdUrl,
+  Informer,
   claudeTokenStatus,
   loadClaudeToken,
   runMain,
@@ -120,6 +124,8 @@ const listening = Effect.acquireRelease(
 const tickedIn = repoOf(process.env, (at) => fs.statSync(at, { throwIfNoEntry: false })?.isDirectory() ?? false, running) ?? process.cwd();
 
 const asked = args;
+const informer = Context.get(services, Informer);
+if (asked.ticks && informer !== undefined) awaitingFirstPass(informer);
 if (!asked.ticks) await Effect.runPromise(Effect.scoped(Effect.andThen(listening, Effect.never))).catch(fail);
 else
   await runMain(
@@ -131,5 +137,10 @@ else
       quota: (name) => Effect.promise(() => daemonQuota(asker, name, () => engineRead('quota', e.quota(name)))()),
       onTaken: () =>
         Effect.map(listening, (served) => void holdUrl(Context.get(services, StoreRoot), `http://${leaseHostOf(host)}:${served.port}`)),
-    }).pipe(Effect.scoped, Effect.provideContext(services), Effect.ensuring(runtime.disposeEffect)),
+    }).pipe(
+      Effect.scoped,
+      Effect.provideContext(services),
+      Effect.ensuring(informer === undefined ? Effect.void : firstPassOver(informer)),
+      Effect.ensuring(runtime.disposeEffect),
+    ),
   ).catch(fail);

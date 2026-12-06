@@ -7,7 +7,8 @@
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
+import { readOnceAtHead } from '../keyspace/at-head.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { RUNSTATUS_PREFIX, runStatusKey } from '../runs/run-keys.ts';
 import { comparedText, type StatusRecord } from './run-status.ts';
@@ -74,15 +75,24 @@ export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (obs
 /** A run's observed status as the keyspace holds it, and the revision it is at. */
 export type StatusHeld = { readonly record: StatusRecord; readonly revision: number };
 
-/** Every run's observed status the keyspace holds, by the run's id: a value that reads as no record is left out. */
+/** The status records of a keyspace, listed and decoded once for the reads that overlap at one head (`readOnceAtHead`). */
+const heldAtHead = readOnceAtHead((keyspace: Keyspace) =>
+  Effect.map(keyspace.list(RUNSTATUS_PREFIX), ({ records }) => {
+    const held = new Map<string, StatusHeld>();
+    for (const { key, value, revision } of records) {
+      const record = recordIn(value);
+      if (record !== null) held.set(key.slice(RUNSTATUS_PREFIX.length), { record, revision });
+    }
+    return held as ReadonlyMap<string, StatusHeld>;
+  }),
+);
+
+/**
+ * Every run's observed status the keyspace holds, by the run's id: a value that reads as no record is left out. Reads that overlap at one
+ * head share one list and one decode, so the map is read-only.
+ */
 export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* () {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const { records } = yield* keyspace.list(RUNSTATUS_PREFIX);
-  const held = new Map<string, StatusHeld>();
-  for (const { key, value, revision } of records) {
-    const record = recordIn(value);
-    if (record !== null) held.set(key.slice(RUNSTATUS_PREFIX.length), { record, revision });
-  }
-  return held;
+  return yield* heldAtHead(keyspace);
 });

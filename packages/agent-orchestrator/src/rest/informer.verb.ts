@@ -16,6 +16,12 @@
  * judgement is (`keptObject`), and gone with it. The object's parts no stamp watches — what is on disk, a folder run's step files, what
  * the workflow folder says now — are read on every request instead (`diskPartsOf`, object/run.verb.ts).
  *
+ * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it
+ * (`informerRead`) starts once that pass has ended, so a cold start reads the store and judges each run once, whatever the number of
+ * requests that overlap it, as client-go's `WaitForCacheSync` has a reader wait for its cache. The pass reads through `informerReadNow`,
+ * which never waits. A process that will tick closes the gate when it is made (`awaitingFirstPass`), and it opens whatever the pass does
+ * (`firstPassOver`): a process that never ticks never waits.
+ *
  * `WF_VERIFY_REST=1` judges each run the informer answers afresh too, and a read whose answer differs is refused (`answered`): a change
  * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
@@ -23,7 +29,7 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { Context, Effect, Layer } from 'effect';
+import { Context, Effect, Latch, Layer } from 'effect';
 import type { Engine } from '../runtime-client.ts';
 import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
@@ -60,8 +66,8 @@ type Entry<T, O = unknown> = {
 
 /**
  * The informer's memory: each run's entry, where on the engine's feed it has read to (undefined until a read has read the feed), the
- * pass now running (none until a pass starts: `passStarted`), how many answers it gave from memory, and how many of the RunList's
- * objects it served kept (`objectHits`).
+ * pass now running (none until a pass starts: `passStarted`), how many answers it gave from memory, how many of the RunList's
+ * objects it served kept (`objectHits`), and the gate a request waits at while the process's first pass fills it (`firstPass`).
  */
 export type InformerMemo<T = Judgement, O = RunObject> = {
   /**
@@ -76,11 +82,16 @@ export type InformerMemo<T = Judgement, O = RunObject> = {
   pass?: number;
   hits: number;
   objectHits: number;
+  /** Open unless the first pass of a process that ticks is still to end: `informerRead` waits at it, `informerReadNow` does not. */
+  firstPass: Latch.Latch;
 };
 
 /** An informer that holds nothing: what a serving process starts with. */
 export const informerMemo = <T = Judgement, O = RunObject>() =>
-  ({ runs: new Map(), hits: 0, objectHits: 0, cards: cardReadsMemo() }) satisfies InformerMemo<T, O> as InformerMemo<T, O>;
+  ({ runs: new Map(), hits: 0, objectHits: 0, cards: cardReadsMemo(), firstPass: Latch.makeUnsafe(true) }) satisfies InformerMemo<
+    T,
+    O
+  > as InformerMemo<T, O>;
 
 /**
  * The listed object kept for the run `id` on the very entry that holds `judgement`, the one this read was served or judged: none where
@@ -123,6 +134,35 @@ export const informerLayer = () => Layer.sync(Informer, () => informerMemo());
 export const passStarted = (memo: InformerMemo<unknown>) => {
   memo.pass = (memo.pass ?? 0) + 1;
 };
+
+/**
+ * The informer's reads wait from now on until the first pass of the process ends (`firstPassOver`): what a process that will tick does
+ * before it serves, so a request that arrives while `up` adopts and files waits too.
+ * @param memo The informer.
+ */
+export const awaitingFirstPass = (memo: InformerMemo<unknown>) => {
+  memo.firstPass.closeUnsafe();
+};
+
+/**
+ * The waiting reads released: the first pass ended, failed or was interrupted, or the process's daemon ended before any pass.
+ * @param memo The informer.
+ */
+export const firstPassOver = (memo: InformerMemo<unknown>) => memo.firstPass.open;
+
+/**
+ * `pass` run as the pass that fills `memo`: where the informer has had no pass yet, its reads wait until `pass` ends, however it ends
+ * (`firstPassOver`); a later pass runs as it is.
+ * @param memo The informer.
+ * @param pass The pass.
+ */
+export const informerFilling = <A, E, R>(memo: InformerMemo<unknown>, pass: Effect.Effect<A, E, R>) =>
+  memo.pass !== undefined
+    ? pass
+    : Effect.suspend(() => {
+        awaitingFirstPass(memo);
+        return Effect.ensuring(pass, firstPassOver(memo));
+      });
 
 /**
  * Forget the run `id`: a write just touched it, and the next read judges it again.
@@ -241,7 +281,7 @@ const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld' } 
  * nothing. The feed is read through `e`, `verify` is `WF_VERIFY_REST` as the caller's environment gives it, the tips a kept value is
  * checked against are what `git` read, with no process, and `same` says whether a value from memory and one judged afresh agree.
  */
-export const informerRead = Effect.fn('informerRead')(function* <T, O = unknown>(
+export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = unknown>(
   e: Engine,
   memo: InformerMemo<T, O>,
   verify: boolean,
@@ -315,6 +355,23 @@ export const informerRead = Effect.fn('informerRead')(function* <T, O = unknown>
   };
   return read;
 });
+
+/**
+ * `informerReadNow` once the first pass of the process has ended (`firstPass`): what every request reads the informer through. The pass
+ * itself reads through `informerReadNow`, since it is what it waits on.
+ * @param e The engine the feed is read through.
+ * @param memo The informer.
+ * @param verify Whether each answer from memory is judged afresh too.
+ * @param git Where the tips a kept value is checked against are read.
+ * @param same Whether a value from memory and one judged afresh agree.
+ */
+export const informerRead = <T, O = unknown>(
+  e: Engine,
+  memo: InformerMemo<T, O>,
+  verify: boolean,
+  git: BranchReader,
+  same?: (kept: T, fresh: T) => boolean,
+) => Effect.andThen(memo.firstPass.await, informerReadNow(e, memo, verify, git, same));
 
 /**
  * `runs` judged through the informer's `read`: each one it serves (`kept`) from memory, the rest judged off one listing

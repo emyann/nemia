@@ -7,21 +7,14 @@
 import type { GateWait, HoldWait, ReleaseWait, WaitFacts, WaitState, WaitStateOf, WaitToken } from '../../contracts/wait-point.contract.ts';
 import { tryOf, type Approval, type Hold, type Released, type Run } from '../record/record.ts';
 
-export type {
-  GateWait,
-  HoldWait,
-  ReleaseWait,
-  WaitFacts,
-  WaitPointName,
-  WaitState,
-  WaitToken,
-} from '../../contracts/wait-point.contract.ts';
+/** The names of the waits a run's reconcile asks after; a glossary row's type. @public */
+export type { WaitPointName } from '../../contracts/wait-point.contract.ts';
 
 /** The parts of a run a wait reads: its id where it has one, and the records a person's files put on it. */
 export type Waited = Partial<Pick<Run, 'id' | 'approvals' | 'hold' | 'released'>>;
 
 /**
- * Where one wait of a run stands, off that run's records: done, or waiting. Pure.
+ * Where one wait of a run stands, off that run's records: done, or waiting. Pure. Proved by tsverify, which knip cannot see. @public
  * @param token The wait: which point, the run, and for a gate its step and try.
  * @param facts What of the run's records a wait reads (`waitFactsOf`).
  */
@@ -35,7 +28,7 @@ export const waitState: WaitStateOf = (token, facts) => {
  * What of a run's records a wait reads. Pure.
  * @param run The run, as the Run door composed it.
  */
-export const waitFactsOf = (run: Waited) =>
+const waitFactsOf = (run: Waited) =>
   ({
     run: run.id ?? '',
     approvals: (run.approvals ?? []).map((a) => ({ step: a.step, try: a.try })),
@@ -53,13 +46,13 @@ export const gateWait = (run: Waited, step: string, n: number) => ({ point: 'gat
 
 /**
  * The wait of a person's hold on a run. Pure.
- * @param run The run, or its id.
+ * @param run The run's record, or what of it a wait reads: its id is the token's run.
  */
 export const holdWait = (run: Waited) => ({ point: 'hold', run: run.id ?? '' }) satisfies HoldWait;
 
 /**
  * The wait of a person's release of a run's waiters. Pure.
- * @param run The run, or its id.
+ * @param run The run's record, or what of it a wait reads: its id is the token's run.
  */
 export const releaseWait = (run: Waited) => ({ point: 'release', run: run.id ?? '' }) satisfies ReleaseWait;
 
@@ -68,7 +61,7 @@ export const releaseWait = (run: Waited) => ({ point: 'release', run: run.id ?? 
  * @param token The wait.
  * @param run The run.
  */
-export const stateOf = (token: WaitToken, run: Waited) => waitState(token, waitFactsOf(run)) satisfies WaitState;
+const stateOf = (token: WaitToken, run: Waited) => waitState(token, waitFactsOf(run)) satisfies WaitState;
 
 /**
  * The approval of one try of a gate, if a person gave one. Pure.
@@ -112,7 +105,7 @@ export const releasedOf = (run: Waited) =>
   (stateOf(releaseWait(run), run) === 'done' ? run.released : undefined) satisfies Released | undefined;
 
 /** A run with no hold on it, each shape of the run kept. */
-export type Unheld<R> = R extends unknown ? Omit<R, 'hold'> : never;
+type Unheld<R> = R extends unknown ? Omit<R, 'hold'> : never;
 
 /**
  * A copy of a run without the hold on it, as the record read before a person held it. Pure.

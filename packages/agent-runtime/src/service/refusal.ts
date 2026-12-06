@@ -14,6 +14,7 @@ import { ForgetRefused } from './forget.ts';
 import { KeptRefused } from './kept.ts';
 import { CompactRefused } from './compact.ts';
 import { DrainRefused } from './drain.ts';
+import { EndedRefused } from '../harness/detached/ended-refused.ts';
 
 /**
  * The tags of the verbs' refusals, read off their classes: each worded as an `Error` whose `exitCode` is 2, its message led by the
@@ -43,6 +44,7 @@ const REFUSALS = new Set(
     KeptRefused,
     CompactRefused,
     DrainRefused,
+    EndedRefused,
   ].map((refused) => refused.identifier),
 );
 

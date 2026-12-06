@@ -833,6 +833,8 @@ export const UNKEPT = [
   'models',
   'close',
   'watch',
+  'ended',
+  'look',
   'tallied',
   'up',
   'sweep',

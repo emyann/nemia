@@ -28,7 +28,7 @@ import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
-import { roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
+import { clusterRoleBindingPut, roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
 import { plantFactory, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
@@ -202,8 +202,8 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
   test('REFUSED: an undo of what was not applied (Conflict), a decline of what is applied (Conflict)', async () => {
     const waiting = await run(proposeProgram(OWNER, 'story', { objects: [await devChanged('story', 'Again.\n')] }, PLACE));
     assert.equal((await refusalOf(undoProgram(OWNER, 'story', waiting.metadata.name, PLACE)))._tag, 'Conflict');
-    assert.equal((await refusalOf(declineProgram(OWNER, 'story', applied.metadata.name)))._tag, 'Conflict');
-    const declined = await run(declineProgram(OWNER, 'story', waiting.metadata.name));
+    assert.equal((await refusalOf(declineProgram('story', applied.metadata.name)))._tag, 'Conflict');
+    const declined = await run(declineProgram('story', waiting.metadata.name));
     assert.equal(declined.status.phase, 'declined');
   });
 });
@@ -635,7 +635,7 @@ test('a decline made while an apply is under way leaves the proposal declined wi
       'racing',
       name,
       PLACE,
-      () => Effect.flatMap(declineProgram(OWNER, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
+      () => Effect.flatMap(declineProgram('racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
     ),
   );
   assert.equal(after?.status.phase, 'declined');
@@ -651,7 +651,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
   const { phase: _phase, ...status } = read.status;
   const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   assert.equal(claimed.status.phase, 'applying');
-  assert.equal((await refusalOf(declineProgram(OWNER, 'claimed', name)))._tag, 'Conflict');
+  assert.equal((await refusalOf(declineProgram('claimed', name)))._tag, 'Conflict');
   assert.equal((await run(proposalGet('claimed', name))).status.phase, 'applying');
   for (const held of ['same', 'unknown'] as const) {
     assert.deepEqual(
@@ -741,7 +741,7 @@ test('an agent approves where its roles grant the approval and the change, under
   const approved = await run(approveProgram(agentOf('reviewer', 'deleg'), 'deleg', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved');
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
-  await run(roleBindingRemove(OWNER, 'deleg', 'reviewer-approves'));
+  await run(roleBindingRemove('deleg', 'reviewer-approves'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('deleg', p.metadata.name));
   assert.equal(back.status.phase, 'waiting');
@@ -804,7 +804,7 @@ test('a user other than the owner approving is judged by the bindings that name 
     ),
   );
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
-  await run(roleBindingRemove(OWNER, 'tokapp', 'reviewer-ops-as-user'));
+  await run(roleBindingRemove('tokapp', 'reviewer-ops-as-user'));
   await run(proposalsPass(PLACE, () => 'succeeded'));
   const back = await run(proposalGet('tokapp', q.metadata.name));
   assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
@@ -950,7 +950,7 @@ test("REFUSED at confirm: a proposal rule past the agent's roles (Invalid), one 
   );
 });
 
-test("REFUSED at propose: another factory's session (Forbidden), the person's settings, a spec its kind does not read, a stale read, or a decline by an agent", async () => {
+test("REFUSED at propose: another factory's session (Forbidden), the person's settings, a spec its kind does not read, or a stale read", async () => {
   factory('refuse');
   factory('other');
   const object = await devChanged('refuse', 'x\n');
@@ -978,9 +978,6 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   const moved: ProposedObject = { ...object, metadata: { ...object.metadata, resourceVersion: 'not-it' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [moved] }, PLACE)))._tag, 'Conflict');
   assert.equal((await refusalOf(proposeProgram(OWNER, 'default', { objects: [object] }, PLACE)))._tag, 'Invalid');
-  const p = await run(proposeProgram(agentOf('implementer', 'refuse'), 'refuse', { objects: [object] }, PLACE));
-  const decline = await refusalOf(declineProgram(agentOf('reviewer', 'refuse'), 'refuse', p.metadata.name));
-  assert.deepEqual([decline._tag, decline.reason], ['Forbidden', 'person-only']);
   plantFactory(ROOT, 'plain', JSON.stringify({ volumes: [{ path: scratch('wf-proposals-plain-'), readOnly: false }] }));
   const untemplated = await refusalOf(
     proposeProgram(OWNER, 'plain', { objects: [{ ...object, metadata: { name: 'dev' }, verb: 'create' }] }, PLACE),
@@ -994,7 +991,7 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   );
 });
 
-test('a Role and a RoleBinding are proposed, and only the person approves them: an agent at auto is refused person-only even with roles that grant them, the person applies both and each is then read', async () => {
+test('a Role and a RoleBinding are proposed, and approved by a caller that holds every rule they grant: an agent bound to write them but not to read runs is refused escalates, a user bound to admin applies both and each is then read', async () => {
   factory('access');
   const role: ProposedObject = {
     kind: 'Role',
@@ -1017,8 +1014,15 @@ test('a Role and a RoleBinding are proposed, and only the person approves them: 
   assert.equal((await refusalOf(roleGet('access', 'reader')))._tag, 'Missing', 'nothing is written while it waits');
   await bound('access', 'reviewer', ['roles', 'rolebindings'], ['update']);
   const refused = await refusalOf(approveProgram(agentOf('reviewer', 'access'), 'access', filed.metadata.name, PLACE));
-  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'person-only']);
-  const applied = await run(approveProgram(OWNER, 'access', filed.metadata.name, PLACE));
+  assert.deepEqual([refused._tag, refused.reason], ['Forbidden', 'escalates']);
+  await run(
+    clusterRoleBindingPut(OWNER, 'ops-admin', {
+      roleRef: { kind: 'ClusterRole', name: 'admin' },
+      subjects: [{ kind: 'User', name: 'ops' }],
+    }),
+  );
+  const applied = await run(approveProgram({ kind: 'user', name: 'ops', token: null }, 'access', filed.metadata.name, PLACE));
+  assert.deepEqual(applied.status.approvedBy?.by === 'person' ? applied.status.approvedBy.user : undefined, 'ops');
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
   assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);

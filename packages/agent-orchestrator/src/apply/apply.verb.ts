@@ -39,13 +39,13 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
   );
 
 /**
- * Whether a rule's approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or agent that approved
- * it; the owner's outright approval always does.
+ * Whether an approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or the agent that approved
+ * it, against the roles it holds now: a binding taken back takes the approval back.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
     const by = proposal.status.approvedBy;
-    if (by === undefined || by.by === 'person') return true;
+    if (by === undefined) return true;
     const facts = factsOf(proposal, true);
     const caller: Caller | undefined =
       by.agent !== undefined
@@ -54,7 +54,7 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
           ? undefined
           : { kind: 'user', name: by.user };
     if (caller === undefined) return true;
-    const standing = yield* standingOf(place.home, caller, facts);
+    const standing = yield* standingOf(place.home, caller, facts, proposal);
     return proposalApproval(caller, facts, standing).kind === 'approved';
   });
 
@@ -145,7 +145,6 @@ export const applyProgram = Effect.fn('applyProgram')(function* (
   const action = proposalApply({
     at: proposal.spec.applyAt ?? 'approval',
     run: proposingRunOf(run, run === undefined ? undefined : yield* runState(run)),
-    approvedBy: proposal.status.approvedBy?.by ?? 'person',
     current: objects.every((o) => o.current),
     stillApproved: yield* stillApproved(place, factory, proposal),
   });

@@ -21,12 +21,12 @@ import { TaggedError } from 'effect/Data';
 import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
 import { OWNER, PlaceService, sessionCaller, type ProposalCaller, type TokenNeed } from 'agent-orchestrator';
-import { Forbidden, OWNER_USER, TOKEN_COOKIE, type TokenRefusal } from 'objects';
+import { TOKEN_COOKIE, type TokenRefusal } from 'objects';
 import type { NeedOf } from '../../contracts/token-need.contract.ts';
 import { CLAIM_SEGMENT, LINK_CLAIM_PATH, MCP_PATH, OPEN_METHOD, PAIRINGS_PATH } from './paths.ts';
 import type { Presented } from '../../contracts/cookie-renewal.contract.ts';
 import { bearerOf, cookieTokenOf } from '../guard.ts';
-import { type ApiEnv, type Served, traceOf } from '../layer.ts';
+import { type ApiEnv, traceOf } from '../layer.ts';
 import { Forgotten } from '../server/forgotten.ts';
 import { cookieRenewed } from '../server/renewal.ts';
 import { httpsBy, KEPT_SECONDS } from '../server/keeping.ts';
@@ -189,20 +189,3 @@ async function callerOfRequest(c: Parameters<MiddlewareHandler<ApiEnv>>[0]) {
   const presented: Presented = bearer !== undefined ? 'bearer' : cookie !== undefined ? 'cookie' : 'none';
   return { caller: await callerBy(c, token, needOf(c.req.method, path)), presented };
 }
-
-/**
- * A route that is the owner's alone: throws `Forbidden` (403, reason `person-only`) unless the caller of `route` is the user `owner`, as an
- * agent — its session — or another user, held to its bindings, must not act on the machine outside them (approve a pairing, make a
- * first-visit link, mint a token, start a need's fix). Its words name `instead`, what the owner types with their own `nemia`.
- * @param s The request's services, its caller and the place it is answered in.
- * @param route The route the request reached, as the refusal names it.
- * @param instead The command the owner types to do it, as the refusal names it.
- */
-export const personOnly = (s: Served, route: string, instead: string) => {
-  if (s.caller.kind === 'user' && s.caller.name === OWNER_USER) return;
-  const who = s.caller.kind === 'user' ? `the user ${s.caller.name}` : `the agent ${s.caller.agent}`;
-  throw new Forbidden({
-    reason: 'person-only',
-    error: `${route} is the owner's alone, and this request is ${who}'s: the owner types ${instead} with their own nemia, which sends a token they hold.`,
-  });
-};

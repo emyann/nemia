@@ -4,15 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import {
-  ACCESS_RESOURCES,
-  Api,
-  PERSON_APPROVED_RESOURCES,
-  REQUEST_ATTRIBUTES,
-  RESOURCE_PLURALS,
-  RULE_VOCABULARY,
-  attributesUnread,
-} from 'objects';
+import { ACCESS_RESOURCES, Api, MACHINE_RESOURCES, REQUEST_ATTRIBUTES, RESOURCE_PLURALS, RULE_VOCABULARY, attributesUnread } from 'objects';
 
 const plurals = Object.values(RESOURCE_PLURALS);
 
@@ -29,17 +21,22 @@ test('REFUSED: an endpoint left out is named, an entry for none is named, and a 
   assert.ok(wrong.length === 1 && wrong[0]?.startsWith('runs.list '));
 });
 
-test('the access resources are resources of the table, and the person-approved ones are the four role plurals', () => {
+test('the access and machine resources are resources of the table, and the access ones name the four role plurals', () => {
   assert.deepEqual(
-    ACCESS_RESOURCES.filter(
+    [...ACCESS_RESOURCES, ...MACHINE_RESOURCES].filter(
       (access) => !RULE_VOCABULARY.some((entry) => entry.resource === access || entry.resource.split('/')[0] === access),
     ),
     [],
   );
-  assert.deepEqual(
-    [...PERSON_APPROVED_RESOURCES].sort(),
-    [RESOURCE_PLURALS.Role, RESOURCE_PLURALS.ClusterRole, RESOURCE_PLURALS.RoleBinding, RESOURCE_PLURALS.ClusterRoleBinding].sort(),
-  );
+  for (const plural of [
+    RESOURCE_PLURALS.Role,
+    RESOURCE_PLURALS.ClusterRole,
+    RESOURCE_PLURALS.RoleBinding,
+    RESOURCE_PLURALS.ClusterRoleBinding,
+  ]) {
+    assert.ok(ACCESS_RESOURCES.includes(plural));
+  }
+  assert.ok(ACCESS_RESOURCES.includes('folders'));
 });
 
 test('a resource that lists is watched, and an action is a sub-resource that only creates', () => {

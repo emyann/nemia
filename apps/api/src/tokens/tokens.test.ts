@@ -1,8 +1,9 @@
 /**
- * The tokens group (`objects`' `TokensGroup`, tokens.ts), the owner's alone: a token of the owner's mints a token for the owner and one
+ * The tokens group (`objects`' `TokensGroup`, tokens.ts), judged by roles: a token of the owner's mints a token for the owner and one
  * for another user, with an expiry where asked; lists them by name, user and the roles bound to the user, never a token or its digest; and
- * retires one, which the gate then refuses. A token another user holds and a session's are refused 403 on each route, a request with none
- * 401 `token-required`, and a user that is no name 422. Statuses, refusal words and the answers' keys are asserted, never a sentence.
+ * retires one, which the gate then refuses. An admin user's token reaches each route but a credential of the owner's (`owner-credential`),
+ * a session's is refused 403 `ungranted` on each, a request with none 401 `token-required`, and a user that is no name 422.
+ * Statuses, refusal words and the answers' keys are asserted, never a sentence.
  *
  * On the stand-ins: the runtime's test engine, a session's task filed on it and left working (its token live), and the test place; the
  * tokens the test presents minted through the package's `TokenDoor` under the harness's store.
@@ -152,20 +153,20 @@ test('a token retired is refused by the gate from then on, and gone from the lis
   assert.equal((await send('DELETE', '/api/tokens/tokens-never-kept', personToken)).status, 404);
 });
 
-test("REFUSED 403: another user's token, its admin role granting each route, is refused person-only; a session's, no role granting it, ungranted; on each route of the group, nothing minted or retired", async () => {
+test("REFUSED 403: an admin user's token reaches no credential of the owner's (owner-credential), a session's, no role granting it, is ungranted on each route; nothing minted or retired", async () => {
   sessionRunning();
-  for (const [bearer, whose, writes] of [
-    [agentToken, "another user's token", 'person-only'],
-    [sessionToken, "a session's token", 'ungranted'],
+  for (const [bearer, whose, listed, writes] of [
+    [agentToken, "an admin user's token", 200, 'owner-credential'],
+    [sessionToken, "a session's token", 403, 'ungranted'],
   ] as const) {
     for (const [method, url, body, reason] of [
-      ['GET', '/api/tokens', undefined, 'person-only'],
+      ['GET', '/api/tokens', undefined, listed === 200 ? undefined : 'ungranted'],
       ['POST', '/api/tokens', { name: 'tokens-by-an-agent', user: 'owner' }, writes],
       ['DELETE', '/api/tokens/tokens-laptop', undefined, writes],
     ] as const) {
       const res = await send(method, url, bearer, body);
-      assert.equal(res.status, 403, `${whose}: ${method} ${url}`);
-      assert.equal(await reasonOf(res), reason, `${whose}: ${method} ${url}`);
+      assert.equal(res.status, reason === undefined ? 200 : 403, `${whose}: ${method} ${url}`);
+      if (reason !== undefined) assert.equal(await reasonOf(res), reason, `${whose}: ${method} ${url}`);
     }
   }
   const { tokens } = (await (await send('GET', '/api/tokens', personToken)).json()) as TokenList;

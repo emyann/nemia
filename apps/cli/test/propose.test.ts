@@ -126,7 +126,7 @@ function answer(method: string, url: string, body: unknown, authorization: strin
   if (method === 'GET' && url.startsWith('/api/namespaces/f1/proposals/')) return [404, { error: 'none' }] satisfies [number, unknown];
   const judged = /^\/api\/namespaces\/f1\/proposals\/([^/]+)\/(approve|decline)$/.exec(url);
   if (method === 'POST' && judged) {
-    if (judged[1] === 'implementer-nope1') return [403, { error: 'refused', reason: 'person-only' }] satisfies [number, unknown];
+    if (judged[1] === 'implementer-nope1') return [403, { error: 'refused', reason: 'escalates' }] satisfies [number, unknown];
     return [200, proposal(judged[1] ?? '', judged[2] === 'approve' ? 'applied' : 'declined', { objects: [] })] satisfies [number, unknown];
   }
   const roled = /^\/api\/namespaces\/f1\/roles\/([^/]+)$/.exec(url);

@@ -97,7 +97,7 @@ export const heldBy = (c: ClassWord) => c === 'ask' || c === 'none';
 
 /**
  * The client's own verbs (`apps/cli`), which no entry of the table serves, as an agent's fence reads them: a proposal made or undone, and
- * a proposal approved or declined — each an act, which the api judges by who calls (`proposalApproval`; a decline is the person's); the
+ * a proposal approved or declined — each an act, which the api judges by who calls (`proposalApproval`, and a decline by its roles); the
  * server's upgrade (`server upgrade`), asked of the person, which the allow of `nemia server`, a read, would reach unasked without its
  * own rule; and the library's writes (`library add`, `library rm`), classed by their words: no entry of the table serves them, so
  * no class would be read for them without these rows.

@@ -340,8 +340,12 @@ export const ACCESS_MODES = ['record', 'refuse'] as const;
 /** One of `ACCESS_MODES`. */
 export type AccessMode = (typeof ACCESS_MODES)[number];
 
-/** Why the api refuses a call no role grants, at a factory at `refuse` (a 403, `Forbidden`'s `reason`). */
-export const ACCESS_REFUSALS = ['ungranted'] as const;
+/**
+ * Why the api refuses a call (a 403, `Forbidden`'s `reason`): no role grants it (`ungranted`), it would grant more than its caller
+ * holds (`escalates`), it mints or retires a credential that signs in `owner` for a caller that is not `owner` (`owner-credential`), or
+ * it asks of a caller with no user what only a user can do (`no-user`).
+ */
+export const ACCESS_REFUSALS = ['ungranted', 'escalates', 'owner-credential', 'no-user'] as const;
 
 /** One of `ACCESS_REFUSALS`. */
 export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
@@ -680,7 +684,10 @@ export const CALLER_KINDS = ['user', 'agent'] as const;
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
 
-/** Who approved a proposal: the person, or an agent under a rule the person confirmed. */
+/**
+ * Who approved a proposal: a user outright (`person`, the word the record keeps, its `user` naming who), or an agent under a
+ * rule a user confirmed.
+ */
 export const APPROVED_BY = ['person', 'rule'] as const;
 
 /** One of `APPROVED_BY`. */
@@ -708,22 +715,15 @@ export const ROLE_REF_KINDS = ['Role', 'ClusterRole'] as const;
  */
 export const ROLE_ORIGINS = ['builtin', 'user', 'template'] as const;
 
-/**
- * The resources whose change grants access, as a proposal's changes name them: the plural of each role kind. Only the person approves a
- * proposal that changes one, never an agent, whatever its roles.
- */
-export const PERSON_APPROVED_RESOURCES = ['roles', 'rolebindings', 'clusterroles', 'clusterrolebindings'] as const;
-
 /** One of `PROPOSABLE_KINDS`. */
 export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
 
 /**
  * Why a call on a proposal is refused where the caller may not make it (a 403): an approval refused (`proposalApproval`), a proposal in
- * another factory than the caller's (`mayPropose`), or an approval the agent's roles do not grant (`ungranted`), or a write only the
- * person makes (a decline, a role or its binding,
- * which an agent never approves either).
+ * another factory than the caller's (`mayPropose`), an approval the caller's roles do not grant (`ungranted`), or one that would grant a
+ * Role or a binding past what the caller holds (`escalates`).
  */
-export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'ungranted', 'no-rule', 'person-only'] as const;
+export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'ungranted', 'no-rule', 'escalates'] as const;
 
 /** One of `PROPOSAL_REFUSALS`. */
 export type ProposalRefusal = (typeof PROPOSAL_REFUSALS)[number];

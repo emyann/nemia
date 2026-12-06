@@ -21,7 +21,7 @@ const whereOf = (binding: HeldBinding) => binding.namespace ?? 'store-wide';
 
 /**
  * The bindings in a table framed by the look's cut, one row each: its name, where it reaches, the role it grants (its kind and name) and
- * its subjects in words. Bindings are written by the person alone, so a row has no action.
+ * its subjects in words. Bindings are written through the api, so a row has no action.
  */
 export function RoleBindings({ bindings }: { bindings: readonly HeldBinding[] }) {
   return (

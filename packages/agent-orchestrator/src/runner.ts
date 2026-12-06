@@ -650,7 +650,7 @@ export {
   type MachineAddress,
   type Parsed,
 } from './service/index.ts';
-export { OWNER, actorOf, type Caller, type ProposalCaller } from './caller/index.ts';
+export { OWNER, actorOf, grantCallerOf, type Caller, type ProposalCaller } from './caller/index.ts';
 export { proposeProgram, undoProgram } from './propose/propose.verb.ts';
 export { workflowSpecAt, type ProposalPlace } from './propose/current.verb.ts';
 export { workflowSpecOf, type WorkflowSpecRead } from './propose/index.ts';
@@ -677,16 +677,20 @@ export {
 export { RoleDoor, type RoleDoorShape } from './role/role.store.ts';
 export { accessModeOf, accessSet } from './role/access.verb.ts';
 export {
+  adminAlone,
   callVerdictOf,
   grantOf,
+  grantedSomewhere,
   type CallMode,
   type CallModes,
   type CallVerdict,
   type GrantAnswer,
   type GrantCaller,
+  type GrantReach,
   type GrantRequest,
 } from './role/index.ts';
-export { boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
+export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
+export { mintJudged, retireJudged } from './role/role.verb.ts';
 export { ungrantedRecorded } from './role/ungranted.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';

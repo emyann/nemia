@@ -4,9 +4,16 @@
  * one binding covers the request. Pure.
  */
 import type { RoleRule, RoleSubject } from 'objects';
-import type { BoundGrant, GrantBinding, GrantCaller, GrantOf, GrantRequest } from '../../contracts/role-grant.contract.ts';
+import type {
+  BoundGrant,
+  GrantBinding,
+  GrantCaller,
+  GrantOf,
+  GrantRequest,
+  GrantedSomewhere,
+} from '../../contracts/role-grant.contract.ts';
 
-export type { BoundGrant, GrantAnswer, GrantBy, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
+export type { BoundGrant, GrantAnswer, GrantBy, GrantCaller, GrantReach, GrantRequest } from '../../contracts/role-grant.contract.ts';
 
 /**
  * The resource a rule names for `request`: its resource, and `<resource>/<sub-resource>` where it has one.
@@ -90,3 +97,22 @@ export const grantOf: GrantOf = (request, caller, bound) => {
   if (grant === undefined || rule === undefined) return { decision: 'ungranted' };
   return { decision: 'granted', by: { binding: grant.binding, role: grant.role, rule } };
 };
+
+/**
+ * Whether some rule of some binding that holds `caller` names `reach`'s resource and verb, in any factory and of any name: what the MCP
+ * port lists its tools by. A rule limited to its holder's own run counts for a session alone.
+ * @param reach The verb, resource and sub-resource asked.
+ * @param caller Who calls.
+ * @param bound Every binding of the store, each with its role's rules.
+ */
+export const grantedSomewhere: GrantedSomewhere = (reach, caller, bound) =>
+  bound.some(
+    (grant) =>
+      holds(grant, caller) &&
+      grant.rules.some(
+        (rule) =>
+          rule.resources.includes(resourceOf({ ...reach, name: null, factory: null, run: null })) &&
+          rule.verbs.includes(reach.verb) &&
+          (rule.ownRun !== true || caller.kind === 'subject'),
+      ),
+  );

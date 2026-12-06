@@ -1,6 +1,6 @@
 /**
  * What the pass does with an approved proposal (`contracts/proposal-apply.contract.ts`): wait on its run, drop it with a run called off,
- * mark it stale where its objects moved, send a lapsed agent's approval back to the person, or apply it. Pure.
+ * mark it stale where its objects moved, send a lapsed approval back to the person, or apply it. Pure.
  */
 import type { ProposalApply } from '../../contracts/proposal-apply.contract.ts';
 import type { RunStatusWord } from 'objects';
@@ -8,15 +8,15 @@ import { runOver } from '../run-ending/run-ending.ts';
 
 /**
  * What the pass does with an approved proposal: wait while its run goes on, drop it once the run ended, mark it stale where its
- * objects moved, send a rule's approval that no longer holds back to the person, or apply it.
- * @param f The proposal as the pass reads it: when it applies, its proposing run, whether its objects are current, who approved it and
- *   whether a rule's approval still holds.
+ * objects moved, send an approval that no longer holds back to the person, or apply it.
+ * @param f The proposal as the pass reads it: when it applies, its proposing run, whether its objects are current and whether its
+ *   approval still holds.
  */
 export const proposalApply: ProposalApply = (f) => {
   if (f.at === 'run-end' && f.run === 'going') return 'wait';
   if (f.at === 'run-end' && f.run === 'ended') return 'drop';
   if (!f.current) return 'stale';
-  if (f.approvedBy === 'rule' && !f.stillApproved) return 'back-to-person';
+  if (!f.stillApproved) return 'back-to-person';
   return 'apply';
 };
 

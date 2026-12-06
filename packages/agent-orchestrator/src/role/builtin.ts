@@ -6,6 +6,7 @@
 import {
   ACCESS_RESOURCES,
   ANSWER_RESOURCES,
+  MACHINE_RESOURCES,
   OWNER_USER,
   RULE_VOCABULARY,
   type ClusterRole,
@@ -13,32 +14,55 @@ import {
   API_VERSION,
   type RoleRule,
 } from 'objects';
-import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
+import type { AdminAlone, BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
 
 /** The built-in roles' names, in the order they are served. */
 export const BUILTIN_ROLE_NAMES: readonly BuiltinRoleName[] = ['view', 'edit', 'admin'];
 
 /**
- * Whether the built-in role `role` grants `verb` on `resource`: `admin` everything; `edit` everything but what grants or reveals access
- * and what answers what waits on a person; `view` the reads of the rest.
+ * Whether the built-in role `role` grants `verb` on `resource`: `admin` everything; `edit` everything but what grants or reveals access,
+ * what answers what waits on a person and the writes of the machine; `view` the reads of the rest.
  * @param role The built-in role.
  * @param resource A resource as a rule writes it: a plural, or `<plural>/<sub-resource>`.
  * @param verb One of the seven verbs.
  * @param access The resources that grant or reveal access, each a plural covering its sub-resources.
  * @param answers The resources that answer what waits on a person, each matched whole.
+ * @param machine The resources that act on the machine outside every factory, each a plural covering its sub-resources: only
+ * `admin` writes them.
  */
-export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers) => {
+export const builtinGrants: BuiltinGrants = (role, resource, verb, access, answers, machine) => {
   if (role === 'admin') return true;
-  const isAccess = access.some((a) => resource === a || (resource.startsWith(a) && resource.charAt(a.length) === '/'));
-  if (isAccess || answers.includes(resource)) return false;
-  if (role === 'edit') return true;
-  return verb === 'get' || verb === 'list' || verb === 'watch';
+  if (isUnder(resource, access) || answers.includes(resource)) return false;
+  const reads = verb === 'get' || verb === 'list' || verb === 'watch';
+  if (role === 'edit') return reads || !isUnder(resource, machine);
+  return reads;
 };
+
+/**
+ * Whether `resource` is one of `under`, or a sub-resource of one.
+ * @param resource A resource as a rule writes it.
+ * @param under Plurals, each covering its sub-resources.
+ */
+const isUnder = (resource: string, under: readonly string[]) =>
+  under.some((a) => resource === a || (resource.startsWith(a) && resource.charAt(a.length) === '/'));
+
+/**
+ * Whether `verb` on `resource` is `admin`'s alone, beside the answers: what grants or reveals access, or a write of the machine. The api
+ * refuses such a call unless a role grants it, at every access mode.
+ * @param resource A resource as a rule writes it.
+ * @param verb One of the seven verbs.
+ * @param access The resources that grant or reveal access.
+ * @param machine The resources that act on the machine outside every factory.
+ */
+export const adminAlone: AdminAlone = (resource, verb, access, machine) =>
+  isUnder(resource, access) || (!(verb === 'get' || verb === 'list' || verb === 'watch') && isUnder(resource, machine));
 
 /** The rules of the built-in role `role`: one per resource of the vocabulary, with the verbs it grants there. */
 const rulesOf = (role: BuiltinRoleName) =>
   RULE_VOCABULARY.flatMap((entry) => {
-    const verbs = entry.verbs.filter((verb) => builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES));
+    const verbs = entry.verbs.filter((verb) =>
+      builtinGrants(role, entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES, MACHINE_RESOURCES),
+    );
     return verbs.length === 0 ? [] : [{ resources: [entry.resource], resourceNames: [], verbs } satisfies RoleRule];
   });
 

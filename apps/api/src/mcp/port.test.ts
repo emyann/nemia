@@ -237,6 +237,23 @@ for (const era of ERAS)
   });
 
 for (const era of ERAS)
+  test(`${era}: tools/list offers a caller only the tools its roles grant: a view-bound caller is not offered token_ls, an admin-bound one is`, async () => {
+    const offered = async (token: string) => {
+      const client = await connected(app, era, token);
+      const names = (await client.listTools()).tools.map((t) => t.name);
+      await client.close();
+      return names;
+    };
+    const viewer = await offered(userToken(`port-viewer-${era}`, `port-viewer-${era}`, 'view'));
+    const admin = await offered(userToken(`port-admin-${era}`, `port-admin-${era}`, 'admin'));
+    assert.ok(
+      viewer.includes('get') && !viewer.includes('token_ls') && !viewer.includes('hold'),
+      'a view-bound caller is offered reads alone',
+    );
+    assert.ok(admin.includes('token_ls') && admin.includes('hold'), 'an admin-bound caller is offered both');
+  });
+
+for (const era of ERAS)
   test(`${era}: tools/call hold on a planted run holds it, through the endpoint the tool is linked to`, async () => {
     const id = `r-port-held-${era}`;
     planted(id);

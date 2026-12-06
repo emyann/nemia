@@ -22,17 +22,18 @@ import { fromThrow } from '../door/door.store.ts';
 import { linkMarked, linkMinted, pairingApproved, pairingMarked, pairingsListed, type Marked } from './pairing.store.ts';
 
 /**
- * A token for the user `owner` minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a
- * mint that is
- * refused answers a `Conflict` saying the ticket is spent, naming `next`.
+ * A token for the user who approved the ticket, minted at `nowMs` for the claim `marked`, under its name or the first free after it. The
+ * mark stays: a mint that is refused, or a ticket that names no user, answers a `Conflict` saying the ticket is spent, naming `next`.
  * @param marked The claim the store marked, whose name the token takes.
  * @param nowMs The time of the claim, in ms since the epoch.
  * @param next The step that gets a new ticket, as a person is told it.
  */
 const mintedFor = (marked: Marked, nowMs: number, next: string) =>
-  Effect.flatMap(TokenDoor, (door) => door.standing.mintFree(marked.name, OWNER_USER, OWNER_USER, new Date(nowMs))).pipe(
-    Effect.mapError(() => new Conflict({ message: `no token could be minted for this claim, and its ticket is spent: ${next}.` })),
-  );
+  Effect.flatMap(TokenDoor, (door) =>
+    marked.user === undefined
+      ? Effect.fail(new Error('no user'))
+      : door.standing.mintFree(marked.name, marked.user, marked.user, new Date(nowMs)),
+  ).pipe(Effect.mapError(() => new Conflict({ message: `no token could be minted for this claim, and its ticket is spent: ${next}.` })));
 
 /**
  * The pairing `id` claimed with `secret` at `nowMs`: a pairing that waits for its approval answers its phase alone, and the client asks
@@ -110,7 +111,8 @@ const PAIRINGS_LS: Served<PairingList> = {
 /** `nemia pairings approve <code>`. */
 const PAIRINGS_APPROVE: Served<Pairing> = {
   ...PAIRINGS_APPROVE_WORDS,
-  handler: (args: Args) => Effect.flatMap(StoreRoot, (home) => tried(() => pairingApproved(home, String(args.code ?? ''), Date.now()))),
+  handler: (args: Args) =>
+    Effect.flatMap(StoreRoot, (home) => tried(() => pairingApproved(home, String(args.code ?? ''), OWNER_USER, Date.now()))),
 };
 
 /**
@@ -119,7 +121,9 @@ const PAIRINGS_APPROVE: Served<Pairing> = {
  */
 const linkHandler = (args: Args) =>
   Effect.flatMap(StoreRoot, (home) =>
-    tried(() => linkMinted(home, typeof args.base === 'string' ? args.base : boardBase(leaseUrl(home), process.env), Date.now())),
+    tried(() =>
+      linkMinted(home, typeof args.base === 'string' ? args.base : boardBase(leaseUrl(home), process.env), OWNER_USER, Date.now()),
+    ),
   );
 
 /** `nemia open [--base <url>] [--no-browser]`: a link, which the client opens in this machine's browser or prints. */

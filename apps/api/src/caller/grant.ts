@@ -5,6 +5,8 @@
  * every endpoint by the wrapper every group is built with (`readsBounded`, objects/answer-bound.ts).
  */
 import type { GrantCaller, GrantRequest, ProposalCaller } from 'agent-orchestrator';
+
+export { grantCallerOf } from 'agent-orchestrator';
 import { DEFAULT_NAMESPACE, REQUEST_ATTRIBUTES, type ApiEndpointName } from 'objects';
 
 /** `value` as a record of its keys, or none where it is no object. */
@@ -41,23 +43,6 @@ export const grantRequestOf = (endpoint: string, params: unknown, query: unknown
   } satisfies GrantRequest;
   return { request, command: row.command };
 };
-
-/**
- * The caller as the judgement reads it: a user by its name, or the subject an agent's token was minted for.
- * @param caller Who calls.
- */
-export const grantCallerOf = (caller: ProposalCaller) =>
-  (caller.kind === 'user'
-    ? { kind: 'user', name: caller.name }
-    : {
-        kind: 'subject',
-        holds: caller.holds ?? 'agent',
-        name: caller.agent,
-        factory: caller.factory ?? null,
-        run: caller.run ?? null,
-        step: caller.step ?? null,
-        workflow: caller.workflow ?? null,
-      }) satisfies GrantCaller;
 
 /**
  * The words of a call refused because no role grants it (`Forbidden`, reason `ungranted`), where a factory is at refuse or where the person

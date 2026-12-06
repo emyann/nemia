@@ -382,8 +382,23 @@ time in at least 9 of 10 sessions (listed no later than the first touch, and bef
 control's count minus 2. If the control loads it in fewer than 5 of 10, there is no verdict: the skill is not one a session loads even when it is listed. A result
 at the edge of the rule is said to be at the edge. Ten sessions tell a large gap from none, not a small one.
 
-**Figures: not yet measured.** The live run was refused to the step that built the file; the operator runs it, and writes the version, the date, the per-setup table, the
-attachment type that carried a late listing, the tools that made the first touch and the verdict by the rule above, here.
+**Figures, measured on Claude Code 2.1.337, model `claude-opus-5-5`, 2026-12-06**, by the operator on a signed-in machine (the step that built the file was refused
+the live run), 30 sessions, $0.98 in all:
+
+| setup | sessions | listed in time | loaded before the edit | never listed | first touch by | calls a session |
+| --- | --- | --- | --- | --- | --- | --- |
+| `nested-closed` | 10 | 0 | 0 | 10 | Bash 10 | 3 |
+| `nested-open` | 10 | 0 | 0 | 10 | Bash 10 | 3 |
+| `listed` (control) | 10 | 10 | 10 | 0 | Read 6, Bash 4 | 4 (round 1) |
+
+- **The control holds**: listed from the first turn (the `skill_listing` attachment, two calls before the first touch at the median), the skill was loaded through
+  the Skill tool before the edit and its form used in 10 of 10. So an added folder's skill is enabled by its bare name in `Options.skills`.
+- **No late listing was seen**, so no attachment type carried one: in both nested setups the skill was never listed, with the list closed or open.
+- **Every nested session touched the repository by Bash alone and made no Edit or Write call** (three Bash calls each). Claude Code's docs say a nested skill loads on a
+  read or an edit, not on a Bash command, so these 20 sessions never made the touch that is said to list it: they show that a session which works the nested
+  repository through the shell never sees its skill, and say nothing of one that reads or edits it with the file tools.
+- **Verdict by the rule: no build card follows** (0 of 10 listed in time, against the 9 the rule asks). It is not at the rule's edge. What it leaves unmeasured is
+  the paragraph above: a fixture whose nested sessions use Read or Edit.
 
 ## A permission prompt, as `canUseTool` is handed it
 

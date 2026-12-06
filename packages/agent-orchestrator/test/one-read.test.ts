@@ -19,7 +19,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { advanceRun, cancelRun, decideRun, list, retryRun, runObject, startRun, runWith } from '../src/runner.ts';
+import { advanceRun, cancelRun, decideRun, list, retryRun, runObject, runTimelineOf, startRun, runWith } from '../src/runner.ts';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 import { decision } from '../src/decide/decide.ts';
 import { mergedOf } from '../src/branches/branches.store.ts';
@@ -176,6 +176,7 @@ const readers = async (id: string, { pass: passFirst = true } = {}) => {
   assert.ok('decision' in decisionOf, `${id} is judged`);
   const read = decisionOf.decision;
   const object = await stage.runWith(e, Effect.provideService(runObject(theRun(id), { memo: { said: new Map() } }), StoreRoot, ROOT));
+  const clock = await stage.runWith(e, Effect.provideService(runTimelineOf(theRun(id)), StoreRoot, ROOT));
   const pruned = await stage.runWith(e, judging(id));
   const said: Record<string, Said> = {
     tick: {
@@ -217,7 +218,7 @@ const readers = async (id: string, { pass: passFirst = true } = {}) => {
       landed: 'nothing' in read && Boolean(read.nothing?.includes(' merged into ')),
       waitingOn: sorted('waiting' in read ? read.waiting.runs.map((w) => w.run) : []),
     },
-    ...('unjudged' in object
+    ...('unjudged' in object || 'unjudged' in clock
       ? {}
       : {
           object: {
@@ -227,8 +228,8 @@ const readers = async (id: string, { pass: passFirst = true } = {}) => {
             toDecide: decideWord(object.status.toDecide),
             waitingOnYou: sorted(object.status.waitingOnYou),
             waitingOn: sorted((object.status.waiting?.runs ?? []).map((w) => w.run)),
-            tries: triesOn(Object.fromEntries(object.status.steps.map((s) => [s.name, s.timeline]))),
-            checks: checksOn(Object.fromEntries(object.status.steps.map((s) => [s.name, s.timeline]))),
+            tries: triesOn(Object.fromEntries(clock.steps.map((s) => [s.name, s.tries]))),
+            checks: checksOn(Object.fromEntries(clock.steps.map((s) => [s.name, s.tries]))),
           },
         }),
     ...(pruned.facts?.decided ? { prune: { running: pruned.facts.decided === 'running' } } : {}),

@@ -47,6 +47,7 @@ export {
   RunSpecStep,
   RunStatus,
   RunStepStatus,
+  RunTimeline,
   Spent,
   StepAttempts,
   StepCheck,

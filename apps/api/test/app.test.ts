@@ -15,6 +15,7 @@ import {
   runListOf,
   specOf,
   stepOf,
+  timelineOf,
   toldOf,
   triesOf,
   unjudgedOf,
@@ -589,7 +590,6 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         kinds: [],
         graph: { roots: ['implement'], edges: [{ from: 'implement', to: 'review', kind: 'after' }] },
         steps: undefined,
-        timeline: oneTaskTotals(),
       },
     );
     const lines = await linesOf(app, 'r-2');
@@ -686,8 +686,18 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       spent: null,
       budget: null,
       raise: null,
-      timeline: settledTimeline('t-2'),
     });
+    assert.deepEqual(
+      await timelineOf(app, 'r-2'),
+      {
+        ...oneTaskTotals(),
+        steps: [
+          { name: 'implement', tries: settledTimeline('t-2') },
+          { name: 'review', tries: [] },
+        ],
+      },
+      "the run's time as its timeline reads it: the one task, and no try of a step not filed",
+    );
     assert.deepEqual(await closeoutOf(app, 'r-2', 'implement'), { try: 1, closeout: blockedCloseout, unreadable: null });
 
     const reviewTry = {
@@ -757,7 +767,6 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       spent: null,
       budget: null,
       raise: null,
-      timeline: [],
     });
     assert.ok(review.told, 'not filed, so told what it would be given now: implement has run in this workspace, so look there');
     assert.ok(
@@ -998,8 +1007,12 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
       spent: null,
       budget: null,
       raise: null,
-      timeline: settledTimeline('t-6'),
     });
+    assert.deepEqual(
+      (await timelineOf(app, 'r-6')).steps.find((x) => x.name === 'original')?.tries,
+      settledTimeline('t-6'),
+      'its one task on the clock',
+    );
     assert.deepEqual(
       [(await toldOf(app, 'r-6', 'review')).body, specOf(object, 'review')?.after, review.message],
       ['Review it.', ['replacement'], 'pending'],
@@ -2877,19 +2890,19 @@ describe("where a run's time and tokens went, on its list line and its page, and
       };
       writeRun(record);
 
-      const run = (await objectOf(app, 'r-60')).status;
+      const run = await timelineOf(app, 'r-60');
       const [implement, review] = run.steps;
       const words = (
         s: { at: string; filedAt: string | null; spawnedAt: string | null; endedAt: string | null; queued: string; ran: string } | null,
       ) => s && { at: s.at, filedAt: s.filedAt, spawnedAt: s.spawnedAt, endedAt: s.endedAt, queued: s.queued, ran: s.ran };
       assert.deepEqual(
-        implement.timeline.map((x: { try: number; round: number; sessionOf: number | null }) => [x.try, x.round, x.sessionOf]),
+        implement.tries.map((x: { try: number; round: number; sessionOf: number | null }) => [x.try, x.round, x.sessionOf]),
         [
           [1, 1, null],
           [2, 1, null],
         ],
       );
-      assert.deepEqual(words(implement.timeline[0].session), {
+      assert.deepEqual(words(implement.tries[0].session), {
         at: 'ended',
         filedAt: T(0),
         spawnedAt: T(0, 12),
@@ -2897,7 +2910,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
         queued: '12s',
         ran: '19m42s',
       });
-      assert.deepEqual(words(implement.timeline[0].check), {
+      assert.deepEqual(words(implement.tries[0].check), {
         at: 'ended',
         filedAt: T(19, 56),
         spawnedAt: T(19, 57),
@@ -2905,7 +2918,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
         queued: '1s',
         ran: '58s',
       });
-      assert.deepEqual(words(implement.timeline[1].check), {
+      assert.deepEqual(words(implement.tries[1].check), {
         at: 'running',
         filedAt: T(26, 40),
         spawnedAt: T(26, 41),
@@ -2914,7 +2927,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
         ran: 'still running, no end yet',
       });
       assert.deepEqual(
-        implement.timeline[0].used,
+        implement.tries[0].used,
         {
           usage: { responses: 54, toolCalls: 146 },
           used: '54 responses · 146 tool calls · tokens in not measured · tokens out not measured',
@@ -2928,9 +2941,9 @@ describe("where a run's time and tokens went, on its list line and its page, and
         },
         "what each session used, in nemia decide's words, as the step's used is",
       );
-      assert.deepEqual(review.timeline, [], 'a step not filed has no try on the clock');
+      assert.deepEqual(review.tries, [], 'a step not filed has no try on the clock');
       assert.deepEqual(
-        [run.timeline.run.tasks, run.timeline.run.inFlight, run.timeline.run.queued, run.timeline.run.ran, run.timeline.run.wall],
+        [run.run.tasks, run.run.inFlight, run.run.queued, run.run.ran, run.run.wall],
         [4, 1, '17s', '26m15s, 1 still running', 'still going'],
       );
 
@@ -2943,13 +2956,13 @@ describe("where a run's time and tokens went, on its list line and its page, and
       const theirs = timeline(runsNow(root).runs.read('r-60'), views);
       const lessCost = ({ cost, ...total }: { cost: unknown }) => (assert.equal(cost, null, 'nobody priced these sessions'), total);
       assert.deepEqual(
-        { rounds: run.timeline.rounds.map(lessCost), run: lessCost(run.timeline.run) },
+        { rounds: run.rounds.map(lessCost), run: lessCost(run.run) },
         JSON.parse(JSON.stringify({ rounds: theirs.rounds, run: theirs.run })),
         "the package's timeline over the engine's own views, word for word, less the cost the totals carry beside it",
       );
       const lessUsed = (tries: ReadonlyArray<{ used?: unknown }>) => JSON.parse(JSON.stringify(tries.map(({ used: _, ...x }) => x)));
       assert.deepEqual(
-        lessUsed(implement.timeline),
+        lessUsed(implement.tries),
         lessUsed(theirs.steps.implement),
         'each try as the package has it, less used, which the api words as nemia decide does',
       );
@@ -2968,9 +2981,9 @@ describe("where a run's time and tokens went, on its list line and its page, and
           },
         },
       });
-      const again = (await objectOf(app, 'r-60')).status;
+      const again = await timelineOf(app, 'r-60');
       assert.deepEqual(
-        words(again.steps[0].timeline[2].session),
+        words(again.steps[0].tries[2].session),
         {
           at: 'running',
           filedAt: T(40),

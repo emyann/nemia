@@ -51,7 +51,7 @@ export type RunView = Pick<
   RunSpec,
   'brief' | 'repo' | 'place' | 'work' | 'workflowDir' | 'try' | 'baseRef' | 'branch' | 'isolate' | 'after' | 'context'
 > &
-  Omit<RunStatusAnswer, 'graph' | 'steps' | 'timeline'> & {
+  Omit<RunStatusAnswer, 'graph' | 'steps'> & {
     /** The run's whole label map, as its record's `metadata.labels` says it: its own, `workflow`, and `factory` when it names one. */
     readonly labels: Readonly<Record<string, string>>;
     readonly id: string;
@@ -69,7 +69,6 @@ export type RunView = Pick<
       readonly nodes?: RunStatusAnswer['graph']['nodes'];
     };
     readonly steps: readonly RunStep[];
-    readonly timeline: Pick<RunStatusAnswer['timeline'], 'rounds' | 'run'>;
   };
 
 /** The view's spec of a step, from the object's frozen step; null for a step the run froze none of. */
@@ -86,7 +85,7 @@ const specOf = (s: RunSpecStep | undefined) => {
  */
 export const runViewOf = (object: Run) => {
   const { metadata, spec, status } = object;
-  const { graph, steps, timeline, ...judged } = status;
+  const { graph, steps, ...judged } = status;
   return {
     ...judged,
     id: metadata.name,
@@ -112,19 +111,20 @@ export const runViewOf = (object: Run) => {
       ...(graph.nodes ? { nodes: graph.nodes } : {}),
     },
     steps: steps.map(({ status: _word, ...step }) => ({ ...step, spec: specOf(spec.steps.find((s) => s.name === step.name)) })),
-    timeline: { rounds: timeline.rounds, run: timeline.run },
   };
 };
 
 /**
- * When the step's task still at work started: the earliest `spawnedAt` of a session or check of its tries that has not ended, as the
- * orchestrator's `atWork` of the step alone says it; null while none runs.
- * @param step The step, by its tries' timeline.
+ * When the step's task still at work started: the earliest start of its current session (`attempts.latest`) or of a check of its current
+ * try that has started and not ended; null while none runs.
+ * @param step The step, by its attempts and checks.
  */
-export function sinceOf(step: Pick<RunStep, 'timeline'>) {
-  const open = step.timeline
-    .flatMap((t) => [t.session, t.check])
-    .flatMap((span) => (span && span.spawnedAt !== null && span.endedAt === null ? [span.spawnedAt] : []));
+export function sinceOf(step: Pick<RunStep, 'attempts' | 'check' | 'checks'>) {
+  const latest = step.attempts.latest;
+  const open = [
+    ...(latest && latest.endedAt === null ? [latest.startedAt] : []),
+    ...[step.check, ...(step.checks ?? [])].flatMap((c) => (c && c.started !== null && c.ended === null ? [c.started] : [])),
+  ];
   return open.length === 0 ? null : open.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
 }
 

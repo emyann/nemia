@@ -19,37 +19,30 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   apiAnswers(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 }
 
-type TimelineTry = StepView['timeline'][number];
+/** The attempts of a step whose session started at `startedAt` and ended at `endedAt`, null while it runs. */
+const attempts = (startedAt: string, endedAt: string | null) =>
+  ({
+    count: 1,
+    latest: {
+      startedAt,
+      ended: endedAt === null ? null : ('succeeded' as const),
+      endedAt,
+      reason: null,
+      release: null,
+      harness: null,
+      model: null,
+    },
+  }) satisfies StepView['attempts'];
 
-/** A try of a step whose session started at `spawnedAt` and ended at `endedAt`, null while it runs; a check where `check` gives one. */
-const tried = (n: number, spawnedAt: string, endedAt: string | null, check?: [string, string | null]) => {
-  const span = (from: string, to: string | null) => ({
-    taskId: `t-${n}`,
-    at: to === null ? ('running' as const) : ('ended' as const),
-    filedAt: from,
-    spawnedAt: from,
-    endedAt: to,
-    attempts: 1,
-    queuedMs: 0,
-    ranMs: null,
-    queued: '0s',
-    ran: '',
-  });
-  return {
-    try: n,
-    round: 1,
-    session: span(spawnedAt, endedAt),
-    sessionOf: null,
-    said: null,
-    skills: null,
-    check: check ? span(...check) : null,
-    used: null,
-  } satisfies TimelineTry;
-};
+/** A check that started at `started` and ended at `ended`, null while it runs. */
+const checked = (started: string, ended: string | null) =>
+  ({ name: 'check', command: 'npm test', started, ended, taskId: 't-c', verdict: null, refused: null }) satisfies NonNullable<
+    StepView['check']
+  >;
 
-/** The run `runViewOf` is shown: two steps, the first given an agent, its tries `timeline`, in `namespace`. */
-const object = (timeline: TimelineTry[], namespace?: string) => {
-  const view = detail({ id: 'r-1', steps: [step({ name: 'plan', timeline }), step({ name: 'land', timeline: [] })] });
+/** The run `runViewOf` is shown: two steps, the first given an agent, its own fields `own`, in `namespace`. */
+const object = (own: Partial<StepView>, namespace?: string) => {
+  const view = detail({ id: 'r-1', steps: [step({ name: 'plan', ...own }), step({ name: 'land' })] });
   const graph = {
     roots: ['plan'],
     edges: [
@@ -84,29 +77,36 @@ const readOpen = (factory?: string) =>
   });
 
 describe("runViewOf: the one view of a run off its object — its factory from its namespace, each step's agent (agentOf) and since (sinceOf)", () => {
-  test("a step's since is the earliest spawnedAt of a session or check of it that has not ended", () => {
-    const run = object([
-      tried(1, '2026-10-12T10:00:00.000Z', '2026-10-12T10:05:00.000Z'),
-      tried(2, '2026-10-12T10:20:00.000Z', null, ['2026-10-12T10:10:00.000Z', null]),
-      tried(3, '2026-10-12T10:15:00.000Z', null),
-    ]);
-    const [plan, land] = runViewOf(run).steps;
-    assert.equal(sinceOf(plan), '2026-10-12T10:10:00.000Z');
-    assert.equal(sinceOf(land), null, 'a step never tried has none');
+  test("a step's since is the earliest start of its session or check that has not ended", () => {
+    const plan = (own: Partial<StepView>) => runViewOf(object(own)).steps[0];
+    assert.equal(
+      sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null), check: checked('2026-10-12T10:10:00.000Z', null) })),
+      '2026-10-12T10:10:00.000Z',
+    );
+    assert.equal(sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null) })), '2026-10-12T10:20:00.000Z');
+    assert.equal(sinceOf(runViewOf(object({})).steps[1]), null, 'a step never tried has none');
+    assert.equal(sinceOf(plan({ check: checked('2026-10-12T10:10:00.000Z', null) })), '2026-10-12T10:10:00.000Z', 'a running check alone');
+    const ended = checked('2026-10-12T10:06:00.000Z', '2026-10-12T10:07:00.000Z');
+    assert.equal(
+      sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null), check: ended })),
+      '2026-10-12T10:20:00.000Z',
+      'a check that ended is not at work',
+    );
   });
   test('REFUSED: a step all of whose spans have ended has no since', () => {
-    const run = object([
-      tried(1, '2026-10-12T10:00:00.000Z', '2026-10-12T10:05:00.000Z', ['2026-10-12T10:06:00.000Z', '2026-10-12T10:07:00.000Z']),
-    ]);
+    const run = object({
+      attempts: attempts('2026-10-12T10:00:00.000Z', '2026-10-12T10:05:00.000Z'),
+      check: checked('2026-10-12T10:06:00.000Z', '2026-10-12T10:07:00.000Z'),
+    });
     assert.equal(sinceOf(runViewOf(run).steps[0]), null);
   });
   test("the factory is the run's namespace, none for the default factory's", () => {
-    assert.equal(runViewOf(object([], 'harbour')).factory, 'harbour');
-    assert.equal(runViewOf(object([], 'default')).factory, null);
-    assert.equal(runViewOf(object([])).factory, null);
+    assert.equal(runViewOf(object({}, 'harbour')).factory, 'harbour');
+    assert.equal(runViewOf(object({}, 'default')).factory, null);
+    assert.equal(runViewOf(object({})).factory, null);
   });
   test("each step's agent is the one its spec froze, none for a step given none; the graph keeps no input edge", () => {
-    const row = runViewOf(object([]));
+    const row = runViewOf(object({}));
     assert.deepEqual(
       row.steps.map((s) => [s.name, agentOf(s)]),
       [

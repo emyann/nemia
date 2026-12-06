@@ -1,7 +1,8 @@
 /**
  * The reads of one run: its object (`GET /api/runs/:id`) and each step's tries and what it was told, read through the objects' client
  * (`objects.ts`) as `objects` defines them, and the run's lines — the commands a person types and where its workflow's page is, which
- * the api serves by hand beside the object. What the run's pages draw is composed from them (`runViewOf`, `lib/runView.ts`).
+ * the api serves by hand beside the object, and its timeline, where its time went. What the run's pages draw is composed from
+ * them (`runViewOf`, `lib/runView.ts`).
  */
 import { queryOptions } from '@tanstack/react-query';
 import { pace } from '../feed.ts';
@@ -81,6 +82,24 @@ export const runLinesQuery = (id: string) =>
     queryFn: () =>
       call((c) => c.runs.record({ params: { name: id }, query: { include: 'lines' } }), read(RunRecordRead)).then((r) =>
         partOf(r.lines, 'lines'),
+      ),
+    staleTime: Infinity,
+    retry: retryUnlessGone,
+  });
+
+/**
+ * The run's timeline (`RunTimeline`): where its time went, each round, the run in total and each step's tries on the clock, read
+ * beside the object (`record?include=timeline`). Keyed by the stamp of the run's steps (`stepsStamp`), so it is read again
+ * only when a step moves.
+ * @param id The run's id.
+ * @param stamp The stamp of the run's steps (`stepsStamp`): a step that moves reads the timeline again.
+ */
+export const runTimelineQuery = (id: string, stamp: string) =>
+  queryOptions({
+    queryKey: ['runs', id, 'timeline', stamp],
+    queryFn: () =>
+      call((c) => c.runs.record({ params: { name: id }, query: { include: 'timeline' } }), read(RunRecordRead)).then((r) =>
+        partOf(r.timeline, 'timeline'),
       ),
     staleTime: Infinity,
     retry: retryUnlessGone,

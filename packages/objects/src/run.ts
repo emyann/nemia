@@ -23,8 +23,6 @@ import {
   StepFiled,
   StepGate,
   StepUsed,
-  TimelineTotal,
-  TimelineTry,
 } from './run-step.ts';
 export { CheckOutput, SessionReleaseSchema, StepLog, StepUsed } from './run-step.ts';
 import { API_VERSION, listOf } from './meta.ts';
@@ -280,8 +278,8 @@ export const QueuedFor = Schema.Union([
 export type QueuedFor = typeof QueuedFor.Type;
 
 /**
- * A step now: where it stands as codes and in its word, the raise of its cap the package takes (null where none), its tries on the clock
- * (`TimelineTry`), the short of its current try (null while it has none); then all the board shows of it but its tries whole and what
+ * A step now: where it stands as codes and in its word, the raise of its cap the package takes (null where none),
+ * the short of its current try (null while it has none); then all the board shows of it but its tries whole and what
  * it was told (its sub-resources) — its task and place, its folder's files, its note, what it needs of a person, its gate, what was said
  * to it and asked of it, its current try's check and attempts, and what it used, cost and may cost. The lines a person types for it are
  * the command table's, not the step's: the lines read beside the object builds them (`runLines`, lines.verb.ts).
@@ -327,9 +325,6 @@ export const RunStepStatus = Schema.Struct({
   }),
   raise: Schema.NullOr(StepRaise).annotate({
     description: "The raise of the step's cap the package takes, and how it is asked for; null where none.",
-  }),
-  timeline: List(TimelineTry).annotate({
-    description: 'Each try of the step on the clock: its session and check, when each was filed, ran and ended, and what its session used.',
   }),
   current: Schema.NullOr(TryShort).annotate({
     description: 'The short of its current try: its number, round, codes, sign-off and verdict; null while it has none.',
@@ -582,8 +577,8 @@ export type StepCost = typeof StepCost.Type;
 
 /**
  * The run now: the runs list's judged fields (`judgedFields`) — its word and codes, whether it moves, its cost, time at work and tokens,
- * what it waits on, its hold and what a person has to decide — then its graph, where its time went as a whole (`Timeline`'s rounds, run
- * and slot), and each step; and the rest of what the board shows of it but the lines to type, which are the command table's: when it
+ * what it waits on, its hold and what a person has to decide — then its graph and each step; and the rest of what the board shows
+ * of it but the lines to type, which are the command table's: when it
  * started and was called off, what a prune took (with its words, as `nemia get runs` says them) and would find, the runs it is held until,
  * what its sessions read, who it waits on, its gates, a warning on its folder, and the kinds it is behind the files on.
  */
@@ -654,21 +649,6 @@ export const RunStatus = Schema.Struct({
     description: 'What a person has to decide of the run now, as nemia decide says it; null where nothing.',
   }),
   graph: ObjectGraph.annotate({ description: "The run's steps as a graph: its nodes, the edges between them, and its roots." }),
-  timeline: Schema.Struct({
-    rounds: List(TimelineTotal).annotate({ description: 'Each round of each of its loops on the clock.' }),
-    run: TimelineTotal.annotate({ description: 'The run in total on the clock.' }),
-    slot: Schema.NullOr(
-      Schema.Struct({
-        from: Schema.String.annotate({ description: 'The instant the wait for a slot is counted from.' }),
-        filedAt: NullString.annotate({ description: 'When its first task was filed; null while none was.' }),
-        ms: NullNumber.annotate({ description: 'The milliseconds it waited; null where it cannot be measured.' }),
-        queued: Schema.String.annotate({ description: 'The wait in words.' }),
-      }),
-    ).annotate({ description: 'How long it waited for a run slot before its first task was filed; null where it did not.' }),
-  }).annotate({
-    description:
-      "Where the run's time went as a whole: each round of its loops, the run in total, and how long it waited for a run slot before its first task was filed.",
-  }),
   steps: List(RunStepStatus).annotate({ description: "Each step of the run as it stands now, in the workflow's order." }),
   startedAt: NullString.annotate({ description: "When the run's first task was filed; null while nothing of it was." }),
   cancelledAt: NullString.annotate({ description: 'When a person called the run off (nemia cancel); null where nobody did.' }),

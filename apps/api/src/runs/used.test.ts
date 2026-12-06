@@ -15,7 +15,7 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { plantRecord, recordText, runKey, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
-import { objectOf, stepOf } from '../../test/run-reads.ts';
+import { objectOf, stepOf, timelineOf } from '../../test/run-reads.ts';
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);
@@ -145,7 +145,7 @@ describe("a run's object says what its sessions read: each step's classes, peak 
     const plan = await stepNamed('plan');
     assert.deepEqual([plan.used!.read, plan.used!.peak, plan.used!.rebuilt], [null, null, 0]);
     assert.deepEqual(
-      plan.timeline.map((t) => t.used?.read),
+      (await timelineOf(app(), R)).steps.find((x) => x.name === 'plan')!.tries.map((t) => t.used?.read),
       [null],
     );
   });

@@ -16,8 +16,8 @@ import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { addSpend, budgetOf, isRepositoryRun, overBudget, placeOf, type Run, type SpendOf, stepSpend } from '../run.ts';
-import { LOOP_REPLIES, loopSpan, outputFields, type StepSpec } from '../workflow.ts';
+import { budgetOf, isRepositoryRun, overBudget, placeOf, type Run, stepSpend } from '../run.ts';
+import { LOOP_REPLIES, outputFields, type StepSpec } from '../workflow.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 import type { Retry } from '../retry/index.ts';
 import { stepRaise } from '../retry/index.ts';
@@ -31,7 +31,7 @@ import type { UnjudgedStep } from '../summary/judgement.verb.ts';
 import { resultBranches } from '../branches/branches.store.ts';
 import { runLabels } from '../telemetry/telemetry.ts';
 import { metadataLabels } from '../labels/labels.ts';
-import { runStartedAt, type Timeline, type TimelineTotal, type TimelineTry } from '../timeline/index.ts';
+import { runStartedAt } from '../timeline/index.ts';
 import { consumption } from '../views/views.verb.ts';
 import type { Drift } from '../revisions/revisions.ts';
 import { driftNow } from '../revisions/pin.verb.ts';
@@ -46,7 +46,6 @@ import { prunedWords } from '../record/record.ts';
 import { prunedKept } from '../forget/prune/prune.ts';
 import { currentOf, raiseReads, runReading, type RunReading, stepsReading, triesIn } from './read.verb.ts';
 import { saidOf } from '../say/say.ts';
-import { loadedSkillsOf } from '../skills/loaded.verb.ts';
 
 /**
  * What `runObject` is handed beside its services: what a caller's reads keep between requests (`said`, where each blocked session's
@@ -158,20 +157,6 @@ function costOf(run: Run, name: string, at: RunReading) {
 }
 
 /**
- * What a round of a loop cost: the session of each try the package's `timeline` counts in that round — the steps the loop files again
- * (`loopSpan`), a session each once, which a try a recheck reached has none of — added up (`addSpend`).
- */
-function roundSpend(clock: Timeline, steps: readonly StepSpec[], total: TimelineTotal, spendOf: SpendOf) {
-  const looping = steps.find((s) => s.name === total.loop);
-  const names = looping ? loopSpan(steps, looping) : [];
-  return addSpend(
-    names.flatMap((name) =>
-      (clock.steps[name] ?? []).flatMap((t) => (t.round === total.round && t.session ? [spendOf(t.session.taskId)] : [])),
-    ),
-  );
-}
-
-/**
  * Every file a folder run's step folder holds (`folderFiles`), for a person who never opens a terminal; empty where there is no folder. A
  * folder that cannot be read answers with why instead of a list, since the board words an empty list as the step having made nothing.
  * And, unless `listed`, every file of the step's artifacts folder (`artifactsDir`), on every place, named by its closeout or not, linked
@@ -213,13 +198,6 @@ function onDiskOf(run: Run, home: string) {
   const files = path.dirname(artifactsDir(home, run, '_'));
   return { worktrees: isRepositoryRun(run) && fs.existsSync(path.join(home, 'worktrees', run.id)), files: fs.existsSync(files) };
 }
-
-/** The run's timeline: each round with what it cost, by the steps the run is judged by, its own span with what it cost, and its slot. */
-const runTimeline = ({ clock, steps, judged }: RunReading) => ({
-  rounds: clock.rounds.map((r) => ({ ...r, cost: spentOf(roundSpend(clock, steps, r, judged.spendOf)) })),
-  run: { ...clock.run, cost: judged.cost },
-  slot: clock.slot,
-});
 
 /** What the sessions of every try of every step read, by price (`RunRead`), off the run's timeline; null where none of it was measured. */
 const runRead = ({ clock, steps, names }: RunReading) =>
@@ -271,35 +249,15 @@ const sentOf = (
 };
 
 /**
- * What each of a step's tries loaded, each skill with where it was held, null for a try whose session did not say; with no step to find
- * the folders by, no skill's origin is known.
- * @param home The store's root.
- * @param run The run.
- * @param step The step as the run judges it, or undefined where the workflow it froze has none by the name.
- * @param tried The step's tries on the clock.
- */
-const triesLoaded = (home: string, run: Run, step: StepSpec | undefined, tried: ReadonlyArray<Pick<TimelineTry, 'skills'>>) =>
-  step
-    ? loadedSkillsOf(
-        home,
-        run,
-        step,
-        tried.map((t) => t.skills),
-      )
-    : tried.map((t) => t.skills?.map((row) => ({ ...row, origin: null })) ?? null);
-
-/**
  * One step's status (`RunStepStatus`), off what `runObject` read once for the run (`StepAt`), its current try's short read off its tries.
  * One more observation for a blocked session's last line (`lastLineOf`).
  */
 const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
   const home = yield* StoreRoot;
-  const { e, run, steps, views, judged, used, clock, said: memoSaid, listed } = at;
+  const { e, run, steps, views, judged, used, said: memoSaid, listed } = at;
   const taskId = run.steps[name]?.taskId ?? null;
   const judgedStep = steps.find((s) => s.name === name);
   const judgedContext = judgedStep?.context;
-  const tried = clock.steps[name] ?? [];
-  const loaded = triesLoaded(home, run, judgedStep, tried);
   const current = currentOf(home, at, name);
   const tries = triesIn(home, at, name, current);
   const latest = tries.find((t) => t.current);
@@ -309,7 +267,6 @@ const stepStatusOf = Effect.fnUntraced(function* (name: string, at: StepAt) {
     ...stepSaid(judged, name),
     status: stepWord(at, name),
     ...sentOf(run.steps[name]?.sent),
-    timeline: tried.map((t, i) => ({ ...t, used: t.session ? usedOf(t.used, judgedContext) : null, skills: loaded[i] ?? null })),
     current: latest ? tryShort(latest) : null,
     filed: filedIn(filedOf(run.steps[name], views, yield* StoreRoot)),
     taskId,
@@ -348,7 +305,7 @@ const resultOf = (run: Run, steps: readonly StepSpec[]) => {
 };
 
 /**
- * The object's run-level status beyond the list's judged fields, the graph, the timeline and the steps: the rest the board shows but the
+ * The object's run-level status beyond the list's judged fields, the graph and the steps: the rest the board shows but the
  * lines a person types, which are the command table's (`runLines`, lines.verb.ts), not the run's.
  */
 const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
@@ -434,7 +391,6 @@ export const runObjectCore = Effect.fnUntraced(function* (
   const status: RunStatus = {
     ...judgedFields(run, at.judged, at.views),
     graph: runInputGraph(at.steps, at.names),
-    timeline: runTimeline(at),
     steps,
     ...restOf(run, at, kinds),
   };

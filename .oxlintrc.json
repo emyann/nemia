@@ -139,6 +139,7 @@
           "packages/agent-orchestrator/vitest.config.ts": 2,
           "packages/agent-runtime/test/fixtures/waits/never.ts": 1,
           "packages/agent-runtime/test/live-sdk.boundary.test.ts": 3,
+          "packages/agent-runtime/test/live-skills-touch.boundary.test.ts": 1,
           "packages/agent-runtime/test/live.test.ts": 16,
           "packages/agent-runtime/test/remote-agent.test.ts": 1,
           "packages/agent-runtime/vitest.config.ts": 2,

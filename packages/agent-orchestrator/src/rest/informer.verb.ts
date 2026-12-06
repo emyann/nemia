@@ -456,9 +456,10 @@ const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs:
     if (one !== undefined) own.set(run.id, one);
     if (one === undefined || by.verify) afresh.push(run);
   }
-  const listed: Judgements = afresh.length
-    ? yield* judgementsOf(e, home, afresh, by.git, by.store)
-    : { runs: new Map(), views: new Map(), unreadable: new Map() };
+  const listed: Judgements =
+    afresh.length || by.made === undefined
+      ? yield* judgementsOf(e, home, afresh, by.git, by.store)
+      : { runs: new Map(), views: new Map(), unreadable: new Map() };
   for (const [id, made] of own) {
     const fresh = listed.runs.get(id);
     if (by.verify && 'judgement' in made && fresh !== undefined && 'judgement' in fresh && !sameJudgement(made.judgement, fresh.judgement))

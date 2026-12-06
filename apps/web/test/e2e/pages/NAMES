@@ -19,6 +19,7 @@ card
 workflow-step
 agents
 factory-skills
+factory-permissions
 quota-unanswered
 outcome
 folder

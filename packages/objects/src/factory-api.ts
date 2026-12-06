@@ -27,6 +27,7 @@ import {
   FactoryTrusted,
 } from './factory.ts';
 import { FactoryHome } from './factory-home.ts';
+import { FactoryPermissions } from './factory-permissions.ts';
 import { FactoryExport, FactoryImported, FactoryImportWrite, MOVE_CARDS } from './factory-move.ts';
 import { Hire, HireList, HireWrite } from './hire.ts';
 import { LibraryAdd, LibraryAddList } from './library.ts';
@@ -193,6 +194,14 @@ export class FactoriesGroup extends HttpApiGroup.make('factories').add(
   }).annotate(
     OpenApi.Description,
     "Reads a factory's home whole, as a run copies it: every file of its tree's home/ and the digest a run's copy is named by, for a client to render read-only. Answers FactoryHome.",
+  ),
+  HttpApiEndpoint.get('permissions', '/api/factories/:name/permissions', {
+    params: factoryParams,
+    success: FactoryPermissions.annotate({ identifier: 'FactoryPermissions' }),
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Reads a factory's permissions whole: the permission rules of the settings files of its home and each volume with which sessions read each, and for each step of each workflow it runs, its agent, fence, skills and MCP servers. Answers FactoryPermissions.",
   ),
   HttpApiEndpoint.post('import', '/api/factories/:name/import', {
     params: factoryParams,

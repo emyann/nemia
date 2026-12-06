@@ -224,14 +224,25 @@ export type StartFound = {
  * @param workspace The step's workspace, absolute.
  * @param found What the filing found of the run's home, or undefined where it froze none.
  */
-export const startOf = (step: StepSpec, workspace: string, found: StartFound | undefined) =>
+export const startOf = (step: StepSpec, workspace: string, found: StartFound | undefined) => startedAt(step, workspace, found?.home);
+
+/** `sessionStart`, asked of `step` with its workspace and the run's home where it froze one: the one rule the filing and the page read. */
+const startedAt = (step: StepSpec, workspace: string, home: string | undefined) =>
   sessionStart({
     workspace,
-    home: found?.home,
+    home,
     local: !isRemoteHarness(step.harness),
     addsFolders: declarationOf(step.harness ?? DEFAULT_HARNESS)?.can.includes('writableMount') === true,
     writes: !writesNothing(step),
   });
+
+/**
+ * Where `step`'s session starts, as a word: in the run's home, or in its workspace (`sessionStart`, as the filing asks it).
+ * @param step The step: its harness and its fence.
+ * @param hasHome Whether the factory has a home, which a run freezes.
+ */
+export const stepStartsIn = (step: StepSpec, hasHome: boolean) =>
+  startedAt(step, '/workspace', hasHome ? '/home' : undefined).cwd === '/home' ? ('home' as const) : ('workspace' as const);
 
 /**
  * A mount as the runtime takes it: its path, its mode, and whether its rules are the task's own; no switch of a volume's, which the

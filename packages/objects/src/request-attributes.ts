@@ -81,6 +81,7 @@ export const REQUEST_ATTRIBUTES: { readonly [K in ApiEndpointName]: RequestAttri
   'factories.trust': at('create', 'factories', 'trust', 'factory trust'),
   'factories.create': at('create', 'factories', null, 'factory add'),
   'factories.export': at('get', 'factories', 'export', null),
+  'factories.permissions': at('get', 'factories', 'permissions', 'factory permissions'),
   'factories.home': at('get', 'factories', 'home', null),
   'factories.import': at('create', 'factories', 'import', null),
   'factories.adopt': at('create', 'factories', 'adopt', 'factory adopt'),

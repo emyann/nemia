@@ -118,7 +118,7 @@ async function opens(page: Page) {
   await expectForm(page, 'docked', 'at 1600 the sidebar is docked');
   await expectWhole(page, `on ${FACTORY}'s Inbox`);
   await expectVisible(sidebarPlaceOf(page, 'Inbox').and(sidebarPlaceLitOf(page)), "the open factory's Inbox is lit");
-  for (const place of ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills', 'MCP'])
+  for (const place of ['Inbox', 'Runs', 'Proposals', 'Workflows', 'Agents', 'Skills', 'MCP', 'Permissions'])
     await expectVisible(sidebarPlaceOf(page, place), `${FACTORY} lists its ${place}`);
   await countsAre(page, FACTORY, `on ${FACTORY}`);
   await settled(page);
@@ -127,7 +127,7 @@ async function opens(page: Page) {
   await factoryLineOf(page, OTHER).click();
   await expectAt(page, `/factories/${OTHER}/runs`, '', `one press on ${OTHER}'s name opens its Runs`);
   await expectVisible(sidebarPlaceOf(page, 'Runs').and(sidebarPlaceLitOf(page)), `${OTHER} is open, its Runs lit`);
-  await expectCount(sidebarOf(page).locator('[data-sidebar-place]'), 7, 'and only its places are listed');
+  await expectCount(sidebarOf(page).locator('[data-sidebar-place]'), 8, 'and only its places are listed');
   await countsAre(page, OTHER, `on ${OTHER}`);
 
   await settingsOf(page).click();

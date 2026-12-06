@@ -93,8 +93,8 @@ export const FactoryRuns: Story = {
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"]')).toHaveAttribute('aria-current', 'page');
     await expect(canvasElement.querySelector('[data-sidebar-place="runs"] [data-slot="badge"]')).toHaveTextContent('3');
     await expect(canvasElement.querySelector('[data-sidebar-place="inbox"]')).toHaveTextContent('68');
-    await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(7);
-    await expect([...canvasElement.querySelectorAll('[data-sidebar-place]')].at(-1)).toHaveAttribute('data-sidebar-place', 'mcp');
+    await expect(canvasElement.querySelectorAll('[data-sidebar-place]')).toHaveLength(8);
+    await expect([...canvasElement.querySelectorAll('[data-sidebar-place]')].at(-1)).toHaveAttribute('data-sidebar-place', 'permissions');
     await expect(bar.getByRole('link', { name: /MCP/ })).toHaveAttribute('href', '/factories/nemia/mcp');
     await expect(bar.getByRole('link', { name: 'Settings of the factory nemia' })).toBeVisible();
     await expect(bar.getByRole('link', { name: /^Waiting, 4 wait on you/ })).toBeVisible();

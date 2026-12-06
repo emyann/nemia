@@ -221,6 +221,15 @@ export {
   type MoveCards,
 } from './factory-move.ts';
 export { FactoryHome, FactoryHomeFile } from './factory-home.ts';
+export {
+  FactoryPermissions,
+  OfferedByRepository,
+  PermissionRule,
+  PermissionSource,
+  StepNamedSkill,
+  StepPermissions,
+  UnloadedWorkflow,
+} from './factory-permissions.ts';
 /** What a write of a factory or of one of its parts did, on its answer alone. */
 export { FactoryWritten } from './written.ts';
 export {
@@ -584,6 +593,14 @@ export {
   type ChatFrom,
   CALL_STATES,
   type CallState,
+  RULES_HELD_IN,
+  type RulesHeldIn,
+  RULES_READ_BY,
+  type RulesReadBy,
+  SESSION_STARTS_IN,
+  type SessionStartsIn,
+  PERMISSION_EFFECTS,
+  type PermissionEffect,
   SKILL_HELD_IN,
   type SkillHeldIn,
   SKILL_REACHES,
@@ -733,7 +750,13 @@ export {
   filesNamed,
 } from './commands-inbox.ts';
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';
-export { FACTORY_ADD_WORDS, FACTORY_COMMANDS_WORDS, FACTORY_TRUST_WORDS, FACTORY_WORDS } from './commands-factories.ts';
+export {
+  FACTORY_ADD_WORDS,
+  FACTORY_COMMANDS_WORDS,
+  FACTORY_PERMISSIONS_WORDS,
+  FACTORY_TRUST_WORDS,
+  FACTORY_WORDS,
+} from './commands-factories.ts';
 export { FACTORY_SERVER_SIGN_IN_WORDS } from './commands-factories-parts.ts';
 export { FACTORY_ADOPT_WORDS, FACTORY_RESOLVE_WORDS, FACTORY_UPGRADE_WORDS, NO_TRUST } from './commands-factories-templated.ts';
 export { FACTORY_WORDS_WORDS } from './commands-factories-words.ts';

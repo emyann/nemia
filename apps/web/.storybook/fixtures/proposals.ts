@@ -1,9 +1,9 @@
 /**
  * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/Sidebar`):
- * proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`), with the definitions they change
- * as they stand now (`definitionsNow`), so a key the api adds or renames fails the
- * typecheck here first; a factory as the board views it (`factoryView`); a card not started (`unstartedCard`) or queued (`queuedCard`);
- * and the frame's light answer of the runs (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never
+ * proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`, `rulesEdited`), with the
+ * definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails the typecheck here first; a factory
+ * as the board views it (`factoryView`); a card not started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the
+ * runs (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never
  * asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
@@ -258,8 +258,47 @@ export const hireRemoved = (name: string) =>
     },
   }) satisfies Proposal;
 
+/** The factory's rules as they stand: five lines every hired agent is told. */
+const RULES_NOW = [
+  '# Rules',
+  '- Commit on your branch, in small commits.',
+  '- Never push.',
+  '- Run the tests of what you changed.',
+  '- Say a refused call at the top of your sign-off.',
+].join('\n');
+
+/** The factory's attached workflows and rules as they stand, the parts a proposal of it may change. */
+const FACTORY_NOW = { workflows: ['build'], rules: RULES_NOW };
+
+/**
+ * A proposal that edits one line of the factory's rules, waiting.
+ * @param name The proposal's name.
+ */
+export const rulesEdited = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Factory',
+          verb: 'update',
+          metadata: { name: FACTORY, resourceVersion: 'factory-3' },
+          spec: { rules: RULES_NOW.replace('- Never push.', '- Never push, and never merge.') },
+        },
+      ],
+      why: 'a step merged its own branch',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [{ resource: 'factories', name: FACTORY, verb: 'update', access: 'same' }],
+      widens: false,
+    },
+  }) satisfies Proposal;
+
 /** The definitions the proposals here change, as they stand now, under the keys their diffs read them by (`definitionNowQuery`). */
 export const definitionsNow = [
+  [definitionNowKey(FACTORY, 'Factory', FACTORY), FACTORY_NOW],
   [definitionNowKey(FACTORY, 'Hire', 'build.plan'), HIRE_NOW],
   [definitionNowKey(FACTORY, 'Workflow', 'build'), BUILD_NOW],
 ] as const;

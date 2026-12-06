@@ -3,7 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { Proposal, ProposalChange } from 'objects';
 import { ProposalDiff } from './ProposalDiff';
-import { FACTORY, definitionsNow, hireMade, hireRemoved, proposal, reviewGrown, seeded } from '../../../.storybook/fixtures/proposals';
+import {
+  FACTORY,
+  definitionsNow,
+  hireMade,
+  hireRemoved,
+  proposal,
+  reviewGrown,
+  rulesEdited,
+  seeded,
+} from '../../../.storybook/fixtures/proposals';
 
 /** A story's args: the proposal and its first change. */
 const argsOf = (p: Proposal) => ({ factory: FACTORY, proposal: p, change: p.status.changes[0] });
@@ -22,8 +31,8 @@ const linesOf = (canvasElement: HTMLElement, kind: string) => canvasElement.quer
 
 /**
  * What a proposal changes in one definition, under the line its card gives it: a workflow's two fields changed, against it as it stands,
- * the step's body line by line with its context; a hire made, all added and edged as it widens access; a hire removed, all removed; and the
- * definition as it stands still out.
+ * the step's body line by line with its context; one line of the factory's rules edited, against its rules as they stand; a hire made,
+ * all added and edged as it widens access; a hire removed, all removed; and the definition as it stands still out.
  */
 const meta: Meta<typeof ProposalDiff> = {
   title: 'Factory/ProposalDiff',
@@ -41,6 +50,17 @@ export const Changed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-diff-field]').length).toBe(2);
     await expect(linesOf(canvasElement, 'hunk')).toBe(1);
+  },
+};
+
+/** One line of the factory's rules edited: that line removed and added, the lines around it kept, under the factory's rules. */
+export const FactoryRules: Story = {
+  args: argsOf(rulesEdited('nemia-r1l3s')),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector(`[data-diff-field="factory ${FACTORY} · rules"]`)).not.toBeNull();
+    await expect(linesOf(canvasElement, 'removed')).toBe(1);
+    await expect(linesOf(canvasElement, 'added')).toBe(1);
+    await expect(linesOf(canvasElement, 'context')).toBe(4);
   },
 };
 

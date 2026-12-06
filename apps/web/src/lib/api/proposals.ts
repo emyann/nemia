@@ -130,13 +130,27 @@ export const approveProposal = (factory: string, name: string) => proposals.appr
  */
 export const declineProposal = (factory: string, name: string) => proposals.decline(factory, name);
 
+/**
+ * The parts of the factory `name` a proposal of it may change, as they stand now, in the shape the proposal carries them: its workflows
+ * from its spec, and its rules and its instruction from its words, each left out where it has none.
+ * @param name The factory's name.
+ */
+async function factoryNow(name: string) {
+  const [factory, words] = await Promise.all([factories.get(name), factories.words(name)]);
+  return {
+    workflows: [...(factory.spec.workflows ?? [])],
+    ...(words.rules.words !== null && { rules: words.rules.words }),
+    ...(words.instruction.words !== null && { instruction: words.instruction.words }),
+  };
+}
+
 /** The spec of a factory's definition of each kind a proposal carries, read as it stands now; undefined where none is there. */
 const SPEC_NOW: Record<ProposableKind, (factory: string, name: string) => Promise<unknown>> = {
   Workflow: async (factory, name) => (await workflows.get(factory, name)).spec,
   Agent: async (factory, name) => (await agents.get(factory, name)).spec,
   Skill: async (factory, name) => (await skills.get(factory, name)).spec,
   Hire: async (factory, name) => (await hires.get(factory, name)).spec,
-  Factory: async (_factory, name) => (await factories.get(name)).spec,
+  Factory: async (_factory, name) => factoryNow(name),
   McpServer: async (factory, name) => (await mcpServers.list(factory)).items.find((s) => s.metadata.name === name)?.spec,
   LibraryAdd: async (factory, name) => (await libraryAdds.list(factory)).find((a) => a.metadata.name === name)?.spec,
   Role: async (factory, name) => (await roles.list(factory)).items.find((r) => r.metadata.name === name)?.spec,

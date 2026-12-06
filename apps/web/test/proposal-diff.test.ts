@@ -93,3 +93,20 @@ test('the proposed side is merged as apply merges it', () => {
   });
   assert.equal(proposedOf('Workflow', before, undefined), undefined);
 });
+
+test('a README proposed without a frontmatter is written under the one it has, so only its instruction differs', () => {
+  const before = deliver('opus', CHECK_BODY);
+  const proposed = { ...before, readme: 'Deliver it, and say what shipped.' };
+  const changes = fieldChanges('Workflow', 'deliver', before, proposedOf('Workflow', before, proposed));
+  assert.deepEqual(
+    changes.map((c) => c.path),
+    ['workflow deliver · README'],
+  );
+  assert.deepEqual(
+    changes[0]?.lines.filter((l) => l.kind !== 'context'),
+    [
+      { kind: 'removed', text: 'Deliver it.' },
+      { kind: 'added', text: 'Deliver it, and say what shipped.' },
+    ],
+  );
+});

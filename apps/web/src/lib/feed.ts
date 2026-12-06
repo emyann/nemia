@@ -150,7 +150,7 @@ function moveFeed(signal: FeedSignal, ending: boolean) {
   const changed = move.to !== feed;
   feed = move.to;
   if (changed) for (const watcher of watchers) watcher();
-  return move.said;
+  return move.reread;
 }
 
 /** Where the feed stands now. */
@@ -167,13 +167,13 @@ export function subscribeFeed(listener: () => void) {
 }
 
 /**
- * What each status of the feed means for the page's reads: whether the stream carries them (so they slow to the fallback), and whether
- * they are read at once when the status is reached.
+ * What each status of the feed means for the page's reads: whether the stream carries them (so they slow to the fallback). Whether they
+ * are read at once on a move is the move's (`feedMove`): never on the first open.
  */
-export const FEED_READS: Record<FeedStatus, { followed: boolean; reread: boolean }> = {
-  connecting: { followed: false, reread: false },
-  open: { followed: true, reread: true },
-  down: { followed: false, reread: true },
+export const FEED_READS: Record<FeedStatus, { followed: boolean }> = {
+  connecting: { followed: false },
+  open: { followed: true },
+  down: { followed: false },
 };
 
 /**
@@ -192,8 +192,8 @@ export type FeedStart = 'end' | { after: string };
 /** Where a stream opens for a page that was last sent the event `after`, or none: a cursor resumes, and nothing to resume is the end. */
 const startAt = (after: string | undefined) => (after === undefined ? 'end' : { after });
 
-/** What `followFeed` tells the page: the queries to read again, and whether it follows. */
-type FeedSink = { invalidate: (keys: QueryKey[]) => void; status: (status: FeedStatus) => void };
+/** What `followFeed` tells the page: the queries to read again, and when to read every polled one again (`reread`). */
+export type FeedSink = { invalidate: (keys: QueryKey[]) => void; reread: () => void };
 
 /** The timers `followFeed` sets: the browser's, or a test's own. */
 type Timers = {
@@ -283,7 +283,8 @@ const gathered = (sink: FeedSink, frames: Frames, timers: Timers) => {
  *
  * Returns what stops following.
  * @param open Opens a stream of the feed from where it starts: after an event it was sent, or at the feed's end.
- * @param sink What the page is told: the queries to read again, and whether the feed is followed.
+ * @param sink What the page is told: the queries to read again, and when every polled query is read again: where the feed goes down, or
+ * opens again after a drop, never on the first open.
  * @param frames The frames a read of the gathered keys waits for.
  * @param timers The timers the reopening, the grace and the gathering are kept by: the browser's by default, or a test's own.
  */
@@ -296,7 +297,7 @@ export function followFeed(open: (start: FeedStart) => StreamLike, sink: FeedSin
   let grace: ReturnType<typeof setTimeout> | undefined;
   let reopening: ReturnType<typeof setTimeout> | undefined;
   const say = (signal: FeedSignal) => {
-    if (moveFeed(signal, grace !== undefined)) sink.status(feedNow());
+    if (moveFeed(signal, grace !== undefined)) sink.reread();
   };
 
   const reads = gathered(sink, frames, timers);

@@ -78,12 +78,14 @@ const homeEntrySpec = spec<
       condition: ({ input: [pieces, failed], output }) => !(pieces === undefined && failed) || output === 'home',
     },
     waitsOnlyForAnAnswerThatCouldSendOn: {
-      description: 'Home waits exactly while the readiness read has neither answered nor failed, the person has not skipped, and no factory is listed',
+      description:
+        'Home waits exactly while the readiness read has neither answered nor failed, the person has not skipped, and no factory is listed',
       condition: ({ input: [pieces, failed, listsAFactory, skipped], output }) =>
         (output === 'wait') === (pieces === undefined && !failed && !listsAFactory && !skipped),
     },
     theAnswerDecides: {
-      description: 'Once the readiness read answered, a fresh store goes to the welcome and any other stays on Home, unless skipped or a factory is listed',
+      description:
+        'Once the readiness read answered, a fresh store goes to the welcome and any other stays on Home, unless skipped or a factory is listed',
       condition: ({ input: [pieces, , listsAFactory, skipped], output }) =>
         pieces === undefined || listsAFactory || skipped ? true : output === (fresh(pieces) ? 'welcome' : 'home'),
     },

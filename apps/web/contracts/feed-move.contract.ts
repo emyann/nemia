@@ -54,7 +54,8 @@ const feedMoveSpec = spec<(from: FeedStatus, signal: FeedSignal, ending: boolean
       condition: ({ input: [, signal, ending], output }) => (signal === 'failed' && !ending ? output.to === 'down' : true),
     },
     endingHoldsTheStatus: {
-      description: 'While a cut feed is ending, the api reading again or the stream failing leaves the status where it was, and reads nothing',
+      description:
+        'While a cut feed is ending, the api reading again or the stream failing leaves the status where it was, and reads nothing',
       condition: ({ input: [from, signal, ending], output }) =>
         ending && heldWhileEnding(signal) ? output.to === from && !output.reread : true,
     },
@@ -63,7 +64,8 @@ const feedMoveSpec = spec<(from: FeedStatus, signal: FeedSignal, ending: boolean
       condition: ({ input: [, signal], output }) => (bookend(signal) ? !output.reread : true),
     },
     firstOpenReadsNothing: {
-      description: "A move from connecting reads nothing again: the page's first reads were just made, and their pace is already the fast one",
+      description:
+        "A move from connecting reads nothing again: the page's first reads were just made, and their pace is already the fast one",
       condition: ({ input: [from], output }) => (from === 'connecting' ? !output.reread : true),
     },
     rereadOnEachChangeOnceFollowed: {

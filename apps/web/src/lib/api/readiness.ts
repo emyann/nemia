@@ -7,16 +7,21 @@
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
 import { Fix, type FixStart, HarnessTurn, Readiness, ServerRead } from 'objects';
+import { askOnMount } from './mounted.ts';
 import { call, partOf, read, write } from './objects.ts';
 
 /** How often the read is made again while a page shows it: the server sweeps its needs once a minute. */
 const READINESS_EVERY_MS = 60_000;
 
-/** The readiness read, which the Setup page and the frame's banner both read: one key, so a fix's end reads both again. */
+/**
+ * The readiness read, which the Setup page and the frame's banner both read: one key, so a fix's end reads both again. Home's loader
+ * starts it, and a reader that mounts a moment after takes its answer (`askOnMount`).
+ */
 export const readinessQuery = queryOptions({
   queryKey: ['readiness'],
   queryFn: () => call((c) => c.readiness.read(), read(Readiness)),
   refetchInterval: READINESS_EVERY_MS,
+  refetchOnMount: askOnMount,
 });
 
 /**

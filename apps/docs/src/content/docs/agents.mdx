@@ -209,19 +209,21 @@ edited.
 ### Catalogs
 
 A catalog is a repository Nemia reads for items, in either of two shapes: a Claude Code plugin marketplace (a repository with
-`.claude-plugin/marketplace.json`, whose items are plugins) or a plain repository of skills (folders of SKILL.md). `nemia catalogs add
+`.claude-plugin/marketplace.json`, whose items are plugins) or a plain repository of skills (folders of SKILL.md).
 
-<source>` adds one, by owner/repo, a git URL or the absolute path of a git repository; `--ref`, `--name` and `--trust` set the branch or
-tag it follows, the name it is kept under and its label. Nemia fetches one commit and keeps what it read, so listing a catalog never waits
-on the network: `nemia get catalogs` lists them, `nemia get catalog <name> -o yaml` lists a catalog's items, and `nemia catalogs update
-<name>` reads the repository again. The Library's Catalogs page shows the same, and adds a catalog or sets its label; removing one is
-`nemia delete catalog <name>`. A repository that is neither a marketplace nor a repository of skills is refused, and so is a
+- `nemia catalogs add SOURCE` adds one. SOURCE is owner/repo, a git URL or the absolute path of a git repository. `--ref`, `--name` and
+  `--trust` set the branch or tag it follows, the name it is kept under and its label.
+- `nemia get catalogs` lists them, and `nemia get catalog NAME -o yaml` lists a catalog's items.
+- `nemia catalogs update NAME` reads the repository again, and `nemia delete catalog NAME` removes one.
+
+Nemia fetches one commit and keeps what it read, so listing a catalog never waits on the network. The Library's Catalogs page shows the
+same, and adds a catalog or sets its label. A repository that is neither a marketplace nor a repository of skills is refused, and so is a
 marketplace with a plugin that has no name or no source.
 
 Each catalog carries a trust label you set: official, trusted or unreviewed (the label every catalog starts with). It is your word, and
 Nemia changes nothing by it: installing works the same at every level. The label is shown on the catalog and on every skill installed
 from it, and follows the catalog if you change it later. Only you set it: an agent's token is refused. Install a skill of a skill
-repository with `nemia skills add <the catalog's source> --skill <name>`; a marketplace's plugins are listed and not installed yet.
+repository with `nemia skills add SOURCE --skill NAME`, SOURCE being the catalog's source; a marketplace's plugins are listed and not installed yet.
 
 ## What an agent is told: five layers
 

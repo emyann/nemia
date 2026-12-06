@@ -109,39 +109,4 @@ const workQueueSpec = spec<(state: QueueState, move: QueueMove) => QueueStepped>
 });
 
 /** `workQueueStep`'s type, which `src/workqueue/workqueue.ts` takes. */
-export type WorkQueueStep = Implementation<typeof workQueueSpec>;    takeIsFair: {
-      description: 'A take hands the worker the key that has waited longest',
-      condition: ({ input: [s, m], output }) => (m.kind === 'take' && s.queued.length > 0 ? output.taken === (s.queued.at(0) ?? '') : true),
-    },
-    takeOfNothingWaits: {
-      description: 'A take from an empty queue hands nothing and changes nothing',
-      condition: ({ input: [s, m], output }) =>
-        m.kind === 'take' && s.queued.length === 0 ? output.taken === null && unchanged(s, output.state) : true,
-    },
-    neverTwoAtOnce: {
-      description: 'No take hands a key a worker already holds',
-      condition: ({ input: [s, m], output }) => (m.kind === 'take' && output.taken !== null ? !has(s.processing, output.taken) : true),
-    },
-    doneOfAMarkedKeyRunsAgain: {
-      description: 'A key added while it was held is queued again once its worker is done, and is held no more',
-      condition: ({ input: [s, m], output }) =>
-        m.kind === 'done' && has(s.dirty, m.key)
-          ? last(output.state.queued) === m.key && !has(output.state.processing, m.key)
-          : true,
-    },
-    doneOfAnUnmarkedKeyLetsItGo: {
-      description: 'A key nobody added while it was held is neither queued nor held once its worker is done',
-      condition: ({ input: [s, m], output }) =>
-        m.kind === 'done' && !has(s.dirty, m.key)
-          ? !has(output.state.queued, m.key) && !has(output.state.processing, m.key)
-          : true,
-    },
-    doneHandsNothing: {
-      description: 'A done hands no worker a key',
-      condition: ({ input: [, m], output }) => (m.kind === 'done' ? output.taken === null : true),
-    },
-  },
-});
-
-/** `workQueueStep`'s type, which `src/workqueue/workqueue.ts` takes. */
 export type WorkQueueStep = Implementation<typeof workQueueSpec>;

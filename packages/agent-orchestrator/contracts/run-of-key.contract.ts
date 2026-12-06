@@ -37,6 +37,11 @@ const namedUnder = (key: string) => {
   return null;
 };
 
+/**
+ * The first segment of a path, `runOfKey`'s one string step. Verdict: `holdsNoSlash` is not proved — the solver runs out of work on it
+ * (`--work` 15,000,000 and 80,000,000, ten minutes) with no counterexample found; the other three laws prove, and `runOfKey`'s
+ * `aNameIsOneSegment` proves on the strength of `holdsNoSlash`, taken as stated.
+ */
 const firstSegmentSpec = spec<(rest: string) => string>({
   ensures: {
     holdsNoSlash: {
@@ -51,9 +56,9 @@ const firstSegmentSpec = spec<(rest: string) => string>({
       description: 'A path with no slash is its own first segment',
       condition: ({ input: [rest], output }) => (rest.includes('/') ? true : output === rest),
     },
-    endsAtTheSlash: {
-      description: 'A path with a slash continues, after its first segment, with that slash',
-      condition: ({ input: [rest], output }) => (rest.indexOf('/') < 0 ? true : rest.charAt(output.length) === '/'),
+    isTheTextToTheSlash: {
+      description: 'The first segment of a path is its text up to the first slash, or all of it where it has none',
+      condition: ({ input: [rest], output }) => (rest.indexOf('/') < 0 ? output === rest : output === rest.slice(0, rest.indexOf('/'))),
     },
   },
 });

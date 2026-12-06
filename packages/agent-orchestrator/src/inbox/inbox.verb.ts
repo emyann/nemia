@@ -456,18 +456,16 @@ const entriesNow = Effect.fnUntraced(function* () {
 
 /**
  * `runs`, the runs a pass holds, and the run each card of `files` was started from that it does not hold — a card's run that finished
- * and left the working set — found by the card's claim (`runs.fromCards`) and kept in `kept`, so each is read once. A card nothing was
- * started from is asked again on every call.
+ * and left the working set — found by the card's claim (`runs.fromCards`) and kept in `kept`, so each is read once. Only a card another
+ * card waits on (`after:`) is looked for, since the waiting card needs to know whether its run is released: a store of many finished
+ * cards reads none of them for a start. A card nothing was started from is asked again on every call, by its claim alone.
  * @param files The inbox folder's entries.
  * @param runs The runs the pass holds.
  * @param kept The runs found by their card, by the card's name, kept across calls; none where the caller keeps none.
  */
 const withCardRuns = Effect.fnUntraced(function* (files: readonly ReadFile[], runs: readonly Run[], kept: Map<string, Run> = new Map()) {
   const covered = new Set(runs.flatMap((run) => (run.from === undefined ? [] : [run.from.inbox])));
-  const wanted = files
-    .filter((f) => f.file.endsWith('.md'))
-    .map((f) => f.file.slice(0, -'.md'.length))
-    .filter((name) => !covered.has(name) && !kept.has(name));
+  const wanted = namedAfter(files, (name) => covered.has(name) || kept.has(name)).filter((name) => !covered.has(name) && !kept.has(name));
   if (wanted.length > 0) for (const run of yield* (yield* RunDoor).runs.fromCards(wanted)) if (run.from) kept.set(run.from.inbox, run);
   const held = new Set(runs.map((run) => run.id));
   return [...runs, ...[...kept.values()].filter((run) => !held.has(run.id))] satisfies Run[];

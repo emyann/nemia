@@ -192,6 +192,32 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
     return outcome === 'succeeded' || outcome === 'failed' || outcome === 'cancelled' ? (outcome satisfies RunState) : undefined;
   }).pipe(Effect.provideService(StoreRoot, home), Effect.orElseSucceed(() => undefined));
 
+/**
+ * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
+ * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds. A run that
+ * finished keeps its mark until it leaves the working set, and one may still have a stale status for a moment after a retry, so a mark of a
+ * finished run is no difference. Dies naming the runs on a difference: a write that named a run without marking it would leave the run
+ * unreconciled for good.
+ */
+const marksVerified = Effect.fnUntraced(function* () {
+  const door = (yield* RunDoor).runs;
+  const marked = new Set(yield* door.opened());
+  const ids = (yield* door.list()).map((r) => r.id);
+  const held = yield* runStatusesHeld(ids);
+  const unmarked = ids.filter((id) => {
+    const outcome = held.get(id)?.record.status.outcome;
+    return outcome !== 'succeeded' && outcome !== 'failed' && outcome !== 'cancelled' && !marked.has(id);
+  });
+  const known = new Set(ids);
+  const orphans = [...marked].filter((id) => !known.has(id));
+  if (unmarked.length === 0 && orphans.length === 0) return;
+  return yield* Effect.die(
+    new Error(
+      `the open marks differ from the records: ${unmarked.length} unfinished run(s) have no mark (${unmarked.slice(0, 5).join(', ')}) and ${orphans.length} mark(s) name no record (${orphans.slice(0, 5).join(', ')}): a write that names a run must open its mark through the Run door (src/runs/records.store.ts, withOpenMarks)`,
+    ),
+  );
+});
+
 /** Where the pause says it was lifted by hand and by whom, as `emitFeed` takes it: none where it was not. */
 const resumedOf = (home: string) => {
   const resumed = readResumed(home);
@@ -292,6 +318,7 @@ export const storeStep = Effect.fn('storeStep')(function* (e: Engine, ws: Workin
   yield* liftedLapsed();
   const ran = yield* tried(() => ceilings(config));
   yield* tried(() => within('act', () => recordCeilings(home, ran)));
+  if (verify) yield* marksVerified();
   const runs = openRuns(ws);
   noteSeen({ runs: runs.length });
   const pause = yield* tried(() => readPause(home));

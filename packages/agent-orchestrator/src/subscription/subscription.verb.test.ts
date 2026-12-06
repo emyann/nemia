@@ -154,14 +154,14 @@ describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what 
     await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--digest-every', '0']));
     await typed(UNSUBSCRIBE, ['taken']);
   });
-  test("REFUSED: the name nemia, Nemia's own, given or taken away by hand, naming nemia level; her keeper's stays", async () => {
+  test("REFUSED: the name nemia, Nemia's own, given or taken away by hand, naming the binding that turns her on; her keeper's stays", async () => {
     const given = await refusal(() => typed(SUBSCRIBE, ['nemia', 'nemia']));
     assert.match(given, /^the subscription nemia is Nemia's own/);
-    assert.match(given, /nemia level semi-auto/);
+    assert.match(given, /nemia apply -f binding\.yaml/);
 
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
     putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 0 });
-    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['nemia'])), /^the subscription nemia is Nemia's own.*nemia level manual/);
+    assert.match(await refusal(() => typed(UNSUBSCRIBE, ['nemia'])), /^the subscription nemia is Nemia's own.*RoleBinding/);
     assert.deepEqual(
       listSubscriptions(ROOT).map((s) => s.name),
       ['nemia'],

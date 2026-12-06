@@ -61,8 +61,6 @@ export const TEAM_NAMES: Baseline = {
   'packages/agent-orchestrator/src/inbox/inbox.model.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/inbox/inbox.store.test.ts': { count: 3, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/inbox/inbox.test.ts': { count: 4, ...TEAM_MOVES.fixtures },
-  'packages/agent-orchestrator/src/level/level.store.test.ts': { count: 7, ...TEAM_MOVES.fixtures },
-  'packages/agent-orchestrator/src/level/level.test.ts': { count: 13, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/meter/step.test.ts': { count: 8, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/nemia/nemia.test.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'packages/agent-orchestrator/src/roster/fills.store.test.ts': { count: 23, ...TEAM_MOVES.fixtures },

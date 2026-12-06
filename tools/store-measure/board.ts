@@ -12,7 +12,7 @@ import { getJson, type App } from './report.ts';
  * The reads a board makes, each with the pace it is sent at, in ms (null where it is asked once, when the board opens):
  * `runList` (`/api/runs?limit=50`, `pace(5_000)` in `apps/web/src/lib/api/runs.ts`), `runFrame` (the runs not finished,
  * `openRunsQuery`, 5 s),
- * `level` (`/api/level`, `levelQuery` in `apps/web/src/lib/api/nemia.ts`, 5 s), `readiness` (`/api/readiness`, `READINESS_EVERY_MS`, 60 s),
+ * `level` (the key keeps its name so the baselines compare: the status read, `/api/nemia`, `nemiaQuery` in `apps/web/src/lib/api/nemia.ts`, 5 s), `readiness` (`/api/readiness`, `READINESS_EVERY_MS`, 60 s),
  * `factories` (`/api/factories`, `factoriesQuery`, which has no interval) and `cards` (each factory's cards in play,
  * `/api/namespaces/<ns>/cards`, `INBOX_FRESH_MS` in `apps/web/src/lib/api/inbox.ts`, 10 s, once for each namespace `factories` named).
  */
@@ -37,7 +37,7 @@ export type BoardsRead = { reads: Partial<Record<BoardRead, ReadTally>>; unanswe
 const URLS = {
   runList: '/api/runs?limit=50',
   runFrame: '/api/runs?fieldSelector=status.state!%3Dfinished',
-  level: '/api/level',
+  level: '/api/nemia',
   readiness: '/api/readiness',
   factories: '/api/factories',
 } as const;

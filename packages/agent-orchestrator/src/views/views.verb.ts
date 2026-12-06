@@ -307,7 +307,7 @@ export type Bridge = { url: string | null; why: string | null };
  * Whether a task's session is reachable on the web, off views already read (`TaskView.bridge`): its link where the bridge is up, why not
  * where it was asked and is not, and null where the task was not filed bridged, or is not viewed. Costs no observation of its own.
  *
- * Exported, log-free, for a consumer that shows a person where to reach a session, as `nemia level` and a run's step detail do.
+ * Exported, log-free, for a consumer that shows a person where to reach a session, as `nemia status` and a run's step detail do.
  * @param views The engine's views of tasks, already read, by task id.
  */
 export const bridgeOf = (views: ReadonlyMap<string, TaskView>) => (taskId: string) => {

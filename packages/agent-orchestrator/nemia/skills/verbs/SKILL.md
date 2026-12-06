@@ -125,20 +125,14 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                every line.
                                each tool's words: tools.md#wait
                                on the port: wait
-  nemia level [manual|semi-auto|auto] [--factory <name> [--for <duration> | --end]]
-                               Nemia, the store's own agent: bare, where she is, each factory's level and
-                               how to reach her; a level sets the store's, which every factory follows
-                               unless it has its own; --factory sets that factory's, --for raises it for
-                               a stretch (90m, 2h, 1d; up to 7d) and --end ends the raise. semi-auto keeps
-                               her session: what waits on you (a gate, a step's question, a loop out of
-                               rounds, a cap) is asked of you, and a write that cannot be undone or
-                               changes your settings or a factory; the rest is hers. auto is semi-auto,
-                               but an answer your confirmed list allows in the run's state is given
-                               unasked (nemia policy <agent>). A factory at manual is left alone, and her
-                               session stops once none is above manual
-                               reads bare; prompts the person given manual, semi-auto, auto, --factory, --for, --end
-                               each tool's words: tools.md#level, tools.md#level_set
-                               on the port: level, level_set
+  nemia status
+                               Nemia, the store's own agent: where she is, how to reach her, and each
+                               binding that names her (the factory and the role). A factory she is bound
+                               to nothing in is left alone; edit lets her act and asks you what waits on
+                               you; admin lets her answer too, under the rules you confirmed
+                               (nemia policy <agent>). Her session stops once no binding names her
+                               each tool's words: tools.md#status
+                               on the port: status
   nemia memory [<fact>]
                                what Nemia keeps of the store: bare, her facts' names; given one, its
                                words. Read only: her session alone writes them
@@ -205,11 +199,10 @@ They write nothing: run them unasked, as often as you need. One that sets with s
                                version, off their records; and a newer release, where the daemon's
                                release check read one. --json: the whole answer
                                CLI only: it says which code the command runs from; the api answers its own at GET /api/server?include=version
-  nemia admit [--at-least <level>] [--auto <agent>]
+  nemia admit [--auto <agent>]
                                a call's admission: the call a session is about to make, on stdin, answered
                                ask where it answers what waits on you;
-                               --at-least: deny a call acting on a run or a factory below the level;
-                               --auto: let through, for a run of a factory at auto, an answer the agent's
+                               --auto: let through an answer the agent's
                                rules you confirmed allow in the run as it stands (nemia policy <agent>)
                                CLI only: a session's hook asks it before each call, on its own machine
   nemia decide <runId> [--sensitive <globs>]

@@ -68,10 +68,6 @@
               "why": "the word's own sense, in a doc"
             },
             {
-              "path": "packages/agent-orchestrator/src/nemia/level.verb.ts",
-              "why": "the word's own sense: a session accepts a prompt"
-            },
-            {
               "path": "packages/agent-orchestrator/src/trust/trust.ts",
               "why": "the word's own sense: a person accepts a prompt of trust"
             }
@@ -729,11 +725,6 @@
           "card": "api: Tokens sign in a user, and the owner is one"
         }
       ]
-    },
-    {
-      "term": "Token floor",
-      "meaning": "what a request of any caller but the owner (a session, a command node, a program or another user's token) meets after its roles let it through (`floorOf`, `packages/agent-orchestrator/src/admission/floor.ts`, proved by `packages/agent-orchestrator/contracts/token-floor.contract.ts`): a write only in a factory at the level the call needs (a session's call into its own factory needs none), and an answer to what waits on the person only where a rule the person confirmed lets it through at `auto`, unless the caller's own harness asks the person. A command the person keeps is refused by the roles at every access mode unless one grants it, and a user other than the owner is held to its bindings at every access mode (`grantAnswered`, `callVerdictOf`). Read afresh on each request (`agentFloor`, `packages/agent-orchestrator/src/admission/floor.verb.ts`); a refusal is a 403 `Forbidden` with its reason (`FLOOR_REFUSALS`).",
-      "type": "FloorAnswer"
     },
     {
       "term": "Show",

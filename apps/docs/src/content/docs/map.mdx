@@ -66,7 +66,7 @@ on the runtime's page, and [A2A](/a2a/) for how the runtime reaches each harness
 
 **It owns** what a session means. It reads a folder of Markdown as a workflow and runs it: which task to start next, what a person
 must decide, and what the run's record says. It also owns run slots, worktrees, where a run's branch stands, what a check means, budgets across tries,
-gates, the inbox, factories, levels, stats, and agent definitions. Its decisions also come from one pure function, `assess`, in
+gates, the inbox, factories, stats, and agent definitions. Its decisions also come from one pure function, `assess`, in
 `packages/agent-orchestrator/src/tick/assess.ts`. The daemon ticks: it reads the world, asks `assess`, and acts.
 
 **It never touches** whether the work is good: a step decides that, through an agent or a check. It imports no harness library, and
@@ -81,8 +81,8 @@ run; and `agent-orchestrator/workflow` (`packages/agent-orchestrator/src/workflo
 [How a run lives](/how-a-run-lives/) shows how a run moves through it, pass by pass. Workflows, agents, and factories each have their
 own page: [Workflows](/workflows/), [Agents](/agents/), [Factories](/factories/).
 
-**Nemia, the store's built-in agent,** is a long-lived session. The daemon's keeper starts her while any factory is above `manual`,
-and stops her once none is. Her levels, her state machine, and what she may do are on [her page](/nemia/).
+**Nemia, the store's built-in agent,** is a long-lived session. The daemon's keeper starts her while a binding names her,
+and stops her once none does. Her roles, her state machine, and what she may do are on [her page](/nemia/).
 
 ## The API
 

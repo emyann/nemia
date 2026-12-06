@@ -2462,24 +2462,22 @@ The store's own agent on a long-lived session, woken by her subscription to the 
 `nemia-the-system-agent-a-lon-kwf1` and `amend-the-nemia-intent-one-n-y2vp`, at the level the owner named Semi-auto: she reads freely,
 and every write she proposes is asked of the person at a prompt, over Remote Control.
 
-- **`nemia level [manual|semi-auto]`** (`src/nemia/level.verb.ts`, also `GET` and `PUT /api/level`) writes the person's switch,
-  `$WF_ROOT/nemia/level.json` (`{ level, since, task }`), its one writer. Bare, it says her level, her task's phase, how to reach her
-  session (`claude attach <8 characters>`, measured, or the web link the session shows) and any allow rule a person gave her at a prompt,
-  read from her folder's local settings. `auto` is refused as to come (slice 6), as is a word that is no level (`Invalid`). `semi-auto`
-  is accepted whatever her folder's trust: the keeper reads it each beat (`trustedFolder`, the runtime's), and on a beat that owes her
-  session and finds her folder not trusted (`untrusted`) it makes the folder and gives the trust itself (`trustFolder`, the runtime's),
-  then files her in the same beat. That is safe because the folder is Nemia's own: the store makes it and only Nemia writes it. No person
-  runs a command for it. Only a refused write reaches a person: the keeper records its words, which name the fix
-  (`$WF_ROOT/nemia/untrusted.json`, there only while it is refused), `nemia level` and `GET /api/level` answer them as `untrusted`, the
-  board shows them beside the switch and in its empty state, and `nemia doctor` lists them as the `nemia-folder` piece; the next beat
-  that owes her session asks again. A factory's places are another matter: each is given its trust when a person adds it (`nemia
-  factory add`, `apply`, `trust`), since a repository's settings are another party's.
+- **`nemia status`** (`src/nemia/status.verb.ts`, also `GET /api/nemia`) says where she is: her task's phase, how to reach her
+  session (`claude attach <8 characters>`, measured, or the web link the session shows), each binding that names her, and any allow rule a
+  person gave her at a prompt, read from her folder's local settings. The keeper trusts her folder itself: it reads `trustedFolder` (the
+  runtime's) each beat, and on a beat that owes her session and finds her folder not trusted (`untrusted`) it makes the folder and gives
+  the trust (`trustFolder`, the runtime's), then files her in the same beat. That is safe because the folder is Nemia's own: the store
+  makes it and only Nemia writes it. No person runs a command for it. Only a refused write reaches a person: the keeper records its words,
+  which name the fix (`$WF_ROOT/nemia/untrusted.json`, there only while it is refused), `nemia status` and `GET /api/nemia` answer them as
+  `untrusted`, the board shows them beside her bindings and in its empty state, and `nemia doctor` lists them as the `nemia-folder` piece;
+  the next beat that owes her session asks again. A factory's places are another matter: each is given its trust when a person adds it
+  (`nemia factory add`, `apply`, `trust`), since a repository's settings are another party's.
 - **The keeper** (`keep`, `src/nemia/keep.verb.ts`), forked by `up` beside the deliverer, beats every 5 s and acts on what her
-  machine owes (`nemiaDue`, `src/nemia/nemia.ts`): while a factory is above `manual`, her task filed, then her subscription put, and
-  she never rests; a message in her chat files her at any level, each task named `nemia-<when filed>` and listed in her record
-  (`nemia/session.json`), a new one resuming the last (`resumeFrom`); at `manual`, her subscription dropped, and after 15 quiet minutes
+  machine owes (`nemiaDue`, `src/nemia/nemia.ts`): while a RoleBinding or ClusterRoleBinding names her, her task filed, then her subscription put, and
+  she never rests; a message in her chat files her bound or not, each task named `nemia-<when filed>` and listed in her record
+  (`nemia/session.json`), a new one resuming the last (`resumeFrom`); with none, her subscription dropped, and after 15 quiet minutes
   (`NEMIA_REST_AFTER`) her task put to rest. A task stopped or ended from outside is not filed again until the person speaks — the
-  keeper never fights the person — and a message or a level set then gives a fresh one. Her task is long-lived (`restartPolicy: 'Always'`,
+  keeper never fights the person — and a message then gives a fresh one. Her task is long-lived (`restartPolicy: 'Always'`,
   `background: true`, Remote Control on), in `$WF_ROOT/nemia/`, at `permissionMode: auto`, with every factory's folders mounted
   read-only and her memory writable; her instruction is written at filing, the shipped one followed by the person's custom one (a
   change while she is kept is told, *Her custom instruction told*, below). At 5b
@@ -2488,7 +2486,7 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   classes (`nemiaFence`), the store outside her folder is denied her edits (`storeDenies`), and `readNemia` refuses an askTools: line.
   Her settings put the daemon's own `nemia` first on her `PATH` (`ownBin`).
 - **Her subscription is `nemia`**, its filter `-l waits=person -l reason=ToolDenied` (`NEMIA_SELECTORS`), and a digest once a day; `nemia apply -f subscription.yaml` and `nemia
-  unsubscribe nemia` are refused, pointing to `nemia level` (`Conflict`).
+  unsubscribe nemia` are refused, pointing to the binding that turns her on (`Conflict`).
 - **`nemia memory [<fact>]`** (`src/nemia/memory.verb.ts`, also `GET /api/nemia/memory[/:fact]`) lists the facts she keeps in
   `$WF_ROOT/nemia/memory/`, or prints one; read-only, so she stays its one writer.
 - **What she is ships in `packages/agent-orchestrator/nemia/`**: `agents/nemia.md` (her instruction, her allow list of read verbs and her deny
@@ -2497,7 +2495,7 @@ and every write she proposes is asked of the person at a prompt, over Remote Con
   before acting there, and no step is told it; this repository's is `NEMIA.md` at its root. What every agent hired into a factory is
   told is the factory's rules, written with `nemia factory words --rules`.
 
-Shipped: a keeper that cannot file her says so. A beat of the keeper that fails writes `nemia/unkept.json` (the refusal's words and when its beats began to fail) and, once, a `NemiaUnkept` line of the feed; she reads `unkept`; `nemia level` serves `unkept`, and her chat's presence carries `whyNot`, which the board's panel draws. The first beat that keeps her removes the record.
+Shipped: a keeper that cannot file her says so. A beat of the keeper that fails writes `nemia/unkept.json` (the refusal's words and when its beats began to fail) and, once, a `NemiaUnkept` line of the feed; she reads `unkept`; `nemia status` serves `unkept`, and her chat's presence carries `whyNot`, which the board's panel draws. The first beat that keeps her removes the record.
 
 Her machine, printed from her reader (`nemiaStateOf`) and her move (`nemiaMove`), and drawn by hand nowhere:
 
@@ -2506,13 +2504,13 @@ Her machine, printed from her reader (`nemiaStateOf`) and her move (`nemiaMove`)
 stateDiagram-v2
   [*] --> resting
   resting --> resting: drop
-  due --> filed: file [above manual]
-  due --> talking: file [at manual]
+  due --> filed: file [bound]
+  due --> talking: file [unbound]
   due --> due: drop
   untrusted --> due: trust
   untrusted --> untrusted: drop
-  unkept --> filed: file [above manual]
-  unkept --> talking: file [at manual]
+  unkept --> filed: file [bound]
+  unkept --> talking: file [unbound]
   unkept --> unkept: drop
   filed --> kept: subscribe
   filed --> filed: drop
@@ -2535,22 +2533,22 @@ stateDiagram-v2
   stopped --> stopped: drop
   stopped --> stopped: markStopped
   resting --> due: message (by person)
-  resting --> due: raised (by person)
-  due --> resting: lowered (by person)
-  untrusted --> resting: lowered (by person)
-  unkept --> resting: lowered (by person)
-  filed --> talking: lowered (by person)
+  resting --> due: bound (by person)
+  due --> resting: unbound (by person)
+  untrusted --> resting: unbound (by person)
+  unkept --> resting: unbound (by person)
+  filed --> talking: unbound (by person)
   filed --> stopped: ended (by engine)
-  kept --> talking: lowered (by person)
+  kept --> talking: unbound (by person)
   kept --> stopped: ended (by engine)
-  talking --> filed: raised (by person)
+  talking --> filed: bound (by person)
   talking --> stopped: ended (by engine)
   leaving --> due: message (by person)
-  leaving --> due: raised (by person)
+  leaving --> due: bound (by person)
   leaving --> resting: ended (by engine)
   stopped --> due: message (by person)
-  stopped --> due: raised (by person)
-  stopped --> resting: lowered (by person)
+  stopped --> due: bound (by person)
+  stopped --> resting: unbound (by person)
 ```
 <!-- diagram:nemia:end -->
 
@@ -2564,20 +2562,19 @@ stateDiagram-v2
   null, not measured, where an ended attempt's record does not say its denials.
 - **Her quota and her spend**: she reads the quota with `nemia daemon --include quota`, told it in her first message, a read of her fence derived from
   the verbs the api serves beside the table (`CLI_VERBS`), which sends her session token as every `nemia` she runs does; no call of
-  hers reaches the api but through a verb. `nemia level` says what her ended sessions
+  hers reaches the api but through a verb. `nemia status` says what her ended sessions
   cost (`spend`), counted as a step's are (`taskSpend`).
-- **The board shows her** on a frame Settings page (`/settings`, the rail's last place): her level as a Semi-auto switch (`PUT
-  /api/level`, a refusal in the api's words), her session's state judged from the orchestrator's facts alone (`sessionOf`,
+- **The board shows her** on a frame Settings page (`/settings`, the rail's last place): her bindings, each a RoleBinding of the agent `nemia` in a factory (written by *Turn on Nemia*, or by `nemia apply -f binding.yaml -n <factory>`), her session's state judged from the orchestrator's facts alone (`sessionOf`,
   `apps/web/src/lib/nemia.ts`: off, leaving, not filed, starting, up, stopped from outside with a way to a fresh one), how to reach it
   as the api answers it (its first line a command to copy), her spend and allows, and her memory read-only, with words saying a fact is
   pruned by asking her. Her web link is read off her task's view (`TaskView.bridge`, through `bridgeOf`): `reach` answers it after
-  the attach line, or why it is not up, and `nemia level` and `GET /api/level` answer it as `bridge` too, which the page draws as a
+  the attach line, or why it is not up, and `nemia status` and `GET /api/nemia` answer it as `bridge` too, which the page draws as a
   link.
 
 `commission-a-workflow` is the spec's `commission-argus`, named for what it does in any factory, since no team name ships; `nemia factory
 instruction` is not on her allow list, since its write flags share its prefix.
 
-Tested in `src/nemia/nemia.test.ts` (what the keeper owes; a task stopped from outside never filed again; the levels; the diagram;
+Tested in `src/nemia/nemia.test.ts` (what the keeper owes; a task stopped from outside never filed again; the bindings; the diagram;
 `denied:` waking her alone), `src/nemia/keep.verb.test.ts` (her folder trusted by the keeper, the filing and its fields, the quota allow, her spend,
 a stop from outside, manual, memory), `src/feed/feed.test.ts` (the one-shot: one line for a denial over ten passes, a restart and a recheck that say it neither again nor
 never, and the step's own note left alone),
@@ -2596,7 +2593,7 @@ reaches her open long-lived session within one keeper beat, through the runtime'
   removal of words it is unknown she had. A change to her builtin definition (the plugin folder: her instruction, her skills) is told by a
   roll instead: `session.json` keeps a fingerprint of the folder her current task was filed with (`builtinDefinition`), and where it is not the
   one built in now (`outdatedOf`; a record with none reads as outdated) and nothing waits on her (idle, no word or answer owed, no question
-  open), `nemiaDue` owes `roll` alone: the record marked `rested`, her task stopped, and the filing after it, at any level where she is wanted,
+  open), `nemiaDue` owes `roll` alone: the record marked `rested`, her task stopped, and the filing after it, bound or not where she is wanted,
   continues her conversation (`resumeFrom`) with the built-in definition and the custom words as they read then. Nothing is carried between beats, so a restart owes what the files say. In any other state no
   `sayCustom` is owed, and the words are not read, so words that do not read never hold a stop.
 - **Told, then recorded** (`sayCustom`, `src/nemia/keep.verb.ts`): the words as read once (`toldCustom`: the new words whole, or that she
@@ -2623,41 +2620,26 @@ fence is derived from the class, with no hand list in `nemia/agents/nemia.md`.
 - **Her fence** (`nemiaFence`, `src/admission/fence.ts`): a read, her own write and an answer allowed; a prompt asked; a setter asked
   set; `none` denied, with `wf` and `ae` denied by her definition and the store outside her folder denied (`storeDenies`), never asked.
   A prompt the person allowed by its own rule in her folder's local settings is asked no more from her next filing (`widened`), and
-  `nemia level` lists it: an ask outranks an allow wherever each is written, so the keeper takes the ask out.
+  `nemia status` lists it: an ask outranks an allow wherever each is written, so the keeper takes the ask out.
 - **Her admission** (`nemia admit`, `src/admission/`), the runtime's hook on her `Bash` calls: an approval, a round, an accept, any
   `--budget` and a retry of a step that waits on the person (`waitsOnPerson`, `src/retry/waits.ts`) are asked, whatever she types around
   them; a retry that waits on no one runs. A hook's ask prompts over every allow, so a "don't ask again" never widens what waits.
 
-## Shipped: a level per factory, and a raise for a stretch (Nemia platform slice 6a)
+## Shipped: roles replace the level
 
-A factory at Manual is left alone; one at Semi-auto is hers to work. The level is the person's, per factory, and naming no agent.
+The level — a switch per factory, a raise for a stretch, a floor on subscriptions and on admission — is gone. A role says what she may do, as it does for any agent.
 
-- **A level per factory** (`src/level/`): each factory's default, `manual` or `semi-auto`, in its own file `factories/<name>/level.json`
-  (`level.store.ts`), written by `nemia level <level> --factory <name>` alone and removed with the factory. A factory with none follows
-  the store's level, `nemia/level.json`, read as before and never migrated, which is also the default factory's (runs started in none);
-  `nemia level <level>` sets it, and `--factory default` is refused, naming that command.
-- **A raise for a stretch**: `nemia level semi-auto --factory <name> --for <duration>` (`90m`, `2h`, `1d`, up to `7d`) raises it until a
-  moment written in the file, and `--end` ends it early. Level-triggered: a raise past its end reads as its default, with no write
-  (`raiseAt`, `levelOf`, `src/level/level.ts`). Refused: a raise to the default or below it (`Invalid`), an end with no raise in force
-  (`Conflict`), no such factory (`Missing`), and `--for`/`--end` given without a factory, together, or with the wrong level (`Invalid`).
-- **A factory at Manual is left alone**, by two generic primitives: a subscription's floor, `scope: {atLeast}` (`nemia apply -f subscription.yaml
-  --at-least <level>`), whose deliverer passes a line of a run whose factory is below it, read as each line comes (`carries`,
-  `deliver.verb.ts`); and admission's floor, `nemia admit --at-least <level>`, which denies a call naming a run (`runId`) or a factory
-  (`factory`) below it, saying the raise is the person's, and asks a call whose run does not read or whose words do not parse
-  (`Scope`, `src/admission/admission.ts`). Nemia's keeper puts both at `semi-auto` (`NEMIA_FLOOR`).
-- **Her session follows the levels**: kept while any factory, the default included, is above `manual`, and stopped at the keeper's next
-  beat once none is (`Keeping`, `nemiaDue`); a subscription of hers without her floor is put again with it. The verb that puts a factory
-  above `manual` names a fresh task where none is open, whatever her folder's trust: the keeper trusts the folder and files it.
-- **`nemia level`** says each factory's level, its default and whose it is, and a raise with its end; `GET /api/level` answers them as
-  `factories`, and `PUT /api/level` takes `factory`, `for` and `end`. The board's Settings page shows them, one row per factory, and sets
-  a default, raises a factory for a stretch and ends a raise.
-
-Turning her on again files her afresh, with the new admission and subscription: a session filed before this slice keeps the old ones.
-
-Tested in `src/level/level.test.ts` (a raise until its end, never at it; the stretches; what a write asks), `src/level/level.store.test.ts`,
-`src/nemia/keep.verb.test.ts` (a raise keeps her, its end passing stops her with no write; an end; the refusals),
-`src/admission/admission.test.ts` and `src/admission/admit.verb.test.ts` (denied below the floor, asked unread, no change above it),
-`src/subscription/deliver.verb.test.ts` (a floored subscription told nothing of a factory below it) and `src/admission/fence.test.ts`.
+- **A RoleBinding turns her on.** The keeper files her while some RoleBinding or ClusterRoleBinding names the agent `nemia` (`bindingsNaming`, `nemiaDue`),
+  and drops her subscription when none does. In a factory `edit` is Semi-auto and `admin` is Auto; with no binding, a factory is left alone. The
+  subscription is scoped to the agent (`scope: {agent}`, `nemia apply -f subscription.yaml`, `--agent`): a line of a run in a factory with no
+  binding naming the agent is not delivered. Nothing is migrated: a store that was at a level has her off until a binding is written
+  (`nemia apply -f binding.yaml -n <factory>`, or the board's *Turn on Nemia*).
+- **`edit` does not answer.** An answer to what waits on a person (`runs/approve`, `runs/retry`, `proposals/approve`, `proposals/decline`) is granted by `admin`,
+  and a user bound to `admin` answers it in a factory where no binding names Nemia, the record naming the user. A session's write into a factory other than its
+  own needs a role even where the factory's access mode only records (`by: 'outside'`); a store-wide session such as hers has no factory of her own.
+- **At the api the roles alone decide**; the gate rules (`nemia policy`) stay beside them. `proposalApproval` no longer asks for auto.
+- **`nemia status`** (`GET /api/nemia`) answers `NemiaStatus` with her `bindings`; `nemia level`, `GET`/`PUT /api/level`, `nemia admit --at-least`
+  and `nemia apply --at-least` are gone.
 
 ## Shipped: her skills — her verbs generated, what waits, a factory, a card
 
@@ -2710,15 +2692,15 @@ the caller runs it again with `--version`; a workflow's own schemas left to a fo
 ## Shipped: recruit-or-create and her first meeting (phase 7, card 4)
 
 Behaviour taught to Nemia in what ships with her (`nemia/`), with no code in `src` and no verb of hers: every command it uses was already
-served (`agents sources`, `nemia copy agents/<name>`, `agents card`, the library's writers, `agents custom nemia`, `level`, `memory`).
+served (`agents sources`, `nemia copy agents/<name>`, `agents card`, the library's writers, `agents custom nemia`, `status`, `memory`).
 
 - **`recruit-or-create`** (`nemia/skills/recruit-or-create/SKILL.md`): searches only where the store points (`nemia get agents`, `nemia
   agents sources`, and `--path` for a folder the person named), reads each candidate's card against the step's file, proposes at most
   three with one recommended, and brings the copy and the hire in one message, each its own prompt; when none fits, drafts an agent with
   the person, writes it with `nemia apply -f agent.yaml`, tries it and hires it. `create-a-factory` hands its hires to it.
 - **`first-meeting`** (`nemia/skills/first-meeting/SKILL.md`): when the person writes and her memory holds no `met` fact, a few lines on
-  who she is, her level and how to reach her (read from `nemia level`), then `met`, then one offer: a factory to make, or a tour and a
-  recap. At a first meeting she makes or changes no factory without a yes, scans no disk, starts no work, raises no level, and asks no
+  who she is, her role and how to reach her (read from `nemia status`), then `met`, then one offer: a factory to make, or a tour and a
+  recap. At a first meeting she makes or changes no factory without a yes, scans no disk, starts no work, binds nobody, and asks no
   batch of settings. Level-triggered: read from her memory as it stands, so a person whose memory has no `met` is met once.
 - **Her settings learned as they matter** (`nemia.md`, *What you learn of the person*): `language` from how they write, `time-zone` the
   first time she would say a clock time (UTC until then, said so), `cost-line` the first time she sizes work (`write-a-card`, part 6);
@@ -5616,7 +5598,7 @@ matched nowhere any more.
 
 - **`selectors` on the record** (`Subscription`, `src/subscription/subscription.ts`), the text a person typed and never empty, taken by
   `nemia apply -f subscription.yaml` as often as it is given and on the api as the body key `selectors`; `DEFAULT_SELECTORS` is
-  `['waits=person']`, and `--at-least` stays the level floor it is. The deliverer parses them once a subscription (`parseSelectors` in
+  `['waits=person']`, and `--agent` scopes it to the agent whose bindings name a run's factory. The deliverer parses them once a subscription (`parseSelectors` in
   `delivering`) and sorts each line with `selects`; its cursor advances on a read whose lines nothing takes, as it did before.
 - **A stored wake list is converted on every read** (`selectorsOfWake`, `src/subscription/former-wake.ts`, read by `listSubscriptions`),
   never rewritten: the file is left as it is, as the package leaves a v0 feed line (`upgraded`) and a renamed step key (`FORMER_KEYS`).
@@ -5664,9 +5646,8 @@ no selector it reads what it read before, and it has no `bookmark` listener.
 - **A malformed selector is a 422** before the stream opens and before any reader is started: the package's `Invalid` in its own words,
   answered by `REFUSAL_STATUS`, with one sentence of the api's after it naming the query key, since the package's words spell the grammar
   as `-l`. The existing cursor refusal keeps its hand-picked 400: that is the api's own rule about how a reader comes by a cursor.
-- **`atLeast` on `POST /api/subscriptions/:name`** is documented and tested: the body's `atLeast` is the level a run's factory is at
-  least at for its lines to be carried, stored as the subscription's `scope`. No code carries it — `bodySchema` builds the body from the
-  command's flags, and `--at-least` was already declared — so this is the route's contract and its proof.
+- **`agent` on `POST /api/subscriptions/:name`** is documented and tested: the body's `agent` is the agent whose bindings a run's factory
+  must carry for its lines to be delivered, stored as the subscription's `scope`. `bodySchema` builds the body from the command's flags.
 
 Where it departs from the spec, and why:
 
@@ -5684,8 +5665,6 @@ Where it departs from the spec, and why:
   own — rightly, since a reader must not set the daemon's beat. The bookmark's event name, id and empty data are proven against
   `feedEvents` with a cadence of the test's own, and its id is then taken back over HTTP as `Last-Event-ID`, which is the card's resume
   clause proven end to end.
-- **The api does not list the levels** in its 400 for an `atLeast` of the wrong type: `LEVELS` is not on the package's root, and the
-  package's own 422 names them. Widening the pinned contract for one sentence was not worth it.
 
 Tested in `apps/api/src/gauges/feed.test.ts` (a selector sends only the lines it takes, each with its own cursor as its id, with the
 unselected lines written between them as the fixture; AND within one selector and OR across two, each with the line that must be absent;
@@ -5693,8 +5672,8 @@ a bookmark's id is the feed's whole length, past a line the selector dropped, wi
 `Last-Event-ID` resumes and resends nothing; a bare key opens the stream; five malformed selectors each a 422 naming it and the query
 key, with no follower started, each closing the package's words with a full stop before the api's own sentence; the shipped cadence read
 off the file's own text, which refuses a length spelled in the api; and the order of the first three events of a two-line feed, which
-refuses a first beat left in). `atLeast` is tested in `apps/api/test/subscriptions.test.ts` (stored as `scope`, absent where none was asked for, a
-level that is none a 422 naming `--at-least`, and one of the wrong type a 400 naming the shape).
+refuses a first beat left in). `agent` is tested in `apps/api/test/subscriptions.test.ts` (stored as `scope`, absent where none was asked for, a
+name that is no agent's a 422, and one of the wrong type a 400 naming the shape).
 
 What it leaves: nothing of the slice. A reader that needs the daemon to do less work for a narrow selector — a dropped line still costs
 the stream its read — is a later intent's.
@@ -5862,7 +5841,7 @@ learnt of a conflict only when she ran the upgrade herself or read the list. The
   at design: `ConflictsPending` (`conflicts pending`) and `ConflictsSettled` (`conflicts settled`), both Normal — a wait on a person,
   not a fault — `source: tick`, words that stand (`src/feed/reason.ts`, 49 entries, 38 codes), and in `objects`' `EVENT_REASONS`.
 - **The controller and the verbs write nothing.** The pass reads each templated factory's condition through the Factory door
-  (`conflictsNow`, `src/factory/applied/applied.verb.ts`) beside the levels, and hands it to `emitFeed`; `conflictsDue`
+  (`conflictsNow`, `src/factory/applied/applied.verb.ts`) and hands it to `emitFeed`; `conflictsDue`
   (`contracts/conflicts-said.contract.ts`) compares it to the reason the fold keeps under `Conflicts/<factory>`, so the condition turning
   True is one line, turning back one, a reworded message none, and a restarted daemon says neither again. A factory never said pending
   is never said settled.
@@ -5876,8 +5855,7 @@ Tested in `contracts/conflicts-said.contract.ts`, `src/feed/reason.test.ts`, `sr
 through a real conflict the controller writes, resolved and merged), objects' `test/event.test.ts`, the api's
 `src/gauges/feed.test.ts`, the board's `test/feed.test.ts` and the cli's `test/watch-lines.test.ts`.
 
-What it leaves: a factory's level is still a line of the store (`LevelChanged`), to move onto the Factory kind with a fold that reads
-both. A factory removed while its conflicts are pending is said settled by no line, as a level says nothing of a factory gone.
+What it leaves: a factory removed while its conflicts are pending is said settled by no line.
 
 ## Shipped: a harness's fence under its block, and what a step may override — `overridable:` (decision 12, slice 1, 2026-10-31)
 

@@ -1,6 +1,6 @@
 ---
 name: first-meeting
-description: Meet the person the first time they open you, while your memory holds no met fact — say who you are, what your level means and how to reach you, keep the fact, then offer to make a factory, or a tour and a recap.
+description: Meet the person the first time they open you, while your memory holds no met fact — say who you are, what your role means and how to reach you, keep the fact, then offer to make a factory, or a tour and a recap.
 ---
 # First meeting
 
@@ -11,7 +11,7 @@ schema says its arguments. The `verbs` skill names each verb's tools, and which 
 
 ## When
 
-The person writes to you, and your memory holds no fact named `met` (`nemia memory`): whether a factory's level started you or their
+The person writes to you, and your memory holds no fact named `met` (`nemia memory`): whether a factory's binding started you or their
 own message did, on a store with no factory yet as on one with several. A line of the feed that wakes you is no meeting: say it as
 usual, and meet them when they first write.
 
@@ -20,7 +20,7 @@ usual, and meet them when they first write.
 Six short lines at most, in the language they wrote in, a line or two each:
 
 - who you are: the store's own agent, who watches its factories, brings what waits on them with a recommendation, and recaps what moved;
-- what your level means: what you do alone, and what you bring them; and how to reach you. Both are read from `nemia level`, bare, now,
+- what your role means: what you do alone, and what you bring them; and how to reach you. Both are read from `nemia status`, now,
   never from memory;
 - that they can ask you anything about the store, and that you learn their settings as they matter.
 
@@ -43,5 +43,5 @@ At a first meeting, never:
 - make or change a factory without their yes;
 - scan the disk for repositories;
 - start work: file, queue or start a card;
-- raise a level;
+- bind yourself or widen a binding;
 - ask their settings in a batch: each is asked alone, when it first matters, as your instruction's *What you learn of the person* says.

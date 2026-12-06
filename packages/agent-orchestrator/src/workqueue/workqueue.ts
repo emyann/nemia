@@ -7,7 +7,7 @@ import type { QueueState, WorkQueueStep } from '../../contracts/work-queue.contr
 import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
 
-export type { QueueMove, QueueState, QueueStepped } from '../../contracts/work-queue.contract.ts';
+export type { QueueMove, QueueState } from '../../contracts/work-queue.contract.ts';
 
 /** How long a run whose reconcile failed first waits before it is added again. */
 export const RETRY_BASE_MS = 1000;
@@ -22,6 +22,7 @@ export const EMPTY_QUEUE = { queued: [], dirty: [], processing: [] } satisfies Q
  * The keys without `key`: what `contracts/work-queue-moves.contract.ts` proves.
  * @param keys The keys.
  * @param key The key to leave out.
+ * @public
  */
 export const without: Without = (keys, key) => keys.filter((k) => k !== key);
 
@@ -30,6 +31,7 @@ export const without: Without = (keys, key) => keys.filter((k) => k !== key);
  * `contracts/work-queue-moves.contract.ts` proves.
  * @param state The queue before the add.
  * @param key The key added.
+ * @public
  */
 export const addKey: AddKey = (state, key) => {
   if (state.dirty.includes(key)) return state;
@@ -42,6 +44,7 @@ export const addKey: AddKey = (state, key) => {
  * The queue after the next key is taken: the head leaves the queue and the marks and is held, and nothing changes where none waits:
  * what `contracts/work-queue-moves.contract.ts` proves.
  * @param state The queue before the take.
+ * @public
  */
 export const takeKey: TakeKey = (state) => {
   const [next, ...queued] = state.queued;
@@ -57,6 +60,7 @@ export const takeKey: TakeKey = (state) => {
  * `contracts/work-queue-moves.contract.ts` proves.
  * @param state The queue before the done.
  * @param key The key the worker held.
+ * @public
  */
 export const doneKey: DoneKey = (state, key) => {
   const processing = without(state.processing, key);

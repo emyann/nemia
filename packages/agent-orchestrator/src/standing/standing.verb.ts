@@ -49,10 +49,10 @@ type AskedBranch = PlaceRequests['standing']['branches'][number];
 type Ask = { repo: string; base: string; branches: Map<string, AskedBranch> };
 
 /**
- * What the tick's passes last read of where branches stand, kept on its memo of runs at rest (`RestMemo`): for each repository and base
- * branch asked, each branch's `baseRef` and what was read of it against that `baseRef`, handed back to the place as `known`. The place
- * believes it only while the branch's commit is the one it was read of, and both are commit ids, so it never goes stale: a fresh one is a
- * restart, which asks every `baseRef` once.
+ * What the tick's passes last read of where branches stand, kept in the working set (`src/tick/working-set.store.ts`): for each
+ * repository and base branch asked, each branch's `baseRef` and what was read of it against that `baseRef`, handed back to the place
+ * as `known`. The place believes it only while the branch's commit is the one it was read of, and both are commit ids, so it never goes
+ * stale: a fresh one is a restart, which asks every `baseRef` once.
  */
 export type StandingMemo = Map<string, KeptStood>;
 

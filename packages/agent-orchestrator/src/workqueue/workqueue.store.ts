@@ -8,7 +8,7 @@ import { Deferred, Duration, Effect } from 'effect';
 import { EMPTY_QUEUE, RETRY_BASE_MS, RETRY_MAX_MS, retryDelay, workQueueStep, type QueueMove, type QueueState } from './workqueue.ts';
 
 /** A work queue of run keys: what `makeWorkQueue` answers. */
-export type WorkQueue = {
+type WorkQueue = {
   /** Marks a key as needing a reconcile; a key already marked is not queued twice, and one a worker holds waits for its `done`. */
   add: (key: string) => Effect.Effect<void>;
   /** The key that has waited longest, held by the caller until it calls `done`; waits for one; undefined once the queue is shut down. */

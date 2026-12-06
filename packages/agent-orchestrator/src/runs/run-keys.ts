@@ -166,6 +166,7 @@ const RUN_NAMING_PREFIXES = [RUNS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX, RUNSTATS
 /**
  * The text of `rest` up to its first slash, or all of it where it has none (`contracts/run-of-key.contract.ts`).
  * @param rest A path.
+ * @public
  */
 export const firstSegment: FirstSegment = (rest) => {
   const slash = rest.indexOf('/');

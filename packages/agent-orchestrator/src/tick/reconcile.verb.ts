@@ -172,7 +172,7 @@ export const informedAndObserved = Effect.fn('informedAndObserved')(function* (
 });
 
 /** What a reconcile of a batch of runs tells the controller: the runs to look at again by the clock, and whether the store step is due. */
-export type Reconciled = {
+type Reconciled = {
   /** The runs a hold, an assignee or a wait on another run keeps from rest: only the clock moves them, so they come back later. */
   again: string[];
   /** Whether something moved that the store step reads: a run filed, finished, started or changed in flight, or one waits under the cap. */

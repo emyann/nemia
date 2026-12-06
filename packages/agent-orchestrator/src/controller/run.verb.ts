@@ -37,16 +37,16 @@ import { makeWorkQueue } from '../workqueue/workqueue.store.ts';
 export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => actions > 0 || filed > 0 || (admitted > 0 && !paused);
 
 /** How often every run not finished is named again, whatever was written: what the store's writes from another process reach it by. */
-export const RUN_BACKSTOP: Duration.Input = '30 seconds';
+const RUN_BACKSTOP: Duration.Input = '30 seconds';
 
 /** The least time between the end of one step and the start of the next, so a burst of writes is one step. */
 const RUN_FLOOR: Duration.Input = '1 second';
 
 /** The key that asks the step across runs: no run has it, since a run's key is its id. */
-export const STORE_KEY = '~store';
+const STORE_KEY = '~store';
 
 /** The key that asks the runtime's own tick. */
-export const ENGINE_KEY = '~engine';
+const ENGINE_KEY = '~engine';
 
 /**
  * What a pass moved, as `passMoved` reads it: the runtime's actions and admitted tasks, the tasks the runs filed, and whether the store

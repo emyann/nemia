@@ -5,7 +5,7 @@
  * and approval written meanwhile wait on their files; and the pass after the lift files what waits. Every pass judges afresh what the memo
  * of runs at rest answers (`verifyRest`), and one in the middle starts with no memo at all, as a restarted daemon does.
  *
- * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as rest-store.test.ts does, and every
+ * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as working-set.test.ts does, and every
  * filing `queued` as the store's own engine files it (`engineOf`), under the store's own admission (`storeAdmission`), so admission is
  * the runtime's: a task filed waits until a pass admits it, and none is admitted while the pause stands — what the engine's stand-in,
  * which has no pass that admits, cannot say. The pause put, put at once and resumed, as a

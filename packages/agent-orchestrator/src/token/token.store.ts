@@ -96,7 +96,8 @@ export const standingOf = (record: StandingTokenFiled) => ({
   expiresAt: record.expiresAt === undefined ? null : Date.parse(record.expiresAt),
 });
 
-/** A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user takes `system:`. */
+/** A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user
+ * takes `system:`. */
 const PERSON_TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
 /** The record a file of a standing token holds, or null where it does not read as one, which vouches for no one. */
@@ -239,6 +240,32 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
   }) satisfies TokenDoorShape['tokens'];
 
 /**
+ * Rewrites the record of the old standing token `name` in the keyspace `open` opens, in one transaction, as the record of `user` minted by
+ * `mintedBy`: its name and times kept, its holder dropped.
+ * @param open Opens the keyspace the tokens are held in.
+ * @param name The old token's name.
+ * @param user The user it signs in from now on.
+ * @param mintedBy The user the token is recorded as minted by.
+ */
+const recordMoved = (open: Effect.Effect<Keyspace, Refusal>, name: string, user: string, mintedBy: string) =>
+  Effect.gen(function* () {
+    const keyspace = yield* open;
+    yield* keyspace
+      .within((tx) =>
+        Effect.gen(function* () {
+          for (const r of yield* tx.list(PERSONS)) {
+            const old = Schema.decodeUnknownOption(Schema.fromJsonString(UnmovedSchema))(r.value);
+            if (Option.isNone(old) || old.value.name !== name) continue;
+            const { createdAt, expiresAt } = old.value;
+            const value = JSON.stringify({ name, createdAt, ...(expiresAt === undefined ? {} : { expiresAt }), user, mintedBy });
+            yield* tx.write(r.key, { verb: 'update', expected: r.revision, value });
+          }
+        }),
+      )
+      .pipe(Effect.mapError(raced));
+  });
+
+/**
  * The tokens of the keyspace `open` opens when a method runs, as the door's shape. A read asks `held`, and answers none where it answers
  * no keyspace, so a store read is not a store made.
  * @param open Opens the keyspace the tokens are held in, refused as opening it is.
@@ -290,23 +317,7 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
             return Option.isSome(old) && personRecordOf(r.value) === null ? [old.value] : [];
           });
         }),
-      moved: (name, user, mintedBy) =>
-        Effect.gen(function* () {
-          const keyspace = yield* open;
-          yield* keyspace
-            .within((tx) =>
-              Effect.gen(function* () {
-                for (const r of yield* tx.list(PERSONS)) {
-                  const old = Schema.decodeUnknownOption(Schema.fromJsonString(UnmovedSchema))(r.value);
-                  if (Option.isNone(old) || old.value.name !== name) continue;
-                  const { createdAt, expiresAt } = old.value;
-                  const value = JSON.stringify({ name, createdAt, ...(expiresAt === undefined ? {} : { expiresAt }), user, mintedBy });
-                  yield* tx.write(r.key, { verb: 'update', expected: r.revision, value });
-                }
-              }),
-            )
-            .pipe(Effect.mapError(raced));
-        }),
+      moved: (name, user, mintedBy) => recordMoved(open, name, user, mintedBy),
       list: () =>
         Effect.gen(function* () {
           const keyspace = yield* held;
@@ -479,7 +490,8 @@ export const sessionTokenFor = (
 /**
  * The store's credential: the owner's own standing token for this machine, kept in `<home>/credential` (mode 0600) so the person's
  * `nemia` on the store's machine presents it with nothing to type. The daemon puts it in place at its start (`credentialKept`, called by
- * `up`): level-triggered, it leaves a file whose token the store still keeps as the person's, and otherwise mints a token for the user `owner`
+ * `up`): level-triggered, it leaves a file whose token the store still keeps as the person's, and otherwise mints a token for the user
+ * `owner`
  * named `local` (or the first free `local-2`, `local-3`…) and writes it there, so a token retired with `nemia token rm local`, or a file
  * that holds no kept token, is replaced at the next start. The client reads the file; nothing else of the store holds the token in the
  * clear.

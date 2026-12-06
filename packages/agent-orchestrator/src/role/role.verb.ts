@@ -1,9 +1,9 @@
 /**
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
- * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide, the ClusterRole list starting with
- * Nemia's built-in `view`, `edit`, `admin`, `system:discovery` and `system:nemia` (`builtin.ts`), which are read-only: writing or removing
- * one is `Invalid`.
+ * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
+ * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:nemia`) (`builtin.ts`) are
+ * read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
 import {
@@ -23,7 +23,14 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
-import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, NEMIA_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+import {
+  BUILTIN_ROLE_NAMES,
+  DISCOVERY_NAME,
+  NEMIA_BINDING_NAME,
+  OWNER_BINDING_NAME,
+  builtinClusterRoleBindings,
+  builtinClusterRoles,
+} from './builtin.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The refusal of an agent's session writing access control. */
@@ -180,7 +187,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   what: 'cluster role binding',
   namespaced: false,
   collection: (door) => door.clusterBindings,
-  builtinNames: [DISCOVERY_NAME, NEMIA_BINDING_NAME],
+  builtinNames: [DISCOVERY_NAME, NEMIA_BINDING_NAME, OWNER_BINDING_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRoleBinding',

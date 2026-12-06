@@ -364,11 +364,7 @@ describe(
           assert.equal(decided.includes('claude agents'), false, decided);
           assert.match((await printed(['logs', id, 'ask'], e)).join('\n'), /Which tide tables — Brest or Dover\?/);
 
-          await handled(
-            SAY,
-            { runId: id, step: 'ask', text: 'Brest, please.', caller: OWNER },
-            { e, place: builtinGitPlace, env: ENV },
-          );
+          await handled(SAY, { runId: id, step: 'ask', text: 'Brest, please.', caller: OWNER }, { e, place: builtinGitPlace, env: ENV });
           await settle(c, e, id);
           assert.deepEqual(server.sent.slice(1), ['Brest, please.'], 'the answer went as a follow-up on the Task');
           assert.equal((await Effect.runPromise(e.view(`${id}-ask`))).phase, 'succeeded');

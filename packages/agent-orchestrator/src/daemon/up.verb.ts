@@ -430,8 +430,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     );
     yield* volumesMoved;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
-    yield* usersMoved(home);
-    yield* credentialKept(home);
+    yield* usersMoved(home).pipe(Effect.andThen(credentialKept(home)));
     const declared = (yield* PlaceService).declared;
     yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());

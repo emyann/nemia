@@ -88,7 +88,8 @@ function ConfirmRetire({
 /**
  * The store's standing tokens in a table framed by the look's cut, one row each (`TokenRow`), and a Retire on each, which asks once
  * (`ConfirmRetire`) before it sends `DELETE /api/tokens/{name}`; once answered the list is read again. A retire the api refuses is said
- * in its words (`Refusal`), the list kept. Each row says the user it signs in, the roles bound to that user and when it expires, or that it has; a token is created
+ * in its words (`Refusal`), the list kept. Each row says the user it signs in, the roles bound to that user and when it expires, or
+ * that it has; a token is created
  * by `NewToken`, above the table.
  */
 export function TokenTable({ tokens }: { tokens: readonly Token[] }) {

@@ -199,7 +199,8 @@ const isPrunedWorktree = Schema.is(Schema.StructWithRest(Schema.Struct({ path: S
 const jsonOr = (text: string) => Result.getOrUndefined(Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text));
 
 /**
- * The actor a person's file names (objects' `Actor`, or the person or agent of before users, read as `StoredActor` reads it), as a key to spread: none where the file names none — one written in-process, or
+ * The actor a person's file names (objects' `Actor`, or the person or agent of before users, read as `StoredActor` reads it), as a key
+ * to spread: none where the file names none — one written in-process, or
  * by code older than actors — or names one that does not read as an actor, which is left out rather than refusing what the file asks.
  * @param value What the file holds under its actor's key; undefined where it holds none.
  */
@@ -209,7 +210,8 @@ const actorIn = (value: unknown) => {
 };
 
 /**
- * The actor a record's `cancelledBy` names, read as `StoredActor` reads it (the person of before users is `owner`): as a key to spread, none
+ * The actor a record's `cancelledBy` names, read as `StoredActor` reads it (the person of before users is `owner`): as a key to spread,
+ * none
  * where it does not read.
  * @param value What the record holds under `cancelledBy`.
  */

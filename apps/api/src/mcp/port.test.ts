@@ -27,6 +27,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { approvalKey, plantRecord, recordText, runKey, testPlace, markerText } from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
+import { userToken } from '../../test/harness.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 import { until } from '../../test/waits.ts';
 import { Beats } from '../layer.ts';
@@ -57,12 +58,10 @@ const door = <A, E>(use: (d: TokenDoorShape) => Effect.Effect<A, E>) =>
 type TokenDoorShape = typeof TokenDoor extends { readonly defaultValue: () => infer S } ? S : never;
 
 /** A token of the person's, minted for this file. */
-const personToken = door((d) => d.persons.mint('port-laptop'));
+const personToken = door((d) => d.standing.mint('port-laptop', 'owner', 'owner'));
 
-/** A standing token the person minted for the agent `operator`, store-wide and holding edit. */
-const agentToken = door((d) =>
-  d.persons.mint('port-ops', { kind: 'agent', agent: 'operator', factory: null, roles: [{ kind: 'ClusterRole', name: 'edit' }] }),
-);
+/** A standing token the person minted for the user `operator`, bound to edit store-wide. */
+const agentToken = userToken('port-ops', 'operator', 'edit');
 
 /** A run planted as its record alone: one step, nothing of it filed yet. */
 const planted = (id: string) => {
@@ -407,8 +406,8 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
   );
   Effect.runSync(engineFor(standIn()).file({ id: 't-port-session', brief: 'Be on.', cwd: root, harness: 'claude' }));
   standIn().settle('t-port-session', 'working');
-  const revoked = door((d) => d.persons.mint('port-revoked'));
-  door((d) => d.persons.revoke('port-revoked'));
+  const revoked = door((d) => d.standing.mint('port-revoked', 'owner', 'owner'));
+  door((d) => d.standing.revoke('port-revoked'));
   const initialize = JSON.stringify({
     jsonrpc: '2.0',
     id: 1,
@@ -430,7 +429,7 @@ test("REFUSED 401 at the port: no token, a session's token, a token never minted
   for (const body of [initialize, discover])
     for (const [bearer, reason] of [
       [undefined, 'token-required'],
-      [sessionToken, 'person-token-required'],
+      [sessionToken, 'user-token-required'],
       ['never-minted', 'unknown-token'],
       [revoked, 'unknown-token'],
     ] as const) {

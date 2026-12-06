@@ -222,7 +222,7 @@ export const speakerRefusal: SpeakerRefusal = (speaker) => {
 };
 
 /** How an agent is given a token of its own to speak with, as a refusal of a retired `from` or `--as` names it. */
-const AGENT_TOKEN_FORM = 'nemia token add <name> --agent <agent>';
+const AGENT_TOKEN_FORM = 'nemia token add <name> --user <user>';
 
 /**
  * Why words that say who they are from (`from`, the retired `--as`) are refused, or null where they are not: words that name an agent

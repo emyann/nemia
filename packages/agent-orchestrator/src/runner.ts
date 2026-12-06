@@ -626,6 +626,7 @@ export { boardBase, linkClaimed, pairingClaimed } from './pairing/commands.verb.
 export { TOKEN_ADD, TOKEN_LS, TOKEN_RM } from './token/commands.verb.ts';
 export { credentialKept } from './token/token.store.ts';
 export { usersMoved } from './token/users.verb.ts';
+export { reviewOf } from './token/review.ts';
 export { LINK_TTL_MS, PAIRING_TTL_MS, ticketState, type Ticket } from './pairing/ticket.ts';
 export {
   addressKind,

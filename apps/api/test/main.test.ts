@@ -68,7 +68,7 @@ function asPerson(root: string) {
   if (token === undefined) {
     token = Effect.runSync(
       Effect.gen(function* () {
-        return yield* (yield* TokenDoor).persons.mint('main-test');
+        return yield* (yield* TokenDoor).standing.mint('main-test', 'owner', 'owner');
       }).pipe(Effect.provide(tokenDoorAt(root))),
     );
     minted.set(root, token);

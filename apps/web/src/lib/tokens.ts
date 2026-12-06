@@ -4,7 +4,8 @@
 import type { Token } from 'objects';
 
 /**
- * The roles bound to a token's user, in the board's words: their names (with the factory of a Role in one), or `none` where nothing binds the user.
+ * The roles bound to a token's user, in the board's words: their names (with the factory of a Role in one), or `none` where nothing
+ * binds the user.
  * @param token The token: the roles bound to its user.
  */
 export const rolesWord = (token: Pick<Token, 'userRoles'>) =>

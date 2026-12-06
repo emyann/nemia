@@ -23,7 +23,6 @@ import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
-import { mintStandingToken, revokeStandingToken } from '../src/token/token.store.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
 import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.ts';
@@ -254,12 +253,7 @@ describe("a Workflow proposal carries its folder's scripts: applied whole, undon
     fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'old.ts'), 'export {};\n');
     fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'logo.png'), picture);
     proposed = await run(
-      proposeProgram(
-        OWNER,
-        'scripts',
-        { objects: [await devFiles('scripts', [{ path: 'check.ts', text: 'process.exit(1);\n' }])] },
-        PLACE,
-      ),
+      proposeProgram(OWNER, 'scripts', { objects: [await devFiles('scripts', [{ path: 'check.ts', text: 'process.exit(1);\n' }])] }, PLACE),
     );
     applied = await run(approveProgram(OWNER, 'scripts', proposed.metadata.name, PLACE));
   });
@@ -643,8 +637,7 @@ test('a decline made while an apply is under way leaves the proposal declined wi
       'racing',
       name,
       PLACE,
-      () =>
-        Effect.flatMap(declineProgram(OWNER, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
+      () => Effect.flatMap(declineProgram(OWNER, 'racing', name), () => Effect.succeed('succeeded' as const)) as Effect.Effect<'succeeded'>,
     ),
   );
   assert.equal(after?.status.phase, 'declined');

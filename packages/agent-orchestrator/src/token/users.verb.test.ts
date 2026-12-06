@@ -1,7 +1,8 @@
 /**
  * The move of the standing tokens of before users (`usersMoved`): old records are planted raw, as the store held them, and the move reads
  * each as a user with the bindings its roles become. A token with no holder or the person's signs in `owner`; an agent's, in a user named
- * after the agent, bound by a ClusterRoleBinding where it was store-wide and a RoleBinding in its factory otherwise; two tokens of one agent
+ * after the agent, bound by a ClusterRoleBinding where it was store-wide and a RoleBinding in its factory otherwise; two tokens of one
+ * agent
  * that differ in factory or roles each sign in `<agent>.<token>`, so none widens. Level-triggered: a second run moves nothing and writes
  * nothing, and the owner's tokens, however they are named, still sign in as the owner.
  */
@@ -34,7 +35,7 @@ const plant = (home: string, name: string, more: object = {}) =>
 const agent = (name: string, factory: string | null, rest: object) => ({ holder: { kind: 'agent', agent: name, factory, ...rest } });
 
 /** `program` over the token door of `home` and a Role door of its own in memory. */
-const over = <A>(home: string, program: Effect.Effect<A, unknown, TokenDoor | RoleDoor>) =>
+const over = <A>(home: string, program: Effect.Effect<A, unknown>) =>
   Effect.runPromise(Effect.provide(program, Layer.merge(tokenDoorAt(home), roleDoorMemory())));
 
 /** What each standing token signs in, by name, and every binding written. */
@@ -104,7 +105,7 @@ test('the owner’s tokens survive the move: five of them, one named operator, s
     Effect.gen(function* () {
       yield* usersMoved(home);
       const tokens = yield* TokenDoor;
-      const now = new Date();
+      const now = Date.now();
       const who: Record<string, unknown> = {};
       for (const name of ['laptop', 'phone', 'board', 'operator', 'ci', 'moved']) {
         const record = yield* tokens.standing.read(tokenDigest(name));

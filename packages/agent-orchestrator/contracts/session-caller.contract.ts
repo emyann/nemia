@@ -134,8 +134,7 @@ const callerOfSpec = spec<
       description:
         'A standing token that has not expired is the user it was minted for, under the token’s name, whatever the route needs: the token says who, never what',
       condition: ({ input: [presented, , standing, , , now], output }) =>
-        !honoured(presented, standing, now) ||
-        (output.kind === 'user' && output.name === standing.user && output.token === standing.name),
+        !honoured(presented, standing, now) || (output.kind === 'user' && output.name === standing.user && output.token === standing.name),
     },
     aSessionTokenIsNeverAUser: {
       description: 'A request that presents a token that is no standing one is never a user, the owner least of all',

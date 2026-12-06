@@ -24,9 +24,7 @@ const meta: Meta<typeof NewToken> = {
   component: NewToken,
   args: { about: "for a caller outside Nemia's runs" },
   render: (args) => (
-    <QueryClientProvider
-      client={seeded([])}
-    >
+    <QueryClientProvider client={seeded([])}>
       <div style={{ width: 720 }}>
         <NewToken {...args} />
       </div>

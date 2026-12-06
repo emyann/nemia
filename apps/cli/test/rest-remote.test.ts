@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
-import { mintPersonToken } from 'agent-orchestrator/testing';
+import { mintStandingToken } from 'agent-orchestrator/testing';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
 
@@ -33,7 +33,7 @@ const exposed = await servedStore(
   'nemia-rest-remote-',
   (root) => {
     write(path.join(root, 'nemia', 'memory', 'feed-cursor'), '42\n');
-    mintPersonToken(root, 'lapsed', new Date(), undefined, '2020-01-01T00:00:00.000Z');
+    mintStandingToken(root, 'lapsed', new Date(), 'owner', '2020-01-01T00:00:00.000Z');
   },
   {
     WF_EXPOSED: '1',
@@ -77,11 +77,15 @@ test("under a remote context, each verb reads and writes that context's store, p
   assert.match((await typed(['open', '--no-browser', '--base', 'http://box:8787'])).out, /^http:\/\/box:8787\//);
   assert.match((await typed(['record', 'r-nobody', '--include', 'concluded'], 2)).err, /r-nobody/);
   assert.match((await typed(['delete', 'subscriptions/away'], 2)).err, /away/);
-  const made = await typed(['token', 'add', 'ci', '--clusterrole', 'view', '--expires', '30d']);
-  assert.match(made.out, /token ci minted, ci's, store-wide, holding view, expires \d{4}-\d\d-\d\dT/, 'a token with roles and an expiry');
+  const made = await typed(['token', 'add', 'ci', '--user', 'owner', '--expires', '30d']);
+  assert.match(
+    made.out,
+    /token ci minted, for owner, holding admin, minted by owner, expires \d{4}-\d\d-\d\dT/,
+    'a token with a user and an expiry',
+  );
   assert.match((await typed(['token', 'ls'])).out, /^ci {2}.*, expires \d{4}-/m);
   assert.match((await typed(['token', 'ls'])).out, /^lapsed {2}.*, expired 2020-01-01T/m, 'a token past its expiry is said expired');
-  assert.match((await typed(['token', 'add', 'later', '--clusterrole', 'view', '--expires', 'soon'], 2)).err, /--expires/);
+  assert.match((await typed(['token', 'add', 'later', '--user', 'owner', '--expires', 'soon'], 2)).err, /--expires/);
   assert.doesNotMatch((await typed(['token', 'ls'])).out, /^later /m, 'nothing minted for a word that is no time');
   assert.equal(fs.existsSync(env.WF_ROOT ?? ''), false, "nothing read or made on this machine's store");
 });

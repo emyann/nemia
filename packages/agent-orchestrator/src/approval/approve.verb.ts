@@ -136,7 +136,10 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 export const declineProgram = Effect.fn('declineProgram')(function* (caller: ProposalCaller, factory: string, name: string) {
   if (caller.kind !== 'user' || caller.name !== OWNER_USER)
     return yield* Effect.fail(
-      new Forbidden({ reason: 'person-only', message: `the owner declines a proposal, never an agent or another user: ask them to decline ${name}.` }),
+      new Forbidden({
+        reason: 'person-only',
+        message: `the owner declines a proposal, never an agent or another user: ask them to decline ${name}.`,
+      }),
     );
   const proposal = yield* proposalAt(factory, name);
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;

@@ -123,7 +123,10 @@ test("a person's word at a gate or a loop is followed by who gave it, in the act
     review: 'accepted as it stands 10:05Z, its findings open — "fine"',
     ship: 'awaiting approval',
   };
-  const actors = { plan: { kind: 'user', user: 'owner', token: 'laptop' }, review: { kind: 'user', user: 'operator', token: 'ops' } } as const;
+  const actors = {
+    plan: { kind: 'user', user: 'owner', token: 'laptop' },
+    review: { kind: 'user', user: 'operator', token: 'ops' },
+  } as const;
   const said = saidBy(lines, (step) => (step === 'plan' || step === 'review' ? actors[step] : undefined));
   assert.equal(said.plan, 'approved 10:04Z — "go" · by owner, on laptop');
   assert.ok(

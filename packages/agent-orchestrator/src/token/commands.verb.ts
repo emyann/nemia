@@ -7,21 +7,25 @@
  */
 import { Clock, Effect } from 'effect';
 import {
+  AUTH_WHOAMI_WORDS,
   OWNER_USER,
   TOKEN_ADD_WORDS,
   TOKEN_LS_WORDS,
   TOKEN_RM_WORDS,
   type RoleSubject,
+  type SelfSubjectReview,
   type Token,
   type TokenList,
   type TokenMinted,
   type UserRole,
 } from 'objects';
 import type { Args } from '../command/command.ts';
+import { OWNER } from '../caller/caller.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { builtinClusterRoleBindings } from '../role/builtin.ts';
 import { RoleDoor } from '../role/role.store.ts';
+import { reviewOf } from './review.ts';
 import { tokenExpired } from './token.ts';
 import { TokenDoor, standingOf, type StandingTokenFiled } from './token.store.ts';
 
@@ -98,7 +102,8 @@ export const TOKEN_ADD: Served<TokenMinted> = {
       const user = textOf(args, 'user');
       if (user === undefined)
         return yield* new Invalid({
-          message: 'a token signs in a user, and this one names none: nemia token add <name> --user <user>, as nemia token add laptop --user owner.',
+          message:
+            'a token signs in a user, and this one names none: nemia token add <name> --user <user>, as nemia token add laptop --user owner.',
         });
       const mintedBy = textOf(args, 'mintedBy') ?? OWNER_USER;
       const door = yield* TokenDoor;
@@ -115,7 +120,8 @@ export const TOKEN_ADD: Served<TokenMinted> = {
     }),
 };
 
-/** `nemia token ls`: the standing tokens the store keeps, each its name, user, roles and when it was minted, never a token or its digest. */
+/** `nemia token ls`: the standing tokens the store keeps, each its name, user, roles and when it was minted, never a token or its
+ * digest. */
 export const TOKEN_LS: Served<TokenList> = {
   ...TOKEN_LS_WORDS,
   handler: () =>
@@ -138,5 +144,11 @@ export const TOKEN_RM: Served<Token> = {
     }),
 };
 
-/** The token commands, in the order `nemia`'s help lists them. */
-export const TOKEN_COMMANDS: readonly Served[] = [TOKEN_ADD, TOKEN_LS, TOKEN_RM] as readonly Served[];
+/** `nemia auth whoami`: who the caller is. In process, the program is the owner; the api answers it for the caller it judged. */
+export const AUTH_WHOAMI: Served<SelfSubjectReview> = {
+  ...AUTH_WHOAMI_WORDS,
+  handler: () => Effect.succeed(reviewOf(OWNER)),
+};
+
+/** The token commands, and who-am-I beside them, in the order `nemia`'s help lists them. */
+export const TOKEN_COMMANDS: readonly Served[] = [TOKEN_ADD, TOKEN_LS, TOKEN_RM, AUTH_WHOAMI] as readonly Served[];

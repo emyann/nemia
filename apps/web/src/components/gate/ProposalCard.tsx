@@ -7,7 +7,15 @@
  * decline, which takes the proposal out of what waits, is said in the frame's snackbar.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { OWNER_USER, PROPOSAL_OFFERS, type AccessChange, type ChangeVerb, type Proposal, type ProposalChange, type ProposalOffers } from 'objects';
+import {
+  OWNER_USER,
+  PROPOSAL_OFFERS,
+  type AccessChange,
+  type ChangeVerb,
+  type Proposal,
+  type ProposalChange,
+  type ProposalOffers,
+} from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Instant } from '@/components/time/Instant';
 import { Pending, CutPress } from '@/components/look';

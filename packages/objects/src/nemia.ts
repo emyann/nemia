@@ -494,7 +494,7 @@ export const ChatSpeaker = Schema.Union([
 
 /**
  * Words sent to her: the words, and `from`, retired: who wrote them is the caller the request's token says. A `from` naming an agent is
- * refused (422), naming the token an agent speaks with (`nemia token add <name> --agent <agent>`); one naming the person is read no
+ * refused (422), naming the token an agent speaks with (`nemia token add <name> --user <user>`); one naming the person is read no
  * further.
  */
 export const ChatSend = Schema.Struct({

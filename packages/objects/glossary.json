@@ -412,7 +412,7 @@
     },
     {
       "term": "Role subject",
-      "meaning": "who a binding grants to: an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated` (`RoleSubject`, `packages/objects/src/role.ts`).",
+      "meaning": "who a binding grants to: a user by its name (`User`, as `owner`), an agent, one step of a workflow, a program, or the group of every caller, `system:authenticated` (`RoleSubject`, `packages/objects/src/role.ts`).",
       "type": "RoleSubject"
     },
     {
@@ -432,12 +432,12 @@
     },
     {
       "term": "proposedBy",
-      "meaning": "who made a proposal: the agent of the session that called, with its run and step, all absent for the person (`ProposedBy`, `packages/objects/src/proposal.ts`).",
+      "meaning": "who made a proposal: the agent of the session that called, with its run and step, or the user that called, by its name (`ProposedBy`, `packages/objects/src/proposal.ts`).",
       "type": "ProposedBy"
     },
     {
       "term": "approvedBy",
-      "meaning": "who approved a proposal: the person, or an agent under the rule named, and when (`ApprovedByOf`, `packages/objects/src/proposal.ts`).",
+      "meaning": "who approved a proposal: the owner, or a user or an agent under the rule named, and when (`ApprovedByOf`, `packages/objects/src/proposal.ts`).",
       "type": "ApprovedByOf"
     },
     {
@@ -476,8 +476,19 @@
     },
     {
       "term": "Actor",
-      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: the person, under the name of the token they presented, or an agent, under its own name, by a standing token or of its session's run and step (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none.",
-      "type": "Actor"
+      "meaning": "who made a write, as the record keeps it and the api serves it beside the write: a user, under the name of the token they presented, or an agent, by its session's run and step (`Actor`, `packages/objects/src/token.ts`). An approval, an answer, a retry, a hold, a pause and a cancel each record theirs, and the board says it in one wording (`actorWords`). Every key but `kind` optional, so a record written before actors were said reads with none; one written before users, `person`, reads as the user `owner` (`StoredActor`).",
+      "type": "Actor",
+      "retired": [
+        {
+          "spelling": "TOKEN_HOLDERS",
+          "card": "api: Tokens sign in a user, and the owner is one"
+        }
+      ]
+    },
+    {
+      "term": "SelfSubjectReview",
+      "meaning": "who the api takes the caller to be, in the shape of Kubernetes' SelfSubjectReview: a username and the groups every caller is in, `system:authenticated` (`SelfSubjectReview`, `packages/objects/src/auth.ts`, served by `GET /api/selfsubjectreview`, `nemia auth whoami`). A read, so no floor judges it and no write record keeps it.",
+      "type": "SelfSubjectReview"
     },
     {
       "term": "relativePath",

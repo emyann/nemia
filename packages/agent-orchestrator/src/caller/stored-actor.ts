@@ -21,15 +21,16 @@ const OldActor = Schema.Struct({
  * The actor of a record, read as `Actor`: an old person is `owner`, and an old agent under a token is the user named after the agent.
  * @param old The actor as stored.
  */
-const current = (old: typeof OldActor.Type): Actor => {
-  if (old.kind === 'person') return { kind: 'user', user: OWNER_USER, ...(old.token === undefined ? {} : { token: old.token }) };
+const current = (old: typeof OldActor.Type) => {
+  if (old.kind === 'person')
+    return { kind: 'user', user: OWNER_USER, ...(old.token === undefined ? {} : { token: old.token }) } satisfies Actor;
   if (old.kind === 'agent' && old.token !== undefined)
-    return { kind: 'user', user: old.agent ?? old.token, token: old.token };
-  return old.kind === 'user' ? { ...old, kind: 'user' } : { ...old, kind: 'agent' };
+    return { kind: 'user', user: old.agent ?? old.token, token: old.token } satisfies Actor;
+  return old.kind === 'user' ? ({ ...old, kind: 'user' } satisfies Actor) : ({ ...old, kind: 'agent' } satisfies Actor);
 };
 
 /** An actor as a record holds it, read as `Actor` and written as `Actor`. */
-export const StoredActor: Schema.Codec<Actor, typeof OldActor.Encoded> = OldActor.pipe(
+export const StoredActor = OldActor.pipe(
   Schema.decodeTo(Actor, {
     decode: SchemaGetter.transform(current),
     encode: SchemaGetter.transform((actor: Actor) => actor),

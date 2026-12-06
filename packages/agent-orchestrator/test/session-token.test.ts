@@ -9,7 +9,7 @@
  *
  * Its store is its own at `ROOT`, given as `ENV`.
  */
-import { dropRecord, keysUnder, plantRecord, recordText, runRecord } from '../testing.ts';
+import { dropRecord, keysUnder, recordText, runRecord } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -281,31 +281,23 @@ describe('a standing token is its holder whatever the route needs, until retired
   });
 });
 
-test('nemia token add mints a token for a holder, answered once; ls lists it by name and holder alone; rm retires it', async () => {
+test('nemia token add mints a token for a user, answered once; ls lists it by name and user alone; rm retires it', async () => {
   const over = { env: ENV };
-  const added = await handled(TOKEN_ADD, { name: 'cli-ops', agent: 'operator', clusterroles: 'view' }, over);
+  const added = await handled(TOKEN_ADD, { name: 'cli-ops', user: 'operator' }, over);
   assert.match(added.token, /^[A-Za-z0-9_-]{43}$/);
   assert.deepEqual(
     { ...added, token: '', createdAt: '' },
-    {
-      name: 'cli-ops',
-      holder: 'agent',
-      agent: 'operator',
-      roles: [{ kind: 'ClusterRole', name: 'view' }],
-      token: '',
-      createdAt: '',
-      expired: false,
-    },
+    { name: 'cli-ops', user: 'operator', mintedBy: 'owner', userRoles: [], token: '', createdAt: '', expired: false },
   );
-  assert.equal((await callerBy(added.token, 'standing')).kind, 'agent');
+  assert.deepEqual(await callerBy(added.token, 'standing'), { kind: 'user', name: 'operator', token: 'cli-ops' });
 
   const listed = await handled(TOKEN_LS, {}, over);
   const mine = listed.tokens.find((t) => t.name === 'cli-ops');
   assert.deepEqual(mine && { ...mine, createdAt: '' }, {
     name: 'cli-ops',
-    holder: 'agent',
-    agent: 'operator',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
+    user: 'operator',
+    mintedBy: 'owner',
+    userRoles: [],
     createdAt: '',
     expired: false,
   });

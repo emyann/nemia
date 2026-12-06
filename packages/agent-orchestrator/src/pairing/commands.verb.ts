@@ -22,7 +22,8 @@ import { fromThrow } from '../door/door.store.ts';
 import { linkMarked, linkMinted, pairingApproved, pairingMarked, pairingsListed, type Marked } from './pairing.store.ts';
 
 /**
- * A token for the user `owner` minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a mint that is
+ * A token for the user `owner` minted at `nowMs` for the claim `marked`, under its name or the first free after it. The mark stays: a
+ * mint that is
  * refused answers a `Conflict` saying the ticket is spent, naming `next`.
  * @param marked The claim the store marked, whose name the token takes.
  * @param nowMs The time of the claim, in ms since the epoch.

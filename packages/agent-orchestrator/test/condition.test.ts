@@ -70,10 +70,7 @@ const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-check'));
 
 /** What the writer says of the condition `ci-green` for the try `n` of implement, through the verb a person or a program writes by. */
 const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
-  runWith(
-    e,
-    CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: OWNER }),
-  );
+  runWith(e, CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: OWNER }));
 
 /** The row `nemia get runs` gives the step `implement`. */
 const rowOf = async ({ id, e }: Walk) => {

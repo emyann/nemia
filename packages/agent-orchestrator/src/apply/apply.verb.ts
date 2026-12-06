@@ -48,7 +48,11 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
     if (by === undefined || by.by === 'person') return true;
     const facts = factsOf(proposal, true);
     const caller: Caller | undefined =
-      by.agent !== undefined ? { kind: 'agent', agent: by.agent, factory } : by.user === undefined ? undefined : { kind: 'user', name: by.user };
+      by.agent !== undefined
+        ? { kind: 'agent', agent: by.agent, factory }
+        : by.user === undefined
+          ? undefined
+          : { kind: 'user', name: by.user };
     if (caller === undefined) return true;
     const standing = yield* standingOf(place.home, caller, facts);
     return proposalApproval(caller, facts, standing).kind === 'approved';

@@ -1,11 +1,13 @@
 /**
- * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the record its digest names and never in
+ * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the record its
+ * digest names and never in
  * the clear, in a keyspace readable by its owner alone in a folder only its owner opens; listed by name and date, never by digest; two
  * mints of one name at once making one token and one `Conflict`; removed by name; and a token file of before the keyspace imported.
  * Refusals are asserted by their kind and exit code, never by their sentence. Who a request presenting one is, before and after its
  * removal, is `test/session-token.test.ts`'s. And the store's credential, as the daemon puts it in place at its start: the file
  * written 0600 holding a token the store keeps as the owner's under `local`; a live one left as it is; and a new one minted where the
- * file's token was retired, is another user's, or the file holds no token at all. A record filed before users says no user and is not listed: `usersMoved` moves it (`users.verb.test.ts`).
+ * file's token was retired, is another user's, or the file holds no token at all. A record filed before users says no user and is not
+ * listed: `usersMoved` moves it (`users.verb.test.ts`).
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -73,7 +75,10 @@ test('REFUSED: a name already used is a Conflict, and a name that is no name is 
 test('two mints of one name at once make one token, and the other is a Conflict', async () => {
   const home = aStore();
   const door = Effect.runSync(Effect.provide(TokenDoor, tokenDoorAt(home)));
-  const both = await Promise.all([acted(door.standing.mint('laptop', 'owner', 'owner')), acted(door.standing.mint('laptop', 'owner', 'owner'))]);
+  const both = await Promise.all([
+    acted(door.standing.mint('laptop', 'owner', 'owner')),
+    acted(door.standing.mint('laptop', 'owner', 'owner')),
+  ]);
   assert.deepEqual(
     both.filter((one) => typeof one !== 'string'),
     [{ refused: 'Conflict' }],
@@ -191,10 +196,7 @@ test('a credential whose token was retired with nemia token rm local is minted a
 test("a file of garbage, an empty one, or one holding another user's token is replaced by the owner's token", () => {
   for (const written of ['not a token at all\n', '', 'agent']) {
     const home = aCredentialStore();
-    const value =
-      written === 'agent'
-        ? mintStandingToken(home, 'ops', new Date(), 'operator')
-        : written;
+    const value = written === 'agent' ? mintStandingToken(home, 'ops', new Date(), 'operator') : written;
     fs.writeFileSync(credentialFile(home), value, { mode: 0o644 });
     assert.equal(credentialKeptNow(home).kind, 'minted', `replaced: ${JSON.stringify(written)}`);
     assert.deepEqual(keptAs(home, held(home)), { name: 'local', user: 'owner' });
@@ -213,7 +215,15 @@ test('where a token of the owner is already named local, the credential is minte
 const PKG = path.join(import.meta.dirname, '..', '..');
 
 /** The door's synchronous spellings, each the door run at once over the keyspace: a test's. */
-const SEAM = ['mintToken', 'readToken', 'mintStandingToken', 'standingTokenOf', 'standingTokens', 'revokeStandingToken', 'credentialKeptNow'];
+const SEAM = [
+  'mintToken',
+  'readToken',
+  'mintStandingToken',
+  'standingTokenOf',
+  'standingTokens',
+  'revokeStandingToken',
+  'credentialKeptNow',
+];
 
 /** The door's own files: where the seam is defined, not a use. */
 const OWN = ['src/token/token.store.ts'];

@@ -30,7 +30,7 @@ export const RENAMED: ReadonlyMap<string, Renamed> = new Map([
 ]);
 
 /** What an agent types in place of a list of names it may speak under: a token of its own, which says who it is. */
-const AGENT_TOKEN = `an agent speaks with a token of its own, which says who it is: the person mints one with \`${CLI} token add <name> --agent <agent>\` and hands it to the agent`;
+const AGENT_TOKEN = `an agent speaks with a token of its own, which says who it is: the person mints one with \`${CLI} token add <name> --user <user>\` and hands it to the agent`;
 
 /**
  * Each command retired with no command in its place, by its name of one word or two, and the words that say what to type instead: the

@@ -87,7 +87,7 @@ which lists what is in place and the command that fixes each missing piece. The 
 You can also create a token directly into a file on your laptop, without it ever being displayed:
 
 ```bash
-ssh <server> '~/.local/bin/nemia token add laptop' | sed -n 's/^Authorization: Bearer //p' > ~/.nemia-token
+ssh <server> '~/.local/bin/nemia token add laptop --user owner' | sed -n 's/^Authorization: Bearer //p' > ~/.nemia-token
 chmod 600 ~/.nemia-token
 ```
 

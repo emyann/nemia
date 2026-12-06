@@ -54,7 +54,7 @@ test('tokenAskOf: a 401 whose reason is token-required or unknown-token asks for
     );
   for (const [status, answer] of [
     [401, { error: 'x', reason: 'session-ended' }],
-    [401, { error: 'x', reason: 'person-token-required' }],
+    [401, { error: 'x', reason: 'user-token-required' }],
     [401, { error: 'x' }],
     [401, undefined],
     [403, { error: 'x', reason: 'token-required' }],

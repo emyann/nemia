@@ -3,7 +3,15 @@
  * (`builtinGrants`, proved by `contracts/builtin-roles.contract.ts`) and the ClusterRoles it makes of them, computed over objects' rule
  * vocabulary so an endpoint the api gains is covered the day it is served. Served read-only.
  */
-import { ACCESS_RESOURCES, OWNER_USER, RULE_VOCABULARY, type ClusterRole, type ClusterRoleBinding, API_VERSION, type RoleRule } from 'objects';
+import {
+  ACCESS_RESOURCES,
+  OWNER_USER,
+  RULE_VOCABULARY,
+  type ClusterRole,
+  type ClusterRoleBinding,
+  API_VERSION,
+  type RoleRule,
+} from 'objects';
 import type { BuiltinGrants, BuiltinRoleName } from '../../contracts/builtin-roles.contract.ts';
 
 /** The built-in roles' names, in the order they are served. */
@@ -63,7 +71,8 @@ export const builtinClusterRoles = (at: string) =>
 /** The name of the built-in ClusterRoleBinding that grants Nemia's agent the commands the person asks first (`system:nemia`). */
 export const NEMIA_BINDING_NAME = 'system:nemia';
 
-/** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to `cluster-admin`. */
+/** The name of the built-in ClusterRoleBinding that binds `admin` to the user `owner` (`system:owner`), as `system:masters` is bound to
+ * `cluster-admin`. */
 export const OWNER_BINDING_NAME = 'system:owner';
 
 /**

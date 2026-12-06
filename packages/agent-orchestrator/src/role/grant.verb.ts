@@ -11,7 +11,8 @@ import { RoleDoor } from './role.store.ts';
 
 /**
  * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
- * (`system:owner`, `system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or built in. A role that
+ * (`system:owner`, `system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or
+ * built in. A role that
  * is gone gives no rules.
  * @param factory The factory the request acts in, or null where it acts in none.
  */

@@ -105,7 +105,8 @@ const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
 
 /**
  * The caller `token` is (`undefined`: none presented), asked of the package over the app's engine and store for a route that needs `need`;
- * refused, `Unauthorized`. A request with no token is the user `owner` (`OWNER`, what an in-process program is) only on a route that needs none
+ * refused, `Unauthorized`. A request with no token is the user `owner` (`OWNER`, what an in-process program is) only on a route that
+ * needs none
  * (a pairing asked or claimed, or a first-visit link claimed, each judging its own secret, and a page of the board, which carries no data
  * of the store); on any other the package refuses it.
  * @param c The request's context, whose app's engine and store are asked.

@@ -1,6 +1,8 @@
 /**
  * The words of the standing tokens: `nemia token add`, `nemia token ls` and `nemia token rm`, each served by the `tokens` group
- * of the api (`GET` and `POST /api/tokens`, `DELETE /api/tokens/:name`), whose handlers take the owner's token alone. A token is minted for a user (`--user`), as `nemia token add laptop --user owner`. The writes are out of an agent's reach (class `none`): a token minted is a credential. Pure.
+ * of the api (`GET` and `POST /api/tokens`, `DELETE /api/tokens/:name`), whose handlers take the owner's token alone. A token is minted
+ * for a user (`--user`), as `nemia token add laptop --user owner`. The writes are out of an agent's reach (class `none`): a token
+ * minted is a credential. And `nemia auth whoami`, which says which user a token signs in (`GET /api/selfsubjectreview`). Pure.
  */
 import type { CommandWords } from './command.ts';
 import { expiresAtOf } from './token.ts';
@@ -29,7 +31,12 @@ export const TOKEN_ADD_WORDS = {
   spec: {
     positionals: [{ key: 'name', takes: 'required', kind: 'name' }],
     flags: [
-      { flag: '--user', kind: 'name', key: 'user', takes: `--user takes the user the token signs in, as owner for your own device: ${ADD_SHAPE}.` },
+      {
+        flag: '--user',
+        kind: 'name',
+        key: 'user',
+        takes: `--user takes the user the token signs in, as owner for your own device: ${ADD_SHAPE}.`,
+      },
       {
         flag: '--expires',
         kind: 'text',
@@ -41,7 +48,8 @@ export const TOKEN_ADD_WORDS = {
     missing: `nemia token add takes the token's name: ${ADD_SHAPE}.`,
   },
   check: (args) => {
-    if (args.user === undefined) return `--user names the user the token signs in, and this one names none: add --user owner for your own device: ${ADD_SHAPE}.`;
+    if (args.user === undefined)
+      return `--user names the user the token signs in, and this one names none: add --user owner for your own device: ${ADD_SHAPE}.`;
     if (typeof args.expires === 'string' && expiresAtOf(args.expires, new Date()) === undefined)
       return `--expires takes 30d, 90d, <n>d (1 to 3650), YYYY-MM-DD or never, not ${args.expires}: ${ADD_SHAPE}.`;
     return null;
@@ -84,5 +92,25 @@ export const TOKEN_RM_WORDS = {
   served: [{ endpoint: 'tokens.retire' }],
 } as const satisfies CommandWords;
 
-/** The token words, in the order the help lists them. */
-export const REST_TOKEN_WORDS = [TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS] as const satisfies readonly CommandWords[];
+/** `nemia auth whoami`: the name and groups the api takes the caller to be, as `kubectl auth whoami` prints them. */
+export const AUTH_WHOAMI_WORDS = {
+  name: 'auth whoami',
+  usage: '',
+  help: ['the user you are, as the api knows you: your name and groups'],
+  spec: { positionals: [], flags: [], unknown: (arg) => `nemia auth whoami takes nothing, not ${arg}: nemia auth whoami.` },
+  writes: false,
+  class: 'read',
+  only: {
+    side: 'cli',
+    why: 'it answers who the caller of the api is, which the command line prints; a session has no use for the words',
+  },
+  served: [{ endpoint: 'auth.whoami' }],
+} as const satisfies CommandWords;
+
+/** The token words, and who-am-I beside them, in the order the help lists them. */
+export const REST_TOKEN_WORDS = [
+  TOKEN_ADD_WORDS,
+  TOKEN_LS_WORDS,
+  TOKEN_RM_WORDS,
+  AUTH_WHOAMI_WORDS,
+] as const satisfies readonly CommandWords[];

@@ -102,7 +102,7 @@ describe('a run is a repository run or a folder run, and a repository field on a
 
 describe("a run's composed facts decode with the actor who acted and without one, as a store written before actors holds them", () => {
   const at = '2026-09-01T00:00:00.000Z';
-  const person = { kind: 'person', token: 'laptop' };
+  const person = { kind: 'user', user: 'owner', token: 'laptop' };
   const session = { kind: 'agent', agent: 'review', run: 'r-1', step: 'review' };
   const base = run({ implement: null });
   const rows: Array<[string, unknown, boolean]> = [

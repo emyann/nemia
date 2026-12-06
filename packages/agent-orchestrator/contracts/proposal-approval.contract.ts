@@ -17,7 +17,14 @@
  * nobody's law. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import { OWNER_USER, type ApprovedBy, type CallerKind, type ChangeVerb as ObjectsChangeVerb, type Level, type ProposalRefusal } from 'objects';
+import {
+  OWNER_USER,
+  type ApprovedBy,
+  type CallerKind,
+  type ChangeVerb as ObjectsChangeVerb,
+  type Level,
+  type ProposalRefusal,
+} from 'objects';
 import { grantOf } from '../src/role/grant.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from './role-grant.contract.ts';
 
@@ -261,7 +268,7 @@ const proposalApprovalSpec = spec<(caller: Caller, proposal: ProposalFacts, stan
     },
     underARuleThatTakesIt: {
       description:
-        "An approval by a caller other than the owner names a confirmed rule that covers every change, takes its proposer, and says outright it takes a widening where the proposal widens",
+        'An approval by a caller other than the owner names a confirmed rule that covers every change, takes its proposer, and says outright it takes a widening where the proposal widens',
       condition: ({ input: [caller, p, standing], output }) =>
         isOwner(caller) ||
         output.kind === 'refused' ||

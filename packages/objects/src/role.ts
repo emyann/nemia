@@ -156,7 +156,8 @@ const SubjectNamespace = Schema.optionalKey(
 /**
  * Who a binding grants to: a user, an agent, one step of a workflow, a program, or the group of every caller (`system:authenticated`, which
  * Kubernetes' `system:discovery` is bound to). Where it departs from Kubernetes' subjects (User, Group, ServiceAccount): Nemia has no
- * ServiceAccount, its User is a name a standing token proves (no stored object), its one Group is that of every caller, and a subject names no namespace where the binding's scope says it.
+ * ServiceAccount, its User is a name a standing token proves (no stored object), its one Group is that of every caller, and a subject
+ * names no namespace where the binding's scope says it.
  */
 export const RoleSubject = Schema.Union([
   Schema.Struct({

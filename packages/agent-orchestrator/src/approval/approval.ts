@@ -1,6 +1,7 @@
 /**
  * Whether a caller may propose in a factory, and whether its approval of a proposal goes on (`contracts/proposal-approval.contract.ts`):
- * the user `owner` approves anything still waiting; any other caller (an agent, or another user, held as an agent's standing token was) only at
+ * the user `owner` approves anything still waiting; any other caller (an agent, or another user, held as an agent's standing token was)
+ * only at
  * auto, where its roles grant the approval and every change, under a confirmed rule that takes the proposal, never its own, and never one
  * that changes a role or a role binding, which grant access and which the owner alone approves. Pure.
  */
@@ -45,7 +46,8 @@ const covers = (rule: ProposalRule, change: Change) =>
   rule.verbs.includes(change.verb);
 
 /**
- * Whether the roles in `bound` grant `request` to `caller`: a user as itself, an agent as the Agent subject of the proposal's factory with no
+ * Whether the roles in `bound` grant `request` to `caller`: a user as itself, an agent as the Agent subject of the proposal's factory
+ * with no
  * run or step.
  * @param request The request the approval or a change of the proposal is.
  * @param caller The approving user or agent.
@@ -68,12 +70,7 @@ const granted = (request: GrantRequest, caller: Caller, p: ProposalFacts, bound:
  * @param bound Every binding that could hold the agent in the proposal's factory, with its role's rules.
  */
 export const approvalGranted: ApprovalGranted = (caller, p, bound) =>
-  granted(
-    { verb: 'create', resource: 'proposals', subresource: 'approve', name: p.name, factory: p.factory, run: null },
-    caller,
-    p,
-    bound,
-  );
+  granted({ verb: 'create', resource: 'proposals', subresource: 'approve', name: p.name, factory: p.factory, run: null }, caller, p, bound);
 
 /**
  * Whether the roles bound to `caller` grant every change of `p`, each as the write of the api it would be (its verb on its
@@ -104,7 +101,8 @@ const changesAccess = (p: ProposalFacts) =>
 
 /**
  * Whether `caller`'s approval of the proposal `p` goes on, and by whom, or why it is refused: the owner approves anything still
- * waiting; any other caller only in its own factory, never its own agent's proposal, at auto, never one that changes a role or a role binding
+ * waiting; any other caller only in its own factory, never its own agent's proposal, at auto, never one that changes a role or a role
+ * binding
  * (`person-only`), where its roles grant the approval and every change (`ungranted`), and under a confirmed rule that takes the proposal.
  * @param caller Who approves: a user, or an agent with the factory it works in.
  * @param p The proposal as approval reads it: whether it waits, its factory, its proposer, its changes and whether it widens.

@@ -80,4 +80,3 @@ export const grantOf: GrantOf = (request, caller, bound) => {
   if (grant === undefined || rule === undefined) return { decision: 'ungranted' };
   return { decision: 'granted', by: { binding: grant.binding, role: grant.role, rule } };
 };
-

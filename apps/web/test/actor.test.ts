@@ -101,7 +101,9 @@ const LISTED = {
 } as const;
 
 test('the tokens are read by GET /api/tokens, decoded as objects says them', async (t) => {
-  const sent = answering(t, { tokens: [LISTED, { name: 'laptop', user: 'owner', mintedBy: 'owner', userRoles: [], createdAt: at, expired: false }] });
+  const sent = answering(t, {
+    tokens: [LISTED, { name: 'laptop', user: 'owner', mintedBy: 'owner', userRoles: [], createdAt: at, expired: false }],
+  });
   const list = await tokensQuery.queryFn!({} as never);
   assert.deepEqual(
     list.tokens.map((token) => token.name),

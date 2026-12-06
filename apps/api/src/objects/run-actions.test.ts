@@ -14,7 +14,7 @@
  * token or by its session — and the run serves it where the write is read; a card sent on (the Card's `resend`) calls off the run that
  * waited on it as who sent it.
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -286,17 +286,7 @@ test("REFUSED: a run's action whose body is over the limit is a 413, as every ob
 });
 
 /** A token the person minted for the agent `operator`, store-wide and holding edit, named `ops`, through the package's token door. */
-const operatorToken = () =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint('ops', {
-        kind: 'agent',
-        agent: 'operator',
-        factory: null,
-        roles: [{ kind: 'ClusterRole', name: 'edit' }],
-      });
-    }).pipe(Effect.provide(tokenDoorAt(root))),
-  );
+const operatorToken = () => userToken('ops', 'operator', 'edit');
 
 /** The token of the session of `step` of run `id`, its task `task`, as the store mints it when it files the try. */
 const sessionToken = (id: string, step: string, task: string) =>
@@ -320,7 +310,7 @@ describe('each write keeps who acted, by the token its request presented, and th
     seed();
   });
   const status = async (id: string) => (await objectOf(app(), id)).status;
-  const person = { kind: 'person', token: 'harness' } as const;
+  const person = { kind: 'user', user: 'owner', token: 'harness' } as const;
   test("the person's approval at a gate, under the token the seat presents: answered and served on the step's gate", async () => {
     task('t-by-plan', 'succeeded', DONE);
     record('ra-by-person', { plan: 't-by-plan', implement: null }, { gated: 'plan' });

@@ -30,7 +30,8 @@ export const Actor = Schema.Struct({
   ),
 }).annotate({
   identifier: 'Actor',
-  description: 'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in.',
+  description:
+    'Who made a write: a user, under the name of the token they presented, or an agent, by the session of the run and step it works in.',
 });
 export type Actor = typeof Actor.Type;
 
@@ -51,9 +52,13 @@ export function actorWords(actor: Actor) {
 
 /** A role bound to a user, as the Tokens list shows it: a ClusterRole, or a Role of one factory. */
 export const UserRole = Schema.Struct({
-  kind: Schema.Literals(['ClusterRole', 'Role'] as const).annotate({ description: 'What it names: a ClusterRole, or a Role of a factory.' }),
+  kind: Schema.Literals(['ClusterRole', 'Role'] as const).annotate({
+    description: 'What it names: a ClusterRole, or a Role of a factory.',
+  }),
   name: Schema.String.annotate({ description: "The role's name." }),
-  namespace: Schema.optionalKey(Schema.String.annotate({ description: 'The factory a Role belongs to, and the user holds it in; absent for a ClusterRole.' })),
+  namespace: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The factory a Role belongs to, and the user holds it in; absent for a ClusterRole.' }),
+  ),
 }).annotate({ identifier: 'UserRole', description: 'A role bound to a user: a ClusterRole, or a Role of a factory.' });
 export type UserRole = typeof UserRole.Type;
 

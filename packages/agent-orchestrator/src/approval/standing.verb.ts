@@ -1,5 +1,6 @@
 /**
- * What a caller other than the owner stands on in a factory when it approves a proposal (`Standing`, `contracts/proposal-approval.contract.ts`): the factory's
+ * What a caller other than the owner stands on in a factory when it approves a proposal (`Standing`,
+ * `contracts/proposal-approval.contract.ts`): the factory's
  * level in force (`levelOfFactory`), what the roles bound to it there grant of the proposal (`boundGrantsFor`, with each role's rules,
  * judged by `approvalGranted` and `changesGranted`), and the
  * rules for auto the person confirmed it over that factory's proposals (`proposalRulesIn`). Read afresh at each approval and each pass.

@@ -26,6 +26,8 @@ export default {
     const library = path.join(store!, 'workflows', 'skills');
     const agentFile = path.join(store!, 'workflows', 'agents', `${seeded.name}.md`);
     const had = fs.readdirSync(library).sort();
+    const lockFile = path.join(store!, 'workflows', 'skills-lock.json');
+    const hadLock = fs.existsSync(lockFile);
     const mine = made.skill.id;
     if (!had.includes(mine)) throw new Refused(`your library holds ${mine}, as seeded — it holds ${had.join(', ')}`);
     const nowhere = 'pass-a-note';
@@ -180,6 +182,7 @@ export default {
       fs.writeFileSync(agentFile, was);
       fs.rmSync(bare, { recursive: true, force: true });
       fs.rmSync(path.join(library, 'grill-me'), { recursive: true, force: true });
+      if (!hadLock) fs.rmSync(lockFile, { force: true });
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);

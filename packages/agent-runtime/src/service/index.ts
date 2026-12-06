@@ -7,6 +7,7 @@ export type { Answering, AskAnswered } from './answer.ts';
 export type { EngineShape } from './engine.ts';
 export { OutputRefused } from './output.ts';
 export { FollowRefused } from './follow.ts';
+export { EndedRefused } from '../harness/detached/ended-refused.ts';
 export { ForgetRefused } from './forget.ts';
 export type { ForgetReport } from './forget.ts';
 export { KeptRefused } from './kept.ts';

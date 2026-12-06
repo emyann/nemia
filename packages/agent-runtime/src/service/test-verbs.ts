@@ -2,7 +2,7 @@
  * How the stand-in (`testEngine`) picks the harness of a verb only some harnesses answer: by the same declarations and the same road as
  * the engine (`verbHarnessIn`), refused in the same words, in a file of its own: `test-engine.ts` is at its length.
  */
-import { Effect } from 'effect';
+import { Effect, Stream } from 'effect';
 import { CAPABILITIES, HARNESS_DECLARATIONS, type Capability, type HarnessDeclared } from '../harness/declaration.ts';
 import { McpStateRefused, noMcpHarness } from './mcp-state.ts';
 import { McpSignInRefused, noSignInHarness } from './mcp-sign-in.ts';
@@ -56,6 +56,8 @@ export const unkeptVerbs = () => ({
   models: unkept('models'),
   close: unkept('close'),
   watch: unkept('watch'),
+  look: unkept('look'),
+  ended: () => Stream.fromEffect(unkept('ended')()),
   tallied: unkept('tallied'),
   up: unkept('up'),
   sweep: unkept('sweep'),

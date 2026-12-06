@@ -79,8 +79,13 @@ export const SkillInstalled = Schema.Struct({
   catalog: Schema.optionalKey(
     Schema.Struct({
       name: Schema.String.annotate({ description: 'The name of the catalog the skill was installed from.' }),
-      trust: Schema.Literals(CATALOG_TRUSTS).annotate({ description: "The catalog's trust label now, which changes nothing an install does." }),
-    }).annotate({ description: 'The catalog whose repository the skill was installed from, with its trust label; absent where no catalog holds that repository.' }),
+      trust: Schema.Literals(CATALOG_TRUSTS).annotate({
+        description: "The catalog's trust label now, which changes nothing an install does.",
+      }),
+    }).annotate({
+      description:
+        'The catalog whose repository the skill was installed from, with its trust label; absent where no catalog holds that repository.',
+    }),
   ),
 }).annotate({
   description: 'Where the skill was installed from, the commit it is pinned to, its license, and whether it was edited since.',

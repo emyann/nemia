@@ -500,6 +500,9 @@ export const worktreeName = (r: SpawnRequest) =>
  */
 export const CLAUDE_CONFIG_FOLDERS: readonly [string, ...string[]] = ['.claude'];
 
+/** Where Claude Code's plugin marketplaces keep their file, from a repository's root: the folder and the file in it. */
+export const CLAUDE_MARKETPLACE_FILE = ['.claude-plugin', 'marketplace.json'] as const;
+
 /**
  * What Claude Code reads of a folder added beside a session's own (`--add-dir`): the skills of its `.claude/skills`, listed with no more
  * asked; and its memory files (CLAUDE.md), loaded only where `CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD` is set, which loads every

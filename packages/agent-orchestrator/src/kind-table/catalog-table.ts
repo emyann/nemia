@@ -21,7 +21,9 @@ const CATALOG_COLUMNS: readonly TableColumnDefinition[] = [
  * `list` as a table: `CATALOG_COLUMNS`, and a row per catalog of the page.
  * @param list The page of catalogs, as the list answers it.
  */
-export const catalogTable = <Item extends { readonly metadata: ObjectMeta; readonly spec: Catalog['spec']; readonly status: Catalog['status'] }>(
+export const catalogTable = <
+  Item extends { readonly metadata: ObjectMeta; readonly spec: Catalog['spec']; readonly status: Catalog['status'] },
+>(
   list: Page<Item>,
 ) =>
   tableOf(list, CATALOG_COLUMNS, ({ metadata, spec, status }: Item) => [

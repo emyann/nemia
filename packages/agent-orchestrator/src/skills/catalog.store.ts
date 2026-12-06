@@ -1,11 +1,9 @@
 /**
  * The Catalog door: the one way a program reads and writes the catalogs, a record of the keyspace each at `/registry/catalogs/<name>`,
- * holding when it was added, its spec (the source, the ref, the trust label) and what was read of its repository (`CatalogReadRecord`: the
- * commit, when, the shape and the items). An Effect service, `CatalogDoor`, its default rooted (`rootedDoor`);. A read answers the record alone, so no list waits on the network. Beside it, `catalogReadIn`, what a fetched
- * tree holds of a catalog: the marketplace file read leniently and each skill folder with its description.
+ * holding when it was added, its spec (the source, the ref, the trust label) and what was read of its repository (`CatalogReadRecord`:
+ * the commit, when, the shape and the items). An Effect service, `CatalogDoor`, its default rooted (`rootedDoor`). A read answers the
+ * record alone, so no list waits on the network.
  */
-import fs from 'node:fs';
-import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
 import { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CatalogSpec, SKILL_SOURCE_TYPES } from 'objects';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
@@ -14,8 +12,6 @@ import type { Keyspace } from '../keyspace/keyspace.store.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { rootedKeyspace } from '../role/role.store.ts';
-import type { CatalogRead, MarketplaceEntry, MarketplaceRead } from '../../contracts/skill-catalog.contract.ts';
-import { keyOf, skillFoldersIn } from './install.store.ts';
 
 /** Where the catalogs are kept in the keyspace. */
 const PREFIX = '/registry/catalogs/';
@@ -119,7 +115,9 @@ export function catalogRecords(open: Effect.Effect<Keyspace, Refusal>, held: Eff
           const value = JSON.stringify({ since: record.since, spec: record.spec, read: record.read });
           yield* keyspace
             .within((tx) =>
-              Effect.flatMap(tx.get(key), (there) => tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value })),
+              Effect.flatMap(tx.get(key), (there) =>
+                tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value }),
+              ),
             )
             .pipe(Effect.mapError(raced));
           return record;
@@ -164,68 +162,3 @@ export const CatalogDoor = Context.Reference<CatalogDoorShape>('agent-orchestrat
       return catalogDoorOver(catalogRecords(open, held));
     }, 'Catalog door'),
 });
-
-/** Where Claude Code keeps a marketplace's file in the repository. */
-const MARKETPLACE_FILE = path.join('.claude-plugin', 'marketplace.json');
-
-/** A value that is a record. */
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** The non-empty string `value` is, or null. */
-const textOf = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : null);
-
-/** A plugin's `source` said as words: a path as written, a GitHub repository by its `repo`, a URL by `url` and its `path`, any other kind by its name. */
-function sourceWords(source: unknown) {
-  if (typeof source === 'string') return textOf(source);
-  if (!isRecord(source)) return null;
-  const kind = textOf(source.source);
-  if (kind === 'github') return textOf(source.repo) ?? kind;
-  if (kind === 'url' || kind === 'git-subdir') {
-    const url = textOf(source.url);
-    const at = textOf(source.path);
-    return url === null ? kind : at === null ? url : `${url} ${at}`;
-  }
-  return kind;
-}
-
-/** The marketplace file `text` holds, as the contract reads it: lenient on what Claude Code allows, refusing what it does not read. */
-function marketplaceOf(text: string): MarketplaceRead {
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch (err) {
-    return { kind: 'unread', message: `not JSON: ${err instanceof Error ? err.message : String(err)}` };
-  }
-  if (!isRecord(json) || !Array.isArray(json.plugins)) return { kind: 'unread', message: 'it has no plugins array' };
-  const plugins = json.plugins.map(
-    (plugin: unknown) =>
-      ({
-        name: isRecord(plugin) ? textOf(plugin.name) : null,
-        description: isRecord(plugin) ? textOf(plugin.description) : null,
-        source: isRecord(plugin) ? sourceWords(plugin.source) : null,
-      }) satisfies MarketplaceEntry,
-  );
-  return { kind: 'read', name: textOf(json.name), plugins };
-}
-
-/**
- * What the fetched repository `tree` holds of a catalog: its marketplace file, read, and each folder holding a SKILL.md with its
- * description.
- * @param tree The folder the repository's commit was written into.
- * @param url The repository's URL, as the source read.
- * @param asked The name the person asked for, null where none.
- */
-export function catalogReadIn(tree: string, url: string, asked: string | null) {
-  const file = path.join(tree, MARKETPLACE_FILE);
-  const marketplace = fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ? marketplaceOf(fs.readFileSync(file, 'utf8')) : null;
-  const skills =
-    marketplace === null
-      ? skillFoldersIn(tree).map((folder) => ({
-          path: folder.path,
-          name: folder.name,
-          description: keyOf(path.join(tree, folder.path, 'SKILL.md'), 'description'),
-        }))
-      : [];
-  return { asked, url, marketplace, skills } satisfies CatalogRead;
-}

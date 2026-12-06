@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AgentsRouteImport } from './routes/agents'
+import { Route as CatalogsRouteImport } from './routes/catalogs'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as LibraryRouteImport } from './routes/library'
@@ -23,6 +24,7 @@ import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as WorkflowsRouteImport } from './routes/workflows'
 import { Route as AgentsNewRouteImport } from './routes/agents_.new'
+import { Route as CatalogsCatalogRouteImport } from './routes/catalogs.$catalog'
 import { Route as FactoriesFactoryRouteImport } from './routes/factories.$factory'
 import { Route as InboxNameRouteImport } from './routes/inbox_.$name'
 import { Route as RunsIndexRouteImport } from './routes/runs.index'
@@ -66,6 +68,11 @@ const IndexRoute = IndexRouteImport.update({
 const AgentsRoute = AgentsRouteImport.update({
   id: '/agents',
   path: '/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogsRoute = CatalogsRouteImport.update({
+  id: '/catalogs',
+  path: '/catalogs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChatRoute = ChatRouteImport.update({
@@ -127,6 +134,11 @@ const AgentsNewRoute = AgentsNewRouteImport.update({
   id: '/agents_/new',
   path: '/agents/new',
   getParentRoute: () => rootRouteImport,
+} as any)
+const CatalogsCatalogRoute = CatalogsCatalogRouteImport.update({
+  id: '/$catalog',
+  path: '/$catalog',
+  getParentRoute: () => CatalogsRoute,
 } as any)
 const FactoriesFactoryRoute = FactoriesFactoryRouteImport.update({
   id: '/factories/$factory',
@@ -316,6 +328,7 @@ const FactoriesFactoryWorkflowsFromWorkflowStepRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
+  '/catalogs': typeof CatalogsRouteWithChildren
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
@@ -328,6 +341,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
   '/agents/new': typeof AgentsNewRoute
+  '/catalogs/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -366,6 +380,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
+  '/catalogs': typeof CatalogsRouteWithChildren
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
@@ -378,6 +393,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
   '/agents/new': typeof AgentsNewRoute
+  '/catalogs/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -417,6 +433,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/agents': typeof AgentsRoute
+  '/catalogs': typeof CatalogsRouteWithChildren
   '/chat': typeof ChatRoute
   '/inbox': typeof InboxRoute
   '/library': typeof LibraryRoute
@@ -429,6 +446,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/workflows': typeof WorkflowsRoute
   '/agents_/new': typeof AgentsNewRoute
+  '/catalogs/$catalog': typeof CatalogsCatalogRoute
   '/factories/$factory': typeof FactoriesFactoryRoute
   '/inbox_/$name': typeof InboxNameRoute
   '/runs/$runId': typeof RunsRunIdRoute
@@ -469,6 +487,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/agents'
+    | '/catalogs'
     | '/chat'
     | '/inbox'
     | '/library'
@@ -481,6 +500,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/workflows'
     | '/agents/new'
+    | '/catalogs/$catalog'
     | '/factories/$factory'
     | '/inbox/$name'
     | '/runs/$runId'
@@ -519,6 +539,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/agents'
+    | '/catalogs'
     | '/chat'
     | '/inbox'
     | '/library'
@@ -531,6 +552,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/workflows'
     | '/agents/new'
+    | '/catalogs/$catalog'
     | '/factories/$factory'
     | '/inbox/$name'
     | '/runs/$runId'
@@ -569,6 +591,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/agents'
+    | '/catalogs'
     | '/chat'
     | '/inbox'
     | '/library'
@@ -581,6 +604,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/workflows'
     | '/agents_/new'
+    | '/catalogs/$catalog'
     | '/factories/$factory'
     | '/inbox_/$name'
     | '/runs/$runId'
@@ -620,6 +644,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AgentsRoute: typeof AgentsRoute
+  CatalogsRoute: typeof CatalogsRouteWithChildren
   ChatRoute: typeof ChatRoute
   InboxRoute: typeof InboxRoute
   LibraryRoute: typeof LibraryRoute
@@ -682,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/agents'
       fullPath: '/agents'
       preLoaderRoute: typeof AgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/catalogs': {
+      id: '/catalogs'
+      path: '/catalogs'
+      fullPath: '/catalogs'
+      preLoaderRoute: typeof CatalogsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/chat': {
@@ -767,6 +799,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/agents/new'
       preLoaderRoute: typeof AgentsNewRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/catalogs/$catalog': {
+      id: '/catalogs/$catalog'
+      path: '/$catalog'
+      fullPath: '/catalogs/$catalog'
+      preLoaderRoute: typeof CatalogsCatalogRouteImport
+      parentRoute: typeof CatalogsRoute
     }
     '/factories/$factory': {
       id: '/factories/$factory'
@@ -1009,9 +1048,22 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface CatalogsRouteChildren {
+  CatalogsCatalogRoute: typeof CatalogsCatalogRoute
+}
+
+const CatalogsRouteChildren: CatalogsRouteChildren = {
+  CatalogsCatalogRoute: CatalogsCatalogRoute,
+}
+
+const CatalogsRouteWithChildren = CatalogsRoute._addFileChildren(
+  CatalogsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AgentsRoute: AgentsRoute,
+  CatalogsRoute: CatalogsRouteWithChildren,
   ChatRoute: ChatRoute,
   InboxRoute: InboxRoute,
   LibraryRoute: LibraryRoute,

@@ -1,0 +1,95 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { CATALOG_TRUSTS } from 'objects';
+import { CutSelect } from '@/components/look';
+import { Refusal } from '@/components/gate/Ask';
+import { Instant } from '@/components/time/Instant';
+import { Body, Cell, Column, Row, Table, TableBody, TableHeader, Title } from '@/components/ui/ds';
+import { catalogQuery, CATALOGS_KEY, setCatalogTrust } from '@/lib/api/catalogs';
+import { TrustTag } from './TrustTag';
+
+/** The trust choices the select offers. */
+const CHOICES = CATALOG_TRUSTS.map((trust) => ({ id: trust, label: trust }));
+
+/** The trust label a word names, or none where it names none. */
+const trustOf = (word: string) => CATALOG_TRUSTS.find((trust) => trust === word);
+
+/** A column's heading, in the look's small caps. */
+const HEAD = 'uppercase';
+
+/**
+ * One catalog: where it is read from, the commit it was read at and when, its trust label, which the person sets here, and its items,
+ * each with what it says it is for and, for a skill, whether it is installed. A write the api refuses is said in its words.
+ * @param props.name The catalog's name.
+ */
+export function CatalogPage({ name }: { name: string }) {
+  const queryClient = useQueryClient();
+  const { data: catalog } = useSuspenseQuery(catalogQuery(name));
+  const set = useMutation({
+    mutationFn: setCatalogTrust,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: CATALOGS_KEY }),
+  });
+  return (
+    <article className="flex flex-col gap-6" data-catalog-page={name}>
+      <header className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Title size="large" component="h1">
+            <Body size="large" component="span" className="font-mono">
+              {name}
+            </Body>
+          </Title>
+          <TrustTag trust={catalog.spec.trust} />
+        </div>
+        <Body size="small" component="p" className="font-mono break-all text-on-surface-variant">
+          {catalog.spec.source}
+        </Body>
+        <Body size="small" component="p" className="text-on-surface-variant">
+          {catalog.status.shape === 'marketplace' ? 'Plugin marketplace' : 'Skill repository'} at {catalog.status.ref}@
+          {catalog.status.commit.slice(0, 7)}, read <Instant at={catalog.status.readAt} about="Read" />
+        </Body>
+      </header>
+      <div className="flex max-w-xs flex-col gap-2">
+        <CutSelect
+          label="Trust"
+          choices={CHOICES}
+          value={catalog.spec.trust}
+          isDisabled={set.isPending}
+          onChange={(word) => {
+            const trust = trustOf(word);
+            if (trust !== undefined && trust !== catalog.spec.trust) set.mutate({ name, trust });
+          }}
+        />
+        {set.isError && <Refusal error={set.error} not="Not set" />}
+      </div>
+      <Table aria-label="Items" density="dense" className="table-fixed">
+        <TableHeader>
+          <Column id="name" isRowHeader className={HEAD}>
+            Name
+          </Column>
+          <Column id="kind" className={`${HEAD} w-24`}>
+            Kind
+          </Column>
+          <Column id="description" className={HEAD}>
+            Description
+          </Column>
+          <Column id="installed" className={`${HEAD} w-28`}>
+            Installed
+          </Column>
+        </TableHeader>
+        <TableBody>
+          {catalog.status.items.map((item) => (
+            <Row key={`${item.kind}:${item.name}`} id={`${item.kind}:${item.name}`} data-item={item.name}>
+              <Cell className="break-all">
+                <Body size="medium" component="span" className="font-mono">
+                  {item.name}
+                </Body>
+              </Cell>
+              <Cell>{item.kind}</Cell>
+              <Cell className="break-words">{item.description ?? ''}</Cell>
+              <Cell>{item.kind === 'skill' ? (item.installed ? 'yes' : 'no') : ''}</Cell>
+            </Row>
+          ))}
+        </TableBody>
+      </Table>
+    </article>
+  );
+}

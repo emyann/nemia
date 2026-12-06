@@ -66,6 +66,30 @@ export const Installed: Story = {
   },
 };
 
+/** Installed from a catalog: the page also names the catalog and its trust label, which changes nothing an update does. */
+export const InstalledFromCatalog: Story = {
+  ...over({
+    ...skillDetail,
+    installed: {
+      source: 'acme/skills',
+      sourceType: 'github',
+      url: 'https://github.com/acme/skills',
+      ref: 'main',
+      commit: '0123456789abcdef0123456789abcdef01234567',
+      path: 'skills/write-a-note/SKILL.md',
+      license: { name: 'MIT', file: 'LICENSE' },
+      digest: 'd1',
+      edited: false,
+      catalog: { name: 'acme-skills', trust: 'trusted' },
+    },
+  }),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(/Installed from/);
+    const catalog = canvasElement.querySelector('[data-skill-catalog="acme-skills"]');
+    await expect(catalog?.textContent).toContain('trusted');
+  },
+};
+
 /** Installed and then edited in the library: the page says an update keeps the edit. */
 export const InstalledEdited: Story = {
   ...over({

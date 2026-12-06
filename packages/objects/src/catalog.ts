@@ -10,7 +10,9 @@ import { CATALOG_ITEM_KINDS, CATALOG_SHAPES, CATALOG_TRUSTS, SKILL_SOURCE_TYPES 
 
 /** What the person says of a catalog: where it is read from, the ref it follows, and how far they trust it. */
 export const CatalogSpec = Schema.Struct({
-  source: Schema.String.annotate({ description: 'The source as the person typed it: owner/repo, a git URL or the absolute path of a git repository.' }),
+  source: Schema.String.annotate({
+    description: 'The source as the person typed it: owner/repo, a git URL or the absolute path of a git repository.',
+  }),
   ref: Schema.optionalKey(
     Schema.String.annotate({ description: 'The branch or tag the catalog follows; the default branch where none is given.' }),
   ),
@@ -23,13 +25,15 @@ export type CatalogSpec = typeof CatalogSpec.Type;
 /** One item of a catalog: a plugin of a marketplace or a skill of a skill repository. */
 export const CatalogItem = Schema.Struct({
   name: Schema.String.annotate({ description: "The item's name." }),
-  kind: Schema.Literals(CATALOG_ITEM_KINDS).annotate({ description: 'What the item is: a plugin of a marketplace, or a skill of a skill repository.' }),
+  kind: Schema.Literals(CATALOG_ITEM_KINDS).annotate({
+    description: 'What the item is: a plugin of a marketplace, or a skill of a skill repository.',
+  }),
   description: Schema.NullOr(Schema.String).annotate({ description: 'What the item says it is for; null where it says nothing.' }),
   path: Schema.NullOr(Schema.String).annotate({
     description: "A skill's folder in the repository, empty for the repository's root; null for a plugin.",
   }),
   source: Schema.NullOr(Schema.String).annotate({
-    description: "Where a plugin is fetched from, as its marketplace says it, in words; null for a skill.",
+    description: 'Where a plugin is fetched from, as its marketplace says it, in words; null for a skill.',
   }),
   installed: Schema.Boolean.annotate({
     description: "Whether the skill is installed in the person's library from this repository; always false for a plugin.",
@@ -43,7 +47,9 @@ export const CatalogStatus = Schema.Struct({
   sourceType: Schema.Literals(SKILL_SOURCE_TYPES).annotate({
     description: 'What kind of source it is: a repository on GitHub, any other git URL, or a folder of the machine Nemia runs on.',
   }),
-  shape: Schema.Literals(CATALOG_SHAPES).annotate({ description: 'The shape of the repository: a plugin marketplace or a skill repository.' }),
+  shape: Schema.Literals(CATALOG_SHAPES).annotate({
+    description: 'The shape of the repository: a plugin marketplace or a skill repository.',
+  }),
   ref: Schema.String.annotate({ description: 'The branch or tag that was read.' }),
   commit: Schema.String.annotate({ description: 'The commit that was read.' }),
   readAt: Schema.String.annotate({ description: 'When the repository was last read, as an ISO 8601 time.' }),
@@ -74,10 +80,14 @@ export type CatalogWrite = typeof CatalogWrite.Type;
 
 /** What adding a catalog sends: its source, and optionally its ref, its name and its trust label. */
 export const CatalogAdd = Schema.Struct({
-  source: Schema.String.annotate({ description: 'owner/repo on GitHub, a git URL, or the absolute path of a git repository on the machine Nemia runs on.' }),
+  source: Schema.String.annotate({
+    description: 'owner/repo on GitHub, a git URL, or the absolute path of a git repository on the machine Nemia runs on.',
+  }),
   ref: Schema.optionalKey(Schema.String.annotate({ description: 'The branch or tag to follow, the default branch where none is given.' })),
   name: Schema.optionalKey(
-    Schema.String.annotate({ description: "The name to keep it under, else the marketplace's own name, else the repository's last segment." }),
+    Schema.String.annotate({
+      description: "The name to keep it under, else the marketplace's own name, else the repository's last segment.",
+    }),
   ),
   trust: Schema.optionalKey(
     Schema.Literals(CATALOG_TRUSTS).annotate({ description: 'The trust label to give it, unreviewed where none is given.' }),

@@ -21,7 +21,8 @@ const upstream = scratch('nemia-api-catalogs-repo-');
 function repository(name: string, files: Readonly<Record<string, string>>) {
   const repo = path.join(upstream, name);
   fs.mkdirSync(repo);
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' });
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
@@ -50,7 +51,10 @@ test('a catalog is added, listed, read and given a trust label, which an install
   assert.equal(added.status, 200, await added.clone().text());
   const box = (await added.json()) as Catalog;
   assert.deepEqual([box.kind, box.metadata.name, box.status.shape, box.spec.trust], ['Catalog', 'skillbox', 'skills', 'trusted']);
-  assert.deepEqual(box.status.items.map((item) => [item.name, item.kind, item.installed]), [['tidy', 'skill', false]]);
+  assert.deepEqual(
+    box.status.items.map((item) => [item.name, item.kind, item.installed]),
+    [['tidy', 'skill', false]],
+  );
   assert.equal((await send('POST', '/api/catalogs', { source: market })).status, 200);
 
   const listed = (await (await send('GET', '/api/catalogs')).json()) as CatalogList;
@@ -73,7 +77,10 @@ test('a catalog is added, listed, read and given a trust label, which an install
     spec: { ...read.spec, trust: 'unreviewed' },
   });
   assert.equal(stale.status, 409);
-  const elsewhere = await send('PUT', '/api/catalogs/skillbox', { metadata: { name: 'skillbox' }, spec: { source: market, trust: 'official' } });
+  const elsewhere = await send('PUT', '/api/catalogs/skillbox', {
+    metadata: { name: 'skillbox' },
+    spec: { source: market, trust: 'official' },
+  });
   assert.equal(elsewhere.status, 422);
   assert.equal((await send('POST', '/api/catalogs', { source: skills })).status, 409);
   assert.equal((await send('GET', '/api/catalogs/nope')).status, 404);
@@ -81,7 +88,10 @@ test('a catalog is added, listed, read and given a trust label, which an install
   const installed = await send('POST', '/api/skills/install', { source: skills, skill: 'tidy' });
   assert.equal(installed.status, 200, await installed.clone().text());
   assert.deepEqual(((await installed.json()) as Skill).status.installed?.catalog, { name: 'skillbox', trust: 'official' });
-  assert.deepEqual((((await (await send('GET', '/api/catalogs/skillbox')).json()) as Catalog).status.items.map((item) => item.installed)), [true]);
+  assert.deepEqual(
+    ((await (await send('GET', '/api/catalogs/skillbox')).json()) as Catalog).status.items.map((item) => item.installed),
+    [true],
+  );
 
   assert.equal((await send('DELETE', '/api/catalogs/skillbox')).status, 200);
   const after = (await (await send('GET', '/api/skills/tidy')).json()) as Skill;

@@ -67,7 +67,11 @@ export const CATALOGS_TRUST_WORDS = {
   name: 'catalogs trust',
   served: [{ endpoint: 'catalogs.put', tool: false }],
   usage: '<name> <trust>',
-  help: ['the trust label of a catalog set to official, trusted or unreviewed. It is', 'shown on the catalog and on each skill installed from it, and changes', 'nothing an install does'],
+  help: [
+    'the trust label of a catalog set to official, trusted or unreviewed. It is',
+    'shown on the catalog and on each skill installed from it, and changes',
+    'nothing an install does',
+  ],
   spec: writerSpec(
     'catalogs trust',
     '<name> <trust>',

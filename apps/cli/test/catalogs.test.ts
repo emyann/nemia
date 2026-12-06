@@ -1,7 +1,7 @@
 /**
- * `nemia catalogs add`, `get catalogs` and `catalogs trust` typed against a served store, the sources two scratch git repositories, one of
- * each shape: both are added by their path, listed with their trust labels, and a label set is read back; an unknown label is refused before
- * any request is made.
+ * `nemia catalogs add`, `get catalogs` and `catalogs trust` typed against a served store, the sources two scratch git
+ * repositories, one of each shape: both are added by their path, listed with their trust labels, and a label set is read back; an unknown
+ * label is refused before any request is made.
  */
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -20,7 +20,8 @@ const upstream = scratch('nemia-catalogs-upstream-');
 function repository(name: string, files: Readonly<Record<string, string>>) {
   const repo = path.join(upstream, name);
   fs.mkdirSync(repo);
-  const git = (...args: string[]) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' });
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...args], { cwd: repo, encoding: 'utf8' });
   git('init', '-q', '-b', 'main');
   for (const [file, text] of Object.entries(files)) write(path.join(repo, file), text);
   git('add', '-A');

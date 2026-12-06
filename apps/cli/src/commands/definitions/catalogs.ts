@@ -23,7 +23,12 @@ export async function catalogsAdd(args: Args) {
   const trust = CATALOG_TRUSTS.find((word) => word === textArg(args, 'trust'));
   const made = await asked(CATALOGS_ADD_WORDS.name, (c) =>
     c.catalogs.add({
-      payload: { source: sourceSent(source), ...(ref !== undefined && { ref }), ...(name !== undefined && { name }), ...(trust !== undefined && { trust }) },
+      payload: {
+        source: sourceSent(source),
+        ...(ref !== undefined && { ref }),
+        ...(name !== undefined && { name }),
+        ...(trust !== undefined && { trust }),
+      },
     }),
   );
   const { shape, items, ref: read, commit } = made.status;

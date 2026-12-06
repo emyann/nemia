@@ -42,7 +42,7 @@ import { agentsHandlers } from '../agents/index.ts';
 import { skillsHandlers } from '../skills/index.ts';
 import { workflowsHandlers } from '../workflows/index.ts';
 import { proposalsHandlers } from '../proposals/proposals.ts';
-import { catalogsHandlers } from '../catalogs/index.ts';
+import { catalogsHandlers } from '../catalogs/handlers.ts';
 import { clusterRoleBindingsHandlers, clusterRolesHandlers, roleBindingsHandlers, rolesHandlers } from '../roles/index.ts';
 import { AnswerPastBound } from './answer-bound.ts';
 import { endpointOf } from './endpoints.ts';

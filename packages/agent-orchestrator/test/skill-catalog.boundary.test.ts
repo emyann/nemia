@@ -136,8 +136,16 @@ describe('a catalog read from a repository: its items listed, its trust label se
     const set = await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'official' }));
     assert.equal(set.spec.trust, 'official');
     assert.equal((await runWith(e, catalogGet('skillbox'))).spec.trust, 'official');
-    await refusedAs(runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', source: '/elsewhere' })), 'Invalid', 'nemia delete catalog');
-    await refusedAs(runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', resourceVersion: '0' })), 'Conflict', 'nemia get catalog');
+    await refusedAs(
+      runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', source: '/elsewhere' })),
+      'Invalid',
+      'nemia delete catalog',
+    );
+    await refusedAs(
+      runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'trusted', resourceVersion: '0' })),
+      'Conflict',
+      'nemia get catalog',
+    );
     await refusedAs(runWith(e, catalogGet('nope')), 'Missing', 'nemia catalogs add');
   });
 
@@ -167,7 +175,10 @@ describe('a catalog read from a repository: its items listed, its trust label se
   test('a skill installed from the skill repository shows installed on its item and carries the catalog, whatever its label; removed with the catalog it carries none', async () => {
     await runWith(e, SKILLS_INSTALL.handler({ source: skills, skill: 'tidy' }));
     const box = await runWith(e, catalogGet('skillbox'));
-    assert.deepEqual(box.status.items.filter((item) => item.installed).map((item) => item.name), ['tidy']);
+    assert.deepEqual(
+      box.status.items.filter((item) => item.installed).map((item) => item.name),
+      ['tidy'],
+    );
     const held = await runWith(e, catalogsHeld);
     assert.deepEqual(installedOf(ROOT, 'tidy', held)?.catalog, { name: 'skillbox', trust: 'official' });
     await runWith(e, CATALOGS_TRUST.handler({ name: 'skillbox', trust: 'unreviewed' }));

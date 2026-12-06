@@ -3,15 +3,7 @@
  * last read, never the repository. Every write — add, trust label, read again, remove — is the person's alone: an agent's token is
  * refused `Forbidden`, `person-only`, the api's 403, so no agent labels a catalog official.
  */
-import {
-  CATALOGS_ADD,
-  CATALOGS_TRUST,
-  CATALOGS_UPDATE,
-  catalogGet,
-  catalogRemove,
-  catalogsList,
-  catalogTable,
-} from 'agent-orchestrator';
+import { CATALOGS_ADD, CATALOGS_TRUST, CATALOGS_UPDATE, catalogGet, catalogRemove, catalogsList, catalogTable } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { queryOf } from '../factory/parts/index.ts';
 import { listed } from '../definitions/served.ts';
@@ -23,7 +15,10 @@ import { readsBounded } from '../objects/answer-bound.ts';
 export const catalogsHandlers = readsBounded(Api, 'catalogs', (handlers) =>
   handlers
     .handle('listAll', ({ query }) =>
-      listOrTable(answered(async (s) => listed('Catalog', await s.inRequest(catalogsList), queryOf(query))), catalogTable),
+      listOrTable(
+        answered(async (s) => listed('Catalog', await s.inRequest(catalogsList), queryOf(query))),
+        catalogTable,
+      ),
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(catalogGet(name))))
     .handle('add', ({ payload }) =>

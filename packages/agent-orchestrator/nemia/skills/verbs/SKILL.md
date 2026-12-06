@@ -419,6 +419,21 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                unless you add --discard-edits. With no name, lists each installed skill
                                and what an update would change, and writes nothing
                                CLI only: the api serves it as the Skill's `update` verb of `objects`' Api (`POST /api/skills/:name/update`), which calls this entry's handler: no route of its own
+  nemia catalogs add <source> [--ref <ref>] [--name <name>] [--trust <trust>]
+                               a catalog added: a repository read for its items, a Claude Code plugin
+                               marketplace or a repository of skills. The source is owner/repo on GitHub,
+                               a git URL, or the absolute path of a git repository on this machine.
+                               It starts unreviewed unless you say --trust official, trusted or unreviewed
+                               CLI only: the api serves it as the Catalog's `add` verb of `objects`' Api (`POST /api/catalogs`), which calls this entry's handler: no route of its own
+  nemia catalogs update <name>
+                               a catalog's repository read again at the tip of its ref: its items are
+                               listed again and its trust label kept
+                               CLI only: the api serves it as the Catalog's `update` verb of `objects`' Api (`POST /api/catalogs/:name/update`), which calls this entry's handler: no route of its own
+  nemia catalogs trust <name> <trust>
+                               the trust label of a catalog set to official, trusted or unreviewed. It is
+                               shown on the catalog and on each skill installed from it, and changes
+                               nothing an install does
+                               CLI only: the api serves it as the Catalog's `put` verb of `objects`' Api (`PUT /api/catalogs/:name`), which calls this entry's handler: no route of its own
   nemia agents run user <name> --brief <words>
                                an agent of the user library tried on a short brief, in a folder of its own,
                                capped at $1

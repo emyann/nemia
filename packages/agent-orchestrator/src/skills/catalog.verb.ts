@@ -4,8 +4,10 @@
  * again at the tip of its ref; `CATALOGS_TRUST` writes the person's trust label. A list or a read answers the record alone, never
  * the network. The label changes nothing an install does. Whether the person may write is the api's to say, as for `skills add`.
  */
+import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Schema } from 'effect';
+import { Effect, Result, Schema } from 'effect';
+import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
 import {
   API_VERSION,
   CATALOG_TRUSTS,
@@ -22,9 +24,74 @@ import { agentNameRefusal } from '../agents/agents.ts';
 import { installedSkills } from '../library/library.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import { catalogOf, sameRepository } from './catalog/catalog.ts';
-import { CatalogDoor, catalogReadIn, type CatalogRecord } from './catalog.store.ts';
+import { CatalogDoor, type CatalogRecord } from './catalog.store.ts';
+import { keyOf, skillFoldersIn } from './install.store.ts';
+import type { CatalogRead, MarketplaceEntry, MarketplaceRead } from '../../contracts/skill-catalog.contract.ts';
 import { inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import { skillSourceOf } from './install/install.ts';
+
+/** Where a plugin marketplace keeps its file in the repository. */
+const MARKETPLACE_FILE = path.join(...PLUGIN_MARKETPLACE_FILE);
+
+/** A value that is a record. */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The non-empty string `value` is, or null. */
+const textOf = (value: unknown) => (typeof value === 'string' && value.length > 0 ? value : null);
+
+/** A plugin's `source` said as words: a path as written, a GitHub repo by its `repo`, a URL by `url` and `path`, any other kind by name. */
+function sourceWords(source: unknown) {
+  if (typeof source === 'string') return textOf(source);
+  if (!isRecord(source)) return null;
+  const kind = textOf(source.source);
+  if (kind === 'github') return textOf(source.repo) ?? kind;
+  if (kind === 'url' || kind === 'git-subdir') {
+    const url = textOf(source.url);
+    const at = textOf(source.path);
+    return url === null ? kind : at === null ? url : `${url} ${at}`;
+  }
+  return kind;
+}
+
+/** The marketplace file `text` holds, as the contract reads it: lenient on what a marketplace allows, refusing what it does not read. */
+function marketplaceOf(text: string) {
+  const parsed = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text);
+  if (Result.isFailure(parsed)) return { kind: 'unread', message: 'it is not JSON' } satisfies MarketplaceRead;
+  const json = parsed.success;
+  if (!isRecord(json) || !Array.isArray(json.plugins))
+    return { kind: 'unread', message: 'it has no plugins array' } satisfies MarketplaceRead;
+  const plugins = json.plugins.map(
+    (plugin: unknown) =>
+      ({
+        name: isRecord(plugin) ? textOf(plugin.name) : null,
+        description: isRecord(plugin) ? textOf(plugin.description) : null,
+        source: isRecord(plugin) ? sourceWords(plugin.source) : null,
+      }) satisfies MarketplaceEntry,
+  );
+  return { kind: 'read', name: textOf(json.name), plugins } satisfies MarketplaceRead;
+}
+
+/**
+ * What the fetched repository `tree` holds of a catalog: its marketplace file, read, and each folder holding a SKILL.md with its
+ * description.
+ * @param tree The folder the repository's commit was written into.
+ * @param url The repository's URL, as the source read.
+ * @param asked The name the person asked for, null where none.
+ */
+export function catalogReadIn(tree: string, url: string, asked: string | null) {
+  const file = path.join(tree, MARKETPLACE_FILE);
+  const marketplace = fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() ? marketplaceOf(fs.readFileSync(file, 'utf8')) : null;
+  const skills =
+    marketplace === null
+      ? skillFoldersIn(tree).map((folder) => ({
+          path: folder.path,
+          name: folder.name,
+          description: keyOf(path.join(tree, folder.path, 'SKILL.md'), 'description'),
+        }))
+      : [];
+  return { asked, url, marketplace, skills } satisfies CatalogRead;
+}
 
 /** What `catalogs add`'s handler takes: the source as typed, and the ref, the name and the trust label where the person gave them. */
 export const CatalogAddInput = Schema.Struct({
@@ -84,7 +151,9 @@ const heldCatalog = (name: string) =>
     const record = yield* (yield* CatalogDoor).catalogs.read(name);
     if (record === undefined)
       return yield* Effect.fail(
-        new Missing({ message: `there is no catalog ${name}: add one with nemia catalogs add <source>, and list them with nemia get catalogs.` }),
+        new Missing({
+          message: `there is no catalog ${name}: add one with nemia catalogs add <source>, and list them with nemia get catalogs.`,
+        }),
       );
     return record;
   });
@@ -102,7 +171,9 @@ const repositoryOf = (source: string) => {
   if (read.kind === 'refused') return Effect.fail(new Invalid({ message: read.message }));
   if (read.path !== null)
     return Effect.fail(
-      new Invalid({ message: `${source} names a folder of a repository, and a catalog is a whole repository: give owner/repo, or the repository's URL.` }),
+      new Invalid({
+        message: `${source} names a folder of a repository, and a catalog is a whole repository: give owner/repo, or the repository's URL.`,
+      }),
     );
   return Effect.succeed(read);
 };
@@ -122,7 +193,11 @@ const readOf = (url: string, ref: string | null, asked: string | null) =>
         if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
         const bad = agentNameRefusal(found.name);
         if (bad !== undefined)
-          return yield* Effect.fail(new Invalid({ message: `${bad} The catalog is named ${found.name}: name it another with nemia catalogs add <source> --name <name>.` }));
+          return yield* Effect.fail(
+            new Invalid({
+              message: `${bad} The catalog is named ${found.name}: name it another with nemia catalogs add <source> --name <name>.`,
+            }),
+          );
         return {
           name: found.name,
           read: {
@@ -208,7 +283,9 @@ export const CATALOGS_TRUST: Served<Catalog, CatalogTrustInput> = {
       const home = yield* StoreRoot;
       if (resourceVersion !== undefined && (yield* atRevisions('Catalog', home)).stamp(undefined, name) !== resourceVersion)
         return yield* Effect.fail(
-          new Conflict({ message: `the catalog ${name} was written since you read it: read it again with nemia get catalog ${name}, and write it from that.` }),
+          new Conflict({
+            message: `the catalog ${name} was written since you read it: read it again with nemia get catalog ${name}, and write it from that.`,
+          }),
         );
       if ((source !== undefined && source !== record.spec.source) || (ref !== undefined && ref !== (record.spec.ref ?? undefined)))
         return yield* Effect.fail(

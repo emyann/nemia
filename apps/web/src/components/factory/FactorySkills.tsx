@@ -13,6 +13,7 @@ import { Body, Cell, Column, Label, Row, Skeleton, Switch, Table, TableBody, Tab
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { TrustTag } from '@/components/library/TrustTag';
 import { definitionLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
 import { setSkillOff } from '@/lib/api/factories';
@@ -128,6 +129,14 @@ function SkillRow({
             <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
               {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
             </Body>
+          )}
+          {skill.installed?.catalog !== undefined && (
+            <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
+              <Body size="small" component="span" colorRole="on-surface-variant">
+                {`Catalog ${skill.installed.catalog.name}`}
+              </Body>
+              <TrustTag trust={skill.installed.catalog.trust} />
+            </span>
           )}
         </span>
       </Cell>

@@ -1,6 +1,6 @@
 /**
- * The catalogs' group (`CatalogsGroup`), added to the one `Api` (`api.ts`): the repositories Nemia reads for items, each listed, read, added,
- * its trust label written, read again and removed. Reads are open to any caller; every write is the person's alone.
+ * The catalogs' group (`CatalogsGroup`), added to the one `Api` (`api.ts`): the repositories Nemia reads for items, each listed, read,
+ * added, its trust label written, read again and removed. Reads are open to any caller; every write is the person's alone.
  */
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
@@ -40,7 +40,11 @@ export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(
     OpenApi.Description,
     "Writes a catalog's trust label by the person alone, at the resourceVersion it was read at; its source and ref are changed by removing the catalog and adding it again. Answers the Catalog as it is now.",
   ),
-  HttpApiEndpoint.post('update', '/api/catalogs/:name/update', { params: catalogParams, success: CatalogObject, error: catalogErrors }).annotate(
+  HttpApiEndpoint.post('update', '/api/catalogs/:name/update', {
+    params: catalogParams,
+    success: CatalogObject,
+    error: catalogErrors,
+  }).annotate(
     OpenApi.Description,
     "Reads the catalog's repository again at the tip of its ref, by the person alone, keeping its trust label. Answers the Catalog.",
   ),

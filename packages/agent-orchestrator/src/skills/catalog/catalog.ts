@@ -3,17 +3,8 @@
  * fetched tree has, its items and the name it is kept under; and which catalog an installed skill's repository belongs to
  * (`catalogOfInstall`). The fetch and the files are `catalog.store.ts`'s.
  */
+import { repoNameOf } from './repo-name.ts';
 import type { CatalogFound, CatalogOf, CatalogRead } from '../../../contracts/skill-catalog.contract.ts';
-
-/**
- * The repository's last segment: the URL's last part after a `/` or a `:`, a trailing `/` and `.git` taken off.
- * @param url The repository's URL.
- */
-export const repoNameOf = (url: string) => {
-  const trimmed = url.endsWith('/') ? url.slice(0, -1) : url;
-  const bare = trimmed.endsWith('.git') ? trimmed.slice(0, -4) : trimmed;
-  return bare.slice(Math.max(bare.lastIndexOf('/'), bare.lastIndexOf(':')) + 1);
-};
 
 /** The name a catalog is kept under: the one asked, else the marketplace's own, else the repository's last segment. */
 const nameOf = (read: CatalogRead) => {
@@ -34,11 +25,13 @@ export const catalogOf: CatalogOf = (read) => {
   const found = read.marketplace;
   if (found !== null) {
     if (found.kind === 'unread')
-      return refused(`${read.url} holds .claude-plugin/marketplace.json, but it does not read (${found.message}): fix the file in the repository, then add the catalog again.`);
+      return refused(
+        `${read.url} holds a marketplace file, but it does not read (${found.message}): fix the file in the repository, then add the catalog again.`,
+      );
     const bad = found.plugins.find((plugin) => plugin.name === null || plugin.source === null);
     if (bad !== undefined)
       return refused(
-        `a plugin of the marketplace in ${read.url}${bad.name === null ? '' : ` (${bad.name})`} has no ${bad.name === null ? 'name' : 'source'}, and Claude Code refuses such a marketplace: give each plugin a name and a source in .claude-plugin/marketplace.json.`,
+        `a plugin of the marketplace in ${read.url}${bad.name === null ? '' : ` (${bad.name})`} has no ${bad.name === null ? 'name' : 'source'}, and a marketplace with such a plugin is refused: give each plugin a name and a source in its marketplace file.`,
       );
     return {
       kind: 'marketplace',
@@ -53,9 +46,7 @@ export const catalogOf: CatalogOf = (read) => {
     };
   }
   if (read.skills.length === 0)
-    return refused(
-      `${read.url} is no catalog: it holds no .claude-plugin/marketplace.json and no SKILL.md. Add a repository of one of those two shapes.`,
-    );
+    return refused(`${read.url} is no catalog: it holds no marketplace file and no SKILL.md. Add a repository of one of those two shapes.`);
   return {
     kind: 'skills',
     name: nameOf(read),
@@ -69,7 +60,10 @@ export const catalogOf: CatalogOf = (read) => {
   };
 };
 
-/** A repository's URL without a trailing `/` or `.git`, so one repository typed two ways is one. */
+/**
+ * A repository's URL without a trailing `/` or `.git`, so one repository typed two ways is one.
+ * @param url The repository's URL.
+ */
 export const sameRepository = (url: string) => {
   const slashless = url.endsWith('/') ? url.slice(0, -1) : url;
   return slashless.endsWith('.git') ? slashless.slice(0, -4) : slashless;

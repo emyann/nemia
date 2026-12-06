@@ -46,7 +46,12 @@ const SKILLS = [
     heldIn: 'library',
     origin: 'user',
     reach: 'named',
-    installed: { ...INSTALLED, source: 'mattpocock/skills', commit: '3f42807e90eff3946e623afa0688ee54c3b6843f' },
+    installed: {
+      ...INSTALLED,
+      source: 'mattpocock/skills',
+      commit: '3f42807e90eff3946e623afa0688ee54c3b6843f',
+      catalog: { name: 'mattpocock-skills', trust: 'trusted' },
+    },
   }),
   skill('shell-tips', {
     heldIn: 'library',

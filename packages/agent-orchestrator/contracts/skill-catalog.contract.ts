@@ -9,7 +9,7 @@
  * no catalog. The name is the one the person asked for, else the marketplace's own, else the repository's last segment.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
-import { repoNameOf as lastSegment } from '../src/skills/catalog/catalog.ts';
+import { repoNameOf as lastSegment } from '../src/skills/catalog/repo-name.ts';
 
 /** A plugin entry of `marketplace.json` as the store read it: its name, its description and its source as words, each null where absent. */
 export type MarketplaceEntry = {
@@ -59,7 +59,7 @@ export type CatalogFound =
  * it (a string's `lastIndexOf` is not modeled), so it is assumed to be some pure function, which the code under proof calls too: what is
  * proved is that the name is its answer, and the boundary test of the catalog verbs holds what the answer is.
  */
-const repoNameOf = assume(lastSegment, { pure: true });
+export const repoNameDeclared = assume(lastSegment, { pure: true });
 
 /** Whether every entry of a marketplace read names its plugin and its source. */
 const whole = (plugins: readonly MarketplaceEntry[]) => plugins.every((p) => p.name !== null && p.source !== null);

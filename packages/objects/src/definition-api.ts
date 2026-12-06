@@ -3,7 +3,7 @@
  * it, and the store's library of each, in no namespace, where the person's are written.
  */
 import { Schema } from 'effect';
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Table } from './table.ts';
 import {
   DefinitionFiles,
@@ -67,16 +67,10 @@ const SkillWritten = [SkillObject, SkillListedObject] as const;
 /** What a make answers, a 201 of the definition made, whole or as a list serves it: the namespace's and the library's endpoints alike. */
 const WorkflowMade = [
   WorkflowObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-  WorkflowListedObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+  WorkflowListedObject.pipe(HttpApiSchema.status(201)),
 ] as const;
-const AgentMade = [
-  AgentObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-  AgentListedObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-] as const;
-const SkillMade = [
-  SkillObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-  SkillListedObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-] as const;
+const AgentMade = [AgentObject.pipe(Schema.annotate({ httpApiStatus: 201 })), AgentListedObject.pipe(HttpApiSchema.status(201))] as const;
+const SkillMade = [SkillObject.pipe(Schema.annotate({ httpApiStatus: 201 })), SkillListedObject.pipe(HttpApiSchema.status(201))] as const;
 
 /**
  * A namespace's workflows: the factory's resolved view of each name, listed and read; a step of one read for its page, in the

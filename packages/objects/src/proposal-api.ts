@@ -3,7 +3,7 @@
  * namespace, added to the one `Api` (`api.ts`) beside the others.
  */
 import { Schema } from 'effect';
-import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
 import { Proposal, ProposalCreate, ProposalList, ProposalListed } from './proposal.ts';
 import { Table } from './table.ts';
@@ -71,10 +71,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/proposals', {
     params: namespaceParams,
     payload: ProposalCreate,
-    success: [
-      ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-      ProposalListedObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
-    ],
+    success: [ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })), ProposalListedObject.pipe(HttpApiSchema.status(201))],
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,

@@ -22,6 +22,9 @@ import { endpointOf, endpointParams } from '../objects/endpoints.ts';
 export const auditedOf: AuditedOf = (request) =>
   request.verb === 'create' || request.verb === 'update' || request.verb === 'patch' || request.verb === 'delete';
 
+/** The endpoints that read though they are POSTed, a body being too much for a query: a draft of a file's spec, a chat's reading. */
+const READS_BY_POST: readonly string[] = ['agents.read', 'skills.read', 'workflows.read', 'nemia.chatRead'];
+
 /** The endpoints whose take-back reads the body. */
 const READS_BODY: readonly string[] = ['runs.retry', 'runs.refresh', 'runs.approve'];
 
@@ -56,7 +59,8 @@ export const writeAudited: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const path = c.req.path;
   const endpoint = answered(path) ? endpointOf(c.req.method, path) : undefined;
   const attributes = endpoint === undefined ? undefined : REQUEST_ATTRIBUTES[endpoint.name as ApiEndpointName];
-  if (endpoint === undefined || attributes === undefined || !auditedOf({ verb: attributes.verb })) return next();
+  if (endpoint === undefined || attributes === undefined || !auditedOf({ verb: attributes.verb }) || READS_BY_POST.includes(endpoint.name))
+    return next();
   const received = Date.now();
   const body: TakeBackBody = READS_BODY.includes(endpoint.name)
     ? await takeBackBody(c.req.raw)

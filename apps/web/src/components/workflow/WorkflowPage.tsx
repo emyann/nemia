@@ -19,39 +19,11 @@ import {
   type Place,
   type WorkflowListing,
 } from '@/lib/api/workflows';
-import { storeQuery } from '@/lib/api/store';
 import { specStep, barOf } from '@/lib/bar';
-import { listPlace, pagePlaceOf, whyNotStarted, workflowFactories } from '@/lib/factories';
+import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
-import { loadWorkflowsIn } from '@/lib/placed';
 import { Button } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '../nav/Trail';
-import type { QueryClient } from '@tanstack/react-query';
-
-/**
- * The page's search: `build`, while the builder of one of yours is open; and the repository the page and its steps' pages are read on,
- * `repo`, as the Workflows list or a run reached it, the factory being its path's.
- * @param search The page's search, as the router parsed it.
- */
-export const workflowSearch = (search: Record<string, unknown>) =>
-  ({
-    ...(search.build === true || search.build === 'true' ? { build: true as const } : {}),
-    ...pagePlaceOf(search),
-  }) satisfies { build?: true; repo?: string };
-
-/**
- * What a workflow's page loads before it draws, in `place`: the list it is read from (`loadWorkflowsIn`), the store, and for one of yours
- * the list read with no factory too. The workflow read whole waits on the list, which says whether it is there to read, and as what.
- * @param client The board's query client.
- * @param place The factory and the repository the page is read in.
- * @param from Where the workflow is read from.
- */
-export const loadWorkflow = (client: QueryClient, place: PagePlace, from: string) =>
-  Promise.all([
-    loadWorkflowsIn(client, place),
-    client.ensureQueryData(storeQuery),
-    from === 'user' ? client.prefetchQuery(workflowsQuery) : null,
-  ]);
 
 /**
  * One workflow, read in the address's place (`listPlace`): with no factory, the folder the list read with none names (`Everywhere`); in a

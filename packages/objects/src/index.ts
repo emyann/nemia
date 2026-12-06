@@ -776,6 +776,8 @@ export {
 export { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
 export { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from './commands-definitions-skills.ts';
 export { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
+export { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
+export { PluginInstalled, PluginLeft, PluginUpdated, type PluginLeftReason, type PluginPartChange, type PluginPartKind } from './plugin.ts';
 export { Catalog, CatalogAdd, CatalogItem, CatalogList, CatalogSpec, CatalogStatus, CatalogWrite } from './catalog.ts';
 export { LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from './commands-library.ts';
 export { READ_WORDS, RECORD_WORDS, STEP_WORDS, WATCH_WORDS } from './commands-reads.ts';

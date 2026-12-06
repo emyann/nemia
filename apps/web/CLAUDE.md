@@ -271,6 +271,9 @@ here.
 
 ## Where a thing is written
 
+- A loader's read is taken by the readers that mount just after it (`askOnMount`, `lib/api/mounted.ts`, proved by
+  `contracts/mount-read.contract.ts`), on the factories, the open runs and the readiness. Home waits on readiness through `homeEntry`
+  alone (`lib/welcome.ts`, `lib/useHomeEntry.ts`): it is drawn at once, and inert only while the welcome may still be asked.
 - A read the board polls (`polled`, `lib/feed.ts`) hands its `queryFn`'s `signal` to its call (`call`, `runs.listAll`, `runs.list`, `runs.show`), so a read a newer one replaces is aborted, and an aborted call rejects with the signal's reason, no refusal (`test/replaced-read.test.ts`). A loader that waits on such a read reads it again once where it was cancelled (`ensured`, `lib/ensured.ts`). `transcriptQuery` keeps no signal, on purpose, and nor do the reads the feed invalidates but does not poll (the inbox, a step's tries, the pause, the factories). The e2e's watch lets an aborted fetch through (`test/e2e/checks.ts`).
 - The feed's status has one copy and one writer, `moveFeed` in `lib/feed.ts`, which asks `feedMove` (`lib/feedMove.ts`, proved by
   `contracts/feed-move.contract.ts`); `useFeed` reads it by `useSyncExternalStore`, and the polls and the footer's words read tables over
@@ -443,7 +446,7 @@ here.
   A run is drawn from its view (`lib/runView.ts`): `useRunView` on a route whose loader read it (`loadRun`), `useRunRead` where none
   did (a bar, a preview, a try), undefined until the object, the lines and every step's reads are in, so it is drawn whole.
 - `refetchInterval` is read again only when the query changes: `useFeed` reads the active polled queries once whenever the feed's stream
-  opens or goes down (`pace` in `lib/feed.ts`), which is also what a stream from the feed's end does not carry.
+  goes down or opens again after a drop (`pace` in `lib/feed.ts`), never on the first open: the page's first reads were just made.
 - An `EventSource` is closed on the `error` fired as the response ends, or after a grace (`follow`), never on the last event.
 - Send what the current choice takes, not what hidden state holds (`afterFor`).
 - A form keyed on an agent's version is thrown away with its draft when a write beside the agent moves the version (`keptAfterCopy`,
@@ -461,6 +464,10 @@ here.
   `UnreadAnswer`, never a refusal. A schema the board still keeps gives its type (`typeof XSchema.Type`), never a type written beside it.
 - `Schema.Union` takes the first member that decodes and drops the keys it does not know: put a member that owns more keys before one it
   extends (`objects`' `StepArtifact`, `RunDecision`), and prove the order with an answer the wrong order strips.
+- The frame's root reaches only what every page draws. A bar's body (`OpenBar`), her chat (`HerPanel`), the start form (`FactoryStart`) and the
+  file viewer (`__root.tsx`) are `lazy`; a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
+  holds the loaders). The router's plugin splits `pendingComponent` too (`vite.config.ts`), and a PostCSS plugin there ships each font face as woff2
+  alone. `test/e2e/pages/008-home-files.ts` refuses a run page's chunk among Home's preloads and a woff in the stylesheet.
 
 ## Node tests of `src`
 

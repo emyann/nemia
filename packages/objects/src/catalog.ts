@@ -36,7 +36,7 @@ export const CatalogItem = Schema.Struct({
     description: 'Where a plugin is fetched from, as its marketplace says it, in words; null for a skill.',
   }),
   installed: Schema.Boolean.annotate({
-    description: "Whether the skill is installed in the person's library from this repository; always false for a plugin.",
+    description: "Whether the skill is installed in the person's library from this repository, or the plugin from this catalog.",
   }),
 }).annotate({ description: 'One item of a catalog.' });
 export type CatalogItem = typeof CatalogItem.Type;

@@ -3,8 +3,9 @@
  * shows — with no factory yet, the factories to start it in; then the repository the run starts on — the factory's one, or, where it
  * has several, the one its wiring gives the workflow picked (`startRepo`), said and never picked — the workflows the factory offers
  * there, each that cannot start saying why, and `StartRun` in the factory for the one picked, as the CLI's `start --factory` starts it.
+ * `StartRun` is loaded when a workflow is first picked, so the button in the page's head (`RunsStart`) takes none of the form's code.
  */
-import { useId, useState } from 'react';
+import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Select, SelectItem, Skeleton } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
@@ -13,9 +14,10 @@ import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
 import { BarPanel } from '../frame/BarPanel';
-import { StartRun } from '../run/StartRun';
 import { CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+
+const StartRun = lazy(() => import('../run/StartRun').then((m) => ({ default: m.StartRun })));
 
 const code = (text: string) => <code className="font-mono text-body-small">{text}</code>;
 const path = (text: string) => <code className="font-mono text-body-small break-all">{text}</code>;
@@ -269,7 +271,11 @@ function Workflows({ place, only }: { place: Place; only?: string }) {
           </RadioTileGroup>
         )}
       </fieldset>
-      {workflow && <StartRun workflow={workflow} repo={place.repo} place={place} />}
+      {workflow && (
+        <Suspense fallback={null}>
+          <StartRun workflow={workflow} repo={place.repo} place={place} />
+        </Suspense>
+      )}
     </>
   );
 }

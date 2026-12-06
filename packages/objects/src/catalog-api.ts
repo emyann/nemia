@@ -17,7 +17,7 @@ const catalogErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Fail
 const CatalogObject = Catalog.annotate({ identifier: 'Catalog' });
 const CatalogListObject = CatalogList.annotate({ identifier: 'CatalogList' });
 /** What an add answers: a 201 of the catalog made, as a skill's install does. */
-const CatalogMade = CatalogObject.pipe(Schema.annotate({ httpApiStatus: 201 }));
+const CatalogMade = Catalog.pipe(Schema.annotate({ httpApiStatus: 201 }));
 
 /** The store's catalogs, which no namespace holds. */
 export class CatalogsGroup extends HttpApiGroup.make('catalogs').add(

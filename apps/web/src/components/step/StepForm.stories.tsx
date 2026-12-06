@@ -145,7 +145,7 @@ function SkillsDrafted() {
   );
 }
 
-/** A step with an agent adds a skill from its policy layer: the draft holds it, and Write the line adds the line to the step's own words. */
+/** A step with an agent adds a skill from its policy layer: the draft holds it, and Write the line adds it to the step's own words. */
 export const Skills: Story = {
   render: () => <SkillsDrafted />,
   play: async ({ canvasElement }) => {

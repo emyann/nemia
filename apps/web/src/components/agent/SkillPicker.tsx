@@ -17,12 +17,13 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * name — and Nemia's builtin skills, which an agent of yours finds by name, last. Beside a builtin skill Copy writes it into your
  * library, for a person who wants to change it.
  *
- * Adding and removing edit the form's `skills:` line, saved with the layer: the agent, or the step (`layer`). A copy does not wait for Save:
- * it writes your library at once, and the sheet says so.
+ * Adding and removing edit the form's `skills:` line, saved with the layer: the agent, or the step (`layer`). A copy does not wait for
+ * Save: it writes your library at once, and the sheet says so.
  *
- * Under a skill added while the sheet is open, it offers one line that names it, "Load the `skill` skill when …", prefilled from the skill's
- * description and editable; Write the line puts it at the end of the layer's instructions (`body`, handed back by `onBody`). Never written
- * unasked: a skill listed is offered to a session by its description. Where the instructions name the skill already, it says so.
+ * Under a skill added while the sheet is open, it offers one line that names it, "Load the `skill` skill when …", prefilled from the
+ * skill's description and editable; Write the line puts it at the end of the layer's instructions (`body`, handed back by `onBody`).
+ * Never written unasked: a skill listed is offered to a session by its description. Where the instructions name the skill already, it
+ * says so.
  */
 export function SkillPicker({
   skills,
@@ -84,38 +85,20 @@ export function SkillPicker({
           }}
         >
           {open && (
-            <div className="space-y-5">
-              <p className="text-body-small text-on-surface-variant">
-                A skill is a folder with a SKILL.md. Named, a session reads its name and description every turn and loads the rest when the
-                work calls for it; one whose SKILL.md says <code className="font-mono text-body-small">preload: true</code> is loaded whole
-                every turn.
-              </p>
-              {error && <ReadTrouble what="the skills" error={error} className="text-body-small" />}
-              {!places && !error && (
-                <Reading label="Reading the skills…" className="flex flex-col gap-3">
-                  <Skeleton className="w-32 text-title-small" />
-                  {[0, 1, 2].map((at) => (
-                    <ReadingLines key={at} widths={['w-40', 'w-5/6']} className="text-body-small" />
-                  ))}
-                </Reading>
-              )}
-              {places?.map((place) => (
-                <Place
-                  key={place.from}
-                  place={place}
-                  given={names}
-                  onAdd={(name) => {
-                    onSkills(withSkill(skills, name));
-                    setAdded((was) => (was.includes(name) ? was : [...was, name]));
-                  }}
-                  onCopied={onCopied}
-                  added={added}
-                  layer={layer}
-                  body={body}
-                  onBody={onBody}
-                />
-              ))}
-            </div>
+            <Sheet
+              places={places}
+              error={error}
+              given={names}
+              onAdd={(name) => {
+                onSkills(withSkill(skills, name));
+                setAdded((was) => (was.includes(name) ? was : [...was, name]));
+              }}
+              onCopied={onCopied}
+              added={added}
+              layer={layer}
+              body={body}
+              onBody={onBody}
+            />
           )}
         </SideSheet>
         <p className="text-body-small text-on-surface-variant">
@@ -124,6 +107,60 @@ export function SkillPicker({
           {layer === 'agent' ? 'Saved with the agent.' : 'Saved with the workflow.'}
         </p>
       </div>
+    </div>
+  );
+}
+
+/** The open sheet: what a skill is, then each place of skills, or the trouble reading them. */
+function Sheet({
+  places,
+  error,
+  given,
+  onAdd,
+  onCopied,
+  added,
+  layer,
+  body,
+  onBody,
+}: {
+  places: readonly SkillPlace[] | undefined;
+  error: Error | null;
+  given: readonly string[];
+  onAdd: (name: string) => void;
+  onCopied?: () => Promise<void>;
+  added: readonly string[];
+  layer: 'agent' | 'step';
+  body: string;
+  onBody: (body: string) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <p className="text-body-small text-on-surface-variant">
+        A skill is a folder with a SKILL.md. Named, a session reads its name and description every turn and loads the rest when the work
+        calls for it; one whose SKILL.md says <code className="font-mono text-body-small">preload: true</code> is loaded whole every turn.
+      </p>
+      {error && <ReadTrouble what="the skills" error={error} className="text-body-small" />}
+      {!places && !error && (
+        <Reading label="Reading the skills…" className="flex flex-col gap-3">
+          <Skeleton className="w-32 text-title-small" />
+          {[0, 1, 2].map((at) => (
+            <ReadingLines key={at} widths={['w-40', 'w-5/6']} className="text-body-small" />
+          ))}
+        </Reading>
+      )}
+      {places?.map((place) => (
+        <Place
+          key={place.from}
+          place={place}
+          given={given}
+          onAdd={onAdd}
+          onCopied={onCopied}
+          added={added}
+          layer={layer}
+          body={body}
+          onBody={onBody}
+        />
+      ))}
     </div>
   );
 }

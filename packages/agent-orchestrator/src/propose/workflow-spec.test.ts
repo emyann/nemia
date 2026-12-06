@@ -37,7 +37,7 @@ test("a step's keys in the form the spec carries them: a list a file writes `a, 
   assert.deepEqual(step?.keys, { after: ['a', 'c'], agent: 'x' });
 });
 
-test("a step's skills, which a file writes \`a, b\`, are carried as its names", () => {
+test("a step's skills, which a file writes as 'a, b', are carried as its names", () => {
   const [step] = workflowSpecOf([{ name: 'b.md', text: '---\nskills: a, b\n---\nDo b.\n' }]).steps;
   assert.deepEqual(step?.keys, { skills: ['a', 'b'] });
 });

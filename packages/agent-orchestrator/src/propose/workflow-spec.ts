@@ -68,8 +68,8 @@ const mapTexts = (name: string, block: string | null) =>
 
 /**
  * A step's keys as its frontmatter reads them put in the form a Workflow's spec carries them (objects' `STEP_KEY_FORM`): a
- * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens. Any other value as
- * it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapTexts`'.
+ * list of steps, of names or of skills, which a file writes `a, b`, as its names; a context window written `200k` as its tokens. Any
+ * other value as it reads, the proposal's check judging it; a map on a key the loader reads as text is `mapTexts`'.
  */
 const servedKeys = (keys: Readonly<Record<string, unknown>>) =>
   Object.fromEntries(

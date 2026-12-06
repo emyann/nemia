@@ -264,16 +264,7 @@ function KeyInput({
       break;
     }
     case 'skills':
-      control = (
-        <SkillPicker
-          layer="step"
-          skills={((value as string[] | null) ?? []).join(', ')}
-          given={[]}
-          onSkills={(line) => set(key, listOf(line) as never)}
-          body={step.own ? step.own.body : step.body}
-          onBody={(words) => update((all) => setBody(all, step.name, words))}
-        />
-      );
+      control = <StepSkills value={value as string[] | null} keyName={key} step={step} update={update} form={form} />;
       break;
     case 'count':
     case 'dollars':
@@ -299,22 +290,7 @@ function KeyInput({
       break;
     }
     case 'flag':
-      control =
-        (field.choices ?? []).length === 1 ? (
-          <Checkbox isSelected={value === true} onChange={(checked) => set(key, (checked ? true : null) as never)}>
-            <span className="font-mono text-body-small">
-              {key}: {field.choices![0]}
-            </span>
-          </Checkbox>
-        ) : (
-          <Choose
-            label={key}
-            value={value === null ? '' : String(value)}
-            onChange={(v) => set(key, (v === '' ? null : v === 'true') as never)}
-            options={field.choices ?? []}
-            unset={given ?? 'not set'}
-          />
-        );
+      control = <FlagKey field={field} value={value} given={given} onFlag={(v) => set(key, v as never)} />;
       break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
@@ -326,6 +302,62 @@ function KeyInput({
       {control}
       <Meaning>{meaning}</Meaning>
     </div>
+  );
+}
+
+/** A `flag` key's control: a box where the key takes one word, else a choice of `true` or `false`. */
+function FlagKey({
+  field,
+  value,
+  given,
+  onFlag,
+}: {
+  field: KeyField;
+  value: unknown;
+  given: string | null;
+  onFlag: (value: boolean | null) => void;
+}) {
+  const { key } = field;
+  return (field.choices ?? []).length === 1 ? (
+    <Checkbox isSelected={value === true} onChange={(checked) => onFlag(checked ? true : null)}>
+      <span className="font-mono text-body-small">
+        {key}: {field.choices![0]}
+      </span>
+    </Checkbox>
+  ) : (
+    <Choose
+      label={key}
+      value={value === null ? '' : String(value)}
+      onChange={(v) => onFlag(v === '' ? null : v === 'true')}
+      options={field.choices ?? []}
+      unset={given ?? 'not set'}
+    />
+  );
+}
+
+/** The skills a step adds, with the picker that adds one and may write the line naming it into the step's own words. */
+function StepSkills({
+  value,
+  keyName,
+  step,
+  form,
+  update,
+}: {
+  value: string[] | null;
+  keyName: keyof WorkflowStepSpec;
+  step: DraftStep;
+  form: KeyForm;
+  update: DraftUpdate;
+}) {
+  return (
+    <SkillPicker
+      layer="step"
+      skills={(value ?? []).join(', ')}
+      given={[]}
+      onSkills={(line) => update((all) => setKey(all, step.name, keyName, listOf(line) as never, form))}
+      body={step.own ? step.own.body : step.body}
+      onBody={(words) => update((all) => setBody(all, step.name, words))}
+    />
   );
 }
 

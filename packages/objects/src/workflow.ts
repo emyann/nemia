@@ -79,9 +79,10 @@ export type StepKey = (typeof STEP_KEYS)[number];
 /**
  * How a key is set on a step's form, which is what its value is in JSON: `steps`, a list of the workflow's steps (`after`, `input`);
  * `step`, one of them (`resume`, `loop`); `choice`, one of the words offered (`harness`); `harness-word`, one of the words the step's
- * harness takes (`effort`, `permissionMode`, `sandbox`); `text`, one line (`model`, `check`); `list`, names (`tools`, `disallowedTools`); `skills`, names of skills a library holds (`skills`);
- * `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a number of tokens, which the form writes as a person
- * does (`context`, `200k`); `flag`, `true` or `false` (`remote`, `gate`); `schema`, a file beside the step (`output`).
+ * harness takes (`effort`, `permissionMode`, `sandbox`); `text`, one line (`model`, `check`); `list`, names (`tools`, `disallowedTools`);
+ * `skills`, names of skills a library holds (`skills`); `count`, a whole number, the parser's counts; `dollars`, an amount; `tokens`, a
+ * number of tokens, which the form writes as a person does (`context`,
+ * `200k`); `flag`, `true` or `false` (`remote`, `gate`); `schema`, a file beside the step (`output`).
  */
 export const STEP_KEY_FORMS = [
   'steps',

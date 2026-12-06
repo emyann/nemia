@@ -169,15 +169,7 @@ export function AgentForm({
             <GivenSkills rows={listing?.given ?? []} none="It gives no skills." />
           </div>
         ) : (
-          <SkillPicker
-            skills={form.skills}
-            given={listing?.given ?? []}
-            onSkills={(skills) => setForm((f) => ({ ...f, skills }))}
-            onCopied={onSkillCopied}
-            layer="agent"
-            body={form.body}
-            onBody={(body) => setForm((f) => ({ ...f, body }))}
-          />
+          <AgentSkills form={form} setForm={setForm} listing={listing} onCopied={onSkillCopied} />
         )}
         {!readOnly && <SkillToolNote form={form} setKey={setKey} />}
         <HarnessPrompt
@@ -212,6 +204,31 @@ export function AgentForm({
 }
 
 /** The row under the form: Save (or Create agent), Discard where the agent is written and changed, and what a save does. */
+/** The skills the agent gives, with the picker that adds one and may write the line naming it into the agent's instructions. */
+function AgentSkills({
+  form,
+  setForm,
+  listing,
+  onCopied,
+}: {
+  form: Form;
+  setForm: Dispatch<SetStateAction<Form>>;
+  listing: AgentListing | null;
+  onCopied?: () => Promise<void>;
+}) {
+  return (
+    <SkillPicker
+      skills={form.skills}
+      given={listing?.given ?? []}
+      onSkills={(skills) => setForm((f) => ({ ...f, skills }))}
+      onCopied={onCopied}
+      layer="agent"
+      body={form.body}
+      onBody={(body) => setForm((f) => ({ ...f, body }))}
+    />
+  );
+}
+
 function SaveRow({
   saving,
   isNew,

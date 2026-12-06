@@ -6,8 +6,8 @@ import { policyQuery } from '@/lib/api/policy';
 import { storeQuery } from '@/lib/api/store';
 
 /**
- * Nemia's own page, at /nemia, which the line under her name in the sidebar opens: her level, her rules at Auto, her session, how to
- * reach her, what she spent and was allowed, and her memory. Its loader reads her level, her rules, her memory and the store's lines.
+ * Nemia's own page, at /nemia, which the line under her name in the sidebar opens: her bindings, her rules at Auto, her session, how to
+ * reach her, what she spent and was allowed, and her memory. Its loader reads her bindings, her rules, her memory and the store's lines.
  */
 export const Route = createFileRoute('/nemia')({
   staticData: { frame: 'reading' },

@@ -1,6 +1,6 @@
 /**
  * Nemia's session as an api test plants it: her task journalled filed and spawned, its session an attached one at work — its run file
- * written as its holder writes one, held by this process — its transcript written where Claude Code keeps one, and her level file naming
+ * written as its holder writes one, held by this process — its transcript written where Claude Code keeps one, and her session file naming
  * it (`withHer`); `said` appends to a session's transcript afterwards. Her chat's own files are planted by none of it.
  *
  * Read by the tests of her chat on the api (`nemia-chat.test.ts`).

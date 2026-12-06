@@ -5,10 +5,10 @@
     "memoryBytes": 16366510080,
     "node": "v24.16.0",
     "platform": "linux",
-    "load": 7.56
+    "load": 4.23
   },
-  "commit": "14ef99bd94cd2ac5ebd7663707432345437ce00b",
-  "date": "2026-12-06T14:06:56.144Z",
+  "commit": "b158153237b27e32f720b0b5deee01ccd4f22bdb",
+  "date": "2026-12-06T14:24:56.164Z",
   "from": "~/.agent-workflows",
   "engine": "~/.agent-workflows/engine",
   "node": {
@@ -21,54 +21,354 @@
     "runs": 578,
     "finishedRuns": 573,
     "openRuns": 5,
-    "tasks": 9734
+    "tasks": 9745
   },
   "warmup": 2,
   "samplingIntervalBytes": 32768,
   "passes": [
     {
-      "ms": 1145.7861540000304,
-      "bytes": 451514152
+      "ms": 1024.899825999979,
+      "bytes": 432646720,
+      "reads": {
+        "readdir": 1239,
+        "lstat": 2600,
+        "stat": 2080
+      },
+      "top": [
+        {
+          "call": "stat",
+          "path": "wf/runs",
+          "count": 402
+        },
+        {
+          "call": "stat",
+          "path": "wf/started",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/forgetting",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/design-system",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/nemia",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/pipao",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/tsverify",
+          "count": 68
+        },
+        {
+          "call": "readdir",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "lstat",
+          "path": "../../home/nemia/.agent-workflows/clones/github.com/emyann/nemia/.claude/skills/look",
+          "count": 12
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 3
+      }
     },
     {
-      "ms": 1241.2355160000152,
-      "bytes": 450568136
+      "ms": 1057.6248640000122,
+      "bytes": 436337624,
+      "reads": {
+        "readdir": 1239,
+        "lstat": 2600,
+        "stat": 2080
+      },
+      "top": [
+        {
+          "call": "stat",
+          "path": "wf/runs",
+          "count": 402
+        },
+        {
+          "call": "stat",
+          "path": "wf/started",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/forgetting",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/design-system",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/nemia",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/pipao",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/tsverify",
+          "count": 68
+        },
+        {
+          "call": "readdir",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "lstat",
+          "path": "../../home/nemia/.agent-workflows/clones/github.com/emyann/nemia/.claude/skills/look",
+          "count": 12
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 3
+      }
     },
     {
-      "ms": 1151.3354900000268,
-      "bytes": 451520664
+      "ms": 1025.513704000041,
+      "bytes": 432615976,
+      "reads": {
+        "readdir": 1239,
+        "lstat": 2600,
+        "stat": 2080
+      },
+      "top": [
+        {
+          "call": "stat",
+          "path": "wf/runs",
+          "count": 402
+        },
+        {
+          "call": "stat",
+          "path": "wf/started",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/forgetting",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/design-system",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/nemia",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/pipao",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/tsverify",
+          "count": 68
+        },
+        {
+          "call": "readdir",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "lstat",
+          "path": "../../home/nemia/.agent-workflows/clones/github.com/emyann/nemia/.claude/skills/look",
+          "count": 12
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 3
+      }
     },
     {
-      "ms": 1248.4260229999782,
-      "bytes": 450083256
+      "ms": 996.3684009999852,
+      "bytes": 426694688,
+      "reads": {
+        "readdir": 1239,
+        "lstat": 2600,
+        "stat": 2080
+      },
+      "top": [
+        {
+          "call": "stat",
+          "path": "wf/runs",
+          "count": 402
+        },
+        {
+          "call": "stat",
+          "path": "wf/started",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/forgetting",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/design-system",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/nemia",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/pipao",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/tsverify",
+          "count": 68
+        },
+        {
+          "call": "readdir",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "lstat",
+          "path": "../../home/nemia/.agent-workflows/clones/github.com/emyann/nemia/.claude/skills/look",
+          "count": 12
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 3
+      }
     },
     {
-      "ms": 1288.9632979999878,
-      "bytes": 446855368
+      "ms": 1023.8161939999554,
+      "bytes": 433761664,
+      "reads": {
+        "readdir": 1239,
+        "lstat": 2600,
+        "stat": 2080
+      },
+      "top": [
+        {
+          "call": "stat",
+          "path": "wf/runs",
+          "count": 402
+        },
+        {
+          "call": "stat",
+          "path": "wf/started",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/forgetting",
+          "count": 201
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/design-system",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/nemia",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/pipao",
+          "count": 68
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories/tsverify",
+          "count": 68
+        },
+        {
+          "call": "readdir",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "stat",
+          "path": "wf/factories",
+          "count": 34
+        },
+        {
+          "call": "lstat",
+          "path": "../../home/nemia/.agent-workflows/clones/github.com/emyann/nemia/.claude/skills/look",
+          "count": 12
+        }
+      ],
+      "spawned": {
+        "git for-each-ref": 3
+      }
     }
   ],
   "pass": {
     "ms": {
-      "p50": 1241.2355160000152,
-      "p99": 1288.9632979999878,
-      "max": 1288.9632979999878,
+      "p50": 1024.899825999979,
+      "p99": 1057.6248640000122,
+      "max": 1057.6248640000122,
       "count": 5
     },
     "bytes": {
-      "p50": 450568136,
-      "p99": 451520664,
-      "max": 451520664,
+      "p50": 432646720,
+      "p99": 436337624,
+      "max": 436337624,
       "count": 5
     }
   },
   "perRun": {
-    "bytes": 779529.6470588235,
-    "ms": 2.1474662906574657
+    "bytes": 748523.7370242215,
+    "ms": 1.7731830899653616
   },
   "statusStep": {
-    "p50": 86.688082,
-    "p99": 108.877178,
-    "max": 108.877178,
+    "p50": 75.824137,
+    "p99": 78.050307,
+    "max": 78.050307,
     "count": 5
   },
   "judgedInFull": {
@@ -116,15 +416,16 @@
         "runtime-finished-tasks-brief-hsi2",
         "tool-reduction-one-read-and-vszk"
       ],
+      "inFlight": [
+        "api-a-page-lists-what-each-c-ckqd",
+        "nemia-roles-replace-the-leve-jsqe",
+        "run-core-a-warm-pass-judges-6wem"
+      ],
       "due.ready": [
         "api-roles-open-the-person-on-874y"
       ],
       "waiting": [
         "api-roles-open-the-person-on-874y"
-      ],
-      "inFlight": [
-        "nemia-roles-replace-the-leve-jsqe",
-        "run-core-a-warm-pass-judges-6wem"
       ],
       "hold": [
         "run-core-the-daemon-works-on-wc61"
@@ -135,304 +436,304 @@
     {
       "functionName": "try",
       "at": "node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117",
-      "bytes": 193331896,
-      "share": 0.0859046098333444
+      "bytes": 194251056,
+      "share": 0.08984549688991686
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/record/record.store.ts:467",
-      "bytes": 124613000,
-      "share": 0.05537022791708692
+      "bytes": 121264680,
+      "share": 0.05608765097162079
     },
     {
       "functionName": "entries",
       "at": "(native)",
-      "bytes": 113054016,
-      "share": 0.05023413795400152
-    },
-    {
-      "functionName": "sort",
-      "at": "(native)",
-      "bytes": 100777288,
-      "share": 0.04477912742190549
+      "bytes": 114785176,
+      "share": 0.05309073415444681
     },
     {
       "functionName": "next",
       "at": "(native)",
-      "bytes": 99335856,
-      "share": 0.04413864514183052
+      "bytes": 98391608,
+      "share": 0.04550833901545389
+    },
+    {
+      "functionName": "sort",
+      "at": "(native)",
+      "bytes": 89405664,
+      "share": 0.04135213713768924
     },
     {
       "functionName": "(anonymous)",
       "at": "node_modules/effect/dist/SchemaAST.js:1542",
-      "bytes": 81992160,
-      "share": 0.03643219075549307
-    },
-    {
-      "functionName": "join",
-      "at": "(native)",
-      "bytes": 78197392,
-      "share": 0.0347460330588445
+      "bytes": 80383760,
+      "share": 0.037179302948447415
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:786",
-      "bytes": 68212744,
-      "share": 0.03030947960589909
+      "bytes": 68132736,
+      "share": 0.031512927890541435
     },
     {
       "functionName": "recordDigest",
       "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:292",
-      "bytes": 66457440,
-      "share": 0.02952953222846837
+      "bytes": 66454680,
+      "share": 0.0307367891233519
     },
     {
       "functionName": "join",
       "at": "node:path:1332",
-      "bytes": 47158400,
-      "share": 0.020954245192757993
-    },
-    {
-      "functionName": "readdirSync",
-      "at": "node:fs:1559",
-      "bytes": 41805024,
-      "share": 0.01857553952604695
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "node_modules/effect/dist/internal/effect.js:993",
-      "bytes": 38180512,
-      "share": 0.016965032953472528
+      "bytes": 49749840,
+      "share": 0.02301042366016204
     },
     {
       "functionName": "set",
       "at": "(native)",
-      "bytes": 36379248,
-      "share": 0.016164663824899717
+      "bytes": 37973120,
+      "share": 0.017563424905450396
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/internal/effect.js:993",
+      "bytes": 37193808,
+      "share": 0.017202975519413213
+    },
+    {
+      "functionName": "join",
+      "at": "(native)",
+      "bytes": 34831544,
+      "share": 0.01611037511231343
     },
     {
       "functionName": "filter",
       "at": "(native)",
-      "bytes": 35914120,
-      "share": 0.015957990015821863
+      "bytes": 33525584,
+      "share": 0.015506339141881662
     },
     {
       "functionName": "try",
       "at": "node_modules/effect/dist/SchemaGetter.js:947",
-      "bytes": 32966944,
-      "share": 0.014648449222872744
+      "bytes": 33444464,
+      "share": 0.015468819311319144
     },
     {
       "functionName": "looseAt",
       "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
-      "bytes": 31778320,
-      "share": 0.014120299015529051
-    },
-    {
-      "functionName": "sameSchema",
-      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
-      "bytes": 26583288,
-      "share": 0.011811951524684918
+      "bytes": 31416848,
+      "share": 0.014531001155921597
     },
     {
       "functionName": "parseStringIndex",
       "at": "node_modules/effect/dist/SchemaAST.js:1533",
-      "bytes": 26385152,
-      "share": 0.011723912271327887
+      "bytes": 26746616,
+      "share": 0.012370913466971323
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
+      "bytes": 24941112,
+      "share": 0.011535827123776708
     },
     {
       "functionName": "resolve",
       "at": "node:path:1245",
-      "bytes": 24264576,
-      "share": 0.01078166084944169
+      "bytes": 23970160,
+      "share": 0.011086739913170971
     },
     {
       "functionName": "covers",
       "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
-      "bytes": 24261104,
-      "share": 0.010780118109668727
+      "bytes": 23474080,
+      "share": 0.010857291718577116
     },
     {
       "functionName": "fromEntries",
       "at": "(native)",
-      "bytes": 22602200,
-      "share": 0.010043004866487302
+      "bytes": 21520120,
+      "share": 0.009953541125308671
     },
     {
-      "functionName": "parseCloseout",
-      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
-      "bytes": 20450528,
-      "share": 0.009086936325943262
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "node_modules/effect/dist/SchemaAST.js:1661",
-      "bytes": 19233408,
-      "share": 0.00854612427742148
+      "functionName": "realpathSync",
+      "at": "node:fs:2711",
+      "bytes": 19843296,
+      "share": 0.009177972185920574
     },
     {
       "functionName": "keys",
       "at": "(native)",
-      "bytes": 17932184,
-      "share": 0.007967941668454652
+      "bytes": 18225608,
+      "share": 0.008429754981001718
+    },
+    {
+      "functionName": "parseCloseout",
+      "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
+      "bytes": 18186336,
+      "share": 0.008411590794785605
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "node_modules/effect/dist/SchemaAST.js:1661",
+      "bytes": 18084760,
+      "share": 0.008364609602610824
     },
     {
       "functionName": "readFileSync",
       "at": "node:fs:434",
-      "bytes": 17418608,
-      "share": 0.007739740596554081
+      "bytes": 17472376,
+      "share": 0.008081368183488577
     }
   ],
   "nemiaSites": [
     {
       "functionName": "(no frame of ours)",
       "at": "(none)",
-      "bytes": 348236712,
-      "share": 0.1547346273064364
+      "bytes": 348850552,
+      "share": 0.1613512524985284
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/record/record.store.ts:467",
-      "bytes": 174882272,
-      "share": 0.07770675017291927
-    },
-    {
-      "functionName": "sameSchema",
-      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
-      "bytes": 132859208,
-      "share": 0.059034327300070286
+      "bytes": 170357304,
+      "share": 0.07879409740097691
     },
     {
       "functionName": "decodeEvents",
       "at": "packages/agent-runtime/src/core/engine/journal.ts:214",
-      "bytes": 126093872,
-      "share": 0.056028234867854756
+      "bytes": 126376184,
+      "share": 0.058451836918361776
+    },
+    {
+      "functionName": "sameSchema",
+      "at": "packages/agent-orchestrator/src/shape/shape.ts:56",
+      "bytes": 125053072,
+      "share": 0.05783986776087616
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/meter/tally.store.ts:276",
-      "bytes": 96127856,
-      "share": 0.04271321046681254
-    },
-    {
-      "functionName": "(anonymous)",
-      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:786",
-      "bytes": 68245544,
-      "share": 0.030324053875643665
-    },
-    {
-      "functionName": "recordDigest",
-      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:292",
-      "bytes": 66457440,
-      "share": 0.02952953222846837
+      "bytes": 97492416,
+      "share": 0.04509244242419192
     },
     {
       "functionName": "walk",
       "at": "packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244",
-      "bytes": 62359240,
-      "share": 0.027708548317882754
+      "bytes": 69124992,
+      "share": 0.03197186868189549
+    },
+    {
+      "functionName": "(anonymous)",
+      "at": "packages/agent-orchestrator/src/tick/tick.verb.ts:786",
+      "bytes": 68201328,
+      "share": 0.03154465323839578
+    },
+    {
+      "functionName": "recordDigest",
+      "at": "packages/agent-orchestrator/src/rest/informer.verb.ts:292",
+      "bytes": 66553064,
+      "share": 0.03078229394349567
     },
     {
       "functionName": "parsed",
       "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54",
-      "bytes": 54547368,
-      "share": 0.024237440703917038
+      "bytes": 54868632,
+      "share": 0.025377980471364813
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/shape/shape.ts:23",
-      "bytes": 50863744,
-      "share": 0.022600668453502944
-    },
-    {
-      "functionName": "entriesIn",
-      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:49",
-      "bytes": 45897360,
-      "share": 0.020393917841578235
+      "bytes": 51146456,
+      "share": 0.023656390076346713
     },
     {
       "functionName": "entryOf",
       "at": "packages/agent-orchestrator/src/cards/cards.store.ts:319",
-      "bytes": 39068088,
-      "share": 0.017359416247460607
+      "bytes": 39041744,
+      "share": 0.018057687620132837
     },
     {
       "functionName": "parseCloseout",
       "at": "packages/agent-orchestrator/src/closeout/closeout.ts:132",
-      "bytes": 38335712,
-      "share": 0.017033994132263922
+      "bytes": 37586016,
+      "share": 0.017384380570020508
     },
     {
       "functionName": "cardWork",
       "at": "packages/agent-orchestrator/src/inbox/card-work.ts:25",
-      "bytes": 34416568,
-      "share": 0.01529257151568392
+      "bytes": 34053416,
+      "share": 0.015750473352994513
     },
     {
       "functionName": "looseAt",
       "at": "packages/agent-orchestrator/src/closeout/closeout.ts:413",
-      "bytes": 32566416,
-      "share": 0.014470479615791822
-    },
-    {
-      "functionName": "sortedText",
-      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:90",
-      "bytes": 31293640,
-      "share": 0.013904937519803456
+      "bytes": 32337472,
+      "share": 0.01495681053082035
     },
     {
       "functionName": "isQuestionsSchema",
       "at": "packages/agent-orchestrator/src/question/question.ts:137",
-      "bytes": 31046968,
-      "share": 0.013795331901924392
+      "bytes": 31767040,
+      "share": 0.014692972858391383
     },
     {
-      "functionName": "(anonymous)",
-      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:171",
-      "bytes": 26779768,
-      "share": 0.011899254955154847
+      "functionName": "sortedText",
+      "at": "packages/agent-orchestrator/src/run-status/run-status.ts:90",
+      "bytes": 30902288,
+      "share": 0.014293005544306103
     },
     {
       "functionName": "covers",
       "at": "packages/agent-orchestrator/src/workflow/fence.ts:390",
-      "bytes": 24261104,
-      "share": 0.010780118109668727
-    },
-    {
-      "functionName": "markOf",
-      "at": "packages/agent-orchestrator/src/keyspace/import.store.ts:168",
-      "bytes": 20497392,
-      "share": 0.009107759758178314
+      "bytes": 23474080,
+      "share": 0.010857291718577116
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/skills/read.store.ts:616",
-      "bytes": 18301448,
-      "share": 0.00813201950817904
+      "bytes": 19187000,
+      "share": 0.008874420475875482
     },
     {
       "functionName": "readFrontmatter",
       "at": "packages/agent-orchestrator/src/frontmatter/frontmatter.ts:137",
-      "bytes": 13992544,
-      "share": 0.006217411910634261
+      "bytes": 14518160,
+      "share": 0.006714976618337227
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/views/views.verb.ts:362",
-      "bytes": 12141840,
-      "share": 0.00539507473644646
+      "bytes": 12994864,
+      "share": 0.006010417843478249
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/daemon/daemon.store.ts:607",
-      "bytes": 11690016,
-      "share": 0.005194312393365001
+      "bytes": 11725304,
+      "share": 0.0054232176944527385
     },
     {
       "functionName": "(anonymous)",
       "at": "packages/agent-orchestrator/src/run-status/run-status.ts:95",
-      "bytes": 9868680,
-      "share": 0.004385024522648499
+      "bytes": 10097920,
+      "share": 0.004670515870732921
+    },
+    {
+      "functionName": "budgetRefusals",
+      "at": "packages/agent-orchestrator/src/budget/budget.ts:129",
+      "bytes": 9022464,
+      "share": 0.004173093201878845
+    },
+    {
+      "functionName": "orderSteps",
+      "at": "packages/agent-orchestrator/src/workflow/validate.ts:262",
+      "bytes": 8994312,
+      "share": 0.00416007226659783
+    },
+    {
+      "functionName": "textForVersion",
+      "at": "packages/agent-orchestrator/src/skills/read.store.ts:794",
+      "bytes": 8623864,
+      "share": 0.003988731707029
     }
   ],
   "resident": {
@@ -440,29 +741,29 @@
     "every": 4000,
     "boards": 2,
     "passes": {
-      "p50": 1085.0803900000174,
-      "p99": 7201.204472000012,
-      "max": 7201.204472000012,
-      "count": 74
+      "p50": 886.8379779999959,
+      "p99": 5920.707366999995,
+      "max": 5920.707366999995,
+      "count": 75
     },
     "rssMb": {
-      "p50": 1429.004288,
-      "peak": 1906.221056
+      "p50": 1244.463104,
+      "peak": 1743.233024
     },
     "heapMb": {
-      "p50": 625.612984,
-      "peak": 1409.93308
+      "p50": 532.360088,
+      "peak": 1276.33392
     },
-    "samples": 4460,
-    "blindMs": 1796.868810999964,
+    "samples": 4804,
+    "blindMs": 1205.1621720000403,
     "reads": {
       "runList": {
         "answered": 120,
         "refused": 0,
         "ms": {
-          "p50": 92.42825300002005,
-          "p99": 2100.2251069999766,
-          "max": 2102.89778400003,
+          "p50": 83.10317000001669,
+          "p99": 1961.1051040000166,
+          "max": 1964.5443129999912,
           "count": 120
         }
       },
@@ -470,9 +771,9 @@
         "answered": 120,
         "refused": 0,
         "ms": {
-          "p50": 48.27987900003791,
-          "p99": 1829.127467000042,
-          "max": 2236.273196999973,
+          "p50": 38.6643889999832,
+          "p99": 1728.996060000034,
+          "max": 2056.0408830000088,
           "count": 120
         }
       },
@@ -480,29 +781,29 @@
         "answered": 120,
         "refused": 0,
         "ms": {
-          "p50": 6.205700999998953,
-          "p99": 196.97461199999088,
-          "max": 1707.6615120000206,
+          "p50": 5.431565999984741,
+          "p99": 153.3579069999978,
+          "max": 1669.4195720000425,
           "count": 120
         }
       },
       "readiness": {
-        "answered": 12,
+        "answered": 10,
         "refused": 0,
         "ms": {
-          "p50": 2518.2144400000107,
-          "p99": 4078.1185410000035,
-          "max": 4078.1185410000035,
-          "count": 12
+          "p50": 1495.3512639999972,
+          "p99": 3281.9443399999873,
+          "max": 3281.9443399999873,
+          "count": 10
         }
       },
       "factories": {
         "answered": 2,
         "refused": 0,
         "ms": {
-          "p50": 3585.674054000003,
-          "p99": 3736.505056999973,
-          "max": 3736.505056999973,
+          "p50": 3303.5397590000066,
+          "p99": 3440.1975990000064,
+          "max": 3440.1975990000064,
           "count": 2
         }
       },
@@ -510,9 +811,9 @@
         "answered": 300,
         "refused": 0,
         "ms": {
-          "p50": 14.08674300002167,
-          "p99": 2507.6106159999617,
-          "max": 2757.3358589999843,
+          "p50": 12.236027000006288,
+          "p99": 1489.7081140000373,
+          "max": 1695.5975069999695,
           "count": 300
         }
       }

@@ -78,20 +78,20 @@ const readOpen = (factory?: string) =>
 
 describe("runViewOf: the one view of a run off its object — its factory from its namespace, each step's agent (agentOf) and since (sinceOf)", () => {
   test("a step's since is the earliest start of its session or check that has not ended", () => {
-    const plan = (own: Partial<StepView>) => runViewOf(object(own)).steps[0]!;
+    const plan = (own: Partial<StepView>) => runViewOf(object(own)).steps[0];
     assert.equal(
       sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null), check: checked('2026-10-12T10:10:00.000Z', null) })),
       '2026-10-12T10:10:00.000Z',
     );
     assert.equal(sinceOf(plan({ attempts: attempts('2026-10-12T10:20:00.000Z', null) })), '2026-10-12T10:20:00.000Z');
-    assert.equal(sinceOf(runViewOf(object({})).steps[1]!), null, 'a step never tried has none');
+    assert.equal(sinceOf(runViewOf(object({})).steps[1]), null, 'a step never tried has none');
   });
   test('REFUSED: a step all of whose spans have ended has no since', () => {
     const run = object({
       attempts: attempts('2026-10-12T10:00:00.000Z', '2026-10-12T10:05:00.000Z'),
       check: checked('2026-10-12T10:06:00.000Z', '2026-10-12T10:07:00.000Z'),
     });
-    assert.equal(sinceOf(runViewOf(run).steps[0]!), null);
+    assert.equal(sinceOf(runViewOf(run).steps[0]), null);
   });
   test("the factory is the run's namespace, none for the default factory's", () => {
     assert.equal(runViewOf(object({}, 'harbour')).factory, 'harbour');

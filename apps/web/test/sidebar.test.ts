@@ -83,5 +83,5 @@ test('herLine: her role and her session, up unless she is down or resting', () =
   const edit = [{ factory: 'mill', binding: 'nemia', role: 'edit' }];
   assert.equal(herLine(edit, up), 'Edit · up');
   assert.equal(herLine([], { down: true, resting: false }), 'Off · down');
-  assert.equal(herLine([{ ...edit[0]!, role: 'admin' }], { down: false, resting: true }), 'Admin · resting');
+  assert.equal(herLine([{ ...edit[0], role: 'admin' }], { down: false, resting: true }), 'Admin · resting');
 });

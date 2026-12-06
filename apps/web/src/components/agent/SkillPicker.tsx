@@ -310,12 +310,15 @@ function Offered({
           )}
         </div>
       </div>
-      {added && (offer.kind === 'add' || offer.kind === 'given') && (
+      {lineShown(added, offer.kind) && (
         <LineOffer name={row.name} description={row.entry?.description ?? null} layer={layer} body={body} onBody={onBody} />
       )}
     </li>
   );
 }
+
+/** Whether the line is offered under a skill: it was added in this sheet, and this form gives it or can. */
+const lineShown = (added: boolean, kind: 'add' | 'given' | 'found' | 'refused') => added && (kind === 'add' || kind === 'given');
 
 /**
  * The line that names a skill just added, offered for the layer's instructions: nothing but a note where they name it already; else the

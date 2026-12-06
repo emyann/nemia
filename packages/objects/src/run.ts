@@ -778,7 +778,7 @@ export const RunStatus = Schema.Struct({
   outcome: Schema.optionalKey(
     Schema.NullOr(Schema.Literals(RUN_OUTCOMES)).annotate({
       description:
-        "How a finished run ended: succeeded, failed, cancelled, or undecided (its result waits on a person's decision); null for one not finished. Present on a list asked by fieldSelector alone.",
+        "How a finished run ended: succeeded, failed, cancelled, undecided (its result waits on a person's decision), or pruned (a prune took it before it ended, so nothing more of it can run); null for one not finished. Present on a list asked by fieldSelector alone.",
     }),
   ),
 })

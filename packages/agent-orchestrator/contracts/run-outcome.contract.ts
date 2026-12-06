@@ -19,7 +19,7 @@ export type OutcomeFacts = {
   readonly cancelledAt: string | null;
   readonly toDecide: { readonly kind: string } | null;
   readonly status: string;
-  readonly pruned: object | null;
+  readonly pruned: { readonly said: string } | null;
 };
 
 /** A person called the run off. */

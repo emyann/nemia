@@ -393,6 +393,27 @@ test('a run at its second gate has waited since that gate was reached, while its
   assert.equal(Date.parse(light.asOf) - Date.parse(row.waitingSince), 25 * MIN);
 });
 
+test('a pruned run stopped on an unsigned step alone is finished, its status still waiting, and reads pruned, never failed', async (t) => {
+  seeded(t);
+  const id = await started({ work: null });
+  engine().settle(`${id}-work`, 'succeeded');
+  await advanced(id);
+  assert.ok(
+    (await open()).waiting.some((run) => run.id === id),
+    'before the prune it waits on a person',
+  );
+  plantMarker(ROOT, id, 'pruned', JSON.stringify({ at: new Date(T0 + MIN).toISOString(), worktrees: [] }));
+  vi.setSystemTime(T0 + 20 * MIN);
+
+  const row = (await finishedPage()).find((run) => run.id === id);
+  assert.ok(row, 'a pruned run asks nobody, so it is finished');
+  assert.equal(row.status, 'waiting');
+  assert.equal(row.outcome, 'pruned');
+  const named = async (selector: string) => rowsOf(await list({ fieldSelector: selector })).map((run) => run.id);
+  assert.ok((await named('status.outcome=pruned')).includes(id));
+  assert.ok(!(await named('status.outcome=failed')).includes(id));
+});
+
 test('a run held until a person lifts the hold waits on nobody: it is not among the runs waiting on a person, and says its hold', async (t) => {
   seeded(t);
   const id = await started({ work: null });

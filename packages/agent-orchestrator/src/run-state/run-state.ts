@@ -9,6 +9,7 @@
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { asksOfAPerson, waitsOnYou } from '../phase/phase.ts';
 import type { KindOf } from '../../contracts/waits-on-you.contract.ts';
+import type { OutcomeOf } from '../../contracts/run-outcome.contract.ts';
 
 /** What the rules read of a run's summary, as the whole list answers it. */
 export type Listed = {
@@ -24,6 +25,7 @@ export type Listed = {
   atWork: { endedAt: string | null } | null;
   toDecide: { kind: string } | null;
   assignee: { at: string } | null;
+  pruned: { said: string } | null;
 };
 
 /**
@@ -68,11 +70,14 @@ export const wallMsOf = (run: Listed, now: number) => Math.max(0, clockUntilOf(r
 
 /**
  * How a finished run ended (`RunOutcome`).
- * @param run The finished run: its cancellation, what it leaves to decide, and its status.
+ * A run a prune took while its status still said it was going (running, awaiting approval or waiting) reads `pruned`, never `failed`:
+ * no step of it broke, and nothing more of it can run.
+ * @param run The finished run: its cancellation, what it leaves to decide, its status, and its prune mark.
  */
-export const outcomeOf = (run: Pick<Listed, 'cancelledAt' | 'toDecide' | 'status'>) => {
+export const outcomeOf: OutcomeOf = (run) => {
   if (run.cancelledAt) return 'cancelled';
   if (run.toDecide?.kind === 'result') return 'undecided';
+  if (run.pruned !== null && (run.status === 'running' || run.status === 'awaiting approval' || run.status === 'waiting')) return 'pruned';
   return run.status === 'succeeded' ? 'succeeded' : 'failed';
 };
 

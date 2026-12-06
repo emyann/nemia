@@ -24,6 +24,7 @@ const listed = (more: Partial<Listed> = {}) => ({
   atWork: { endedAt: at(10, 30) },
   toDecide: null,
   assignee: null,
+  pruned: null,
   ...more,
 });
 

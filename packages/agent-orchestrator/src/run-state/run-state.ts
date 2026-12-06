@@ -6,8 +6,6 @@
  * Pure: a run's summary in, as the whole list answers it, and a word or a time out. Each rule reads the fields it names
  * (`Listed`), so the list's own summary is handed as it is.
  */
-import type { RunStatusWord } from 'objects';
-import { runEndingOf } from '../run-ending/run-ending.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { asksOfAPerson, waitsOnYou } from '../phase/phase.ts';
 import type { KindOf } from '../../contracts/waits-on-you.contract.ts';
@@ -19,7 +17,7 @@ export type Listed = {
   factory: string | null;
   createdAt: string;
   cancelledAt: string | null;
-  status: RunStatusWord;
+  status: string;
   moving: boolean;
   waitingOnYou: readonly string[];
   waiting: { waitingOnYou: boolean } | null;
@@ -79,7 +77,7 @@ export const wallMsOf = (run: Listed, now: number) => Math.max(0, clockUntilOf(r
 export const outcomeOf: OutcomeOf = (run) => {
   if (run.cancelledAt) return 'cancelled';
   if (run.toDecide?.kind === 'result') return 'undecided';
-  if (run.pruned !== null && runEndingOf(run.status) === 'going') return 'pruned';
+  if (run.pruned !== null && (run.status === 'running' || run.status === 'awaiting approval' || run.status === 'waiting')) return 'pruned';
   return run.status === 'succeeded' ? 'succeeded' : 'failed';
 };
 

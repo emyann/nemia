@@ -9,7 +9,7 @@
  * called off keeps the word of how it ended, which the prune did not change.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { RunOutcome, RunStatusWord } from 'objects';
+import type { RunOutcome } from 'objects';
 
 /**
  * What the outcome reads of a finished run: when it was called off, what it leaves a person to decide, its status as `assess` says it,
@@ -18,7 +18,7 @@ import type { RunOutcome, RunStatusWord } from 'objects';
 export type OutcomeFacts = {
   readonly cancelledAt: string | null;
   readonly toDecide: { readonly kind: string } | null;
-  readonly status: RunStatusWord;
+  readonly status: string;
   readonly pruned: { readonly said: string } | null;
 };
 

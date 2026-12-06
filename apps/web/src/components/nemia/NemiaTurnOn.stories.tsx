@@ -13,10 +13,18 @@ export default meta;
 
 type Story = StoryObj<typeof NemiaTurnOn>;
 
-/** Turn Nemia on: the factories to choose among, the role, and the line that does the same from the command line. With none chosen the button is off. */
+/**
+ * Turn Nemia on: the factories to choose among, the role, and the line that does the same from the command line. With none chosen the
+ * button is off.
+ */
 export const Off: Story = {
   render: () => (
-    <QueryClientProvider client={seeded([[storeQuery.queryKey, yourStore], [factoryNamesQuery.queryKey, ['mill', 'quay']]])}>
+    <QueryClientProvider
+      client={seeded([
+        [storeQuery.queryKey, yourStore],
+        [factoryNamesQuery.queryKey, ['mill', 'quay']],
+      ])}
+    >
       <div style={{ width: 720 }}>
         <NemiaTurnOn />
       </div>

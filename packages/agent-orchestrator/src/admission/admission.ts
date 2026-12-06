@@ -1,6 +1,7 @@
 /**
  * A call's admission, decided off the command table and the runs' state: whether a shell line an agent is about to run answers what
- * waits on the person (`admissionOf`), which a rule the person confirmed may let through (`PolicyReads`), or is asked every time (`asksAlways`); the table's commands it types (`typedIn`). Pure: the caller reads the state (`admit.verb.ts`).
+ * waits on the person (`admissionOf`), which a rule the person confirmed may let through (`PolicyReads`), or is asked every time
+ * (`asksAlways`); the table's commands it types (`typedIn`). Pure: the caller reads the state (`admit.verb.ts`).
  */
 import { DRY_RUN_ALL } from 'objects';
 import type { AdmissionAnswer, AdmissionCall } from 'agent-runtime/vocabulary';
@@ -103,7 +104,8 @@ export function askedOf({ name, args }: Typed, waitOf: (runId: string, step: str
 }
 
 /**
- * What admission reads of the rules the person confirmed for the agent it is handed: the person's list in force for it (`list`); the facts of a run at the call, for a step, undefined where they do not read
+ * What admission reads of the rules the person confirmed for the agent it is handed: the person's list in force for it (`list`); the
+ * facts of a run at the call, for a step, undefined where they do not read
  * (`factsOf`); and the yes an approval of a step gives, at its gate or to a loop out of rounds, undefined where it does not read
  * (`formOf`). Read at the call, and carried to no other.
  */

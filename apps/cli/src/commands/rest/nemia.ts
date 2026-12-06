@@ -51,7 +51,9 @@ const sessionLines = (data: Status) => (data.task === null || data.phase === nul
  * where she is as one state, reach and allows.
  */
 export function statusLines(data: Status) {
-  const head = data.bindings.length ? 'Nemia is bound:' : 'Nemia is bound nowhere: no binding names her, so the keeper keeps no session (nemia apply -f binding.yaml -n <factory>)';
+  const head = data.bindings.length
+    ? 'Nemia is bound:'
+    : 'Nemia is bound nowhere: no binding names her, so the keeper keeps no session (nemia apply -f binding.yaml -n <factory>)';
   const bound = data.bindings.map((row) => `  ${bindingWords(row)}`);
   const spent = data.spend === null ? [] : [spendLine(data.spend)];
   const state = [

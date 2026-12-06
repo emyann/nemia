@@ -11,7 +11,9 @@ import { API_VERSION, ObjectMeta, describedNumber, listOf } from './meta.ts';
 
 /** Whose lines it is told by binding: those of a factory some binding naming `agent` reaches. */
 export const SubscriptionScope = Schema.Struct({
-  agent: Schema.String.annotate({ description: 'The agent whose bindings scope the lines the task is told: those of a factory a binding naming it reaches.' }),
+  agent: Schema.String.annotate({
+    description: 'The agent whose bindings scope the lines the task is told: those of a factory a binding naming it reaches.',
+  }),
 });
 export type SubscriptionScope = typeof SubscriptionScope.Type;
 

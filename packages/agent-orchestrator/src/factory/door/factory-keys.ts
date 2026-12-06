@@ -1,5 +1,6 @@
 /**
- * The keys of a factory's records in the keyspace (`src/keyspace/keyspace.store.ts`): the factory itself, its access mode, its servers and the
+ * The keys of a factory's records in the keyspace (`src/keyspace/keyspace.store.ts`): the factory itself, its access mode, its servers
+ * and the
  * controller's status of it, each under a prefix of its own and the factory's name, the default factory's too where it has one (its
  * servers). Pure: the key a record of the factory `name` is at, and the name a key says.
  */

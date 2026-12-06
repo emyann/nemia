@@ -41,7 +41,7 @@ const specKey = (factory: Factory) =>
  * Whether `now` changes the spec of `was`: its workflows, hires, volumes (each by its path, its mark and its origin, in order: a name
  * given changes no mount), harness settings, cost lines, workflows' repositories, revisions policy or template. Its schedules, its
  * instruction's
- * place and its name are no part of it; 
+ * place and its name are no part of it;
  * @param was The factory as its file held it.
  * @param now The factory as it is to be written.
  */
@@ -59,4 +59,3 @@ export const generationWritten = (was: Factory | { error: string }, now: Factory
   ('error' in was
     ? now
     : { ...now, generation: generationAfter(was.generation ?? null, counted || specDiffers(was, now)) }) satisfies Factory;
-

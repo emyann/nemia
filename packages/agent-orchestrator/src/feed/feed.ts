@@ -127,7 +127,8 @@ export type DaemonLine = { at: string; daemon: number; word: typeof DAEMON_START
 export const STORE = 'store';
 
 /**
- * The store's line of the feed: when, which store (`STORE`), the word — its pause put or lifted (`storeOnce`), its readiness (`readinessLines`), or the processes of a finished run the daemon's free sweep ended
+ * The store's line of the feed: when, which store (`STORE`), the word — its pause put or lifted (`storeOnce`), its readiness
+ * (`readinessLines`), or the processes of a finished run the daemon's free sweep ended
  * (`leftEndedLine`) — and the note beside it: the moment the pause was put, each missing piece a run
  * waits on with its fix, or the run and each process ended. A put carries who put the pause (`by`), the person's words for why
  * (`why`) and the caller who put it (`actor`), each where the pause's file says it, never in the note, which pairs the put with its
@@ -406,7 +407,8 @@ const counted = (fold: FeedFold, line: FeedLine, involved: Involved, reason: Rea
  * Each run's line folded onto what came before, keyed by what it is about (`involvedOf`), so a feed of v0 lines and one of v1 lines fold
  * to the same state: the last word said of each run and step wins, a `removed` forgets a run and everything of it, and a one-shot goes to
  * its own count and never to a step's last word. The store's one-shots are counted as a run's are (`storeOnce` reads them back), and a
- * `removed` leaves them, being of no run; a readiness line the last said of the store's readiness (`READINESS_KEY`, `readinessLines` reads it back); any other
+ * `removed` leaves them, being of no run; a readiness line the last said of the store's readiness (`READINESS_KEY`, `readinessLines`
+ * reads it back); any other
  * store line — a code a newer `nemia` names — is no word the fold keeps. A factory's conflicts line is the last word said of its conflicts
  * (`conflictsKey`, `conflictLines` reads it back), and any other factory line is passed. A daemon's line is no run's. Pure.
  * @param fold The fold to move, changed in place and answered.
@@ -448,7 +450,6 @@ function foldStore(fold: FeedFold, l: StoreLine) {
   const involved = involvedOf(l);
   const reason = reasonOfLine(l, involved);
   if (isOnce(reason)) counted(fold, l, involved, reason);
-  const factory = l.labels?.factory;
   if (reason === 'NotReady' || reason === 'Ready') fold.said.set(READINESS_KEY, { ...saidOf(l), reason });
   if (reason === 'NemiaOutdated' || reason === 'NemiaCurrent') fold.said.set(NEMIA_KEY, { ...saidOf(l), reason });
 }

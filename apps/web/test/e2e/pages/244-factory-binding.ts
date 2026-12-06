@@ -31,7 +31,7 @@ export default {
       await idle(page);
       await expectVisible(page.locator('[data-nemia-factory-binding]'), 'the default factory has her section on its settings');
       if (await page.locator('[data-nemia-factory-binding] [data-nemia-binding]').count())
-        throw new Refused('a binding of another factory is not the default factory\'s');
+        throw new Refused("a binding of another factory is not the default factory's");
     } finally {
       await unbindNemiaIn(page, factory);
       await unbindNemiaIn(page, other);

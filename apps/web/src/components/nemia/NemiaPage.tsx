@@ -70,7 +70,12 @@ function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
       {nemia.bindings.length ? (
         <ul className="flex flex-col gap-2">
           {nemia.bindings.map((b) => (
-            <li key={`${b.factory ?? 'every'}/${b.binding}`} data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
+            <li
+              key={`${b.factory ?? 'every'}/${b.binding}`}
+              data-nemia-binding={b.binding}
+              data-role={b.role}
+              className="flex flex-col gap-1"
+            >
               <span className="flex flex-wrap items-center gap-2">
                 <Body size="medium" component="span" className="font-mono">
                   {b.factory ?? 'every factory'}

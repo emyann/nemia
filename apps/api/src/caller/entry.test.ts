@@ -221,7 +221,7 @@ describe('the endpoints a session is refused unless a role grants them: every no
       'PUT mcpservers.put',
       'PUT mcpservers.putLibrary',
       'PUT nemia.confirmRule',
-            'PUT rolebindings.put',
+      'PUT rolebindings.put',
       'PUT roles.put',
       'PUT schedules.put',
       'PUT server.setPauseTimeout',

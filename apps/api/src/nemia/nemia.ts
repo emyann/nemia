@@ -1,6 +1,7 @@
 /**
  * Nemia, the store's own agent, on the api: the nemia group of `objects`' Api (`NemiaGroup`), each endpoint's handler calling the
- * orchestrator by type — where she is and each binding that names her (`STATUS`), the facts she keeps (`MEMORY`), an agent's rules for auto (`POLICY`,
+ * orchestrator by type — where she is and each binding that names her (`STATUS`), the facts she keeps (`MEMORY`), an agent's rules for
+ * auto (`POLICY`,
  * `POLICY_PROPOSE`, `POLICY_CONFIRM`, `POLICY_DROP`) and what they reach (`POLICY_REACH`), and her chat (chat.ts). What each takes,
  * answers and refuses is the group's to say (packages/objects/src/nemia-api.ts); a refusal of the orchestrator's is answered
  * by its kind (`answered`, objects/refused.ts).

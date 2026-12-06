@@ -26,7 +26,12 @@ export function NemiaFactoryBinding({ name }: { name: string }) {
       {data ? (
         here.length ? (
           here.map((b) => (
-            <div key={`${b.factory ?? 'every'}/${b.binding}`} data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1 border px-3 py-2">
+            <div
+              key={`${b.factory ?? 'every'}/${b.binding}`}
+              data-nemia-binding={b.binding}
+              data-role={b.role}
+              className="flex flex-col gap-1 border px-3 py-2"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <Body size="medium" component="span" className="font-mono">
                   {b.binding}

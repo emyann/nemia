@@ -5,7 +5,8 @@
  * `nemiaMove` before each act it owes (`nemiaDue`, contracts/nemia-keep.contract.ts), carrying the state each move lands on to the next act
  * of the beat; an act the machine refuses is written nowhere. Her diagram is printed from these two functions.
  *
- * What the person and the engine do outside the keeper — a message in her chat, a binding made or taken back, her task ended from outside — is no move of
+ * What the person and the engine do outside the keeper — a message in her chat, a binding made or taken back, her task ended from outside
+ * — is no move of
  * this machine: it changes the facts, and the next reading says where she is. The machine's words are declared here and taken by the
  * code, so this file reads nothing of `src`. The states are objects' (`NemiaState`), which the api serves as `NemiaStatus.state`.
  */
@@ -16,7 +17,8 @@ import type { HerSubscription, HerTask, Keeping, NemiaAct } from './nemia-keep.c
 export type { NemiaState };
 
 /**
- * What her state is read from, of all the keeper reads on a beat: the bindings that name her, her task's id, her folder's trust, whether the keeper's
+ * What her state is read from, of all the keeper reads on a beat: the bindings that name her, her task's id, her folder's trust, whether
+ * the keeper's
  * last beat failed, the record's marks, the chat.
  */
 export type NemiaFacts = Pick<Keeping, 'bound' | 'task' | 'trusted' | 'unkept' | 'rested' | 'heard' | 'owed' | 'answered'>;
@@ -57,8 +59,7 @@ const nemiaStateOfSpec = spec<(facts: NemiaFacts, task: HerTask | undefined, sub
       condition: ({ input: [k, t, s], output }) => (output === 'kept') === (live(k, t) && k.bound && proper(k, s)),
     },
     filedExactlyWhenOperatingUnsubscribed: {
-      description:
-        'She is filed exactly when her task is open, not put to rest, a binding names her and no subscription of hers tells it',
+      description: 'She is filed exactly when her task is open, not put to rest, a binding names her and no subscription of hers tells it',
       condition: ({ input: [k, t, s], output }) => (output === 'filed') === (live(k, t) && k.bound && !proper(k, s)),
     },
     talkingExactlyWhenOpenAndUnbound: {

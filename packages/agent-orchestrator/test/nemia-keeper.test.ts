@@ -1,12 +1,15 @@
 /**
  * Nemia kept, let go and talked to, told as a person's stories on the stage (`story.ts`): a RoleBinding naming her written while her folder
- * is not trusted and the keeper trusting it and filing her in one beat, and a harness's file that does not read leaving her unfiled, in words
+ * is not trusted and the keeper trusting it and filing her in one beat, and a harness's file that does not read leaving her unfiled, in
+ * words
  * naming the fix; the keeper's shipped five-second rest, on a steered clock; her task filed long-lived in her folder in auto, by her
  * shipped definition and the person's custom words, with the daemon's own bin first on her path, her fence derived from the table, her
  * admission and a deny on the store but her folder, subscribed once with her scope and owed nothing on the next beat; a stop from outside
- * marked and filed again only once the person speaks, continuing her last session, and her last binding removed ending her operating while the
+ * marked and filed again only once the person speaks, continuing her last session, and her last binding removed ending her operating
+ * while the
  * conversation goes on. A binding in any one factory keeps her operating. Kept, she is told the person's
- * changed custom words once, and their chat words once she is live. In conversation, a message on a fresh store files her with no binding, she
+ * changed custom words once, and their chat words once she is live. In conversation, a message on a fresh store files her with no
+ * binding, she
  * is put to rest once the conversation has been quiet fifteen minutes, never while operating, and the next message files a task that
  * continues her session. And her task's mounts, from a
  * factory whose volume has its switches set, taken by the runtime's own check of a filed task's arguments (`argsRefusalOf`).
@@ -138,7 +141,8 @@ const refusal = async (f: () => Promise<unknown>) => {
 const herTask = () => herTasks(ROOT).at(-1) ?? '';
 
 /**
- * Her let go in the story told in `t`: every binding that names her removed, her open task stopped from outside, and the keeper's beats run until it
+ * Her let go in the story told in `t`: every binding that names her removed, her open task stopped from outside, and the keeper's beats
+ * run until it
  * owes nothing — her subscription dropped and her end marked — then a moment passed, so a word of the person's comes after the mark.
  */
 const letGo = async () => {
@@ -186,7 +190,10 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
     await turnOn();
     const set = await status();
     assert.equal(set.task, null, 'no task named by the binding: the keeper names her tasks');
-    assert.deepEqual(set.bindings.map((one) => [one.factory, one.role]), [['pipao', 'edit']]);
+    assert.deepEqual(
+      set.bindings.map((one) => [one.factory, one.role]),
+      [['pipao', 'edit']],
+    );
     assert.equal(set.untrusted, null, 'nothing refused, nothing for a person to do');
     assert.ok(!('trust' in set), 'no command is answered');
     const b = stage.board();
@@ -230,7 +237,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.equal((await status()).untrusted, null, 'a trust taken back by hand, with nothing refused, is no refusal');
       trust(true);
       await letGo();
-      },
+    },
   );
   s.test('a binding written wakes the keeper at its first pace: her task is filed before five seconds', async (sub) => {
     const b = stage.board();
@@ -283,7 +290,7 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         await stopped();
       }
       await letGo();
-      },
+    },
   );
   s.test(
     "with a binding the keeper files her task long-lived in auto, the daemon's bin first on her path, every store write asked but her memory",
@@ -424,7 +431,10 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
       assert.deepEqual(await beat(), [], 'level-triggered: nothing filed again');
       assert.equal(b.filings.filter((id) => id === first).length, 1);
       const said = await status();
-      assert.deepEqual(said.bindings.map((one) => [one.factory, one.role]), [['pipao', 'edit']]);
+      assert.deepEqual(
+        said.bindings.map((one) => [one.factory, one.role]),
+        [['pipao', 'edit']],
+      );
       assert.deepEqual(said.allows, ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)'], 'what the person allowed in her folder, shown');
       assert.deepEqual(said.spend, { usd: 0.42, measured: 1, unmeasured: 0 });
       assert.equal(said.reach[0], `${DEFAULT_HARNESS} attach 01234567`);

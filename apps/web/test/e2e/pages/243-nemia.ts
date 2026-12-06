@@ -38,7 +38,8 @@ async function photographPhone(page: Page) {
 export default {
   /**
    * Nemia's section on her own page, her folder trusted: with no binding her session rests and Turn Nemia on is offered; bound to Edit in a
-   * factory, her page lists the binding and her session reads due, naming no task, since the e2e's api keeps no keeper; her memory lists the
+   * factory, her page lists the binding and her session reads due, naming no task, since the e2e's api keeps no keeper; her memory lists
+   * the
    * seeded facts and opens one. The trust, the facts and the binding are written by the page and taken back after.
    */
   name: 'nemia',
@@ -70,10 +71,7 @@ export default {
         'her session reads due: the keeper files it at its next beat',
       );
       await expectCount(section.locator('[data-nemia-task]'), 0, 'naming no task before one is filed');
-      await expectVisible(
-        section.getByText('what waits on you waits for your answer'),
-        'Edit asks what waits on you, not every write',
-      );
+      await expectVisible(section.getByText('what waits on you waits for your answer'), 'Edit asks what waits on you, not every write');
       await expectMemory(section);
       await settled(page);
       await photograph(page, path.join(OUT, `nemia-on-${await themeOf(page)}.png`), { fullPage: true });
@@ -81,7 +79,10 @@ export default {
       await unbindNemiaIn(page, factory);
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      await expectVisible(section.locator('[data-nemia-session][data-state="resting"]'), 'the binding taken back, her session reads resting');
+      await expectVisible(
+        section.locator('[data-nemia-session][data-state="resting"]'),
+        'the binding taken back, her session reads resting',
+      );
     } finally {
       await unbindNemiaIn(page, factory);
       if (before === null) fs.rmSync(config, { force: true });

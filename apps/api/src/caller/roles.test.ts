@@ -139,7 +139,11 @@ test('REFUSED 403 ungranted: an approval at a gate by a token holding edit, whic
   gatedRun('r-roles-edit');
   const res = await post('/api/namespaces/default/runs/r-roles-edit/steps/plan/approve', { message: 'Go.' }, EDITOR);
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
-  assert.equal(recordText(root, approvalKey('r-roles-edit', 'plan', 1)) !== undefined, false, 'no approval was written: the step still waits');
+  assert.equal(
+    recordText(root, approvalKey('r-roles-edit', 'plan', 1)) !== undefined,
+    false,
+    'no approval was written: the step still waits',
+  );
 });
 
 test('a token holding admin answers the same approval, and it is written', async () => {

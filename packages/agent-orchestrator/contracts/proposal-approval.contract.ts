@@ -18,13 +18,7 @@
  * nobody's law. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import {
-  OWNER_USER,
-  type ApprovedBy,
-  type CallerKind,
-  type ChangeVerb as ObjectsChangeVerb,
-  type ProposalRefusal,
-} from 'objects';
+import { OWNER_USER, type ApprovedBy, type CallerKind, type ChangeVerb as ObjectsChangeVerb, type ProposalRefusal } from 'objects';
 import { grantOf } from '../src/role/grant.ts';
 import type { BoundGrant, GrantCaller, GrantRequest } from './role-grant.contract.ts';
 

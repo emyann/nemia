@@ -7,6 +7,32 @@ import { factoryNamesQuery } from '../../lib/api/factories';
 import { storeQuery } from '../../lib/api/store';
 import { isTurnOnRole, nemiaTurnOn, roleLine, roleWord, TURN_ON_ROLES } from '../../lib/nemia';
 
+/** The checkboxes of the factories she may be turned on in, a note while the store has none. */
+function FactoryChoices({ chosen, onChange }: { chosen: string[]; onChange: (chosen: string[]) => void }) {
+  const { data: factories } = useQuery(factoryNamesQuery);
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label="Factories to turn her on in">
+      {factories?.length ? (
+        factories.map((name) => (
+          <Checkbox
+            key={name}
+            value={name}
+            data-nemia-factory-choice={name}
+            isSelected={chosen.includes(name)}
+            onChange={(checked) => onChange(checked ? [...chosen, name] : chosen.filter((each) => each !== name))}
+          >
+            {name}
+          </Checkbox>
+        ))
+      ) : (
+        <Body size="small" colorRole="on-surface-variant">
+          No factory yet: make one first.
+        </Body>
+      )}
+    </div>
+  );
+}
+
 /**
  * Nemia off, the store's own agent: no binding names her. Choose the factories she works in and the role she holds there, and Turn Nemia on
  * writes a RoleBinding `nemia` in each (`nemiaTurnOn`); with none chosen the button is off and says to choose one. Beside it, the line that
@@ -15,7 +41,6 @@ import { isTurnOnRole, nemiaTurnOn, roleLine, roleWord, TURN_ON_ROLES } from '..
 export function NemiaTurnOn() {
   const queryClient = useQueryClient();
   const { data: store } = useQuery(storeQuery);
-  const { data: factories } = useQuery(factoryNamesQuery);
   const [chosen, setChosen] = useState<string[]>([]);
   const [role, setRole] = useState<TurnOnRole>('edit');
   const plan = nemiaTurnOn(chosen, role);
@@ -28,26 +53,10 @@ export function NemiaTurnOn() {
       <Title size="small" component="h2">
         Nemia is off
       </Title>
-      <Body size="medium">Bind her in the factories she should work in: she keeps a session of her own that asks you what waits on you.</Body>
-      <div className="flex flex-wrap gap-x-4 gap-y-1" role="group" aria-label="Factories to turn her on in">
-        {factories?.length ? (
-          factories.map((name) => (
-            <Checkbox
-              key={name}
-              value={name}
-              data-nemia-factory-choice={name}
-              isSelected={chosen.includes(name)}
-              onChange={(checked) => setChosen(checked ? [...chosen, name] : chosen.filter((each) => each !== name))}
-            >
-              {name}
-            </Checkbox>
-          ))
-        ) : (
-          <Body size="small" colorRole="on-surface-variant">
-            No factory yet: make one first.
-          </Body>
-        )}
-      </div>
+      <Body size="medium">
+        Bind her in the factories she should work in: she keeps a session of her own that asks you what waits on you.
+      </Body>
+      <FactoryChoices chosen={chosen} onChange={setChosen} />
       <div className="flex flex-wrap items-center gap-2">
         <Select
           aria-label="Her role"

@@ -106,10 +106,7 @@ describe('the files of a store from before the keyspace', () => {
     plant(root, path.join(FILES, 'acme', 'status.json'), status);
     const door = doorFrom(FactoryDoor, factoryDoorAt(root));
     assert.deepEqual(done(door.factories.list()), ['default', 'acme']);
-    assert.deepEqual(
-      [recordText(root, serversKey('acme')), recordText(root, appliedKey('acme'))],
-      [servers, status],
-    );
+    assert.deepEqual([recordText(root, serversKey('acme')), recordText(root, appliedKey('acme'))], [servers, status]);
     assert.deepEqual(
       ['acme.json', path.join('acme', 'servers.json'), path.join('acme', 'status.json')].map((f) =>
         fs.existsSync(path.join(root, 'imported', FILES, f)),

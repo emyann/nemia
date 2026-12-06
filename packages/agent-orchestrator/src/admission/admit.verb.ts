@@ -35,9 +35,7 @@ export const ADMIT: Ran = {
   ],
   spec: {
     positionals: [],
-    flags: [
-      { flag: '--auto', kind: 'name', key: 'auto', takes: `--auto takes the agent whose rules you confirmed: ${ADMIT_FORM}.` },
-    ],
+    flags: [{ flag: '--auto', kind: 'name', key: 'auto', takes: `--auto takes the agent whose rules you confirmed: ${ADMIT_FORM}.` }],
     unknown: (arg) => `nemia admit reads the call on stdin, and takes no ${arg}: ${ADMIT_FORM}.`,
   },
   check: (args) => (typeof args.auto === 'string' ? (agentNameRefusal(args.auto) ?? null) : null),
@@ -88,7 +86,8 @@ function rulesOf(home: string, agent: string) {
 }
 
 /**
- * What admission reads of the rules for the line `line`: `agent`'s rules in force, and for each answer on the line a rule may give, its run's
+ * What admission reads of the rules for the line `line`: `agent`'s rules in force, and for each answer on the line a rule may give, its
+ * run's
  * facts at the moment of the call, and for an approval the yes it gives (`approveForm`); a run that does not read has none of
  * them, and is asked.
  */
@@ -122,7 +121,8 @@ const policyReadOf = Effect.fnUntraced(function* (
 
 /**
  * Admission's answer for the call `given` (an `AdmissionCall` as JSON) against `table`: each step a retry on its line tries read first,
- * a run that does not read saying it is not there; given an agent (`policyAgent`), its rules in the store `home` and what they are judged on
+ * a run that does not read saying it is not there; given an agent (`policyAgent`), its rules in the store `home` and what they are judged
+ * on
  * (`policyRead`). A call that is no call is asked of the person.
  */
 export const admitted = Effect.fnUntraced(function* (

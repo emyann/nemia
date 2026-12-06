@@ -9,7 +9,7 @@ export const STATUS_WORDS = {
   served: [{ endpoint: 'nemia.status' }],
   usage: '',
   help: [
-    'Nemia, the store\'s own agent: where she is, how to reach her, and each',
+    "Nemia, the store's own agent: where she is, how to reach her, and each",
     'binding that names her (the factory and the role). A factory she is bound',
     'to nothing in is left alone; edit lets her act and asks you what waits on',
     'you; admin lets her answer too, under the rules you confirmed',

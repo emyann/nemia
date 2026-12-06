@@ -1,9 +1,11 @@
 /**
- * The keeper of Nemia: each beat, the bindings that name her read again (`bindingsNaming`), the keeper's record of her session (`session.json`: her tasks and
+ * The keeper of Nemia: each beat, the bindings that name her read again (`bindingsNaming`), the keeper's record of her session
+ * (`session.json`: her tasks and
  * the marks of her current one), her current task read off the engine, her subscription off the store and her chat's files, and what is
  * owed done (`nemiaDue`). Two roles on one session. **Conversation**: a word of the person's in her chat files her where no task of hers is
  * open, bound or not, as a new task continuing her last session (`resumeFrom`), after her harness's trust is given to her own folder where
- * it is not (`trustHer`), why where that write is refused recorded for the person (`writeUntrusted`); with no binding naming her, once her session has
+ * it is not (`trustHer`), why where that write is refused recorded for the person (`writeUntrusted`); with no binding naming her, once
+ * her session has
  * been idle `restAfter` since the last word said to her (`quietOf`), she is put to rest: the record marked, then her task stopped.
  * **Operating**: while some binding names her she is filed and kept, subscribed with her scope (`NEMIA_AGENT`), and never rests;
  * once none does, her subscription is dropped and the conversation goes on until it is quiet. While the keeper speaks to her session, the
@@ -364,7 +366,8 @@ const trustHer = (home: string) =>
 const HERS = SubscriptionName.read(NEMIA_SUBSCRIPTION);
 
 /**
- * One beat: where she is, gathered once (`herState`: the bindings that name her, the keeper's record of her session, her current task, her subscription,
+ * One beat: where she is, gathered once (`herState`: the bindings that name her, the keeper's record of her session, her current task,
+ * her subscription,
  * her folder's trust and her chat's files, her state worked out of them) and the person's custom words read (words that do not read are
  * owed as changed, so their refusal is said by the act that tells her them, as the beat's failure once every other act owed is done:
  * none waits on it); whether the conversation is quiet enough for her to rest (`quietOf`, her idle mark against the latest word said or

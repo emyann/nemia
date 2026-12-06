@@ -1,5 +1,6 @@
 /**
- * Nemia's chat on the api, over the app's engine, her task journalled at work in its store and her transcript Claude Code's, and her session record
+ * Nemia's chat on the api, over the app's engine, her task journalled at work in its store and her transcript Claude Code's, and her
+ * session record
  * file naming it: a page of her history with where she is, a send put in her outbox and refused when empty, a send by the board's cookie
  * the person's over plain http, an agent's by its own token drawn as a peer's, a `from` naming an agent refused, a read mark moved and
  * refused for an event she does not hold, a question of hers answered and refused — one her chat does not hold, one answered already, picks

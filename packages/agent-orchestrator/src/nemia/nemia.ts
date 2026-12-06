@@ -45,7 +45,8 @@ export const NEMIA_AGENT = 'nemia';
 
 /**
  * The selectors of the feed that wake her, three lines a person reads in her record: the lines that wait on a person, a step's calls
- * denied, and a factory's upgrade waiting on a person's choice for its conflicts. Hers, not the package's default, and said in the feed's one grammar
+ * denied, and a factory's upgrade waiting on a person's choice for its conflicts. Hers, not the package's default, and said in the feed's
+ * one grammar
  * (`watch/selector.ts`), over the keys the tick stamps.
  */
 export const NEMIA_SELECTORS: readonly string[] = ['waits=person', 'reason=ToolDenied', 'reason=ConflictsPending'];
@@ -356,7 +357,8 @@ const landing = (from: NemiaState, act: NemiaAct, bound: boolean) => {
 };
 
 /**
- * Her machine as plain data, printed from `nemiaMove` (every state, act and whether a binding names her) and `nemiaStateOf` (each example under each outside
+ * Her machine as plain data, printed from `nemiaMove` (every state, act and whether a binding names her) and `nemiaStateOf` (each example
+ * under each outside
  * event).
  */
 export const nemiaGraph = () => {

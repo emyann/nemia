@@ -2,12 +2,14 @@
  * What the keeper owes Nemia's session on a beat (agent-orchestrator, src/nemia/nemia.ts): `nemiaDue`, the one place it is decided
  * whether her session is filed, kept operating a factory, kept talking with the person, put to rest, or left stopped; and `quietOf`,
  * whether the conversation has been quiet long enough for her to rest. Its gatherer, `keepOnce` (`src/nemia/keep.verb.ts`), reads the
- * bindings that name her, her task off the engine, her subscription, her chat's files and the keeper's record of her session (`session.json`), and acts
+ * bindings that name her, her task off the engine, her subscription, her chat's files and the keeper's record of her session
+ * (`session.json`), and acts
  * on what this answers, in order.
  *
  * Two roles, one session. **Operating**: while some binding names her she is kept, subscribed to the feed scoped by her bindings,
  * and never rests. **Conversation**: bound or not, a word of the person's in her chat starts her where no task of hers is open, and with
- * no binding naming her she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been quiet; the next
+ * no binding naming her she rests — her task stopped, the runtime's one end of a long-lived session — once the conversation has been
+ * quiet; the next
  * word files a new task that continues her last session (`resumeFrom`). A task that ended with no rest of the keeper's (stopped from
  * outside, or refused at its start) is filed again only on a word of the person's that came after the keeper saw it end. A session filed
  * with another definition than the one built into the store now is rolled, as a Deployment rolls a pod whose template changed: ended at a
@@ -28,7 +30,8 @@ export type HerSubscription = { task: string; scoped: boolean; selected: boolean
  * What the keeper reads on a beat. `bound`: some RoleBinding or ClusterRoleBinding names her now. `task`: her current task's
  * id, the last of the keeper's record. `trusted`: her harness trusts her folder (absent for a harness that keeps no trust, read as
  * trusted). `rested`: the keeper's record marks her current task put to rest by the keeper. `stoppedMarked`: the record marks it seen
- * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a binding that names her — was made after that
+ * ended with no rest of the keeper's. `heard`: a word of the person's — a chat entry, an answer, or a binding that names her — was made
+ * after that
  * mark. `idle`: her session is open between turns (the runtime's phase `idle`). `idleMarked` and `quiet`: what `quietOf` answers of the
  * record's idle mark. `stale`: the person's custom words are not those she was filed or told with. `outdated`: the definition her
  * current task was filed with, as the keeper's record keeps it, is not the one built into the store now (`outdatedOf`; a record that keeps

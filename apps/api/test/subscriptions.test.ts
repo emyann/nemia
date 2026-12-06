@@ -2,8 +2,10 @@
  * A subscription to the feed on the api, as `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` put and
  * take it, through their
  * entries of the package's command table: `PUT /api/subscriptions/:name` gives a long-lived task one, 201, with the agent whose
- * bindings its runs' factories must carry (`agent`) where one is asked for; a task never filed is the package's 404, one not long-lived, minutes not
- * above zero and an agent that is no agent's name its 422, a name taken its 409; a body that is not one, and a name that names no file, 400,
+ * bindings its runs' factories must carry (`agent`) where one is asked for; a task never filed is the package's 404, one not long-lived,
+ * minutes not
+ * above zero and an agent that is no agent's name its 422, a name taken its 409; a body that is not one, and a name that names no file,
+ * 400,
  * before anything is written; `DELETE /api/subscriptions/:name` takes it away, and a second is its 404; and a page on another site is
  * refused by the guard.
  *
@@ -121,29 +123,26 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     assert.equal((await asked('DELETE', '..up')).status, 400);
     assert.equal(held('b') !== undefined, false, 'nothing written');
   });
-  s.test(
-    "a subscription is stored with the agent its runs' factories must bind, as its scope",
-    async () => {
-      const put = await asked('PUT', 'floored', { task: 'nemia', agent: 'nemia' });
-      assert.equal(put.status, 200);
-      assert.deepEqual(
-        (put.body.subscription as { scope?: unknown }).scope,
-        { agent: 'nemia' },
-        "the body carries the agent as the subscription's scope",
-      );
-      assert.deepEqual((held('floored') as { scope?: unknown }).scope, { agent: 'nemia' }, "the store's file holds it too");
-      assert.equal((await asked('DELETE', 'floored')).status, 200);
+  s.test("a subscription is stored with the agent its runs' factories must bind, as its scope", async () => {
+    const put = await asked('PUT', 'floored', { task: 'nemia', agent: 'nemia' });
+    assert.equal(put.status, 200);
+    assert.deepEqual(
+      (put.body.subscription as { scope?: unknown }).scope,
+      { agent: 'nemia' },
+      "the body carries the agent as the subscription's scope",
+    );
+    assert.deepEqual((held('floored') as { scope?: unknown }).scope, { agent: 'nemia' }, "the store's file holds it too");
+    assert.equal((await asked('DELETE', 'floored')).status, 200);
 
-      const none = await asked('PUT', 'open', { task: 'nemia' });
-      assert.equal(none.status, 200);
-      assert.equal(
-        (none.body.subscription as { scope?: unknown }).scope,
-        undefined,
-        'a subscription asked for with no agent carries none, and every line is in its scope',
-      );
-      assert.equal((await asked('DELETE', 'open')).status, 200);
-    },
-  );
+    const none = await asked('PUT', 'open', { task: 'nemia' });
+    assert.equal(none.status, 200);
+    assert.equal(
+      (none.body.subscription as { scope?: unknown }).scope,
+      undefined,
+      'a subscription asked for with no agent carries none, and every line is in its scope',
+    );
+    assert.equal((await asked('DELETE', 'open')).status, 200);
+  });
   s.test(
     "REFUSED: an agent that is no agent's name is a 422 in the package's words; one of the wrong type a 400 naming the key",
     async () => {

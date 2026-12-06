@@ -50,7 +50,8 @@ export const Route = createFileRoute('/factories/$factory_/settings')({
  * instruction, what Nemia is to know about it (`FactoryInstruction`); then its triggers, its schedules among them, read for this factory
  * alone (`FactoryTriggers`); and, after its rules, its access mode (`FactoryAccess`), which the default factory has too. The
  * default factory, and a name no factory has, have no other settings to keep, and say so: neither the rules nor the instruction is read
- * for them. Right after its head, Nemia's bindings in the factory (`NemiaFactoryBinding`), a section of its own. Its head says where it is: the
+ * for them. Right after its head, Nemia's bindings in the factory (`NemiaFactoryBinding`), a section of its own. Its head says where it
+ * is: the
  * factory, leading to its Runs, then Settings.
  */
 function SettingsPage() {

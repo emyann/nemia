@@ -10,7 +10,8 @@
  * subject holds the user of its name, in every factory a binding naming it reaches, and no session; an Agent, Step or Program subject
  * holds no user. A subject's namespace, or else a RoleBinding's own, must be a session's factory; a ClusterRoleBinding's subject with none
  * holds the session in every factory. A store-wide session, in no factory (Nemia's), is held by a subject naming its agent with no
- * namespace, or a RoleBinding's own: a RoleBinding in a factory binds her there, and its scope keeps the grant to that factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
+ * namespace, or a RoleBinding's own: a RoleBinding in a factory binds her there, and its scope keeps the grant to that factory. A
+ * RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
  * request where it names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and,
  * where it is limited to the caller's own run (`ownRun`), the request reaches that run, which a user, in no run, never does. The group of
  * every caller (`system:authenticated`, Kubernetes' group of the same name) holds every caller, user or session, in every factory.

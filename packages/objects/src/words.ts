@@ -674,7 +674,6 @@ export const CALLER_KINDS = ['user', 'agent'] as const;
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
 
-
 /** Who approved a proposal: the person, or an agent under a rule the person confirmed. */
 export const APPROVED_BY = ['person', 'rule'] as const;
 
@@ -1090,8 +1089,10 @@ export type MilestoneState = (typeof MILESTONE_STATES)[number];
 export const TICKET_STATES = ['waiting', 'claimable', 'claimed', 'expired'] as const;
 
 /**
- * Where Nemia's session is (`nemiaStateOf`, agent-orchestrator's src/nemia/nemia.ts), the one word `NemiaStatus.state` serves: `resting`, no
- * task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`, wanted (a binding names her, or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest or ended and spoken to
+ * Where Nemia's session is (`nemiaStateOf`, agent-orchestrator's src/nemia/nemia.ts), the one word `NemiaStatus.state` serves: `resting`,
+ * no
+ * task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`, wanted (a binding names her,
+ * or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest or ended and spoken to
  * since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files her; `unkept`, as `due`
  * but the keeper's last beat failed, its words in `nemia status`; `filed`, her task open while some binding names her, not yet
  * subscribed as hers; `kept`, open and subscribed, operating; `talking`, open with

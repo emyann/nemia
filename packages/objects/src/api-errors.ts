@@ -4,14 +4,7 @@
  * (`api.ts`, `run-api.ts`, `card-api.ts`, …).
  */
 import { Schema } from 'effect';
-import {
-  ACCESS_REFUSALS,
-  CONDITION_WRITE_REFUSALS,
-  GUARD_REFUSALS,
-  PROPOSAL_REFUSALS,
-  TOKEN_REFUSALS,
-  WRITE_WAYS,
-} from './words.ts';
+import { ACCESS_REFUSALS, CONDITION_WRITE_REFUSALS, GUARD_REFUSALS, PROPOSAL_REFUSALS, TOKEN_REFUSALS, WRITE_WAYS } from './words.ts';
 
 /**
  * The condition write's refusals that are a 403: a step's own session writing for its step (`own-step`), a program writing what it does

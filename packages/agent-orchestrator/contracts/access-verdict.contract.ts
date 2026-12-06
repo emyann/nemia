@@ -106,7 +106,8 @@ const callVerdictSpec = spec<(answer: GrantAnswer, caller: GrantCaller, modes: C
         answer.decision !== 'ungranted' || caller.kind === 'user' || keptEverywhere(kept) || refusing(modes) || output.kind === 'recorded',
     },
     onlyAUserOrAKeptCallOrAFactoryAtRefuseRefuses: {
-      description: 'A call is refused only where a user made it, the person keeps it, it writes outside its factory, or a mode in force is refuse',
+      description:
+        'A call is refused only where a user made it, the person keeps it, it writes outside its factory, or a mode in force is refuse',
       condition: ({ input: [, caller, modes, kept], output }) =>
         output.kind !== 'refused' || caller.kind === 'user' || keptEverywhere(kept) || refusing(modes),
     },

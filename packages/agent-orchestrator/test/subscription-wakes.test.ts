@@ -848,7 +848,13 @@ describe(
       dropSubscription(w, 'woken-s');
       const from = feedSize(w);
       const unbound = await longLived('t-unbound');
-      kept(outer, w, 'unbound', { task: unbound, selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from, scope: { agent: 'someone-else' } });
+      kept(outer, w, 'unbound', {
+        task: unbound,
+        selectors: [...DEFAULT_SELECTORS],
+        digestEvery: 60,
+        from,
+        scope: { agent: 'someone-else' },
+      });
       d.start();
       await d.quiet(3);
       appended(w, line('r-hkb', 'awaiting approval'));

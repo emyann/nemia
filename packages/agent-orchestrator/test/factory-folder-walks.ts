@@ -14,8 +14,6 @@ type Walk = DoorWalk<FactoryDoorShape>;
 
 const nameOf = (name: string) => FactoryName.read(name) satisfies FactoryName;
 
-const since = '2026-11-01T00:00:00.000Z';
-
 /** A file of a factory's folder, at `path`, holding `text`. */
 const aFile = (path: string, text: string) => ({ path, mode: 0o644, bytes: new TextEncoder().encode(text) }) satisfies TreeFile;
 

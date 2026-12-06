@@ -3,7 +3,8 @@
  * its workspace links, a global prefix's — and passes over one of another tree; `readNemia` refuses a hand
  * list of her rules, which her fence derives, as
  * `test/agent-fences.test.ts` refuses her a mode but `auto`. Focused on the real disk: npm's links are real symbolic links, and the
- * checkout's own is read. And the keeper's record of her session: denied her, read as none where it does not decode, and her chat waking her but while her
+ * checkout's own is read. And the keeper's record of her session: denied her, read as none where it does not decode, and her chat waking
+ * her but while her
  * folder's trust is refused.
  */
 import { beforeAll, describe, test } from 'vitest';

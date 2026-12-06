@@ -258,7 +258,8 @@ export const volumesMovedAt = (home: string) =>
   );
 
 /**
- * A RoleBinding named for the agent `agent` in the factory `factory` at the store `home`, giving it the ClusterRole `role` there: how a test
+ * A RoleBinding named for the agent `agent` in the factory `factory` at the store `home`, giving it the ClusterRole `role` there: how a
+ * test
  * turns Nemia on in a factory. A refusal of the Role door is thrown.
  * @param home The store's root folder.
  * @param factory The factory the binding is in.

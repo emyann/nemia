@@ -77,7 +77,8 @@ export const OWNER_BINDING_NAME = 'system:owner';
 /**
  * The built-in ClusterRoleBindings: `system:owner`, which binds `admin` to the user `owner`, so the owner is granted as any user is, by a
  * binding; and `system:discovery`, which grants the role of that name to the group of every caller, as Kubernetes
- * binds its `system:discovery` to `system:authenticated`. No built-in binding names an agent: Nemia is bound as any agent is, in each factory.
+ * binds its `system:discovery` to `system:authenticated`. No built-in binding names an agent: Nemia is bound as any agent is, in each
+ * factory.
  * @param at The time they are said to have been made.
  */
 export const builtinClusterRoleBindings = (at: string) =>

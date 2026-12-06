@@ -98,10 +98,12 @@ export const nemiaTurnOn: NemiaTurnOn = (chosen, role) => {
  * Her widest role among her bindings as the board says it: `Admin`, else `Edit`, `Off` while no binding names her.
  * @param bindings The bindings that name her.
  */
-export const roleWordOf = (bindings: readonly NemiaBinding[]) => (bindings.some((b) => b.role === 'admin') ? 'Admin' : bindings.length ? 'Edit' : 'Off');
+export const roleWordOf = (bindings: readonly NemiaBinding[]) =>
+  bindings.some((b) => b.role === 'admin') ? 'Admin' : bindings.length ? 'Edit' : 'Off';
 
 /**
- * The word under her name in the sidebar: her widest role among her bindings and whether her session is up, down or resting, as `Edit · up`;
+ * The word under her name in the sidebar: her widest role among her bindings and whether her session is up, down or resting, as `Edit ·
+ * up`;
  * `Off` while no binding names her. The sidebar draws it in capitals.
  * @param bindings The bindings that name her.
  * @param presence Her presence, whose `down` and `resting` say her session.

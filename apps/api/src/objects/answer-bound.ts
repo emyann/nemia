@@ -24,14 +24,7 @@ import {
   type GrantAnswer,
 } from 'agent-orchestrator';
 import { Api, type ApiGetName, Failed, Forbidden, OWNER_USER, READS } from 'objects';
-import {
-  entryOf,
-  grantCallerOf,
-  grantRequestOf,
-  heldUnnamedWords,
-  userUngrantedWords,
-  ungrantedWords,
-} from '../caller/index.ts';
+import { entryOf, grantCallerOf, grantRequestOf, heldUnnamedWords, userUngrantedWords, ungrantedWords } from '../caller/index.ts';
 import { type ApiError, bodyOf, ServedNow, statusOf } from './refused.ts';
 
 /** The JSON length of `text` as a JSON string: its quotes, and each character as `JSON.stringify` escapes it. */
@@ -266,7 +259,8 @@ const rolesUnread = (
  * @param asked The call's request, caller and served request.
  * @param answer The roles' judgement of it.
  * @param route The method and path of the request, which a refusal names.
- * @param held Whether the person keeps the call (`heldBy`): refused at every mode where no role grants it, as a write is where it is a session's into a named factory other than its own (a store-wide session has none).
+ * @param held Whether the person keeps the call (`heldBy`): refused at every mode where no role grants it, as a write is where it is a
+ * session's into a named factory other than its own (a store-wide session has none).
  */
 const ungrantedDecided = (asked: Asked, answer: GrantAnswer, route: Effect.Effect<string>, held: boolean) =>
   Effect.gen(function* () {
@@ -370,7 +364,8 @@ const roleHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
   ) => Effect.Effect<A | HttpServerResponse.HttpServerResponse, E | ApiError, R | ServedNow | HttpServerRequest.HttpServerRequest>;
 
 /**
- * `handlers`, the handlers of the group `group`, with each endpoint's handler judged first by its roles (`roleHandled`), and each GET endpoint's given through `readHandled` as it is registered: every other key as it is.
+ * `handlers`, the handlers of the group `group`, with each endpoint's handler judged first by its roles (`roleHandled`), and each GET
+ * endpoint's given through `readHandled` as it is registered: every other key as it is.
  */
 const boundedHandlers = <H>(group: string, handlers: H) => {
   const target = handlers as H & Handling;

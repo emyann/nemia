@@ -6,7 +6,9 @@
 import { Effect } from 'effect';
 import { RoleDoor } from './role.store.ts';
 
-/** A binding that names an agent: the factory it is in (null for a ClusterRoleBinding), its name, the role it gives and when it was made. */
+/**
+ * A binding that names an agent: the factory it is in (null for a ClusterRoleBinding), its name, the role it gives and when it was made.
+ */
 export type NamingBinding = {
   readonly factory: string | null;
   readonly name: string;
@@ -26,9 +28,6 @@ export const bindingsNaming = (agent: string) =>
     const factory = (yield* door.bindings.every()).filter((one) => names(one.spec.subjects));
     const store = (yield* door.clusterBindings.every()).filter((one) => names(one.spec.subjects));
     return [...factory, ...store]
-      .map(
-        (one) =>
-          ({ factory: one.namespace, name: one.name, role: one.spec.roleRef.name, since: one.since }) satisfies NamingBinding,
-      )
+      .map((one) => ({ factory: one.namespace, name: one.name, role: one.spec.roleRef.name, since: one.since }) satisfies NamingBinding)
       .sort((a, b) => (a.factory ?? '').localeCompare(b.factory ?? '') || a.name.localeCompare(b.name));
   });

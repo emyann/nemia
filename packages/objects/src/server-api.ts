@@ -294,7 +294,8 @@ export type Stats = typeof Stats.Type;
 /**
  * `POST /api/subscriptions/:name`'s body, `nemia apply -f subscription.yaml`'s task and flags: the long-lived task told, the
  * selectors of the lines that
- * wake it (`-l`; waits=person where left out), the minutes a digest waits (60), and the agent whose bindings scope the lines (`agent`): only a factory a binding naming it reaches is told.
+ * wake it (`-l`; waits=person where left out), the minutes a digest waits (60), and the agent whose bindings scope the lines (`agent`):
+ * only a factory a binding naming it reaches is told.
  */
 export const SubscriptionWrite = Schema.Struct({
   task: Schema.String.annotate({ description: 'The task told to the long-lived session when a line wakes it.' }),
@@ -302,7 +303,9 @@ export const SubscriptionWrite = Schema.Struct({
     Schema.Array(Schema.String).annotate({ description: 'The selectors of the lines that wake it; waits=person where left out.' }),
   ),
   digestEvery: Schema.optionalKey(describedNumber('The minutes a digest waits; 60 where left out.')),
-  agent: Schema.optionalKey(Schema.String.annotate({ description: 'The agent whose bindings scope the lines it is told; absent where not given.' })),
+  agent: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The agent whose bindings scope the lines it is told; absent where not given.' }),
+  ),
 });
 export type SubscriptionWrite = typeof SubscriptionWrite.Type;
 

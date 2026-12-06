@@ -1,5 +1,6 @@
 /**
- * What Nemia's routes take and answer (`NemiaGroup`, nemia-api.ts): where she is (`NemiaStatus`); the facts she keeps (`NemiaMemory`); an agent's rules for auto (`PolicyList`), a rule confirmed as the
+ * What Nemia's routes take and answer (`NemiaGroup`, nemia-api.ts): where she is (`NemiaStatus`); the facts she keeps (`NemiaMemory`); an
+ * agent's rules for auto (`PolicyList`), a rule confirmed as the
  * person read it (`PolicyRuleConfirm`), the agent's proposal (`PolicyProposal`) and what its rules reach (`PolicyReach`); her chat — a
  * page of it (`ChatHistory`), each event (`ChatEvent`), what is sent, answered, read and stopped, the stream's frames
  * (`ChatStreamEvent`).
@@ -67,7 +68,9 @@ export const NemiaStatus = Schema.Struct({
   allows: Schema.Array(Schema.String).annotate({ description: 'The allow rules a person gave her at a prompt.' }),
   bindings: Schema.Array(
     Schema.Struct({
-      factory: Schema.NullOr(Schema.String).annotate({ description: 'The factory the binding is in; null for a ClusterRoleBinding, which reaches every factory.' }),
+      factory: Schema.NullOr(Schema.String).annotate({
+        description: 'The factory the binding is in; null for a ClusterRoleBinding, which reaches every factory.',
+      }),
       binding: Schema.String.annotate({ description: "The binding's name." }),
       role: Schema.String.annotate({ description: 'The role the binding gives her there.' }),
     }),

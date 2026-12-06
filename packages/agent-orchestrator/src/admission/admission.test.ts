@@ -1,6 +1,7 @@
 /**
  * A call's admission, pure, as two tables of `admissionOf`: what waits on the person and is asked, what passes as hers, and the reason a
- * person reads; then the same calls with the rules the person confirmed (`PolicyReads`), where an answer a rule allows is given unasked. Beside them, the table's own invariant: every factory verb
+ * person reads; then the same calls with the rules the person confirmed (`PolicyReads`), where an answer a rule allows is given unasked.
+ * Beside them, the table's own invariant: every factory verb
  * names its factory under the key admission reads. The verb that reads a store for them (`nemia admit`) is told in
  * `test/auto-rules.test.ts`.
  */
@@ -130,11 +131,7 @@ const ALL_AGREE: Facts = { recommends: true, checked: true, accepted: true, with
  * What admission reads of the rules: `list` in force, `r`'s facts `facts` or none (`unread`), the yes an approval of
  * its step gives (`form`, or none: `unread`), and no other run.
  */
-const atAuto = (
-  list: readonly PolicyRule[],
-  facts: Facts | 'unread' = ALL_AGREE,
-  form: ApproveForm | 'unread' = 'gate',
-) =>
+const atAuto = (list: readonly PolicyRule[], facts: Facts | 'unread' = ALL_AGREE, form: ApproveForm | 'unread' = 'gate') =>
   ({
     list,
     factsOf: (runId) => (runId === 'r' && facts !== 'unread' ? facts : undefined),

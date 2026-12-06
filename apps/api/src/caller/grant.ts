@@ -61,7 +61,8 @@ export const grantCallerOf = (caller: ProposalCaller) =>
 
 /**
  * The words of a call refused because no role grants it (`Forbidden`, reason `ungranted`), where a factory is at refuse or where the person
- * keeps the call (a command asked of them first, or out of an agent's reach), or where a session writes into a factory other than its own (`outside`), which no mode lets through: the route, who called and what
+ * keeps the call (a command asked of them first, or out of an agent's reach), or where a session writes into a factory other than its own
+ * (`outside`), which no mode lets through: the route, who called and what
  * the request asked (its verb, resource and sub-resource, the name, the command word), the factory that refuses, and how to add the rule:
  * a Role and a RoleBinding for the caller, proposed with `nemia propose`, or offered on the factory's Roles page from its ungranted
  * calls.
@@ -90,7 +91,9 @@ export const ungrantedWords = (
       : `the factory ${factory} refuses what no role grants`;
   const rule = `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at}\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
   const record =
-    factory === null || outside ? '' : ` To record such calls instead of refusing them, the person runs \`nemia access ${factory} record\`.`;
+    factory === null || outside
+      ? ''
+      : ` To record such calls instead of refusing them, the person runs \`nemia access ${factory} record\`.`;
   return `${route} asks to ${asked}, and no role grants it to the ${who.holds} ${who.name}: ${why}. ${rule}${record}`;
 };
 

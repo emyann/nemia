@@ -37,7 +37,8 @@ export type Subscribed = { name: string; subscription: Subscription; hints?: str
 /**
  * What `nemia apply -f subscription.yaml`'s handler takes: the subscription's name, and the body `POST
  * /api/subscriptions/:name` takes (objects'
- * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the agent whose bindings scope its lines (`agent`).
+ * `SubscriptionWrite`): the task, the selectors (`-l`), the minutes (`--digest-every`) and the agent whose bindings scope its lines
+ * (`agent`).
  */
 export const SubscribeInput = Schema.Struct({ name: Schema.String, ...SubscriptionWrite.fields });
 export type SubscribeInput = typeof SubscribeInput.Type;
@@ -61,7 +62,8 @@ const reservedRefusal = (name: string) =>
     : undefined;
 
 /**
- * The words a subscription is asked for in: its name, its task, the selectors given (else the default), its minutes, and the agent whose bindings
+ * The words a subscription is asked for in: its name, its task, the selectors given (else the default), its minutes, and the agent whose
+ * bindings
  * scope its lines (`agent`), where given.
  *
  * A list given empty comes to the default too, and never to an empty filter, which `selects` takes every line of the feed for: the api's

@@ -1253,7 +1253,10 @@ export async function bindNemiaIn(page: Page, factory: string, role: 'edit' | 'a
   const answer = await page.request.put(new URL(`/api/namespaces/${factory}/rolebindings/nemia`, page.url()).href, {
     data: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: 'nemia' }] },
   });
-  if (answer.status() !== 200) throw new Refused(`a binding of Nemia to ${role} in ${factory} is written — the api answered ${answer.status()}: ${await answer.text()}`);
+  if (answer.status() !== 200)
+    throw new Refused(
+      `a binding of Nemia to ${role} in ${factory} is written — the api answered ${answer.status()}: ${await answer.text()}`,
+    );
 }
 
 /**

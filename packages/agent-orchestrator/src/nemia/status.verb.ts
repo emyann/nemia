@@ -62,7 +62,10 @@ const spendOf = (view: Parameters<typeof taskSpend>[0]) => {
 /** Why the keeper could not trust her folder, off its record, while her folder is still not trusted; null otherwise. */
 const untrustedNow = (home: string) => (trustedFolder(DEFAULT_HARNESS, nemiaDir(home)) === false ? (readUntrusted(home) ?? null) : null);
 
-/** Where she is, off the keeper's record of her session, her current task's view and the bindings that name her, gathered as the keeper gathers them (`herState`). */
+/**
+ * Where she is, off the keeper's record of her session, her current task's view and the bindings that name her, gathered as the keeper
+ * gathers them (`herState`).
+ */
 const statusNow = (e: Engine) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;

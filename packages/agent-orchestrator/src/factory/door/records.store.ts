@@ -1,5 +1,6 @@
 /**
- * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are records of the keyspace
+ * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are records of the
+ * keyspace
  * (`src/keyspace/keyspace.store.ts`), `/registry/factories/<name>`, `/registry/servers/<name>` — the default
  * factory's included, whose servers are its alone — and `/registry/applied/<name>` (`factory-keys.ts`), each holding the text of the file
  * it was, so a key the model does not name is kept. This is the door's layer for them: each method reads the store's factories at once
@@ -275,11 +276,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
       return yield* keyspace
         .within((tx) =>
           Effect.gen(function* () {
-            const gone = [
-              yield* dropIn(tx, serversKey(name)),
-              yield* dropIn(tx, appliedKey(name)),
-              yield* dropIn(tx, accessKey(name)),
-            ];
+            const gone = [yield* dropIn(tx, serversKey(name)), yield* dropIn(tx, appliedKey(name)), yield* dropIn(tx, accessKey(name))];
             return gone.some(Boolean);
           }),
         )

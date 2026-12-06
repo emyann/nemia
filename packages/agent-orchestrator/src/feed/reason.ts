@@ -298,7 +298,8 @@ const STEP_WORDS: readonly Rule[] = [
 ];
 
 /**
- * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); and the store's readiness, a word that stands until a piece a
+ * The store's words: its pause put and lifted, each a person's verb, said once per pause (`storeOnce`); and the store's readiness, a word
+ * that stands until a piece a
  * run waits on goes missing or is put back (`readinessLines`), the tick's judgement of the daemon's read; and the processes a finished
  * run left running that the daemon's free sweep ended (`leftEndedLine`), its deed, a line per run and sweep that ended any; and the
  * keeper's beats that began to fail (`unkeptLine`), once where it began; neither is a word the fold keeps.

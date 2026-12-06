@@ -1,7 +1,8 @@
 /**
  * How `nemia status` says a person reaches her session, off her task's view as the runtime answers it: the attach line, then her web link
  * where its bridge is up, why not where it was asked and is not, nothing more where it was not asked; and nothing at all once her task is
- * settled. Read through `bridgeOf`, which every task's view answers the same. Her task read off the keeper's record; where she is, as the one word `state`, a binding written after she was seen stopped lifting it; and
+ * settled. Read through `bridgeOf`, which every task's view answers the same. Her task read off the keeper's record; where she is, as the
+ * one word `state`, a binding written after she was seen stopped lifting it; and
  * each binding that names her. On a store of its own at `ROOT`, given as `ENV`.
  */
 import { beforeAll, describe, test } from 'vitest';
@@ -111,6 +112,9 @@ describe("`nemia status` reads her task off the keeper's record, says a stop fro
   test('each binding that names her is said with its factory and its role', async () => {
     bindNemia(ROOT, 'acme', 'admin');
     const said = await statusOver(undefined);
-    assert.deepEqual(said.bindings.map((one) => [one.factory, one.binding, one.role]), [['acme', 'nemia', 'admin']]);
+    assert.deepEqual(
+      said.bindings.map((one) => [one.factory, one.binding, one.role]),
+      [['acme', 'nemia', 'admin']],
+    );
   });
 });

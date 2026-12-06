@@ -23,13 +23,7 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
-import {
-  BUILTIN_ROLE_NAMES,
-  DISCOVERY_NAME,
-  OWNER_BINDING_NAME,
-  builtinClusterRoleBindings,
-  builtinClusterRoles,
-} from './builtin.ts';
+import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, OWNER_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The refusal of an agent's session writing access control. */

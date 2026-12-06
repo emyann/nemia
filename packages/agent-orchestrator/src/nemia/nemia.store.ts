@@ -16,7 +16,6 @@ import { Option, Result, Schema } from 'effect';
 import { CONFIG_FOLDERS } from 'agent-runtime/vocabulary';
 import { parseAgent } from '../agents/agents.ts';
 import { stepFrom } from '../workflow/index.ts';
-import { firstRefusal } from '../record/record.store.ts';
 import { POLICY_FOLDER } from '../auto/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { nemiaPrompt, type NemiaSession } from './nemia.ts';

@@ -54,5 +54,8 @@ export const nemiaFactQuery = (name: string) =>
  */
 export const bindNemia = async (bindings: readonly TurnOnBinding[]) => {
   for (const { factory, role } of bindings)
-    await roleBindings.put(factory, 'nemia', { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: 'nemia' }] });
+    await roleBindings.put(factory, 'nemia', {
+      roleRef: { kind: 'ClusterRole', name: role },
+      subjects: [{ kind: 'Agent', name: 'nemia' }],
+    });
 };

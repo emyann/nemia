@@ -103,7 +103,10 @@ test('a session’s ungranted call in the same factory is still answered, and re
   assert.equal(recorded(), 1);
 });
 
-/** A session of `agent` in the factory `factory` (null: store-wide, as Nemia's), its task `task` filed and at work so its token reads live. */
+/**
+ * A session of `agent` in the factory `factory` (null: store-wide, as Nemia's), its task `task` filed and at work so its token reads
+ * live.
+ */
 const sessionOf = (agent: string, factory: string | null, task: string) => {
   Effect.runSync(engineFor(standIn()).file({ id: task, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle(task, 'working');

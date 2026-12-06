@@ -158,7 +158,8 @@ export const saidOnce = () => {
 };
 
 /**
- * Whether the subscription carries a line of the run `run`: unscoped, always; scoped, where a binding naming the scope's agent reaches the run's factory now. A run
+ * Whether the subscription carries a line of the run `run`: unscoped, always; scoped, where a binding naming the scope's agent reaches
+ * the run's factory now. A run
  * that does not read is not carried; bindings that do not read fail (`BindingsUnread`), and a defect is not caught.
  */
 const carries = (d: Delivering, run: string) => {
@@ -236,9 +237,7 @@ const reading = (d: Delivering) =>
     ),
     Effect.catchTag('BindingsUnread', (unread) =>
       d
-        .say(
-          `the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.run}: ${unread.message}`,
-        )
+        .say(`the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.run}: ${unread.message}`)
         .pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
     Effect.catch((cut) =>

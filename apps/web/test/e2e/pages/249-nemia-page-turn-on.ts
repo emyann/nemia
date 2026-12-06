@@ -28,7 +28,9 @@ export default {
       await photograph(page, path.join(OUT, `nemia-page-turn-on-off-${await themeOf(page)}.png`));
       await off.locator(`[data-nemia-factory-choice="${factory}"]`).click();
       const [answered] = await Promise.all([
-        page.waitForResponse((r) => r.request().method() === 'PUT' && /\/rolebindings\//.test(new URL(r.url()).pathname), { timeout: WAIT_MS }),
+        page.waitForResponse((r) => r.request().method() === 'PUT' && /\/rolebindings\//.test(new URL(r.url()).pathname), {
+          timeout: WAIT_MS,
+        }),
         turnOn.click(),
       ]);
       if (new URL(answered.url()).pathname !== `/api/namespaces/${factory}/rolebindings/nemia`)
@@ -39,7 +41,8 @@ export default {
         JSON.stringify({ roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'Agent', name: 'nemia' }] })
       )
         throw new Refused(`it binds the agent nemia to Edit and nothing else — it asked ${JSON.stringify(asked)}`);
-      if (answered.status() !== 200) throw new Refused(`and it is written — the api answered ${answered.status()}: ${await answered.text()}`);
+      if (answered.status() !== 200)
+        throw new Refused(`and it is written — the api answered ${answered.status()}: ${await answered.text()}`);
       await idle(page);
       await expectVisible(page.locator('[data-nemia-binding="nemia"][data-role="edit"]'), 'her page lists her binding');
       await expectCount(page.locator('[data-nemia-turn-on]'), 0, 'once on, Turn Nemia on is offered no more');

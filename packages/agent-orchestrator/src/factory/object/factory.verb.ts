@@ -40,7 +40,7 @@ import { homeAt, homeFilesOf, workflowFilesDigest } from '../../frozen/frozen.st
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
 import { untrustedPlaces } from '../../trust/untrusted.verb.ts';
 import type { Untrusted } from '../../trust/trust.ts';
-import { Invalid, Missing } from '../../refusal/refusal.ts';
+import { Missing } from '../../refusal/refusal.ts';
 import { factoryVolumesNamed } from '../volume/volume.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 

@@ -40,14 +40,13 @@ her says how much you hand over:
   Anything else still asks you. A rule's `under` keeps its own limit on what the run has spent: the factory's cost line doesn't
   change it.
 
-Turn her on from the board (*Turn on Nemia* writes a RoleBinding for each factory you choose), or write the binding yourself:
+Turn her on from the board (_Turn on Nemia_ writes a RoleBinding for each factory you choose), or write the binding yourself:
 
 ```bash
 nemia status                                  # where she is: her session, each binding that names her, how to reach her
 nemia apply -f binding.yaml -n <factory>      # a RoleBinding whose subject is the agent nemia, to edit or admin
 nemia delete rolebindings/nemia -n <factory>  # take her off that factory
 ```
-
 
 ## What she is allowed to do
 

@@ -64,7 +64,7 @@ async function nemiaWith(status: Record<string, unknown>, facts: string[] = [], 
 /** A binding of her, as the api lists one. */
 const binding = (factory: string | null, role: string, name = 'nemia') => ({ factory, binding: name, role });
 
-test('her bindings in a factory: the factory\'s own and a ClusterRoleBinding of every factory, each with its role; none where no binding names her', async () => {
+test("her bindings in a factory: the factory's own and a ClusterRoleBinding of every factory, each with its role; none where no binding names her", async () => {
   const status = { bindings: [binding('mill', 'edit'), binding('quay', 'admin'), binding(null, 'edit', 'everywhere')] };
   const mill = await nemiaWith(status, [], 'mill');
   assert.match(mill, /data-nemia-factory-binding/);
@@ -184,7 +184,11 @@ test("Nemia's folder the keeper could not trust: beside her bindings, the refusa
   );
   assert.equal(trustAt(await nemiaWith({ untrusted: UNTRUSTED })), 'bound', 'off, a refusal still standing is said');
   assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-trust/, 'a trusted folder: no line');
-  assert.doesNotMatch(await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
+  assert.doesNotMatch(
+    await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1' }),
+    /data-nemia-trust/,
+    'nothing refused: nothing to say',
+  );
 });
 
 test("Nemia unkept: her state tag holds the keeper's refusal in its hover", async () => {

@@ -1,5 +1,6 @@
 /**
- * Where Nemia is, gathered in one place: the bindings that name her, the keeper's record of her session (`readSession`, her tasks by `herTasks`), her current task off the engine (its view, whether her session is live and idle, the words said to it, the questions it
+ * Where Nemia is, gathered in one place: the bindings that name her, the keeper's record of her session (`readSession`, her tasks by
+ * `herTasks`), her current task off the engine (its view, whether her session is live and idle, the words said to it, the questions it
  * holds), her subscription off the store, her folder's trust and her chat's files, and her state worked out of them (`nemiaStateOf`). The
  * keeper (`keep.verb.ts`) acts on what it gathers and `nemia status` (`status.verb.ts`) says it, so the two cannot read her from different
  * facts. A verb: its reads of files and of the engine are not the pure file's.
@@ -66,7 +67,8 @@ export const outdatedNow = (home: string) => {
 
 /**
  * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the keeper's record of a
- * failed beat (`unkept`), the bindings that name her (`bindings`), her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
+ * failed beat (`unkept`), the bindings that name her (`bindings`), her current task's id and its view where it is filed, its record
+ * (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)
  * and the chat an ask whose mark no longer says what became of its call (`closing`), her chat's answers, whether the keeper marked her
  * task seen ended with no rest (`stoppedMarked`), whether her open session was filed with another definition than the one built in

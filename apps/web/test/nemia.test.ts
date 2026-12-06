@@ -8,7 +8,14 @@ import assert from 'node:assert/strict';
 import { NEMIA_STATES } from 'objects';
 import { retryUnlessGone } from '../src/lib/api/gone.ts';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
-import { nemiaFactQuery, nemiaMemoryQuery, nemiaQuery, type NemiaBinding, type NemiaMemory, type NemiaStatus } from '../src/lib/api/nemia.ts';
+import {
+  nemiaFactQuery,
+  nemiaMemoryQuery,
+  nemiaQuery,
+  type NemiaBinding,
+  type NemiaMemory,
+  type NemiaStatus,
+} from '../src/lib/api/nemia.ts';
 import { herLine, isTurnOnRole, nemiaTurnOn, PRUNE_WORDS, roleWordOf, spendWords, NEMIA_STATE_WORDS } from '../src/lib/nemia.ts';
 import { apiAnswers } from './network.ts';
 
@@ -124,7 +131,10 @@ describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of 
     answering(t, { ...up, bindings: [bound, cluster] });
     assert.deepEqual((await readStatus()).bindings, [bound, cluster]);
     answering(t, { ...up, bindings: [{ factory: 'mill', binding: 'nemia' }] });
-    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at bindings\[0\]\.role, the value is missing/.test(err.message));
+    await assert.rejects(
+      readStatus(),
+      (err: unknown) => err instanceof UnreadAnswer && /at bindings\[0\]\.role, the value is missing/.test(err.message),
+    );
   });
   test('why her folder could not be trusted reads back; REFUSED: an answer with no untrusted', async (t) => {
     answering(t, { ...up, untrusted: 'the file did not read: fix it' });

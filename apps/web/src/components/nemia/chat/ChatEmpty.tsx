@@ -6,8 +6,8 @@
  */
 import { Button } from '@/components/ui/ds';
 import { container } from '@/lib/meaning';
-import { levelWord } from '@/lib/nemia';
-import type { NemiaLevel } from '@/lib/api/nemia';
+import { roleWordOf } from '@/lib/nemia';
+import type { NemiaStatus } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';
 import { NemiaFace } from '../NemiaFace';
 
@@ -31,12 +31,12 @@ export function ChatEmpty({
   atWork,
   onSend,
 }: {
-  nemia: NemiaLevel | undefined;
+  nemia: NemiaStatus | undefined;
   presence: Presence;
   atWork: number;
   onSend: (text: string) => void;
 }) {
-  const factories = nemia?.factories.length ?? 0;
+  const factories = new Set(nemia?.bindings.flatMap((b) => (b.factory === null ? [] : [b.factory]))).size;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-start gap-3 px-0.5 pt-4">
@@ -47,8 +47,8 @@ export function ChatEmpty({
           decide.
         </p>
         <div className="flex flex-wrap gap-2">
-          <Tag>{levelWord(nemia?.level ?? 'manual')}</Tag>
-          <Tag>{factories === 1 ? '1 factory' : `${factories} factories`}</Tag>
+          <Tag>{roleWordOf(nemia?.bindings ?? [])}</Tag>
+          <Tag>{factories === 1 ? 'bound in 1 factory' : `bound in ${factories} factories`}</Tag>
           <Tag at="work">{atWork === 1 ? '1 run at work' : `${atWork} runs at work`}</Tag>
         </div>
       </div>

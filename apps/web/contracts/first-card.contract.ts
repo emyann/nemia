@@ -161,11 +161,11 @@ const firstBeatOfSpec = spec<(run: FirstRunRead) => FirstBeat | null>({
 /** `firstBeatOf`'s type, which src/lib/firstCard.ts takes. */
 export type FirstBeatOf = Implementation<typeof firstBeatOfSpec>;
 
-/** The next steps "You are set" offers: raise Nemia's level, connect GitHub, use Nemia from a terminal or a coding agent. */
-export type NextStep = 'level' | 'github' | 'terminal';
+/** The next steps "You are set" offers: turn Nemia on, connect GitHub, use Nemia from a terminal or a coding agent. */
+export type NextStep = 'nemia' | 'github' | 'terminal';
 
 /** The order the next steps are offered in, the law's own. */
-const NEXT_STEPS: readonly NextStep[] = ['level', 'github', 'terminal'];
+const NEXT_STEPS: readonly NextStep[] = ['nemia', 'github', 'terminal'];
 
 /**
  * The factory the first card ran in, as "You are set" reads it: whether its first writable volume was given by its path (no origin), and
@@ -175,9 +175,9 @@ export type SetFactory = { readonly local: boolean; readonly follows: boolean };
 
 const nextStepsOfSpec = spec<(factory: SetFactory) => readonly NextStep[]>({
   ensures: {
-    levelAndTerminalAlways: {
-      description: 'Raising her level and the terminal are offered to everyone',
-      condition: ({ output }) => output.includes('level') && output.includes('terminal'),
+    nemiaAndTerminalAlways: {
+      description: 'Turning her on and the terminal are offered to everyone',
+      condition: ({ output }) => output.includes('nemia') && output.includes('terminal'),
     },
     githubOnlyAfterALocalFolder: {
       description:

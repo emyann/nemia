@@ -1,39 +1,20 @@
 /**
- * Nemia on the board: her session's state said in the board's words (`NEMIA_STATE_WORDS`), kept while any factory is above Manual, the
- * levels picked among and the one a fresh session is asked at, a factory's level in words, her spend in words, and the mirror of what
- * the api answers of her, which decodes her level and memory and refuses an answer it does not read.
+ * Nemia on the board: her session's state said in the board's words (`NEMIA_STATE_WORDS`), her role in words and what Turn on writes
+ * (`nemiaTurnOn`), her spend in words, and the mirror of what the api answers of her, which decodes her status and memory and refuses
+ * an answer it does not read.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { NEMIA_STATES } from 'objects';
 import { retryUnlessGone } from '../src/lib/api/gone.ts';
 import { ReadRefusal, UnreadAnswer } from '../src/lib/api/read.ts';
-import {
-  levelQuery,
-  nemiaFactQuery,
-  nemiaMemoryQuery,
-  type FactoryLevel,
-  type NemiaLevel,
-  type NemiaMemory,
-} from '../src/lib/api/nemia.ts';
-import { clockWord } from '../src/lib/quota.ts';
-import {
-  factoryWords,
-  freshLevel,
-  LEVELS,
-  PRUNE_WORDS,
-  RAISE_STRETCHES,
-  raisesOver,
-  spendWords,
-  NEMIA_STATE_WORDS,
-} from '../src/lib/nemia.ts';
+import { nemiaFactQuery, nemiaMemoryQuery, nemiaQuery, type NemiaBinding, type NemiaMemory, type NemiaStatus } from '../src/lib/api/nemia.ts';
+import { herLine, isTurnOnRole, nemiaTurnOn, PRUNE_WORDS, roleWordOf, spendWords, NEMIA_STATE_WORDS } from '../src/lib/nemia.ts';
 import { apiAnswers } from './network.ts';
 
-/** Where she is, as the api answers it: off, never set, unless `over` says otherwise. */
-const nemiaLevel = (over: Partial<NemiaLevel> = {}) =>
+/** Where she is, as the api answers it: bound nowhere, resting, unless `over` says otherwise. */
+const nemiaStatus = (over: Partial<NemiaStatus> = {}) =>
   ({
-    level: 'manual',
-    since: null,
     task: null,
     phase: null,
     sessionId: null,
@@ -43,25 +24,18 @@ const nemiaLevel = (over: Partial<NemiaLevel> = {}) =>
     outdated: false,
     spend: null,
     allows: [],
-    factories: [],
+    bindings: [],
     untrusted: null,
     unkept: null,
     ...over,
-  }) satisfies NemiaLevel;
+  }) satisfies NemiaStatus;
 
-/** A factory at Manual by default, the store's, raised to Semi-auto until 18:00 UTC. */
-const raised: FactoryLevel = {
-  factory: 'mill',
-  level: 'semi-auto',
-  default: 'manual',
-  own: null,
-  raise: { level: 'semi-auto', until: '2026-10-05T18:00:00.000Z' },
-};
+/** A binding of her in the factory `mill`, to `edit`. */
+const bound: NemiaBinding = { factory: 'mill', binding: 'nemia', role: 'edit' };
 
-/** Her session up: Semi-auto, filed and reached. */
-const up = nemiaLevel({
-  level: 'semi-auto',
-  since: '2026-10-05T12:00:00.000Z',
+/** Her session up: bound, filed and reached. */
+const up = nemiaStatus({
+  bindings: [bound],
   task: 'nemia-1',
   phase: 'working',
   sessionId: '0123456789abcdef',
@@ -86,35 +60,29 @@ describe("NEMIA_STATE_WORDS: her session's state, said in the board's own words"
   });
 });
 
-describe("LEVELS, freshLevel, raisesOver, factoryWords, spendWords: her levels, a factory's raise, her spend and the prune words", () => {
-  test("a factory's words name a raise's end and the default after it, else whose default it is", () => {
-    const now = new Date('2026-10-05T12:00:00.000Z');
-    assert.equal(
-      factoryWords(raised, false, now),
-      `Raised until ${clockWord(new Date('2026-10-05T18:00:00.000Z'), now)}, then Manual (the store's).`,
-    );
-    assert.equal(
-      factoryWords({ ...raised, level: 'semi-auto', own: 'semi-auto', default: 'semi-auto', raise: null }, false, now),
-      'Semi-auto by default (its own).',
-    );
-    assert.equal(
-      factoryWords({ ...raised, factory: 'default', level: 'manual', raise: null }, true, now),
-      "Manual by default (the store's level, for runs in no factory).",
-    );
+describe('her role, what Turn on writes, her spend and the prune words', () => {
+  test('her widest role is said: Admin over Edit, Off where no binding names her, a line with her session beside it', () => {
+    assert.equal(roleWordOf([]), 'Off');
+    assert.equal(roleWordOf([bound]), 'Edit');
+    assert.equal(roleWordOf([bound, { factory: null, binding: 'all', role: 'admin' }]), 'Admin');
+    const session = { down: false, resting: false };
+    assert.equal(herLine([bound], session), 'Edit · up');
+    assert.equal(herLine([], { down: true, resting: false }), 'Off · down');
+    assert.equal(herLine([{ ...bound, role: 'admin' }], { down: false, resting: true }), 'Admin · resting');
   });
-  test('each stretch a raise is offered for is digits and a unit the api reads, up to a week', () => {
-    for (const word of RAISE_STRETCHES) assert.match(word, /^([1-9]\d*[mh]|[1-7]d)$/, word);
+  test('only edit and admin are the roles she is turned on with', () => {
+    assert.equal(isTurnOnRole('edit') && isTurnOnRole('admin'), true);
+    assert.equal(isTurnOnRole('view'), false);
   });
-  test('the levels are picked among lowest first, and a fresh session keeps her level above Manual, Semi-auto from Manual', () => {
-    assert.deepEqual([...LEVELS], ['manual', 'semi-auto', 'auto']);
-    assert.equal(freshLevel('auto'), 'auto', 'a fresh session at Auto stays at Auto');
-    assert.equal(freshLevel('semi-auto'), 'semi-auto');
-    assert.equal(freshLevel('manual'), 'semi-auto');
-  });
-  test('a factory is raised to each level over its default, lowest first, and to none over Auto', () => {
-    assert.deepEqual([...raisesOver('manual')], ['semi-auto', 'auto']);
-    assert.deepEqual([...raisesOver('semi-auto')], ['auto']);
-    assert.equal(raisesOver('auto').length, 0);
+  test('Turn on with no factory chosen writes nothing; with some, one binding of the role to each, a repeat once', () => {
+    assert.deepEqual(nemiaTurnOn([], 'edit'), { kind: 'none-chosen' });
+    assert.deepEqual(nemiaTurnOn(['mill', 'quay', 'mill'], 'admin'), {
+      kind: 'write',
+      bindings: [
+        { factory: 'mill', role: 'admin' },
+        { factory: 'quay', role: 'admin' },
+      ],
+    });
   });
   test('her spend says one session or several, and names the unmeasured ones only when there are some', () => {
     assert.equal(
@@ -142,43 +110,38 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, body: unknow
   apiAnswers(async () => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }));
 }
 
-const readLevel = levelQuery.queryFn as unknown as () => Promise<NemiaLevel>;
+const readStatus = nemiaQuery.queryFn as unknown as () => Promise<NemiaStatus>;
 const readMemory = nemiaMemoryQuery.queryFn as unknown as () => Promise<NemiaMemory>;
 const readFact = nemiaFactQuery('style').queryFn as unknown as () => Promise<NemiaMemory>;
 
-describe('levelQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of her, read back or refused', () => {
-  test('her level reads back what the api answered, a key it does not read dropped', async (t) => {
+describe('nemiaQuery, nemiaMemoryQuery, nemiaFactQuery: what the api answers of her, read back or refused', () => {
+  test('her status reads back what the api answered, a key it does not read dropped', async (t) => {
     answering(t, { ...up, spend: { usd: 1, measured: 1, unmeasured: 0 }, allows: ['Bash(ls)'], later: true });
-    assert.deepEqual(await readLevel(), { ...up, spend: { usd: 1, measured: 1, unmeasured: 0 }, allows: ['Bash(ls)'] });
+    assert.deepEqual(await readStatus(), { ...up, spend: { usd: 1, measured: 1, unmeasured: 0 }, allows: ['Bash(ls)'] });
   });
-  test("each factory's level reads back; REFUSED: a factory at a level the board has no word for, and a row with no raise", async (t) => {
-    answering(t, { ...up, factories: [raised] });
-    assert.deepEqual((await readLevel()).factories, [raised]);
-    answering(t, { ...up, factories: [{ ...raised, level: 'on' }] });
-    await assert.rejects(readLevel(), (err: unknown) => err instanceof UnreadAnswer && /at factories\[0\]\.level/.test(err.message));
-    const { raise: _raise, ...noRaise } = raised;
-    answering(t, { ...up, factories: [noRaise] });
-    await assert.rejects(
-      readLevel(),
-      (err: unknown) => err instanceof UnreadAnswer && /at factories\[0\]\.raise, the value is missing/.test(err.message),
-    );
+  test('each binding reads back, a ClusterRoleBinding with no factory; REFUSED: a binding with no role', async (t) => {
+    const cluster = { factory: null, binding: 'all', role: 'admin' };
+    answering(t, { ...up, bindings: [bound, cluster] });
+    assert.deepEqual((await readStatus()).bindings, [bound, cluster]);
+    answering(t, { ...up, bindings: [{ factory: 'mill', binding: 'nemia' }] });
+    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at bindings\[0\]\.role, the value is missing/.test(err.message));
   });
   test('why her folder could not be trusted reads back; REFUSED: an answer with no untrusted', async (t) => {
     answering(t, { ...up, untrusted: 'the file did not read: fix it' });
-    assert.equal((await readLevel()).untrusted, 'the file did not read: fix it');
+    assert.equal((await readStatus()).untrusted, 'the file did not read: fix it');
     const { untrusted: _untrusted, ...noUntrusted } = up;
     answering(t, noUntrusted);
     await assert.rejects(
-      readLevel(),
+      readStatus(),
       (err: unknown) => err instanceof UnreadAnswer && /at untrusted, the value is missing/.test(err.message),
     );
   });
-  test('REFUSED: a level the board has no word for, and an answer with no reach', async (t) => {
-    answering(t, { ...up, level: 'on' });
-    await assert.rejects(readLevel(), (err: unknown) => err instanceof UnreadAnswer && /at level/.test(err.message));
+  test('REFUSED: a state the board has no word for, and an answer with no reach', async (t) => {
+    answering(t, { ...up, state: 'on' });
+    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at state/.test(err.message));
     const { reach: _reach, ...noReach } = up;
     answering(t, noReach);
-    await assert.rejects(readLevel(), (err: unknown) => err instanceof UnreadAnswer && /at reach, the value is missing/.test(err.message));
+    await assert.rejects(readStatus(), (err: unknown) => err instanceof UnreadAnswer && /at reach, the value is missing/.test(err.message));
   });
   test('her memory reads with no fact asked, and one fact with its words', async (t) => {
     answering(t, { dir: '/store/nemia/memory', facts: ['style', 'owner'], fact: null });

@@ -17,7 +17,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/ds';
 import { factoryInboxQuery } from '@/lib/api/inbox';
-import { levelQuery } from '@/lib/api/nemia';
+import { nemiaQuery } from '@/lib/api/nemia';
 import { waitingProposalsQuery } from '@/lib/api/proposals';
 import { herLine } from '@/lib/nemia';
 import { useFactoryLines } from '@/lib/useFactoryLines';
@@ -294,8 +294,8 @@ function AccountMenu({ lit, folded }: { lit: boolean; folded: boolean }) {
   );
 }
 
-/** Her level line under her name, a link to her page, lit on it: `line` is her words, and a press calls `onGo`, which closes the drawer. */
-function HerLevelLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: () => void }) {
+/** Her role line under her name, a link to her page, lit on it: `line` is her words, and a press calls `onGo`, which closes the drawer. */
+function HerRoleLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: () => void }) {
   return (
     <Link
       href="/nemia"
@@ -313,7 +313,7 @@ function HerLevelLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: 
         component="span"
         size="medium"
         colorRole={lit ? undefined : 'on-surface-variant'}
-        data-sidebar-level
+        data-sidebar-role
         className="font-mono leading-tight break-words uppercase"
       >
         {line}
@@ -323,7 +323,7 @@ function HerLevelLine({ line, lit, onGo }: { line: string; lit: boolean; onGo?: 
 }
 
 /**
- * The sidebar's body, top to bottom: Nemia's face with her name and her level line (a link to her page; her face opens her chat),
+ * The sidebar's body, top to bottom: Nemia's face with her name and her role line (a link to her page; her face opens her chat),
  * and the fold button; Home and Waiting; the caption
  * Factories over the list of every factory, which scrolls, the open one showing its places on a hairline and its Settings at the end of
  * its line; Library and Stats at the foot, over the account block. `inDrawer` draws the lines 48 tall for a finger, and a press of a line
@@ -344,7 +344,7 @@ function SidebarBody({
   const open = seatFactory(seat);
   const lit = storeLitOf(seat);
   const { waiting, lines } = useFactoryLines(open);
-  const level = useQuery(levelQuery).data?.level;
+  const bindings = useQuery(nemiaQuery).data?.bindings;
   const presence = useNemiaPresence(path);
   const where: Where = { inDrawer, onGo };
   const placeLit = seat?.level === 'factory' ? seat.place : undefined;
@@ -356,7 +356,7 @@ function SidebarBody({
           <Title component="span" size="medium" className="font-brand leading-none">
             NEMIA
           </Title>
-          {level !== undefined && <HerLevelLine line={herLine(level, presence)} lit={lit === 'nemia'} onGo={onGo} />}
+          {bindings !== undefined && <HerRoleLine line={herLine(bindings, presence)} lit={lit === 'nemia'} onGo={onGo} />}
         </span>
         {!inDrawer && <MenuButton />}
       </div>

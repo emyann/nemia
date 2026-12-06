@@ -1,32 +1,31 @@
 /**
- * Nemia, the store's own agent (`GET` and `PUT /api/level`, `GET /api/nemia/memory`, one fact with `?fact=`), read through the
- * objects' client as `objects` says it (`NemiaLevel`, `NemiaMemory`): her level, her session, and the facts she keeps, read and never
- * written.
+ * Nemia, the store's own agent (`GET /api/nemia`, `GET /api/nemia/memory`, one fact with `?fact=`), read through the objects' client as
+ * `objects` says it (`NemiaStatus`, `NemiaMemory`): where she is, her session, each binding that names her, and the facts she keeps,
+ * read and never written. What turns her on is a RoleBinding like any agent's (`bindNemia`).
  */
 import { queryOptions } from '@tanstack/react-query';
-import { NemiaLevel as NemiaLevelAnswer, NemiaMemory as NemiaMemoryAnswer, type NemiaLevelSet } from 'objects';
+import { NemiaStatus as NemiaStatusAnswer, NemiaMemory as NemiaMemoryAnswer } from 'objects';
+import type { TurnOnBinding } from '../../../contracts/nemia-turn-on.contract.ts';
 import { pace } from '../feed.ts';
 import { retryUnlessGone } from './gone.ts';
-import { call, read, write } from './objects.ts';
+import { call, read, roleBindings } from './objects.ts';
 
-export type { Level } from 'objects';
-
-/** Where Nemia is: her level, her session, what she cost and each factory's level (`objects`' `NemiaLevel`). */
-export type NemiaLevel = typeof NemiaLevelAnswer.Type;
+/** Where Nemia is: her session, what she cost and each binding that names her (`objects`' `NemiaStatus`). */
+export type NemiaStatus = typeof NemiaStatusAnswer.Type;
 
 /** The facts she keeps, and the words of the one asked (`objects`' `NemiaMemory`). */
 export type NemiaMemory = typeof NemiaMemoryAnswer.Type;
 
 /** What her ended sessions cost: dollars, and how many were measured and not. */
-export type Spend = NonNullable<NemiaLevel['spend']>;
+export type Spend = NonNullable<NemiaStatus['spend']>;
 
-/** A factory's level: the level now, its own default, its own, and the raise in force. */
-export type FactoryLevel = NemiaLevel['factories'][number];
+/** A binding that names her: the factory it is in (null for a ClusterRoleBinding), its name and the role it gives her. */
+export type NemiaBinding = NemiaStatus['bindings'][number];
 
 /** Where Nemia is: polled at `pace`, the keeper's beat, since the feed says nothing of her session. */
-export const levelQuery = queryOptions({
-  queryKey: ['nemia', 'level'],
-  queryFn: () => call((c) => c.nemia.level(), read(NemiaLevelAnswer)),
+export const nemiaQuery = queryOptions({
+  queryKey: ['nemia', 'status'],
+  queryFn: () => call((c) => c.nemia.status(), read(NemiaStatusAnswer)),
   refetchInterval: () => pace(5_000),
 });
 
@@ -49,19 +48,11 @@ export const nemiaFactQuery = (name: string) =>
   });
 
 /**
- * A write of a level, as the package's level command takes it: the store's `level` alone; a factory's default (`level` and `factory`); a
- * raise of a factory to `level` for the stretch `for` (`2h`); or its raise ended (`factory` and `end`).
+ * Writes the RoleBinding `nemia` in each factory of `bindings`, naming the agent `nemia` and the built-in ClusterRole the binding says,
+ * one after another: a refusal stops at the factory it came from and rejects with the api's words, the earlier ones written.
+ * @param bindings What a press of Turn on writes (`nemiaTurnOn`): a factory and a role each.
  */
-export type LevelAsk = typeof NemiaLevelSet.Type;
-
-/**
- * Sets a level, as the package's level command does: some factory put above Manual files her a session at the keeper's next beat, none
- * left above it stops it, and her folder not trusted holds her session until it is (`trust`). Resolves with where she is after the
- * write; rejects with the api's refusal in full, such as a raise that raises nothing.
- * @param ask The level to write: the store's, a factory's default, a raise of a factory for a stretch, or its raise ended.
- */
-export const putLevel = (ask: LevelAsk) =>
-  call(
-    (c) => c.nemia.setLevel({ payload: ask }),
-    write(NemiaLevelAnswer, 'A level may be written: read the levels again before setting it again.'),
-  );
+export const bindNemia = async (bindings: readonly TurnOnBinding[]) => {
+  for (const { factory, role } of bindings)
+    await roleBindings.put(factory, 'nemia', { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: 'nemia' }] });
+};

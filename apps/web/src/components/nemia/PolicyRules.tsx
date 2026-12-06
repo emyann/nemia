@@ -39,10 +39,10 @@ export function PolicyRules({ agent }: { agent: string }) {
   };
   return (
     <div data-auto-rules className="flex flex-col gap-3 border-t pt-4">
-      <h3 className="text-title-small">Her rules at Auto</h3>
+      <h3 className="text-title-small">Her rules for Admin</h3>
       <p className="text-body-small text-on-surface-variant">
-        In a factory at Auto, an answer these rules allow in the run's state is given without asking you; anything else is asked, as at
-        Semi-auto. She proposes rules from your custom instruction, and none is in force until you confirm it here.
+        In a factory where she is bound to Admin, an answer these rules allow in the run's state is given without asking you; anything else is asked, as
+        under Edit. She proposes rules from your custom instruction, and none is in force until you confirm it here.
       </p>
       <CustomInstructions name={agent} reach={SESSION} />
       {data ? (
@@ -167,7 +167,7 @@ function InForce({ list, pending, onAsk }: { list: PolicyList; pending: boolean;
         </ul>
       ) : (
         <p data-auto-none className="text-body-medium text-on-surface-variant">
-          None: at Auto, every answer is asked of you, as at Semi-auto.
+          None: every answer is asked of you, as under Edit.
         </p>
       )}
       {!list.rules.some((rule) => rule.id === DEFAULT_ID) && (

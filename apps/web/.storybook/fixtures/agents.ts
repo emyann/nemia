@@ -2,7 +2,7 @@
  * The Agents pages' reads and Nemia's, for their stories (`Store/AgentForm`, `Pages/Agent`, `Pages/Agents`, `Pages/Skill`,
  * `Pages/Nemia` and the parts they draw): an agent of yours and the repository's (`scribe`, `critic`), a factory's own two
  * (`millAgents`), the skills an agent can be given by place (`skillPlaces`), a skill's page (`skillDetail`), your store's folders
- * (`yourStore`), Nemia's level (`nemiaLevel`) and her rules for Auto (`policyList`), each typed by the board's own reads of `objects`,
+ * (`yourStore`), Nemia's status (`nemiaStatus`) and her rules for Admin (`policyList`), each typed by the board's own reads of `objects`,
  * so a key the api renames fails the typecheck here first. Each story seeds its own query client with them (`seeded`, `proposals.ts`),
  * its queries never asked of the network.
  */
@@ -11,7 +11,7 @@ import type { AgentListing } from '../../src/lib/api/agents';
 /** An agent read whole, with the factories it fills a step in: what its page reads, and every key its list row has besides. */
 type WholeAgent = AgentListing & { factories: string[] };
 import type { SkillDetail, SkillPlace, SkillRow } from '../../src/lib/api/skills';
-import type { NemiaLevel, NemiaMemory } from '../../src/lib/api/nemia';
+import type { NemiaStatus, NemiaMemory } from '../../src/lib/api/nemia';
 import type { PolicyList, PolicyRule } from '../../src/lib/api/policy';
 import type { YourStore } from 'objects';
 
@@ -146,30 +146,25 @@ export const yourStore: YourStore = {
   agents: '/store/agents',
   skills: '/store/skills',
   fileFactory: 'nemia factory file <name>',
-  turnOnNemia: 'nemia level semi-auto',
+  turnOnNemia: 'nemia apply -f binding.yaml -n <factory>',
 };
 
-/** Nemia at `level`, her session up and two factories beside the default one, one raised for a stretch. */
-export const nemiaLevel = (level: NemiaLevel['level']) => ({
-  level,
-  since: '2026-11-15T12:00:00.000Z',
-  task: 'nemia-1',
-  phase: 'working',
-  sessionId: '0123456789abcdef',
-  reach: ['attach 01234567'],
-  bridge: null,
-  state: 'kept',
-  outdated: false,
-  spend: { usd: 1.25, measured: 2, unmeasured: 0 },
-  allows: ['Bash(git status)'],
-  factories: [
-    { factory: 'default', level, default: level, own: null, raise: null },
-    { factory: 'mill', level: 'semi-auto', default: 'manual', own: 'manual', raise: { level: 'semi-auto', until: '2026-11-15T20:00:00.000Z' } },
-    { factory: 'quay', level: 'manual', default: 'manual', own: 'manual', raise: null },
-  ],
-  untrusted: null,
-  unkept: null,
-}) satisfies NemiaLevel;
+/** Nemia bound by `role` in the factory `mill`, her session up; bound to nothing where `role` is null. */
+export const nemiaStatus = (role: 'edit' | 'admin' | null) =>
+  ({
+    task: 'nemia-1',
+    phase: 'working',
+    sessionId: '0123456789abcdef',
+    reach: ['attach 01234567'],
+    bridge: null,
+    state: 'kept',
+    outdated: false,
+    spend: { usd: 1.25, measured: 2, unmeasured: 0 },
+    allows: ['Bash(git status)'],
+    bindings: role === null ? [] : [{ factory: 'mill', binding: 'nemia', role }],
+    untrusted: null,
+    unkept: null,
+  }) satisfies NemiaStatus;
 
 /** The facts she keeps: two, none opened. */
 export const nemiaMemory: NemiaMemory = { dir: '/store/nemia/memory', facts: ['owner.md', 'style.md'], fact: null };

@@ -27,7 +27,7 @@ const stepsIn = async (canvas: HTMLElement) => {
 export const LocalFolder: Story = {
   parameters: { msw: firstCardStore({ succeeded: true }) },
   play: async ({ canvasElement }) => {
-    await expect(await stepsIn(canvasElement)).toEqual(['level', 'github', 'terminal']);
+    await expect(await stepsIn(canvasElement)).toEqual(['nemia', 'github', 'terminal']);
     await expect(canvasElement.querySelector('[data-follow-line]')).toHaveTextContent('--set github=true');
   },
 };
@@ -36,7 +36,7 @@ export const LocalFolder: Story = {
 export const ByAddress: Story = {
   parameters: { msw: firstCardStore({ succeeded: true, origin: 'git@github.com:you/app.git' }) },
   play: async ({ canvasElement }) => {
-    await expect(await stepsIn(canvasElement)).toEqual(['level', 'terminal']);
+    await expect(await stepsIn(canvasElement)).toEqual(['nemia', 'terminal']);
   },
 };
 

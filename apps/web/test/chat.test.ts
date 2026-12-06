@@ -47,12 +47,11 @@ import {
   sendingOnce,
 } from '../src/lib/chatOutbox.ts';
 import { sendChat } from '../src/lib/api/chat.ts';
-import { anyAbove, chatHeaderLine, composerButton, composerWords } from '../src/lib/nemia.ts';
+import { chatHeaderLine, composerButton, composerWords } from '../src/lib/nemia.ts';
 import { cuesOf, faceOf, UP, type Presence } from '../src/lib/presence.ts';
 import type { StreamLike } from '../src/lib/follow.ts';
 import type { AskQuestion, ChatEvent, ChatPresence, PermissionFacts } from '../src/lib/api/chat.ts';
 import type { ChatKept } from '../src/lib/chatOutbox.ts';
-import type { FactoryLevel } from '../src/lib/api/nemia.ts';
 import { apiAnswers } from './network.ts';
 
 const at = (second: number) => new Date(Date.UTC(2026, 9, 15, 17, 40, second)).toISOString();
@@ -617,19 +616,9 @@ describe('presenceOf, composerWords and composerButton: where she is, and what t
     });
     assert.equal(faceOf(every), 'surprised', 'what waits on a person comes first in the owner’s order');
   });
-  test('a store at Manual with one factory raised above it keeps her up: her face reads her session, never the store’s level', () => {
-    const raised: FactoryLevel = {
-      factory: 'tsverify',
-      level: 'auto',
-      default: 'manual',
-      own: null,
-      raise: { level: 'auto', until: '2026-11-05T04:00:00.000Z' },
-    };
-    const kept = { level: 'manual' as const, factories: [raised] };
-    assert.equal(anyAbove(kept), true, 'the raise keeps her above Manual, though the store reads Manual');
+  test('her face reads her session, never a binding: bound or not, a session that is up is up', () => {
     assert.equal(presenceOf(up, false, 0, []).down, false, 'her session is up, so she is');
     assert.equal(faceOf(presenceOf(up, false, 0, [])), 'idle');
-    assert.equal(anyAbove({ level: 'manual', factories: [{ ...raised, level: 'manual', raise: null }] }), false, 'Manual everywhere');
   });
   test('the composer invites what where she is asks for, and offers the stop while she answers', () => {
     assert.equal(composerWords(UP), 'Tell Nemia what to do, or ask');

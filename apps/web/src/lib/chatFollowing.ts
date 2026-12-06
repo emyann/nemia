@@ -223,8 +223,7 @@ export const followChat = (stream: StreamLike, update: (change: (s: ChatFollowed
  * (`runsWaiting`, its `counts.waiting`, the number the Runs page and the rail say: `frameRunsQuery`), and her asks the person has not
  * answered among `events` (`asksOpen`). The api's own `waitsOnYou` adds those two into one number of its own, from a reading of the runs
  * that is not the run list's, so neither part is read from it. Where her session is not up she reads as resting where a message starts
- * it (`wakes`), and as down only where none can: no level says either, since a message starts her at any level. Whether she is at Manual
- * everywhere is `anyAbove` (`lib/nemia.ts`), off every factory's level the api answers.
+ * it (`wakes`), and as down only where none can: no binding says either, since a message starts her bound or not.
  * @param api Where she is, as the api last said.
  * @param notSent Whether this browser keeps a message the api would not take.
  * @param runsWaiting How many runs wait on the person, as the run list counts them.

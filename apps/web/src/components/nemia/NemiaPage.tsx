@@ -1,60 +1,32 @@
 import { useState, type ReactNode } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Title } from '@/components/ui/ds';
-import { levelQuery, nemiaFactQuery, nemiaMemoryQuery, putLevel, type Level, type LevelAsk, type NemiaLevel } from '../../lib/api/nemia.ts';
+import { useQuery } from '@tanstack/react-query';
+import { Body, Disclosure, DisclosurePanel, DisclosureTrigger, Skeleton, Tag, Title } from '@/components/ui/ds';
+import { nemiaFactQuery, nemiaMemoryQuery, nemiaQuery, type NemiaStatus } from '../../lib/api/nemia.ts';
 import { type Bridge } from '../../lib/api/bridge.ts';
-import { anyAbove, freshLevel, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, spendWords } from '../../lib/nemia';
-import { LevelSelect } from './LevelSelect';
-import { clockWord } from '../../lib/quota';
-import { useNow } from '../../lib/useNow';
+import { isTurnOnRole, NEMIA_STATE_WORDS, OUTDATED_WORDS, PRUNE_WORDS, roleLine, roleWord, spendWords } from '../../lib/nemia';
 import { PolicyRules } from './PolicyRules';
 import { CopyButton } from '../command/CopyButton';
 import { BridgeWords } from '../step/Facts';
 import { TrustLine } from './NemiaTrust';
 import { NemiaTurnOn } from './NemiaTurnOn';
-import { CutTag, MeaningTag, Pending, Reading, ReadingLines } from '@/components/look';
+import { CutTag, MeaningTag, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
- * Nemia's own page, the store's own agent: while she and every factory are at Manual, Turn Nemia on; then her level and where it is
- * picked, her rules at Auto, her session's state, how to reach it, what her sessions cost and what a person allowed her, then her
- * memory, read-only. Each factory's level is in that factory's settings. A write sets what the page shows from the api's answer and
- * reads her level again; a refusal is shown in the api's words.
+ * Nemia's own page, the store's own agent: while no binding names her, Turn Nemia on (the factories she works in and her role there); then
+ * the bindings that name her, her rules for Admin, her session's state, how to reach it, what her sessions cost and what a person allowed
+ * her, then her memory, read-only. Each factory's bindings are in that factory's settings. A refusal is shown in the api's words.
  */
 export function NemiaPage() {
-  const queryClient = useQueryClient();
-  const { data, error } = useQuery(levelQuery);
-  const write = useMutation({
-    mutationFn: (ask: LevelAsk) => putLevel(ask),
-    onSuccess: (now) => {
-      queryClient.setQueryData(levelQuery.queryKey, now);
-      void queryClient.invalidateQueries({ queryKey: levelQuery.queryKey, exact: true });
-    },
-  });
-  const ask = (level: LevelAsk) => {
-    write.reset();
-    write.mutate(level);
-  };
-  const askLevel = (level: Level) => ask({ level });
-  const out = write.isPending ? write.variables : undefined;
+  const { data, error } = useQuery(nemiaQuery);
   return (
     <section aria-label="Nemia" data-nemia-page className="flex flex-col gap-6">
       {data ? (
         <>
-          {!anyAbove(data) && <NemiaTurnOn />}
-          <LevelPart nemia={data} pending={write.isPending} onAsk={askLevel} />
-          {write.error && (
-            <div data-nemia-refused className="flex flex-col gap-1 border border-failure/40 bg-failure/5 px-3 py-2">
-              <Body size="medium" className="font-medium text-failure">
-                Not set:
-              </Body>
-              <Body size="small" className="font-mono break-words whitespace-pre-wrap text-failure">
-                {write.error.message}
-              </Body>
-            </div>
-          )}
+          {!data.bindings.length && <NemiaTurnOn />}
+          <BindingsPart nemia={data} />
           <PolicyRules agent="nemia" />
-          <SessionPart nemia={data} pending={write.isPending} out={out} onAsk={ask} />
+          <SessionPart nemia={data} />
           <ReachPart reach={data.reach} bridge={data.bridge} />
           <SpendPart nemia={data} />
         </>
@@ -88,61 +60,49 @@ function Part({ heading, children, ...data }: { heading: string; children: React
 }
 
 /**
- * Her level, picked among the three, what it means, and since when she is there; where the keeper could not trust her folder, beside the
- * switch, that no session of hers is filed, and why, in the api's words, which name the fix.
+ * The bindings that name her, each with its factory, its name and the role it gives her and what that role means; where the keeper could
+ * not trust her folder, beside them, that no session of hers is filed, and why, in the api's words, which name the fix. A factory is bound
+ * or not in its own settings; here they are all.
  */
-function LevelPart({ nemia, pending, onAsk }: { nemia: NemiaLevel; pending: boolean; onAsk: (level: Level) => void }) {
-  const now = useNow(60_000);
+function BindingsPart({ nemia }: { nemia: NemiaStatus }) {
   return (
-    <Part heading="Level" data-nemia-level={nemia.level}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <LevelSelect label="Her level" level={nemia.level} pending={pending} onPick={onAsk} marks={{ 'data-nemia-pick': true }} />
-        {pending && (
-          <Body size="small" component="span" colorRole="on-surface-variant">
-            Writing…
-          </Body>
-        )}
-      </div>
-      <Body size="small" colorRole="on-surface-variant">
-        {LEVEL_LINES[nemia.level]}
-        {nemia.since !== null && <span data-nemia-since> Set at {clockWord(new Date(nemia.since), new Date(now))}.</span>}
-      </Body>
+    <Part heading="Her bindings" data-nemia-bindings={nemia.bindings.length}>
+      {nemia.bindings.length ? (
+        <ul className="flex flex-col gap-2">
+          {nemia.bindings.map((b) => (
+            <li key={`${b.factory ?? 'every'}/${b.binding}`} data-nemia-binding={b.binding} data-role={b.role} className="flex flex-col gap-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <Body size="medium" component="span" className="font-mono">
+                  {b.factory ?? 'every factory'}
+                </Body>
+                <Tag variant="filled" color="primary">
+                  {isTurnOnRole(b.role) ? roleWord(b.role) : b.role}
+                </Tag>
+              </span>
+              {isTurnOnRole(b.role) && (
+                <Body size="small" colorRole="on-surface-variant">
+                  {roleLine(b.role)}
+                </Body>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Body size="small" colorRole="on-surface-variant">
+          No binding names her: she operates no factory. A message in her chat still starts her, and she rests after 15 quiet minutes.
+        </Body>
+      )}
       <TrustLine untrusted={nemia.untrusted} />
     </Part>
   );
 }
 
-/** What each level of hers means. */
-const LEVEL_LINES: Record<Level, string> = {
-  manual:
-    'Manual: she operates no factory unless one is above Manual. A message in her chat still starts her, and she rests after 15 quiet minutes.',
-  'semi-auto':
-    'Semi-auto: the keeper keeps her session, and what waits on you waits for your answer. Back at Manual, she stays for the conversation and rests once it is quiet, unless a factory is still above Manual.',
-  auto: 'Auto: as Semi-auto, but an answer the rules you confirmed allow in the run’s state is given without asking you.',
-};
-
 /**
  * Her session's state as a tag, its sentence on hover; once her task is filed, its name and its phase as the runtime says it; stopped
  * from outside, a way to a fresh one, which draws the kit's small ProgressIndicator while the ask it sent is the one still out (`out`).
  */
-function SessionPart({
-  nemia,
-  pending,
-  out,
-  onAsk,
-}: {
-  nemia: NemiaLevel;
-  pending: boolean;
-  out: LevelAsk | undefined;
-  onAsk: (ask: LevelAsk) => void;
-}) {
+function SessionPart({ nemia }: { nemia: NemiaStatus }) {
   const row = NEMIA_STATE_WORDS[nemia.state];
-  const [sent, setSent] = useState<LevelAsk | null>(null);
-  const fresh = () => {
-    const ask = { level: freshLevel(nemia.level) };
-    setSent(ask);
-    onAsk(ask);
-  };
   return (
     <Part heading="Her session" data-nemia-session data-state={nemia.state}>
       <span title={nemia.unkept?.message ?? row.title} data-nemia-state-word={row.word} className="inline-flex flex-none self-start">
@@ -174,18 +134,9 @@ function SessionPart({
         </Body>
       )}
       {row.restart && (
-        <div>
-          <Button
-            variant="outlined"
-            size="xsmall"
-            icon={out !== undefined && out === sent ? Pending : undefined}
-            data-nemia-restart
-            isDisabled={pending}
-            onPress={fresh}
-          >
-            Start a fresh session
-          </Button>
-        </div>
+        <Body size="small" colorRole="on-surface-variant" data-nemia-restart>
+          Her next message in her chat starts a fresh session.
+        </Body>
       )}
     </Part>
   );
@@ -224,7 +175,7 @@ function ReachPart({ reach, bridge }: { reach: readonly string[]; bridge: Bridge
 }
 
 /** What her ended sessions cost, once one is filed, and the allow rules a person gave her at a prompt, beyond what is built in. */
-function SpendPart({ nemia }: { nemia: NemiaLevel }) {
+function SpendPart({ nemia }: { nemia: NemiaStatus }) {
   if (nemia.spend === null && !nemia.allows.length) return null;
   return (
     <Part heading="What she spent and was allowed">

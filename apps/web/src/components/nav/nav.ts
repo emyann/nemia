@@ -7,7 +7,7 @@ const under = (to: string) => (path: string) => path === to || path.startsWith(`
 
 /**
  * A line of the store's level in the sidebar, by its key; `account` is the account block, which the Settings tabs sit under, and `nemia`
- * her level line, which opens her page.
+ * her role line, which opens her page.
  */
 type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia';
 
@@ -15,7 +15,7 @@ type StorePlace = 'home' | 'waiting' | 'library' | 'stats' | 'account' | 'nemia'
 export type FactoryPlace = 'inbox' | 'runs' | 'proposals' | 'workflows' | 'agents' | 'skills' | 'mcp' | 'permissions' | 'settings';
 
 /**
- * Where a page sits in the frame: at the store's level, under a line of the sidebar, her level line or her face (`chat`, her chat's
+ * Where a page sits in the frame: at the store's level, under a line of the sidebar, her role line or her face (`chat`, her chat's
  * own page); or at one factory's level, under a place of that factory.
  */
 export type Seat =
@@ -167,7 +167,7 @@ export const FACTORY_PLACES: readonly FactoryLine[] = [
 
 /**
  * The line of the store's level the sidebar lights at `seat`: its own on a store page, the account block on a Settings tab, none on a
- * factory's page (its line is open), on her chat's page (her face says it) and for no seat; her level line on her page.
+ * factory's page (its line is open), on her chat's page (her face says it) and for no seat; her role line on her page.
  *
  * @param seat where the page sits
  */

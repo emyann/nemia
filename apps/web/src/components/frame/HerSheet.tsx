@@ -13,7 +13,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMatches } from '@tanstack/react-router';
 import { useNemiaPresence } from '@/components/nemia/useNemiaPresence';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { levelQuery } from '@/lib/api/nemia';
+import { nemiaQuery } from '@/lib/api/nemia';
 import { openRunsQuery } from '@/lib/api/runs';
 import { atWork } from '@/lib/footer';
 import { frameFold, sidebarCookie, sidebarOpenOf } from '@/lib/frameFold';
@@ -153,7 +153,7 @@ export function useFrameFold() {
 /** Her chat's panel as the frame's sheet holds it (`FrameSheet`), at the page at `path`; its code loads when she first opens. */
 export function HerPanel({ path, onClose }: { path: string; onClose: () => void }) {
   const chat = useNemiaChat();
-  const nemia = useQuery(levelQuery).data;
+  const nemia = useQuery(nemiaQuery).data;
   const open = useQuery(openRunsQuery()).data;
   const now = new Date(useNow(30_000));
   const presence = useNemiaPresence(path);

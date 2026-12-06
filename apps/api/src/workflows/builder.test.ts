@@ -278,7 +278,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         ['choice', ['fail']],
         '`denials:` says one word or nothing, as `slot:` does: `fail`, which the parser reads and nothing else',
       );
-      assert.equal(kindOf.skills, 'list', "a step's `skills:` is a plain list of the skills it adds to its agent's");
+      assert.equal(kindOf.skills, 'skills', "a step's `skills:` is drawn with the skill picker");
       assert.deepEqual(
         form.harnesses.map((h) => [h.harness, h.note]),
         [

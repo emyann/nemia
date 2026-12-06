@@ -76,6 +76,12 @@ export const SkillInstalled = Schema.Struct({
     description:
       "Whether the folder in the library differs from what was installed: a person's edit, which an update never writes over unseen.",
   }),
+  plugin: Schema.optionalKey(
+    Schema.String.annotate({
+      description:
+        'The plugin that installed the skill, as <plugin>@<catalog>; absent for a skill installed on its own. Update it with nemia plugins update.',
+    }),
+  ),
   catalog: Schema.optionalKey(
     Schema.Struct({
       name: Schema.String.annotate({ description: 'The name of the catalog the skill was installed from.' }),
@@ -84,7 +90,7 @@ export const SkillInstalled = Schema.Struct({
       }),
     }).annotate({
       description:
-        'The catalog whose repository the skill was installed from, with its trust label; absent where no catalog holds that repository.',
+        "The catalog the skill was installed from, with its trust label: the plugin's catalog for a plugin's skill, else the catalog that holds its repository; absent where none does.",
     }),
   ),
 }).annotate({

@@ -550,6 +550,7 @@ export {
 } from './skills/catalog.verb.ts';
 export type { CatalogTrust } from 'objects';
 export { SKILLS_INSTALL, SKILLS_UPDATE, type SkillInstalled, type SkillUpdated } from './skills/install.verb.ts';
+export { PLUGINS_INSTALL, PLUGINS_UPDATE } from './skills/plugin.verb.ts';
 export { WORKFLOWS_REMOVE, WORKFLOWS_STEP, WORKFLOWS_WRITE } from './workflows/workflows.verb.ts';
 export { CLI, CLI_VERBS, commandBreaks, commandLine, helpOf, leftOut, parseArgv } from './command/command.ts';
 export { toolsOf } from './command/command.ts';
@@ -693,13 +694,14 @@ export { withResolutionProposerAs } from './factory/upgrade/proposed.verb.ts';
 export { sentTemplatesDir, templateGiven, withTemplateTaken } from './template/given.store.ts';
 export { factoryExported, factoryImported } from './factory/move/move.verb.ts';
 export { libraryAddList, libraryAddNamed, libraryAddWritten, libraryUsers, refOf, type FactoryAdds } from './library/library.verb.ts';
+export { libraryServerList, libraryServerObjects, libraryServerWritten } from './library/library-servers.verb.ts';
 export {
-  libraryServerList,
-  libraryServerObjects,
-  libraryServerRemoved,
+  addedOf,
+  builtinCopies,
+  forgetInstall,
+  libraryServerTaken,
   libraryServerThere,
-  libraryServerWritten,
-} from './library/library-servers.verb.ts';
-export { addedOf, builtinCopies, forgetInstall, recordBuiltinCopy } from './library/library.store.ts';
+  recordBuiltinCopy,
+} from './library/library.store.ts';
 export { type LibraryRef } from './library/library.ts';
 export { ADMISSION_TABLE } from './admission/table.verb.ts';

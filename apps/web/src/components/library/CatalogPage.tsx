@@ -18,7 +18,7 @@ const HEAD = 'uppercase';
 
 /**
  * One catalog: where it is read from, the commit it was read at and when, its trust label, which the person sets here, and its items,
- * each with what it says it is for and, for a skill, whether it is installed. A write the api refuses is said in its words.
+ * each with what it says it is for and whether it is installed. A write the api refuses is said in its words.
  * @param props.name The catalog's name.
  */
 export function CatalogPage({ name }: { name: string }) {
@@ -85,7 +85,7 @@ export function CatalogPage({ name }: { name: string }) {
               </Cell>
               <Cell>{item.kind}</Cell>
               <Cell className="break-words">{item.description ?? ''}</Cell>
-              <Cell>{item.kind === 'skill' ? (item.installed ? 'yes' : 'no') : ''}</Cell>
+              <Cell>{item.installed ? 'yes' : 'no'}</Cell>
             </Row>
           ))}
         </TableBody>

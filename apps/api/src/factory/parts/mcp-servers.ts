@@ -16,7 +16,7 @@ import {
   mcpServerTable,
   libraryServerList,
   libraryServerObjects,
-  libraryServerRemoved,
+  libraryServerTaken,
   libraryServerThere,
   libraryServerWritten,
   libraryUsers,
@@ -68,7 +68,7 @@ const serverIn = (s: Served, namespace: string, name: string) => s.inRequest(mcp
 const libraryRemoved = async (s: Served, name: string) => {
   writeGoes('library', 'remove', libraryServerThere(s.home, name), await s.inRequest(libraryUsers(s.home, { kind: 'McpServer', name })));
   const server = await libraryServerIn(s, name);
-  libraryServerRemoved(s.home, name);
+  libraryServerTaken(s.home, name);
   return server;
 };
 

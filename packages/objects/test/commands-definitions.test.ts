@@ -104,6 +104,8 @@ test('each command of the group says its class, and only an ask is asked of the 
     'catalogs update': 'act',
     'agents custom': { bare: 'read', sets: 'ask', setsBy: ['--file', '--clear'], readsBy: ['--repo'] },
     'agents run': 'act',
+    'plugins add': 'act',
+    'plugins update': 'act',
     policy: 'read',
     'policy propose': 'act',
     'policy confirm': 'ask',

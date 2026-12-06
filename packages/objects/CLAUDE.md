@@ -49,7 +49,7 @@ orchestrator, the api, the board and the client import it through its one entry,
   in `commands-renamed.ts`, `MACHINE_VERBS` and `STREAM_COMMANDS` in `commands-machine.ts`), with its parser (`src/command.ts`); the
   client runs them and the orchestrator's entries spread them, so a word changed here changes what admission and the MCP port read.
   Their refusals are held in `test/commands-*.test.ts`.
-- **One entry.** Every name another layer needs is re-exported by name from `src/index.ts`; `objects/src/...` is refused by the
+- **One entry.** Every name another layer needs is listed by name in the door file of its concept (`src/door-runs.ts` and its neighbours), which `src/index.ts` re-exports whole and alone (`test/layout.test.ts`); a name is added to its concept's door, never to `index.ts`; `objects/src/...` is refused by the
   `exports` map, by the web's and the client's lint blocks, and by `agent-orchestrator/test/contract.test.ts`.
 - **Plain Schemas of JSON**: strings, numbers, booleans, literals, records, arrays and structs, with no brand, no check and no
   transformation, so that `OpenApi.fromApi` writes each into the api's document as it is and a client decodes what the api encoded.

@@ -201,3 +201,38 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
 
 /** `grantOf`'s type, which `src/role/grant.ts` takes: whether the roles bound to a caller grant a request, and by what. */
 export type GrantOf = Implementation<typeof grantOfSpec>;
+
+/** What a request is before it names an object, a factory or a run: its verb, its resource and its sub-resource (null for none). */
+export type GrantReach = Pick<GrantRequest, 'verb' | 'resource' | 'subresource'>;
+
+/**
+ * Whether some rule of some binding that holds `caller` names `reach`'s resource and verb, in any factory and of any name: a rule limited
+ * to its holder's own run counts for a session alone, since a user is in no run.
+ */
+const reachedBy = (reach: GrantReach, caller: GrantCaller, bound: readonly BoundGrant[]) =>
+  bound.some(
+    (grant) =>
+      holds(grant, caller) &&
+      grant.rules.some(
+        (rule) =>
+          rule.resources.includes(resourceOf({ ...reach, name: null, factory: null, run: null })) &&
+          rule.verbs.includes(reach.verb) &&
+          (rule.ownRun !== true || caller.kind === 'subject'),
+      ),
+  );
+
+const grantedSomewhereSpec = spec<(reach: GrantReach, caller: GrantCaller, bound: readonly BoundGrant[]) => boolean>({
+  ensures: {
+    exactlyWhereARuleReachesIt: {
+      description:
+        'A verb on a resource is granted somewhere exactly where a rule of a binding that holds the caller names both, in any factory and of any name, a rule limited to its own run never for a user',
+      condition: ({ input: [reach, caller, bound], output }) => output === reachedBy(reach, caller, bound),
+    },
+  },
+});
+
+/**
+ * `grantedSomewhere`'s type, which `src/role/grant.ts` takes: whether the roles bound to a caller grant a verb on a resource in some
+ * factory or store-wide, as Kubernetes' SelfSubjectRulesReview lists what a caller may do; what the MCP port lists its tools by.
+ */
+export type GrantedSomewhere = Implementation<typeof grantedSomewhereSpec>;

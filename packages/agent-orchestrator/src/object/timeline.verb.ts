@@ -14,7 +14,7 @@ import { runReading } from './read.verb.ts';
 import type { RunTimeline } from './run.model.ts';
 
 /** A run's timeline, or why it is not judged, in the words the list says it with. */
-export type RunTimelineAnswer = RunTimeline | { unjudged: string };
+type RunTimelineAnswer = RunTimeline | { unjudged: string };
 
 /**
  * What a round of a loop cost: the session of each try the package's `timeline` counts in that round — the steps the loop files again

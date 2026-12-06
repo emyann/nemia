@@ -312,8 +312,8 @@ export const Api = HttpApi.make('nemia')
   .add(LinksGroup)
   .add(TokensGroup)
   .add(AuthGroup)
-  .add(AuditGroup)
-  .add(SessionGroup);
+  .add(SessionGroup)
+  .add(AuditGroup);
 
 /** The groups `Api` holds. */
 type GroupsOf<A> = A extends HttpApi.HttpApi<string, infer G> ? G : never;

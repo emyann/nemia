@@ -8,7 +8,7 @@ import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from 'effect/http-api';
 import { Failed, Forbidden, Invalid } from './api-errors.ts';
 import { UserInfo } from './auth.ts';
-import { listOf } from './meta.ts';
+import { describedNumber, listOf } from './meta.ts';
 import { Actor } from './token.ts';
 import { AUDIT_OUTCOMES, RESOURCE_VERBS } from './words.ts';
 
@@ -36,9 +36,11 @@ export const AuditEvent = Schema.Struct({
     description: 'Who the request was from. A request that presented no token is system:anonymous, in the group system:unauthenticated.',
   }),
   actor: Schema.optionalKey(Actor.annotate({ description: "The caller with the token it presented or its session's run and step; absent for an anonymous request." })),
-  objectRef: Schema.optionalKey(AuditObjectRef),
+  objectRef: Schema.optionalKey(
+    AuditObjectRef.annotate({ description: 'What the write was aimed at; absent for a request that names nothing.' }),
+  ),
   responseStatus: Schema.Struct({
-    code: Schema.Number.annotate({ description: "The response's HTTP status." }),
+    code: describedNumber("The response's HTTP status."),
     status: Schema.Literals(AUDIT_OUTCOMES).annotate({ description: 'Success for a 2xx answer, Failure for any other.' }),
   }).annotate({ description: 'How the request was answered.' }),
   takeBack: Schema.optionalKey(

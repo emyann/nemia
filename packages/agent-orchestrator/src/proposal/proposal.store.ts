@@ -31,7 +31,7 @@ import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 
-/** What a process keeps of a proposal's record (`ProposalPhases`): the revision it was read at, its phase and, where it was wanted, the proposal. */
+/** What a process keeps of a proposal's record (`ProposalPhases`): the revision it was read at, its phase and the proposal where wanted. */
 type PhaseRow = { readonly revision: number; readonly phase: ProposalPhase; readonly proposal?: Proposal };
 
 /**
@@ -219,6 +219,50 @@ function refusedAs(err: KeyRefused, proposal: Proposal, factory: string) {
 }
 
 /**
+ * The proposal at `key` read and decoded, its row of the index made again: the proposal where its phase is among `phases`, none where
+ * it is not or the record is gone.
+ * @param keyspace The keyspace the proposals are held in.
+ * @param index The process's index of the proposals' phases.
+ * @param key The proposal's key.
+ * @param phases The phases wanted.
+ */
+const phaseRead = (keyspace: Keyspace, index: Map<string, PhaseRow>, key: string, phases: readonly ProposalPhase[]) =>
+  Effect.gen(function* () {
+    const record = yield* keyspace.get(key);
+    if (record === undefined) {
+      index.delete(key);
+      return undefined;
+    }
+    const proposal = yield* fromThrow(() => proposalOf(record));
+    const acts = phases.includes(proposal.status.phase);
+    index.set(key, { revision: record.revision, phase: proposal.status.phase, ...(acts ? { proposal } : {}) });
+    return acts ? proposal : undefined;
+  });
+
+/**
+ * The proposals of `factory` in `phases`, off the process's index: each key's revision read without its value, a record read and decoded
+ * only where its revision is not the one the index holds, and the index swept of the keys the factory no longer has.
+ * @param keyspace The keyspace the proposals are held in.
+ * @param index The process's index of the proposals' phases, filled as it reads.
+ * @param factory The factory whose proposals are read.
+ * @param phases The phases wanted.
+ */
+const phasesIndexed = (keyspace: Keyspace, index: Map<string, PhaseRow>, factory: string, phases: readonly ProposalPhase[]) =>
+  Effect.gen(function* () {
+    const prefix = factoryPrefix(factory);
+    const revisions = yield* keyspace.revisions(prefix);
+    for (const key of index.keys()) if (key.startsWith(prefix) && !revisions.has(key)) index.delete(key);
+    const found: Proposal[] = [];
+    for (const [key, revision] of revisions) {
+      const row = index.get(key);
+      const held = row?.revision === revision && (row.proposal !== undefined || !phases.includes(row.phase));
+      const proposal = held ? row.proposal : yield* phaseRead(keyspace, index, key, phases);
+      if (proposal !== undefined && phases.includes(proposal.status.phase)) found.push(proposal);
+    }
+    return found;
+  });
+
+/**
  * The proposals of the keyspace `open` opens when a method runs, as records: each read decoded, each write the record of the
  * proposal at its key, made (`create`) or changed from the revision its `resourceVersion` names (`update`). A read asks `held`, and
  * answers no proposal where it answers no keyspace, so a store read is not a store made.
@@ -249,28 +293,7 @@ export function proposalRecords(open: Effect.Effect<Keyspace, Refusal>, held: Ef
       if (keyspace === undefined) return [] as Proposal[];
       const index = yield* ProposalPhases;
       if (index === undefined) return (yield* listed(factory)).items.filter((p) => phases.includes(p.status.phase));
-      const prefix = factoryPrefix(factory);
-      const revisions = yield* keyspace.revisions(prefix);
-      for (const key of index.keys()) if (key.startsWith(prefix) && !revisions.has(key)) index.delete(key);
-      const found: Proposal[] = [];
-      for (const [key, revision] of revisions) {
-        const row = index.get(key);
-        const wanted = row !== undefined && row.revision === revision && (row.proposal !== undefined || !phases.includes(row.phase));
-        if (wanted) {
-          if (row.proposal !== undefined && phases.includes(row.phase)) found.push(row.proposal);
-          continue;
-        }
-        const record = yield* keyspace.get(key);
-        if (record === undefined) {
-          index.delete(key);
-          continue;
-        }
-        const proposal = yield* fromThrow(() => proposalOf(record));
-        const acts = phases.includes(proposal.status.phase);
-        index.set(key, { revision: record.revision, phase: proposal.status.phase, ...(acts ? { proposal } : {}) });
-        if (acts) found.push(proposal);
-      }
-      return found;
+      return yield* phasesIndexed(keyspace, index, factory, phases);
     });
   const written = (proposal: Proposal, verb: 'create' | 'update') =>
     Effect.gen(function* () {

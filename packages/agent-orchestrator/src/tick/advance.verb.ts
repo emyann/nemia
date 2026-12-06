@@ -71,6 +71,8 @@ export type Advanced = {
   inFlight: boolean;
   held?: RunSlot;
   facts?: StepFact[];
+  /** What holds the run out of rest (`restBlockers`), absent at rest: what a measure of a warm pass counts the runs judged in full by. */
+  blockers?: string[];
   /** What the pass judged of the run and of each step, in the words the feed keeps (`feedWords`): what `tick` writes where they changed. */
   feed: FeedWords;
 };
@@ -581,6 +583,7 @@ function answerOf(
     inFlight,
     ...(held ? { held } : {}),
     ...(done.facts?.length ? { facts: done.facts } : {}),
+    ...(blockers.length ? { blockers } : {}),
     feed: blockers.length ? feed : { ...feed, atRest: true },
   };
   return { advanced, blockers, read: r, acted: pass.acted, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {

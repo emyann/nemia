@@ -1069,26 +1069,27 @@ describe('every input of a run at rest takes it, and it alone, out of the memo; 
   });
 });
 
+/** A pass as the daemon makes it, with `informer` given and every span it traces named. */
+const informedPass = async (s: ReturnType<typeof storeOf>, informer: InformerMemo, verifyRest = false) => {
+  const spans: Tracer.NativeSpan[] = [];
+  const tracer = Tracer.make({
+    span(options) {
+      const span = new Tracer.NativeSpan(options);
+      spans.push(span);
+      return span;
+    },
+  });
+  const pass = await runPlaced(
+    tickRun({ repo: ROOT, memo: s.memo, verifyRest }).pipe(
+      Effect.provide(EngineService.layer(s.h.e)),
+      Effect.provideService(Informer, informer),
+      Effect.withTracer(tracer),
+    ),
+  );
+  return { cost: pass.cost!, names: namesOf(spans) };
+};
+
 describe("a warm pass with the api's informer judges a run once, and a run at rest not at all", () => {
-  /** A pass as the daemon makes it, with `informer` given and every span it traces named. */
-  const informedPass = async (s: ReturnType<typeof storeOf>, informer: InformerMemo, verifyRest = false) => {
-    const spans: Tracer.NativeSpan[] = [];
-    const tracer = Tracer.make({
-      span(options) {
-        const span = new Tracer.NativeSpan(options);
-        spans.push(span);
-        return span;
-      },
-    });
-    const pass = await runPlaced(
-      tickRun({ repo: ROOT, memo: s.memo, verifyRest }).pipe(
-        Effect.provide(EngineService.layer(s.h.e)),
-        Effect.provideService(Informer, informer),
-        Effect.withTracer(tracer),
-      ),
-    );
-    return { cost: pass.cost!, names: namesOf(spans) };
-  };
   const count = (names: readonly string[], name: string) => names.filter((n) => n === name).length;
 
   test('a second pass with nothing written judges none of the runs at rest, lists none of their tasks and reads none of their records', async () => {
@@ -1126,5 +1127,18 @@ describe("a warm pass with the api's informer judges a run once, and a run at re
     const pass = await informedPass(s, informer, true);
     assert.ok(count(pass.names, 'judgementOfRead') >= 1);
     assert.ok(count(pass.names, 'judgementsOf') >= 1);
+  });
+});
+
+describe('what holds a run out of rest is carried by its pass answer, by clause', () => {
+  test('a run in flight carries its clauses, and a run at rest carries none', async () => {
+    const s = await small({ inFlight: 1, inPlace: 1 });
+    const flying = s.inFlight[0];
+    assert.ok(flying);
+    const held = await s.answered(flying.id);
+    assert.ok(held.blockers && held.blockers.length > 0, 'a run still at work is judged in full, for a reason');
+    const rest = listRuns(ROOT).find((r) => r.id !== flying.id);
+    assert.ok(rest);
+    assert.equal((await s.answered(rest.id)).blockers, undefined);
   });
 });

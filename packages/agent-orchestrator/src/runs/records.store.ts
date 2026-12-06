@@ -14,7 +14,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Context, Effect, Layer, Option, Schema, Semaphore, SynchronizedRef } from 'effect';
+import { Effect, Option, Schema, Semaphore } from 'effect';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import {
   keyspaceAt,
@@ -26,6 +26,7 @@ import {
   type KeyTxn,
 } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
+import { stampsOf } from './stamps.store.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -510,129 +511,6 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
       }),
     ),
   );
-
-/** One revision of a run's stamp: which part it is of (record, ask, mark) and its name, as the stamp words it. */
-type StampPart = { readonly group: 0 | 1 | 2; readonly label: string; readonly revision: number };
-
-/**
- * What a process keeps of the keyspace's run stamps (`StampIndex`): the keyspace they were read from and the head they were brought up
- * to, the revision of each part of each run (by its key), and each run's stamp joined from them. A stamp map is replaced when it changes,
- * never changed in place, so a caller holding one holds it as it was read.
- */
-type StampState = {
-  readonly from: unknown;
-  readonly head: number;
-  readonly parts: ReadonlyMap<string, ReadonlyMap<string, StampPart>>;
-  readonly stamps: ReadonlyMap<string, string>;
-};
-
-/**
- * The index of the Run door's stamps this process keeps, a `Context.Reference` whose default is none: a daemon gives one (`stampIndexLayer`)
- * that the pass and every request read through, and brings up to date by the keyspace's changes since its head (`since`), as an informer
- * lists once and then watches; a process given none reads the three prefixes whole, as before. A cache of what the keyspace holds, in
- * memory alone: a process starts with none, a refused watch reads whole,; a verified read (`WF_VERIFY_REST=1`, `informerReadNow`) compares it with a whole read.
- */
-export const StampIndex = Context.Reference<SynchronizedRef.SynchronizedRef<StampState | undefined> | undefined>(
-  'agent-orchestrator/StampIndex',
-  { defaultValue: () => undefined },
-);
-
-/** One stamp index for a process, made by its layer: the api gives one per app. */
-export const stampIndexLayer = () => Layer.effect(StampIndex, SynchronizedRef.make<StampState | undefined>(undefined));
-
-/**
- * The part of a run's stamp that `key` is, with the run it belongs to: its record, an ask or a marker; none for a key of another prefix.
- * @param key A key of the Run door's keyspace.
- */
-const stampPartOf = (key: string) => {
-  const group = key.startsWith(RUNS_PREFIX) ? 0 : key.startsWith(ASKS_PREFIX) ? 1 : key.startsWith(RUNMARKS_PREFIX) ? 2 : undefined;
-  if (group === undefined) return undefined;
-  if (group === 0) return { id: key.slice(RUNS_PREFIX.length), group, label: 'record' } as const;
-  const rest = key.slice((group === 1 ? ASKS_PREFIX : RUNMARKS_PREFIX).length);
-  const slash = rest.indexOf('/');
-  return { id: rest.slice(0, slash), group, label: `${group === 2 ? 'mark:' : ''}${rest.slice(slash + 1)}` } as const;
-};
-
-/** The stamp a run's parts make: its record, then its asks and then its markers, each in the order of its key, joined as `stampsOf` has always. */
-const stampJoined = (parts: ReadonlyMap<string, StampPart>) =>
-  [...parts]
-    .sort(([a, x], [b, y]) => x.group - y.group || (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, part]) => `${part.label}=${part.revision}`)
-    .join(';');
-
-/** The revision of every key of the three prefixes in `ks`, with the head read before them: what a stamp is made of, read whole. */
-const revisionsWhole = (ks: Keyspace) =>
-  Effect.gen(function* () {
-    const head = yield* ks.head;
-    const held: [string, number][] = [];
-    for (const prefix of [RUNS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX]) held.push(...(yield* ks.revisions(prefix)));
-    const parts = new Map<string, Map<string, StampPart>>();
-    for (const [key, revision] of held) {
-      const part = stampPartOf(key);
-      if (part === undefined) continue;
-      const own = parts.get(part.id) ?? new Map<string, StampPart>();
-      own.set(key, { group: part.group, label: part.label, revision });
-      parts.set(part.id, own);
-    }
-    return { from: ks, head, parts, stamps: new Map([...parts].map(([id, own]) => [id, stampJoined(own)])) } satisfies StampState;
-  });
-
-/**
- * `state` brought up to the head of `ks`: the changes of each prefix since its head applied, each key set to the revision it was last
- * written at or dropped where it was deleted, and the stamp of each run touched joined again; the state whole where `ks` is not the one
- * it was read from or the keyspace refuses the watch (`since` answers `gone` or `ahead`).
- */
-const stampsCaughtUp = (ks: Keyspace, state: StampState | undefined) =>
-  Effect.gen(function* () {
-    if (state === undefined || state.from !== ks) return yield* revisionsWhole(ks);
-    const changes = [];
-    let head = Infinity;
-    for (const prefix of [RUNS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX]) {
-      const read = yield* ks.since(state.head, prefix);
-      if ('refused' in read) return yield* revisionsWhole(ks);
-      changes.push(...read.changes);
-      head = Math.min(head, read.head);
-    }
-    if (changes.length === 0) return { ...state, head: Math.max(state.head, head) } satisfies StampState;
-    const parts = new Map(state.parts);
-    const stamps = new Map(state.stamps);
-    const touched = new Set<string>();
-    for (const change of changes) {
-      const part = stampPartOf(change.key);
-      if (part === undefined) continue;
-      const own = new Map(parts.get(part.id) ?? []);
-      if (own.has(change.key) && (own.get(change.key)?.revision ?? 0) >= change.revision) continue;
-      if (change.deleted) own.delete(change.key);
-      else own.set(change.key, { group: part.group, label: part.label, revision: change.revision });
-      parts.set(part.id, own);
-      touched.add(part.id);
-    }
-    for (const id of touched) {
-      const own = parts.get(id);
-      if (own === undefined || own.size === 0) {
-        parts.delete(id);
-        stamps.delete(id);
-      } else stamps.set(id, stampJoined(own));
-    }
-    return { from: ks, head: Math.max(state.head, head), parts, stamps } satisfies StampState;
-  });
-
-/**
- * The revision of each run's record, asks and markers in `held`, joined by run: off the process's index where it keeps one
- * (`StampIndex`), brought up by the keyspace's changes since it was last read, one catch-up at a time; read whole where it keeps none.
- * A refused read of the changes, a first read or another keyspace reads whole and starts the index again.
- */
-const stampsOf = (held: Held) =>
-  Effect.gen(function* () {
-    const ks = yield* held;
-    if (ks === undefined) return new Map<string, string>();
-    const index = yield* StampIndex;
-    if (index === undefined) return new Map((yield* revisionsWhole(ks)).stamps);
-    const kept = yield* SynchronizedRef.modifyEffect(index, (state) =>
-      Effect.map(stampsCaughtUp(ks, state), (next) => [next.stamps, next] as const),
-    );
-    return new Map(kept);
-  });
 
 /** What `run` writes as its record: its cancellation left out where a person's marker holds it, as it is composed on read. */
 const bareValue = (run: Run, cancelled: boolean) => {

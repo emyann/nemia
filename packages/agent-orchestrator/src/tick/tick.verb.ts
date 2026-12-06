@@ -498,7 +498,7 @@ const STATUS_PHASE: Readonly<Record<RunStatusWord, RunPhase>> = {
 type Judging = {
   done: Map<string, Advanced>;
   unjudged: Map<string, Pick<Unjudged, 'why' | 'by'>>;
-  /** The read each run the pass advanced without acting was judged by, which the informer's judgement of it is made off (`judgementOfRead`). */
+  /** The read of each run the pass advanced without acting, which the informer's judgement of it is made off (`judgementOfRead`). */
   reads: Map<string, RunRead>;
 };
 

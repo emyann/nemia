@@ -40,7 +40,7 @@ import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index
 import type { Refusal } from '../refusal/refusal.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { StampIndex } from '../runs/records.store.ts';
+import { StampIndex } from '../runs/stamps.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
 import { followedFeed } from './rest.verb.ts';
@@ -315,6 +315,24 @@ const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld' } 
 >;
 
 /**
+ * Dies naming the run whose stamp the process's index holds otherwise than a whole read of the keyspace does (`WF_VERIFY_REST`):
+ * a write the changes it replays missed.
+ * @param read Reads the stamps, which it does through no index where given none.
+ * @param stamps The stamps the index gave.
+ */
+const stampsVerified = (read: () => Effect.Effect<ReadonlyMap<string, string>, Refusal>, stamps: ReadonlyMap<string, string>) =>
+  Effect.gen(function* () {
+    const whole = yield* Effect.provideService(read(), StampIndex, undefined);
+    const wrong = [...new Set([...stamps.keys(), ...whole.keys()])].find((id) => stamps.get(id) !== whole.get(id));
+    if (wrong !== undefined)
+      return yield* Effect.die(
+        new Error(
+          `The stamp index holds a different stamp for ${wrong} than the keyspace does (WF_VERIFY_REST): the changes it replays miss a write.`,
+        ),
+      );
+  });
+
+/**
  * The informer brought up to the engine's feed (`followedFeed`) and the store stamped: made before the read takes a record, so what
  * changes between the two is read as changed on the next read, never missed. A read made while the feed cannot be read serves and keeps
  * nothing. The feed is read through `e`, `verify` is `WF_VERIFY_REST` as the caller's environment gives it, the tips a kept value is
@@ -332,14 +350,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
   const readTo = memo.cursor;
   const door = (yield* RunDoor).runs;
   const stamps = yield* door.stamps();
-  if (verify) {
-    const whole = yield* Effect.provideService(door.stamps(), StampIndex, undefined);
-    const wrong = [...new Set([...stamps.keys(), ...whole.keys()])].find((id) => stamps.get(id) !== whole.get(id));
-    if (wrong !== undefined)
-      return yield* Effect.die(
-        new Error(`The stamp index holds a different stamp for ${wrong} than the keyspace does (WF_VERIFY_REST): the changes it replays miss a write.`),
-      );
-  }
+  if (verify) yield* stampsVerified(door.stamps, stamps);
   const heads = new Map<string, ReadonlyMap<string, string>>();
   const now = (repo: string) => {
     const at = path.resolve(repo);
@@ -421,6 +432,43 @@ export const informerRead = <T, O = unknown>(
   same?: (kept: T, fresh: T) => boolean,
 ) => Effect.andThen(memo.firstPass.await, informerReadNow(e, memo, verify, git, same));
 
+/** What a read judges runs by besides the runs: where branches stand, the store's runs, what the pass made, and whether it is verified. */
+type JudgedBy = {
+  readonly git: BranchReader;
+  readonly store?: (() => readonly Run[]) | undefined;
+  readonly made?: ((run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>) | undefined;
+  readonly verify: boolean;
+};
+
+/**
+ * `runs` judged: each the pass made a judgement of (`made`) taken as made, the others judged off one listing (`judgementsOf`). Where the
+ * read is verified every run is judged off the listing too, and one that was made differently is refused.
+ * @param e The engine.
+ * @param home The store's root folder.
+ * @param runs The runs to judge.
+ * @param by What they are judged by besides.
+ */
+const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs: readonly Run[], by: JudgedBy) {
+  const own = new Map<string, JudgedOrWhy>();
+  const afresh: Run[] = [];
+  for (const run of runs) {
+    const one = by.made === undefined ? undefined : yield* by.made(run);
+    if (one !== undefined) own.set(run.id, one);
+    if (one === undefined || by.verify) afresh.push(run);
+  }
+  const listed: Judgements = afresh.length
+    ? yield* judgementsOf(e, home, afresh, by.git, by.store)
+    : { runs: new Map(), views: new Map(), unreadable: new Map() };
+  for (const [id, made] of own) {
+    const fresh = listed.runs.get(id);
+    if (by.verify && 'judgement' in made && fresh !== undefined && 'judgement' in fresh && !sameJudgement(made.judgement, fresh.judgement))
+      throw new Error(
+        `The pass judged ${id} from its own read differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not read the same.`,
+      );
+  }
+  return { ...listed, runs: new Map([...own, ...listed.runs]) } satisfies Judgements;
+});
+
 /**
  * `runs` judged through the informer's `read`: each one it serves (`kept`) from memory, the rest judged off one listing
  * (`judgementsOf`) and kept, at rest or not (`restingOf`), in the pass now running — and on a verified read every one judged afresh too
@@ -445,25 +493,10 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
     }
     if (!kept || read.verify) toJudge.push(run);
   }
-  const own = new Map<string, JudgedOrWhy>();
-  const afresh: Run[] = [];
-  for (const run of toJudge) {
-    const one = made === undefined ? undefined : yield* made(run);
-    if (one !== undefined) own.set(run.id, one);
-    if (one === undefined || read.verify) afresh.push(run);
-  }
-  const listed: Judgements = afresh.length
-    ? yield* judgementsOf(e, home, afresh, git, store)
-    : { runs: new Map(), views: new Map(), unreadable: new Map() };
-  const fresh = { ...listed, runs: new Map([...listed.runs, ...[...own].filter(([id]) => !listed.runs.has(id))]) };
+  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify });
   for (const run of toJudge) {
     const one = fresh.runs.get(run.id);
     if (one === undefined) continue;
-    const made1 = own.get(run.id);
-    if (read.verify && made1 !== undefined && 'judgement' in made1 && 'judgement' in one && !sameJudgement(made1.judgement, one.judgement))
-      throw new Error(
-        `The pass judged ${run.id} from its own read differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not read the same.`,
-      );
     if ('unjudged' in one) {
       out.set(run.id, one);
       read.drop(run);

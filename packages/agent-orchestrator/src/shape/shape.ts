@@ -30,8 +30,9 @@ const canonical = (value: unknown) =>
   });
 
 /**
- * The schemas a field's is compared with (`sameSchema`), each written out once with its keys sorted, with its `type` and its items' property names: a module holds them as a constant, so
- * a pass that reads every step's fields writes out a field's schema only where those two match a known one's.
+ * The schemas a field's is compared with (`sameSchema`), each written out once with its keys sorted, with its `type` and its items'
+ * property names: a module holds them as a constant, so a pass that reads every step's fields writes out a field's schema only where
+ * those two match a known one's.
  * @param known The schemas, as a shape's module declares them.
  */
 export const knownSchemas = (known: readonly unknown[]) =>

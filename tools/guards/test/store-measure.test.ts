@@ -578,6 +578,7 @@ test("on an empty store the warm measure profiles each pass's allocation and sam
   assert.equal(written.perRun, null, 'no run is held to divide by');
   assert.equal(written.statusStep.count, 2, "the status step's span is timed on each profiled pass");
   assert.ok(Number.isFinite(written.statusStep.p50) && written.statusStep.p50 >= 0);
+  assert.deepEqual(written.judgedInFull, { runs: 0, byClause: {} }, 'no run is held to be judged in full');
   assert.ok(written.resident.samples >= 1);
   assert.ok(written.resident.rssMb.p50 <= written.resident.rssMb.peak);
   assert.ok(written.resident.passes.count >= 1);

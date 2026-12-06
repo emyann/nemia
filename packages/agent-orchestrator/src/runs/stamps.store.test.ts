@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { Effect, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
-import { stampIndexLayer } from './records.store.ts';
+import { stampIndexLayer } from './stamps.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
@@ -17,7 +17,7 @@ import { aRun } from '../../test/run-walks.ts';
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
 const IDS = ['s-a', 's-b', 's-c', 's-d'];
 
-/** A store of its own with the runs made through the door, a door that keeps an index and one that reads whole, and a watch on its keyspace. */
+/** A store of its own with the runs made through the door: reads that keep an index and reads that go whole, and its keyspace to watch. */
 const stored = () => {
   const root = scratch('wf-stamps-');
   const door = doorFrom(RunDoor, runDoorKeyspace(root));
@@ -83,9 +83,19 @@ test('two calls that overlap across a write answer what a whole read does', asyn
   const s = stored();
   await s.kept();
   const [, , after] = await Effect.runPromise(
-    Effect.all([s.keptEffect(), Effect.andThen(Effect.yieldNow, Effect.sync(() => act(s.door.labels.put(idOf('s-c'), { team: 'x' })))), Effect.andThen(Effect.yieldNow, s.keptEffect())], {
-      concurrency: 'unbounded',
-    }),
+    Effect.all(
+      [
+        s.keptEffect(),
+        Effect.andThen(
+          Effect.yieldNow,
+          Effect.sync(() => act(s.door.labels.put(idOf('s-c'), { team: 'x' }))),
+        ),
+        Effect.andThen(Effect.yieldNow, s.keptEffect()),
+      ],
+      {
+        concurrency: 'unbounded',
+      },
+    ),
   );
   assert.deepEqual(await s.kept(), s.whole());
   assert.equal(after.size, IDS.length);

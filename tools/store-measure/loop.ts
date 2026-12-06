@@ -28,7 +28,7 @@ import { appOver, commitHere, copyEnvOf, FINISHED, getJson, machineNow, seatedOn
 export const READ_EVERY_MS = 50;
 
 /** The spread of some times, in ms. */
-export type Spread = { p50: number; p99: number; max: number; count: number };
+export type Spread = { p50: number; p95: number; p99: number; max: number; count: number };
 
 /** What the loop's measure reports. */
 export type LoopMeasure = {
@@ -94,7 +94,7 @@ export function loopArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
 export const spreadOf = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const rank = (p: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1))] ?? 0;
-  return { p50: rank(50), p99: rank(99), max: sorted.at(-1) ?? 0, count: sorted.length };
+  return { p50: rank(50), p95: rank(95), p99: rank(99), max: sorted.at(-1) ?? 0, count: sorted.length };
 };
 
 /** The passes on the copy at `root`, the loop's delay and the level's reads while they ran. */

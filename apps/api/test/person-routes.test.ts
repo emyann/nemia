@@ -55,7 +55,7 @@ const ROUTES = [
   { method: 'POST', url: '/api/catalogs/nosuch/plugins/nosuch/update', body: {} },
   { method: 'DELETE', url: '/api/catalogs/nosuch' },
   { method: 'PUT', url: '/api/factories/default/access', body: { mode: 'record' } },
-  { method: 'GET', url: '/api/folders' },
+  { method: 'GET', url: '/api/folders?path=/no/such/folder' },
   { method: 'POST', url: '/api/folders/repository', body: { path: '/no/such/folder' } },
   { method: 'POST', url: '/api/repositories', body: { name: 'person-routes' } },
   { method: 'POST', url: '/api/pairings/approve', body: { code: 'no-such-code' }, mints: true },
@@ -124,16 +124,16 @@ test('REFUSED 403: no route of the eighteen is passed by a caller without an adm
     },
     { label: 'the owner', bearer: PERSON_TOKEN, admin: true, session: false },
   ] satisfies readonly Caller[];
+  const wrong: string[] = [];
   for (const caller of callers)
     for (const route of ROUTES) {
       const res = await send(route.method, route.url, caller.bearer, route.body);
-      const where = `${caller.label}: ${route.method} ${route.url}`;
-      if (!caller.admin) {
-        assert.equal(res.status, 403, where);
-        assert.equal(await reasonOf(res), 'ungranted', where);
-      } else if (caller.session && 'mints' in route) {
-        assert.equal(res.status, 403, where);
-        assert.equal(await reasonOf(res), 'no-user', where);
-      } else assert.notEqual(res.status, 403, where);
+      const reason = res.status === 403 ? await reasonOf(res) : undefined;
+      const expected = !caller.admin ? 'ungranted' : caller.session && 'mints' in route ? 'no-user' : undefined;
+      if (res.status === 403 ? reason !== expected : expected !== undefined)
+        wrong.push(
+          `${caller.label}: ${route.method} ${route.url} answered ${res.status} ${reason ?? ''}, expected ${expected ?? 'not 403'}`,
+        );
     }
+  assert.deepEqual(wrong, []);
 });

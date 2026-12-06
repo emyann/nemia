@@ -33,9 +33,9 @@ const write = (file: string, text: string) => {
 };
 
 /** A token the person minted for `operator`, bound to `factory` (null: store-wide) and holding the ClusterRole `role`, named `name`. */
-const agentToken = (name: string, role = 'edit') => userToken(name, name, role);
+const agentToken = (name: string, role = 'edit', user = name) => userToken(name, user, role);
 
-const STORE_WIDE = agentToken('floor-ops');
+const STORE_WIDE = agentToken('floor-ops', 'edit', 'operator');
 const VIEWER = agentToken('floor-viewer', 'view');
 
 /**
@@ -168,7 +168,7 @@ test('a rule the person confirmed for the agent lets the same approval through, 
 });
 
 test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mint) is held, and no role grants it', async () => {
-  const res = await post('/api/tokens', { name: 'minted-by-an-agent' }, STORE_WIDE);
+  const res = await post('/api/tokens', { name: 'minted-by-an-agent', user: 'operator' }, STORE_WIDE);
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
 });
 

@@ -13,7 +13,7 @@ test('the assignee is named by its name, else by the caller who put it, else as 
   const put = (assignee: Partial<RunAssigned['assignee']>) =>
     assignLines({ id: 'r-1', ended: false, assignee: { at, forMs: 3_600_000, ...assignee } })[0];
   assert.match(put({ name: 'ann', actor: { kind: 'user', user: 'owner', token: 'laptop' } }), /^r-1 {2}assigned to ann /);
-  assert.match(put({ actor: { kind: 'agent', agent: 'operator', token: 'ops' } }), /^r-1 {2}assigned to operator, by its token ops /);
+  assert.match(put({ actor: { kind: 'user', user: 'operator', token: 'ops' } }), /^r-1 {2}assigned to operator, on ops /);
   assert.match(put({}), /^r-1 {2}assigned to someone /);
   assert.match(put({ name: 'ann' }), /nemia assign r-1 --off gives it back/);
 });

@@ -1,11 +1,10 @@
 /**
- * The upgrade the person depends on, held in a test's shape: a store the release before this one served, exposed on a shared address
- * (`WF_EXPOSED=1`), its tokens kept as that release kept them — a person token's record `{ name, createdAt }`, no holder — one the
- * board was paired with through `POST /api/session` (its cookie) and one an MCP host holds, minted by `nemia token add laptop`. After
- * the upgrade, with nothing typed, once the daemon's start has moved the tokens to users (`usersMoved`): the board's cookie and the
- * host's bearer each reach the api as the user `owner` under their token's name, which a write records as its actor; and the board's
- * chat send, over plain http with no Sec-Fetch-Site, is
- * the person's, 201.
+ * The upgrade the person depends on, held in a test's shape: a store the release before this one served, exposed on a shared
+ * address (`WF_EXPOSED=1`), its tokens kept as that release kept them — a person token's record `{ name, createdAt }`, no holder —
+ * one the board was paired with through `POST /api/session` (its cookie) and one an MCP host holds, minted by `nemia token add
+ * laptop --user owner`. After the upgrade, with nothing typed, once the daemon's start has moved the tokens to users
+ * (`usersMoved`): the board's cookie and the host's bearer each reach the api as the user `owner` under their token's name, which a
+ * write records as its actor; and the board's chat send, over plain http with no Sec-Fetch-Site, is the person's, 201.
  *
  * Over the app's own engine on the harness's store, the old records written by digest as the old release wrote them.
  */

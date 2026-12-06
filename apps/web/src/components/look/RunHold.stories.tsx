@@ -43,16 +43,16 @@ export const Said: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-hold-why]')).toHaveTextContent('merge conflicts with 1sw7’s schema change');
     await expect(canvasElement.querySelector('[data-hold-by]')).toHaveTextContent('by ann');
-    await expect(canvasElement.querySelector('[data-hold-by] [data-actor="person"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-hold-by] [data-actor="user"]')).not.toBeNull();
   },
 };
 
 /** A reason near the cap, cut at two lines and whole on hover, put by an agent. */
 export const LongWhy: Story = {
-  args: { holding: { ...BARE, why: LONG_WHY, by: 'operator', actor: { kind: 'agent', agent: 'operator', token: 'ops' } } },
+  args: { holding: { ...BARE, why: LONG_WHY, by: 'operator', actor: { kind: 'user', user: 'operator', token: 'ops' } } },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-hold-why]'), 'the whole why on hover').toHaveAttribute('title', LONG_WHY);
-    await expect(canvasElement.querySelector('[data-hold-by] [data-actor="agent"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-hold-by] [data-actor="user"]')).not.toBeNull();
   },
 };
 

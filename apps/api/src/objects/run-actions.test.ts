@@ -335,7 +335,7 @@ describe('each write keeps who acted, by the token its request presented, and th
       const approved = await answered(await send('POST', `${run('ra-by-agent')}/steps/plan/approve`, { message: 'Go.' }, asOperator));
       assert.equal(approved.status, 202, JSON.stringify(approved.body));
       const gate = (await status('ra-by-agent')).steps.find((s) => s.name === 'plan')?.gate;
-      assert.deepEqual(gate?.approval?.actor, { kind: 'agent', agent: 'operator', token: 'ops' });
+      assert.deepEqual(gate?.approval?.actor, { kind: 'user', user: 'operator', token: 'ops' });
     } finally {
       fs.rmSync(level, { force: true });
       fs.rmSync(rules, { force: true });

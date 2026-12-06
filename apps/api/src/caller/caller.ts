@@ -181,7 +181,7 @@ async function callerOfRequest(c: Parameters<MiddlewareHandler<ApiEnv>>[0]) {
   if (bearer === null)
     throw new Unauthorized({
       exposed: await c.var.runtime.runPromise(Effect.map(StoreConfig, (config) => config.exposed)),
-      message: `${c.req.method} ${path} reads its Authorization header as \`Bearer <token>\`, and this one is not: send a token as \`Authorization: Bearer <token>\` — a session's is in $WF_SESSION_TOKEN, and \`nemia token add <name>\` mints one of yours.`,
+      message: `${c.req.method} ${path} reads its Authorization header as \`Bearer <token>\`, and this one is not: send a token as \`Authorization: Bearer <token>\` — a session's is in $WF_SESSION_TOKEN, and \`nemia token add <name> --user <user>\` mints one of yours.`,
     });
   const cookie = bearer === undefined && (onPort(path) || answered(path)) ? cookieTokenOf(c) : undefined;
   const token = bearer ?? cookie;

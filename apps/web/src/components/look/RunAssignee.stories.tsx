@@ -21,7 +21,7 @@ const meta: Meta<typeof AssigneeLine> = {
   title: 'Look/AssigneeLine',
   component: AssigneeLine,
   args: {
-    assignee: { ...BARE, why: 'reading the plan first', actor: { kind: 'agent', agent: 'operator', token: 'ops' } },
+    assignee: { ...BARE, why: 'reading the plan first', actor: { kind: 'user', user: 'operator', token: 'ops' } },
   },
   render: (args) => (
     <div style={{ width: 360, padding: 16 }}>
@@ -40,7 +40,7 @@ export const AtAGate: Story = {
       `${NOW_WORDS.hasIt('operator')} · ${NOW_WORDS.backAt('11:02 AM')}`,
     );
     await expect(canvasElement.querySelector('[data-assignee-why]')).toHaveTextContent('reading the plan first');
-    await expect(canvasElement.querySelector('[data-assignee-by] [data-actor="agent"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-assignee-by] [data-actor="user"]')).not.toBeNull();
   },
 };
 
@@ -49,7 +49,7 @@ export const AtWork: Story = {
   args: { assignee: { ...BARE, comesBackAt: null, actor: { kind: 'user', user: 'owner', token: 'laptop' } } },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-assignee-who]')).toHaveTextContent(NOW_WORDS.notTimed);
-    await expect(canvasElement.querySelector('[data-assignee-by] [data-actor="person"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-assignee-by] [data-actor="user"]')).not.toBeNull();
   },
 };
 

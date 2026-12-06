@@ -208,6 +208,6 @@ test('`nemia auth whoami` prints the user the context token signs in and its gro
   const made = await typed(['token', 'add', 'whoami-ops', '--user', 'operator']);
   assert.match(made.out, /token whoami-ops minted, for operator, holding no role, minted by owner, never expires/);
   assert.match((await typed(['token', 'add', 'whoami-bad', '--agent', 'operator'], 2)).err, /--user/);
-  assert.match((await typed(['token', 'add', 'whoami-bad'], 2)).err, /--user/);
+  assert.match((await typed(['token', 'add', 'whoami-bad', '--user', 'owner'], 2)).err, /--user/);
   await typed(['token', 'rm', 'whoami-ops']);
 });

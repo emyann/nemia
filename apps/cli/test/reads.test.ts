@@ -281,7 +281,7 @@ afterAll(() => api.stop());
  * is never made, so what it prints came over HTTP.
  */
 async function remote() {
-  const minted = await nemia(['token', 'add', 'reads-laptop']);
+  const minted = await nemia(['token', 'add', 'reads-laptop', '--user', 'owner']);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-cli-reads-laptop-');

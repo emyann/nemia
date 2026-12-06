@@ -18,7 +18,7 @@ const dir = scratch('e2e-feed-');
 afterAll(() => setStore(undefined));
 
 /**
- * A token of the person's kept in `store` as the store keeps one, its record under `person-tokens/` named by its sha-256 digest: every
+ * A token of the owner's kept in `store` as the store keeps one, its record under `person-tokens/` named by its sha-256 digest: every
  * route of the api takes a token, loopback included. Answers the token, to present as `Authorization: Bearer <token>`.
  */
 function personToken(store: string) {
@@ -26,9 +26,13 @@ function personToken(store: string) {
   const dir = path.join(store, 'person-tokens');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const digest = crypto.createHash('sha256').update(token).digest('hex');
-  fs.writeFileSync(path.join(dir, `${digest}.json`), `${JSON.stringify({ name: 'e2e-feed', createdAt: new Date().toISOString() })}\n`, {
-    mode: 0o600,
-  });
+  fs.writeFileSync(
+    path.join(dir, `${digest}.json`),
+    `${JSON.stringify({ name: 'e2e-feed', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' })}\n`,
+    {
+      mode: 0o600,
+    },
+  );
   return token;
 }
 

@@ -43,7 +43,7 @@ afterAll(exposed.stop);
 
 /** A laptop with no store of its own, its config naming the exposed store's api with a token of the person's. */
 async function laptop() {
-  const minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-rest-laptop-');

@@ -93,7 +93,7 @@ test('`nemia open` whose opener fails prints the link, and `--base` mints it und
 });
 
 test("under a remote context `nemia open` mints on that context's store, under the server the context names", async () => {
-  const minted = await nemia(['token', 'add', 'open-laptop'], store.env);
+  const minted = await nemia(['token', 'add', 'open-laptop', '--user', 'owner'], store.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-open-laptop-');

@@ -104,7 +104,7 @@ export const AUTH_WHOAMI_WORDS = {
     side: 'cli',
     why: 'it answers who the caller of the api is, which the command line prints; a session has no use for the words',
   },
-  served: [{ endpoint: 'auth.whoami' }],
+  served: [{ endpoint: 'auth.whoami', tool: false }],
 } as const satisfies CommandWords;
 
 /** The token words, and who-am-I beside them, in the order the help lists them. */

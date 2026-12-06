@@ -315,19 +315,17 @@ test("the board's sign-in renews itself: a GET the person's cookie alone signed 
   assert.ok(setCookieOf(https).includes('secure'), 'Secure over https');
 });
 
-test("REFUSED a renewal: a bearer, an agent's token or a session's in the cookie, and a write by the person's cookie set no cookie", async () => {
+test("REFUSED a renewal: a bearer, a session's token in the cookie, and a write by the person's cookie set no cookie; another user's cookie renews as the owner's does", async () => {
   sessionRunning();
   const bearer = await get(exposed, '/api/runs', personToken);
   assert.equal(bearer.status, 200);
   assert.equal(bearer.headers.get('set-cookie'), null, "the person's token as a bearer");
-  for (const [token, who] of [
-    [agentToken, "an agent's standing token"],
-    [sessionToken, "a session's token"],
-  ] as const) {
-    const res = await byCookie(exposed, '/api/runs', token);
-    assert.equal(res.status, 200, who);
-    assert.equal(res.headers.get('set-cookie'), null, who);
-  }
+  const session = await byCookie(exposed, '/api/runs', sessionToken);
+  assert.equal(session.status, 200, "a session's token");
+  assert.equal(session.headers.get('set-cookie'), null, "a session's token");
+  const other = await byCookie(exposed, '/api/runs', agentToken);
+  assert.equal(other.status, 200, "another user's standing token");
+  assert.equal(setCookieOf(other)[0], `${TOKEN_COOKIE}=${agentToken}`, "another user's standing token");
   const write = await exposed().request('http://127.0.0.1:8787/api/session', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', cookie: `${TOKEN_COOKIE}=${personToken}` },

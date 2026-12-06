@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'js-yaml';
 import { skillEntryOf, splitFrontmatter } from '../src/workflow.ts';
-import { appliesOf, renderSkill, skillDraftOf, withPreload } from '../src/skills/skills.ts';
+import { appliesOf, renderSkill, skillDraftOf, withPreload } from '../src/skills/index.ts';
 import { REPO, TEAM } from './team.ts';
 
 /** The package's builtin skills, which a step that names one finds last. */

@@ -41,6 +41,7 @@ const tried = (n: number, spawnedAt: string, endedAt: string | null, check?: [st
     session: span(spawnedAt, endedAt),
     sessionOf: null,
     said: null,
+    skills: null,
     check: check ? span(...check) : null,
     used: null,
   } satisfies TimelineTry;

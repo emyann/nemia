@@ -178,6 +178,8 @@ describe("a run's decision on the api, and the run object beside it: one reading
         'total',
         'cost',
         'overBudget',
+        'skills',
+        'unloaded',
         'commands',
         'awaiting',
         'collisions',

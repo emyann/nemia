@@ -20,7 +20,7 @@
     },
     {
       "term": "Skills lock",
-      "meaning": "`skills-lock.json` in the store's library: for each installed skill, its source, ref, commit, path, folder digest, license and each file's digest, in the shape of the `skills` CLI's lock (version 2) with `ref`, `license` and `files` added so an update can name what changed."
+      "meaning": "`skills-lock.json` in the store's library: for each installed skill, its source, ref, commit, path, folder digest, license and each file's digest, in the shape of the `skills` CLI's lock (version 2) with `ref`, `license` and `files` added so an update can name what changed; and each builtin skill copied into the library (`sourceType: builtin`), with the builtin's version at the copy, so a builtin changed since is flagged."
     },
     {
       "term": "Agent",

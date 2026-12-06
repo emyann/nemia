@@ -432,3 +432,11 @@ interface OfferWords {
   readonly placeholder: string;
   readonly button: string;
 }
+
+/**
+ * One skill a session loaded as a person reads it: its name, where it was held (`origin not known` where no place of the run holds it)
+ * and `read by path` where the session opened its SKILL.md instead of loading it by the Skill tool.
+ * @param s The loaded skill, as the run's step serves it.
+ */
+export const loadedSkillWord = (s: { skill: string; by: 'tool' | 'path'; origin: string | null }) =>
+  `${s.skill} · ${s.origin ?? 'origin not known'}${s.by === 'path' ? ' · read by path' : ''}`;

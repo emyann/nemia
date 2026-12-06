@@ -7,7 +7,7 @@ import { spentTitle } from '@/lib/cost';
 import { durationWords } from '@/lib/duration';
 import { waitedMs } from '@/lib/factory';
 import type { RunDetail } from '@/lib/runView';
-import { ENDED } from '@/lib/words';
+import { ENDED, loadedSkillWord } from '@/lib/words';
 import { bytesWord } from './Artifacts';
 import { Checks as TryChecks, code, Facts, pathRow, Read, readRows, specRows, spentRows, when } from '../step/Facts';
 import { Fold } from '../step/part/Fold';
@@ -17,7 +17,7 @@ import { Actor } from '../actor/Actor';
 import { Body, Label } from '@/components/ui/ds';
 
 /** The folds of the receipts, in the page's order. */
-export const RECEIPTS = ['timeline', 'checks', 'specs', 'tokens', 'where'] as const;
+export const RECEIPTS = ['timeline', 'checks', 'specs', 'tokens', 'skills', 'where'] as const;
 
 /** What a receipt says where the run has nothing of it. */
 function Nothing({ children }: { children: ReactNode }) {
@@ -101,6 +101,23 @@ function Tokens({ run }: { run: RunDetail }) {
       ))}
     </>
   );
+}
+
+/** The skills each step's sessions loaded, try by try, and where each was held; a try whose session did not say is left out. */
+function Skills({ run }: { run: RunDetail }) {
+  const said = run.steps.filter((s) => s.timeline.some((t) => t.skills !== null));
+  if (!said.length) return <Nothing>No session said what it loaded.</Nothing>;
+  return said.map((s) => (
+    <OfStep key={s.name} name={s.name} mark="skills">
+      <Facts
+        rows={s.timeline.flatMap((t) =>
+          t.skills === null
+            ? []
+            : [[`try ${t.try}`, t.skills.length ? t.skills.map(loadedSkillWord).join(', ') : 'none loaded'] satisfies [string, string]],
+        )}
+      />
+    </OfStep>
+  ));
 }
 
 /**
@@ -215,6 +232,9 @@ export function Receipts({ run, open = false }: { run: RunDetail; open?: boolean
       </Fold>
       <Fold name="tokens" title="Tokens" open={open}>
         <Tokens run={run} />
+      </Fold>
+      <Fold name="skills" title="Skills" open={open}>
+        <Skills run={run} />
       </Fold>
       <Fold name="where" title="Where it ran" open={open}>
         <Where run={run} />

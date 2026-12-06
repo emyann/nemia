@@ -53,6 +53,8 @@ const DECISIONS: Record<string, unknown> = {
     total: used,
     cost: '$0.40',
     overBudget: null,
+    skills: [],
+    unloaded: null,
     commands: [
       { label: 'approve', command: 'nemia approve r-1 plan', said: 'lets what follows be filed', step: 'plan' },
       { label: 'send back', command: 'nemia retry r-1 plan --message "<objection>"', said: null, step: 'plan' },
@@ -220,6 +222,32 @@ test('the decision of a run to decide is said in its order: over budget, touched
   assert.ok(
     order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
     `${JSON.stringify(order)}\n${lines.join('\n')}`,
+  );
+});
+
+test('the skills the sessions loaded are said after what they consumed, a read by path marked, then the line for a skill the brief names', () => {
+  const d = DECISIONS['r-1'] as Parameters<typeof decisionLines>[1] & { commands: unknown[] };
+  const lines = decisionLines('r-1', {
+    ...d,
+    skills: [
+      { step: 's', try: 1, skill: 'look', by: 'tool', origin: 'repository', file: null },
+      { step: 's', try: 1, skill: 'grill-me', by: 'path', origin: null, file: '/h/grill-me/SKILL.md' },
+    ],
+    unloaded: { skills: ['tsverify'], said: 'The brief names tsverify, which no session of this run loaded.' },
+  });
+  const at = (start: string) => lines.findIndex((line) => line.trimStart().startsWith(start));
+  assert.ok(lines.some((l) => l.includes('s try 1: look (repository)')));
+  assert.ok(lines.some((l) => l.includes('s try 1: grill-me (origin not known, read by path)')));
+  const order = [
+    at('used  '),
+    at('skills  s try 1: look'),
+    at('skills  s try 1: grill-me'),
+    at('skills  The brief'),
+    at('wf/r-1/plan  ahead'),
+  ];
+  assert.ok(
+    order.every((n, i) => n >= 0 && (i === 0 || n > (order[i - 1] ?? -1))),
+    JSON.stringify(order),
   );
 });
 

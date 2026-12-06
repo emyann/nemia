@@ -16,7 +16,7 @@ import { splitServers, type FactoryServer, type FactoryServers } from '../factor
 import type { HandedRunMounts } from '../../contracts/handed-runs.contract.ts';
 import type { HandedRunFolders } from '../../contracts/handed-folders.contract.ts';
 import { handedFolders } from './handed-folders/handed-folders.ts';
-import { offeredNamesOf } from '../skills/skills.ts';
+import { offeredNamesOf } from '../skills/index.ts';
 import { inWorkspace, memoryFilesOf, offeredSkillFolders, sessionStart } from './session-start/session-start.ts';
 import { DEPENDENCY_PLUGIN } from '../step/step.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';

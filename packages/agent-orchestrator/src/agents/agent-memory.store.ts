@@ -15,7 +15,7 @@ import { Layer } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { AGENTS_FOLDER, WorkflowError } from '../step/step.ts';
 import { customInstructionsRefusal, parseAgent, renderAgent, type Agent } from './agents.ts';
-import { lookedUp } from '../skills/skills.ts';
+import { lookedUp } from '../skills/index.ts';
 import { addedIn, libraryRootOf, lookupOf, lookupRoots, type Places } from '../skills/read.store.ts';
 import { customInstructionsFile } from './read.store.ts';
 import { isStoreAgent } from '../custom/custom.store.ts';

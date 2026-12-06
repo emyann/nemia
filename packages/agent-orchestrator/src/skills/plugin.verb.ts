@@ -122,7 +122,7 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
     if (read.conflict.length > 0)
       return yield* Effect.fail(
         new Invalid({
-          message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so Claude Code refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
+          message: `${plugin} has a plugin.json and its marketplace entry says strict: false yet declares ${read.conflict.join(', ')}, so the plugin standard refuses to load it: ask the marketplace to remove those keys from the entry or set strict to true.`,
         }),
       );
     const contents = pluginContentsOf(read.read);

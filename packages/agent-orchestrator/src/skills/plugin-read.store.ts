@@ -175,17 +175,17 @@ function skillFoldersOf(root: string, named: readonly unknown[]) {
   return [...folders];
 }
 
-/** The keys an entry may not declare where the plugin has a manifest and the entry says `strict: false`: Claude Code refuses both. */
+/** The keys an entry may not declare where the plugin has a manifest and says `strict: false`: the plugin standard refuses both. */
 const CONFLICT_KEYS: readonly string[] = ['commands', 'agents', 'skills', 'hooks', 'outputStyles', 'themes'];
 
 /** The keys an entry adds to a manifest that is the authority (`strict` not false); the others are the manifest's alone. */
 const APPENDED_KEYS: readonly string[] = ['commands', 'agents', 'skills', 'hooks', 'outputStyles', 'themes'];
 
 /**
- * What the plugin whose folder is `root` holds, read as Claude Code combines a marketplace entry with `plugin.json`: with no manifest
+ * What the plugin whose folder is `root` holds, read as the plugin standard combines an entry with `plugin.json`: with no manifest
  * the entry is the manifest, every key of it; with a manifest and `strict` not false, the entry adds only `APPENDED_KEYS` to it; with a
  * manifest and `strict` false, the entry's other keys are read beside it and `conflict` names the `CONFLICT_KEYS` the entry declares,
- * which Claude Code refuses to load.
+ * which the plugin standard refuses to load.
  * @param root The plugin's folder in the fetched tree.
  * @param plugin The plugin's name in its catalog.
  * @param entry The plugin's entry of the marketplace file, as written.

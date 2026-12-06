@@ -94,7 +94,7 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
 const AGENT = '---\ndescription: Use this when a measure needs a node that runs a command.\n---\nYou run the command.\n';
 
 /**
- * About 48 KB of node text. A real finished build run's record is 196 KB at the median (read off the live store, 2026-12-06), nearly all of
+ * About 48 KB of node text. A real finished build run's record is 196 KB at the median (read off the live store), nearly all of
  * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much.
  */
 const NODE_TEXT = 'The node says what the step is for, what it reads, what it writes and when it is done. '.repeat(550);

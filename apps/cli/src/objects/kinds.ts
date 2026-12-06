@@ -525,6 +525,12 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
       }),
     ),
   },
+  Catalog: {
+    list: { all: (s) => (c) => everyPage((page) => c.catalogs.listAll({ query: query(s, page) })) },
+    watch: { all: (s) => (u) => u.catalogs.listAll({ query: watching(s) }) },
+    get: { all: (name) => (c) => c.catalogs.get({ params: { name } }) },
+    delete: { all: (name) => (c) => c.catalogs.delete({ params: { name } }) },
+  },
   Event: {
     list: {
       in: (namespace, s) => (c) => everyPage((page) => c.events.list({ params: { namespace }, query: query(s, page) })),

@@ -3,8 +3,15 @@
  * (`nemia catalogs add`), read again (`nemia catalogs update`) and given a trust label (`nemia catalogs trust`). Listed by
  * `commands-definitions.ts`. Pure.
  */
-import { CLI, type CommandWords, type Flag } from './command.ts';
+import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
 import { writerSpec } from './commands-writers.ts';
+import { CATALOG_TRUSTS } from './words.ts';
+
+/** The refusal of a trust label that is none of the three, naming them, or null where it is one or none was given. */
+const trustWrong = (args: Args, command: string) =>
+  typeof args.trust === 'string' && !(CATALOG_TRUSTS as readonly string[]).includes(args.trust)
+    ? `${CLI} ${command} takes official, trusted or unreviewed as the trust label, not ${args.trust}: ${CLI} ${command} ${command === 'catalogs add' ? '<source> --trust trusted' : '<name> trusted'}`
+    : null;
 
 /** A value flag of `nemia catalogs add`, given once. */
 const addFlag = (flag: '--ref' | '--name' | '--trust', key: string, takes: string) =>
@@ -31,6 +38,7 @@ export const CATALOGS_ADD_WORDS = {
       addFlag('--trust', 'trust', '--trust takes official, trusted or unreviewed: nemia catalogs add <source> --trust trusted'),
     ],
   ),
+  check: (args) => trustWrong(args, 'catalogs add'),
   writes: true,
   class: 'act',
   only: {
@@ -69,6 +77,7 @@ export const CATALOGS_TRUST_WORDS = {
     ],
     [],
   ),
+  check: (args) => trustWrong(args, 'catalogs trust'),
   writes: true,
   class: 'act',
   only: {

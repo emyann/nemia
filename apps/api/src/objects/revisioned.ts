@@ -25,6 +25,7 @@ const API_STAMPED = new Set<string>([
   'ClusterRole',
   'RoleBinding',
   'ClusterRoleBinding',
+  'Catalog',
   'Run',
   'Agent',
   'Skill',
@@ -35,7 +36,7 @@ const API_STAMPED = new Set<string>([
  * The kinds stamped in a list only: a Run read alone is built per request from parts
  * no revision covers.
  */
-const LISTED_ONLY = new Set<string>(['Run', 'Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding']);
+const LISTED_ONLY = new Set<string>(['Run', 'Role', 'ClusterRole', 'RoleBinding', 'ClusterRoleBinding', 'Catalog']);
 
 /** The template a request names (`/api/templates/<name>/…`), whose documents are served at the template's own revision. */
 const TEMPLATE_PATH = /^\/api\/templates\/([^/]+)\//;

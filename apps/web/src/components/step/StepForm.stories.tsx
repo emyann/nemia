@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { skillsQuery } from '@/lib/api/skills';
+import { skillPlaces } from '../../../.storybook/fixtures/agents';
+import { seeded } from '../../../.storybook/fixtures/proposals';
 import type { KeyForm } from '@/lib/api/builder';
 import { UNSET, type DraftStep } from '@/lib/builder';
 import { atRest } from '../../../.storybook/play';
@@ -96,5 +100,63 @@ export const Unset: Story = {
     const page = within(canvasElement);
     await expect(page.getByRole('textbox', { name: 'budget' })).toHaveValue('');
     await expect(page.getAllByText('not set').length).toBeGreaterThanOrEqual(2);
+  },
+};
+
+/** The form of a step with an agent, cut to its skills: a key of the kind `skills`, which the step sets itself, in its policy layer. */
+const SKILLS_FORM: KeyForm = {
+  ...FORM,
+  keys: [{ key: 'skills', meaning: "Skills added to its agent's.", kind: 'skills', choices: null, byHarness: null }],
+  roleKeys: ['skills'],
+  policyKeys: ['skills'],
+};
+
+/** A step on the agent `scribe`, its own words and no skill yet. */
+const withAgent = {
+  name: 'implement',
+  spec: { ...UNSET, agent: 'scribe', skills: [] },
+  body: 'Build the change.',
+  own: { keys: ['skills'], body: 'Mind the cache.' },
+  schema: null,
+} satisfies DraftStep as DraftStep;
+
+/** The form of a step with an agent over a draft of one step, and the skills the draft holds. */
+function SkillsDrafted() {
+  const [steps, setSteps] = useState([withAgent]);
+  const [step] = steps as [DraftStep];
+  return (
+    <QueryClientProvider client={seeded([[skillsQuery.queryKey, skillPlaces]])}>
+      <div style={{ maxWidth: 480 }}>
+        <StepForm
+          step={step}
+          steps={steps}
+          form={SKILLS_FORM}
+          schemas={[]}
+          refused={null}
+          layers={null}
+          update={(change) => setSteps(change)}
+          onRemoved={() => undefined}
+        />
+        <p data-draft className="font-mono text-body-small">
+          {`skills ${(step.spec.skills ?? []).join(', ') || 'none'} · words ${step.own?.body ?? ''}`}
+        </p>
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/** A step with an agent adds a skill from its policy layer: the draft holds it, and Write the line adds it to the step's own words. */
+export const Skills: Story = {
+  render: () => <SkillsDrafted />,
+  play: async ({ canvasElement }) => {
+    const policy = canvasElement.querySelector('[data-layer="policy"]') as HTMLElement;
+    await expect(policy.querySelector('[data-skill-picker]')).not.toBeNull();
+    await userEvent.click(within(policy).getByRole('button', { name: 'Add a skill' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add a skill' });
+    await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Add ask-first' })).toBeVisible());
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Add ask-first' }));
+    await expect(canvasElement.querySelector('[data-draft]')?.textContent).toContain('skills ask-first');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Write the line' }));
+    await expect(canvasElement.querySelector('[data-draft]')?.textContent).toContain('Mind the cache.\n\nLoad the `ask-first` skill when');
   },
 };

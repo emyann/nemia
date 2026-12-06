@@ -492,7 +492,6 @@ export const listOf = (typed: string) =>
 /** What an empty list field leaves its key at, said in its box: the harness's own tools, or none of what the list names. */
 const LIST_UNSET: Readonly<Partial<Record<keyof WorkflowStepSpec, string>>> = {
   tools: "the harness's own set",
-  skills: 'no skills added',
   mcp: 'no servers added',
   writable: 'none writable',
   reads: 'reads no store folder',

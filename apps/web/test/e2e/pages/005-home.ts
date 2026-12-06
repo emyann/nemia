@@ -85,6 +85,19 @@ export default {
       await expectLeadsTo(row(name).getByRole('link', { name: 'Inbox', exact: true }), `/factories/${name}/inbox`, `${name}'s Inbox`);
     }
 
+    const asked: string[] = [];
+    const onRequest = (request: { method: () => string; url: () => string }) => {
+      if (request.method() === 'GET') asked.push(new URL(request.url()).pathname);
+    };
+    page.on('request', onRequest);
+    await page.reload({ waitUntil: 'load' });
+    await idle(page);
+    page.off('request', onRequest);
+    const perFactory = asked.filter((p) => /^\/api\/factories\/[^/]+\/commands$/.test(p));
+    if (perFactory.length) throw new Refused(`loading Home asks no factory's commands one by one — it asked ${perFactory.join(', ')}`);
+    const all = asked.filter((p) => p === '/api/factorycommands').length;
+    if (all < 1) throw new Refused(`loading Home asks every factory's commands in one read — it asked ${all} times`);
+
     await settled(page);
     await photograph(page, path.join(OUT, `home-${await themeOf(page)}.png`));
 

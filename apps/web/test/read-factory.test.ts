@@ -18,6 +18,7 @@ import {
   factoryRulesQuery,
   factorySchedulesQuery,
   factoryServersQuery,
+  factoryViewQuery,
   factoryViewOf,
   fireAgent,
   hireAgent,
@@ -32,6 +33,7 @@ import {
 import {
   cardList,
   cardObject,
+  allFactoryCommands,
   ceilings,
   factoryCommands,
   factoryList,
@@ -257,12 +259,11 @@ describe("the factories are read as objects and made the pages' view: the Factor
     assert.equal(view.error, 'mill.json does not read');
     assert.equal(factoryViewOf(factoryObject({ metadata: { name: 'default' } }), factoryCommands('default')).default, true);
   });
-  test("the query reads the list, then each factory's lines, and no factory's schedules", async (t) => {
+  test("the query reads the list and every factory's lines in one read, and no factory's schedules", async (t) => {
     const sent = serving(t, (url) => {
       if (url.startsWith('/api/factories?') || url === '/api/factories')
         return factoryList(factoryObject({ metadata: { name: 'default' }, spec: { workflows: undefined } }), factoryObject());
-      if (url === '/api/factories/default/commands') return factoryCommands('default');
-      if (url === '/api/factories/mill/commands') return factoryCommands();
+      if (url === '/api/factorycommands') return allFactoryCommands('default', 'mill');
       throw new Error(`no answer for ${url}`);
     });
     const [first, mill] = await readFactories();
@@ -271,7 +272,7 @@ describe("the factories are read as objects and made the pages' view: the Factor
     assert.deepEqual(mill, millView);
     assert.deepEqual(
       sent.map((one) => `${one.method} ${one.url.split('?')[0]}`).sort(),
-      ['GET /api/factories', 'GET /api/factories/default/commands', 'GET /api/factories/mill/commands'],
+      ['GET /api/factories', 'GET /api/factorycommands'],
       "no schedules asked: only a factory's Settings draws them",
     );
   });
@@ -300,16 +301,29 @@ describe("the factories are read as objects and made the pages' view: the Factor
     const old = scheduleObject();
     const sent = serving(t, (url) => {
       if (url.startsWith('/api/namespaces/mill/schedules')) return scheduleList({ ...old, spec: { ...old.spec, repo: '/work/elsewhere' } });
-      if (url === '/api/factories/mill/commands') return factoryCommands();
+      if (url === '/api/factorycommands') return allFactoryCommands('mill');
       throw new Error(`no answer for ${url}`);
     });
     const read = await (factorySchedulesQuery('mill').queryFn as unknown as () => Promise<FactorySchedule[]>)();
     assert.deepEqual(read, millSchedules, "a schedule's retired repository is not carried: the factory's wiring places its runs");
     assert.deepEqual(sent.map((one) => `${one.method} ${one.url.split('?')[0]}`).sort(), [
-      'GET /api/factories/mill/commands',
+      'GET /api/factorycommands',
       'GET /api/namespaces/mill/schedules',
     ]);
     assert.equal(factorySchedulesQuery('mill').queryKey[0], 'factories');
+  });
+  test("one factory's view is its object and its lines from the one read of every factory's", async (t) => {
+    const sent = serving(t, (url) => {
+      if (url === '/api/factories/mill') return factoryObject();
+      if (url === '/api/factorycommands') return allFactoryCommands('default', 'mill');
+      throw new Error(`no answer for ${url}`);
+    });
+    const view = await (factoryViewQuery('mill').queryFn as unknown as () => Promise<unknown>)();
+    assert.deepEqual(view, factoryViewOf(factoryObject(), factoryCommands()));
+    assert.deepEqual(sent.map((one) => `${one.method} ${one.url.split('?')[0]}`).sort(), [
+      'GET /api/factories/mill',
+      'GET /api/factorycommands',
+    ]);
   });
   test('an answer that is no FactoryList is unread, naming where', async (t) => {
     serving(t, () => ({ apiVersion: 'nemia/v1', kind: 'FactoryList', metadata: {}, items: [{ ...factoryObject(), kind: 'Card' }] }));

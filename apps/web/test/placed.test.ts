@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { QueryClient } from '@tanstack/react-query';
 import type { Factory } from 'objects';
 import { loadWorkflowsIn, rereadWorkflows } from '../src/lib/placed.ts';
-import { factoryCommands, factoryList, factoryObject, scheduleList } from './factory.fixture.ts';
+import { allFactoryCommands, factoryList, factoryObject, scheduleList } from './factory.fixture.ts';
 import { apiAnswers } from './network.ts';
 
 /** A factory as the objects list it, on `repos`. */
@@ -23,16 +23,17 @@ function answering(t: { onTestFinished: (fn: () => void) => void }, factories: F
   apiAnswers(async (input) => {
     const url = String(input);
     const workflows = /^\/api\/namespaces\/[^/]+\/workflows(\?|$)/.test(url);
-    const body = url.startsWith('/api/factories/')
-      ? factoryCommands()
-      : workflows
-        ? { apiVersion: 'nemia/v1', kind: 'WorkflowList', metadata: {}, items: [] }
-        : url.startsWith('/api/namespaces/')
-          ? scheduleList()
-          : url.split('?')[0] === '/api/factories'
-            ? factoryList(...factories)
-            : [];
-    if (workflows || (!url.startsWith('/api/factories/') && !url.startsWith('/api/namespaces/'))) asked.push(url);
+    const body =
+      url === '/api/factorycommands'
+        ? allFactoryCommands(...factories.map((f) => f.metadata.name))
+        : workflows
+          ? { apiVersion: 'nemia/v1', kind: 'WorkflowList', metadata: {}, items: [] }
+          : url.startsWith('/api/namespaces/')
+            ? scheduleList()
+            : url.split('?')[0] === '/api/factories'
+              ? factoryList(...factories)
+              : [];
+    if (workflows || (url !== '/api/factorycommands' && !url.startsWith('/api/namespaces/'))) asked.push(url);
     return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
   });
   return asked satisfies string[];

@@ -9,7 +9,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { filedNamespace, INBOX_ADD_WORDS, type Args, type Card } from 'objects';
+import { filedNamespace, ideaTitleOf, INBOX_ADD_WORDS, type Args, type Card } from 'objects';
 import { asked, MINIMAL } from '../../objects.ts';
 import { listArg, said, textArg } from '../requests.ts';
 import { inputsOf, uploaded } from '../runs/start.ts';
@@ -26,13 +26,15 @@ const leftOutLines = (card: Card) =>
   );
 
 /**
- * What `nemia inbox add` prints of the card filed: a line of it, the cards it waits on, a line per label left out, and how to start it.
+ * What `nemia inbox add` prints of the card filed: a line of it, its title read off the idea sent, since the api answers it without its
+ * text (`MINIMAL`), the cards it waits on, a line per label left out, and how to start it.
  * @param card The card the api filed.
+ * @param body The idea sent, its frontmatter first where it has one.
  */
-const filedLines = (card: Card) => {
+const filedLines = (card: Card, body: string) => {
   const { name, labels } = card.metadata;
   const { spec } = card;
-  const title = (spec.body ?? '').split('\n')[0] ?? '';
+  const title = ideaTitleOf(body);
   return [
     `${name}  ${title.slice(0, 56)}${spec.workflow ? `  workflow: ${spec.workflow}` : ''}${factoryLine(card)}${labels && Object.keys(labels).length ? `  labels: ${labelsText(labels)}` : ''}`,
     ...afterLines(spec.after),
@@ -109,7 +111,7 @@ export async function inboxAdd(args: Args) {
     ...(files.length ? { files } : {}),
   };
   const card = await asked(COMMAND, (c) => c.cards.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL);
-  said(filedLines(card));
+  said(filedLines(card, body));
   warned(missingLines(card.metadata.name, card.status.labelsMissing));
   if (card.status.files?.length) said(cardFileLines(card));
   said(notTakenLines(named.notTaken.filter(([, at]) => !typedHere(at))));

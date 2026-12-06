@@ -91,6 +91,12 @@ export function filedNamespace(body: string, factory?: string) {
   return (block === undefined ? undefined : FACTORY_LINE.exec(block)?.[2]) ?? DEFAULT_NAMESPACE;
 }
 
+/**
+ * The first line of the idea `body`, under its frontmatter where it opens with one: the title a client prints of a card it filed. Pure.
+ * @param body The idea's text, its frontmatter first where it has one.
+ */
+export const ideaTitleOf = (body: string) => body.replace(FRONTMATTER, '').split('\n')[0] ?? '';
+
 /** A field of the card's spec, described by its key's meaning. */
 const described = <S extends Schema.Top>(schema: S, key: CardKey) => schema.annotate({ description: CARD_KEY_MEANINGS[key] });
 

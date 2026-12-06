@@ -17,6 +17,15 @@ export {
   type CardState,
   type CardWaitKind,
 } from './card.ts';
-export { CARD_FILE_REF, CARD_PHASES, CardAttach, CardFileRef, CardFileStatus, filedNamespace, type CardPhase } from './card.ts';
+export {
+  CARD_FILE_REF,
+  CARD_PHASES,
+  CardAttach,
+  CardFileRef,
+  CardFileStatus,
+  filedNamespace,
+  ideaTitleOf,
+  type CardPhase,
+} from './card.ts';
 export { headline } from './headline.ts';
 export { CardLabelLeftOut, CardQueue, CardResend, CardResent, RunResend, RunResent } from './card.ts';

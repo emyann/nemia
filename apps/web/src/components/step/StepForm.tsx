@@ -290,7 +290,7 @@ function KeyInput({
       break;
     }
     case 'flag':
-      control = <FlagKey field={field} value={value} given={given} onFlag={(v) => set(key, v as never)} />;
+      control = <FlagKey field={field} value={value as boolean | null} given={given} onFlag={(v) => set(key, v as never)} />;
       break;
     case 'schema':
       control = <SchemaInput form={form} label={key} step={step} schemas={schemas} update={update} given={given} />;
@@ -313,7 +313,7 @@ function FlagKey({
   onFlag,
 }: {
   field: KeyField;
-  value: unknown;
+  value: boolean | null;
   given: string | null;
   onFlag: (value: boolean | null) => void;
 }) {

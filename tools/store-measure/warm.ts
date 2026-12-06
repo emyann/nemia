@@ -150,6 +150,8 @@ export type WarmMeasure = {
   perRun: { bytes: number; ms: number } | null;
   /** The milliseconds of the pass's status step, a span of each profiled pass. */
   statusStep: Spread;
+  /** The runs the last warm pass judged in full: how many, and by each clause that held a run out of rest (`restBlockers`), their ids. */
+  judgedInFull: { runs: number; byClause: Record<string, string[]> };
   sites: Site[];
   nemiaSites: Site[];
   resident: WarmResident;
@@ -203,6 +205,17 @@ function spanTimer(name: string) {
     }),
   });
   return { tracer, times };
+}
+
+/**
+ * The runs a pass judged in full, off the clauses its answer carries for each (`blockers`): how many, and the ids each clause held out.
+ * @param pass What the pass answered.
+ */
+function heldOut(pass: { runs?: { run: { id: string }; blockers?: string[] }[] }) {
+  const byClause: Record<string, string[]> = {};
+  const held = (pass.runs ?? []).filter((r) => r.blockers !== undefined);
+  for (const r of held) for (const clause of r.blockers ?? []) (byClause[clause] ??= []).push(r.run.id);
+  return { runs: held.length, byClause } satisfies WarmMeasure['judgedInFull'];
 }
 
 /** The passes of the allocation measure: each under the profiler, with nothing else running, and what each read and spawned. */
@@ -273,7 +286,8 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const cost = await profiled(pass, asked.passes, fence, root);
     const statusStep = spreadOf(timer.times);
     const resident = await windowed(s, pass, asked);
-    return { counts, ...cost, statusStep, resident };
+    const judgedInFull = heldOut(await pass());
+    return { counts, ...cost, statusStep, judgedInFull, resident };
   } finally {
     await s.built.runtime.dispose();
   }
@@ -334,6 +348,15 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
     ['pass allocated p50, MB (max)', (m) => `${mb(m.pass.bytes.p50)} (${mb(m.pass.bytes.max)})`],
     ['per run held: KB, ms', (m) => (m.perRun ? `${one(m.perRun.bytes / 1e3)}, ${m.perRun.ms.toFixed(3)}` : '—')],
     ['status step p50, ms (n)', (m) => (m.statusStep ? `${one(m.statusStep.p50)} (${m.statusStep.count})` : '—')],
+    [
+      'runs judged in full (by clause)',
+      (m) =>
+        m.judgedInFull
+          ? `${m.judgedInFull.runs} (${Object.entries(m.judgedInFull.byClause)
+              .map(([clause, ids]) => `${clause} ${ids.length}`)
+              .join(', ')})`
+          : '—',
+    ],
     ['resident p50, MB', (m) => one(m.resident.rssMb.p50)],
     ['resident peak, MB', (m) => one(m.resident.rssMb.peak)],
     ['used heap p50, peak, MB', (m) => `${one(m.resident.heapMb.p50)}, ${one(m.resident.heapMb.peak)}`],
@@ -416,6 +439,7 @@ export async function main(args: readonly string[]) {
       perRun:
         numbers.counts.runs === 0 ? null : { bytes: p50((p) => p.bytes) / numbers.counts.runs, ms: p50((p) => p.ms) / numbers.counts.runs },
       statusStep: numbers.statusStep,
+      judgedInFull: numbers.judgedInFull,
       sites: numbers.sites,
       nemiaSites: numbers.nemiaSites,
       resident: numbers.resident,

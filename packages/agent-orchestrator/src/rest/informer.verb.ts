@@ -24,6 +24,9 @@
  * which never waits. A process that will tick closes the gate when it is made (`awaitingFirstPass`), and it opens whatever the pass does
  * (`firstPassOver`): a process that never ticks never waits.
  *
+ * A run the pass advanced without acting was judged off the views that advance read (`made`, `judgementOfRead`), so the pass reads its
+ * tasks once; any other is judged off a listing.
+ *
  * `WF_VERIFY_REST=1` judges each run the informer answers afresh too, and a read whose answer differs is refused (`answered`): a change
  * it missed is a bug in what it watches. Such a read hands the store nothing from memory (`given`). A verb: it reads the feed
  * through the client, the store's stamps and the tips its reader gives, and writes nothing.
@@ -34,10 +37,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { Context, Effect, Latch, Layer } from 'effect';
 import type { Engine } from '../runtime-client.ts';
 import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index.ts';
+import type { Refusal } from '../refusal/refusal.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { StampIndex } from '../runs/stamps.store.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
-import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf } from '../summary/judgement.verb.ts';
+import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
 import { followedFeed } from './rest.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
 import type { Run as RunObject } from '../object/run.model.ts';
@@ -310,6 +315,24 @@ const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld' } 
 >;
 
 /**
+ * Dies naming the run whose stamp the process's index holds otherwise than a whole read of the keyspace does (`WF_VERIFY_REST`):
+ * a write the changes it replays missed.
+ * @param read Reads the stamps, which it does through no index where given none.
+ * @param stamps The stamps the index gave.
+ */
+const stampsVerified = (read: () => Effect.Effect<ReadonlyMap<string, string>, Refusal>, stamps: ReadonlyMap<string, string>) =>
+  Effect.gen(function* () {
+    const whole = yield* Effect.provideService(read(), StampIndex, undefined);
+    const wrong = [...new Set([...stamps.keys(), ...whole.keys()])].find((id) => stamps.get(id) !== whole.get(id));
+    if (wrong !== undefined)
+      return yield* Effect.die(
+        new Error(
+          `The stamp index holds a different stamp for ${wrong} than the keyspace does (WF_VERIFY_REST): the changes it replays miss a write.`,
+        ),
+      );
+  });
+
+/**
  * The informer brought up to the engine's feed (`followedFeed`) and the store stamped: made before the read takes a record, so what
  * changes between the two is read as changed on the next read, never missed. A read made while the feed cannot be read serves and keeps
  * nothing. The feed is read through `e`, `verify` is `WF_VERIFY_REST` as the caller's environment gives it, the tips a kept value is
@@ -325,7 +348,9 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
   const needsMemo = yield* NeedsMemory;
   const fed = yield* followedFeed(e, memo);
   const readTo = memo.cursor;
-  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const door = (yield* RunDoor).runs;
+  const stamps = yield* door.stamps();
+  if (verify) yield* stampsVerified(door.stamps, stamps);
   const heads = new Map<string, ReadonlyMap<string, string>>();
   const now = (repo: string) => {
     const at = path.resolve(repo);
@@ -407,6 +432,44 @@ export const informerRead = <T, O = unknown>(
   same?: (kept: T, fresh: T) => boolean,
 ) => Effect.andThen(memo.firstPass.await, informerReadNow(e, memo, verify, git, same));
 
+/** What a read judges runs by besides the runs: where branches stand, the store's runs, what the pass made, and whether it is verified. */
+type JudgedBy = {
+  readonly git: BranchReader;
+  readonly store?: (() => readonly Run[]) | undefined;
+  readonly made?: ((run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>) | undefined;
+  readonly verify: boolean;
+};
+
+/**
+ * `runs` judged: each the pass made a judgement of (`made`) taken as made, the others judged off one listing (`judgementsOf`). Where the
+ * read is verified every run is judged off the listing too, and one that was made differently is refused.
+ * @param e The engine.
+ * @param home The store's root folder.
+ * @param runs The runs to judge.
+ * @param by What they are judged by besides.
+ */
+const judgedByPass = Effect.fnUntraced(function* (e: Engine, home: string, runs: readonly Run[], by: JudgedBy) {
+  const own = new Map<string, JudgedOrWhy>();
+  const afresh: Run[] = [];
+  for (const run of runs) {
+    const one = by.made === undefined ? undefined : yield* by.made(run);
+    if (one !== undefined) own.set(run.id, one);
+    if (one === undefined || by.verify) afresh.push(run);
+  }
+  const listed: Judgements =
+    afresh.length || by.made === undefined
+      ? yield* judgementsOf(e, home, afresh, by.git, by.store)
+      : { runs: new Map(), views: new Map(), unreadable: new Map() };
+  for (const [id, made] of own) {
+    const fresh = listed.runs.get(id);
+    if (by.verify && 'judgement' in made && fresh !== undefined && 'judgement' in fresh && !sameJudgement(made.judgement, fresh.judgement))
+      throw new Error(
+        `The pass judged ${id} from its own read differently from a fresh judgement (WF_VERIFY_REST): something it was judged on is not read the same.`,
+      );
+  }
+  return { ...listed, runs: new Map([...own, ...listed.runs]) } satisfies Judgements;
+});
+
 /**
  * `runs` judged through the informer's `read`: each one it serves (`kept`) from memory, the rest judged off one listing
  * (`judgementsOf`) and kept, at rest or not (`restingOf`), in the pass now running — and on a verified read every one judged afresh too
@@ -419,6 +482,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
   read: InformerRead<Judgement>,
   git: BranchReader,
   store?: () => readonly Run[],
+  made?: (run: Run) => Effect.Effect<JudgedOrWhy | undefined, Refusal>,
 ) {
   const out = new Map<string, JudgedOrWhy>();
   const toJudge: Run[] = [];
@@ -430,7 +494,7 @@ export const informedJudgements = Effect.fn('informedJudgements')(function* (
     }
     if (!kept || read.verify) toJudge.push(run);
   }
-  const fresh = yield* judgementsOf(e, home, toJudge, git, store);
+  const fresh = yield* judgedByPass(e, home, toJudge, { git, store, made, verify: read.verify });
   for (const run of toJudge) {
     const one = fresh.runs.get(run.id);
     if (one === undefined) continue;

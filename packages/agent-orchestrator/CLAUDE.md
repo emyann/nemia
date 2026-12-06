@@ -269,6 +269,13 @@ of its kind, never from an older file that looks alike:
   and `STATUS_BACKSTOP` has not passed. A process holds an index of the records, not the records (`StatusIndex`, `statusIndexLayer`): each
   one's fingerprint, state, outcome and finish time at its revision, so the writer compares fingerprints and a list asked by state counts off
   the rows and decodes only its page's records.
+- **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
+  `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
+  first read or a refused watch reads the three prefixes whole. The proposals' phases are kept the same way (`ProposalPhases`,
+  `proposalPhasesLayer`): `proposals.inPhases` decodes only the records whose revision moved. A run the pass advanced without acting is
+  judged once, off the views its advance read (`judgementOfRead`, handed to `informedJudgements` as `made`), where those views are every
+  task it has and it waits on no run; any other is judged off a listing. `WF_VERIFY_REST=1` compares the stamp index with a whole read and
+  each judgement the pass made with one made afresh.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's

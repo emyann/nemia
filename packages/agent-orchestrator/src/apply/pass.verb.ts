@@ -5,7 +5,7 @@
  * write refuses is said in the daemon's log and left for the next pass; the pass itself goes on.
  */
 import { Effect } from 'effect';
-import type { Proposal } from 'objects';
+import { PROPOSAL_PHASES, type Proposal } from 'objects';
 import { StoreRoot } from '../config/root.store.ts';
 import { ProposalsAct, type ProposalsActed } from './act.verb.ts';
 import type { Run } from '../record/record.ts';
@@ -16,6 +16,9 @@ import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { CLAIM_LAPSED, PROPOSAL_PASS } from '../proposal/index.ts';
 import { identify } from '../daemon/daemon.store.ts';
 import type { Identity } from '../daemon/daemon.ts';
+
+/** The phases a pass acts on or settles: the others are left, so their records are not decoded (`inPhases`). */
+const ACTING_PHASES = PROPOSAL_PHASES.filter((phase) => PROPOSAL_PASS[phase] !== 'leave');
 
 /**
  * Each listed run's state as the pass read it: its judged status where it was judged, else unread; a run not listed is gone.
@@ -70,9 +73,8 @@ export const proposalsPass = Effect.fn('proposalsPass')(function* (
   const door = (yield* ProposalDoor).proposals;
   const moved: string[] = [];
   for (const factory of yield* door.factories()) {
-    for (const proposal of yield* door.list(factory)) {
+    for (const proposal of yield* door.inPhases(factory, ACTING_PHASES)) {
       const pass = PROPOSAL_PASS[proposal.status.phase];
-      if (pass === 'leave') continue;
       const did = pass === 'settle' ? yield* settled(factory, proposal, holder) : yield* acted(factory, proposal, place, stateOf);
       if (did) moved.push(`${factory}/${proposal.metadata.name}`);
     }

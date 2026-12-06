@@ -26,6 +26,7 @@ import {
   type KeyTxn,
 } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
+import { stampsOf } from './stamps.store.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -510,28 +511,6 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
       }),
     ),
   );
-
-/** The revision of each run's record, asks and markers in `held`, joined by run. */
-const stampsOf = (held: Held) =>
-  Effect.gen(function* () {
-    const ks = yield* held;
-    const parts = new Map<string, string[]>();
-    const add = (id: string, part: string) => parts.set(id, [...(parts.get(id) ?? []), part]);
-    if (ks !== undefined) {
-      for (const [key, revision] of yield* ks.revisions(RUNS_PREFIX)) add(key.slice(RUNS_PREFIX.length), `record=${revision}`);
-      for (const [key, revision] of [...(yield* ks.revisions(ASKS_PREFIX))].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-        const rest = key.slice(ASKS_PREFIX.length);
-        const slash = rest.indexOf('/');
-        add(rest.slice(0, slash), `${rest.slice(slash + 1)}=${revision}`);
-      }
-      for (const [key, revision] of [...(yield* ks.revisions(RUNMARKS_PREFIX))].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-        const rest = key.slice(RUNMARKS_PREFIX.length);
-        const slash = rest.indexOf('/');
-        add(rest.slice(0, slash), `mark:${rest.slice(slash + 1)}=${revision}`);
-      }
-    }
-    return new Map([...parts].map(([id, p]) => [id, p.join(';')]));
-  });
 
 /** What `run` writes as its record: its cancellation left out where a person's marker holds it, as it is composed on read. */
 const bareValue = (run: Run, cancelled: boolean) => {

@@ -64,6 +64,39 @@ export const offerOf: OfferOf = (row, given) => {
 };
 
 /**
+ * A description as one line: its line breaks and runs of white space one space, its closing periods dropped; null where nothing is left.
+ * What `lineOf` is handed, so that what it proves holds of a description as a SKILL.md writes it.
+ * @param description The description as its SKILL.md says it, or null where none reads.
+ */
+export const oneLineOf = (description: string | null) =>
+  (description ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/[\s.]+$/, '')
+    .trim() || null;
+
+/**
+ * What `description` says after `opener`, where it opens with it and says something after; null elsewhere.
+ * @param description The description, as `oneLineOf` gives it.
+ * @param opener The words it may open with.
+ */
+const after = (description: string, opener: string) =>
+  description.startsWith(opener) && description.length > opener.length ? description.slice(opener.length) : null;
+
+/**
+ * What a description says after an opener that already says when, or null where it opens with none.
+ * @param description The description, as `oneLineOf` gives it.
+ */
+const afterWhen = (description: string) => {
+  const use = after(description, 'Use when ');
+  if (use !== null) return use;
+  const it = after(description, 'Use it when ');
+  if (it !== null) return it;
+  const skill = after(description, 'Use this skill when ');
+  if (skill !== null) return skill;
+  return after(description, 'When ');
+};
+
+/**
  * What the picker offers to write for the skill just added: nothing where the instructions name it already (its name in backticks), else a
  * line, "Load the `name` skill when …", prefilled from its description: what the description says after an opening "Use when" or "When",
  * else "the work calls for it" and the description whole.
@@ -71,22 +104,18 @@ export const offerOf: OfferOf = (row, given) => {
  * @param body The instructions of the layer it is added to.
  */
 export const lineOf: LineOf = (skill, body) => {
-  if (body.includes(`\`${skill.name}\``)) return { kind: 'named' };
-  const said = (skill.description ?? '')
-    .replace(/\s+/g, ' ')
-    .replace(/[\s.]+$/, '')
-    .trim();
-  const rest = said.replace(/^(?:use (?:this skill |it )?)?when\s+/i, '');
-  const when = rest !== said && rest.length > 0 ? rest : said.length > 0 ? `the work calls for it: ${said}` : 'the work calls for it';
-  return { kind: 'offer', line: `Load the \`${skill.name}\` skill when ${when}.` };
+  if (body.includes('`' + skill.name + '`')) return { kind: 'named' };
+  const when =
+    skill.description === null ? 'the work calls for it' : (afterWhen(skill.description) ?? 'the work calls for it: ' + skill.description);
+  return { kind: 'offer', line: 'Load the `' + skill.name + '` skill when ' + when + '.' };
 };
 
 /**
  * The instructions with the line written at their end, as a paragraph of its own.
- * @param body The instructions of the layer, as written.
+ * @param body The instructions of the layer, with no white space at their end (`trimEnd`).
  * @param line The line to write, one line with no white space around it.
  */
-export const withLine: WithLine = (body, line) => (body.trim().length === 0 ? `${line}\n` : `${body.trimEnd()}\n\n${line}\n`);
+export const withLine: WithLine = (body, line) => (body.length === 0 ? line + '\n' : body + '\n\n' + line + '\n');
 
 /**
  * A skill's form as a person types it: its name (its folder), a title, what it does, and its instructions, each a line or a text as

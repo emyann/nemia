@@ -6,18 +6,21 @@
  *
  * - `lineOf`: `named` where the instructions already name the skill (its name in backticks), so nothing is offered; else `offer`, the
  *   line prefilled from the skill's description: `Load the \`<name>\` skill when <when>.`, where `<when>` is what the description says
- *   after an opening `Use when`, `Use it when`, `Use this skill when` or `When`, or else `the work calls for it: <description>`, or, with
- *   no description, `the work calls for it`. The description's line breaks and runs of spaces read as one space; its closing periods are
- *   dropped, so the line ends on one.
- * - `withLine`: the instructions with the line written as a paragraph of its own at their end. Pure.
+ *   after an opening `Use when `, `Use it when `, `Use this skill when ` or `When `, or else `the work calls for it: <description>`, or,
+ *   with no description, `the work calls for it`. The description is handed over as one line (`oneLineOf`, src/lib/skills.ts: its line
+ *   breaks and runs of spaces one space, its closing periods dropped, null where nothing is left), a precondition the verifier, which
+ *   reads no regular expression, holds the caller to; so the line is one line ending on one period: the exact words of each case say
+ *   so, with no law of their own.
+ * - `withLine`: the instructions, handed over with no white space at their end (the caller's `trimEnd`, which the verifier cannot reason
+ *   about), with the line written as a paragraph of its own at their end. Pure.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
-/** A skill as its line names it: its name, its folder's, and what its SKILL.md says it is for; null where none reads. */
+/** A skill as its line names it: its name, its folder's, and what its SKILL.md says it is for, as one line; null where none reads. */
 export type LinedSkill = {
   /** The skill's name, its folder's. */
   readonly name: string;
-  /** What the skill is for, as its SKILL.md's `description:` says; null where none reads. */
+  /** What the skill is for, as its SKILL.md's `description:` says, in one line with no closing period; null where none reads. */
   readonly description: string | null;
 };
 
@@ -25,30 +28,43 @@ export type LinedSkill = {
 export type LineOffer = { readonly kind: 'named' } | { readonly kind: 'offer'; readonly line: string };
 
 /** Whether `body` names the skill `name`: its name in backticks, as a line of `lineOf`'s writes it. */
-const names = (body: string, name: string) => body.includes(`\`${name}\``);
+const names = (body: string, name: string) => body.includes('`' + name + '`');
 
 /** How every line of `lineOf`'s opens. */
-const opening = (name: string) => `Load the \`${name}\` skill when `;
+const opening = (name: string) => 'Load the `' + name + '` skill when ';
 
-/** The opening of a description that already says when: `Use when`, `Use it when`, `Use this skill when`, `When`. */
-const WHEN_OPENER = /^(?:use (?:this skill |it )?)?when\s+/i;
+/** What `description` says after `opener`, where it opens with it and says something after; null elsewhere. */
+const after = (description: string, opener: string) =>
+  description.startsWith(opener) && description.length > opener.length ? description.slice(opener.length) : null;
 
-/** A description as one line, its runs of white space one space, its closing periods dropped; empty for none. */
-const words = (description: string | null) =>
-  (description ?? '')
-    .replace(/\s+/g, ' ')
-    .replace(/[\s.]+$/, '')
-    .trim();
-
-/** What a description says after its opener, where it opens by saying when and says something after; null elsewhere. */
+/** What a description says after an opener that already says when (`Use when `, `Use it when `, `Use this skill when `, `When `). */
 const afterOpener = (description: string | null) => {
-  const said = words(description);
-  const rest = said.replace(WHEN_OPENER, '');
-  return rest !== said && rest.length > 0 ? rest : null;
+  if (description === null) return null;
+  const use = after(description, 'Use when ');
+  if (use !== null) return use;
+  const it = after(description, 'Use it when ');
+  if (it !== null) return it;
+  const skill = after(description, 'Use this skill when ');
+  if (skill !== null) return skill;
+  return after(description, 'When ');
 };
 
+/** Whether `text` is one line: no line break in it. */
+const oneLine = (text: string) => !text.includes('\n') && !text.includes('\r');
+
 const lineOfSpec = spec<(skill: LinedSkill, body: string) => LineOffer>({
-  requires: ({ input: [skill] }) => skill.name.length > 0 && !/\s/.test(skill.name),
+  requires: ({ input: [skill] }) =>
+    skill.name.length > 0 &&
+    !skill.name.includes(' ') &&
+    !skill.name.includes('\t') &&
+    oneLine(skill.name) &&
+    (skill.description === null ||
+      (skill.description.length > 0 &&
+        skill.description === skill.description.trim() &&
+        oneLine(skill.description) &&
+        !skill.description.includes('  ') &&
+        !skill.description.includes('\t') &&
+        !skill.description.endsWith('.'))),
   ensures: {
     namedExactlyWhereTheInstructionsNameIt: {
       description: 'Nothing is offered exactly where the instructions already name the skill, in backticks',
@@ -58,37 +74,25 @@ const lineOfSpec = spec<(skill: LinedSkill, body: string) => LineOffer>({
       description: 'The line offered opens by naming the skill and saying when to load it',
       condition: ({ input: [skill], output }) => output.kind !== 'offer' || output.line.startsWith(opening(skill.name)),
     },
-    theLineIsOneLine: {
-      description: 'The line offered is one line, whatever line breaks the description holds',
-      condition: ({ output }) => output.kind !== 'offer' || !/[\r\n]/.test(output.line),
-    },
-    theLineEndsOnOnePeriod: {
-      description: 'The line offered ends on one period, whatever periods the description closes on',
-      condition: ({ output }) => output.kind !== 'offer' || (output.line.endsWith('.') && !output.line.endsWith('..')),
-    },
     aDescriptionThatSaysWhenIsTakenAsTheWhen: {
       description: 'A description that opens by saying when gives the line its words after that opener',
       condition: ({ input: [skill], output }) => {
         const rest = afterOpener(skill.description);
-        return output.kind !== 'offer' || rest === null || output.line === `${opening(skill.name)}${rest}.`;
+        return output.kind !== 'offer' || rest === null || output.line === opening(skill.name) + rest + '.';
       },
     },
     anyOtherDescriptionFollowsTheWorkCallsForIt: {
       description: 'A description that does not open by saying when follows "the work calls for it", whole',
-      condition: ({ input: [skill], output }) => {
-        const said = words(skill.description);
-        return (
-          output.kind !== 'offer' ||
-          said.length === 0 ||
-          afterOpener(skill.description) !== null ||
-          output.line === `${opening(skill.name)}the work calls for it: ${said}.`
-        );
-      },
+      condition: ({ input: [skill], output }) =>
+        output.kind !== 'offer' ||
+        skill.description === null ||
+        afterOpener(skill.description) !== null ||
+        output.line === opening(skill.name) + 'the work calls for it: ' + skill.description + '.',
     },
     noDescriptionSaysTheWorkCallsForIt: {
-      description: 'A skill with no description, or one of white space alone, is to be loaded when the work calls for it',
+      description: 'A skill with no description is to be loaded when the work calls for it',
       condition: ({ input: [skill], output }) =>
-        output.kind !== 'offer' || words(skill.description).length > 0 || output.line === `${opening(skill.name)}the work calls for it.`,
+        output.kind !== 'offer' || skill.description !== null || output.line === opening(skill.name) + 'the work calls for it.',
     },
   },
 });
@@ -97,19 +101,19 @@ const lineOfSpec = spec<(skill: LinedSkill, body: string) => LineOffer>({
 export type LineOf = Implementation<typeof lineOfSpec>;
 
 const withLineSpec = spec<(body: string, line: string) => string>({
-  requires: ({ input: [, line] }) => line.length > 0 && line === line.trim() && !/[\r\n]/.test(line),
+  requires: ({ input: [body, line] }) => body === body.trimEnd() && line.length > 0 && line === line.trim() && oneLine(line),
   ensures: {
     theInstructionsAreKept: {
-      description: 'The instructions are kept as written, but the white space they end on',
-      condition: ({ input: [body], output }) => output.startsWith(body.trimEnd()),
+      description: 'The instructions are kept as written',
+      condition: ({ input: [body], output }) => output.startsWith(body),
     },
     noInstructionsIsTheLineAlone: {
-      description: 'Instructions of nothing, or of white space alone, become the line',
-      condition: ({ input: [body, line], output }) => body.trim().length > 0 || output === `${line}\n`,
+      description: 'Instructions of nothing become the line',
+      condition: ({ input: [body, line], output }) => body.length > 0 || output === line + '\n',
     },
     theLineIsAParagraphOfItsOwn: {
       description: 'Under instructions that say something, the line is a paragraph of its own, after one blank line, ending the text',
-      condition: ({ input: [body, line], output }) => body.trim().length === 0 || output === `${body.trimEnd()}\n\n${line}\n`,
+      condition: ({ input: [body, line], output }) => body.length === 0 || output === body + '\n\n' + line + '\n',
     },
   },
 });

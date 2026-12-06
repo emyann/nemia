@@ -5,7 +5,7 @@ import { copySkill, skillsQuery, type SkillPlace, type SkillRow } from '../../li
 import { type GivenSkill } from '../../lib/api/library.ts';
 import { invalidateSkills } from '../../lib/agentWrites';
 import { skillList, withoutSkill, withSkill } from '../../lib/agents';
-import { costWords, givenRows, lineOf, offerOf, PLACE_LABELS, withLine } from '../../lib/skills';
+import { costWords, givenRows, lineOf, offerOf, oneLineOf, PLACE_LABELS, withLine } from '../../lib/skills';
 import { GivenSkills, SkillSourceBadge } from './AgentParts';
 import { Pending, Reading, ReadingLines } from '@/components/look';
 import { Skeleton } from '@/components/ui/ds';
@@ -332,7 +332,7 @@ function LineOffer({
   body: string;
   onBody: (body: string) => void;
 }) {
-  const offer = lineOf({ name, description }, body);
+  const offer = lineOf({ name, description: oneLineOf(description) }, body);
   const [typed, setTyped] = useState<string | null>(null);
   if (offer.kind === 'named') {
     return (
@@ -354,7 +354,7 @@ function LineOffer({
         variant="outlined"
         size="xsmall"
         isDisabled={line.length === 0 || /[\r\n]/.test(line)}
-        onPress={() => onBody(withLine(body, line))}
+        onPress={() => onBody(withLine(body.trimEnd(), line))}
       >
         Write the line
       </Button>

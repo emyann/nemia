@@ -58,6 +58,8 @@ const ENGINE_VERBS = {
   compact: { changes: 'all' },
   feed: { phase: 'journals', changes: 'none' },
   watch: { changes: 'none' },
+  ended: { changes: 'none' },
+  look: { changes: 'none' },
   io: { changes: 'none' },
   tallied: { changes: 'none' },
   hold: { changes: 'all' },

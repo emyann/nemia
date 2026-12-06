@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from 'react';
+import { lazy, Suspense, useRef, type CSSProperties } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { createRootRouteWithContext, Outlet, redirect, useMatches, useRouter, useRouterState } from '@tanstack/react-router';
@@ -16,15 +16,16 @@ import { factoryRedirect } from '@/lib/factoryAddress';
 import { LinkRefusal } from '@/components/frame/LinkRefusal';
 import { NewerRelease } from '@/components/frame/NewerRelease';
 import { SetupBanner } from '@/components/frame/SetupBanner';
-import { ViewerSheet } from '@/components/view/ViewerSheet';
 import { SnackbarRegion } from '@/components/ui/ds';
 import { barSearch } from '@/lib/bar';
 import { trySearch } from '@/lib/tryAddress';
-import { viewSearch } from '@/lib/viewAddress';
+import { viewOf, viewSearch } from '@/lib/viewAddress';
 import { useFeed } from '@/lib/useFeed';
 import { NemiaChatProvider } from '@/lib/useNemiaChat';
 import { useFrameSize } from '@/lib/useFrameSize';
 import { useScrollMark } from '@/lib/useScrollMark';
+
+const ViewerSheet = lazy(() => import('@/components/view/ViewerSheet').then((m) => ({ default: m.ViewerSheet })));
 
 /** Where the router's devtools button stands in a dev build: beside the query's, over the machine bar's left end. */
 const ROUTER_TOOLS_AT: CSSProperties = { left: '4.5rem', bottom: '2.5rem' };
@@ -68,10 +69,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * once for the whole page: what moves on it is read again at once, the polls slow while its stream is open, and the gauges say which.
  * Her chat is held over the whole frame too (`NemiaChatProvider`), one stream of hers for the visit, which the sheet and the chat page
  * both read, so neither a navigation nor a bar taking the sheet closes it or opens another. Over the page, the viewer's sheet shows
- * the step's file the address's `?view=` names (`ViewerSheet`), its own place, which Back closes. Over the machine bar, the frame's
- * one host of the kit's snackbar (`SnackbarRegion`), where a write whose thing leaves the page says so (`sayWritten`), so a snackbar
- * outlives the page that wrote it. The devtools of a dev build sit over the machine bar's left end. React Aria's `RouterProvider`
- * sends every React Aria link, pressed with Enter or clicked, through the router, so no link loads the whole page again.
+ * the step's file the address's `?view=` names (`ViewerSheet`), its own place, which Back closes, and loaded once an address
+ * names a file. Over the machine bar, the frame's one host of the kit's snackbar (`SnackbarRegion`), where a write whose thing leaves
+ * the page says so (`sayWritten`), so a snackbar outlives the page that wrote it. The devtools of a dev build sit over the
+ * machine bar's left end. React Aria's `RouterProvider` sends every React Aria link, pressed with Enter or clicked, through the
+ * router, so no link loads the whole page again.
  */
 function Root() {
   const path = useRouterState({ select: (state) => state.location.pathname });
@@ -79,6 +81,7 @@ function Root() {
   const frame = useMatches({
     select: (matches) => matches.reduce<PageSpan>((span, match) => match.staticData?.frame ?? span, 'wide'),
   });
+  const viewing = useRouterState({ select: (state) => viewOf((state.location.search as Record<string, unknown>).view) !== undefined });
   const router = useRouter();
   const feed = useFeed();
   useScrollMark();
@@ -120,7 +123,11 @@ function Root() {
                 <FrameSheet path={path} feed={feed} />
               </div>
               <MachineBar path={path} feed={feed} />
-              <ViewerSheet />
+              {viewing && (
+                <Suspense fallback={null}>
+                  <ViewerSheet />
+                </Suspense>
+              )}
               <SnackbarRegion className="bottom-[calc(var(--frame-foot)+1rem)]" />
             </div>
           </FrameSidebarProvider>

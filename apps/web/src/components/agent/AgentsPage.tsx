@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { AgentCard } from './AgentCard';
 import { SkillLink } from './AgentParts';
@@ -11,21 +11,6 @@ import { storeQuery } from '@/lib/api/store';
 import { matches, useFilterText } from '@/lib/listFilter';
 import { PLACE_LABELS } from '@/lib/skills';
 import type { PagePlace } from '@/lib/api/workflows';
-
-/**
- * What the Agents page loads before it draws: your agents and your folders, and the skills, which it draws once they come.
- * @param client The board's query client.
- */
-export const loadAgents = (client: QueryClient) =>
-  Promise.all([client.ensureQueryData(agentsQuery), client.ensureQueryData(storeQuery), client.prefetchQuery(skillsQuery)]);
-
-/**
- * What a factory's Agents page loads before it draws: the factory's own agents, then all the Agents page loads.
- * @param client The board's query client.
- * @param factory The factory's name.
- */
-export const loadFactoryAgents = (client: QueryClient, factory: string) =>
-  Promise.all([client.ensureQueryData(factoryAgentsQuery(factory)), loadAgents(client)]);
 
 /**
  * A factory's Agents page: the Agents page with the factory's own agents listed first, under the factory's name.

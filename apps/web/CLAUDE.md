@@ -461,6 +461,10 @@ here.
   `UnreadAnswer`, never a refusal. A schema the board still keeps gives its type (`typeof XSchema.Type`), never a type written beside it.
 - `Schema.Union` takes the first member that decodes and drops the keys it does not know: put a member that owns more keys before one it
   extends (`objects`' `StepArtifact`, `RunDecision`), and prove the order with an answer the wrong order strips.
+- The frame's root reaches only what every page draws. A bar's body (`OpenBar`), her chat (`HerPanel`), the start form (`FactoryStart`) and the
+  file viewer (`__root.tsx`) are `lazy`; a route's loader, `validateSearch` and pending component take nothing from a page's module (`lib/routeLoads.ts`
+  holds the loaders). The router's plugin splits `pendingComponent` too (`vite.config.ts`), and a PostCSS plugin there ships each font face as woff2
+  alone. `test/e2e/pages/008-home-files.ts` refuses a run page's chunk among Home's preloads and a woff in the stylesheet.
 
 ## Node tests of `src`
 

@@ -58,7 +58,7 @@ for (const [name, options] of polled) {
     const { signals, arrival } = holding();
     const client = new QueryClient();
     const key: QueryKey = options.queryKey;
-    client.setQueryData(key, 'stale');
+    client.setQueryData(key, 'stale', { updatedAt: 0 });
     const observer = new QueryObserver(client, { ...options, refetchInterval: false, staleTime: 0, retry: false } as never);
     t.onTestFinished(observer.subscribe(() => {}));
     await arrival(0);

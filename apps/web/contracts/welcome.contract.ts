@@ -46,3 +46,51 @@ const welcomeAskedSpec = spec<(pieces: readonly WelcomePieceRead[], skipped: boo
 
 /** `welcomeAsked`'s type, which src/lib/welcome.ts takes. */
 export type WelcomeAsked = Implementation<typeof welcomeAskedSpec>;
+
+/**
+ * What Home does as a person enters it (`homeEntry`, src/lib/welcome.ts): `wait`, drawn but inert, until the readiness read answers;
+ * `home`, the page as it is; or `welcome`, sent on to `/welcome`.
+ */
+export type HomeEntry = 'wait' | 'home' | 'welcome';
+
+/** Whether `pieces` say a fresh store: no harness activated and no factory filed. */
+const fresh = (pieces: readonly WelcomePieceRead[]) => !pieces.some(activated) && !pieces.some(filed);
+
+/**
+ * Home is drawn without waiting on the readiness read, the slowest of its reads, and waits on it only where its answer could send the
+ * person to the welcome: never once they skipped in this browser, and never where the factories read already lists a factory of the
+ * store's own, which a fresh store has none of. A readiness read that fails sends nowhere, as soon as it fails.
+ */
+const homeEntrySpec = spec<
+  (pieces: readonly WelcomePieceRead[] | undefined, failed: boolean, listsAFactory: boolean, skipped: boolean) => HomeEntry
+>({
+  ensures: {
+    aSkipStaysAtOnce: {
+      description: 'A person who skipped in this browser stays on Home at once, whatever the readiness read says or has yet to say',
+      condition: ({ input: [, , , skipped], output }) => !skipped || output === 'home',
+    },
+    aListedFactoryStaysAtOnce: {
+      description: 'Where the factories read lists a factory of the store’s own, Home stays at once: the store is no fresh one',
+      condition: ({ input: [, , listsAFactory], output }) => !listsAFactory || output === 'home',
+    },
+    aFailedReadStays: {
+      description: 'A readiness read that failed, with no answer to read, leaves the person on Home',
+      condition: ({ input: [pieces, failed], output }) => !(pieces === undefined && failed) || output === 'home',
+    },
+    waitsOnlyForAnAnswerThatCouldSendOn: {
+      description:
+        'Home waits exactly while the readiness read has neither answered nor failed, the person has not skipped, and no factory is listed',
+      condition: ({ input: [pieces, failed, listsAFactory, skipped], output }) =>
+        (output === 'wait') === (pieces === undefined && !failed && !listsAFactory && !skipped),
+    },
+    theAnswerDecides: {
+      description:
+        'Once the readiness read answered, a fresh store goes to the welcome and any other stays on Home, unless skipped or a factory is listed',
+      condition: ({ input: [pieces, , listsAFactory, skipped], output }) =>
+        pieces === undefined || listsAFactory || skipped ? true : output === (fresh(pieces) ? 'welcome' : 'home'),
+    },
+  },
+});
+
+/** `homeEntry`'s type, which src/lib/welcome.ts takes. */
+export type HomeEntryOf = Implementation<typeof homeEntrySpec>;

@@ -26,6 +26,8 @@ export default {
   route: `/runs/${FAKE.id}`,
   expect: async (page) => {
     const { id } = FAKE;
+    const asked = (response: { url: () => string }) => new URL(response.url()).pathname === `/api/runs/${id}`;
+    const firstPoll = page.waitForResponse(asked);
     const step = SESSION.step;
     const first = `${id}-${step}`;
     const second = `${first}-2`;
@@ -35,6 +37,8 @@ export default {
     const { panel, lifecycle } = await openDebug(part, first);
     const completed = lifecycle.locator('[data-state="completed"][data-lit]');
     await expectVisible(completed, `${step}'s task settled: completed lit`);
+    await idle(page);
+    await firstPoll;
     await idle(page);
     let reads = 0;
     page.on('request', (request) => {

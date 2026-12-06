@@ -8,6 +8,7 @@ import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { Run, RunList, RunUnjudged } from 'objects';
 import { RunRecordRead, type RunClock, type RunOutcome, type StepCost } from 'objects';
 import { pace } from '../feed.ts';
+import { askOnMount } from './mounted.ts';
 import { selectorKey } from './selector.ts';
 import { call, partOf, read, runs, type RunListQuery } from './objects.ts';
 import { factoryIn } from './namespace.ts';
@@ -131,7 +132,8 @@ const labelled = (query: RunListQuery, selector: string | undefined) =>
 /**
  * The frame (`GET /api/runs?fieldSelector=status.state!=finished`, or `/api/namespaces/<factory>/runs` for one factory, `default` naming
  * the runs of none): the runs that wait and move with the counts, what the board's frame reads on every page. Keyed `['runs-open']`, and
- * `['runs-open', factory]` for one factory; read again on each event of the workflow feed (`useFeed`), and paced as `runsSelectedQuery` is.
+ * `['runs-open', factory]` for one factory; read again on each event of the workflow feed (`useFeed`), and paced as `runsSelectedQuery` is;
+ * a mount takes an answer a loader read a moment before (`askOnMount`).
  * @param factory The factory whose runs are read, by its namespace (`default` the runs of none); undefined for every factory.
  * @param selector A label selector the runs are taken by; undefined or blank for every run.
  */
@@ -140,6 +142,7 @@ export const openRunsQuery = (factory?: string, selector?: string) =>
     queryKey: [...(factory === undefined ? ['runs-open'] : ['runs-open', factory]), ...selectorKey(selector)],
     queryFn: ({ signal }) => listOf(factory, labelled({ fieldSelector: OPEN_SELECTOR }, selector), signal).then(openOf),
     refetchInterval: () => pace(5_000),
+    refetchOnMount: askOnMount,
   });
 
 /**

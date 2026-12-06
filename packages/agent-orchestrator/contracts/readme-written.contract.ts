@@ -1,39 +1,77 @@
 /**
- * The README a write of a workflow writes (agent-orchestrator, src/folder/folder.ts), whichever writer writes it: the library's write
- * (`PUT /api/workflows/<name>`) and a proposal's apply, and the preview of the spec a proposal will hold once written (`mergedSpec`).
+ * What a write of a workflow writes into its README (agent-orchestrator, src/folder/folder.ts), whichever writer writes it: the library's
+ * write (`PUT /api/workflows/<name>`), a proposal's apply, and the preview of the spec a proposal will hold once written (`mergedSpec`).
  *
- * A Workflow's `spec.readme` is the folder's README as its file holds it, frontmatter and all, so a README given with a frontmatter of its
- * own is the whole file, written exactly as given: a Workflow read and proposed back writes its README unchanged. A README given with no
- * frontmatter of its own is the instruction alone, written under the frontmatter the README on disk opens with (none where it opens with
- * none), so a writer that edits the instruction alone — the board's builder, which shows `status.readmeBody` — keeps the needs and the
- * other keys that frontmatter declares. None given leaves the README as it is: the write writes none (undefined).
+ * A Workflow's spec says three parts of its README: its `description` (the frontmatter's `description:` line), its `needs` (the
+ * frontmatter's `needs:` list) and its `body` (the text below the frontmatter). A part the write gives is written as given, `null` and an
+ * empty list included, which take the part away; a part it leaves out keeps the README's own. The write writes nothing where every part it
+ * gives says what the README on disk says already, so a Workflow read and proposed back leaves its README byte for byte.
  *
- * Whether the given text opens with a frontmatter, and the block the README on disk opens with, are read by the caller with the parser's
- * one pattern (`FRONTMATTER`, src/step/step.ts): the laws are over what it read.
+ * The caller reads the parts on disk with the parser's one pattern (`FRONTMATTER`, src/step/step.ts), keeps the frontmatter's other keys,
+ * and says whether the needs given are the disk's (`needsSame`): a list of maps compared whole, which the laws take as given.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import type { Need } from 'objects';
 
-/** A README given to a write: its text as sent, and whether that text opens with a frontmatter of its own. */
-export type ReadmeGiven = { readonly text: string; readonly ownFrontmatter: boolean };
+/** A workflow's README as its spec says it: its description line, its machine needs and its body, each none where it says none. */
+export type WorkflowPage = {
+  readonly description: string | null;
+  readonly needs: readonly Need[];
+  readonly body: string | null;
+};
 
-const readmeWrittenSpec = spec<(diskBlock: string, given: ReadmeGiven | undefined) => string | undefined>({
+/** The parts a write gives, each left out (undefined) to keep the README's own. */
+export type WorkflowPageGiven = {
+  readonly description?: string | null;
+  readonly needs?: readonly Need[];
+  readonly body?: string | null;
+};
+
+const descriptionKept = (disk: WorkflowPage, given: WorkflowPageGiven) =>
+  given.description === undefined || given.description === disk.description;
+const bodyKept = (disk: WorkflowPage, given: WorkflowPageGiven) => given.body === undefined || given.body === disk.body;
+const needsKept = (given: WorkflowPageGiven, needsSame: boolean) => given.needs === undefined || needsSame;
+
+const readmeWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiven, needsSame: boolean) => WorkflowPage | undefined>({
   ensures: {
-    noneGivenWritesNone: {
-      description: 'A write writes a README exactly when it gives one: given none, the README on disk is left as it is',
-      condition: ({ input: [, given], output }) => (given === undefined) === (output === undefined),
-    },
-    ownFrontmatterWrittenAsGiven: {
-      description: 'A README given with a frontmatter of its own is the whole file, written exactly as given',
-      condition: ({ input: [, given], output }) => given === undefined || !given.ownFrontmatter || output === given.text,
-    },
-    instructionKeepsTheDisksFrontmatter: {
+    writesExactlyWhenAPartChanges: {
       description:
-        'A README given with no frontmatter of its own is written under the frontmatter the README on disk opens with, its instruction as given',
-      condition: ({ input: [diskBlock, given], output }) =>
-        given === undefined || given.ownFrontmatter || output === diskBlock + given.text,
+        'A write writes the README exactly when a part it gives differs from the one on disk: given none, or only what the disk says, it writes nothing',
+      condition: ({ input: [disk, given, needsSame], output }) =>
+        (output === undefined) === (descriptionKept(disk, given) && bodyKept(disk, given) && needsKept(given, needsSame)),
+    },
+    givenDescriptionWritten: {
+      description: 'A description the write gives is the one written, null taking it away',
+      condition: ({ input: [, given], output }) =>
+        output === undefined || given.description === undefined || output.description === given.description,
+    },
+    leftOutDescriptionKept: {
+      description: "A description the write leaves out is the README's own",
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.description !== undefined || output.description === disk.description,
+    },
+    givenNeedsWritten: {
+      description: 'Needs the write gives are the ones written, an empty list taking them away',
+      condition: ({ input: [, given], output }) => output === undefined || given.needs === undefined || output.needs === given.needs,
+    },
+    leftOutNeedsKept: {
+      description: "Needs the write leaves out are the README's own",
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.needs !== undefined || output.needs === disk.needs,
+    },
+    givenBodyWritten: {
+      description: 'A body the write gives is the one written, null leaving the README its frontmatter alone',
+      condition: ({ input: [, given], output }) => output === undefined || given.body === undefined || output.body === given.body,
+    },
+    leftOutBodyKept: {
+      description: "A body the write leaves out is the README's own",
+      condition: ({ input: [disk, given], output }) => output === undefined || given.body !== undefined || output.body === disk.body,
     },
   },
 });
 
-/** `readmeWritten`'s type, which `src/folder/folder.ts` takes: the README a write writes, from the disk's block and the README given. */
+/**
+ * `readmeWritten`'s type, which `src/folder/folder.ts` takes: the README's parts a write writes over the disk's, or undefined where it
+ * writes nothing.
+ */
 export type ReadmeWrittenOf = Implementation<typeof readmeWrittenSpec>;

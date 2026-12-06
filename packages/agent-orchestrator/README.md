@@ -4363,7 +4363,9 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
 - **What the store takes on the disk is measured on a sweep of the daemon's, never in a pass** (`disk`, `diskOnce` in
   `src/disk/disk.verb.ts`): once the first pass has answered and every 10 minutes after (`DISK_EVERY`), it lists the store's root and
   walks every name under it, a burst of `WALK_BURST` names at a time, with `lstat` and `readdir` and no process (`walk` in
-  `src/forget/prune/freed.store.ts`). Each name is in one part: `worktrees`, `runs`, `engine` (the folder handed to the runtime),
+  `src/forget/prune/freed.store.ts`), but a root of a run the last pass found at rest is walked again only when its stamp moved or
+  an hour has passed (`DISK_REST_EVERY`, `diskWalked`, proved by `contracts/disk-walked.contract.ts`): its tally, kept with its
+  stamp, answers for it between, so a figure for a resting run may be up to an hour old. Each name is in one part: `worktrees`, `runs`, `engine` (the folder handed to the runtime),
   `checks`, `series` (`metrics/`) or `other`; a name under `runs/` or `worktrees/` is its run's, and through it its factory's, the
   default factory's for a run of none, and its part's alone for a folder of no run the last pass answered. The sweep asks the runtime,
   through the client, what it keeps by task (`kept`), and gives each task to the factory of the run that filed it (`runTasks`,
@@ -4614,6 +4616,12 @@ restart included. No pass waits on it: the place is asked off the daemon's loop.
 - **A few runs a sweep.** A sweep judges 4 runs at most (`FREE_A_SWEEP`) and removes them with one
   `git worktree remove` pass a repository, so a store with hundreds of finished runs is freed over as many
   sweeps as that takes, never in one.
+- **A run left is judged again when what it read moved.** A run judged and not freed (awaiting its merge, a
+  worktree a person must see to) costs no judgement, no `inventory` and no walk while its stamp — the
+  revisions of its record, asks and markers (`runs.stamps()`) — is the one it was judged at. A merge on the
+  base or a person's fix in a worktree writes nothing to the store, so a judgement stands for at most
+  10 minutes (`FREE_AGAIN`), and the sweep then judges again the one judged longest ago (`freeTurn`,
+  proved by `contracts/free-turn.contract.ts`). A restart judges every run once.
 - **A run that is not finished is none of its business**: in flight, failed, stopped, over its budget or
   waiting at a gate, it can still be tried again from its worktree, and nothing is asked of its place. A
   run that succeeded and waits on a person's merge is judged and left, without a word. A held run is not

@@ -32,7 +32,7 @@ import {
 import { storeGiven } from '../../test/config-given.ts';
 import type { StoreRoot } from '../config/root.store.ts';
 import { type Env, type StoreConfig, verifiesRest } from '../config/config.store.ts';
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -773,6 +773,31 @@ const withAsks = async (s: Awaited<ReturnType<typeof small>>) => {
 };
 
 describe('every input of a run at rest takes it, and it alone, out of the memo; a memo that answers otherwise than a full pass is refused', () => {
+  test('a warm pass with nothing written lists no folder of the runs and asks the place one standing a repository', async () => {
+    const s = await small({ isolated: 2 });
+    await s.measured();
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(runsDir(ROOT), old, old);
+    await s.measured();
+    const listing = vi.spyOn(fs, 'readdirSync');
+    const asking = vi.spyOn(made.place, 'ask');
+    try {
+      await s.measured();
+      assert.deepEqual(
+        listing.mock.calls.map(([at]) => String(at)).filter((at) => at.startsWith(runsDir(ROOT))),
+        [],
+        'no folder of the runs is listed: a store at rest costs a stat a folder',
+      );
+      assert.deepEqual(
+        asking.mock.calls.map(([verb]) => verb),
+        ['standing', 'standing'],
+        'and the place is asked one standing of each of the two repositories, no inventory or branch of a run at rest',
+      );
+    } finally {
+      listing.mockRestore();
+      asking.mockRestore();
+    }
+  });
   test('its record written again, word for word', async () => {
     const s = await small();
     await s.evicts('the record', (run) => plantRecord(ROOT, runKey(run.id), recordText(ROOT, runKey(run.id)) ?? ''));

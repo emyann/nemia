@@ -252,7 +252,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   `--max-old-space-size` is given (`node tools/store-measure/start.ts [--boards N] [--within s] [--json <file>] [--compare <start.json>]`, baseline
   `baselines/start1.json`), and a warm pass's allocation with the collected objects counted, its top sites and the cost per run held, then the
   resident memory over minutes of warm passes (`node tools/store-measure/warm.ts [--warmup N] [--passes N] [--seconds N] [--every ms] [--boards N]
-  [--json <file>] [--compare <warm.json>]`, baseline `baselines/warm1.json`).
+  [--json <file>] [--compare <warm.json>]`, baseline `baselines/warm1.json`; the per-pass `readdir`, `lstat`, `stat` and spawn counts the fence makes, base `baselines/warm3-base.json`, the fix `baselines/warm3.json`, their comparison `warm3-vs-base.txt`).
 - `tools/observe/` — the side Grafana for building Nemia, never shipped: `docker compose -f tools/observe/compose.yaml up -d`, the daemon
   started with `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` (the live daemon alone: a probe or a measurement goes to a held throwaway,
   `node tools/observe/render/render.ts --hold`, at the collector address it prints, and `--stop <name>` ends it; a step's command that

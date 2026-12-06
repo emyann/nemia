@@ -4,13 +4,13 @@
  * it, a file that does not read stays where it is, a file planted after the first open is imported by the next, and a read of a store
  * with nothing to import makes no file. Which act each file gets is `importAct`'s, proved by `contracts/kind-import.contract.ts`.
  */
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { scratch } from 'test-kit/scratch';
-import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
+import { asideOf, IMPORT_FRESH, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
 import { keyspaceFile, RECORD_CEILING } from './keyspace.store.ts';
 
 /** A toy kind: each `toys/<name>.json` that reads as JSON, at `/registry/toys/<name>`. */
@@ -117,4 +117,51 @@ test("a keyspace an older release made at the umask's modes is made its owner's 
   await valueAt(root, '/registry/toys/a');
   assert.equal(fs.statSync(path.dirname(keyspaceFile(root))).mode & 0o777, 0o700);
   assert.equal(fs.statSync(keyspaceFile(root)).mode & 0o777, 0o600);
+});
+
+/** The folder `toys/` of `root` with its change time put `ms` before now. */
+const aged = (root: string, ms: number) => {
+  const when = new Date(Date.now() - ms);
+  fs.utimesSync(path.join(root, 'toys'), when, when);
+};
+
+/** The times `dir` was listed while `fn` ran. */
+const listings = async (dir: string, fn: () => Promise<unknown>) => {
+  const spy = vi.spyOn(fs, 'readdirSync');
+  try {
+    await fn();
+    return spy.mock.calls.filter(([at]) => String(at) === dir).length;
+  } finally {
+    spy.mockRestore();
+  }
+};
+
+test('a second open over a folder changed long ago lists no folder', async () => {
+  const root = scratch('wf-import-');
+  planted(root, 'a', '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  aged(root, IMPORT_FRESH * 10);
+  await valueAt(root, '/registry/toys/a');
+  const seen = await listings(path.join(root, 'toys'), () => valueAt(root, '/registry/toys/a'));
+  assert.equal(seen, 0);
+});
+
+test('a file planted after the mark moves the change time and is imported', async () => {
+  const root = scratch('wf-import-');
+  planted(root, 'a', '{"a":1}');
+  await valueAt(root, '/registry/toys/a');
+  aged(root, IMPORT_FRESH * 10);
+  await valueAt(root, '/registry/toys/a');
+  planted(root, 'b', '{"b":1}');
+  assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
+});
+
+test('a file planted while the mark was fresh is imported though the change time is put back', async () => {
+  const root = scratch('wf-import-');
+  planted(root, 'a', '{"a":1}');
+  await valueAt(root, '/registry/toys/a');
+  const before = fs.statSync(path.join(root, 'toys'));
+  planted(root, 'b', '{"b":1}');
+  fs.utimesSync(path.join(root, 'toys'), before.atime, before.mtime);
+  assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
 });

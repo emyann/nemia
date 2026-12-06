@@ -17,6 +17,9 @@ import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.st
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 
+/** The prefixes of the keyspace that hold the bindings, a factory's and the store's: what a reader of who is bound wakes on. */
+export const BINDINGS_PREFIXES = ['/registry/rolebindings/', '/registry/clusterrolebindings/'] as const;
+
 /**
  * One object of access control as the store keeps it: its namespace (null where store-wide), its name, when it was written, its spec,
  * who wrote it (`user`, the person, where absent; or `template`, kept from a factory's tree), and for a template's ClusterRoleBinding

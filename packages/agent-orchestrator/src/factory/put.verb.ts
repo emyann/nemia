@@ -96,7 +96,7 @@ const skillOverridesRefusal = (name: string, overrides: readonly (readonly [stri
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
  * revisions policy, cost lines, label values, radius and first workflow, in one write of its record, at the `resourceVersion` it was read
  * at. Refused before anything is written: `Missing` for a name no factory has (`factoryApplyRefusal`), `Invalid` for a change of its
- * hires, volumes, template or level, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
+ * hires, volumes or template, or a part the wiring or the settings refuse, `Conflict` for a record that moved since it was read.
  */
 export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null }, FactoryPutInput> = {
   input: FactoryPutInput,

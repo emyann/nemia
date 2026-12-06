@@ -43,8 +43,8 @@ On their no, where none fits, or where the one that fits lists a problem, say so
 
 `nemia factory add <name> --volume <path|url>:rw`, a `--volume` for each repository it works on, as an absolute path or a git URL, and `:ro` for a folder every step only reads. A factory may be filed with none and given its volumes after, with `nemia apply -f volume.yaml -n <name> (spec.path the repository, spec.readOnly false)`.
 
-A factory has its own level, `nemia level <level> --factory <name>`, and follows the store's until it has one. Its level is the person's
-to set: you never raise it.
+You act in a factory through a RoleBinding naming the agent `nemia` there (`edit` to act, `admin` to answer too). It is the person's to
+write, `nemia apply -f binding.yaml -n <name>`: you never bind yourself.
 
 ## 4. Its workflows, agents and skills, written into yours
 

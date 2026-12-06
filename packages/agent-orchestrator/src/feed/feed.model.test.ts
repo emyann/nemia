@@ -31,7 +31,7 @@ const NEMIA = {
   selectors: [...DEFAULT_SELECTORS],
   digestEvery: DEFAULT_DIGEST_EVERY,
   from: 120,
-  scope: { atLeast: 'semi-auto' },
+  scope: { agent: 'nemia' },
 };
 
 describe("a feed's cursor is a whole byte from 0, checked on create and read as any number", () => {
@@ -64,7 +64,7 @@ describe('a subscription decodes as its store lists one, and one its writer woul
   const rows: Record<string, object> = {
     'no selector': { ...NEMIA, selectors: [] },
     'a digest not above zero minutes': { ...NEMIA, digestEvery: 0 },
-    'a floor that is no level': { ...NEMIA, scope: { atLeast: 'never' } },
+    'a scope that names no agent': { ...NEMIA, scope: {} },
   };
   for (const [row, sub] of Object.entries(rows)) test(`REFUSED: ${row}`, () => assert.equal(Schema.is(Subscription)(sub), false));
 });

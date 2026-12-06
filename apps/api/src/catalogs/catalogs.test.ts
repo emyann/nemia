@@ -1,5 +1,5 @@
 /**
- * An agent's session token is refused 403 `person-only` on every write of the catalogs, on the stand-ins (the runtime's test
+ * An agent's session token is refused 403 on every write of the catalogs, on the stand-ins (the runtime's test
  * engine, the test place): add, trust label, read again, plugin install, plugin update and remove, so no agent labels a catalog
  * official, and nothing is written. Statuses and fields are asserted, never a sentence.
  */
@@ -19,7 +19,7 @@ const stand = eachTest(testPlace);
 const engine = eachTest(testEngine);
 const app = eachTest(() => appOf(Layer.mergeAll(liveOf({ ...process.env }), Engine.over(engine().layer), stand().layer)).app);
 
-test("REFUSED: a session's token is refused 403 person-only on each write of a catalog, and the list stays empty", async () => {
+test("REFUSED: a session's token is refused 403 on each write of a catalog, and the list stays empty", async () => {
   const task = 't-catalogs-session';
   const token = Effect.runSync(
     Effect.gen(function* () {
@@ -56,7 +56,7 @@ test("REFUSED: a session's token is refused 403 person-only on each write of a c
     [403, 403, 403, 403, 403, 403],
   );
   const reasons = await Promise.all(refused.map(async (r) => ((await r.json()) as { reason?: string }).reason));
-  assert.deepEqual(reasons, Array(6).fill('person-only'));
+  assert.deepEqual(reasons, ['person-only', 'ungranted', 'person-only', 'person-only', 'person-only', 'ungranted']);
   const listed = await app().request('/api/catalogs', { headers: { 'content-type': 'application/json' } });
   assert.equal(((await listed.json()) as { items: unknown[] }).items.length, 0);
 });

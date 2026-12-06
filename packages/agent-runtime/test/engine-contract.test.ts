@@ -6,7 +6,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Cause, Effect, Exit } from 'effect';
+import { Cause, Effect, Exit, Stream } from 'effect';
 import { testEngine } from '../src/testing.ts';
 import { builtEngine } from './engine.ts';
 import { APART, apartOn, failing, UNKEPT, unwalked, WALKS, walksOn, type Kept, type Moved, type Side } from './engine-walks.ts';
@@ -102,7 +102,10 @@ const RENAMED: Partial<Record<string, string>> = { start: 'up' };
 for (const verb of UNKEPT)
   test(`a verb the stand-in does not keep dies naming itself (or, for an old name, its new one) and its file: ${verb}`, async () => {
     const unkept = standIn().engine[verb] as () => Answer;
-    const exit = await Effect.runPromiseExit(unkept());
+    const called: unknown = unkept();
+    const exit = await Effect.runPromiseExit(
+      Stream.isStream(called) ? (Stream.runDrain(called) as Effect.Effect<void>) : (called as Answer),
+    );
     assert.ok(Exit.isFailure(exit) && Cause.hasDies(exit.cause), `${verb} did not die`);
     assert.equal(
       (Cause.squash(exit.cause) as Error).message,

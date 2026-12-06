@@ -1,6 +1,6 @@
 /**
- * What Nemia's routes take and answer (`NemiaGroup`, nemia-api.ts): where she is (`NemiaLevel`) and the write of her level and each
- * factory's (`NemiaLevelSet`); the facts she keeps (`NemiaMemory`); an agent's rules for auto (`PolicyList`), a rule confirmed as the
+ * What Nemia's routes take and answer (`NemiaGroup`, nemia-api.ts): where she is (`NemiaStatus`); the facts she keeps (`NemiaMemory`); an
+ * agent's rules for auto (`PolicyList`), a rule confirmed as the
  * person read it (`PolicyRuleConfirm`), the agent's proposal (`PolicyProposal`) and what its rules reach (`PolicyReach`); her chat — a
  * page of it (`ChatHistory`), each event (`ChatEvent`), what is sent, answered, read and stopped, the stream's frames
  * (`ChatStreamEvent`).
@@ -16,44 +16,20 @@ import {
   CHAT_FROM,
   ENGINE_PHASES,
   NEMIA_STATES,
-  LEVELS,
   NEVER_HOLDS,
   POLICY_REACHES,
   RULE_ANSWERS,
   RULE_ORIGINS,
 } from './words.ts';
 
-/** A level by its word. */
-const LevelWord = Schema.Literals(LEVELS);
-
-/** A raise of a factory's level in force: the level it is raised to, and when it ends. */
-export const LevelRaise = Schema.Struct({
-  level: LevelWord.annotate({ description: 'The level the factory is raised to.' }),
-  until: Schema.String.annotate({ description: 'When the raise ends, as an ISO 8601 time.' }),
-});
-
 /**
- * A factory's level as Nemia reads it: the level now, its own default (`default`, the store's where it has none of its own), its own
- * (`own`, null where it follows the store's), and the raise in force (`raise`, null for none).
- */
-export const FactoryLevel = Schema.Struct({
-  factory: Schema.String.annotate({ description: "The factory's name." }),
-  level: LevelWord.annotate({ description: 'The level in force for the factory now.' }),
-  default: LevelWord.annotate({ description: "The factory's own default level, or the store's where it has none of its own." }),
-  own: Schema.NullOr(LevelWord).annotate({ description: "The factory's own default level; null where it follows the store's." }),
-  raise: Schema.NullOr(LevelRaise).annotate({ description: 'The raise of its level in force, with when it ends; null for none.' }),
-});
-
-/**
- * Where Nemia is, as `nemia level --json` prints it: the store's level and since when, her task, its phase and its session where one is
+ * Where Nemia is, as `nemia status --json` prints it: her task, its phase and its session where one is
  * filed, how a person reaches her session (`reach`), its web link (`bridge`, null where not bridged), where she is as one word
  * (`state`), whether it runs an older definition than the one built in (`outdated`), what her ended sessions cost (`spend`), what a person
- * allowed her at a prompt (`allows`), each factory's level, the default factory first, and why the keeper could not trust her folder
+ * allowed her at a prompt (`allows`), the bindings that name her (`bindings`), and why the keeper could not trust her folder
  * (`untrusted`, null where it is trusted or the write was not refused), and why the keeper's last beat failed (`unkept`).
  */
-export const NemiaLevel = Schema.Struct({
-  level: LevelWord.annotate({ description: "The store's level (`nemia level <level>`): manual, semi-auto or auto." }),
-  since: Schema.NullOr(Schema.String).annotate({ description: 'When the store took its level; null where its level was never set.' }),
+export const NemiaStatus = Schema.Struct({
   task: Schema.NullOr(Schema.String).annotate({ description: "Her task's id; null where none was ever filed." }),
   phase: Schema.NullOr(Schema.Literals(ENGINE_PHASES)).annotate({
     description: 'The phase of her task as the engine says it; null where it is not filed.',
@@ -90,7 +66,15 @@ export const NemiaLevel = Schema.Struct({
       'What her sessions cost, counted as each ends: dollars, and how many sessions were measured and not; null where her task is not filed.',
   }),
   allows: Schema.Array(Schema.String).annotate({ description: 'The allow rules a person gave her at a prompt.' }),
-  factories: Schema.Array(FactoryLevel).annotate({ description: "Each factory's level, the default factory first." }),
+  bindings: Schema.Array(
+    Schema.Struct({
+      factory: Schema.NullOr(Schema.String).annotate({
+        description: 'The factory the binding is in; null for a ClusterRoleBinding, which reaches every factory.',
+      }),
+      binding: Schema.String.annotate({ description: "The binding's name." }),
+      role: Schema.String.annotate({ description: 'The role the binding gives her there.' }),
+    }),
+  ).annotate({ description: 'Each RoleBinding and ClusterRoleBinding that names her: where she is bound, and to what role.' }),
   untrusted: Schema.NullOr(Schema.String).annotate({
     description:
       "Why the keeper could not give her harness's trust to her folder, naming the fix, while her session is not filed for it; null where her folder is trusted, or the keeper's write was not refused: the keeper trusts her folder itself.",
@@ -104,19 +88,6 @@ export const NemiaLevel = Schema.Struct({
     description:
       "Why the keeper's last beat failed, and since when, whatever state she is in; null where its last beat kept her or none failed.",
   }),
-});
-
-/**
- * A write of a level, as `nemia level` takes it: the store's `level`; or with `factory` that factory's default, raised for a stretch
- * (`for`, like `2h`) or its raise ended (`end`). Nothing given reads where she is.
- */
-export const NemiaLevelSet = Schema.Struct({
-  level: Schema.optionalKey(
-    LevelWord.annotate({ description: "The level to set: the store's, or with `factory` that factory's default." }),
-  ),
-  factory: Schema.optionalKey(Schema.String.annotate({ description: 'The factory whose level is raised or whose raise is ended.' })),
-  for: Schema.optionalKey(Schema.String.annotate({ description: 'How long the raise lasts, as a duration like `2h`.' })),
-  end: Schema.optionalKey(Schema.Boolean.annotate({ description: "Whether to end the factory's raise." })),
 });
 
 /** The facts Nemia keeps: the folder they are in, their names, and the words of the one asked (`fact`, null where none was). */
@@ -315,7 +286,7 @@ export const GateReach = Schema.Struct({
 
 /**
  * What an agent's rules reach, as `nemia policy reach --json` prints it: the agent; the factory read, and the run where one was named
- * (null where none); the factory's level now; how many of the steps at their gate the rules in force reach (`reach`); a row for each such
+ * (null where none); how many of the steps at their gate the rules in force reach (`reach`); a row for each such
  * step (`gates`); the rules suggested for the steps no rule reaches, each with its words; the whole proposal to propose them by
  * (`proposal`, what the agent proposed already with the suggestions added, for `PUT /api/policy/:name/proposal`); and each workflow
  * attached to the factory that does not load, with why.
@@ -324,7 +295,6 @@ export const PolicyReach = Schema.Struct({
   agent: Schema.String.annotate({ description: 'The agent whose rules were read.' }),
   factory: Schema.String.annotate({ description: 'The factory whose steps at their gate were read.' }),
   run: Schema.NullOr(Schema.String).annotate({ description: 'The run read, where one was named (?run=); null where a factory was.' }),
-  level: LevelWord.annotate({ description: "The factory's level now." }),
   reach: Schema.Literals(POLICY_REACHES).annotate({
     description: 'How many of the steps at their gate the rules in force reach: all, some or none.',
   }),

@@ -1,14 +1,14 @@
 /**
  * The words the client prints of the api's answers, on answers built by hand: `nemia passes`' (`passesLines`), `nemia series`'
  * (`seriesLines`), `nemia quota`'s (`quotaLines`), `nemia stats`' (`statsLines`, `statsLine`, `healthLines`), whose numbers the
- * orchestrator's stats tests hold on a store, and `nemia level`'s (`levelLines`), whose data the orchestrator's `nemia-keeper.test.ts`
+ * orchestrator's stats tests hold on a store, and `nemia status`'s (`statusLines`), whose data the orchestrator's `nemia-keeper.test.ts`
  * holds. A number nothing measured reads `—`, never 0.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   NEMIA_STATES,
-  type NemiaLevel,
+  type NemiaStatus,
   type PassesRead,
   Quota,
   QuotaWindow,
@@ -18,7 +18,7 @@ import {
   StatsStepRow,
 } from 'objects';
 import { passesLines, seriesLines } from '../src/commands/rest/meters.ts';
-import { levelLines } from '../src/commands/rest/nemia.ts';
+import { statusLines } from '../src/commands/rest/nemia.ts';
 import { quotaLines } from '../src/commands/rest/quota.ts';
 import { healthLines, statsLine, statsLines, type StatsRead } from '../src/commands/rest/stats-lines.ts';
 
@@ -436,11 +436,9 @@ describe('`statsLines` and `statsLine`: the stats in words, — where nothing wa
   });
 });
 
-/** Where Nemia is with nothing filed, `more` over it. */
-const where = (more: Partial<typeof NemiaLevel.Type> = {}) =>
+/** Where Nemia is with nothing filed and no binding, `more` over it. */
+const where = (more: Partial<typeof NemiaStatus.Type> = {}) =>
   ({
-    level: 'manual',
-    since: null,
     task: null,
     phase: null,
     sessionId: null,
@@ -450,49 +448,48 @@ const where = (more: Partial<typeof NemiaLevel.Type> = {}) =>
     outdated: false,
     spend: null,
     allows: [],
-    factories: [{ factory: 'default', level: 'manual', default: 'manual', own: null, raise: null }],
+    bindings: [],
     untrusted: null,
     unkept: null,
     ...more,
-  }) satisfies typeof NemiaLevel.Type;
+  }) satisfies typeof NemiaStatus.Type;
 
-test("`nemia level`'s lines: the store, each factory and its raise, her session, why her folder could not be trusted, her spend and how to reach her", () => {
-  assert.deepEqual(levelLines(where()), [
-    'Nemia: the store at manual',
-    'factories (a raise ends by itself, read as it passes):',
-    "  default: manual (the store's level, for runs in no factory)",
+test("`nemia status`'s lines: each binding that names her, her session, why her folder could not be trusted, her spend and how to reach her", () => {
+  assert.deepEqual(statusLines(where()), [
+    'Nemia is bound nowhere: no binding names her, so the keeper keeps no session (nemia apply -f binding.yaml -n <factory>)',
     'she is resting: no task of hers is open and nobody wants her; a message in her chat wakes her',
   ]);
   for (const state of NEMIA_STATES) {
-    const said = levelLines(where({ state })).filter((line) => line.startsWith('she is '));
+    const said = statusLines(where({ state })).filter((line) => line.startsWith('she is '));
     assert.equal(said.length, 1, `one line for ${state}`);
     assert.ok(said[0]?.startsWith(`she is ${state}: `), said[0]);
   }
   assert.ok(
-    !levelLines(where({ untrusted: 'fix it' })).some((line) => line.startsWith('she is untrusted')),
+    !statusLines(where({ untrusted: 'fix it' })).some((line) => line.startsWith('she is untrusted')),
     'the state line comes from the state, not from another field',
   );
-  assert.ok(!levelLines(where()).some((line) => line.includes('older definition')), 'current: nothing said of it');
-  hasLine(levelLines(where({ outdated: true })), /older definition/);
-  const raise = { level: 'semi-auto' as const, until: '2026-11-12T12:00:00.000Z' };
-  const words = levelLines(
+  assert.ok(!statusLines(where()).some((line) => line.includes('older definition')), 'current: nothing said of it');
+  hasLine(statusLines(where({ outdated: true })), /older definition/);
+  const words = statusLines(
     where({
-      level: 'semi-auto',
-      since: '2026-11-12T10:00:00.000Z',
       task: 'nemia',
       phase: 'working',
       reach: ['nemia chat'],
       state: 'kept',
       spend: { usd: 0.004, measured: 1, unmeasured: 2 },
       untrusted: 'the file did not read: fix it',
-      factories: [{ factory: 'mill', level: 'semi-auto', default: 'manual', own: null, raise }],
+      bindings: [
+        { factory: 'mill', binding: 'nemia', role: 'edit' },
+        { factory: null, binding: 'everywhere', role: 'admin' },
+      ],
     }),
   );
-  hasLine(words, /^Nemia: the store at semi-auto since 2026-11-12T10:00:00\.000Z$/);
-  hasLine(words, /^ {2}mill: semi-auto until 2026-11-12T12:00:00\.000Z, then manual \(the store's\)$/);
+  assert.equal(words[0], 'Nemia is bound:');
+  hasLine(words, /^ {2}mill: edit \(RoleBinding nemia\)$/);
+  hasLine(words, /^ {2}every factory: admin \(ClusterRoleBinding everywhere\)$/);
   hasLine(words, /^her session nemia: working$/);
   hasLine(words, /^her folder could not be trusted.*the file did not read: fix it$/);
-  assert.ok(!levelLines(where({ level: 'semi-auto' })).some((line) => line.includes('trusted')), 'no refusal: nothing said of her trust');
+  assert.ok(!statusLines(where()).some((line) => line.includes('trusted')), 'no refusal: nothing said of her trust');
   hasLine(words, /^spent \$0\.004 over 1 session ended, 2 not measured;/);
   assert.deepEqual(words.slice(words.indexOf('reach her:')), ['reach her:', '  nemia chat']);
 });

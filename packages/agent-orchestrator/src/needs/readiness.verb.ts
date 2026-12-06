@@ -42,7 +42,7 @@ import { WorkflowDoor } from '../workflows/workflows.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { EngineService, tried, trustedFolder } from '../runtime-client.ts';
 import { latestTurnCheck, turnHarnesses } from '../harness-turn/harness-turn.verb.ts';
-import { nemiaDir, readUntrusted } from '../nemia/level.store.ts';
+import { nemiaDir, readUntrusted } from '../nemia/nemia.store.ts';
 import { archiveInstall, type Running } from '../release/index.ts';
 import { toolsNeed, toolsNemia } from '../release/nemia-link.store.ts';
 import { latestRelease, runningRelease } from '../release/version.verb.ts';

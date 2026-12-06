@@ -9,7 +9,7 @@ import { access } from './access.ts';
 import { audit } from './audit.ts';
 import { authWhoami } from './auth.ts';
 import { series } from './meters.ts';
-import { level } from './nemia.ts';
+import { status } from './nemia.ts';
 import { boardOpen, pairingsApprove, pairingsLs } from './pairing.ts';
 import { logs, memory } from './reads.ts';
 import { server } from './server.ts';
@@ -22,7 +22,7 @@ export const REST_RUNNERS: Readonly<Record<RestCommand, Runner>> = {
   stats,
   series,
   server,
-  level,
+  status,
   memory,
   'pairings ls': pairingsLs,
   'pairings approve': pairingsApprove,

@@ -7,7 +7,8 @@
  *
  * It builds the runtime's `Engine` service (`agent-runtime`) once, changed in one verb: `file`, so that every task the orchestrator
  * files is `queued` and starts only once the runtime admits it under the ceiling `engine()` gives it. What the verbs do with the
- * runtime — file a task, view one, tick, admit, stop one, read its logs, say something to it, read the feed — are the verbs of that
+ * runtime — file a task, view one, tick, admit, stop one, read its logs, say something to it, read the feed, hear a session's end
+ * (`ended`), look at the live sessions (`look`) — are the verbs of that
  * service, each an Effect, which every verb takes as it is and every test hands one of (`engineOf` over a layer of its own). A
  * wrapper would be a second surface to keep in step with the first, and a place for behaviour to grow; this file holds none but that one.
  * A verb is an Effect program that requires the engine as a service (`EngineService`), run by its caller with `runWith`; it reads
@@ -145,7 +146,7 @@ export { refusedText } from 'agent-runtime';
  * `nemia retry` ask of a step's filed config before anything is written, and word in the step's keys (`filedRefusal`).
  */
 export { configRefusal } from 'agent-runtime';
-/** Whether a harness trusts a folder to run a long-lived session in: what `nemia level` asks before it lets the keeper file one there. */
+/** Whether a harness trusts a folder to run a long-lived session in: what the keeper asks before it files one there. */
 export { trustedFolder } from 'agent-runtime';
 /**
  * A harness's trust of a folder a factory names, in the runtime's words: read as it is now (`folderTrust`), and given (`trustFolder`),

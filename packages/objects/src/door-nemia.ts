@@ -1,9 +1,6 @@
-/** Nemia's own agent: its level, policy and chat. */
+/** Nemia's own agent: its status, policy and chat. */
 export {
-  LevelRaise,
-  FactoryLevel,
-  NemiaLevel,
-  NemiaLevelSet,
+  NemiaStatus,
   NemiaMemory,
   PolicyRule,
   ProposalPolicyRule,

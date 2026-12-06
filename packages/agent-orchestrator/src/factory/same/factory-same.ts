@@ -51,7 +51,6 @@ const HELD_FIXES = {
   hires: 'nemia apply a Hire (nemia apply -f hire.yaml -n <factory>), or nemia delete hires/<workflow>.<step> -n <factory>',
   volumes: 'nemia apply a Volume (nemia apply -f volume.yaml -n <factory>), or nemia delete volumes/<name> -n <factory>',
   template: 'nemia factory upgrade <factory> --to <x.y.z>',
-  level: 'nemia level <level> --factory <factory>',
 } as const;
 
 /** A field of a Factory's spec that a write of the Factory leaves as it is served. */

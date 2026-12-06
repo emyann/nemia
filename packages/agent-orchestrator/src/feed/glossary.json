@@ -9,15 +9,6 @@
   ],
   "terms": [
     {
-      "term": "At least",
-      "meaning": "the lowest factory level whose lines a subscription carries, and the level a factory is at least at for an agent's call to act on it (admission's scope).",
-      "type": "Level",
-      "see": {
-        "label": "Her subscription",
-        "href": "/nemia/#her-subscription"
-      }
-    },
-    {
       "term": "Conflicts pending",
       "meaning": "a Normal line about a factory, `ConflictsPending`, labelled with it (`labels.factory`): written by the tick once when the factory's `ConflictsPending` condition turns True — its upgrade waiting on a person's choice for each conflict — its note the condition's message, and not again while it stays True, a reworded message included. A wait on a person, not a fault, and one of Nemia's selectors.",
       "type": "Reason"
@@ -70,11 +61,6 @@
       "term": "Feed door",
       "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `read`, `cursorRefusal`, `append`), append-only; the files at the store's root a program is given, or a test's memory stand-in that keeps the lines as their bytes. It refuses a cursor at no line's boundary and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
       "type": "FeedDoorShape"
-    },
-    {
-      "term": "Level changed",
-      "meaning": "a Normal line about the store, `LevelChanged`, labelled with its factory (`labels.factory`): written by the tick each time a factory's level in force changes — set, raised, or a raise ended by `--end` or by its end passing — its note the level in words, a raise with its end; a factory at `manual` the feed has said nothing of gets none. A person's deed, and one of Nemia's selectors.",
-      "type": "Reason"
     },
     {
       "term": "Line",
@@ -213,7 +199,7 @@
     },
     {
       "term": "Store's line",
-      "meaning": "a line of the store itself: its pause put or lifted, or a factory's level changed.",
+      "meaning": "a line of the store itself: its pause put or lifted.",
       "type": "StoreLine"
     },
     {

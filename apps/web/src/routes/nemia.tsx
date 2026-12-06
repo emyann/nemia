@@ -1,19 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { NemiaPage } from '@/components/nemia/NemiaPage';
 import { Body, Title } from '@/components/ui/ds';
-import { levelQuery, nemiaMemoryQuery } from '@/lib/api/nemia';
+import { nemiaQuery, nemiaMemoryQuery } from '@/lib/api/nemia';
 import { policyQuery } from '@/lib/api/policy';
 import { storeQuery } from '@/lib/api/store';
 
 /**
- * Nemia's own page, at /nemia, which the line under her name in the sidebar opens: her level, her rules at Auto, her session, how to
- * reach her, what she spent and was allowed, and her memory. Its loader reads her level, her rules, her memory and the store's lines.
+ * Nemia's own page, at /nemia, which the line under her name in the sidebar opens: her bindings, her rules at Auto, her session, how to
+ * reach her, what she spent and was allowed, and her memory. Its loader reads her bindings, her rules, her memory and the store's lines.
  */
 export const Route = createFileRoute('/nemia')({
   staticData: { frame: 'reading' },
   loader: async ({ context }) => {
     await Promise.all([
-      context.queryClient.prefetchQuery(levelQuery),
+      context.queryClient.prefetchQuery(nemiaQuery),
       context.queryClient.prefetchQuery(policyQuery('nemia')),
       context.queryClient.prefetchQuery(nemiaMemoryQuery),
       context.queryClient.prefetchQuery(storeQuery),
@@ -31,9 +31,9 @@ function NemiaRoute() {
           Nemia
         </Title>
         <Body size="medium" colorRole="on-surface-variant">
-          The store's own agent, across every factory: on Semi-auto she keeps a session of her own, and what waits on you — a gate, a step's
-          question, a loop out of rounds — is asked of you first, as is a write that cannot be undone or changes your settings or a factory.
-          The rest is hers. On Auto, an answer the rules you confirmed allow is hers too.
+          The store's own agent, across every factory: where a binding names her she keeps a session of her own, and what waits on you — a
+          gate, a step's question, a loop out of rounds — is asked of you first, as is a write that cannot be undone or changes your
+          settings or a factory. The rest is hers. Bound to Admin, an answer the rules you confirmed allow is hers too.
         </Body>
       </header>
       <NemiaPage />

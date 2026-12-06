@@ -4,6 +4,7 @@
  * `roundLines`). Pure.
  */
 import { filedOn } from '../pinned/pinned.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { DEFAULT_ROUNDS, type StepSpec } from '../step/step.ts';
 import {
   andList,
@@ -583,6 +584,12 @@ export function roundDueNote(steps: readonly StepSpec[], r: Round) {
     : `round ${r.round} of ${looping ? capOf(looping) : DEFAULT_ROUNDS} due — ${r.step} asked again, and the next tick files ${r.target}`;
 }
 
+/** What a run held says of a loop that asked again, once the hold lifts: nothing where nobody holds the run. */
+const heldOnce = (run: Run) => {
+  const held = holdOf(run);
+  return held ? heldLater(held, 'once more') : undefined;
+};
+
 /**
  * A loop out of rounds, beside its looping step's line: where it stands, and the command that takes it once more — with `--budget`, past a
  * step's. On a pruned run, where it stands and why there is no more: `nemia retry --round` is refused there (`prunedRefusal`), and a note
@@ -592,7 +599,7 @@ export function roundDueNote(steps: readonly StepSpec[], r: Round) {
  * @param raise Whether a step of the loop is over its budget, so the command offered carries `--budget`.
  */
 export const exhaustedNote = (step: StepSpec, run: Run, raise = false) =>
-  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — ${run.pruned ? noMoreRounds(run.pruned) : run.hold ? heldLater(run.hold, 'once more') : `once more: nemia retry ${run.id} ${step.name} --round${raise ? ' --budget <amount>' : ''}`}`;
+  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again — ${run.pruned ? noMoreRounds(run.pruned) : (heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round${raise ? ' --budget <amount>' : ''}`)}`;
 
 /**
  * A loop whose round waits on a step's budget, beside its looping step's line: where it stands, and the command that raises the cap for the
@@ -601,7 +608,7 @@ export const exhaustedNote = (step: StepSpec, run: Run, raise = false) =>
  * @param run The run the loop is in: its round, and whether it is pruned or held.
  */
 export const heldNote = (step: StepSpec, run: Run) =>
-  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again, past a budget — ${run.pruned ? noMoreRounds(run.pruned) : run.hold ? heldLater(run.hold, 'once more') : `once more: nemia retry ${run.id} ${step.name} --round --budget <amount>`}`;
+  `${roundWord(roundOf(run, step.name), capOf(step))}, and it asked again, past a budget — ${run.pruned ? noMoreRounds(run.pruned) : (heldOnce(run) ?? `once more: nemia retry ${run.id} ${step.name} --round --budget <amount>`)}`;
 
 const noMoreRounds = (pruned: Pruned) => `no round more, since the run was ${prunedWords(pruned)}`;
 

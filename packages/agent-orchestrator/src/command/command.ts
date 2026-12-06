@@ -124,7 +124,7 @@ export const amountIn = (args: Args, key: string) => {
  * (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads itself, with no handler here:
  * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory
  * permissions`, `nemia factory server sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at
- * a shell. Her fence, the MCP port and the floor read them beside the table. This CLI runs none of them, and answers each with its help.
+ * a shell. Her fence, the MCP port and the roles read them beside the table. This CLI runs none of them, and answers each with its help.
  */
 export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 'class' | 'served' | 'only' | 'general'> & {
   readonly spec?: Spec;

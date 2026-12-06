@@ -1,2 +1,2 @@
-apps/web/src/components/nemia/NemiaPage.stories.tsx#SemiAuto
+apps/web/src/components/nemia/NemiaPage.stories.tsx#Edit
 apps/web/src/components/nemia/NemiaPage.stories.tsx#Stopped

@@ -114,7 +114,7 @@ export { CHECK_OUTPUT_WORDS, INBOX_SORTS } from './commands-reads.ts';
 export { REST_WORDS } from './commands-rest.ts';
 export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from './commands-rest-reads.ts';
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
-export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
+export { STATUS_WORDS } from './commands-rest-nemia.ts';
 export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
 export { AUDIT_WORDS, sinceOf } from './commands-rest-audit.ts';
 export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';

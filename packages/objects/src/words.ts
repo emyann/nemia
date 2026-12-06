@@ -331,12 +331,6 @@ export const SETTING_ORIGINS = ['step', 'agent', 'default'] as const;
 /** One of `SETTING_ORIGINS`. */
 export type SettingOrigin = (typeof SETTING_ORIGINS)[number];
 
-/** The levels a factory runs at, the least left to Nemia first: a person starts every run, some start themselves, or all do. */
-export const LEVELS = ['manual', 'semi-auto', 'auto'] as const;
-
-/** One of `LEVELS`. */
-export type Level = (typeof LEVELS)[number];
-
 /**
  * What a factory does with a call no role grants: `record` answers it as it always was and keeps it in the Ungranted records; `refuse`
  * answers it 403 and keeps it. A factory with no mode written is at `record`.
@@ -353,7 +347,7 @@ export const ACCESS_REFUSALS = ['ungranted'] as const;
 export type AccessRefusal = (typeof ACCESS_REFUSALS)[number];
 
 /**
- * The runtime's task phases, as Nemia's level says her session's (`NemiaLevel.phase`): the closed set a task's view stands in, held
+ * The runtime's task phases, as Nemia's status says her session's (`NemiaStatus.phase`): the closed set a task's view stands in, held
  * equal to the runtime's `TaskPhase` by the orchestrator's typecheck (`runtime-client.ts`).
  */
 export const ENGINE_PHASES = [
@@ -555,7 +549,6 @@ export const EVENT_REASONS = [
   'DaemonStarted',
   'StorePaused',
   'StoreResumed',
-  'LevelChanged',
   'NotReady',
   'Ready',
   'NemiaOutdated',
@@ -687,15 +680,6 @@ export const CALLER_KINDS = ['user', 'agent'] as const;
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
 
-/**
- * Why the api refuses what an agent asks after its roles let it through (a 403, `Forbidden`'s `reason`): a write in a factory below the
- * level the call needs, and an answer to what waits on the person that no rule of theirs lets through.
- */
-export const FLOOR_REFUSALS = ['below-level', 'waits-on-person'] as const;
-
-/** One of `FLOOR_REFUSALS`. */
-export type FloorRefusalWord = (typeof FLOOR_REFUSALS)[number];
-
 /** Who approved a proposal: the person, or an agent under a rule the person confirmed. */
 export const APPROVED_BY = ['person', 'rule'] as const;
 
@@ -739,7 +723,7 @@ export type ProposableKind = (typeof PROPOSABLE_KINDS)[number];
  * person makes (a decline, a role or its binding,
  * which an agent never approves either).
  */
-export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'not-auto', 'ungranted', 'no-rule', 'person-only'] as const;
+export const PROPOSAL_REFUSALS = ['not-waiting', 'other-factory', 'own-agent', 'ungranted', 'no-rule', 'person-only'] as const;
 
 /** One of `PROPOSAL_REFUSALS`. */
 export type ProposalRefusal = (typeof PROPOSAL_REFUSALS)[number];
@@ -1111,13 +1095,14 @@ export type MilestoneState = (typeof MILESTONE_STATES)[number];
 export const TICKET_STATES = ['waiting', 'claimable', 'claimed', 'expired'] as const;
 
 /**
- * Where Nemia's session is (`nemiaStateOf`, agent-orchestrator's src/nemia/nemia.ts), the one word `NemiaLevel.state` serves: `resting`, no
- * task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`, wanted (a factory above
- * `manual`, or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest or ended and spoken to
+ * Where Nemia's session is (`nemiaStateOf`, agent-orchestrator's src/nemia/nemia.ts), the one word `NemiaStatus.state` serves: `resting`,
+ * no
+ * task of hers open and nobody wanting her, or her last task put to rest by the keeper and settled; `due`, wanted (a binding names her,
+ * or a word of the person's waiting in her chat), no task open, and her last task, if any, put to rest or ended and spoken to
  * since; `untrusted`, as `due` but her folder not trusted by her harness, which the keeper trusts before it files her; `unkept`, as `due`
- * but the keeper's last beat failed, its words in `nemia level`; `filed`, her task open while some factory is above `manual`, not yet
+ * but the keeper's last beat failed, its words in `nemia status`; `filed`, her task open while some binding names her, not yet
  * subscribed as hers; `kept`, open and subscribed, operating; `talking`, open with
- * every factory at `manual`, in conversation with the person; `leaving`, put to rest by the keeper and not yet settled; `stopped`, her
+ * no binding naming her, in conversation with the person; `leaving`, put to rest by the keeper and not yet settled; `stopped`, her
  * task ended with no rest of the keeper's and the person silent since.
  */
 export const NEMIA_STATES = ['resting', 'due', 'untrusted', 'unkept', 'filed', 'kept', 'talking', 'leaving', 'stopped'] as const;

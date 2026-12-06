@@ -5,6 +5,7 @@
  * sub-resources, each its own read.
  */
 import { StoreRoot } from '../config/root.store.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import type { InputsWatchedBy } from '../rest/index.ts';
 import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
@@ -315,7 +316,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
     ...(run.cancelledBy ? { cancelledBy: run.cancelledBy } : {}),
     pruned: prunedOf(run),
     onDisk: { worktrees: false, files: false },
-    holdUntil: judged.holding && run.hold ? [...run.hold.until] : [],
+    holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     read: runRead(at),
     waitingOnYou: judged.waitingOnYou,
     waitingOnYouWords: judged.waitingOnYouWords,

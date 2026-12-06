@@ -1,24 +1,14 @@
 /**
- * What the floor of an agent's call judges a request of the `Api` as: the command entry its endpoint serves, read off the table's
- * `served` links (the package's `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where none
- * does, a read for a GET and out of reach otherwise (`floorEntryOf`), a write that reads under its dry-run flag a read where the
- * request's query says a dry run (`requestClassOf`, the package's one judgement of a class, which the floor and the roles' held mark
- * read alike); and the words of a refusal of the floor, each naming what the person types or clicks instead (`floorWords`). The
- * judgement is the package's (`agentFloor`), run for every endpoint by the wrapper every group is built with (`readsBounded`,
- * objects/answer-bound.ts).
+ * What a request of the `Api` is judged as: the command entry its endpoint serves, read off the table's `served` links (the package's
+ * `TABLE` and `CLI_VERBS`), the strictest for an agent where several link one endpoint, and, where none does, a read for a GET and out
+ * of reach otherwise (`entryOf`), a write that reads under its dry-run flag a read where the request's query says a dry run
+ * (`requestClassOf`, the package's one judgement of a class, which the roles' held mark and outside mark read alike). The wrapper every
+ * group is built with (`readsBounded`, objects/answer-bound.ts) reads it for every endpoint.
  */
-import {
-  CLI_VERBS,
-  FLOOR_LEAST,
-  requestClassOf,
-  TABLE,
-  type AdmissionEntry,
-  type FloorRefusal,
-  type ProposalCaller,
-} from 'agent-orchestrator';
-import { Api, DEFAULT_NAMESPACE, endpointsOfVerbs, fieldsNamed, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
+import { CLI_VERBS, requestClassOf, TABLE, type AdmissionEntry } from 'agent-orchestrator';
+import { Api, endpointsOfVerbs, fieldsNamed, type GeneralVerb, kindRoutesOf, RESOURCE_PLURALS } from 'objects';
 
-/** A class of a command once a setter's is resolved for a request, as the floor reads it. */
+/** A class of a command once a setter's is resolved for a request. */
 type Resolved = 'read' | 'act' | 'ask' | 'answer' | 'none';
 
 /** How far each class is from what runs unasked: the strictest of several entries is the one an agent's call is judged by. */
@@ -94,14 +84,14 @@ const asksKeptPart = (endpoint: string, query: unknown) => {
 };
 
 /**
- * The command entry the endpoint `endpoint` (`<group>.<endpoint>`) serves, as the floor judges a request of it by `method`: the strictest
+ * The command entry the endpoint `endpoint` (`<group>.<endpoint>`) serves, as a request of it by `method` is judged: the strictest
  * for an agent of the entries that link it; where none does, one named for the endpoint, of its class in `UNLINKED`, else a read for a
  * GET and out of reach otherwise; a read where the request asks none of the part that keeps the entry's class (`KEPT_PART`).
  * @param endpoint The endpoint, its group and name joined by a dot.
  * @param request The request: its HTTP method (a GET no entry links is a read), its query, whose `include` names the parts it asks of an
  *   endpoint that serves several, and its body, whose fields tell a write an agent proposes instead from one it asks.
  */
-export function floorEntryOf(endpoint: string, request: { readonly method: string; readonly query?: unknown; readonly payload?: unknown }) {
+export function entryOf(endpoint: string, request: { readonly method: string; readonly query?: unknown; readonly payload?: unknown }) {
   const { method, query } = request;
   if (method === 'GET' && !asksKeptPart(endpoint, query)) return { name: endpoint, class: 'read' as Resolved };
   const linked = LINKED.get(endpoint) ?? [];
@@ -112,37 +102,4 @@ export function floorEntryOf(endpoint: string, request: { readonly method: strin
     first,
   );
   return strictest;
-}
-
-/** How the person raises the factory `factory` to `least`, as admission says it: the store's for the default factory, else its own. */
-const raiseWords = (factory: string | undefined, least: string) =>
-  factory === undefined || factory === DEFAULT_NAMESPACE ? `nemia level ${least}` : `nemia level ${least} --factory ${factory}`;
-
-/**
- * The words of the floor's refusal of `route` (`<METHOD> <path>`), served as `entry`, of `caller`, for `reason`: what reached
- * past the floor, and what the person types or clicks instead. `factory` is the factory the request names, where it names one.
- * @param route The request's method and path.
- * @param entry The command entry the endpoint serves (floorEntryOf).
- * @param caller The user or agent that called.
- * @param reason Why the floor refused it.
- * @param factory The factory the request names, or undefined where it names none.
- */
-export function floorWords(
-  route: string,
-  entry: AdmissionEntry,
-  caller: ProposalCaller,
-  reason: FloorRefusal,
-  factory: string | undefined,
-) {
-  const name = caller.kind === 'agent' ? caller.agent : caller.name;
-  const held = caller.kind === 'user' ? `the user ${name}` : `the session of ${name}`;
-  const command = ![...TABLED].includes(entry)
-    ? `the board, or their own nemia`
-    : `\`nemia ${entry.name}\` with their own nemia, or the board`;
-  switch (reason) {
-    case 'below-level':
-      return `${route} acts in the factory ${factory ?? DEFAULT_NAMESPACE}, below ${FLOOR_LEAST}, which ${held} leaves alone: raising it is the person's, \`${raiseWords(factory, FLOOR_LEAST)}\`, or the person does it through ${command}.`;
-    case 'waits-on-person':
-      return `${route} answers what waits on the person, and no rule they confirmed for ${name} lets it through: the person answers it through ${command}, or confirms a rule for it (\`nemia policy ${name}\`).`;
-  }
 }

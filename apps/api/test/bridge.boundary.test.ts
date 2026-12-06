@@ -1,6 +1,6 @@
 /**
  * A bridged session's web link on the api, off the one field every task's view has (`bridge`, through the package's `bridgeOf`): a step
- * that says `remote: true` answers it on its detail (`filed.bridge`), a step that does not answers null, and Nemia's level answers it as
+ * that says `remote: true` answers it on its detail (`filed.bridge`), a step that does not answers null, and Nemia's status answers it as
  * her `bridge` and her second `reach` line, from the same field of her task's view.
  *
  * A boundary test: at shipped defaults, through the engine itself, since the link is read off the run file the holder of a session on
@@ -103,14 +103,14 @@ test("a step that says remote: true answers its session's web link on its detail
   assert.ok(down?.why, 'and why, in the runtime’s words');
 });
 
-test("Nemia's level answers her web link as her bridge and her second reach line, from her task's view's same field", async () => {
+test("Nemia's status answers her web link as her bridge and her second reach line, from her task's view's same field", async () => {
   const task = 'nemia-20261006T080000Z';
   spawned(task, BRIDGED, 'Always');
   held(task, 'bbbbbbbb-0000-4000-8000-000000000001', { url: 'https://claude.ai/code/session_01HerLink' });
   fs.mkdirSync(path.join(root, 'nemia'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'nemia', 'level.json'), JSON.stringify({ level: 'semi-auto', since: at, task }));
+  fs.writeFileSync(path.join(root, 'nemia', 'session.json'), JSON.stringify({ tasks: [task] }));
 
-  const res = await app.request('/api/level');
+  const res = await app.request('/api/nemia');
   assert.equal(res.status, 200);
   const level = (await res.json()) as { bridge: unknown; reach: string[] };
   assert.deepEqual(level.bridge, { url: 'https://claude.ai/code/session_01HerLink', why: null });

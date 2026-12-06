@@ -1173,52 +1173,20 @@ Its arguments:
 
 - include: The parts the read answers, comma-separated; the read's own where none is named.
 
-## level
+## status
 
 ```text
-  nemia level [manual|semi-auto|auto] [--factory <name> [--for <duration> | --end]]
-    Nemia, the store's own agent: bare, where she is, each factory's level and
-    how to reach her; a level sets the store's, which every factory follows
-    unless it has its own; --factory sets that factory's, --for raises it for
-    a stretch (90m, 2h, 1d; up to 7d) and --end ends the raise. semi-auto keeps
-    her session: what waits on you (a gate, a step's question, a loop out of
-    rounds, a cap) is asked of you, and a write that cannot be undone or
-    changes your settings or a factory; the rest is hers. auto is semi-auto,
-    but an answer your confirmed list allows in the run's state is given
-    unasked (nemia policy <agent>). A factory at manual is left alone, and her
-    session stops once none is above manual
+  nemia status
+    Nemia, the store's own agent: where she is, how to reach her, and each
+    binding that names her (the factory and the role). A factory she is bound
+    to nothing in is left alone; edit lets her act and asks you what waits on
+    you; admin lets her answer too, under the rules you confirmed
+    (nemia policy <agent>). Her session stops once no binding names her
 ```
 
-Reads where Nemia is: the store's level and since when, her task and its session, how a person reaches her, what her ended sessions cost, and each factory's level. Answers NemiaLevel.
+Reads where Nemia is: her task and its session, how a person reaches her, what her ended sessions cost, and each binding that names her. Answers NemiaStatus.
 
-Calls `GET /api/level`.
-
-## level_set
-
-```text
-  nemia level [manual|semi-auto|auto] [--factory <name> [--for <duration> | --end]]
-    Nemia, the store's own agent: bare, where she is, each factory's level and
-    how to reach her; a level sets the store's, which every factory follows
-    unless it has its own; --factory sets that factory's, --for raises it for
-    a stretch (90m, 2h, 1d; up to 7d) and --end ends the raise. semi-auto keeps
-    her session: what waits on you (a gate, a step's question, a loop out of
-    rounds, a cap) is asked of you, and a write that cannot be undone or
-    changes your settings or a factory; the rest is hers. auto is semi-auto,
-    but an answer your confirmed list allows in the run's state is given
-    unasked (nemia policy <agent>). A factory at manual is left alone, and her
-    session stops once none is above manual
-```
-
-Sets the store's level, or a factory's default, raised for a stretch or its raise ended, as the body says. Answers NemiaLevel, where she is after.
-
-Calls `PUT /api/level`.
-
-Its arguments:
-
-- level (<level> at a shell): The level to set: the store's, or with `factory` that factory's default.
-- factory (--factory at a shell): The factory whose level is raised or whose raise is ended.
-- for (--for at a shell): How long the raise lasts, as a duration like `2h`.
-- end (--end at a shell): Whether to end the factory's raise.
+Calls `GET /api/nemia`.
 
 ## memory
 

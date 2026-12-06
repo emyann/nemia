@@ -527,7 +527,7 @@ parts: `ListItem` for a line, `Menu` for the account, `NavigationDrawer` for the
   a list a person scans, and the drawer keeps a finger's 48 px.
 - **Ink on neutral.** A line rests on the surface, and the open one is turned over as the kit's selected parts are. The only colour is
   a count in the kit's primary, the yellow of what asks something of the person, and the at-work sign.
-- **Text is 13 px or more**, the floor of *Sizes*; the level line under her name is drawn, never a link.
+- **Text is 13 px or more**, the floor of *Sizes*; the role line under her name is drawn, never a link.
 
 ## What the kit owes this look
 

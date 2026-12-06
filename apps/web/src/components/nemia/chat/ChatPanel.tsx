@@ -25,7 +25,7 @@ import { Refusal } from '@/components/gate/Ask';
 import { CutFrame } from '@/components/look';
 import { askInWords, wordsAnswer } from '@/lib/chatFollowing';
 import { composerButton, composerWords } from '@/lib/nemia';
-import type { NemiaLevel } from '@/lib/api/nemia';
+import type { NemiaStatus } from '@/lib/api/nemia';
 import type { Presence } from '@/lib/presence';
 import type { NemiaChat } from '@/lib/useNemiaChat';
 import { cn } from '@/lib/utils';
@@ -42,7 +42,7 @@ const PANEL_CUT = 24;
 
 type Props = {
   chat: NemiaChat;
-  nemia: NemiaLevel | undefined;
+  nemia: NemiaStatus | undefined;
   presence: Presence;
   atWork: number;
   now: Date;

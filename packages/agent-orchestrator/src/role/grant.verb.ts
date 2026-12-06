@@ -58,7 +58,7 @@ export const boundGrantsFor = (factory: string | null) =>
   });
 
 /**
- * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:discovery`, `system:nemia`), each with its role's rules:
+ * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:discovery`), each with its role's rules:
  * what needs no read of the store. Pure.
  */
 export const builtinGrants = () => {

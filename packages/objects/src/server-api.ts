@@ -294,8 +294,8 @@ export type Stats = typeof Stats.Type;
 /**
  * `POST /api/subscriptions/:name`'s body, `nemia apply -f subscription.yaml`'s task and flags: the long-lived task told, the
  * selectors of the lines that
- * wake it (`-l`; waits=person where left out), the minutes a digest waits (60), and the level a run's factory is at least at. `atLeast`
- * kept as text, so a word that is no level is refused in the package's words, a 422.
+ * wake it (`-l`; waits=person where left out), the minutes a digest waits (60), and the agent whose bindings scope the lines (`agent`):
+ * only a factory a binding naming it reaches is told.
  */
 export const SubscriptionWrite = Schema.Struct({
   task: Schema.String.annotate({ description: 'The task told to the long-lived session when a line wakes it.' }),
@@ -303,7 +303,9 @@ export const SubscriptionWrite = Schema.Struct({
     Schema.Array(Schema.String).annotate({ description: 'The selectors of the lines that wake it; waits=person where left out.' }),
   ),
   digestEvery: Schema.optionalKey(describedNumber('The minutes a digest waits; 60 where left out.')),
-  atLeast: Schema.optionalKey(Schema.String.annotate({ description: "The level a run's factory is at least at; kept as text." })),
+  agent: Schema.optionalKey(
+    Schema.String.annotate({ description: 'The agent whose bindings scope the lines it is told; absent where not given.' }),
+  ),
 });
 export type SubscriptionWrite = typeof SubscriptionWrite.Type;
 
@@ -319,7 +321,7 @@ export const Subscribed = Schema.Struct({
     selectors: Schema.Array(Schema.String).annotate({ description: 'The selectors of the lines that wake it.' }),
     digestEvery: describedNumber('The minutes a digest waits.'),
     from: describedNumber("The feed's byte its news starts from."),
-    scope: Schema.optionalKey(SubscriptionScope.annotate({ description: 'Whose lines it is told by level; absent where not given.' })),
+    scope: Schema.optionalKey(SubscriptionScope.annotate({ description: 'Whose lines it is told by binding; absent where not given.' })),
   }).annotate({ description: 'The subscription put: its task, selectors, digest wait, where its news starts and its scope.' }),
   hints: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({

@@ -1,7 +1,7 @@
 /**
  * The Factory door's contract (`FactoryDoor`, `src/factory/door/factories.store.ts`), as walks (`door-walks.ts`): every method's rows, run
  * on the files by `src/factory/door/factories.store.test.ts` and on the memory stand-in by `src/factory/door/memory.store.test.ts`. A
- * factory filed is listed and read back, written back and read again, removed and gone; a level, rules and servers written are read back,
+ * factory filed is listed and read back, written back and read again, removed and gone; rules and servers written are read back,
  * and taken back. And the write check: a new factory under a name that is no slug, under the default factory's, or at a name taken, and a
  * factory written that breaks an invariant of the model's `Factory` — no repository, a hire into a workflow it does not offer — is refused
  * and nothing is written. And the folder as a whole, which a move reads and places: every file under it but those that stay with the
@@ -272,50 +272,6 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'REFUSED: a name that is no slug is Invalid',
       walk: ({ door }) => act(door.access.write(nameOf('Bad Name'), 'refuse')),
       says: { refused: 'Invalid' },
-    },
-  ],
-  'level.read': [
-    { name: 'none where none was written', walk: ({ door }) => done(door.level.read(nameOf('acme'))) ?? 'none', says: 'none' },
-    {
-      name: "none for the default factory, whose level is the store's",
-      walk: ({ door }) => done(door.level.read(nameOf('default'))) ?? 'none',
-      says: 'none',
-    },
-  ],
-  'level.write': [
-    {
-      name: 'read back as written, and gone once it says neither a level nor a raise',
-      walk: ({ door }) => {
-        done(door.level.write(nameOf('acme'), { level: 'auto', since }));
-        const written = done(door.level.read(nameOf('acme')));
-        done(door.level.write(nameOf('acme'), { since }));
-        return { written, after: done(door.level.read(nameOf('acme'))) ?? 'none' };
-      },
-      says: { written: { level: 'auto', since }, after: 'none' },
-    },
-    {
-      name: "a level that changes counts one change more of the factory's generation; written again the same, it counts none",
-      walk: ({ door }) => {
-        filed(door, 'acme');
-        done(door.level.write(nameOf('acme'), { level: 'auto', since }));
-        const changed = readFiled(door, 'acme').generation;
-        done(door.level.write(nameOf('acme'), { level: 'auto', since: '2026-11-02T00:00:00.000Z' }));
-        return { changed, same: readFiled(door, 'acme').generation };
-      },
-      says: { changed: 2, same: 2 },
-    },
-    {
-      name: 'REFUSED: a name that is no slug is Invalid',
-      walk: ({ door }) => act(door.level.write(nameOf('Bad Name'), { level: 'auto', since })),
-      says: { refused: 'Invalid' },
-    },
-    {
-      name: "REFUSED: the default factory, whose level is the store's, is a Conflict, nothing written",
-      walk: ({ door }) => ({
-        written: act(door.level.write(nameOf('default'), { level: 'auto', since })),
-        read: done(door.level.read(nameOf('default'))) ?? 'none',
-      }),
-      says: { written: { refused: 'Conflict' }, read: 'none' },
     },
   ],
   'instruction.read': [

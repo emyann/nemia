@@ -461,11 +461,11 @@ describe("the keyspace publishes the keys a committed write touched to the proce
           Effect.gen(function* () {
             yield* tx.get('/registry/runs/read');
             yield* tx.write('/registry/runs/a', create('1'));
-            yield* tx.write('/registry/levels/f', create('2'));
+            yield* tx.write('/registry/volumes/f', create('2'));
           }),
         ),
       ),
-      ['/registry/runs/a', '/registry/levels/f'],
+      ['/registry/runs/a', '/registry/volumes/f'],
     );
   });
 

@@ -122,7 +122,7 @@ const moved = (
   const { approvedBy: _lapsed, ...status } = statusWith(proposal, {});
   return {
     ...status,
-    message: 'the approval it had no longer holds (its roles, its rule or the level changed): it waits on the person again.',
+    message: 'the approval it had no longer holds (its roles or its rule changed): it waits on the person again.',
   };
 };
 

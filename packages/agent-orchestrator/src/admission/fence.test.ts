@@ -13,7 +13,6 @@ const TABLE: { name: string; class: CommandClass }[] = [
   { name: 'approve', class: 'answer' },
   { name: 'cancel', class: 'ask' },
   { name: 'tick', class: 'none' },
-  { name: 'level', class: { bare: 'read', sets: 'ask', setsBy: ['manual'] } },
   { name: 'agents custom', class: { bare: 'read', sets: 'ask', setsBy: ['--clear'], readsBy: ['--repo'] } },
   { name: 'upgrade', class: { bare: 'ask', readsUnder: '--dry-run' } },
 ];
@@ -27,8 +26,6 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia hold:*)',
       'Bash(nemia approve)',
       'Bash(nemia approve:*)',
-      'Bash(nemia level)',
-      'Bash(nemia level:*)',
       'Bash(nemia agents custom)',
       'Bash(nemia agents custom:*)',
       'Bash(nemia upgrade)',
@@ -42,7 +39,6 @@ test('her fence is derived from the classes: reads, her writes and answers run u
     ],
     ask: [
       'Bash(nemia cancel:*)',
-      'Bash(nemia level manual:*)',
       'Bash(nemia agents custom *--clear*)',
       'Bash(nemia server upgrade:*)',
       'Bash(nemia library add:*)',
@@ -76,30 +72,12 @@ test('REFUSED to run unasked: a command reclassed as a prompt asks, and one recl
 
 test('REFUSED to widen what is not a prompt allowed by its own rule: an answer, a deny and a broader allow leave the fence as it is', () => {
   const fence = nemiaFence(TABLE);
-  const allows = ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)', 'Bash(nemia tick:*)', 'Bash(nemia:*)', 'Bash(nemia level:*)'];
+  const allows = ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)', 'Bash(nemia tick:*)', 'Bash(nemia:*)'];
   assert.deepEqual(widened(fence, allows), {
     ...fence,
-    ask: [
-      'Bash(nemia level manual:*)',
-      'Bash(nemia agents custom *--clear*)',
-      'Bash(nemia server upgrade:*)',
-      'Bash(nemia library add:*)',
-      'Bash(nemia library rm:*)',
-    ],
+    ask: ['Bash(nemia agents custom *--clear*)', 'Bash(nemia server upgrade:*)', 'Bash(nemia library add:*)', 'Bash(nemia library rm:*)'],
   });
-  assert.deepEqual(widened(fence, ['Bash(nemia:*)', 'Bash(nemia level:*)']), fence);
-});
-
-test("REFUSED to run unasked: a factory's level set, raised or its raise ended, as the store's level is", () => {
-  const ask = nemiaFence(COMMANDS).ask;
-  for (const rule of [
-    'Bash(nemia level semi-auto:*)',
-    'Bash(nemia level manual:*)',
-    'Bash(nemia level *--factory*)',
-    'Bash(nemia level *--for*)',
-    'Bash(nemia level *--end*)',
-  ])
-    assert.ok(ask.includes(rule), rule);
+  assert.deepEqual(widened(fence, ['Bash(nemia:*)', 'Bash(nemia agents custom:*)']), fence);
 });
 
 /** Whether the rule `rule`, `Bash(<pattern>)`, reaches the shell line `line`: `<prefix>:*` a prefix, else a glob whose `*` is any text. */

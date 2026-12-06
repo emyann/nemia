@@ -105,14 +105,8 @@ with its lift. A put says who paused and why, as the pause's file does, in field
 stands the same way. The verbs write
 no line: the tick's pass, which reads the store's pause (`$WF_ROOT/cordon`) already, offers the put while the pause stands and the lift
 for each put the feed holds that no longer stands (`storeOnce`), each counted off the feed's own lines, so a second daemon or a restart
-says neither again; a pause put and lifted between two passes leaves no line, since a pass reads what stands. A factory's level is a
-line of the store too: `level changed`, `reason: "LevelChanged"`, `source: "person"`, labelled with its factory (`labels.factory`), its
-note the level in force in words (`acme is at auto until <its end>, then semi-auto`, `acme is at semi-auto`). It is a word that
-stands per factory, not a one-shot: the same pass reads each factory's level in force (`levelsNow`) and writes a line where it is not
-what the feed said of that factory last, so a set from the board or the CLI, a raise, its `--end` and its end passing, which nothing
-writes, are each one line, and a factory at `manual` the feed has said nothing of gets none; it is one of Nemia's selectors
-(`reason=LevelChanged`), and every subscription is handed it, scoped or not, so a factory set down to `manual` is heard. The store's
-readiness is a line of the store too, a word that stands as a level does: the daemon reads its readiness (`readinessOf`) beside the
+says neither again; a pause put and lifted between two passes leaves no line, since a pass reads what stands. The store's
+readiness is a line of the store too, a word that stands as a conflict does: the daemon reads its readiness (`readinessOf`) beside the
 needs' sweep, every `NEEDS_EVERY`, running no command on the loop it shares with the passes (`sweptFacts`: a piece only a command
 reads, as the service or a harness's version, reads unknown there, and `nemia doctor` reads it), and hands each pass the latest read; while a piece a run waits on is missing the pass writes one
 `not ready`, `reason: "NotReady"`, `type: "Warning"`, its note each such piece and the command of its fix (`mise (nemia/quick): nemia
@@ -352,7 +346,7 @@ files from before the keyspace are imported on its open and moved aside under `i
 
 ## The Factory door
 
-A factory is read and written through `FactoryDoor` (`src/factory/door/factories.store.ts`), on the same pattern: its file, and the level,
+A factory is read and written through `FactoryDoor` (`src/factory/door/factories.store.ts`), on the same pattern: its file, and
 rules and servers the store keeps beside it, each method taking a `FactoryName`. Behind it are today's files under the store's root,
 unchanged on disk (a key the model does not name is kept), and a memory stand-in a test gives with `Effect.provide(program,
 factoryDoorMemory())`. A new factory under a name that is no slug, or under `default`, and a factory written that breaks the model's
@@ -3856,7 +3850,7 @@ nemia delete schedules/janitor -n nemia
   (`--repo`, or the Schedule's `spec.repo`), is refused naming the same attach, and nothing is scheduled; an old schedule's still reads,
   is sent back as it is, and is ignored. A second schedule of the workflow replaces the first.
   `since` is stamped when it is written, so a new schedule starts nothing before its next fire.
-- **The daemon starts it, at every level**, Manual included, Nemia off: a schedule is the tick's machinery, never an agent's. A pass that
+- **The daemon starts it, whether or not a binding names Nemia**: a schedule is the tick's machinery, never an agent's. A pass that
   started no queued card, with a run slot free and the store not paused, starts the first schedule due (factories by name, then workflows),
   one a pass, through `startRun`: the start a person's `nemia start --factory` takes, with its refusals, its run slot and the runtime's
   admission. No quota is asked: a start asks none today.
@@ -3873,29 +3867,35 @@ nemia delete schedules/janitor -n nemia
   the line that takes it back) and writes them on `PUT` and `DELETE /api/factories/<name>/schedules/<workflow>`; the board shows them,
   read-only, on the factory's settings page, with the line that writes one.
 
-## Nemia, the store's own agent: `nemia level` and `nemia memory`
+## Nemia, the store's own agent: `nemia status` and `nemia memory`
 
-Nemia watches every factory of the store for the person: a long-lived session, woken by the feed, that brings what waits on them with a
-recommendation, recaps what moved, carries their answer back as a `nemia` verb, and does the rest on her own judgement. She is the person's switch, never a run:
+Nemia watches the factories of the store for the person: a long-lived session, woken by the feed, that brings what waits on them with a
+recommendation, recaps what moved, carries their answer back as a `nemia` verb, and does the rest on her own judgement. She is bound by
+roles, as any agent is, never a run:
 
-- **`nemia level`** says where she is — her level, her session's phase, how to reach it (`claude attach <id>` in a terminal, then
-  her web link once its bridge is up, from a phone too, or why it is not), and what a person allowed her at a prompt beyond what is built in.
-- **`nemia level semi-auto`** puts her on: the daemon's keeper files her session in `$WF_ROOT/nemia/` and subscribes it to the feed
-  (the subscription `nemia`, hers alone). Only what waits on the person prompts: an answer to it — `approve` of a gate or of a loop out of rounds, `retry --round`,
-  a `retry` of a step at its gate, on its question, out of rounds or at its cap, any `--budget` — is asked of the person by her
-  admission (`nemia admit`, a hook asked before each of her shell calls), and so is a write that cannot be undone or changes their
-  settings or a factory (`cancel`, `rm`, `factory add`, `level semi-auto`); the rest — a read, `start`, `hold`, `say`, `inbox add`, a
-  retry that waits on no one — is hers. Each command's class in the table decides (`class` on its entry, `src/admission/class.ts`), and
-  a "don't ask again" never widens what waits. Her folder is Nemia's own, so the keeper gives the harness's trust to it before it
-  files her, in the same beat, and no person runs a command for it; only a write the harness's file refuses is said, as `untrusted` on
-  `nemia level`, the board and `nemia doctor`, in words that name what to mend. A beat of the keeper that fails any other way is said too: her state reads `unkept`, `nemia level` serves the
-  refusal's words and since when as `unkept`, her chat's presence carries them as `whyNot`, and the feed gets one `nemia not kept` line where the failing
-  began (`reason: "NemiaUnkept"`); the keeper tries again each beat, and the first beat that keeps her clears it. **`nemia level manual`** ends her operating: the keeper drops her
-  subscription, and she stays for the conversation, resting after 15 quiet minutes. A message in her chat starts her at any level, a
-  new task resuming her last session. A session stopped from outside is not filed again until the person speaks: a message or a level
-  set starts a fresh one.
-- **`nemia level auto`**, or a factory set or raised to it (`--factory <name> auto`), is Semi-auto with one difference: an answer the
-  person's confirmed list allows in the run's current state is given unasked; anything else asks, as at Semi-auto. A rule names the
+- **`nemia status`** says where she is — her session's phase, each binding that names her (the factory and the role), how to reach her
+  session (`claude attach <id>` in a terminal, then her web link once its bridge is up, from a phone too, or why it is not), and what a
+  person allowed her at a prompt beyond what is built in.
+- **A binding turns her on.** The keeper files her session in `$WF_ROOT/nemia/` while some RoleBinding or ClusterRoleBinding names the agent
+  `nemia`, and subscribes it to the feed (the subscription `nemia`, hers alone, scoped to the agent, so a factory with no binding is
+  left alone). The person writes it, `nemia apply -f binding.yaml -n <factory>` (the board's *Turn on Nemia* writes one per factory
+  chosen), and the last one taken away takes her operating away: the keeper drops her subscription, and she stays for the conversation,
+  resting after 15 quiet minutes. A store with no binding at all has her off: nothing upgrades into it. A message in her chat starts her
+  bound or not, a new task resuming her last session. A session stopped from outside is not filed again until the person speaks.
+- **`edit` is Semi-auto.** The role lets her act in the factory; what waits on the person prompts them: an answer to it — `approve` of a
+  gate or of a loop out of rounds, `retry --round`, a `retry` of a step at its gate, on its question, out of rounds or at its cap, any
+  `--budget` — is refused her by the roles (`edit` does not answer, and her session works in no factory of its own, so every write of
+  hers outside a binding is refused too) and asked of the person by her admission (`nemia admit`, a hook asked before each of her shell
+  calls), and so is a write that cannot be undone or changes their settings or a factory (`cancel`, `rm`, `factory add`); the rest — a
+  read, `start`, `hold`, `say`, `inbox add`, a retry that waits on no one — is hers. Each command's class in the table decides
+  (`class` on its entry, `src/admission/class.ts`), and a "don't ask again" never widens what waits. Her folder is Nemia's own, so the
+  keeper gives the harness's trust to it before it files her, in the same beat, and no person runs a command for it; only a write the
+  harness's file refuses is said, as `untrusted` on `nemia status`, the board and `nemia doctor`, in words that name what to mend. A beat
+  of the keeper that fails any other way is said too: her state reads `unkept`, `nemia status` serves the refusal's words and since when
+  as `unkept`, her chat's presence carries them as `whyNot`, and the feed gets one `nemia not kept` line where the failing began
+  (`reason: "NemiaUnkept"`); the keeper tries again each beat, and the first beat that keeps her clears it.
+- **`admin` is Auto.** The binding to `admin` is Semi-auto with one difference: an answer the person's confirmed list allows in the run's
+  current state is given unasked, since the roles grant her the answer; anything else asks, as under `edit`. A rule names the
   answer (`approve`, `retry`), the steps it holds at, a dollar line the run's spend stays under (`under`), and its
   conditions over the run's state: `recommends` (the step signed `done`, and each question it asks carries a recommendation),
   `checked` (its check exited 0: a step with no check does not meet it), `accepted` (no loop asks for another round, and none was
@@ -3912,7 +3912,7 @@ recommendation, recaps what moved, carries their answer back as a `nemia` verb, 
   suggests, for each step no rule reaches, the rule asking all that can hold there, in the words a confirm checks. `nemia auto …`, the group's former name, still runs as `nemia policy …`, with a hint on stderr naming it, and admission
   reads it as the new name; the store's folder `auto/` keeps its name, so no confirmed rule is orphaned. A confirm carries the rule's words as the person read them, and is refused (`Conflict`), writing nothing, once the rule
   under that id reads otherwise. A rule nobody confirmed allows nothing, a try that raises a step's cap is always asked, and a list that
-  does not read allows nothing.
+  does not read allows nothing. At the api the roles alone decide; the rules are the gate beside them.
 - **`nemia memory [<fact>]`** reads what she keeps, one fact a file in `$WF_ROOT/nemia/memory/`. She alone writes it: to prune it, ask
   her.
 
@@ -3923,9 +3923,9 @@ board's Settings, though no place names her), read as her session is filed; a wr
 session at the keeper's next beat, through the runtime's `say`, with no restart, then recorded in her filed instruction. A change to the plugin itself (her instruction, her skills) cannot be said that way: the keeper
 notices that her open session was filed with another definition than the one shipped (a fingerprint of the plugin folder, kept in
 `session.json`), and once nothing waits on her (idle, no message or answer owed, no question open) rolls it: her task is stopped as a
-rest stops it and, where she is wanted, filed again continuing her conversation (`resumeFrom`) with the new definition. `nemia level`,
+rest stops it and, where she is wanted, filed again continuing her conversation (`resumeFrom`) with the new definition. `nemia status`,
 the board's Nemia page and the feed (`definition behind`, then `definition current`) say it while her session runs the older one; a
-factory's rules are its instruction (above), which she reads before acting in it. Her session is listed that plugin's skills alone (`enabledSkills`, `herSkills`), and none of the skills of a factory's folder mounted for her to read, none of Claude Code's bundled ones and none from `~/.claude/skills`; a harness that cannot close a session's skills refuses her filing. Her machine and what was built: `docs/features.md`, *Nemia at Semi-auto*.
+factory's rules are its instruction (above), which she reads before acting in it. Her session is listed that plugin's skills alone (`enabledSkills`, `herSkills`), and none of the skills of a factory's folder mounted for her to read, none of Claude Code's bundled ones and none from `~/.claude/skills`; a harness that cannot close a session's skills refuses her filing. Her machine and what was built: `docs/features.md`, *Nemia, bound by roles*.
 
 Her chat, `src/chat/`, keeps only what nobody else holds, under `$WF_ROOT/nemia/chat/`: the words written to her (`outbox.jsonl`) and
 the person's read mark (`read.json`), written by the api's routes (`chatSay`, `chatRead`), the keeper's marks of what it delivered

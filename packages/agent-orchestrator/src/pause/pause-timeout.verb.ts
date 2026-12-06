@@ -1,6 +1,6 @@
 /**
  * `nemia pause-timeout [<d>]`: the store's pause timeout, how long a person's pause, a restart and an upgrade give each tool call in flight
- * before it is cut. Bare, the timeout in force, as `nemia level` says the level; given a duration, the timeout written (`putTimeout`).
+ * before it is cut. Bare, the timeout in force, as `nemia status` says where she is; given a duration, the timeout written (`putTimeout`).
  * Served on both sides, typed by its `input` (`TimeoutInput`): the api reads it as the pause read's `timeout` part (`GET
  * /api/pause/timeout`)
  * and writes it as `setPauseTimeout` (`PUT /api/pause/timeout`, `{ timeout }`), each calling this handler.

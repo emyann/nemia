@@ -20,9 +20,8 @@ export default {
    * Another user's words to a step's running session: the person binds `edit` to the user `operator` and mints it a standing token
    * of its own (`POST /api/tokens`, as `nemia token add <name> --user operator` does), the operator posts words with it and names
    * no one, the session's say file hears them in the frame that names it, and the step's conversation draws them at the left in a
-   * ringed bubble under `operator · agent`, unframed and once, never as the person's. An agent's token acts no lower than semi-auto
-   * (its floor), so the page puts the store's level there first, as `nemia level semi-auto` writes it. It takes its writes back —
-   * the token, the level, draft's task journal, the engine's feed, its conversation and its say file, as `say` does, and the record
+   * ringed bubble under `operator · agent`, unframed and once, never as the person's. It takes its writes back —
+   * the token, draft's task journal, the engine's feed, its conversation and its say file, as `say` does, and the record
    * of the call no role granted — so each page after it reads the store as seeded.
    */
   name: 'say-peer',
@@ -38,11 +37,7 @@ export default {
     const seededConversation = fs.readFileSync(conversation, 'utf8');
     const tokens = new URL('/api/tokens', page.url()).href;
     const bindings = new URL(`/api/clusterrolebindings/${OPS_TOKEN}`, page.url()).href;
-    const levelFile = path.join(store!, 'nemia', 'level.json');
-    const levelBefore = fs.existsSync(levelFile) ? fs.readFileSync(levelFile, 'utf8') : null;
     try {
-      fs.mkdirSync(path.dirname(levelFile), { recursive: true });
-      fs.writeFileSync(levelFile, `${JSON.stringify({ level: 'semi-auto', since: new Date().toISOString() })}\n`);
       const bound = await page.request.put(bindings, {
         data: { roleRef: { kind: 'ClusterRole', name: 'edit' }, subjects: [{ kind: 'User', name: 'operator' }] },
       });
@@ -88,8 +83,6 @@ export default {
     } finally {
       await page.request.delete(`${tokens}/${OPS_TOKEN}`, { data: {} });
       await page.request.delete(bindings, { data: {} });
-      if (levelBefore === null) fs.rmSync(levelFile, { force: true });
-      else fs.writeFileSync(levelFile, levelBefore);
       fs.writeFileSync(journal, seeded);
       fs.writeFileSync(engineFeed, feedBefore);
       fs.writeFileSync(conversation, seededConversation);

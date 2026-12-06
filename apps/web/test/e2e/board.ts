@@ -113,12 +113,6 @@ export async function heldIn(select: Locator) {
   return ((await select.locator('[data-slot="select-value"]').textContent()) ?? '').trim();
 }
 
-/** Opens the Select pressed at `trigger` and picks the level said `word` among its options. */
-export async function pickLevel(page: Page, trigger: Locator, word: 'Manual' | 'Semi-auto' | 'Auto') {
-  await trigger.click();
-  await page.getByRole('option', { name: word, exact: true }).click();
-}
-
 /**
  * Another visit to `page`'s address in the same browser, so what this browser kept, checked by `check` and
  * watched as the page itself is. A page of its own rather than a reload: a reload cuts off an in-flight
@@ -794,7 +788,7 @@ export async function photographBothWidths(page: Page, out: string, name: string
   await page.setViewportSize(size);
 }
 
-/** Where Nemia's chat is served from: the folder of her own in the store, and the task her level file names. */
+/** Where Nemia's chat is served from: the folder of her own in the store, and the task her session record names. */
 const NEMIA_TASK = 'nemia-e2e-chat';
 
 /** Her session's id, and the folder its transcript is kept under, which Claude Code names after the session's `cwd`. */
@@ -828,9 +822,8 @@ export type HerAsk = {
  */
 type HerSpeaker = { kind: 'person' } | { kind: 'agent'; name: string };
 
-/** What a page plants of her: her level, where her session is, her transcript, the read mark, the person's outbox, and her asks. */
+/** What a page plants of her: where her session is, her transcript, the read mark, the person's outbox, and her asks. */
 export type HerChat = {
-  level?: 'manual' | 'semi-auto' | 'auto';
   /** Her session as its holder's run file says it: answering a turn, up and waiting for words, or none filed at all. */
   session?: 'answering' | 'up' | 'none';
   /** Her transcript, oldest first: her words are `m:1:e<i>` in the chat, a tool call `t:1:e<i>`, by its line's place here. */
@@ -906,7 +899,7 @@ const herTranscriptLine = (line: HerLine, i: number, at: (seconds: number) => st
 };
 
 /**
- * Plants Nemia's chat in the store the worker serves: her level file naming her task, her task journalled filed and spawned as her
+ * Plants Nemia's chat in the store the worker serves: her session record naming her task, her task journalled filed and spawned as her
  * transcript's first line is written (a line timed before her attempt began is her parent session's, never drawn), her
  * session's run file as its holder writes one (`herRun`), her session's transcript, the person's outbox and their read mark. Each file
  * is written as the keeper, the api and the runtime write theirs — a key they leave out absent, never null.
@@ -918,7 +911,6 @@ export function herChat(what: HerChat) {
   const root = store!;
   const now = Date.now();
   const at = (seconds: number) => new Date(now - 600_000 + seconds * 1000).toISOString();
-  const level = what.level ?? 'semi-auto';
   const nemiaDir = path.join(root, 'nemia');
   const journal = path.join(root, 'engine', 'tasks', `${NEMIA_TASK}.jsonl`);
   const { run: herRunFile } = attachedFiles(root, `ae/${NEMIA_TASK}/1`);
@@ -926,7 +918,7 @@ export function herChat(what: HerChat) {
   const lines = (entries: readonly object[]) => entries.map((entry) => `${JSON.stringify(entry)}\n`).join('');
 
   fs.mkdirSync(nemiaDir, { recursive: true });
-  fs.writeFileSync(path.join(nemiaDir, 'level.json'), `${JSON.stringify({ level, since: at(0), task: NEMIA_TASK })}\n`);
+  fs.writeFileSync(path.join(nemiaDir, 'session.json'), `${JSON.stringify({ tasks: [NEMIA_TASK] })}\n`);
   fs.mkdirSync(path.dirname(journal), { recursive: true });
   fs.writeFileSync(
     journal,
@@ -1248,4 +1240,34 @@ export function ungrantedTakenBack() {
   } finally {
     db.close();
   }
+}
+
+/**
+ * Binds the agent `nemia` to the built-in ClusterRole `role` in `factory` as the person does, the RoleBinding `nemia`
+ * (`PUT /api/namespaces/<factory>/rolebindings/nemia`), and refuses any but a 200.
+ * @param page Any page of the board, whose address says where the api is.
+ * @param factory The factory to bind her in.
+ * @param role The ClusterRole the binding gives her.
+ */
+export async function bindNemiaIn(page: Page, factory: string, role: 'edit' | 'admin') {
+  const answer = await page.request.put(new URL(`/api/namespaces/${factory}/rolebindings/nemia`, page.url()).href, {
+    data: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'Agent', name: 'nemia' }] },
+  });
+  if (answer.status() !== 200)
+    throw new Refused(
+      `a binding of Nemia to ${role} in ${factory} is written — the api answered ${answer.status()}: ${await answer.text()}`,
+    );
+}
+
+/**
+ * Takes the RoleBinding `nemia` of `factory` back, as the person does (`DELETE`), a binding already gone included.
+ * @param page Any page of the board, whose address says where the api is.
+ * @param factory The factory her binding is in.
+ */
+export async function unbindNemiaIn(page: Page, factory: string) {
+  const answer = await page.request.delete(new URL(`/api/namespaces/${factory}/rolebindings/nemia`, page.url()).href, {
+    headers: { 'content-type': 'application/json' },
+  });
+  if (!answer.ok() && answer.status() !== 404)
+    throw new Refused(`the binding of Nemia in ${factory} is taken back — the api answered ${answer.status()}: ${await answer.text()}`);
 }

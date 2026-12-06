@@ -7,6 +7,7 @@
  * step waits at its gate is a session at work. `TimelineTotal` sums durations instead, and a fan-out's sum is more than its wall.
  */
 import type { ClockPart } from '../../contracts/run-clock.contract.ts';
+import { gateApproval, gateWait } from '../wait-point/wait-point.ts';
 import { runTasks, type Run } from '../record/record.ts';
 import { hasGate, sessionTasks } from '../status/status.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -51,7 +52,7 @@ const gateWaits = (run: Run, tl: Timeline, steps: readonly StepSpec[]) =>
     .filter((step) => hasGate(step, run))
     .flatMap((step) =>
       (tl.steps[step.name] ?? []).flatMap((t) => {
-        const approval = run.approvals?.find((a) => a.step === step.name && a.try === t.try);
+        const approval = gateApproval(run, gateWait(run, step.name, t.try));
         const ms = gateWaitOf(run, tl, step, t);
         if (!approval || ms === null) return [];
         const to = Date.parse(approval.at);

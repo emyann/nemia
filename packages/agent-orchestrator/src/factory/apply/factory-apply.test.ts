@@ -1,5 +1,5 @@
 /**
- * What a write of a Factory changes of its hires, volumes, template and level (`factoryApplyRefusal`), one table each, a row per
+ * What a write of a Factory changes of its hires, volumes and template (`factoryApplyRefusal`), one table each, a row per
  * comparison: the laws of `contracts/factory-apply.contract.ts` hold the judgement over four booleans, and these rows hold what
  * makes each true.
  */
@@ -16,7 +16,6 @@ const served = {
     { path: '/srv/b', readOnly: true, name: 'b', origin: 'git@github.com:you/b.git' },
   ],
   template: { source: 'sdlc', version: '1.0.0', params: { x: 'y' } },
-  level: 'standard',
 } as unknown as Held;
 
 /** `served` with `change` laid over it. */
@@ -42,8 +41,7 @@ describe('a write that changes a held field is Invalid, naming it', () => {
     ['the template version changed', { template: { ...served.template, version: '2.0.0' } }, ['template']],
     ['a template parameter changed', { template: { ...served.template, params: { x: 'z' } } }, ['template']],
     ['the template taken off', { template: undefined }, ['template']],
-    ['the level changed', { level: 'strict' }, ['level']],
-    ['several at once, in the order a refusal names them', { level: 'strict', hires: {} }, ['hires', 'level']],
+    ['several at once, in the order a refusal names them', { template: undefined, hires: {} }, ['hires', 'template']],
   ];
   for (const [what, change, fields] of rows) test(what, () => assert.deepEqual(fieldsOf(change), fields));
 });

@@ -1,22 +1,22 @@
 /**
- * Where Nemia is, gathered in one place: the levels, the keeper's record of her session (`readSession`, her tasks by `herTasks`), the
- * level file, her current task off the engine (its view, whether her session is live and idle, the words said to it, the questions it
+ * Where Nemia is, gathered in one place: the bindings that name her, the keeper's record of her session (`readSession`, her tasks by
+ * `herTasks`), her current task off the engine (its view, whether her session is live and idle, the words said to it, the questions it
  * holds), her subscription off the store, her folder's trust and her chat's files, and her state worked out of them (`nemiaStateOf`). The
- * keeper (`keep.verb.ts`) acts on what it gathers and `nemia level` (`level.verb.ts`) says it, so the two cannot read her from different
+ * keeper (`keep.verb.ts`) acts on what it gathers and `nemia status` (`status.verb.ts`) says it, so the two cannot read her from different
  * facts. A verb: its reads of files and of the engine are not the pure file's.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
-import { levelsNow } from '../level/levels.verb.ts';
+import { bindingsNaming } from '../role/role.verb.ts';
 import { SubscriptionDoor } from '../subscription/subscription.store.ts';
 import { asked, tried, trustedFolder, type Engine } from '../runtime-client.ts';
 import { answersOwed, closesOwed, outboxOwed } from '../chat/say.verb.ts';
 import { upOf } from '../chat/index.ts';
 import { readAnswers, readOutbox } from '../chat/chat.store.ts';
-import { herTasks, nemiaDir, readLevel, readSession, readUnkept, builtinDefinition } from './level.store.ts';
+import { herTasks, nemiaDir, readSession, readUnkept, builtinDefinition } from './nemia.store.ts';
 import {
-  NEMIA_FLOOR,
+  NEMIA_AGENT,
   NEMIA_SELECTORS,
   NEMIA_SUBSCRIPTION,
   nemiaStateOf,
@@ -37,7 +37,7 @@ export const latest = (times: readonly (string | undefined)[]) =>
   }, null);
 
 /**
- * Her subscription as the keeper reads it through the door: the task it tells, whether it carries her floor and whether her selectors
+ * Her subscription as the keeper reads it through the door: the task it tells, whether it carries her scope and whether her selectors
  * as they ship, or undefined where there is none. A file left out of the listing is the deliverer's to say.
  */
 const herSubscription = Effect.fn('herSubscription')(function* () {
@@ -47,7 +47,7 @@ const herSubscription = Effect.fn('herSubscription')(function* () {
     ? undefined
     : ({
         task: sub.task,
-        scoped: sub.scope?.atLeast === NEMIA_FLOOR,
+        scoped: sub.scope?.agent === NEMIA_AGENT,
         selected: sub.selectors.join('\n') === NEMIA_SELECTORS.join('\n'),
       } satisfies HerSubscription);
 });
@@ -67,8 +67,8 @@ export const outdatedNow = (home: string) => {
 
 /**
  * Where she is now, with what it was read from: the store (`home`), her folder (`dir`), the record (`record`), the keeper's record of a
- * failed beat (`unkept`), the level file, each
- * factory's level, her current task's id and its view where it is filed, its record (`task`), her subscription (`subscribed`), whether
+ * failed beat (`unkept`), the bindings that name her (`bindings`), her current task's id and its view where it is filed, its record
+ * (`task`), her subscription (`subscribed`), whether
  * her session is live (`up`) and idle (`idle`), when each word was said to it (`said`), whether it holds a question open (`asking`)
  * and the chat an ask whose mark no longer says what became of its call (`closing`), her chat's answers, whether the keeper marked her
  * task seen ended with no rest (`stoppedMarked`), whether her open session was filed with another definition than the one built in
@@ -82,9 +82,8 @@ export const herState = (e: Engine) =>
     const dir = nemiaDir(home);
     const record = yield* tried(() => readSession(home));
     const id = (yield* tried(() => herTasks(home))).at(-1);
-    const levelFile = yield* tried(() => readLevel(home));
-    const factories = yield* levelsNow();
-    const above = factories.some((row) => row.level !== 'manual');
+    const bindings = yield* bindingsNaming(NEMIA_AGENT);
+    const bound = bindings.length > 0;
     const seenView = id === undefined ? undefined : yield* asked('view', e.view(id));
     const view = seenView !== undefined && Boolean(seenView.state.filedAt) ? seenView : undefined;
     const task =
@@ -102,9 +101,9 @@ export const herState = (e: Engine) =>
     const answered = yield* tried(() => answersOwed(dir));
     const closing = view === undefined ? false : yield* tried(() => closesOwed(dir, view.asks));
     const seen = latest([record?.stoppedSeen]);
-    const spoke = latest([...outbox.map((entry) => entry.at), ...answers.map((a) => a.at), levelFile?.asked]);
+    const spoke = latest([...outbox.map((entry) => entry.at), ...answers.map((a) => a.at), ...bindings.map((one) => one.since)]);
     const facts = {
-      above,
+      bound,
       ...(id === undefined ? {} : { task: id }),
       ...(trusted === undefined ? {} : { trusted }),
       ...(unkept === undefined ? {} : { unkept: true }),
@@ -118,8 +117,7 @@ export const herState = (e: Engine) =>
       dir,
       record,
       unkept,
-      levelFile,
-      factories,
+      bindings,
       id,
       view,
       task,

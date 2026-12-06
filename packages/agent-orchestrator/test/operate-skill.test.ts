@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { operateSkillOf, REGENERATE_OPERATE } from '../src/nemia/operate.ts';
-import { nemiaDefinition } from '../src/nemia/level.store.ts';
+import { nemiaDefinition } from '../src/nemia/nemia.store.ts';
 import { splitFrontmatter } from '../src/step/step.ts';
 import { frontmatterValues } from '../src/frontmatter/frontmatter.ts';
 

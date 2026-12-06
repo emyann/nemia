@@ -283,7 +283,7 @@ What moves with the factory:
 
 - Its file, with the template, version, and parameters it was applied with. So a later `nemia factory upgrade` on the target still
   does a three-way merge against the original base.
-- Its folder: its tree with every edit made to it, its level, its MCP servers, its harness settings, its schedules, its cost lines,
+- Its folder: its tree with every edit made to it, its MCP servers, its harness settings, its schedules, its cost lines,
   and its revisions policy.
 - Its open cards that no run has started. Each is created on the target without `repo:`, `from:`, and `queued:`, so none starts until
   you trust the factory there. Each card's text ends with a line naming the card it was on the source. `--cards stay` leaves them all

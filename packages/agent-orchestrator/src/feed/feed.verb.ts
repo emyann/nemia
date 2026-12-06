@@ -25,7 +25,6 @@ import {
   type FeedMemo,
   type FeedPause,
   type FeedResumed,
-  type FeedLevels,
   type FeedConflicts,
   type FeedMissing,
   type FeedClashes,
@@ -144,7 +143,7 @@ const loggedOf = (now: ReadonlyMap<string, FeedWords>) => (line: FeedLine) => {
 
 /**
  * A pass's words written to the feed where they changed (`feedPass`, over this process's fold, `feedMemo`), with the store's pause put or
- * lifted where the pass hands the pause it read (`pause`) and each factory's level changed where it hands the levels (`levels`) and its
+ * lifted where the pass hands the pause it read (`pause`) and its
  * conflicts turned where it hands them (`conflicts`), its library adds gone missing where it hands them (`missing`), the inbox's cards
  * clashing where it hands them (`clashes`), its cards whose wait only a person can release where it hands them (`waits`), and the
  * store's readiness where it moved where it hands the daemon's read (`readiness`), her session's definition where it hands its read
@@ -165,7 +164,6 @@ export const emitFeed = Effect.fn('emitFeed')(function* (
     unjudged?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
-    levels?: FeedLevels;
     conflicts?: FeedConflicts;
     missing?: FeedMissing;
     readiness?: FeedReadiness;

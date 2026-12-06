@@ -158,7 +158,7 @@ test('a finished run is written once: the passes after read, build and write not
   const rest = freshRestMemo();
   await passOver(memo, rest);
   const held = await runPlaced(runStatusesHeld());
-  assert.equal(held.get(done[0]!.id)?.record.status.state, 'finished');
+  assert.equal(held.get(done[0].id)?.record.status.state, 'finished');
   assert.equal(held.get(open.id)?.record.status.state, 'inFlight');
   await passOver(memo, rest);
   const keyspace = await runPlaced(keyspaceAt(keyspaceFile(ROOT)));
@@ -172,14 +172,14 @@ test('a finished run is written once: the passes after read, build and write not
   assert.equal(await runPlaced(keyspaceHead()), head);
   get.mockRestore();
   txn.mockRestore();
-  dropInformed(memo, done[0]!.id);
+  dropInformed(memo, done[0].id);
   const again = vi.spyOn(keyspace, 'get');
   await passOver(memo, rest);
   assert.equal(
-    again.mock.calls.filter(([key]) => key.endsWith(done[0]!.id)).length,
+    again.mock.calls.filter(([key]) => key.endsWith(done[0].id)).length,
     1,
     'a run the informer judges again is observed again, its record read once to compare',
   );
-  assert.equal(again.mock.calls.filter(([key]) => key.endsWith(done[1]!.id)).length, 0, 'its neighbours stay kept');
+  assert.equal(again.mock.calls.filter(([key]) => key.endsWith(done[1].id)).length, 0, 'its neighbours stay kept');
   again.mockRestore();
 });

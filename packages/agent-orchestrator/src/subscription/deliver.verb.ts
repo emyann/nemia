@@ -17,11 +17,11 @@
  * through the Subscription door (`SubscriptionDoor`), and a file of it that does not read is a warning said once for as long as the
  * deliverer runs.
  *
- * A scoped subscription carries only the lines of runs whose factory is at its floor or above (`atLeast`), read as each line comes: the
- * run's factory once per run, frozen at its start, and the factory's level each time, so a raise counts from its start to its end. A
- * line below the floor, or of a run that does not read, is passed: the cursor moves on, and nothing is said or folded of it. A factory's
- * level that does not read fails the read instead (`LevelUnread`), said once as a warning: the cursor is not kept, and the feed is read
- * again from it a beat later, so the line is said once the level reads.
+ * A scoped subscription carries only the lines of runs whose factory a binding naming its agent reaches (`scope.agent`), read as each
+ * line comes: the run's factory once per run, frozen at its start, and the agent's bindings each time, so a binding made or taken away
+ * counts at once. A line of a factory no binding reaches, or of a run that does not read, is passed: the cursor moves on, and nothing is
+ * said or folded of it. Bindings that do not read fail the read instead (`BindingsUnread`), said once as a warning: the cursor is not
+ * kept, and the feed is read again from it a beat later, so the line is said once they read.
  *
  * A verb: it reaches the runtime through the client (`EngineService`), run by the subscription controller
  * (`controller/subscription.verb.ts`, which `up` starts) once it holds the store.
@@ -33,8 +33,10 @@ import { instantNow } from '../daemon/daemon.store.ts';
 import { isRunLine, type FeedLine } from '../feed/index.ts';
 import { followFeed, type Followed } from '../feed/feed.verb.ts';
 import { EngineService } from '../runtime-client.ts';
-import { atLeast } from '../level/level.ts';
-import { levelOfFactory, runFactory } from '../level/levels.verb.ts';
+import { bindingsNaming } from '../role/role.verb.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
+import { runNamespace } from '../run-list/index.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { SubscriptionDoor } from './subscription.store.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
@@ -116,8 +118,15 @@ type Delivering = {
   say: SaidOnce;
 };
 
-/** A line's run whose factory's level does not read: the read of the feed fails, and its lines are read again a beat later. */
-class LevelUnread extends Data.TaggedError('LevelUnread')<{ readonly run: string; readonly factory: string; readonly message: string }> {}
+/** A scoped subscription whose agent's bindings do not read: the read of the feed fails, and its lines are read again a beat later. */
+class BindingsUnread extends Data.TaggedError('BindingsUnread')<{ readonly run: string; readonly message: string }> {}
+
+/** The factory the run `runId` was started in, frozen on its record: the default factory where it names none. Refused: no such run. */
+const runFactory = (runId: string) =>
+  Effect.map(
+    Effect.flatMap(RunDoor, (door) => door.runs.read(RunId.read(runId))),
+    (run) => runNamespace(run.factory),
+  );
 
 /**
  * `next` kept: in memory, and through the door stamped with the subscription it is for. A write the door refuses is the deliverer's
@@ -149,20 +158,19 @@ export const saidOnce = () => {
 };
 
 /**
- * Whether the subscription carries a line of the run `run`: unscoped, always; scoped, where the run's factory is at its floor now. A run
- * that does not read is not carried; a level that does not read fails (`LevelUnread`), and a defect is not caught.
+ * Whether the subscription carries a line of the run `run`: unscoped, always; scoped, where a binding naming the scope's agent reaches
+ * the run's factory now. A run
+ * that does not read is not carried; bindings that do not read fail (`BindingsUnread`), and a defect is not caught.
  */
 const carries = (d: Delivering, run: string) => {
-  const floor = d.sub.scope?.atLeast;
-  if (floor === undefined) return Effect.succeed(true);
+  const agent = d.sub.scope?.agent;
+  if (agent === undefined) return Effect.succeed(true);
   return Effect.gen(function* () {
     const factory = d.factories.get(run) ?? (yield* runFactory(run).pipe(Effect.catch(() => Effect.succeed(undefined))));
     if (factory === undefined) return false;
     d.factories.set(run, factory);
-    const level = yield* levelOfFactory(factory).pipe(
-      Effect.mapError((err: Refusal) => new LevelUnread({ run, factory, message: err.message })),
-    );
-    return atLeast(level, floor);
+    const bound = yield* bindingsNaming(agent).pipe(Effect.mapError((err: Refusal) => new BindingsUnread({ run, message: err.message })));
+    return bound.some((one) => one.factory === null || one.factory === factory);
   });
 };
 
@@ -216,7 +224,7 @@ const onRead = (d: Delivering) => (items: NonEmptyReadonlyArray<Followed>) =>
 const GATHERED = 1024;
 
 /**
- * The feed followed from the cursor, for ever, a read at a time; cut under it, read again from its start; a read whose level does not
+ * The feed followed from the cursor, for ever, a read at a time; cut under it, read again from its start; a read whose bindings do not
  * read, said once and read again from the cursor kept a beat later.
  */
 const reading = (d: Delivering) =>
@@ -227,11 +235,9 @@ const reading = (d: Delivering) =>
         Stream.runForEachArray(onRead(d)),
       ),
     ),
-    Effect.catchTag('LevelUnread', (unread) =>
+    Effect.catchTag('BindingsUnread', (unread) =>
       d
-        .say(
-          `the subscription ${d.name} waits for the level of ${unread.factory} to read, to judge a line of ${unread.run}: ${unread.message}`,
-        )
+        .say(`the subscription ${d.name} waits for its agent's bindings to read, to judge a line of ${unread.run}: ${unread.message}`)
         .pipe(Effect.andThen(Effect.sleep(d.o.beat))),
     ),
     Effect.catch((cut) =>

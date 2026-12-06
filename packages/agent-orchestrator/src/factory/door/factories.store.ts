@@ -95,7 +95,7 @@ export function factoryDoorOver(layer: FactoryLayer) {
       rewrite: (factory) =>
         notDefault(
           factory.name,
-          defaultWriteRefusal('spec'),
+          defaultWriteRefusal(),
           Effect.gen(function* () {
             yield* factoryChecked(factory);
             return yield* layer.factories.rewrite(factory);
@@ -103,11 +103,6 @@ export function factoryDoorOver(layer: FactoryLayer) {
         ),
       remove: (name) => notDefaultBy(name, 'rm', layer.factories.remove(name)),
       moveVolumes: layer.factories.moveVolumes,
-    },
-    level: {
-      read: (name) => (isDefault(name) ? Effect.succeed(undefined) : layer.level.read(name)),
-      write: (name, level) =>
-        notDefault(name, defaultWriteRefusal('level'), Effect.andThen(nameChecked(name), layer.level.write(name, level))),
     },
     access: {
       read: layer.access.read,
@@ -230,7 +225,6 @@ function factoryFiles(home: string, read: FactoryRead) {
 export const factoryLayerOf = (records: ReturnType<typeof factoryRecords>, files: Pick<FactoryLayer, 'rules' | 'instruction' | 'folder'>) =>
   ({
     factories: records.factories,
-    level: records.level,
     access: records.access,
     servers: records.servers,
     status: records.status,

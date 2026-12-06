@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ChatPanel } from '@/components/nemia/chat/ChatPanel';
 import { ScanLines } from '@/components/look';
 import { frameRunsQuery } from '@/components/nav/nav';
-import { levelQuery } from '@/lib/api/nemia';
+import { nemiaQuery } from '@/lib/api/nemia';
 import { presenceOf } from '@/lib/chatFollowing';
 import { atWork } from '@/lib/footer';
 import { useNemiaChat } from '@/lib/useNemiaChat';
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/chat')({ component: ChatPage, staticData:
 /** The chat, the whole page: her panel over the look's scan lines, as the board's other full-bleed pages stand. */
 function ChatPage() {
   const chat = useNemiaChat();
-  const nemia = useQuery(levelQuery).data;
+  const nemia = useQuery(nemiaQuery).data;
   const open = useQuery(frameRunsQuery(Route.fullPath)).data;
   const now = new Date(useNow(30_000));
   const presence = presenceOf(chat.state.presence, chat.kept !== null, open?.counts.waiting ?? 0, chat.state.events);

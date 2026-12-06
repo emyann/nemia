@@ -175,13 +175,8 @@ is the orchestrator's (`storeAdmission`, `src/runtime-client.ts`).
 **A call's admission** is split: running a command before a session's call and rendering it per harness is the runtime's
 (`config.callAdmission`, `agent-runtime/src/harness/admission.ts`; Claude Code's hook, `ae admission`), as a probe's `exec` is the
 kubelet's; what a call of the table means at a run's state is the orchestrator's, pure (`admissionOf`, `src/admission/admission.ts`),
-served by `nemia admit`. Given a floor (`nemia admit --at-least <level>`), it denies a call naming a run or a factory whose level is
-below it and asks one it cannot read (`Scope`), naming no agent. The static rules of an agent that runs `nemia` are derived from each
+served by `nemia admit`. It asks a call whose run it cannot read (`Scope`), naming no agent. The static rules of an agent that runs `nemia` are derived from each
 command's class (`nemiaFence`).
-
-**Levels** are the person's and the orchestrator's (`src/level/`): each factory's default, `manual`, `semi-auto` or `auto`, in its own
-record (`/registry/levels/<name>`, written by `nemia level --factory` alone), the store's level (`nemia/level.json`) under it and for
-the default factory, and a raise for a stretch that ends by itself, read as it passes with no write (`levelOf`).
 
 **The policies** are the person's and the orchestrator's (`src/auto/`, a folder named as the store's `auto/`): an agent's proposal (`auto/<agent>.proposed.json`, written
 by `nemia policy propose` alone) and the person's confirmed list (`auto/<agent>.json`, written by `nemia policy confirm` and `nemia policy
@@ -286,13 +281,13 @@ said after `digestEvery` minutes. A record written before the selectors, which h
 every read and never rewritten (`selectorsOfWake`, `src/subscription/former-wake.ts`). A read is what the feed's reader handed on since
 the deliverer last took, a pass's lines together, and no window waits for more. The cursor moves only once that `say` resolved, so a
 message is told at least once, to the harness's inbox, and said again whole by a deliverer stopped before its cursor was written:
-whether the session reads it is the runtime's (`agent-runtime/docs/open-issues.md`, #12, #14–#16). A subscription given a floor
-(`--at-least`, its `scope`) is told only of the runs whose factory is at it or above, read as each line comes.
+whether the session reads it is the runtime's (`agent-runtime/docs/open-issues.md`, #12, #14–#16). A subscription given an agent
+(`--agent`, its `scope`) is told only of the runs whose factory a binding names that agent in, read as each line comes.
 
 **Nemia**, the store's own agent, is the orchestrator's: a long-lived task the daemon's keeper (`nemiaController` in `src/controller/nemia.verb.ts`,
-forked by `up`; its beat is `keepOnce` in `src/nemia/keep.verb.ts`) files while any factory is above `manual` and stops once none is, level-triggered off the levels (`nemia level`) and
+forked by `up`; its beat is `keepOnce` in `src/nemia/keep.verb.ts`) files while a RoleBinding or ClusterRoleBinding names her and stops once none does, level-triggered off the bindings (`nemia status`) and
 her task's view, and subscribes to the feed under the name `nemia`, which no person gives or takes away; her subscription and her
-admission carry her floor, `semi-auto`, so a factory at `manual` is left alone. What she is
+scope carry her name, so a factory with no binding naming her is left alone. What she is
 — her instruction, her fence and her skills — is built into the package's `nemia/` folder, outside `src`, and holds no word of this
 repository's team (`test/nemia-shipped.test.ts`); how her session runs is the runtime's (`restartPolicy: 'Always'`, Remote Control,
 and the attached runner that rule brings).
@@ -327,7 +322,7 @@ the pass fails a claim whose process ended. The phase is moved by one function, 
 Proposal door asks before each write. A write
 goes through the doors of the kinds it changes (the Workflow, Agent, Skill and Factory doors), the Factory's wiring judged by
 `wiringRefusal` as a person's is; the person's settings of a factory — its repositories, volumes, harness settings, revisions,
-template, level, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
+template, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
 the two groups over those programs, reading the caller off the request; the client's verbs are `nemia propose` (`-f <file>`, `--objects
 '<json>'`, `--undo <proposal>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/objects/propose.ts`). The board
@@ -349,9 +344,9 @@ bindings that name the user give (`nemia get rolebindings`, `clusterrolebindings
 which user a token signs in. The board's Tokens page creates one too (`POST /api/tokens`, the `NewToken` form), shown once. Every other caller's call (a session's, a command node's, a program's, a user's) is judged after the same two
 deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the owner keeps (classed `ask` or
 `none`, `heldBy`) is refused unless a role grants it, at every access mode; a user other than the owner is held to its bindings alone
-(`grantAnswered`), whatever its factory's access mode, the built-in bindings judged first with no read of the store; then the
-floor (`floorOf`, `src/admission/floor.ts`, `contracts/token-floor.contract.ts`): the factory's level, and the gate rule (an answer to what
-waits on the person needs a rule the person confirmed at `auto`, unless the caller's harness asks the person itself, `asks`). A caller the
+(`grantAnswered`), whatever its factory's access mode, the built-in bindings judged first with no read of the store; and a session's write into a factory other than its own, which needs a role even where the factory's access mode only records
+(`by: 'outside'`). An answer to what waits on the person is granted by `admin` alone. The roles alone decide at the api; the gate rules
+(`nemia policy`) stay beside them, in admission. A caller the
 deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
 it and on the feed. A program run in-process, which reaches no api, is the owner (`OWNER`). Nemia's fence and the four read-only agents of sdlc
@@ -498,7 +493,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | every key of the store but `/registry/runstatus/`, which it alone writes; and again at once when a pass moved something | the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`, 4 s) | `src/controller/run.verb.ts` | `tickRun` (`src/tick/tick.verb.ts`), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
 | program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
-| nemia | Nemia's session against the factories' levels and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/levels/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
+| nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | `/registry/subscriptions/` | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
 Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and sdlc's two Programs (`packages/templates/sdlc/programs/ci-watch` and `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
@@ -583,9 +578,9 @@ string, since no client outside the process holds one; and a gate can be taken b
 `holds.lift`, `holds.stands`, `released.put` or a gate's ask, outside the record and this folder. Putting a hold stays on the
 Run door. Moving onto Effect's own `workflow` and `cluster`, tagged unstable in 4.1.5, is weighed again at the gate redesign.
 
-**The Factory door.** A factory — its file, and the level, rules and servers the store keeps beside it — is read and written through
+**The Factory door.** A factory — its file, and the rules and servers the store keeps beside it — is read and written through
 `FactoryDoor` (`packages/agent-orchestrator/src/factory/door/factories.store.ts`), on the Run door's pattern: two layers built the one way
-(`factoryDoorOver`), the files (`factoryFiles(home)`, over `factory.store.ts`, `level.store.ts`, `rules.store.ts` and
+(`factoryDoorOver`), the files (`factoryFiles(home)`, over `factory.store.ts`, `rules.store.ts` and
 `servers.store.ts`, so a file keeps its bytes and a key the model does not name) and a memory stand-in (`factoryDoorMemory`,
 `src/factory/door/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/factory-walks.ts`). A new factory's name is checked
 as `FactoryName.OnCreate` checks it, the default factory is a record the door serves (`DefaultFactory`, `src/factory/factory.model.ts`)
@@ -601,9 +596,8 @@ required service would change every verb's type at once. The Run door keeps its 
 a root. No file of `src` but the door's imports the stores it is over or calls one, with no baseline (`src/factory/door/factories.store.test.ts`);
 a caller that has no door given opens one at its root (`doorAt`) and runs the Effect it asks (`factoryOrNone`, `listedAt`, `startFactory`).
 
-The factories' own records are the keyspace's too: a factory (`/registry/factories/<name>`), its level, its servers and what the controller last
-observed of it (`/registry/applied/<name>`), written by the Factory door's layer in one transaction where several move together, a level beside the
-generation it counts; the files of before — `factories/<name>.json` and `level.json`, `servers.json`, `status.json` in the factory's folder — are imported
+The factories' own records are the keyspace's too: a factory (`/registry/factories/<name>`), its servers and what the controller last
+observed of it (`/registry/applied/<name>`), written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
 once by the kind's import (`FACTORY_FILES`) and moved under `<root>/imported/`. A factory's folder, its rules and its instruction stay files.
 
 **The Card door.** A card of the inbox, and the tick's tries of a queued one, are read and written through `CardDoor`
@@ -809,12 +803,12 @@ A file at the top of `src/` is named in `PURE`, `STORE`, `VERB` or `CLIENT`.
 - **pure** imports no agent-runtime, no node:fs (nor fs/promises), no node:child_process, no node:http, node:https,
   node:net or node:os, reads neither `process.env` nor `fetch`, and imports no file of the other kinds: radius, rendering,
   retry, run and workflow at the top, and the folders' own — agents, artifacts, branches, cap,
-  check, closeout, daemon, disk, ending, feed, folder, former, gate, harness, inbox, keys, keyspace, level, merge, meter, plan, prune, record, refusal,
+  check, closeout, daemon, disk, ending, feed, folder, former, gate, harness, inbox, keys, keyspace, merge, meter, plan, prune, record, refusal,
   rest, say, series, skills, status, step, subscription, timeline, views, wait, workflow, workspace.
 - **store** is the I/O beneath the verbs. It imports no agent-runtime, never a verb and not the client:
   branches and artifacts at the top, and record.store, folder.store, write.store, worktree.store, agents.store,
   custom.store, read.store (in agents and in skills), skills.store, plan.store, daemon.store, feed.store, inbox.store, tally.store,
-  places.store, config.store, whole-file.store, alive.store, series.store, subscription.store, level.store, disk.store, a2a.store,
+  places.store, config.store, whole-file.store, alive.store, series.store, subscription.store, disk.store, a2a.store,
   keyspace.store and frozen.store in the folders. They load as a tree. At the bottom are keyspace/keyspace.store.ts (the keyspace, one
   SQLite file), record/places.store.ts, skills/read.store.ts (where agents and skills are looked for, and the skills read there),
   meter/tally.store.ts (the pass's meter), whole-file/whole-file.store.ts (`writeWhole`, a file's text written to a hidden file beside

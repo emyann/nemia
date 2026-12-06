@@ -23,7 +23,6 @@ const pass = (fold: FeedFold, waits: FeedWaits | undefined) => {
     undefined,
     undefined,
     undefined,
-    undefined,
     waits,
   );
   foldFeed(fold, lines);

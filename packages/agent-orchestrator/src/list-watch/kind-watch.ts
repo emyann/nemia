@@ -135,7 +135,6 @@ export const WATCHED_KINDS = {
   ],
   Factory: [
     { prefix: '/registry/factories/', own: true, target: ofFactoryNamed },
-    { prefix: '/registry/levels/', own: false, status: true, target: ofFactoryNamed },
     { prefix: '/registry/applied/', own: false, status: true, target: ofFactoryNamed },
     { prefix: '/registry/servers/', own: false, status: true, target: ofFactoryNamed },
     { prefix: DEFINITIONS_PREFIX, own: false, target: wordsOfFactory },

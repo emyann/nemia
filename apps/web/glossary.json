@@ -223,7 +223,7 @@
     },
     {
       "term": "Sidebar",
-      "meaning": "the one sidebar at the window's left on every page: her face, which opens her chat, and her level line, which opens her own page (`/nemia`), Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, MCP, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings (its first tab Server), Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
+      "meaning": "the one sidebar at the window's left on every page: her face, which opens her chat, and her role line, which opens her own page (`/nemia`), Home and Waiting, every factory as a line with its mark, its at-work sign and its count of runs waiting on the person, the open factory's places on a hairline (Inbox, Runs, Proposals, Workflows, Agents, Skills, MCP, with Settings at the end of its line), Library and Stats at the foot, and the account block that opens Settings (its first tab Server), Setup, Tokens and Roles (`STORE_LINES`, `FACTORY_PLACES`, `apps/web/src/components/nav/nav.ts`; drawn by `apps/web/src/components/frame/Sidebar.tsx`). How it stands — docked, folded to a rail of marks by the menu button or Ctrl+B and kept in the `sidebar_state` cookie, folded while the side sheet is open under 1600 pixels, or the drawer under 768 — is `frameFold`'s `sidebar` (`apps/web/src/lib/frameFold.ts`, proved by `apps/web/contracts/frame-fold.contract.ts`).",
       "type": "SidebarForm",
       "retired": [
         {
@@ -256,7 +256,7 @@
     },
     {
       "term": "Her page",
-      "meaning": "Nemia's own page at `/nemia`, which her level line in the sidebar opens: her level, her rules at Auto, her session, how to reach her, what she spent and was allowed, her memory, and Turn Nemia on while she and every factory are at Manual (`NemiaPage`, `apps/web/src/components/nemia/NemiaPage.tsx`); each factory's level is a section of that factory's settings (`NemiaFactoryLevel`, `apps/web/src/components/nemia/NemiaFactoryLevel.tsx`)."
+      "meaning": "Nemia's own page at `/nemia`, which her role line in the sidebar opens: her bindings, her rules for Admin, her session, how to reach her, what she spent and was allowed, her memory, and Turn Nemia on while no binding names her (`NemiaPage`, `apps/web/src/components/nemia/NemiaPage.tsx`); each factory's bindings of her are a section of that factory's settings (`NemiaFactoryBinding`, `apps/web/src/components/nemia/NemiaFactoryBinding.tsx`)."
     },
     {
       "term": "Factory path",
@@ -292,7 +292,7 @@
     },
     {
       "term": "You are set",
-      "meaning": "the welcome's last page, `/welcome/next`, shown once a run has succeeded: three next steps, raising Nemia's level, connecting the host a factory's template follows (only where its first volume was a folder of this machine), and Nemia from a terminal or a coding agent (`nextStepsOf`, `apps/web/src/lib/firstCard.ts`; `YouAreSet`, `apps/web/src/components/welcome/YouAreSet.tsx`). It replaced the floor's list of milestones.",
+      "meaning": "the welcome's last page, `/welcome/next`, shown once a run has succeeded: three next steps, turning Nemia on, connecting the host a factory's template follows (only where its first volume was a folder of this machine), and Nemia from a terminal or a coding agent (`nextStepsOf`, `apps/web/src/lib/firstCard.ts`; `YouAreSet`, `apps/web/src/components/welcome/YouAreSet.tsx`). It replaced the floor's list of milestones.",
       "type": "NextStep",
       "retired": [
         {

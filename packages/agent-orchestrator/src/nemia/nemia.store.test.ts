@@ -3,8 +3,9 @@
  * its workspace links, a global prefix's — and passes over one of another tree; `readNemia` refuses a hand
  * list of her rules, which her fence derives, as
  * `test/agent-fences.test.ts` refuses her a mode but `auto`. Focused on the real disk: npm's links are real symbolic links, and the
- * checkout's own is read. And the keeper's record of her session: denied her, read as none where it does not decode, her tasks adopted
- * from an older store's level file, and her chat waking her but while her folder's trust is refused.
+ * checkout's own is read. And the keeper's record of her session: denied her, read as none where it does not decode, and her chat waking
+ * her but while her
+ * folder's trust is refused.
  */
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -24,11 +25,10 @@ import {
   builtinDefinition,
   storeDenies,
   unkeptFile,
-  writeLevel,
   writeSession,
   writeUnkept,
   writeUntrusted,
-} from './level.store.ts';
+} from './nemia.store.ts';
 
 /** A package at `dir` whose `package.json` says its `nemia` is `bin/nemia.ts`, as the client in `apps/cli` does. */
 const pkg = (dir: string) => {
@@ -127,19 +127,15 @@ describe('`readNemia`: her shipped definition reads in auto, and a hand list of 
   });
 });
 
-describe("the keeper's record of her session: hers to read, never to write, and an older store's task adopted", () => {
+describe("the keeper's record of her session: hers to read, never to write", () => {
   let root!: string;
   beforeAll(() => {
     root = scratch('wf-nemia-session-');
   });
-  test('no record and no level: she has no task, and a message wakes her', () => {
+  test('no record: she has no task, and a message wakes her', () => {
     assert.deepEqual(herTasks(root), []);
     assert.deepEqual(nemiaChatPlace(root).tasks, []);
     assert.equal(nemiaChatPlace(root).wakes, true);
-  });
-  test("an older store's level file names her task: adopted as her first", () => {
-    writeLevel(root, { level: 'semi-auto', since: '2026-10-06T08:00:00.000Z', task: 'nemia-1' });
-    assert.deepEqual(herTasks(root), ['nemia-1']);
   });
   test('the record, once written, names her tasks', () => {
     writeSession(root, { tasks: ['nemia-1', 'nemia-2'], idleSince: '2026-10-06T09:00:00.000Z' });
@@ -151,7 +147,7 @@ describe("the keeper's record of her session: hers to read, never to write, and 
     assert.equal(readSession(root), undefined);
     fs.writeFileSync(sessionFile(root), 'not json');
     assert.equal(readSession(root), undefined);
-    assert.deepEqual(herTasks(root), ['nemia-1'], "read as none: the level file's task again");
+    assert.deepEqual(herTasks(root), [], 'read as none: no task');
   });
   test('REFUSED: her session denies her an edit of the record', () => {
     assert.ok(storeDenies(root).includes(`Edit(/${sessionFile(root)})`));

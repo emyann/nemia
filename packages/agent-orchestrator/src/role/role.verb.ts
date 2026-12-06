@@ -2,7 +2,7 @@
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
  * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
  * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
- * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`, `system:nemia`) (`builtin.ts`) are
+ * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
  * read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
@@ -23,14 +23,7 @@ import type { ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
-import {
-  BUILTIN_ROLE_NAMES,
-  DISCOVERY_NAME,
-  NEMIA_BINDING_NAME,
-  OWNER_BINDING_NAME,
-  builtinClusterRoleBindings,
-  builtinClusterRoles,
-} from './builtin.ts';
+import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, OWNER_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
 
 /** The refusal of an agent's session writing access control. */
@@ -187,7 +180,7 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   what: 'cluster role binding',
   namespaced: false,
   collection: (door) => door.clusterBindings,
-  builtinNames: [DISCOVERY_NAME, NEMIA_BINDING_NAME, OWNER_BINDING_NAME],
+  builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME],
   object: (record, at) => ({
     apiVersion: API_VERSION,
     kind: 'ClusterRoleBinding',
@@ -312,3 +305,32 @@ export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec
  * @param name The object's name.
  */
 export const clusterRoleBindingRemove = (caller: ProposalCaller, name: string) => clusterBindings.remove(caller, null, name);
+
+/**
+ * A binding that names an agent: the factory it is in (null for a ClusterRoleBinding), its name, the role it gives and when it was made.
+ */
+export type NamingBinding = {
+  readonly factory: string | null;
+  readonly name: string;
+  readonly role: string;
+  readonly since: string;
+};
+
+/**
+ * Every binding that names the agent `agent` as `grantOf` holds her, the factory's first, in order of the factory and the name: a subject
+ * that names a namespace of its own counts only in the binding of that namespace.
+ * @param agent The agent's name.
+ */
+export const bindingsNaming = (agent: string) =>
+  Effect.gen(function* () {
+    const door = yield* RoleDoor;
+    const names = (subjects: readonly { readonly kind: string; readonly name: string; readonly namespace?: string }[], at: string | null) =>
+      subjects.some(
+        (subject) => subject.kind === 'Agent' && subject.name === agent && (subject.namespace === undefined || subject.namespace === at),
+      );
+    const factory = (yield* door.bindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
+    const store = (yield* door.clusterBindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
+    return [...factory, ...store]
+      .map((one) => ({ factory: one.namespace, name: one.name, role: one.spec.roleRef.name, since: one.since }) satisfies NamingBinding)
+      .sort((a, b) => (a.factory ?? '').localeCompare(b.factory ?? '') || a.name.localeCompare(b.name));
+  });

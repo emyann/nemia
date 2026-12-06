@@ -558,10 +558,9 @@ export const filed = (name: string, extra: Partial<import('../src/lib/api/factor
     ...extra,
   }) satisfies import('../src/lib/api/factories.ts').Factory;
 
-/** Her session up and reached, on Semi-auto. */
+/** Her session up and reached, bound to Edit in a factory. */
 export const nemiaUp = {
-  level: 'semi-auto',
-  since: '2026-10-05T12:00:00.000Z',
+  bindings: [{ factory: 'mill', binding: 'nemia', role: 'edit' }],
   task: 'nemia-1',
   phase: 'running',
   sessionId: '0123456789abcdef',

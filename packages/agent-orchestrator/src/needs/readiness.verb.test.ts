@@ -34,7 +34,7 @@ import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 import type { Run } from '../record/record.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { names } from '../../test/assessed.ts';
-import { nemiaDir, writeUntrusted } from '../nemia/level.store.ts';
+import { nemiaDir, writeUntrusted } from '../nemia/nemia.store.ts';
 import { engineOf, EngineService, trustFolder } from '../runtime-client.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { trustPlaces } from '../trust/trust.verb.ts';

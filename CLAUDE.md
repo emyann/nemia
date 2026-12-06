@@ -243,7 +243,7 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   Run door is `tools/store-measure/baselines/s1.json`, the measure after it `s2.json`, and their comparison `s2-vs-s1.txt`. A
   session's measure, held by `tools/guards/test/store-measure.test.ts`. Beside it, what the passes cost the daemon's event loop
   (`node tools/store-measure/loop.ts [--passes N] [--every ms] [--json <file>] [--compare <loop.json>]`): the loop's delay and
-  `GET /api/level`'s time while passes run on a copy, run under `node --cpu-prof` to see what holds it. And what the daemon's heap holds and
+  `GET /api/nemia`'s time while passes run on a copy, run under `node --cpu-prof` to see what holds it. And what the daemon's heap holds and
   which memo holds it (`node --expose-gc tools/store-measure/heap.ts [--passes N] [--json <file>] [--compare <heap.json>] [--snapshot <file>]`): the
   heap after one pass and after N, the peak during each read, and from a snapshot written outside the checkout each holder's retained
   size and the strings of 4 KB or more by the field that points at them, with their copies; its baseline is `baselines/heap1.json`, and a

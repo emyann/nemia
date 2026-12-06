@@ -28,7 +28,7 @@ test("GET /api/server?include=store answers your folders under the app's store r
     { volumes: '<path|url>:rw' },
   );
   assert.equal(fileFactory, 'nemia factory add <name> --volume <path|url>:rw');
-  const turnOnNemia = 'nemia level semi-auto';
+  const turnOnNemia = 'nemia apply -f binding.yaml -n <factory>';
   assert.deepEqual(await storeOn(app), {
     workflows: path.join(root, 'workflows'),
     agents: path.join(root, 'workflows', 'agents'),

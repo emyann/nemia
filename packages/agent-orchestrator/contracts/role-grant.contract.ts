@@ -9,7 +9,9 @@
  * agent is its agent, and its step where it is a run's; a command node or a check with no agent its step alone; a program itself. A User
  * subject holds the user of its name, in every factory a binding naming it reaches, and no session; an Agent, Step or Program subject
  * holds no user. A subject's namespace, or else a RoleBinding's own, must be a session's factory; a ClusterRoleBinding's subject with none
- * holds the session in every factory. A RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
+ * holds the session in every factory. A store-wide session, in no factory (Nemia's), is held by a subject naming its agent with no
+ * namespace, or a RoleBinding's own: a RoleBinding in a factory binds her there, and its scope keeps the grant to that factory. A
+ * RoleBinding covers the requests in its factory; a ClusterRoleBinding every one. A rule covers a
  * request where it names its resource (`runs`, or `runs/retry` for a sub-resource) and its verb, names no names or the request's, and,
  * where it is limited to the caller's own run (`ownRun`), the request reaches that run, which a user, in no run, never does. The group of
  * every caller (`system:authenticated`, Kubernetes' group of the same name) holds every caller, user or session, in every factory.
@@ -91,15 +93,24 @@ const resourceOf = (request: GrantRequest) =>
 const runOf = (caller: GrantCaller) => (caller.kind === 'user' ? null : caller.run);
 
 /**
+ * Whether a session in no factory (`caller.factory` null: a store-wide session, Nemia's) is held where `subject` names its factory: by a
+ * ClusterRoleBinding's subject that names none, as before; and by a RoleBinding's subject that names none or the binding's own, so a
+ * RoleBinding in one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`).
+ */
+const storeWideHeld = (subject: Exclude<GrantSubject, { kind: 'Group' | 'User' }>, binding: GrantBinding) =>
+  subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
+
+/**
  * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; a User subject is the user of its name and no
- * session; any other is a session whose token was minted for its kind, under its names, in the factory it names, else the binding's.
+ * session; any other is a session whose token was minted for its kind, under its names, in the factory it names, else the binding's; a
+ * store-wide session, in no factory, wherever `storeWideHeld` says.
  */
 const isCaller = (subject: GrantSubject, binding: GrantBinding, caller: GrantCaller) => {
   if (subject.kind === 'Group') return subject.name === 'system:authenticated';
   if (subject.kind === 'User') return caller.kind === 'user' && subject.name === caller.name;
   if (caller.kind === 'user') return false;
   const namespace = subject.namespace !== undefined ? subject.namespace : binding.namespace;
-  if (namespace !== null && namespace !== caller.factory) return false;
+  if (caller.factory === null ? !storeWideHeld(subject, binding) : namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;
   if (subject.kind === 'Program') return caller.holds === 'program' && subject.name === caller.name;
   return caller.holds !== 'program' && caller.step !== null && caller.step === subject.name && caller.workflow === subject.workflow;
@@ -148,6 +159,23 @@ const grantOfSpec = spec<(request: GrantRequest, caller: GrantCaller, bound: rea
       description:
         'A caller, user or session, is granted where a rule of a binding that holds it, in the binding’s scope, covers the request',
       condition: ({ input: [request, caller, bound], output }) => !anyGrants(request, caller, bound) || output.decision === 'granted',
+    },
+    aRoleBindingBindsAStoreWideAgentInItsFactory: {
+      description:
+        'A store-wide session (in no factory) is granted where a RoleBinding of the request’s factory names its agent, with no namespace, and a rule of its role covers the request',
+      condition: ({ input: [request, caller, bound], output }) =>
+        caller.kind === 'user' ||
+        caller.factory !== null ||
+        caller.holds !== 'agent' ||
+        !bound.some(
+          (grant) =>
+            grant.binding.kind === 'RoleBinding' &&
+            grant.binding.namespace !== null &&
+            grant.binding.namespace === request.factory &&
+            grant.subjects.some((s) => s.kind === 'Agent' && s.name === caller.name && s.namespace === undefined) &&
+            grant.rules.some((rule) => covers(rule, request, caller)),
+        ) ||
+        output.decision === 'granted',
     },
     noCoveringRuleIsUngranted: {
       description: 'A caller no rule bound to it covers is ungranted, the owner as any other: rules only add, and nothing else grants',

@@ -469,7 +469,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
               task: spec.task,
               selectors: [...spec.selectors],
               digestEvery: spec.digestEvery,
-              ...(spec.scope === undefined ? {} : { atLeast: spec.scope.atLeast }),
+              ...(spec.scope === undefined ? {} : { agent: spec.scope.agent }),
             },
           })
           .pipe(Effect.flatMap(() => c.subscriptions.get({ params: { name: a.name } }))),

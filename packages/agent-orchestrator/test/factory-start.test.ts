@@ -40,7 +40,7 @@ import {
 import { volumeBase } from '../src/factory/volume/volume.ts';
 import { detached } from './factory-planted.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { nemiaDefinition } from '../src/nemia/level.store.ts';
+import { nemiaDefinition } from '../src/nemia/nemia.store.ts';
 import { writeRules } from '../src/factory/rules/rules.store.ts';
 import { writeInstructionText } from '../src/factory/instruction.store.ts';
 import { factsOf, told, type StartedAnswer } from './typed.ts';

@@ -40,7 +40,7 @@ import { homeAt, homeFilesOf, workflowFilesDigest } from '../../frozen/frozen.st
 import { FactoryName, isDefaultFactory } from '../factory.model.ts';
 import { untrustedPlaces } from '../../trust/untrusted.verb.ts';
 import type { Untrusted } from '../../trust/trust.ts';
-import { Invalid, Missing } from '../../refusal/refusal.ts';
+import { Missing } from '../../refusal/refusal.ts';
 import { factoryVolumesNamed } from '../volume/volume.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 
@@ -103,16 +103,6 @@ const ownAccess = (home: string, name: string) =>
   );
 
 /**
- * The factory `name`'s own default level, from its level record: none where it follows the store's, an error where the record does not
- * read.
- */
-const ownLevel = (home: string, name: string) =>
-  doorAt(home, (door) => door.level.read(FactoryName.read(name))).pipe(
-    Effect.map((own) => (own?.level === undefined ? {} : { level: own.level })),
-    Effect.catch((err) => Effect.succeed({ error: err instanceof Invalid ? err.message : String(err) })),
-  );
-
-/**
  * The object of one factory `listing` of the store, read at the store `home`: a file that reads as its spec, its status the controller's
  * file and its places not trusted among `listed`'s; one that does not
  * read with no spec but its name's, its error saying why.
@@ -135,7 +125,6 @@ const factoryObjectOf = Effect.fn('factoryObjectOf')(function* (
       error: `${listing.file} ${listing.error}`,
     }) satisfies FactoryObject;
   const written = yield* doorAt(home, (door) => door.status.read(FactoryName.read(listing.name)));
-  const level = yield* ownLevel(home, listing.name);
   const status: FactoryStatus = {
     ...(written?.observedGeneration === undefined ? {} : { observedGeneration: written.observedGeneration }),
     conditions: (written?.conditions ?? listing.status?.conditions ?? []).map((c) => ({ ...c })),
@@ -144,7 +133,6 @@ const factoryObjectOf = Effect.fn('factoryObjectOf')(function* (
       ? {}
       : { upgrade: { ...written.upgrade, conflicts: written.upgrade.conflicts.map((c) => ({ ...c })) } }),
     untrusted: untrustedOf(listed.untrusted, listing.name),
-    ...('error' in level ? { error: level.error } : {}),
   };
   return objectOf(at, metadata, spec, status) satisfies FactoryObject;
 });
@@ -158,7 +146,6 @@ const factoryObjectOf = Effect.fn('factoryObjectOf')(function* (
 const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: string) {
   const meta = { name: listing.name, creationTimestamp: bornAt(listing.file) };
   if ('error' in listing) return { metadata: meta, spec: { workflows: [], hires: {}, volumes: [] } };
-  const level = yield* ownLevel(home, listing.name);
   const spec: FactoryObject['spec'] = {
     workflows: [...listing.workflows],
     hires: { ...listing.hires },
@@ -197,7 +184,6 @@ const filedOf = Effect.fn('filedOf')(function* (listing: FactoryListing, home: s
     ...(listing.template === undefined
       ? {}
       : { template: { source: listing.template.source, version: listing.template.version, params: { ...listing.template.params } } }),
-    ...('level' in level ? { level: level.level } : {}),
     ...(yield* ownAccess(home, listing.name)),
   };
   return { metadata: { ...meta, generation: generationOf(listing) }, spec };

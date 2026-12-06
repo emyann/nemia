@@ -117,14 +117,14 @@ async function expectDocked(page: Page) {
   );
 }
 
-/** Her greeting, her level and what is at work, and the four chips. */
+/** Her greeting, her role and what is at work, and the four chips. */
 async function expectEmpty(panel: ReturnType<typeof chatPanelOf>) {
   const empty = panel.locator('[data-chat-empty]');
   await expectVisible(empty.getByText('I keep your factories running.'), 'her greeting');
   await expectVisible(empty.getByText('ask before what is yours to decide', { exact: false }), 'what she is for');
-  await expectVisible(empty.locator('[data-chat-tag]', { hasText: 'Semi-auto' }), 'her level');
+  await expectVisible(empty.locator('[data-chat-tag]', { hasText: 'Off' }), 'her role: no binding names her');
   const tags = await empty.locator('[data-chat-tag]').allTextContents();
-  if (!tags.some((tag) => /^\d+ (?:factory|factories)$/.test(tag)))
+  if (!tags.some((tag) => /^bound in \d+ (?:factory|factories)$/.test(tag)))
     throw new Refused(`the tags say how many factories — ${tags.join(', ')}`);
   if (!tags.some((tag) => /^\d+ runs? at work$/.test(tag))) throw new Refused(`and how many runs are at work — ${tags.join(', ')}`);
   await expectVisible(empty.getByText('Start with', { exact: true }), 'the things to start with');

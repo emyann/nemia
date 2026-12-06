@@ -24,8 +24,18 @@ const namespaceOf = (subject: Exclude<RoleSubject, { readonly kind: 'Group' | 'U
   subject.namespace !== undefined ? subject.namespace : binding.namespace;
 
 /**
+ * Whether a session in no factory (`caller.factory` null: a store-wide session, Nemia's) is held where `subject` names its factory: by a
+ * ClusterRoleBinding's subject that names none, and by a RoleBinding's subject that names none or the binding's own, so a RoleBinding in
+ * one factory binds a store-wide agent there, its grant kept to that factory by the binding's scope (`inScope`).
+ * @param subject A subject of the binding that names an agent, a step or a program.
+ * @param binding The binding.
+ */
+const storeWideHeld = (subject: Exclude<RoleSubject, { readonly kind: 'Group' | 'User' }>, binding: GrantBinding) =>
+  subject.namespace === undefined || (binding.namespace !== null && subject.namespace === binding.namespace);
+
+/**
  * Whether `subject`, a subject of `binding`, is `caller`: the group of every caller is; else its kind is what the caller's token was
- * minted for, its names the caller's.
+ * minted for, its names the caller's, in the factory it names, else the binding's; a store-wide session wherever `storeWideHeld` says.
  * @param subject A subject of the binding.
  * @param binding The binding.
  * @param caller The caller.
@@ -35,7 +45,7 @@ const isCaller = (subject: RoleSubject, binding: GrantBinding, caller: GrantCall
   if (subject.kind === 'User') return caller.kind === 'user' && subject.name === caller.name;
   if (caller.kind === 'user') return false;
   const namespace = namespaceOf(subject, binding);
-  if (namespace !== null && namespace !== caller.factory) return false;
+  if (caller.factory === null ? !storeWideHeld(subject, binding) : namespace !== null && namespace !== caller.factory) return false;
   if (subject.kind === 'Agent') return caller.holds === 'agent' && subject.name === caller.name;
   if (subject.kind === 'Program') return caller.holds === 'program' && subject.name === caller.name;
   return caller.holds !== 'program' && caller.step !== null && caller.step === subject.name && caller.workflow === subject.workflow;

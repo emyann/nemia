@@ -30,7 +30,7 @@ function reachLines(r: PolicyReach) {
   const reached = r.gates.filter((g) => g.reachedBy.length).length;
   const of = r.run === null ? `the factory ${r.factory}` : `the run ${r.run} (factory ${r.factory})`;
   const lines = [
-    `${r.agent}, in ${of} at ${r.level}: the rules in force can approve ${reached} of the ${r.gates.length} step(s) at their gate (${r.reach})`,
+    `${r.agent}, in ${of}: the rules in force can approve ${reached} of the ${r.gates.length} step(s) at their gate (${r.reach})`,
     ...r.gates.flatMap(rowLines),
     ...r.unloaded.map((u) => `  ${u.workflow} does not load, so its steps are not read: ${u.message}`),
   ];

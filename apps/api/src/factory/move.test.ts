@@ -4,10 +4,10 @@
  * source, its answer sent whole as `POST /api/factories/:name/import` to the target, as `nemia factory move` sends it.
  *
  * The person's case, a factory moved by hand, in its shape: a factory made from a builtin template at an older version than the one
- * the target ships, edits made in its tree since, rules and a level of its own, a schedule, a cost line and a recorded MCP server, a
+ * the target ships, edits made in its tree since, rules of its own, a schedule, a cost line and a recorded MCP server, a
  * volume mounted read-only on the folder another factory works on (`other`, the folder of the factory `quarry`), given a path of the
  * target's with `volumes` (`otherThere`), a card that follows and one a run was started from, which stays. On the target its template,
- * its rules, its instruction, its tree and its rendered base, its level, schedule, cost line and server read as the source's, its volume
+ * its rules, its instruction, its tree and its rendered base, its schedule, cost line and server read as the source's, its volume
  * at the path given, its card filed with no `repo:` or `queued:` and naming its old name; the source is unchanged to the byte; and an
  * upgrade to the target's version merges against the base that moved, the tree's edit kept. The hand move mounted the volume on another
  * factory's clone, which lives inside the store: given the target's clone of `quarry`, the import is refused naming `--volume`, as
@@ -29,8 +29,6 @@ import {
   BuiltinTemplates,
   cardNames,
   cardText,
-  readFactoryLevel,
-  writeFactoryLevel,
   factoryText,
   plantCard,
   plantRecord,
@@ -242,7 +240,7 @@ function originOfMill() {
   return { origin: pathToFileURL(originDir).href, originDir } satisfies { origin: string; originDir: string };
 }
 
-describe("a templated factory moved to a store of a later install: its lineage, tree, rules, level, volume and card read there as here, and the source's store is unchanged", () => {
+describe("a templated factory moved to a store of a later install: its lineage, tree, rules, volume and card read there as here, and the source's store is unchanged", () => {
   let origin!: string;
   let originDir!: string;
   let other!: string;
@@ -279,7 +277,6 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     await answered(send(source, 'PUT', '/api/factories/mill/words', { rules: 'Keep drafts short.\n' }));
     sourceTree = path.join(source.home, 'factories', 'mill', 'tree');
     fs.writeFileSync(path.join(sourceTree, DRAFT), 'Draft it our way.\n');
-    writeFactoryLevel(source.home, 'mill', { level: 'auto', since: SINCE });
     [clone = ''] = applied.volumes.map((v) => v.path);
     plantCard(
       source.home,
@@ -369,12 +366,11 @@ describe("a templated factory moved to a store of a later install: its lineage, 
     };
     assert.deepEqual(await instruction(target), await instruction(source));
   });
-  s.test('its tree with its edit, its rendered base and its level are the ones the source holds', () => {
+  s.test('its tree with its edit and its rendered base are the ones the source holds', () => {
     const folder = (s: Store) => path.join(s.home, 'factories', 'mill');
     assert.deepEqual(filesOf(path.join(folder(target), 'tree')), filesOf(path.join(folder(source), 'tree')));
     assert.equal(fs.readFileSync(path.join(folder(target), 'tree', DRAFT), 'utf8'), 'Draft it our way.\n');
     assert.deepEqual(filesOf(path.join(folder(target), 'applied')), filesOf(path.join(folder(source), 'applied')));
-    assert.deepEqual(readFactoryLevel(target.home, 'mill'), readFactoryLevel(source.home, 'mill'));
   });
   s.test('its schedule, its cost line and its recorded server read there as here', async () => {
     const spec = async (st: Store, url: string) => (await answered<{ spec: unknown }>(send(st, 'GET', url))).spec;

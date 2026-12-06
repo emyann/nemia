@@ -6,12 +6,10 @@ export {
   ACCESS_PREFIX,
   APPLIED_PREFIX,
   FACTORIES_PREFIX,
-  LEVELS_PREFIX,
   SERVERS_PREFIX,
   accessKey,
   appliedKey,
   factoryKey,
-  levelKey,
   serversKey,
 } from './factory-keys.ts';
 export { generationOf, generationWritten } from './generation.ts';

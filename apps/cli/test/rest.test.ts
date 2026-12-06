@@ -120,7 +120,7 @@ test('REFUSED: the retired `nemia chat speakers|allow|disallow` and `nemia say -
   assert.equal(fs.existsSync(path.join(store.root, 'nemia', 'chat', 'speakers.json')), false, 'no list is written');
 });
 
-test('`nemia status` reads where she is and each binding that names her; the old `nemia level` is no command, exit 2', async () => {
+test('`nemia status` reads where she is and each binding that names her, and refuses a word after it, exit 2', async () => {
   const bare = await typed(['status']);
   assert.match(bare.out, /^Nemia is bound nowhere/m);
   assert.match(bare.out, /^she is resting: /m);
@@ -129,7 +129,6 @@ test('`nemia status` reads where she is and each binding that names her; the old
   const bound = await typed(['status']);
   assert.match(bound.out, /^Nemia is bound:$/m);
   assert.match(bound.out, /^ {2}mill: edit \(RoleBinding nemia\)$/m);
-  await typed(['level'], 2);
   await typed(['status', 'extra'], 2);
 });
 

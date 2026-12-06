@@ -91,16 +91,14 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 };
 
 /**
- * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
- * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
- * what the step's
- * harness caps one skill's listing at (`skillListing`). Null where none holds it.
+ * The SKILL.md a session of `step` finds `skill` at, by name: the step's own plugin's copy, then the run's dependencies', then its
+ * factory home's (`run.homeFiles`), then the run's repository and each folder it mounted, read now. Undefined where none holds it.
  * @param home The store's root.
  * @param run The run.
  * @param step The step whose session was offered the skill.
  * @param skill The skill, as the step writes it.
  */
-function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
+export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: string) {
   const bare = bareSkillOf(skill);
   const under = [
     ...(step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')]),
@@ -112,12 +110,26 @@ function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
     ...(run.volumes ?? []).map((m) => m.path),
   ];
   const own = addedFolderReadsOf(step.harness ?? DEFAULT_HARNESS)?.skills ?? [];
-  for (const dir of [...under, ...folders.map((f) => path.join(f, ...own))]) {
-    const file = path.join(dir, bare, 'SKILL.md');
-    if (fs.existsSync(file))
-      return skillTurnCost(bare, fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
-  }
-  return null;
+  return [...under, ...folders.map((f) => path.join(f, ...own))]
+    .map((dir) => path.join(dir, bare, 'SKILL.md'))
+    .find((file) => fs.existsSync(file));
+}
+
+/**
+ * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
+ * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
+ * what the step's
+ * harness caps one skill's listing at (`skillListing`). Null where none holds it.
+ * @param home The store's root.
+ * @param run The run.
+ * @param step The step whose session was offered the skill.
+ * @param skill The skill, as the step writes it.
+ */
+function skillCostOf(home: string, run: Run, step: StepSpec, skill: string) {
+  const file = skillFolderOf(home, run, step, skill);
+  return file === undefined
+    ? null
+    : skillTurnCost(bareSkillOf(skill), fs.readFileSync(file, 'utf8'), declarationOf(step.harness)?.skillListing?.descriptionChars);
 }
 
 /**

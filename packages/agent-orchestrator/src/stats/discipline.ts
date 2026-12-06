@@ -31,7 +31,7 @@ import type {
   SkillTry,
 } from '../../contracts/skill-rows.contract.ts';
 import { bareSkillOf, disallowedBy } from '../keys/index.ts';
-import { appliesMatch, type SkillRule } from '../skills/skills.ts';
+import { appliesMatch, type SkillRule } from '../skills/index.ts';
 
 /**
  * Every call a task's sessions were denied: each denial of each attempt that ended, in the order of the attempts, one per call — a call

@@ -15,6 +15,7 @@ import { outcomeOf } from '@/lib/outcome';
 import { ranOnWords } from '@/lib/ranOn';
 import { runsNoSession, type RunDetail, type StepView } from '@/lib/runView';
 import { stepState } from '@/lib/status';
+import { loadedSkillWord } from '@/lib/words';
 import type { StepPartModel } from '@/lib/stepPart';
 import { Approved, gateWord } from '../../gate/Gate';
 import { AsItCame, attemptsWord, CheckVerdictWords, tryLabel } from '../Closeout';
@@ -194,6 +195,7 @@ function StepTimeline({ step }: { step: StepView }) {
               </span>
             )}
             {t.used && <span>{t.used.used}</span>}
+            {t.skills && <span data-try-skills>skills: {t.skills.length ? t.skills.map(loadedSkillWord).join(', ') : 'none loaded'}</span>}
           </li>
         ))}
       </ol>

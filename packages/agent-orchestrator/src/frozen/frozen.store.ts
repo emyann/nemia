@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
-import { appliesOf } from '../skills/skills.ts';
+import { appliesOf } from '../skills/index.ts';
 import { runsDir } from '../record/record.store.ts';
 import { carriedFilesRoot, dependenciesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
 import { Invalid } from '../refusal/refusal.ts';

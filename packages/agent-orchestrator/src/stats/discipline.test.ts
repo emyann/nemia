@@ -19,7 +19,7 @@ import {
   skillsLoadedOf,
   skillsOfferedOf,
 } from './discipline.ts';
-import type { SkillRule } from '../skills/skills.ts';
+import type { SkillRule } from '../skills/index.ts';
 
 const write = { tool: 'Write', what: '/x' };
 const push = { tool: 'Bash', what: 'git push' };

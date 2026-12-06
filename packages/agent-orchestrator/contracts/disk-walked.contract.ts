@@ -31,11 +31,17 @@ const standing = (kept: readonly DiskTallyKept[], root: DiskRootAsked, now: numb
   );
 };
 
+/** Whether `n` is a whole number well inside what a double holds exactly, so a difference of two is exact. */
+const whole = (n: number) => Number.isInteger(n) && Math.abs(n) <= 2 ** 50;
+
 const diskWalkedSpec = spec<
   (roots: readonly DiskRootAsked[], kept: readonly DiskTallyKept[], now: number, again: number) => readonly string[]
 >({
-  /** Each root and each kept tally names its path once. */
-  requires: ({ input: [roots, kept] }) =>
+  /** Each root and each kept tally names its path once, and every time is a whole number of milliseconds, as the clock gives. */
+  requires: ({ input: [roots, kept, now, again] }) =>
+    whole(now) &&
+    whole(again) &&
+    kept.every((k) => whole(k.at)) &&
     roots.every((a, i) => roots.every((b, j) => i === j || a.path !== b.path)) &&
     kept.every((a, i) => kept.every((b, j) => i === j || a.path !== b.path)),
   ensures: {

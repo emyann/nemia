@@ -952,7 +952,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
         { question: when.title, chose: ['now'] },
       ],
       undefined,
-      'the person, at the terminal',
+      'owner, at the terminal',
     );
     assert.equal(ask.message, expected);
   });

@@ -51,7 +51,7 @@ async function typed(env: NodeJS.ProcessEnv, argv: readonly string[], code = 0) 
 }
 
 /** A token of the person's for the target, minted there by a verb of its machine. */
-const minted = await typed(target.env, ['token', 'add', 'laptop']);
+const minted = await typed(target.env, ['token', 'add', 'laptop', '--user', 'owner']);
 const TOKEN = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
 
 /** The source's machine as the person types on it: its own store in use, and its config naming the target as `far`. */

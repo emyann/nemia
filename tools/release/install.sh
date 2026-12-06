@@ -481,9 +481,9 @@ if [ "$service" = 1 ]; then
     # read off the Authorization: line and never printed, handed to the local context and removed. A browser signs in by the
     # first-visit link instead, and another machine pairs.
     say "the store is exposed on $bind: every caller needs a person token; this machine's nemia keeps its own, never shown"
-    (umask 077 && "$nemia" token add "$(id -un)" | sed -n 's/^Authorization: Bearer //p' >"$work/local-token")
+    (umask 077 && "$nemia" token add "$(id -un)" --user owner | sed -n 's/^Authorization: Bearer //p' >"$work/local-token")
     [ -s "$work/local-token" ] ||
-      fail "nemia token add $(id -un) gave no token: run nemia token add <name> >file by hand, then nemia config set-context local --token-file <file>"
+      fail "nemia token add $(id -un) --user owner gave no token: run nemia token add <name> --user owner >file by hand, then nemia config set-context local --token-file <file>"
     "$nemia" config set-context local --token-file "$work/local-token"
     rm -f "$work/local-token"
     say "open this link in a browser within ten minutes: it signs that browser in to the board, once"

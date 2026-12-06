@@ -30,7 +30,7 @@ const TASK = 't-pairing-session';
 /** A token of the person's, minted through the token door over the harness's store. */
 const personToken = Effect.runSync(
   Effect.gen(function* () {
-    return yield* (yield* TokenDoor).persons.mint('pairing-laptop');
+    return yield* (yield* TokenDoor).standing.mint('pairing-laptop', 'owner', 'owner');
   }).pipe(Effect.provide(tokenDoorAt(root))),
 );
 

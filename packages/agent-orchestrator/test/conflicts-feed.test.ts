@@ -25,7 +25,7 @@ import { tickRun, readFeed } from '../src/runner.ts';
 import { readFactoryAt } from '../testing.ts';
 import { readResolutions, treeDir } from '../src/factory/applied/applied.store.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { conflictsNow } from '../src/factory/applied/applied.verb.ts';
 import { recordFeed, freshFeedMemo } from '../src/feed/feed.store.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
@@ -146,7 +146,7 @@ describe("a factory's upgrade conflicts said on the feed: one line when they tur
     async (sub) => {
       await resolvedBy(sub, 'acme', LINE, '--theirs');
       const proposal = readResolutions(ROOT, 'acme')?.proposals?.['Factory/acme'] ?? '';
-      await stage.runWith(stage.board().e, approveProgram(PERSON, 'acme', proposal, { home: ROOT }));
+      await stage.runWith(stage.board().e, approveProgram(OWNER, 'acme', proposal, { home: ROOT }));
       const status = await reconciled(factory('acme'));
       assert.deepEqual(
         status.conditions.filter((c) => c.type === 'ConflictsPending').map((c) => [c.status, c.reason]),

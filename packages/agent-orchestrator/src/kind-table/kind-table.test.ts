@@ -326,7 +326,7 @@ test("a proposal's row: its phase, whether it widens, why at its first line, who
     'Proposed by': 'implementer (r1/plan)',
     Changes: 2,
   });
-  assert.deepEqual(cellsOf(table, 1), { Name: 'p2', Phase: 'waiting', Widens: false, Why: '', 'Proposed by': 'person', Changes: 0 });
+  assert.deepEqual(cellsOf(table, 1), { Name: 'p2', Phase: 'waiting', Widens: false, Why: '', 'Proposed by': 'owner', Changes: 0 });
 });
 
 test("a proposal's row carries none of its objects, however large, and a long why is cut", () => {

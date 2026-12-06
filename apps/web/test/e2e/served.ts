@@ -150,35 +150,27 @@ export const tails = () =>
 /** The name the person's token the seed keeps is kept under: the token each browser context is given (`seated`). */
 export const SEAT_TOKEN = 'e2e-board';
 
-/** Who holds a token minted by hand, as the package's record says it: an agent, bound to a factory or store-wide, holding roles. */
-export type AgentHolder = {
-  kind: 'agent';
-  agent: string;
-  factory: string | null;
-  roles: readonly { kind: 'Role' | 'ClusterRole'; name: string }[];
-};
-
 /**
  * A standing token minted on the store `root` under `name`, its record written by hand as the package's token store writes it
- * (`mintPersonToken`): its name, when it was minted and, for an agent's, its `holder`, kept by the sha-256 of the token. `asFile` drops it
- * as a store of before the keyspace kept one, `person-tokens/<digest>.json`, readable by its owner alone, which the seed's take-up
- * (`storeTakenUp`) imports; else it is planted at `/registry/persontokens/<digest>`, the record a page takes back by its key
- * (`dropStoredKey`). With no holder it is the person's. The web imports no package. Answers the token, which the store keeps only the
- * digest of.
+ * (`mintStandingToken`): its name, when it was minted, the user it signs in and who minted it, kept by the sha-256 of the token.
+ * `asFile` drops it as a store of before the keyspace kept one, `person-tokens/<digest>.json`, readable by its owner alone, which the
+ * seed's take-up (`storeTakenUp`) imports; else it is planted at `/registry/persontokens/<digest>`, the record a page takes back by its
+ * key (`dropStoredKey`). The web imports no package. Answers the token, which the store keeps only the digest of.
  * @param root The store's root folder.
  * @param name The token's name.
- * @param holder The agent that holds it, where it is not the person's.
+ * @param user The user it signs in; `owner` left out.
  * @param asFile Whether it is dropped as a file of before rather than planted as a record.
  * @param expiresAt When it expires, an ISO 8601 time; left out, it never does.
  */
-export function mintPersonToken(root: string, name: string, holder?: AgentHolder, asFile = false, expiresAt?: string) {
+export function mintStandingToken(root: string, name: string, user = 'owner', asFile = false, expiresAt?: string) {
   const token = crypto.randomBytes(32).toString('base64url');
   const digest = crypto.createHash('sha256').update(token).digest('hex');
   const record = JSON.stringify({
     name,
     createdAt: new Date().toISOString(),
     ...(expiresAt ? { expiresAt } : {}),
-    ...(holder ? { holder } : {}),
+    user,
+    mintedBy: 'owner',
   });
   if (!asFile) {
     storeRecordAt(root, `/registry/persontokens/${digest}`, record);
@@ -248,7 +240,7 @@ function seedStore(root: string) {
   seedFolder(root);
   seedFactories(root, checkout);
   seedFeed(root);
-  setSeatToken(mintPersonToken(root, SEAT_TOKEN, undefined, true));
+  setSeatToken(mintStandingToken(root, SEAT_TOKEN, 'owner', true));
 }
 
 /**

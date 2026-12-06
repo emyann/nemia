@@ -1,8 +1,9 @@
 /**
  * Who speaks to a step's session (agent-orchestrator, src/chat/chat.ts and src/say/say.ts): `nemia say` and the api's
  * `POST /api/namespaces/:namespace/runs/:name/steps/:step/say`, and to her chat (`chatSay`), which takes its speaker from the same rule.
- * Who the words are from (`stepSpeaker`), off the caller the request's token says (`Caller`): the person under any token they hold, an
- * agent under its standing token, a session under the token its run gave it; the words the session is handed (`framedForStep`); and who
+ * Who the words are from (`stepSpeaker`), off the caller the request's token says (`Caller`): the person, who is the user `owner`, under
+ * any token it holds; any other user under its own name, framed as an agent's words are, as the agent its standing token was minted for
+ * spoke before users; a session under the token its run gave it; the words the session is handed (`framedForStep`); and who
  * the words a step's journal holds are from, read back off them (`saidBy`), so the board draws an agent's apart from the person's with
  * nothing kept beside the journal.
  *
@@ -14,25 +15,34 @@
  * no reserved word (Nemia's own session speaks to a step as `nemia`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
+import { OWNER_USER } from 'objects';
 import type { Caller } from './proposal-approval.contract.ts';
 import { AGENT_OPENS, AGENT_WRITES } from '../src/say/agent-frame/agent-frame.ts';
 import { framedFor } from '../src/chat/framed.ts';
 import type { Speaker } from './speaker.contract.ts';
 
+/** Whether `caller` is the user `owner`, whose words are the person's. */
+const isOwner = (caller: Caller) => caller.kind === 'user' && caller.name === OWNER_USER;
+
 const stepSpeakerSpec = spec<(caller: Caller) => Speaker>({
   ensures: {
     anAgentIsItself: {
-      description:
-        'An agent — a session by the token its run gave it, or an agent by a standing token the person minted for it — speaks as its own agent, under the name its token proves',
+      description: 'A session, by the token its run gave it, speaks as its own agent, under the name its token proves',
       condition: ({ input: [caller], output }) => caller.kind !== 'agent' || (output.kind === 'agent' && output.name === caller.agent),
     },
-    anAgentIsNeverThePerson: {
-      description: 'An agent’s token is never taken as the person',
-      condition: ({ input: [caller], output }) => caller.kind !== 'agent' || output.kind !== 'person',
+    anotherUserSpeaksUnderItsName: {
+      description:
+        'A user other than the owner speaks under its own name, framed as an agent’s words are, as the agent its standing token was minted for did',
+      condition: ({ input: [caller], output }) =>
+        caller.kind !== 'user' || isOwner(caller) || (output.kind === 'agent' && output.name === caller.name),
     },
-    thePersonIsThePerson: {
-      description: 'The person, under any token they hold — the board’s, a shell’s — speaks as the person',
-      condition: ({ input: [caller], output }) => caller.kind !== 'person' || output.kind === 'person',
+    onlyTheOwnerIsThePerson: {
+      description: 'No token but the owner’s is taken as the person',
+      condition: ({ input: [caller], output }) => isOwner(caller) || output.kind !== 'person',
+    },
+    theOwnerIsThePerson: {
+      description: 'The owner, under any token it holds — the board’s, a shell’s — speaks as the person',
+      condition: ({ input: [caller], output }) => !isOwner(caller) || output.kind === 'person',
     },
   },
 });

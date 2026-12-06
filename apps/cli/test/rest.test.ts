@@ -2,7 +2,8 @@
  * The rest of the store's verbs the client holds, typed as a person types them under this machine's context, against one seeded store
  * served by the api (`served.ts`): `nemia record --include concluded`, `logs`, `daemon --include passes`, `series`, `memory`, the retired
  * `chat speakers|allow|disallow`
- * and `say --as`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser` and `stats`, each its exit code, what it
+ * and `say --as`, `token add --user` and `auth whoami`, `level`, `subscribe`, `unsubscribe`, `pairings ls|approve`, `open --no-browser`
+ * and `stats`, each its exit code, what it
  * changed in the store, and the lines it prints. The same verbs under a remote context are `rest-remote.test.ts`'s.
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
@@ -114,7 +115,7 @@ test('REFUSED: the retired `nemia chat speakers|allow|disallow` and `nemia say -
     ['say', 'r-done', 'build', '--as', 'operator', 'Cut', 'it.'],
   ]) {
     const { err } = await typed(argv, 2);
-    for (const named of ['nemia token add', '--agent']) assert.ok(err.includes(named), `nemia ${argv.join(' ')} names ${named}: ${err}`);
+    for (const named of ['nemia token add', '--user']) assert.ok(err.includes(named), `nemia ${argv.join(' ')} names ${named}: ${err}`);
   }
   assert.equal(fs.existsSync(path.join(store.root, 'nemia', 'chat', 'speakers.json')), false, 'no list is written');
 });
@@ -200,4 +201,13 @@ test('`nemia stats --help` prints its manual: each flag and what it takes, what 
     assert.match(help, new RegExp(`^\\s+--${flag}\\s+\\S`, 'm'), `--${flag} is said with what it takes`);
   assert.match(help, /what the rows go by: agent, step, factory, workflow, repo/);
   assert.match(help, /never 0/);
+});
+
+test('`nemia auth whoami` prints the user the context token signs in and its group; `nemia token add` takes a user, and `--agent` is refused', async () => {
+  assert.match((await typed(['auth', 'whoami'])).out, /^Username {2}owner\nGroups {4}\[system:authenticated\]\n$/);
+  const made = await typed(['token', 'add', 'whoami-ops', '--user', 'operator']);
+  assert.match(made.out, /token whoami-ops minted, for operator, holding no role, minted by owner, never expires/);
+  assert.match((await typed(['token', 'add', 'whoami-bad', '--agent', 'operator'], 2)).err, /--user/);
+  assert.match((await typed(['token', 'add', 'whoami-bad'], 2)).err, /--user/);
+  await typed(['token', 'rm', 'whoami-ops']);
 });

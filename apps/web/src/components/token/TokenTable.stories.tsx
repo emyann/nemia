@@ -6,26 +6,32 @@ import { TokensReading, TokenTable } from './TokenTable';
 import { saysReading } from '../../../.storybook/unread';
 
 /**
- * The store's standing tokens: the person's laptop, store-wide, an agent's, bound to a factory and holding a
- * role, and one that has expired.
+ * The store's standing tokens: the owner's laptop, a user bound to a Role of one factory, a user bound store-wide, and one that has
+ * expired.
  */
 const TOKENS: Token[] = [
-  { name: 'laptop', holder: 'person', createdAt: '2026-11-02T09:14:00.000Z', expired: false },
+  {
+    name: 'laptop',
+    user: 'owner',
+    mintedBy: 'owner',
+    userRoles: [{ kind: 'ClusterRole', name: 'admin' }],
+    createdAt: '2026-11-02T09:14:00.000Z',
+    expired: false,
+  },
   {
     name: 'scribe',
-    holder: 'agent',
-    agent: 'Scribe',
-    factory: 'nemia',
-    roles: [{ kind: 'ClusterRole', name: 'view' }],
+    user: 'scribe',
+    mintedBy: 'owner',
+    userRoles: [{ kind: 'ClusterRole', name: 'view', namespace: 'nemia' }],
     createdAt: '2026-11-12T16:40:00.000Z',
     expiresAt: '2027-02-12T16:40:00.000Z',
     expired: false,
   },
   {
     name: 'ci',
-    holder: 'agent',
-    agent: 'ci',
-    roles: [{ kind: 'ClusterRole', name: 'edit' }],
+    user: 'ci',
+    mintedBy: 'owner',
+    userRoles: [{ kind: 'ClusterRole', name: 'edit' }],
     createdAt: '2026-10-01T08:00:00.000Z',
     expiresAt: '2026-11-01T08:00:00.000Z',
     expired: true,

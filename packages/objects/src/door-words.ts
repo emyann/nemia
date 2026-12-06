@@ -132,8 +132,6 @@ export {
   type ProposalRefusal,
   TOKEN_REFUSALS,
   type TokenRefusal,
-  TOKEN_HOLDERS,
-  type TokenHolderKind,
   FLOOR_REFUSALS,
   type FloorRefusalWord,
   GUARD_REFUSALS,

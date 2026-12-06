@@ -24,8 +24,8 @@ import { acceptRun, list, roundRun } from 'agent-orchestrator';
 import { story } from 'test-kit/checkpoints';
 import { objectOf, stepOf } from '../../test/run-reads.ts';
 
-/** Who the api's requests are, the test seat's token presented (`PERSON_TOKEN`): the person, on the token named `harness`. */
-const SEATED = { kind: 'person', token: 'harness' } as const;
+/** Who the api's requests are, the test seat's token presented (`PERSON_TOKEN`): the owner, on the token named `harness`. */
+const SEATED = { kind: 'user', user: 'owner', token: 'harness' } as const;
 
 const stand = eachTest(testPlace);
 const standIn = eachTest(testEngine);

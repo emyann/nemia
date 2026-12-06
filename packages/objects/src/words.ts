@@ -673,19 +673,13 @@ export const ACCESS_CHANGES = ['widens', 'narrows', 'same'] as const;
 export type AccessChange = (typeof ACCESS_CHANGES)[number];
 
 /**
- * Who calls the api: the person (by a token the person minted and holds, or an in-process program, which presents none), or an agent (by
- * its session's token, or by a token the person minted for it).
+ * Who calls the api: a user (by a standing token that signs it in, or the user `owner` for an in-process program, which presents none),
+ * or an agent (by its session's token).
  */
-export const CALLER_KINDS = ['person', 'agent'] as const;
+export const CALLER_KINDS = ['user', 'agent'] as const;
 
 /** One of `CALLER_KINDS`. */
 export type CallerKind = (typeof CALLER_KINDS)[number];
-
-/** Who holds a standing token, one the person minted: the person, under the name of the device it is for, or an agent by its name. */
-export const TOKEN_HOLDERS = CALLER_KINDS;
-
-/** One of `TOKEN_HOLDERS`. */
-export type TokenHolderKind = (typeof TOKEN_HOLDERS)[number];
 
 /**
  * Why the api refuses what an agent asks after its roles let it through (a 403, `Forbidden`'s `reason`): a write in a factory below the
@@ -764,10 +758,10 @@ export type TableColumnType = (typeof TABLE_COLUMN_TYPES)[number];
 
 /**
  * Why a presented token is refused (a 401): the store never minted it, its session's try is no longer live, the route needs a token and
- * the request presented none, or the route (the MCP port) needs a token the person minted (`person-token-required`, held by the person or
- * an agent) and was presented a session's, or the token is a standing one whose expiry has passed (`token-expired`).
+ * the request presented none, or the route (the MCP port) needs a standing token that signs in a user (`user-token-required`) and was
+ * presented a session's, or the token is a standing one whose expiry has passed (`token-expired`).
  */
-export const TOKEN_REFUSALS = ['unknown-token', 'session-ended', 'token-required', 'person-token-required', 'token-expired'] as const;
+export const TOKEN_REFUSALS = ['unknown-token', 'session-ended', 'token-required', 'user-token-required', 'token-expired'] as const;
 
 /** One of `TOKEN_REFUSALS`. */
 export type TokenRefusal = (typeof TOKEN_REFUSALS)[number];

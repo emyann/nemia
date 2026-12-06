@@ -109,7 +109,7 @@ describe('each kind of line decodes as the feed’s writers write it, and as a l
     assert.equal(Schema.is(RunLine)({ ...line, labels: { run: 'r-1', team: 3 } }), false);
   });
   test("a person's act keeps who acted, a run's line and the store's alike; a line written before actors reads with none", () => {
-    const actor = { kind: 'person', token: 'laptop' } as const;
+    const actor = { kind: 'user', user: 'owner', token: 'laptop' } as const;
     const approved = { ...upgraded({ at: AT, run: 'r-1', step: 'plan', word: 'approved', note: `try 1 · at ${AT}` }), actor };
     const paused = { ...upgraded({ at: AT, store: STORE, word: 'store paused', note: `since ${AT}`, by: 'ann' }), actor };
     assert.deepEqual(Schema.decodeUnknownSync(RunLine)(approved).actor, actor);

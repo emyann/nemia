@@ -7,7 +7,7 @@ import { dropStoredAsks, OUT, storedAsks, storedRecordText } from '../world.ts';
 import { SEAT_TOKEN } from '../served.ts';
 
 /** Who the board's write is, as the approval records it: the person, under the seat's token, which the browser presents as its cookie. */
-const SEATED = { kind: 'person', token: SEAT_TOKEN };
+const SEATED = { kind: 'user', user: 'owner', token: SEAT_TOKEN };
 
 export default {
   /**

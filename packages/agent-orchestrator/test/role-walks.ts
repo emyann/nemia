@@ -103,6 +103,44 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: [{ rules: [{ resources: ['cards'], resourceNames: [], verbs: ['get'] }] }, true, undefined],
     },
   ],
+  'roles.every': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.roles.every()), says: [] },
+    {
+      name: 'every record of every namespace, a template record too',
+      walk: async ({ door }) => {
+        await settled(door.roles.write(aRole('mine')));
+        await settled(door.roles.write({ ...aTemplateRole('other'), namespace: 'elsewhere' }));
+        return (await settled(door.roles.every())).map((r) => `${r.namespace}/${r.name}`).sort((a, b) => a.localeCompare(b));
+      },
+      says: ['acme/mine', 'elsewhere/other'],
+    },
+  ],
+  'clusterRoles.every': [{ name: 'none written lists none', walk: async ({ door }) => await settled(door.clusterRoles.every()), says: [] }],
+  'bindings.every': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.bindings.every()), says: [] },
+    {
+      name: 'every binding of every namespace',
+      walk: async ({ door }) => {
+        const spec = { roleRef: { kind: 'Role', name: 'reader' }, subjects: [{ kind: 'User', name: 'operator' }] } as const;
+        await settled(door.bindings.write({ namespace: 'acme', name: 'one', since: 'then', spec }));
+        await settled(door.bindings.write({ namespace: 'elsewhere', name: 'two', since: 'then', spec }));
+        return (await settled(door.bindings.every())).map((r) => `${r.namespace}/${r.name}`).sort((a, b) => a.localeCompare(b));
+      },
+      says: ['acme/one', 'elsewhere/two'],
+    },
+  ],
+  'clusterBindings.every': [
+    { name: 'none written lists none', walk: async ({ door }) => await settled(door.clusterBindings.every()), says: [] },
+    {
+      name: 'a store-wide binding is listed',
+      walk: async ({ door }) => {
+        const spec = { roleRef: { kind: 'ClusterRole', name: 'view' }, subjects: [{ kind: 'User', name: 'operator' }] } as const;
+        await settled(door.clusterBindings.write({ namespace: null, name: 'mine', since: 'then', spec }));
+        return (await settled(door.clusterBindings.every())).map((r) => r.name);
+      },
+      says: ['mine'],
+    },
+  ],
   'roles.templated': [
     { name: 'none written lists none', walk: async ({ door }) => await settled(door.roles.templated()), says: [] },
     {

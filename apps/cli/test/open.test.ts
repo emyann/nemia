@@ -93,7 +93,7 @@ test('`nemia open` whose opener fails prints the link, and `--base` mints it und
 });
 
 test("under a remote context `nemia open` mints on that context's store, under the server the context names", async () => {
-  const minted = await nemia(['token', 'add', 'open-laptop'], store.env);
+  const minted = await nemia(['token', 'add', 'open-laptop', '--user', 'owner'], store.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const folder = scratch('nemia-open-laptop-');
@@ -112,8 +112,8 @@ test("under a remote context `nemia open` mints on that context's store, under t
   assert.match(handed(opened)[0] ?? '', linkUnder(store.url));
 });
 
-test("REFUSED exit 2: an agent's token is refused the mint, naming the command the person types", async () => {
-  const minted = await nemia(['token', 'add', 'open-ops', '--agent', 'operator', '--clusterrole', 'edit'], store.env);
+test("REFUSED exit 2: another user's token is refused the mint, naming the command the person types", async () => {
+  const minted = await nemia(['token', 'add', 'open-ops', '--user', 'operator'], store.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const { bin, opened } = openers(0);

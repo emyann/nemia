@@ -112,7 +112,7 @@ describe("under a remote context, a template folder is packed here and kept by t
     const t = teardowns();
     exposed = await servedStore('nemia-factories-remote-', () => {}, { WF_EXPOSED: '1' });
     afterAll(exposed.stop);
-    minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+    minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
     assert.equal(minted.code, 0, minted.err);
     token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
     folder = scratch('nemia-factories-laptop-');

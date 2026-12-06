@@ -296,14 +296,14 @@ describe('REFUSED: what each command the client holds refuses of its command lin
 });
 
 test('REFUSED: the retired `say --as` and `chat speakers|allow|disallow`, each naming the token an agent speaks with instead', () => {
-  names(refusedBy('say', ['r-1', 'impl', '--as', 'operator', 'cut', 'it']), '--as', 'nemia token add', '--agent');
+  names(refusedBy('say', ['r-1', 'impl', '--as', 'operator', 'cut', 'it']), '--as', 'nemia token add', '--user');
   assert.equal(refusedBy('say', ['r-1', 'impl', 'cut', '--as', 'operator']), null, 'an --as among the words is words');
   for (const line of [
     ['chat', 'speakers'],
     ['chat', 'allow', 'operator'],
     ['chat', 'disallow', 'operator'],
   ])
-    names(retiredIn(line), `nemia ${line.slice(0, 2).join(' ')}`, 'nemia token add', '--agent');
+    names(retiredIn(line), `nemia ${line.slice(0, 2).join(' ')}`, 'nemia token add', '--user');
   assert.equal(retiredIn(['chat']), undefined, 'a line that opens with no retired command');
   assert.equal(retiredIn(['say', 'r-1', 'impl', 'hi']), undefined);
   assert.ok(![...RETIRED_COMMANDS.keys()].some((name) => COMMAND_WORDS.some((w) => w.name === name)), 'no retired name is a command');

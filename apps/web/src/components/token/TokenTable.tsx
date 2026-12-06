@@ -1,34 +1,33 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Bot, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { Button, Cell, Column, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, CutPress, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Reading, TableAtCut } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { Instant } from '@/components/time/Instant';
 import { retireToken, tokensQuery, type Token } from '@/lib/api/tokens';
-import { holderWord, reachWord, rolesWord } from '@/lib/tokens';
+import { rolesWord } from '@/lib/tokens';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'text-label-small uppercase';
 
 /** One token's row: its name, who holds it, where it reaches, its roles, when it was minted and when it expires, and its Retire. */
 function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: string) => void; busy: boolean }) {
-  const Glyph = token.holder === 'agent' ? Bot : UserRound;
   return (
-    <Row id={token.name} data-token={token.name} data-holder={token.holder} className={FRAMED_ROW}>
+    <Row id={token.name} data-token={token.name} data-user={token.user} className={FRAMED_ROW}>
       <Cell className="font-mono text-body-medium break-all">{token.name}</Cell>
-      <Cell data-token-holder className="text-body-medium">
+      <Cell data-token-user className="text-body-medium">
         <span className="inline-flex items-center gap-1">
-          <Glyph aria-hidden className="size-3.5 shrink-0 text-on-surface-variant" />
-          {holderWord(token)}
+          <UserRound aria-hidden className="size-3.5 shrink-0 text-on-surface-variant" />
+          {token.user}
         </span>
-      </Cell>
-      <Cell data-token-factory className="text-body-medium">
-        {reachWord(token)}
       </Cell>
       <Cell data-token-roles className="text-body-medium break-words">
         {rolesWord(token)}
+      </Cell>
+      <Cell data-token-minted-by className="text-body-medium break-words">
+        {token.mintedBy}
       </Cell>
       <Cell data-token-minted className="text-body-small">
         <Instant at={token.createdAt} about="Minted" />
@@ -89,7 +88,8 @@ function ConfirmRetire({
 /**
  * The store's standing tokens in a table framed by the look's cut, one row each (`TokenRow`), and a Retire on each, which asks once
  * (`ConfirmRetire`) before it sends `DELETE /api/tokens/{name}`; once answered the list is read again. A retire the api refuses is said
- * in its words (`Refusal`), the list kept. Each row says the roles the token holds and when it expires, or that it has; a token is created
+ * in its words (`Refusal`), the list kept. Each row says the user it signs in, the roles bound to that user and when it expires, or
+ * that it has; a token is created
  * by `NewToken`, above the table.
  */
 export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
@@ -109,14 +109,14 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
               <Column id="name" isRowHeader className={HEAD}>
                 Name
               </Column>
-              <Column id="holder" className={cn(HEAD, 'w-36')}>
-                Holder
+              <Column id="user" className={cn(HEAD, 'w-32')}>
+                User
               </Column>
-              <Column id="factory" className={cn(HEAD, 'w-32')}>
-                Factory
-              </Column>
-              <Column id="roles" className={cn(HEAD, 'w-32')}>
+              <Column id="roles" className={cn(HEAD, 'w-40')}>
                 Roles
+              </Column>
+              <Column id="mintedBy" className={cn(HEAD, 'w-28')}>
+                Minted by
               </Column>
               <Column id="minted" className={cn(HEAD, 'w-28')}>
                 Minted

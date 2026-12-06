@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { scratch } from 'test-kit/scratch';
 import { typed } from '../../test/typed.ts';
 import type { Env } from '../config/config.store.ts';
-import { personTokens } from '../token/token.store.ts';
+import { standingTokens } from '../token/token.store.ts';
 import { pairingAsked } from './pairing.store.ts';
 import { boardBase, linkClaimed, pairingClaimed } from './commands.verb.ts';
 import { Effect } from 'effect';
@@ -59,7 +59,7 @@ test('nemia open mints a link of the board under its address, or under --base, w
   const other = new URL((JSON.parse(based) as { url: string }).url);
   assert.equal(other.origin, 'http://box.tailnet:9000');
   const claimed = linkNow(ROOT, other.searchParams.get('link') ?? '', Date.now());
-  assert.ok(personTokens(ROOT).some((p) => p.name === claimed.name));
+  assert.ok(standingTokens(ROOT).some((p) => p.name === claimed.name));
   assert.ok(![printed, based].some((answer) => answer.includes(claimed.token)), 'no answer holds a token');
 });
 

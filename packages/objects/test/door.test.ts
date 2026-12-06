@@ -146,9 +146,9 @@ test('the Run is listed across namespaces and in one, read in one and across all
   );
 });
 
-test('the ways in are grouped by what each does: pairings, links, tokens and session, side by side in that order, and no pair group', () => {
+test('the ways in are grouped by what each does: pairings, links, tokens, auth and session, side by side in that order, and no pair group', () => {
   const groups: string[] = Object.values(Api.groups).map((group) => group.identifier);
   const at = groups.indexOf('pairings');
-  assert.deepEqual(groups.slice(at, at + 4), ['pairings', 'links', 'tokens', 'session']);
+  assert.deepEqual(groups.slice(at, at + 5), ['pairings', 'links', 'tokens', 'auth', 'session']);
   assert.equal(groups.includes('pair'), false);
 });

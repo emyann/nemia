@@ -11,7 +11,7 @@
  *
  * Her record is planted by `her.ts`: her session an attached one, its run file held by this process.
  */
-import { NO_TOKEN, PERSON_TOKEN, root } from './harness.ts';
+import { NO_TOKEN, PERSON_TOKEN, root, userToken } from './harness.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -36,16 +36,16 @@ async function asked(method: string, url: string, body?: unknown) {
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
 
-/** A standing token minted through the token door over the harness's store, named `name`: the person's, or held by the agent `agent`. */
+/** A standing token minted through the token door over the harness's store, named `name`: the owner's, or the user `agent`'s, bound to
+ * edit. */
 const minted = (name: string, agent?: string) =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      const door = yield* TokenDoor;
-      return yield* agent === undefined
-        ? door.persons.mint(name)
-        : door.persons.mint(name, { kind: 'agent', agent, factory: null, roles: [{ kind: 'ClusterRole', name: 'edit' }] });
-    }).pipe(Effect.provide(tokenDoorAt(root))),
-  );
+  agent === undefined
+    ? Effect.runSync(
+        Effect.gen(function* () {
+          return yield* (yield* TokenDoor).standing.mint(name, 'owner', 'owner');
+        }).pipe(Effect.provide(tokenDoorAt(root))),
+      )
+    : userToken(name, agent, 'edit');
 
 /** The api's answer to a send presenting `presented` (the board's cookie, or a bearer token), with no Sec-Fetch-Site: plain http. */
 async function sentBy(presented: Record<string, string>, body: unknown) {

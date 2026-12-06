@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { Effect, Logger, References } from 'effect';
+import { Clock, Effect, Layer, Logger, References } from 'effect';
 import { Engine, type Sighting } from 'agent-runtime';
 import { asyncOps, asyncStore, plainEngine, type AsyncJournal, type AsyncRunner } from './promised.ts';
 import { scratch } from 'test-kit/scratch';
@@ -23,7 +23,7 @@ import { startRun, runWith as runEngine, gitPlaceLayer, withProposalsPass } from
 import { tickRun, freshRestMemo } from '../src/tick/tick.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
-import { freeOnce, freshFreeMemory } from '../src/forget/prune/free.verb.ts';
+import { freeOnce, freshFreeMemory, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-free-held-');
@@ -48,6 +48,14 @@ const git = (cwd: string, ...args: string[]) =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   }).trim();
+
+/** A clock that reads `time.now` where the real one reads the time, and is the real one otherwise. */
+const clockAt = (time: { now: number }) =>
+  Layer.effect(Clock.Clock)(
+    Effect.map(Clock.Clock, (real) =>
+      Object.assign(Object.create(real), { currentTimeMillis: Effect.sync(() => time.now), currentTimeMillisUnsafe: () => time.now }),
+    ),
+  );
 
 /** A repository with one commit on main. */
 const aRepo = () => {
@@ -156,7 +164,7 @@ const answerOf = (pass: Pass, id: string) => pass.runs.find((a) => a.run.id === 
  * One sweep over what `pass` answered of the runs `ids`, in that order, with what it logged and what it asked of the place: refused
  * here, for every test, when a question went through `askNow`.
  */
-async function sweep(pass: Pass, ids: readonly string[], memory: Memory) {
+async function sweep(pass: Pass, ids: readonly string[], memory: Memory, time: { now: number }) {
   const asked: Asked = [];
   const logged: string[] = [];
   const keeper = Logger.make(({ message }) => void logged.push((Array.isArray(message) ? message : [message]).join(' ')));
@@ -168,6 +176,7 @@ async function sweep(pass: Pass, ids: readonly string[], memory: Memory) {
       Effect.provide(counting(asked)),
       Effect.provide(Logger.layer([keeper])),
       Effect.provideService(References.MinimumLogLevel, 'Info'),
+      Effect.provide(clockAt(time)),
     ),
   );
   assert.deepEqual(
@@ -218,22 +227,27 @@ test('REFUSED at shipped defaults: a landed run whose worktree holds a change, i
   git(lane(detached.id), 'commit', '-q', '-m', 'on no branch');
   const ids = [dirty.id, locked.id, detached.id];
   const memory = freshFreeMemory();
+  const time = { now: 0 };
   const logged: string[] = [];
   for (let k = 0; k < 7; k++) {
-    const done = await sweep(await tick(), ids, memory);
+    const done = await sweep(await tick(), ids, memory, time);
     assert.deepEqual(done.freed, []);
     logged.push(...done.logged);
   }
   assert.deepEqual(ids.map(whole), [true, true, true]);
-  assert.equal(logged.length, 3, `each said once, though each was judged three times: ${logged.join('\n')}`);
+  assert.equal(logged.length, 3, `each said once, and judged once while nothing it read moved: ${logged.join('\n')}`);
   assert.match(logged.find((l) => l.startsWith(`${dirty.id}  not freed: `)) ?? '', /holds changes no commit has \(left\.txt\)/);
   assert.match(logged.find((l) => l.startsWith(`${locked.id}  not freed: `)) ?? '', /is held, and the place will not remove it/);
   assert.match(logged.find((l) => l.startsWith(`${detached.id}  not freed: `)) ?? '', /is on no branch at its tip/);
 
   fs.rmSync(path.join(lane(dirty.id), 'left.txt'));
   git(repo, 'worktree', 'unlock', lane(locked.id));
+  const early: string[] = [];
+  for (let k = 0; k < 3; k++) early.push(...(await sweep(await tick(), ids, memory, time)).freed.map((p) => p.id));
+  assert.deepEqual(early, [], 'what a person does in a worktree writes nothing to the store: the judgements stand');
+  time.now = FREE_AGAIN;
   const freed: string[] = [];
-  for (let k = 0; k < 3; k++) freed.push(...(await sweep(await tick(), ids, memory)).freed.map((p) => p.id));
+  for (let k = 0; k < 3; k++) freed.push(...(await sweep(await tick(), ids, memory, time)).freed.map((p) => p.id));
   assert.deepEqual(new Set(freed), new Set([dirty.id, locked.id]), 'the same memory, and the two a person saw to are freed');
   assert.deepEqual([gone(dirty.id), gone(locked.id), whole(detached.id)], [true, true, true]);
 });

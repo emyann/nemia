@@ -134,6 +134,14 @@ const counting = (asked: Asked) =>
     },
   });
 
+/** A clock that reads `time.now` where the real one reads the time, and is the real one otherwise. */
+const clockAt = (time: { now: number }) =>
+  Layer.effect(Clock.Clock)(
+    Effect.map(Clock.Clock, (real) =>
+      Object.assign(Object.create(real), { currentTimeMillis: Effect.sync(() => time.now), currentTimeMillisUnsafe: () => time.now }),
+    ),
+  );
+
 const tick = (memo?: ReturnType<typeof freshRestMemo>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { memo } : {}) }));
 
 /** Passes until `ok` holds of one, a dozen at most. */
@@ -333,15 +341,7 @@ describe(
         await worked(run.id);
         const pass = await ticked((p) => rests(p, run.id, 'succeeded'), 'the run succeeded and at rest');
         const time = { now: 0 };
-        const clock = {
-          layer: Layer.effect(Clock.Clock)(
-            Effect.map(Clock.Clock, (real) => ({
-              ...real,
-              currentTimeMillis: Effect.sync(() => time.now),
-              currentTimeMillisUnsafe: () => time.now,
-            })),
-          ),
-        };
+        const clock = { layer: clockAt(time) };
         const memory = freshFreeMemory();
         const first = await sweep(pass, [run.id], memory, clock.layer);
         assert.ok(first.verbs.includes('inventory'), 'the first sweep judges the run: its place is asked what it holds');
@@ -451,8 +451,9 @@ describe(
         const { id, repo } = await started(WORK);
         await worked(id);
         const memory = freshFreeMemory();
+        const time = { now: 0 };
         const pass = await ticked((p) => rests(p, id, 'succeeded'), 'succeeded and at rest');
-        const first = await sweep(pass, [id], memory);
+        const first = await sweep(pass, [id], memory, clockAt(time));
         assert.deepEqual(
           first.verbs.filter((v) => v === 'inventory' || v === 'remove'),
           ['inventory'],
@@ -461,8 +462,11 @@ describe(
         assert.deepEqual([first.freed, first.said, first.logged, whole(id)], [[], [], [], true]);
 
         mergedIn(repo, runRecord(ROOT, id).steps.work.branch!, 'by hand');
-        const done = await sweep(await tick(), [id], memory);
-        assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true], 'on its base now, it is finished');
+        const waiting = await sweep(await tick(), [id], memory, clockAt(time));
+        assert.deepEqual([waiting.verbs, waiting.freed], [[], []], 'a merge on the base writes nothing to the store: the judgement stands');
+        time.now = FREE_AGAIN;
+        const done = await sweep(await tick(), [id], memory, clockAt(time));
+        assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true], 'on its base now, it is finished, once the backstop came');
       },
     );
     s.test(
@@ -532,8 +536,8 @@ describe(
         );
         assert.deepEqual(
           count('inventory'),
-          [FREE_A_SWEEP, FREE_A_SWEEP, 2, 1, 1],
-          'and judges no more: the run that stays once a sweep after that',
+          [FREE_A_SWEEP, FREE_A_SWEEP, 2, 0, 0],
+          'and judges no more: the run that stays is judged once, and not again while nothing it read moved',
         );
         assert.deepEqual(count('remove'), [1, 1, 1, 0, 0], 'one remove a repository, whatever the runs');
         const first = sweeps[0].asked.find((a) => a.verb === 'remove')!.request as PlaceRequests['remove'];
@@ -742,7 +746,7 @@ describe('the rule as data: which answers are candidates, which a sweep takes, a
     assert.deepEqual(freeTurn(all, [left('a', 0), left('b', 0), left('c', 0), left('d', 0)], 2, 5, 100), ['e'], 'what is left of them');
     const judged = all.map((c, k) => left(c.id, k));
     assert.deepEqual(freeTurn(all, judged, 2, 50, 100), [], 'every judgement stands: none is taken');
-    assert.deepEqual(freeTurn(all, judged, 2, 102, 100), ['c'], 'past the backstop, the one judged longest ago among those due');
+    assert.deepEqual(freeTurn(all, judged, 2, 102, 100), ['a'], 'past the backstop, the one judged longest ago among those due');
     assert.deepEqual(freeTurn([at('a', 'moved'), ...all.slice(1)], judged, 2, 50, 100), ['a'], 'a stamp that moved');
     assert.deepEqual(freeTurn([at('a', null)], [left('a', 0, null)], 2, 1, 100), ['a'], 'a stamp that cannot be read never stands');
     assert.deepEqual(freeTurn([], [], 2, 0, 100), []);

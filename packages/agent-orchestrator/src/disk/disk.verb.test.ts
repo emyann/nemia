@@ -32,6 +32,8 @@ import { disk, DISK_METRICS, DISK_REST_EVERY, DISK_SPAN, DISK_SPAN_KEYS, diskOnc
 import { engineOf, HARNESSES, over as overEngine } from '../runtime-client.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { plantRecord, runKey } from '../../testing.ts';
+import { runDoorMemory } from '../runs/memory.store.ts';
+import { runDoorKeyspace } from '../runs/runs.store.ts';
 
 const BASE = scratch('wf-disk-');
 const ROOT = path.join(BASE, 'store');
@@ -123,6 +125,7 @@ const over = async <A>(registry: Registry, program: Effect.Effect<A, unknown, En
   const value = await Effect.runPromise(
     program.pipe(
       overEngine(engineOf(engine().layer)),
+      Effect.provide(runDoorMemory()),
       Effect.provideService(StoreRoot, ROOT),
       Effect.provideService(Metric.MetricRegistry, registry),
       Effect.withTracer(tracer),
@@ -611,6 +614,7 @@ test(
         (reading) => void kept.push(reading && `${reading.entries.length} entries`),
       ).pipe(
         overEngine(engineOf(engine().layer)),
+        Effect.provide(runDoorMemory()),
         Effect.provideService(StoreRoot, ROOT),
         Effect.provideService(Metric.MetricRegistry, new Map()),
         Effect.provide(Logger.layer([keeper])),
@@ -647,21 +651,26 @@ test(
 /** A clock that reads `time.now` and sleeps as the real one does. */
 const clockAt = (time: { now: number }) =>
   Layer.effect(Clock.Clock)(
-    Effect.map(Clock.Clock, (real) => ({
-      ...real,
-      currentTimeMillis: Effect.sync(() => time.now),
-      currentTimeMillisUnsafe: () => time.now,
-    })),
+    Effect.map(Clock.Clock, (real) =>
+      Object.assign(Object.create(real), {
+        currentTimeMillis: Effect.sync(() => time.now),
+        currentTimeMillisUnsafe: () => time.now,
+      }),
+    ),
   );
 
 test('a second sweep with nothing written walks no root of a run at rest, and reads what the first did; a run at work is walked each time, and the backstop walks the rest again', async () => {
   planted();
+  for (const name of ['a.json', 'a.asks', 'c.json']) fs.rmSync(path.join(ROOT, 'runs', name));
   plantRecord(ROOT, runKey('a'), '{}');
   plantRecord(ROOT, runKey('b'), '{}');
   const answers = [{ ...answered('a', 'nemia'), feed: { atRest: true as const } }, answered('b', 'pipao'), answered('c')];
   const time = { now: 0 };
   const memory = freshDiskMemory();
-  const sweep = () => over(registryOf(), diskOnce(answers, memory).pipe(Effect.provide(clockAt(time)))).then((r) => r.value);
+  const sweep = () =>
+    over(registryOf(), diskOnce(answers, memory).pipe(Effect.provide(clockAt(time)), Effect.provide(runDoorKeyspace(ROOT)))).then(
+      (r) => r.value,
+    );
   const first = await sweep();
   const listing = vi.spyOn(fs, 'readdirSync');
   try {

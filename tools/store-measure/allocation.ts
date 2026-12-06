@@ -57,6 +57,9 @@ export async function allocationOf(run: () => Promise<unknown>) {
 /** One site that allocated: its function, where it is, the bytes it allocated and its share of all the profiles allocated. */
 export type Site = { functionName: string; at: string; bytes: number; share: number };
 
+/** Where bytes with no frame of the checkout's `packages/` or `apps/` above them are filed in `nemiaSites`. */
+const NO_FRAME_OF_OURS = { functionName: '(no frame of ours)', at: '(none)' };
+
 /** How many sites each list keeps. */
 const TOP = 25;
 
@@ -92,7 +95,8 @@ const topOf = (bytes: Map<string, { functionName: string; at: string; bytes: num
 /**
  * The sites that allocated most across `profiles`: `sites` by each frame's own bytes, `nemiaSites` by the nearest frame, itself
  * included, whose file is under the checkout's `packages/` or `apps/` (so the bytes a builtin or a dependency allocated are named by the
- * code of ours that called it), each the top 25 with their bytes and share.
+ * code of ours that called it, and those with none above them are one row, `(no frame of ours)`), each the top 25 with their bytes and
+ * share.
  * @param profiles The profiles to fold, each from `allocationOf`.
  * @param checkout The checkout's root, which file paths are made relative to.
  */
@@ -112,7 +116,7 @@ export function sitesOf(profiles: readonly Profile[], checkout: string) {
     if (node.selfSize > 0) {
       total += node.selfSize;
       add(own, site, node.selfSize);
-      add(nemia, near ?? site, node.selfSize);
+      add(nemia, near ?? NO_FRAME_OF_OURS, node.selfSize);
     }
     for (const child of node.children) walk(child, near);
   };

@@ -1,5 +1,5 @@
 /**
- * A pass that allocates and collects, for the warm measure's sampling profiler: `node allocation-planted.ts` allocates some 200 MB of
+ * A pass that allocates and collects, for the warm measure's sampling profiler: `node allocation-planted.ts` allocates some 450 MB of
  * short-lived objects in `plantedAllocations`, keeping only the last array, and prints `{ bytes, sites }` as `allocationOf` and
  * `sitesOf` report them. It runs without `--expose-gc`: the objects are collected as the heap fills, and counted all the same.
  */

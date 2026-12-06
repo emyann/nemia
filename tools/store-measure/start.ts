@@ -1,7 +1,10 @@
 /**
  * What a daemon's start costs in memory, measured on a copy of the store: `node tools/store-measure/start.ts [--from <wf-root>]
- * [--engine <ae-root>] [--boards N] [--within s] [--json <file>] [--compare <start.json>]`. Run without `--max-old-space-size` it is the
- * default-heap test, as the daemon runs; `node --max-old-space-size=8192 tools/store-measure/start.ts` is the same start with room.
+ * [--engine <ae-root>] [--boards N] [--within s] [--json <file>] [--compare <start.json>]`. Node's default heap limit follows the memory
+ * the process may use: about 4.1 GB for the daemon on the server, but 2.35 GB in a step's session, whose memory limit is lower. So a
+ * figure to compare is taken with the limit pinned, `node --max-old-space-size=4096 tools/store-measure/start.ts` (the report records
+ * it as `node.heapLimitMb`, and a comparison is made only between reports of one limit); `--max-old-space-size=8192` is the same
+ * start with room.
  *
  * It copies both stores as `report.ts` does (`copyStore`) and starts itself in a child (`--child <root>`, on this process's own Node
  * options), since a start that runs out of heap aborts its process and would print nothing. The child, fenced as `heap.ts` is, builds the
@@ -89,7 +92,8 @@ export type StartLine =
   | { kind: 'started'; heapLimitMb: number }
   | ({ kind: 'sample' } & Resident)
   | { kind: 'passAnswered'; ms: number }
-  | ({ kind: 'done'; counts: StartCounts; maxRssMb: number; refusals: Fence['refusals'] } & BoardsRead);
+  | ({ kind: 'done'; counts: StartCounts; maxRssMb: number; refusals: Fence['refusals'] } & BoardsRead)
+  | { kind: 'failed'; message: string; refusals: Fence['refusals'] };
 
 /** How the child ended: its exit code and signal, and whether the parent killed it for taking past `--within`. */
 export type StartExit = { code: number | null; signal: string | null; timedOut: boolean };
@@ -148,6 +152,7 @@ function peakOf(samples: readonly Resident[]) {
 export function startReportOf(lines: readonly StartLine[], exit: StartExit) {
   const samples = lines.filter((l): l is Extract<StartLine, { kind: 'sample' }> => l.kind === 'sample');
   const done = lines.find((l): l is Extract<StartLine, { kind: 'done' }> => l.kind === 'done');
+  const failed = lines.find((l): l is Extract<StartLine, { kind: 'failed' }> => l.kind === 'failed');
   const passed = lines.find((l): l is Extract<StartLine, { kind: 'passAnswered' }> => l.kind === 'passAnswered');
   const started = lines.find((l): l is Extract<StartLine, { kind: 'started' }> => l.kind === 'started');
   const ended: StartMeasure['ended'] = exit.timedOut ? 'timedOut' : exit.code === 0 && done ? 'answered' : 'crashed';
@@ -163,7 +168,7 @@ export function startReportOf(lines: readonly StartLine[], exit: StartExit) {
     reads: done?.reads ?? null,
     unanswered: done?.unanswered ?? [],
     counts: done?.counts ?? null,
-    refusals: done?.refusals ?? [],
+    refusals: (done ?? failed)?.refusals ?? [],
   };
 }
 
@@ -210,12 +215,16 @@ async function startedIn(root: string, boards: number) {
       const t0 = performance.now();
       const pass = passOf(s, fence)().then(() => append({ kind: 'passAnswered', ms: performance.now() - t0 }));
       const read = await Promise.all([pass, boardsReading(s.built.app, s.token, boards, pass)]).then(([, r]) => r);
+      stop();
       const { listed } = await listedWithin(s);
       const runs = listed.items.length;
       const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
       const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: tasksIn(root) };
-      stop();
       append({ kind: 'done', ...read, counts, maxRssMb: process.resourceUsage().maxRSS / 1024, refusals: fence.refusals });
+    } catch (err) {
+      stop();
+      append({ kind: 'failed', message: String((err as Error).message).slice(0, 240), refusals: fence.refusals });
+      throw err;
     } finally {
       await s.built.runtime.dispose();
     }

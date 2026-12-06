@@ -26,7 +26,7 @@ import { copyStore, destinationRefusal, gitVerdict, installFence, LEFT_OUT, read
 import { loopArgsOf, spreadOf, type LoopMeasure } from '../../store-measure/loop.ts';
 import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/heap.ts';
 import { startArgsOf, startReportOf, type StartLine, type StartMeasure } from '../../store-measure/start.ts';
-import { warmArgsOf, type WarmMeasure } from '../../store-measure/warm.ts';
+import { warmArgsOf, WARM_EVERY_MS, type WarmMeasure } from '../../store-measure/warm.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { DEFAULT_EVERY_MS } from 'agent-orchestrator';
 import { snapshotRead } from '../../store-measure/graph.ts';
@@ -495,6 +495,17 @@ test('a start is read off the lines its child wrote: it completed only where the
   assert.equal(answered.firstPassMs, 1234);
   assert.equal(answered.samples.count, 3);
   assert.equal(answered.counts?.runs, 1);
+  const refused = startReportOf([...lines, { kind: 'failed', message: 'EACCES', refusals: [{ kind: 'write', what: '/x', on: 'read' }] }], {
+    code: 1,
+    signal: null,
+    timedOut: false,
+  });
+  assert.equal(refused.ended, 'crashed');
+  assert.deepEqual(
+    refused.refusals.map((r) => r.what),
+    ['/x'],
+    'a refusal the child wrote before it died is kept',
+  );
   const exitedOnlyWith = startReportOf(lines, { code: 0, signal: null, timedOut: false });
   assert.equal(exitedOnlyWith.completed, false, 'an exit 0 that wrote no done is no completed start');
 });
@@ -542,12 +553,13 @@ test('the warm measure refuses what it cannot be called with, and takes its defa
     warmup: 2,
     passes: 5,
     seconds: 300,
-    every: DEFAULT_EVERY_MS,
+    every: WARM_EVERY_MS,
     boards: 2,
     json: undefined,
     compare: undefined,
   });
   assert.equal(report(['--bogus'], {}, false, WARM).status, 2, 'an unknown flag');
+  assert.equal(WARM_EVERY_MS, DEFAULT_EVERY_MS, "the warm measure's interval is the daemon's");
 });
 
 test("on an empty store the warm measure profiles each pass's allocation and samples resident memory over its window", () => {
@@ -607,5 +619,14 @@ test('allocation sites are folded by their own frame and by the nearest frame of
   assert.equal(nemiaSites[0]?.functionName, 'sortedText');
   assert.equal(nemiaSites[0]?.at, 'packages/agent-orchestrator/src/run-status/run-status.ts:11');
   assert.equal(nemiaSites[0]?.bytes, 1000, "the dependency's bytes are its Nemia caller's");
+  const bare = sitesOf(
+    [{ head: { callFrame: frame('stringify', `file://${checkout}/node_modules/some/dep.js`, 3), selfSize: 5, children: [] } }],
+    checkout,
+  );
+  assert.equal(
+    bare.nemiaSites[0]?.functionName,
+    '(no frame of ours)',
+    'bytes with no code of ours above them are not named for a dependency',
+  );
   for (const list of [sites, nemiaSites]) assert.ok(list.reduce((sum, s) => sum + s.share, 0) <= 1 + 1e-9);
 });

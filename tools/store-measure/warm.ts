@@ -14,16 +14,15 @@
  * - resident memory: for `--seconds`, a pass every `--every` ms with `--boards` boards reading meanwhile (`board.ts`), the used heap and
  *   the current resident memory sampled every 50 ms, reported by p50 and peak.
  *
- * It prints, and with `--json` writes, the report; with `--compare`, each figure beside the earlier report's. The heap limit is Node's, so
- * a baseline is taken with `--max-old-space-size` as the daemon runs it (about 4 GB on the server): a first pass over a store this size
- * may not complete under a smaller one, as a start's does not (`start.ts`). It refuses itself, exit 1,
- * where the fence refused anything; exit 2 for what it cannot be called with.
+ * It prints, and with `--json` writes, the report; with `--compare`, each figure beside the earlier report's. The heap limit is
+ * Node's, which a step's session sets lower than the server's (about 4.1 GB), so a baseline is taken with `--max-old-space-size=4096`,
+ * recorded as `node.heapLimitMb`: a first pass over a store this size may not complete under a smaller one, as a start's does not
+ * (`start.ts`). It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be called with.
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import v8 from 'node:v8';
-import { DEFAULT_EVERY_MS } from 'agent-orchestrator';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
 import { boardsReading, type BoardsRead } from './board.ts';
@@ -32,6 +31,12 @@ import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { gapOf, tabled, watchResident, type Resident } from './sample.ts';
 import { inClaudeConfig, listedWithin, passOf, serving, tasksIn, type Served } from './served.ts';
+
+/**
+ * The daemon's pass interval, in ms: the orchestrator's `DEFAULT_EVERY_MS`, held equal by the guard test, since a value of the
+ * orchestrator loads after the fence.
+ */
+export const WARM_EVERY_MS = 4_000;
 
 /** What the warm measure was asked. */
 export type WarmAsked = {
@@ -79,7 +84,7 @@ export function warmArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     ['--warmup', '2', 0],
     ['--passes', '5', 1],
     ['--seconds', '300', 1],
-    ['--every', String(DEFAULT_EVERY_MS), 0],
+    ['--every', String(WARM_EVERY_MS), 0],
     ['--boards', '2', 0],
   ] as const) {
     const raw = given[flag] ?? fallback;

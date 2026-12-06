@@ -118,7 +118,8 @@ process.env.HOME = away;
  * address its api listens on, the store marked exposed): a test that means one sets it itself. The package is imported here, after
  * every variable above is set, since its modules read some as they load (`CLAUDE_CONFIG_DIR`).
  */
-const { SERVING_VARIABLES, SESSION_VARIABLES, TokenDoor, tokenDigest, tokenDoorAt } = await import('agent-orchestrator');
+const { RoleDoor, SERVING_VARIABLES, SESSION_VARIABLES, StoreRoot, TokenDoor, tokenDigest, tokenDoorAt } =
+  await import('agent-orchestrator');
 for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES]) delete process.env[name];
 
 /**
@@ -130,7 +131,7 @@ for (const name of [...SESSION_VARIABLES, ...SERVING_VARIABLES]) delete process.
 export const PERSON_TOKEN = 'harness-person-token-0123456789abcdefghijklmnopq';
 
 /** Who a request that presents `PERSON_TOKEN` is, as a write the api takes records it: the person, under the token's name. */
-export const SEATED = { kind: 'person', token: 'harness' } as const;
+export const SEATED = { kind: 'user', user: 'owner', token: 'harness' } as const;
 
 /** The header a request sends that means to present no token at all: the harness takes it off, and adds none. */
 export const NO_TOKEN = { 'x-harness-token': 'none' } as const;
@@ -147,15 +148,19 @@ export function seatPerson(home: string) {
     Effect.runSync(
       Effect.gen(function* () {
         const door = yield* TokenDoor;
-        return yield* door.persons.read(digest);
+        return yield* door.standing.read(digest);
       }).pipe(Effect.provide(tokenDoorAt(home))),
     );
   if (read() !== null) return;
   const dir = path.join(home, 'person-tokens');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(dir, `${digest}.json`), `${JSON.stringify({ name: 'harness', createdAt: '2026-01-01T00:00:00.000Z' })}\n`, {
-    mode: 0o600,
-  });
+  fs.writeFileSync(
+    path.join(dir, `${digest}.json`),
+    `${JSON.stringify({ name: 'harness', createdAt: '2026-01-01T00:00:00.000Z', user: 'owner', mintedBy: 'owner' })}\n`,
+    {
+      mode: 0o600,
+    },
+  );
   read();
 }
 seatPerson(root);
@@ -233,3 +238,28 @@ export function configUnharnessed(config: string) {
     | string
     | null;
 }
+
+/**
+ * A standing token of `user` named `name` in the store `home`, minted through the Token door; where `role` is given, the built-in
+ * ClusterRole of that name is bound to the user by a ClusterRoleBinding of its own, so the user holds what the role grants and nothing
+ * else.
+ * @param name The name the token is kept under.
+ * @param user The user the token signs in.
+ * @param role A built-in ClusterRole to bind to the user, or none.
+ * @param home The store's root folder.
+ */
+export const userToken = (name: string, user: string, role?: string, home: string = root) =>
+  Effect.runSync(
+    Effect.gen(function* () {
+      const token = yield* (yield* TokenDoor).standing.mint(name, user, 'owner');
+      if (role !== undefined)
+        yield* (yield* RoleDoor).clusterBindings.write({
+          namespace: null,
+          name: `test-${name}`,
+          since: '2026-12-01T00:00:00.000Z',
+          spec: { roleRef: { kind: 'ClusterRole', name: role }, subjects: [{ kind: 'User', name: user }] },
+          origin: 'user',
+        });
+      return token;
+    }).pipe(Effect.provide(tokenDoorAt(home)), Effect.provideService(StoreRoot, home)),
+  );

@@ -434,6 +434,26 @@ step that is refused, stop, read what the refusal names, and tell the owner; the
 From then on every upgrade restarts the daemon by itself (*Install a release*), and this checklist is for another machine, or this one
 rebuilt.
 
+## Retiring the stopgap operator token
+
+Before users, the operator held a standing token of its own (an agent's, named `operator`, bound to roles at mint) as a stopgap. A token now
+signs in a user, and the owner is the user `owner`, so the stopgap moves to a user of its own, held to the bindings that name it. Run it
+once, by the owner's `nemia`, after the daemon has started on the release that holds users (its start moves the old tokens: `nemia token ls`
+then says a user for each, the old `operator` one signing in the user `operator`, bound to the roles it held):
+
+1. **Read where it stands:** `nemia token ls` names each token's user and roles, and `nemia auth whoami`, run with the operator's token, says
+   `operator`, not `owner`. A token that says `owner` and is the operator's was minted for the person: retire it.
+2. **Mint the operator its own token for the user `operator`**, with an expiry so a lost one lapses: `nemia token add operator-2026-12 --user
+   operator --expires 30d`. Hand it to the operator, which presents it as `Authorization: Bearer <token>`.
+3. **Bind the user the roles the operator needs, and no more:** `nemia apply -f` a RoleBinding (or a ClusterRoleBinding) whose subject is
+   `{ kind: User, name: operator }`, as `user-operator-edit` binds `edit` for a store-wide one. `nemia auth whoami` and a read the operator
+   makes then answer; a write its binding does not grant is refused `ungranted`.
+4. **Retire the stopgap:** `nemia token rm operator`. Its requests are refused `unknown-token` from then on, which the operator reads as
+   its sign that it holds the new token.
+
+The owner's own tokens (the board's, the laptop's, `local`) are not touched: each signs in `owner`, held by the built-in binding
+`system:owner`, which nothing writes or removes.
+
 ## Filing and chaining
 
 - **One coherent slice per card,** sized to the person's cost line (about $80). Do not cut small for limits' sake: small cuts slow the

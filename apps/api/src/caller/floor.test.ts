@@ -12,7 +12,7 @@
  * Over the harness's store and the app's engine: the run planted as its files, the store's level and the person's list written where
  * `nemia level` and `nemia policy confirm` write them, the tokens minted through the package's `TokenDoor`.
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,20 +33,10 @@ const write = (file: string, text: string) => {
 };
 
 /** A token the person minted for `operator`, bound to `factory` (null: store-wide) and holding the ClusterRole `role`, named `name`. */
-const agentToken = (name: string, factory: string | null, role = 'edit') =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      return yield* (yield* TokenDoor).persons.mint(name, {
-        kind: 'agent',
-        agent: 'operator',
-        factory,
-        roles: [{ kind: 'ClusterRole', name: role }],
-      });
-    }).pipe(Effect.provide(tokenDoorAt(root))),
-  );
+const agentToken = (name: string, role = 'edit', user = name) => userToken(name, user, role);
 
-const STORE_WIDE = agentToken('floor-ops', null);
-const VIEWER = agentToken('floor-viewer', null, 'view');
+const STORE_WIDE = agentToken('floor-ops', 'edit', 'operator');
+const VIEWER = agentToken('floor-viewer', 'view');
 
 /**
  * A live session of `implementer` in the factory `default`, as the store mints one for a try: its task planted filed and unsettled, so its
@@ -178,7 +168,7 @@ test('a rule the person confirmed for the agent lets the same approval through, 
 });
 
 test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mint) is held, and no role grants it', async () => {
-  const res = await post('/api/tokens', { name: 'minted-by-an-agent' }, STORE_WIDE);
+  const res = await post('/api/tokens', { name: 'minted-by-an-agent', user: 'operator' }, STORE_WIDE);
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
 });
 

@@ -341,19 +341,20 @@ Nemia's keeper session, hands it to the session as `WF_SESSION_TOKEN`, and keeps
 to the api is the person for presenting no token** — every route it answers, loopback included, needs one, and one presenting none is
 refused `token-required`; a token is its agent while its try is live — its run there, not called off, the step's current task the one
 it was minted for, and that task filed and not settled (Nemia's, while her keeper session is the live one) — and refused otherwise,
-`unknown-token` or `session-ended`, which the api answers 401; a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). The person is a standing token they minted (`nemia token add`, kept as
-the record `/registry/persontokens/<digest>` of the keyspace), under the name of the device it is for: the board's, paired or linked into its HttpOnly
+`unknown-token` or `session-ended`, which the api answers 401; a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). A standing token is a user's: `nemia token add <name> --user <user>` mints one that signs in that user (a name the token proves, no stored object: Kubernetes' User), kept as
+the record `/registry/persontokens/<digest>` of the keyspace under the name of the device it is for. The owner is the user `owner`, bound to `admin` by the built-in ClusterRoleBinding `system:owner`, and a request with no token (an in-process program) is the owner too. The owner's tokens are the board's, paired or linked into its HttpOnly cookie; an MCP host's; and the store's own, `local`, which the daemon keeps the board's, paired or linked into its HttpOnly
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
-(`credentialKept`) and the person's `nemia` on that machine presents. A standing token the person mints for an agent (`--agent`, bound
-to a factory or store-wide, holding the roles named at mint, `--clusterrole` and `--role`, expiring at `--expires`; with roles and no `--agent`, the agent is named after the token) is that agent. The board's Tokens page creates one too (`POST /api/tokens`, the `NewToken` form), shown once. Every agent's call (a session's, a command node's, a program's, a standing token's) is judged after the same two
-deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the person keeps (classed `ask` or
-`none`, `heldBy`) is refused unless a role grants it, at every access mode; and a standing token is held to the roles it holds alone
-(`tokenGrantsOf`), whatever its factory's access mode, a RoleBinding that names the agent holding its sessions, never the token; then the
+(`credentialKept`) and the owner's `nemia` on that machine presents. A token of any other user (`--user`, with `--expires`) holds what the
+bindings that name the user give (`nemia get rolebindings`, `clusterrolebindings`), and nothing the owner holds. `nemia auth whoami` (`GET /api/selfsubjectreview`) says
+which user a token signs in. The board's Tokens page creates one too (`POST /api/tokens`, the `NewToken` form), shown once. Every other caller's call (a session's, a command node's, a program's, a user's) is judged after the same two
+deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the owner keeps (classed `ask` or
+`none`, `heldBy`) is refused unless a role grants it, at every access mode; a user other than the owner is held to its bindings alone
+(`grantAnswered`), whatever its factory's access mode, the built-in bindings judged first with no read of the store; then the
 floor (`floorOf`, `src/admission/floor.ts`, `contracts/token-floor.contract.ts`): the factory's level, and the gate rule (an answer to what
 waits on the person needs a rule the person confirmed at `auto`, unless the caller's harness asks the person itself, `asks`). A caller the
 deciders refuse is a 403 with its reason. A session that drops its token is
 refused, never the person; and every write the api takes records its caller as an actor (`actorOf`, objects' `Actor`), served beside
-it and on the feed. A program run in-process, which reaches no api, is the person (`PERSON`). Nemia's fence and the four read-only agents of sdlc
+it and on the feed. A program run in-process, which reaches no api, is the owner (`OWNER`). Nemia's fence and the four read-only agents of sdlc
 still deny any assignment before `nemia`, `Bash(*=* nemia *)` (`ASSIGNED`, `src/admission/fence.ts`;
 `packages/templates/test/fences.test.ts` and the planted lines of `packages/agent-orchestrator/test/agent-fences.test.ts`), as git's
 and gh's are denied.

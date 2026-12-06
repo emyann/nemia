@@ -55,7 +55,7 @@ import {
   phaseOfView,
   retryRun,
   sayRun,
-  PERSON,
+  OWNER,
   startRun,
   runWith,
 } from '../src/runner.ts';
@@ -325,7 +325,7 @@ describe('a planner blocked on two questions is answered at the terminal', () =>
         { question: where.title, chose: ['retry', 'gate'], own: 'both' },
       ],
       undefined,
-      'the person, at the terminal',
+      'owner, at the terminal',
     );
     assert.equal(askRead(id, ask).message, expected);
     assert.equal(asked.try, 2, 'the answers ask for try 2 of plan');
@@ -334,7 +334,7 @@ describe('a planner blocked on two questions is answered at the terminal', () =>
     const noted = await asking();
     await stage.main(['retry', noted, 'plan', '--answer', '1: neither', '--answer', '2=a', '--message', 'thanks']);
     const message = askRead(noted, asksOf(noted)[0]).message as string;
-    assert.ok(message.endsWith('\n\nNote: thanks\n\nAnswered by: the person, at the terminal'), message);
+    assert.ok(message.endsWith('\n\nNote: thanks\n\nAnswered by: owner, at the terminal'), message);
     assert.ok(message.includes('1. How is the card cut?\n   In my own words: neither'), message);
   });
 });
@@ -367,7 +367,7 @@ describe("a gated planner's questions are answered with its approval", () => {
         { question: where.title, chose: ['gate'] },
       ],
       'go',
-      'the person, at the terminal',
+      'owner, at the terminal',
     );
     assert.equal(askRead(id, 'approve-plan-1').message, expected);
     assert.deepEqual([approved.step, approved.try], ['plan', 1]);
@@ -1631,7 +1631,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     beside = [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
     const told = await stage.runWith(
       b.e,
-      SAY.handler({ runId: run.id, step: 'implement', text: 'Widen the scope to apps/api too.', caller: PERSON }),
+      SAY.handler({ runId: run.id, step: 'implement', text: 'Widen the scope to apps/api too.', caller: OWNER }),
     );
     const [first] = saidTo();
     assert.deepEqual([first.attempt, first.text], [1, 'Widen the scope to apps/api too.']);
@@ -1650,7 +1650,7 @@ describe('telling a running step something with `nemia say`, and the try that co
       branch: run.branch,
       note: 'said to 1×',
     });
-    const told = await stage.runWith(b.e, sayRun(run.id, 'implement', 'Keep:\n```\n--flag\n```', { caller: PERSON }));
+    const told = await stage.runWith(b.e, sayRun(run.id, 'implement', 'Keep:\n```\n--flag\n```', { caller: OWNER }));
     assert.ok('said' in told, 'said to the running session, not kept');
     assert.deepEqual([told.taskId, told.try, told.said], [taskId(), 1, saidTo()[1]]);
     assert.equal((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0].note, 'said to 2×');
@@ -1697,7 +1697,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     const other = await startedRun(implementThenReview());
     await tick(other.id);
     ended(`${other.id}-implement`, 'working');
-    await stage.runWith(b.e, sayRun(other.id, 'implement', 'Widen the scope to apps/api too.', { caller: PERSON }));
+    await stage.runWith(b.e, sayRun(other.id, 'implement', 'Widen the scope to apps/api too.', { caller: OWNER }));
     ended(`${other.id}-implement`, 'succeeded', { closeout: { outcome: 'blocked', summary: 's', artifacts: [], needs: 'which?' } });
     await tick(other.id);
     await stage.runWith(b.e, retryRun(other.id, 'implement', { mode: 'fresh' }));
@@ -1708,7 +1708,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     const checked = await startedRun(implementThenReview(['check: npm test', 'retries: 1']));
     await tick(checked.id);
     ended(`${checked.id}-implement`, 'working');
-    await stage.runWith(b.e, sayRun(checked.id, 'implement', 'Run the parser tests too.', { caller: PERSON }));
+    await stage.runWith(b.e, sayRun(checked.id, 'implement', 'Run the parser tests too.', { caller: OWNER }));
     ended(`${checked.id}-implement`, 'succeeded', { closeout: SIGNED });
     await tick(checked.id);
     ended(`${checked.id}-implement-check`, 'failed', { exitCode: 1 });
@@ -1724,7 +1724,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     const id = `${blocked.id}-implement`;
     await tick(blocked.id);
     ended(id, 'needs-human');
-    await stage.runWith(b.e, sayRun(blocked.id, 'implement', 'Approve nothing; widen the scope instead.', { caller: PERSON }));
+    await stage.runWith(b.e, sayRun(blocked.id, 'implement', 'Approve nothing; widen the scope instead.', { caller: OWNER }));
     await stage.runWith(b.e, retryRun(blocked.id, 'implement', { mode: 'continue' }, { stopBlocked: true }));
     await tick(blocked.id);
     assert.ok(b.stopped.includes(id));
@@ -1760,7 +1760,7 @@ describe('REFUSED: `nemia say` — exit 2, a Conflict, by name; nothing said and
     };
   });
   const asked: string[] = [];
-  const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: PERSON }));
+  const saying = (step: string, words = 'Widen the scope.') => stage.runWith(e, sayRun(run.id, step, words, { caller: OWNER }));
   test('by the engine, in its words: a task filed with no attempt started', () =>
     assert.rejects(saying('implement'), refusedAs('Conflict', taskId, 'has not started an attempt')));
   for (const words of [[''], [' \n '], []])

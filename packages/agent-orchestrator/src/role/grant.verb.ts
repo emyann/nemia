@@ -3,15 +3,16 @@
  * judgement (`grantOf`) is handed. Read through the Role door, the roles' one door.
  */
 import { Effect } from 'effect';
-import type { RoleRef, RoleRule } from 'objects';
-import type { BoundGrant } from '../../contracts/role-grant.contract.ts';
-import { tokenGrantsOf } from './grant.ts';
+import type { RoleRule } from 'objects';
+import type { BoundGrant, GrantCaller, GrantRequest } from '../../contracts/role-grant.contract.ts';
+import { grantOf } from './grant.ts';
 import { builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
 import { RoleDoor } from './role.store.ts';
 
 /**
  * The bindings of the factory `factory` (none where null: a request in no factory), every ClusterRoleBinding and Nemia's built-in ones
- * (`system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or built in. A role that
+ * (`system:owner`, `system:discovery`), each with its role's rules: a Role of the binding's namespace, or a ClusterRole written or
+ * built in. A role that
  * is gone gives no rules.
  * @param factory The factory the request acts in, or null where it acts in none.
  */
@@ -57,31 +58,31 @@ export const boundGrantsFor = (factory: string | null) =>
   });
 
 /**
- * The grants a caller presenting an agent's standing token is judged by (`tokenGrantsOf`): the rules of each role the token holds (a Role
- * of its factory, or a ClusterRole built in or written; a role that is gone gives none) and the bindings of the request's factory that
- * hold every caller.
- * @param factory The factory the request acts in, or null where it acts in none.
- * @param token The token: its name, the agent it was minted for, the factory it is bound to (null: store-wide) and the roles it holds.
+ * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:discovery`, `system:nemia`), each with its role's rules:
+ * what needs no read of the store. Pure.
  */
-export const tokenGrantsFor = (
-  factory: string | null,
-  token: { readonly name: string; readonly agent: string; readonly factory: string | null; readonly roles: readonly RoleRef[] },
-) =>
-  Effect.gen(function* () {
-    const door = yield* RoleDoor;
-    const builtin = builtinClusterRoles(new Date(0).toISOString());
-    const held = [];
-    for (const role of token.roles) {
-      const built = role.kind === 'ClusterRole' ? builtin.find((one) => one.metadata.name === role.name) : undefined;
-      const rules: readonly RoleRule[] =
-        built !== undefined
-          ? built.spec.rules
-          : role.kind === 'ClusterRole'
-            ? ((yield* door.clusterRoles.read(null, role.name))?.spec.rules ?? [])
-            : token.factory === null
-              ? []
-              : ((yield* door.roles.read(token.factory, role.name))?.spec.rules ?? []);
-      held.push({ role, rules });
-    }
-    return tokenGrantsOf(token, held, yield* boundGrantsFor(factory));
-  });
+export const builtinGrants = () => {
+  const roles = builtinClusterRoles(new Date(0).toISOString());
+  return builtinClusterRoleBindings(new Date(0).toISOString()).map(
+    (binding) =>
+      ({
+        binding: { kind: 'ClusterRoleBinding', name: binding.metadata.name, namespace: null },
+        subjects: binding.spec.subjects,
+        role: binding.spec.roleRef,
+        rules: roles.find((role) => role.metadata.name === binding.spec.roleRef.name)?.spec.rules ?? [],
+      }) satisfies BoundGrant,
+  );
+};
+
+/**
+ * Whether the roles bound to `caller` grant `request` (`grantOf`), and by what: judged first against the built-in bindings alone, which
+ * read nothing, so the owner is granted with no read of the store and a failed read locks it out of nothing; the store's bindings are
+ * read only where no built-in one grants.
+ * @param request The request's attributes.
+ * @param caller Who calls.
+ */
+export const grantAnswered = Effect.fnUntraced(function* (request: GrantRequest, caller: GrantCaller) {
+  const built = grantOf(request, caller, builtinGrants());
+  if (built.decision === 'granted') return built;
+  return grantOf(request, caller, yield* boundGrantsFor(request.factory));
+});

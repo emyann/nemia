@@ -198,7 +198,8 @@ const tokenIn = (file: string) => {
   } catch (err) {
     throw misused(`--token-file ${file} cannot be read (${err instanceof Error ? err.message : String(err)})`);
   }
-  if (token === '') throw misused(`--token-file ${file} is empty: mint a token on the daemon's machine with \`nemia token add <name>\``);
+  if (token === '')
+    throw misused(`--token-file ${file} is empty: mint a token on the daemon's machine with \`nemia token add <name> --user owner\``);
   return token;
 };
 

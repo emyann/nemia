@@ -33,7 +33,7 @@ import {
   decideRun,
   list,
   parentRead,
-  PERSON,
+  OWNER,
   release,
   retryRun,
   sayRun,
@@ -762,11 +762,11 @@ describe('words said to a step of a run waiting on another are kept, and its fir
   s.test(
     "`nemia say` to its step keeps the words, a person's and an agent's under its name, and says they were kept, not delivered",
     async () => {
-      const told = await stage.runWith(board().e, sayRun(child.id, 'implement', person, { caller: PERSON }));
+      const told = await stage.runWith(board().e, sayRun(child.id, 'implement', person, { caller: OWNER }));
       assert.ok('kept' in told, 'kept, not said to a session');
       assert.deepEqual([told.try, told.kept.text, told.from], [1, person, { kind: 'person' }]);
       kept.push(told.kept.at);
-      const again = await stage.runWith(board().e, sayRun(child.id, 'implement', 'Mind the cursor format.', { caller: PERSON }));
+      const again = await stage.runWith(board().e, sayRun(child.id, 'implement', 'Mind the cursor format.', { caller: OWNER }));
       assert.ok('kept' in again, 'kept for its first try, not delivered');
       const byAgent = await stage.runWith(
         board().e,

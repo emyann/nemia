@@ -259,7 +259,7 @@ const HELD_ROWS = [
   heldAs('q8mw', {
     why: LONG_WHY,
     by: 'operator',
-    actor: { kind: 'agent', agent: 'operator', token: 'ops' },
+    actor: { kind: 'user', user: 'operator', token: 'ops' },
   }),
   heldAs('n0ne', {}),
   heldAs('z2pn', {
@@ -269,7 +269,7 @@ const HELD_ROWS = [
     waitingOnYou: true,
     why: 'rebase after the release is cut',
     by: 'operator',
-    actor: { kind: 'agent', agent: 'operator', token: 'ops' },
+    actor: { kind: 'user', user: 'operator', token: 'ops' },
   }),
 ];
 
@@ -291,9 +291,9 @@ export const HeldRows: Story = {
       await expect(held.querySelectorAll('[data-hold]').length, 'a held row has one hold line').toBe(1);
     await expect(said.querySelector('[data-hold-why]')).toHaveTextContent('merge conflicts with 1sw7’s schema change');
     await expect(said.querySelector('[data-hold-by]')).toHaveTextContent('by ann');
-    await expect(said.querySelector('[data-hold-by] [data-actor="person"]')).not.toBeNull();
+    await expect(said.querySelector('[data-hold-by] [data-actor="user"]')).not.toBeNull();
     await expect(long.querySelector('[data-hold-why]'), 'the whole why on hover').toHaveAttribute('title', LONG_WHY);
-    await expect(long.querySelector('[data-hold-by] [data-actor="agent"]')).not.toBeNull();
+    await expect(long.querySelector('[data-hold-by] [data-actor="user"]')).not.toBeNull();
     await expect(none.querySelector('[data-hold-why]')).toHaveTextContent(NOW_WORDS.noWhy);
     await expect(none.querySelector('[data-hold-by]'), 'a hold that says nobody names nobody').toBeNull();
     await expect(yours.querySelector('[data-now]')).toHaveAttribute('data-now', 'yours');
@@ -312,7 +312,7 @@ const ASSIGNEE: NonNullable<RunObject['status']['assignee']> = {
   word: 'operator has it in hand — back to you at 2026-11-15T18:30:00.000Z if unanswered',
   name: 'operator',
   why: 'reading the plan first',
-  actor: { kind: 'agent', agent: 'operator', token: 'ops' },
+  actor: { kind: 'user', user: 'operator', token: 'ops' },
 };
 
 /** A run of the targets someone has in hand, its id ending in `four`: listed in flight, its ask still asked. */

@@ -20,7 +20,7 @@ import { parse, stringify } from 'yaml';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { teamCopy } from './team.ts';
 import { templated as programsAt } from './templated.ts';
 import { factoryText, readFactoryAt } from '../testing.ts';
@@ -218,7 +218,7 @@ describe('a switch onto another template: previewed with no common base, held to
       const proposals = Object.values(resolutions.proposals ?? {}) as string[];
       assert.ok(proposals.length > 0, "a workflow's conflicts are resolved by its proposal");
       for (const name of proposals) {
-        const applied = await stage.runWith(stage.board().e, approveProgram(PERSON, 'crew', name, { home: ROOT }));
+        const applied = await stage.runWith(stage.board().e, approveProgram(OWNER, 'crew', name, { home: ROOT }));
         assert.equal(applied.status.phase, 'applied');
       }
     },

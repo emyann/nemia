@@ -116,6 +116,6 @@ export { LAST_TAKES, LOGS_WORDS, MEMORY_WORDS, RANGE_TAKES, SERIES_WORDS } from 
 export { SERVER_READ_WORDS, SERVER_WORDS } from './commands-rest-server.ts';
 export { LEVEL_FORM, LEVEL_WORDS, levelWritten } from './commands-rest-nemia.ts';
 export { OPEN_WORDS, PAIRINGS_APPROVE_WORDS, PAIRINGS_LS_WORDS } from './commands-rest-pairing.ts';
-export { TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
+export { AUTH_WHOAMI_WORDS, TOKEN_ADD_WORDS, TOKEN_LS_WORDS, TOKEN_RM_WORDS } from './commands-rest-tokens.ts';
 export { ACCESS_WORDS } from './commands-rest-access.ts';
 export { STATS_KEYS, STATS_MANUAL, STATS_WORDS, statsRefusal } from './commands-rest-stats.ts';

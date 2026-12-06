@@ -7,9 +7,9 @@ import { type Said } from './say.ts';
 import { sayRun } from './say.verb.ts';
 import type { Served } from '../command/entry.verb.ts';
 
-/** Who calls: the person, or an agent by a session's token or a standing one minted for it (`Caller`, `sessionCaller`). */
+/** Who calls: a user by its name, or an agent by a session's token (`Caller`, `sessionCaller`). */
 const SayCaller = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal('person') }),
+  Schema.Struct({ kind: Schema.Literal('user'), name: Schema.String, token: Schema.optionalKey(Schema.NullOr(Schema.String)) }),
   Schema.Struct({ kind: Schema.Literal('agent'), agent: Schema.String, factory: Schema.NullOr(Schema.String) }),
 ]);
 

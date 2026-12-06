@@ -27,6 +27,7 @@ export {
   RoleRule,
   RoleSpec,
   RoleSubject,
+  OWNER_USER,
 } from './role.ts';
 export {
   ACCESS_RESOURCES,
@@ -52,4 +53,5 @@ export {
   PairingsGroup,
   TicketClaim,
 } from './pairing.ts';
-export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup } from './token.ts';
+export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, UserRole } from './token.ts';
+export { AuthGroup, SelfSubjectReview, UserInfo } from './auth.ts';

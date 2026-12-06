@@ -2,7 +2,7 @@
  * Who a request is from, by the token it presents and what its route needs of one (`sessionCaller`): the record of a standing token
  * read by its digest first, then the record of a session's (`TokenDoor`), whether that session is still the live one judged afresh against
  * the run's record and the engine (`liveSession`), then the pure judgement (`callerOf`). Remembers nothing between requests: a session's
- * token ends with its try, and a person's with its record, removed by name; no list of revoked ones is kept. What the api reads of the
+ * token ends with its try, and a standing one with its record, removed by name; no list of revoked ones is kept. What the api reads of the
  * tokens, re-exported here so the package's entry names it from one module.
  */
 import { Clock, Effect } from 'effect';
@@ -13,8 +13,8 @@ import { checkTasksOf } from '../record/record.ts';
 import { callerOf, type CallerOf, type TokenNeed } from './token.ts';
 import { TokenDoor, standingOf, tokenDigest, type TokenFiled } from './token.store.ts';
 
-export { type CallerOf, type StandingRecord, type TokenHolder, type TokenNeed } from './token.ts';
-export { TokenDoor, tokenDoorAt, tokenDigest, type PersonTokenFiled, type TokenFiled } from './token.store.ts';
+export { type CallerOf, type StandingRecord, type TokenNeed } from './token.ts';
+export { TokenDoor, tokenDoorAt, tokenDigest, type StandingTokenFiled, type TokenFiled, type UnmovedRecord } from './token.store.ts';
 export { SESSION_TOKEN } from '../filed/filed.ts';
 
 /** Whether the engine's task `task` was filed and has not settled: a session that still runs, or will run again. */
@@ -42,9 +42,10 @@ const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
 
 /**
  * The caller a request is, from the token it presents (`undefined`: it presents none) and what its route needs of one (`need`, `none`
- * where not said): with none, the person where the route needs none and refused `token-required` where it needs one; a standing token,
- * its holder under its name, or refused `token-expired` once its expiry has passed; refused `unknown-token`
- * where the store keeps no record of it, `person-token-required` for a session's where
+ * where not said): with none, the user `owner` where the route needs none and refused `token-required` where it needs one; a standing
+ * token,
+ * the user it signs in under its name, or refused `token-expired` once its expiry has passed; refused `unknown-token`
+ * where the store keeps no record of it, `user-token-required` for a session's where
  * the route needs a standing one, `session-ended` where its session is no longer the live one, and otherwise its agent in its factory,
  * run and step (`callerOf`). Reads the store's root off the program (`StoreRoot`, through `TokenDoor`), the run off `RunDoor` and the
  * task off the engine (`EngineService`), each only where the judgement turns on it.
@@ -53,7 +54,7 @@ export const sessionCaller = Effect.fn('sessionCaller')(function* (token: string
   const now = yield* Clock.currentTimeMillis;
   if (token === undefined) return callerOf(false, need, null, null, false, now);
   const door = yield* TokenDoor;
-  const kept = yield* door.persons.read(tokenDigest(token));
+  const kept = yield* door.standing.read(tokenDigest(token));
   const standing = kept === null ? null : standingOf(kept);
   const record = standing !== null ? null : yield* door.tokens.read(token);
   const live = record === null || need === 'standing' ? false : yield* liveSession(record);

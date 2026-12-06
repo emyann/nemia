@@ -21,7 +21,7 @@ import { proposeProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, proposalGet } from '../src/approval/approve.verb.ts';
 import { withProposalsPass } from '../src/apply/pass.verb.ts';
 import { currentOf } from '../src/propose/current.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-proposals-tick-');
@@ -80,7 +80,7 @@ async function approvedAtRunEnd(factoryName: string) {
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: factoryName, run: started.id, step: 'plan' } as const;
   const p = await run(proposeProgram(caller, factoryName, { objects: [object], applyAt: 'run-end' }, PLACE));
-  await run(approveProgram(PERSON, factoryName, p.metadata.name, PLACE));
+  await run(approveProgram(OWNER, factoryName, p.metadata.name, PLACE));
   return { run: started.id, proposal: p.metadata.name };
 }
 
@@ -126,7 +126,7 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: 'ticked', run: started.id, step: 'plan' } as const;
   const p = await run(proposeProgram(caller, 'ticked', { objects: [object], applyAt: 'run-end' }, PLACE));
-  await run(approveProgram(PERSON, 'ticked', p.metadata.name, PLACE));
+  await run(approveProgram(OWNER, 'ticked', p.metadata.name, PLACE));
 
   await tick();
   assert.equal((await run(proposalGet('ticked', p.metadata.name))).status.phase, 'approved', 'its run is at work');

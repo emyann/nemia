@@ -20,8 +20,8 @@ import { Clock, Effect } from 'effect';
 import { TaggedError } from 'effect/Data';
 import type { MiddlewareHandler } from 'hono';
 import { deleteCookie, setCookie } from 'hono/cookie';
-import { PERSON, PlaceService, sessionCaller, type ProposalCaller, type TokenNeed } from 'agent-orchestrator';
-import { Forbidden, TOKEN_COOKIE, type TokenRefusal } from 'objects';
+import { OWNER, PlaceService, sessionCaller, type ProposalCaller, type TokenNeed } from 'agent-orchestrator';
+import { Forbidden, OWNER_USER, TOKEN_COOKIE, type TokenRefusal } from 'objects';
 import type { NeedOf } from '../../contracts/token-need.contract.ts';
 import { CLAIM_SEGMENT, LINK_CLAIM_PATH, MCP_PATH, OPEN_METHOD, PAIRINGS_PATH } from './paths.ts';
 import type { Presented } from '../../contracts/cookie-renewal.contract.ts';
@@ -91,7 +91,7 @@ export const needOf: NeedOf = (method, path) =>
 
 /** How a client sends a token, and where the person finds or mints one. */
 const SEND =
-  "send one as `Authorization: Bearer <token>`: the person's own `nemia` on the store's machine sends the one the daemon keeps for it, `nemia open` opens the board signed in, and `nemia token add <name>` mints another";
+  "send one as `Authorization: Bearer <token>`: the owner's own `nemia` on the store's machine sends the one the daemon keeps for it, `nemia open` opens the board signed in, and `nemia token add <name> --user <user>` mints another";
 
 /** Why a token is refused for `reason`, and what the person who sent it does next. */
 const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
@@ -99,13 +99,14 @@ const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
   'session-ended':
     "the try this session's token was minted for is no longer its step's live one, and a session's token ends with its try: run the command from the session its run filed, which carries WF_SESSION_TOKEN",
   'token-required': `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,
-  'person-token-required': `the MCP port takes a token the person minted, for themselves or for an agent (\`nemia token add <name> --agent <agent>\`), never a session's: ${SEND}`,
-  'token-expired': `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --clusterrole view --expires 30d\`: ${SEND}`,
+  'user-token-required': `the MCP port takes a standing token that signs in a user (\`nemia token add <name> --user <user>\`), never a session's: ${SEND}`,
+  'token-expired': `the token has expired: create another on the board's Tokens page, or with \`nemia token add <name> --user <user> --expires 30d\`: ${SEND}`,
 };
 
 /**
  * The caller `token` is (`undefined`: none presented), asked of the package over the app's engine and store for a route that needs `need`;
- * refused, `Unauthorized`. A request with no token is the person (`PERSON`, what an in-process program is) only on a route that needs none
+ * refused, `Unauthorized`. A request with no token is the user `owner` (`OWNER`, what an in-process program is) only on a route that
+ * needs none
  * (a pairing asked or claimed, or a first-visit link claimed, each judging its own secret, and a page of the board, which carries no data
  * of the store); on any other the package refuses it.
  * @param c The request's context, whose app's engine and store are asked.
@@ -113,7 +114,7 @@ const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
  * @param need What the request's route needs of a token (needOf).
  */
 async function callerBy(c: Parameters<MiddlewareHandler<ApiEnv>>[0], token: string | undefined, need: TokenNeed) {
-  if (token === undefined && need === 'none') return PERSON;
+  if (token === undefined && need === 'none') return OWNER;
   const { e, placed } = await c.var.runtime.runPromise(
     Effect.gen(function* () {
       const placed = { placeService: yield* PlaceService, home: yield* StoreRoot, config: yield* StoreConfig, trace: yield* traceOf(c) };
@@ -180,7 +181,7 @@ async function callerOfRequest(c: Parameters<MiddlewareHandler<ApiEnv>>[0]) {
   if (bearer === null)
     throw new Unauthorized({
       exposed: await c.var.runtime.runPromise(Effect.map(StoreConfig, (config) => config.exposed)),
-      message: `${c.req.method} ${path} reads its Authorization header as \`Bearer <token>\`, and this one is not: send a token as \`Authorization: Bearer <token>\` — a session's is in $WF_SESSION_TOKEN, and \`nemia token add <name>\` mints one of yours.`,
+      message: `${c.req.method} ${path} reads its Authorization header as \`Bearer <token>\`, and this one is not: send a token as \`Authorization: Bearer <token>\` — a session's is in $WF_SESSION_TOKEN, and \`nemia token add <name> --user <user>\` mints one of yours.`,
     });
   const cookie = bearer === undefined && (onPort(path) || answered(path)) ? cookieTokenOf(c) : undefined;
   const token = bearer ?? cookie;
@@ -189,17 +190,18 @@ async function callerOfRequest(c: Parameters<MiddlewareHandler<ApiEnv>>[0]) {
 }
 
 /**
- * A route that is the person's alone: throws `Forbidden` (403, reason `person-only`) unless the caller of `route` is the person, as an
- * agent — its session, or a token the person minted for it — must not act on the machine outside its agent's fence (approve a pairing,
- * make a first-visit link, mint a token, start a need's fix). Its words name `instead`, what the person types with their own `nemia`.
+ * A route that is the owner's alone: throws `Forbidden` (403, reason `person-only`) unless the caller of `route` is the user `owner`, as an
+ * agent — its session — or another user, held to its bindings, must not act on the machine outside them (approve a pairing, make a
+ * first-visit link, mint a token, start a need's fix). Its words name `instead`, what the owner types with their own `nemia`.
  * @param s The request's services, its caller and the place it is answered in.
  * @param route The route the request reached, as the refusal names it.
- * @param instead The command the person types to do it, as the refusal names it.
+ * @param instead The command the owner types to do it, as the refusal names it.
  */
 export const personOnly = (s: Served, route: string, instead: string) => {
-  if (s.caller.kind === 'person') return;
+  if (s.caller.kind === 'user' && s.caller.name === OWNER_USER) return;
+  const who = s.caller.kind === 'user' ? `the user ${s.caller.name}` : `the agent ${s.caller.agent}`;
   throw new Forbidden({
     reason: 'person-only',
-    error: `${route} is the person's alone, and this request carries a token an agent holds (${s.caller.agent}'s): the person types ${instead} with their own nemia, which sends a token they hold.`,
+    error: `${route} is the owner's alone, and this request is ${who}'s: the owner types ${instead} with their own nemia, which sends a token they hold.`,
   });
 };

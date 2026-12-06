@@ -71,7 +71,7 @@ const BIND_WORDS: Readonly<Record<BindRefusal, (value: string) => string>> = {
   'not-an-address': (value) =>
     `NEMIA_BIND=${value} is not an IP address. Give an address of this machine — 127.0.0.1, a private network's like 100.64.0.1, or 0.0.0.0 for every interface — or unset NEMIA_BIND for ${LOOPBACK}.`,
   unexposed: (value) =>
-    `NEMIA_BIND=${value} listens beyond this machine on a store not marked exposed, which you have not said may be reached from another machine. Mark the store exposed (WF_EXPOSED=1, in the service's environment) and mint yourself a token (nemia token add <name>), or unset NEMIA_BIND for ${LOOPBACK}.`,
+    `NEMIA_BIND=${value} listens beyond this machine on a store not marked exposed, which you have not said may be reached from another machine. Mark the store exposed (WF_EXPOSED=1, in the service's environment) and mint yourself a token (nemia token add <name> --user owner), or unset NEMIA_BIND for ${LOOPBACK}.`,
 };
 
 /**

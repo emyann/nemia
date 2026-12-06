@@ -66,7 +66,7 @@ import { decidedOf } from './screens.ts';
 import { typed as onHandler } from './typed.ts';
 import { inputsDir, runsDir } from '../src/record/record.store.ts';
 import { sayRun } from '../src/say/say.verb.ts';
-import { PERSON } from '../src/caller/caller.ts';
+import { OWNER } from '../src/caller/caller.ts';
 import { Invalid, isRefusal, type Refusal } from '../src/refusal/refusal.ts';
 import * as views from '../src/views/views.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -1054,7 +1054,7 @@ async function _verbProgramTypes() {
     v.acceptRun('x') satisfies EffectOf<Accepted, Refusal, EngineService | StoreRoot>,
     v.retryRun('x', 'y', { mode: 'fresh' }) satisfies EffectOf<Asked, Refusal, EngineService | PlaceService | StoreRoot>,
     v.approveRun('x', 'y') satisfies EffectOf<Approved, Refusal, EngineService | PlaceService | StoreRoot>,
-    v.sayRun('x', 'y', 'z', { caller: PERSON }) satisfies EffectOf<Told | Kept, Refusal, EngineService | StoreRoot>,
+    v.sayRun('x', 'y', 'z', { caller: OWNER }) satisfies EffectOf<Told | Kept, Refusal, EngineService | StoreRoot>,
     v.cancelRun('x') satisfies EffectOf<Cancelled, Refusal, EngineService>,
   ] satisfies Array<EffectOf<unknown, Refusal, EngineService | PlaceService | StoreRoot>>);
   void [
@@ -1067,7 +1067,7 @@ async function _verbProgramTypes() {
     // @ts-expect-error -- a refusal is its failure, so it is not an Effect that cannot fail
     v.approveRun('x', 'y') satisfies EffectOf<Approved, never, EngineService>,
     // @ts-expect-error -- a refusal is its failure, so it is not an Effect that cannot fail
-    v.sayRun('x', 'y', 'z', { caller: PERSON }) satisfies EffectOf<Told | Kept, never, EngineService>,
+    v.sayRun('x', 'y', 'z', { caller: OWNER }) satisfies EffectOf<Told | Kept, never, EngineService>,
     // @ts-expect-error -- a refusal is its failure, so it is not an Effect that cannot fail
     v.cancelRun('x') satisfies EffectOf<Cancelled, never, EngineService>,
   ];
@@ -1081,7 +1081,7 @@ async function _verbProgramTypes() {
     // @ts-expect-error -- approveRun requires EngineService, and runPromise takes no requirement
     v.Effect.runPromise(v.approveRun('x', 'y')),
     // @ts-expect-error -- sayRun requires EngineService, and runPromise takes no requirement
-    v.Effect.runPromise(v.sayRun('x', 'y', 'z', { caller: PERSON })),
+    v.Effect.runPromise(v.sayRun('x', 'y', 'z', { caller: OWNER })),
     // @ts-expect-error -- cancelRun requires EngineService, and runPromise takes no requirement
     v.Effect.runPromise(v.cancelRun('x')),
   ];

@@ -53,8 +53,8 @@ describe('a binding', () => {
     assert.ok(!decodes(ClusterRoleBindingSpec, { roleRef: { kind: 'Role', name: 'r' }, subjects: [] }));
   });
 
-  test('REFUSED: a subject of kind User', () => {
-    assert.ok(!decodes(RoleBindingSpec, { roleRef, subjects: [{ kind: 'User', name: 'x' }] }));
+  test('a subject of kind User decodes', () => {
+    assert.ok(decodes(RoleBindingSpec, { roleRef, subjects: [{ kind: 'User', name: 'x' }] }));
   });
 });
 

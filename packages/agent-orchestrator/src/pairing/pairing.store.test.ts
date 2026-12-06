@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
-import { mintPersonToken, personTokenOf, personTokens, tokenDigest } from '../token/token.store.ts';
+import { mintStandingToken, standingTokenOf, standingTokens, tokenDigest } from '../token/token.store.ts';
 import {
   linkMarked,
   linkMinted,
@@ -70,10 +70,15 @@ test('a pairing asked, approved by its code and claimed answers a token of the p
   const claimed = claimedNow(home, asked.id, asked.secret, T0 + 3);
   assert.equal(claimed.phase, 'claimed');
   assert.equal(claimed.name, 'laptop');
-  assert.deepEqual(personTokenOf(home, tokenDigest(claimed.token ?? '')), { name: 'laptop', createdAt: new Date(T0 + 3).toISOString() });
+  assert.deepEqual(standingTokenOf(home, tokenDigest(claimed.token ?? '')), {
+    name: 'laptop',
+    createdAt: new Date(T0 + 3).toISOString(),
+    user: 'owner',
+    mintedBy: 'owner',
+  });
   refusedAs(() => claimedNow(home, asked.id, asked.secret, T0 + 4), Conflict);
   assert.deepEqual(
-    personTokens(home).map((t) => t.name),
+    standingTokens(home).map((t) => t.name),
     ['laptop'],
     'one token for one pairing',
   );
@@ -87,7 +92,7 @@ test('a pairing asked, approved by its code and claimed answers a token of the p
 
 test("a client's name already a token's is made unique with -2, -3", () => {
   const home = aStore();
-  mintPersonToken(home, 'laptop');
+  mintStandingToken(home, 'laptop');
   const names = [1, 2].map((i) => {
     const asked = pairingAsked(home, 'laptop', T0 + i);
     pairingApproved(home, asked.code, T0 + i);
@@ -112,7 +117,7 @@ test('REFUSED: an unknown pairing, a wrong secret, a claim past its time, an app
   pairingApproved(home, late.code, T0 + 1);
   refusedAs(() => claimedNow(home, late.id, late.secret, T0 + PAIRING_TTL_MS), Conflict);
   for (const name of ['', 'a b', '-x', 'x'.repeat(57)]) refusedAs(() => pairingAsked(home, name, T0), Invalid);
-  assert.deepEqual(personTokens(home), [], 'no token was minted');
+  assert.deepEqual(standingTokens(home), [], 'no token was minted');
 });
 
 test('a first-visit link is claimed once within its time, its token named board-<day>; the store keeps its digest alone', () => {
@@ -128,13 +133,13 @@ test('a first-visit link is claimed once within its time, its token named board-
   for (const base of ['box:8787', 'ftp://box', 'not a url']) refusedAs(() => linkMinted(home, base, T0), Invalid);
   const claimed = linkNow(home, secret, T0 + 1);
   assert.equal(claimed.name, 'board-2026-11-12');
-  assert.equal(personTokenOf(home, tokenDigest(claimed.token))?.name, 'board-2026-11-12');
+  assert.equal(standingTokenOf(home, tokenDigest(claimed.token))?.name, 'board-2026-11-12');
   assert.ok(!textsUnder(linksDir(home)).some((t) => t.includes(claimed.token)), 'no token at rest');
   refusedAs(() => linkNow(home, secret, T0 + 2), Conflict);
   const lapsed = new URL(linkMinted(home, 'http://127.0.0.1:8787', T0).url).searchParams.get('link') ?? '';
   refusedAs(() => linkNow(home, lapsed, T0 + LINK_TTL_MS), Conflict);
   assert.deepEqual(
-    personTokens(home).map((t) => t.name),
+    standingTokens(home).map((t) => t.name),
     ['board-2026-11-12'],
   );
 });
@@ -158,7 +163,7 @@ const refusingMint = (home: string) => {
   const real = Effect.runSync(Effect.provide(Effect.flatMap(TokenDoor, Effect.succeed), tokenDoorAt(home)));
   return Layer.succeed(TokenDoor)({
     ...real,
-    persons: { ...real.persons, mintFree: () => Effect.fail(new Conflict({ message: 'refused' })) },
+    standing: { ...real.standing, mintFree: () => Effect.fail(new Conflict({ message: 'refused' })) },
   });
 };
 
@@ -173,7 +178,7 @@ test('a claim whose mint is refused spends its ticket: claimed, no token, and a 
   const secret = new URL(url).searchParams.get('link') ?? '';
   refusedAs(() => Effect.runSync(Effect.provide(linkClaimed(home, secret, T0 + 2), refusingMint(home))), Conflict);
   refusedAs(() => linkNow(home, secret, T0 + 3), Conflict);
-  assert.deepEqual(personTokens(home), []);
+  assert.deepEqual(standingTokens(home), []);
 });
 
 /** A pairing asked at `T0`, brought to `state`: the moment it is read at, and what a client holds of it. */

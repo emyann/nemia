@@ -273,7 +273,7 @@ export const APPROVE_WORDS = {
 
 /** The refusal of `nemia say --as`, retired: an agent speaks with a token of its own, which says who it is. */
 const SAY_AS_RETIRED =
-  'nemia say --as is retired: an agent speaks with a token of its own, which says who it is. The person mints one with `nemia token add <name> --agent <agent>`, and the agent sends its words with it, no --as.';
+  'nemia say --as is retired: an agent speaks with a token of its own, which says who it is. The person mints one with `nemia token add <name> --user <user>`, and the agent sends its words with it, no --as.';
 
 /**
  * `nemia say`: words to a step's running session, or kept for its first try; who says them is read off the token the client presents.
@@ -294,7 +294,7 @@ export const SAY_WORDS = {
     'as ## Said before you started, and no try after it.',
     'Words are from whoever holds the token sent: a session its run filed',
     'speaks as its agent (WF_SESSION_TOKEN), an agent given a token of its',
-    'own (nemia token add <name> --agent <agent>) as that agent. An',
+    'own (nemia token add <name> --user <user>) as that agent. An',
     "agent's words reach the step under its name, never as yours",
   ],
   spec: {

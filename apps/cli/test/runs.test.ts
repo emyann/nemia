@@ -345,7 +345,7 @@ test('under a remote context, nemia start and nemia hold land on the remote stor
   const repo = repoMade('nemia-runs-remote-repo-');
   const exposed = await servedStore('nemia-runs-remote-', acmeIn(repo), { WF_EXPOSED: '1', HKB_REPO: repo });
   afterAll(exposed.stop);
-  const minted = await nemia(['token', 'add', 'laptop'], exposed.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], exposed.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1] ?? assert.fail(minted.out);
   const env = laptop('nemia-runs-laptop-');

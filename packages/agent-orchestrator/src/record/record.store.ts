@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Option, Result, Schema, type Effect } from 'effect';
 import { Actor, refusedIn } from 'objects';
+import { StoredActor } from '../caller/stored-actor.model.ts';
 import {
   BY_CAP,
   CARDS_FOLDER,
@@ -198,13 +199,25 @@ const isPrunedWorktree = Schema.is(Schema.StructWithRest(Schema.Struct({ path: S
 const jsonOr = (text: string) => Result.getOrUndefined(Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Unknown))(text));
 
 /**
- * The actor a person's file names (objects' `Actor`), as a key to spread: none where the file names none — one written in-process, or
+ * The actor a person's file names (objects' `Actor`, or the person or agent of before users, read as `StoredActor` reads it), as a key
+ * to spread: none where the file names none — one written in-process, or
  * by code older than actors — or names one that does not read as an actor, which is left out rather than refusing what the file asks.
  * @param value What the file holds under its actor's key; undefined where it holds none.
  */
 const actorIn = (value: unknown) => {
-  const read = Result.getOrUndefined(Schema.decodeUnknownResult(Actor)(value));
+  const read = Result.getOrUndefined(Schema.decodeUnknownResult(StoredActor)(value));
   return read === undefined ? {} : { actor: read };
+};
+
+/**
+ * The actor a record's `cancelledBy` names, read as `StoredActor` reads it (the person of before users is `owner`): as a key to spread,
+ * none
+ * where it does not read.
+ * @param value What the record holds under `cancelledBy`.
+ */
+const cancelledByRead = (value: unknown) => {
+  const read = Result.getOrUndefined(Schema.decodeUnknownResult(StoredActor)(value));
+  return read === undefined ? {} : { cancelledBy: read };
 };
 
 /**
@@ -461,6 +474,7 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       if (!(err instanceof SyntaxError)) throw err;
       throw new UnreadableRecord(where, id, `is not JSON (${err.message})`);
     }
+    if (typeof raw === 'object' && raw !== null) Object.assign(raw, cancelledByRead(Reflect.get(raw, 'cancelledBy')));
     if (!isRunRecord(raw)) throw new UnreadableRecord(where, id, recordRefusal(raw));
     const read = { ...raw };
     for (const key of [

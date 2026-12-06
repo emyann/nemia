@@ -1,14 +1,16 @@
 /**
- * The upgrade the person depends on, held in a test's shape: a store the release before this one served, exposed on a shared address
- * (`WF_EXPOSED=1`), its tokens kept as that release kept them — a person token's record `{ name, createdAt }`, no holder — one the
- * board was paired with through `POST /api/session` (its cookie) and one an MCP host holds, minted by `nemia token add laptop`. After
- * the upgrade, with nothing typed and no record rewritten: the board's cookie and the host's bearer each reach the api as the person
- * under their token's name, which a write records as its actor; and the board's chat send, over plain http with no Sec-Fetch-Site, is
- * the person's, 201.
+ * The upgrade the person depends on, held in a test's shape: a store the release before this one served, exposed on a shared
+ * address (`WF_EXPOSED=1`), its tokens kept as that release kept them — a person token's record `{ name, createdAt }`, no holder —
+ * one the board was paired with through `POST /api/session` (its cookie) and one an MCP host holds, minted by `nemia token add
+ * laptop --user owner`. After the upgrade, with nothing typed, once the daemon's start has moved the tokens to users
+ * (`usersMoved`): the board's cookie and the host's bearer each reach the api as the user `owner` under their token's name, which a
+ * write records as its actor; and the board's chat send, over plain http with no Sec-Fetch-Site, is the person's, 201.
  *
  * Over the app's own engine on the harness's store, the old records written by digest as the old release wrote them.
  */
 import { root } from './harness.ts';
+import { Effect } from 'effect';
+import { StoreRoot, tokenDoorAt, usersMoved } from 'agent-orchestrator';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -34,6 +36,9 @@ function keptByTheOldRelease(name: string) {
   });
   return token;
 }
+
+/** The daemon's start moving the tokens of before users to users, over the harness's store. */
+const moved = () => Effect.runPromise(usersMoved().pipe(Effect.provide(tokenDoorAt(root)), Effect.provideService(StoreRoot, root)));
 
 /** A run planted as its record alone, one step and nothing of it filed: something a person holds. */
 function planted(id: string) {
@@ -70,6 +75,7 @@ const fromTheBoard = (cookie: string, method: string, url: string, body: unknown
 
 test('after the upgrade, the board paired through POST /api/session keeps working with nothing typed: the person under its name, its chat send 201 over plain http', async () => {
   const board = keptByTheOldRelease('board');
+  await moved();
   const paired = await exposed.request('http://100.64.0.7:8787/api/session', {
     method: 'POST',
     headers: { 'content-type': 'application/json', host: '100.64.0.7:8787', authorization: `Bearer ${board}` },
@@ -83,7 +89,7 @@ test('after the upgrade, the board paired through POST /api/session keeps workin
   planted('r-upgrade-board');
   const held = await fromTheBoard(cookie, 'POST', '/api/namespaces/default/runs/r-upgrade-board/hold', { why: 'after the upgrade' });
   assert.equal(held.status, 200, await held.clone().text());
-  assert.deepEqual(holder('r-upgrade-board'), { kind: 'person', token: 'board' }, 'the person, under the board token’s name');
+  assert.deepEqual(holder('r-upgrade-board'), { kind: 'user', user: 'owner', token: 'board' }, 'the owner, under the board token’s name');
 
   withHer([]);
   const sent = await fromTheBoard(cookie, 'POST', '/api/nemia/chat/send', { text: 'Still here after the upgrade.' });
@@ -93,6 +99,7 @@ test('after the upgrade, the board paired through POST /api/session keeps workin
 
 test('after the upgrade, the MCP host holding the laptop token keeps working with nothing typed: the person under its name, on both eras', async () => {
   const laptop = keptByTheOldRelease('laptop');
+  await moved();
   for (const era of ['legacy', 'modern'] as const) {
     const client = new Client(
       { name: 'upgrade-test', version: '0.0.0' },
@@ -109,7 +116,7 @@ test('after the upgrade, the MCP host holding the laptop token keeps working wit
     planted(id);
     const result = await client.callTool({ name: 'hold', arguments: { namespace: 'default', name: id, why: 'from the laptop' } });
     assert.notEqual(result.isError, true, JSON.stringify(result.content));
-    assert.deepEqual(holder(id), { kind: 'person', token: 'laptop' }, `${era}: the person, under the laptop token’s name`);
+    assert.deepEqual(holder(id), { kind: 'user', user: 'owner', token: 'laptop' }, `${era}: the owner, under the laptop token’s name`);
     await client.close();
   }
 });

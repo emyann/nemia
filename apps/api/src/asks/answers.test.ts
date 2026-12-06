@@ -212,7 +212,7 @@ describe('a person reads the questions a closeout asks on the run’s detail and
       const written = JSON.parse(recordText(root, retryAskKey(R, 'design', 2)) ?? '') as { mode: string; message: string };
       assert.equal(written.mode, 'continue');
       assert.equal(written.message, answerText([cut, where], answers, 'Thanks.', actorWords(SEATED)));
-      assert.ok(written.message.endsWith('Answered by: the person, on harness'), written.message);
+      assert.ok(written.message.endsWith('Answered by: owner, on harness'), written.message);
 
       const plain = await ask('plain', { mode: 'continue', message: 'Postgres.' });
       assert.equal(plain.status, 202, await plain.clone().text());

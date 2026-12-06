@@ -237,7 +237,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Again.\n')] });
     assert.equal(res.status, 201);
     const mine = (await res.json()) as Proposal;
-    assert.deepEqual(mine.status.proposedBy, {});
+    assert.deepEqual(mine.status.proposedBy, { user: 'owner' });
     const declined = await ask(`${ns}/proposals/${mine.metadata.name}/decline`, 'POST', {});
     assert.equal(declined.status, 200);
     assert.equal(((await declined.json()) as Proposal).status.phase, 'declined');

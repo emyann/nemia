@@ -433,7 +433,7 @@ export type RunApproved = typeof RunApproved.Type;
 /**
  * Words said to a step's running session, as `nemia say` says them, and `from`, retired: who wrote them is the caller the request's
  * token says — the person under any token of theirs, an agent by a standing token minted for it or by its session's. A `from` naming an
- * agent is refused (422), naming `nemia token add <name> --agent <agent>`; one naming the person is read no further.
+ * agent is refused (422), naming `nemia token add <name> --user <user>`; one naming the person is read no further.
  */
 export const RunSay = Schema.Struct({
   text: Schema.String.annotate({ description: "The words said to the step's running session." }),

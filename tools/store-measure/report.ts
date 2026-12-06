@@ -250,7 +250,7 @@ export const appOver = async (api: Api, orch: Orchestrator, place: Place, env: C
 };
 
 /**
- * A token of the person's kept in the copy's workflows' store `wf`, as the store keeps one: its record under `person-tokens/` named by
+ * A token of the owner's kept in the copy's workflows' store `wf`, as the store keeps one: its record under `person-tokens/` named by
  * its sha-256 digest. Every route of the api takes a token, so each read presents it. Written on the copy alone, before the fence is armed.
  */
 export function seatedOn(wf: string) {
@@ -258,7 +258,7 @@ export function seatedOn(wf: string) {
   const dir = path.join(wf, 'person-tokens');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const digest = crypto.createHash('sha256').update(token).digest('hex');
-  const record = { name: 'store-measure', createdAt: new Date().toISOString() };
+  const record = { name: 'store-measure', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' };
   fs.writeFileSync(path.join(dir, `${digest}.json`), `${JSON.stringify(record)}\n`, { mode: 0o600 });
   return token;
 }

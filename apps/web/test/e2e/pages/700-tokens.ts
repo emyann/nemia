@@ -2,32 +2,25 @@ import path from 'node:path';
 import type { Page } from 'playwright';
 import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
-import { mintPersonToken, SEAT_TOKEN } from '../served.ts';
+import { mintStandingToken, SEAT_TOKEN } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
 import { dropStoredKey, OUT, store, storedKeys } from '../world.ts';
 
-/** The person's token the page mints and retires. */
+/** The owner's token the page mints and retires. */
 const RETIRED = 'e2e-retire';
 
-/** The agent's token the page mints beside it: bound to no factory, holding the role view. */
-const AGENT = { name: 'e2e-ops', agent: 'operator' } as const;
+/** The token of another user the page mints beside it: the user operator, which no binding names. */
+const OTHER = { name: 'e2e-ops', user: 'operator' } as const;
 
 /** The token the page creates from its form, and the one it plants with an expiry already past. */
 const MADE = 'e2e-made';
 const LAPSED = 'e2e-lapsed';
 
-/** The form's token made: every factory, the role view, 30 days. The token is shown once, then the row lists its roles and an expiry. */
+/** The form's token made: the user operator, 30 days. The token is shown once, then the row lists its user and an expiry. */
 async function creates(page: Page) {
   const form = page.locator('[data-new-token]');
   await form.getByRole('textbox', { name: 'Name' }).fill(MADE);
-  await form
-    .locator('label')
-    .filter({ hasText: /Every factory/ })
-    .click();
-  await form
-    .locator('label')
-    .filter({ hasText: /read everything/ })
-    .click();
+  await form.getByRole('textbox', { name: 'User' }).fill('operator');
   await settled(page);
   await photograph(page, path.join(OUT, `tokens-new-${await themeOf(page)}.png`));
   const [answered] = await Promise.all([
@@ -37,7 +30,8 @@ async function creates(page: Page) {
   if (answered.status() !== 201) throw new Refused(`the api creates ${MADE} — POST answered ${answered.status()}`);
   await expectVisible(page.locator(`[data-new-token-created="${MADE}"]`), 'the token is shown once');
   const row = rowOf(page, MADE);
-  await expectTexts(row.locator('[data-token-roles]'), ['view'], `${MADE} holds view`);
+  await expectTexts(row.locator('[data-token-user]'), ['operator'], `${MADE} signs in operator`);
+  await expectTexts(row.locator('[data-token-roles]'), ['none'], `${MADE} holds no role: nothing binds operator`);
   await expectCount(row.locator('[data-token-expires] time'), 1, `${MADE} says when it expires`);
   await page.locator(`[data-new-token-created="${MADE}"]`).getByRole('button', { name: 'Done' }).click();
   await expectCount(page.locator('[data-new-token-created]'), 0, 'Done clears the token');
@@ -49,12 +43,12 @@ const rowOf = (page: Page, name: string) => page.locator(`[data-tokens-page="loa
 /** The standing tokens' records the store keeps, by key. */
 const tokenFiles = () => new Set(storedKeys('/registry/persontokens/')) satisfies Set<string>;
 
-/** Refuses unless the row of `name` says its holder and its factory as the board words them. */
-async function rowSays(page: Page, name: string, [holder, factory]: readonly [string, string]) {
+/** Refuses unless the row of `name` says its user and its roles as the board words them. */
+async function rowSays(page: Page, name: string, [user, roles]: readonly [string, string]) {
   const row = rowOf(page, name);
   await expectVisible(row, `the token ${name} is listed`);
-  await expectTexts(row.locator('[data-token-holder]'), [holder], `${name} is held by ${holder}`);
-  await expectTexts(row.locator('[data-token-factory]'), [factory], `${name} reaches ${factory}`);
+  await expectTexts(row.locator('[data-token-user]'), [user], `${name} signs in ${user}`);
+  await expectTexts(row.locator('[data-token-roles]'), [roles], `${name} holds ${roles}`);
   await expectCount(row.locator('[data-token-minted] time'), 1, `${name} says when it was minted`);
 }
 
@@ -82,28 +76,23 @@ async function retires(page: Page, name: string) {
 
 export default {
   /**
-   * Settings' Tokens lists the store's standing tokens: the seat's own, the person's (`yours`, store-wide), and an agent's
-   * minted beside it by hand (its agent's name, store-wide), each with when it was minted. A person's token minted
-   * for the page is retired from its row, asked once, and is gone from the list and the store; the agent's is taken back at the end.
+   * Settings' Tokens lists the store's standing tokens: the seat's own, the owner's (`owner`, holding admin), and one of the user
+   * operator minted beside it by hand (holding no role), each with when it was minted. The owner's token minted
+   * for the page is retired from its row, asked once, and is gone from the list and the store; the other is taken back at the end.
    */
   name: 'tokens',
   route: '/tokens',
   expect: async (page) => {
     const before = tokenFiles();
     try {
-      mintPersonToken(store!, RETIRED);
-      mintPersonToken(store!, AGENT.name, {
-        kind: 'agent',
-        agent: AGENT.agent,
-        factory: null,
-        roles: [{ kind: 'ClusterRole', name: 'view' }],
-      });
-      mintPersonToken(store!, LAPSED, undefined, false, '2020-01-01T00:00:00.000Z');
+      mintStandingToken(store!, RETIRED);
+      mintStandingToken(store!, OTHER.name, OTHER.user);
+      mintStandingToken(store!, LAPSED, 'owner', false, '2020-01-01T00:00:00.000Z');
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      await rowSays(page, SEAT_TOKEN, ['yours', 'store-wide']);
-      await rowSays(page, RETIRED, ['yours', 'store-wide']);
-      await rowSays(page, AGENT.name, [AGENT.agent, 'store-wide']);
+      await rowSays(page, SEAT_TOKEN, ['owner', 'admin']);
+      await rowSays(page, RETIRED, ['owner', 'admin']);
+      await rowSays(page, OTHER.name, [OTHER.user, 'none']);
       await expectCount(rowOf(page, LAPSED).locator('[data-token-expired]'), 1, `${LAPSED} says it has expired`);
       await creates(page);
       await settled(page);
@@ -115,6 +104,6 @@ export default {
     }
     await page.reload({ waitUntil: 'load' });
     await idle(page);
-    await expectCount(rowOf(page, AGENT.name), 0, "the agent's token is taken back");
+    await expectCount(rowOf(page, OTHER.name), 0, "the other user's token is taken back");
   },
 } satisfies PageSpec;

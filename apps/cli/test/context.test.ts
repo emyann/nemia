@@ -129,7 +129,7 @@ test('NEMIA_CONTEXT naming a context the file does not hold refuses the command,
 test('under a remote context `nemia get runs` asks that daemon with its token, reading no store here and starting no daemon', async (t) => {
   const vps = await servedStore('nemia-context-vps-', () => {}, { WF_EXPOSED: '1' });
   t.onTestFinished(vps.stop);
-  const minted = await nemia(['token', 'add', 'laptop'], vps.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], vps.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1];
   assert.ok(token, minted.out);
@@ -168,7 +168,7 @@ function anOrigin() {
 test('under a remote context `nemia factory add --volume <url>:rw` files the factory on the server, cloned there; a URL with a password is refused, exit 2, nothing filed', async (t) => {
   const vps = await servedStore('nemia-context-clone-', () => {}, { WF_EXPOSED: '1' });
   t.onTestFinished(vps.stop);
-  const minted = await nemia(['token', 'add', 'laptop'], vps.env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], vps.env);
   assert.equal(minted.code, 0, minted.err);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1];
   assert.ok(token, minted.out);
@@ -206,7 +206,7 @@ test("on the store's own machine, the person's `nemia` presents the store's cred
   const env = { ...server.env, XDG_CONFIG_HOME: scratch('nemia-context-seat-config-') };
   const added = await nemia(['inbox', 'add', 'a card from this machine'], env);
   assert.equal(added.code, 0, `the credential is presented, no token typed: ${added.err}`);
-  const minted = await nemia(['token', 'add', 'laptop'], env);
+  const minted = await nemia(['token', 'add', 'laptop', '--user', 'owner'], env);
   assert.equal(minted.code, 0, `a person-only verb takes the credential as the person: ${minted.err}`);
   const listed = await nemia(['token', 'ls'], env);
   assert.equal(listed.code, 0, listed.err);
@@ -228,7 +228,7 @@ test("on the store's own machine, a token kept for `local` is presented over the
   const server = await servedStore('nemia-context-own-', () => {});
   t.onTestFinished(server.stop);
   const env = { ...server.env, XDG_CONFIG_HOME: scratch('nemia-context-own-config-') };
-  const minted = await nemia(['token', 'add', 'here'], env);
+  const minted = await nemia(['token', 'add', 'here', '--user', 'owner'], env);
   const token = /Authorization: Bearer (\S+)/.exec(minted.out)?.[1];
   assert.ok(token, minted.out);
   fs.writeFileSync(path.join(server.root, 'credential'), 'a-credential-never-minted\n');

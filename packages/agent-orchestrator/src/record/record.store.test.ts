@@ -390,24 +390,24 @@ describe("an ask a verb would not write is refused in that verb's words, reason 
 });
 
 describe('who acted reads off each file a person writes where it says, and a file written before actors were said reads with none', () => {
-  const person = { kind: 'person', token: 'laptop' } as const;
-  const agent = { kind: 'agent', agent: 'operator', token: 'ops' } as const;
+  const person = { kind: 'user', user: 'owner', token: 'laptop' } as const;
+  const operator = { kind: 'user', user: 'operator', token: 'ops' } as const;
   test('an approval, an acceptance, a retry and a round each read with the actor their file names, and with none where it names none', () => {
     assert.deepEqual(approvalIn(ask('by-a1', { at: AT, actor: person }), 'plan', 1), { step: 'plan', try: 1, at: AT, actor: person });
     assert.deepEqual(approvalIn(ask('by-a2', { at: AT }), 'plan', 1), { step: 'plan', try: 1, at: AT });
-    assert.deepEqual(acceptanceIn(ask('by-c1', { at: AT, message: 'fine', actor: agent }), 'review', 2), {
+    assert.deepEqual(acceptanceIn(ask('by-c1', { at: AT, message: 'fine', actor: operator }), 'review', 2), {
       step: 'review',
       try: 2,
       at: AT,
       message: 'fine',
-      actor: agent,
+      actor: operator,
     });
-    assert.deepEqual(askIn(ask('by-r1', { mode: 'continue', at: AT, actor: agent }), 'plan', 2), {
+    assert.deepEqual(askIn(ask('by-r1', { mode: 'continue', at: AT, actor: operator }), 'plan', 2), {
       step: 'plan',
       try: 2,
       mode: 'continue',
       at: AT,
-      actor: agent,
+      actor: operator,
     });
     assert.deepEqual(roundAskIn(ask('by-o1', { at: AT, actor: person }), 'review', 3), {
       step: 'review',
@@ -443,14 +443,14 @@ describe('who acted reads off each file a person writes where it says, and a fil
     plantMarker(ROOT, 'r-called', 'cancelled', `${AT}\n`);
     const old = runRecord(ROOT, 'r-called');
     assert.deepEqual([old.cancelledAt, 'cancelledBy' in old], [AT, false]);
-    plantMarker(ROOT, 'r-called', 'cancelled', JSON.stringify({ at: AT, actor: agent }));
+    plantMarker(ROOT, 'r-called', 'cancelled', JSON.stringify({ at: AT, actor: operator }));
     const now = runRecord(ROOT, 'r-called');
-    assert.deepEqual([now.cancelledAt, now.cancelledBy], [AT, agent]);
+    assert.deepEqual([now.cancelledAt, now.cancelledBy], [AT, operator]);
   });
   test('a cancellation written with an actor keeps the first: a second neither moves its time nor its actor', () => {
     put('r-called-twice', aRecord('r-called-twice'));
     const first = markCancelled(ROOT, 'r-called-twice', person);
-    assert.equal(markCancelled(ROOT, 'r-called-twice', agent), first);
+    assert.equal(markCancelled(ROOT, 'r-called-twice', operator), first);
     assert.deepEqual(runRecord(ROOT, 'r-called-twice').cancelledBy, person);
   });
 });

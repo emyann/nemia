@@ -9,9 +9,9 @@
  *
  * On the stand-ins: the runtime's test engine, which runs no command — the upgrade's task is settled by the test — and the test place for
  * the upgrades; the app's own module for the waits, its feed written by the package's own writer on the app's runtime, as `server.test.ts`
- * writes it; a second token minted through the package's `TokenDoor` under the harness's store.
+ * writes it; a second token, of the user `operator` bound to edit, minted under the harness's store.
  */
-import { PERSON_TOKEN, root } from '../../test/harness.ts';
+import { PERSON_TOKEN, root, userToken } from '../../test/harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Layer, Logger } from 'effect';
@@ -20,7 +20,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from 'agent-orchestrator/testing';
-import { emitFeed, feedSize, freshFeedMemo, NEMIA_SKILLS, RunningCode, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import { emitFeed, feedSize, freshFeedMemo, NEMIA_SKILLS, RunningCode } from 'agent-orchestrator';
 import { app as served, runtime } from '../app.ts';
 import { appOver, eachTest } from '../../test/placed.ts';
 import { until, WAITED } from '../../test/waits.ts';
@@ -41,21 +41,8 @@ const stand = eachTest(testPlace);
 const engine = eachTest(testEngine);
 const app = eachTest(() => appOver(engine(), stand(), install));
 
-/** The token door's shape, as the package's `TokenDoor` gives it. */
-type TokenDoorShape = typeof TokenDoor extends { readonly defaultValue: () => infer S } ? S : never;
-
 /** A standing token the person minted for the agent `operator`, which the port takes beside the person's. */
-const agentToken = Effect.runSync(
-  Effect.gen(function* () {
-    const door: TokenDoorShape = yield* TokenDoor;
-    return yield* door.persons.mint('tasks-ops', {
-      kind: 'agent',
-      agent: 'operator',
-      factory: null,
-      roles: [{ kind: 'ClusterRole', name: 'edit' }],
-    });
-  }).pipe(Effect.provide(tokenDoorAt(root))),
-);
+const agentToken = userToken('tasks-ops', 'operator', 'edit');
 
 /** What answers `/mcp`: an app, or the port mounted alone. */
 type Answering = { readonly request: (input: string, init?: RequestInit) => Response | Promise<Response> };

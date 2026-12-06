@@ -334,7 +334,7 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
       proposedBy:
         caller.kind === 'agent'
           ? { agent: caller.agent, ...(caller.run != null && { run: caller.run }), ...(caller.step != null && { step: caller.step }) }
-          : {},
+          : { user: caller.name },
       changes,
       widens: changes.some((c) => c.access === 'widens'),
     },

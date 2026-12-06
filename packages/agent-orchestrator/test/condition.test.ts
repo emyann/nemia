@@ -16,7 +16,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { advanceRun, CONDITION, decideRun, readFeed, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
+import { OWNER, advanceRun, CONDITION, decideRun, readFeed, startRun, tickRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { isRunLine } from '../src/feed/feed.ts';
@@ -70,10 +70,7 @@ const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-check'));
 
 /** What the writer says of the condition `ci-green` for the try `n` of implement, through the verb a person or a program writes by. */
 const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
-  runWith(
-    e,
-    CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: { kind: 'person' } }),
-  );
+  runWith(e, CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: OWNER }));
 
 /** The row `nemia get runs` gives the step `implement`. */
 const rowOf = async ({ id, e }: Walk) => {

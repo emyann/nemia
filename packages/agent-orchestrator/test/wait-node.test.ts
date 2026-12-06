@@ -14,7 +14,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
 import { scratch } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
-import { advanceRun, CONDITION, decideRun, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
+import { OWNER, advanceRun, CONDITION, decideRun, retryRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { runsListed } from '../src/list/list.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -65,7 +65,7 @@ const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-ready-check
 
 /** What the writer says of the condition `ready` for the try `n` of the wait node. */
 const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
-  runWith(e, CONDITION.handler({ runId: id, step: 'ready', condition: 'ready', status, try: n, message, caller: { kind: 'person' } }));
+  runWith(e, CONDITION.handler({ runId: id, step: 'ready', condition: 'ready', status, try: n, message, caller: OWNER }));
 
 /** The row `nemia get runs` gives the wait node. */
 const rowOf = async ({ id, e }: Walk) => {

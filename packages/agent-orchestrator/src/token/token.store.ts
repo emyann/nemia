@@ -5,25 +5,23 @@
  * record is never taken back: whether its session is still the live one is judged afresh on each request against the run
  * (`caller.verb.ts`), so a token ends with its try and no list of revoked ones is kept.
  *
- * And the standing tokens, the person's to mint: named, minted through the api (`persons.mint`, `POST /api/tokens`), answered once and
- * kept as the record its digest names, `/registry/persontokens/<digest>` (`PersonTokenFiled`: its name, when it was minted, and who
- * holds it — the person, or an agent bound to a factory or store-wide holding the roles named at mint; a record that names
- * no holder, minted before
- * holders were said, is the person's); listed by name (`persons.list`) and removed by name (`persons.revoke`), after which it is refused
- * as unknown. A name is checked free and taken in one transaction, so two mints of one name at once make one token and one `Conflict`.
+ * And the standing tokens, the owner's to mint: named, minted through the api (`standing.mint`, `POST /api/tokens`), answered once and
+ * kept as the record its digest names, `/registry/persontokens/<digest>` (`StandingTokenFiled`: its name, when it was minted, the user
+ * it signs in and who minted it); listed by name (`standing.list`) and removed by name (`standing.revoke`), after which it is refused as
+ * unknown. A name is checked free and taken in one transaction, so two mints of one name at once make one token and one `Conflict`. The
+ * keyspace's prefix keeps the name it had when the person held every token: a new one would orphan the records.
  *
- * A standing token's record of before roles (an agent's holder that says `narrowed`, `read`, `act` or none) is rewritten
- * once, the first time
- * the door opens a store's keyspace in this process (`migrated`), to `view` where it was narrowed to read and `edit` otherwise.
+ * A record of before users (a holder, roles, no `user`) reads as none here: `unmoved` hands it raw to the move at the daemon's start
+ * (`usersMoved`), which settles it through `moved` once, and nothing reads the old shape afterwards.
  *
  * The keyspace's folder and file are its owner's alone (`src/keyspace/keyspace.store.ts`), as the token files were. A store's token files
  * of before the keyspace (`<home>/tokens/<digest>.json`, `<home>/person-tokens/<digest>.json`) are imported once by the kind's import
  * (`TOKEN_FILES`) and moved aside under `<home>/imported/`.
  *
  * Rooted: the door (`TokenDoor`) reads the root the program is given (`StoreRoot`). The minting of a step's token as its try is filed
- * (`stepToken`), which the tick's filings spread into the config they file; and the store's credential, the person's own token for this
+ * (`stepToken`), which the tick's filings spread into the config they file; and the store's credential, the owner's own token for this
  * machine, kept in the file `<home>/credential` (`credentialKept`). The synchronous spellings (`mintToken`, `readToken`,
- * `mintPersonToken`, …) are the door at the root `home` they are handed, run at once, a test's; no file of `src` calls them
+ * `mintStandingToken`, …) are the door at the root `home` they are handed, run at once, a test's; no file of `src` calls them
  * (`src/token/token.store.test.ts`).
  */
 import { runNamespace } from '../run-list/index.ts';
@@ -34,11 +32,12 @@ import { Context, Effect, Layer, Option, Result, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { isRemoteHarness } from '../harness/harness.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
+import { OWNER_USER } from 'objects';
 import type { KeyRefused, Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../workflow.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
-import type { TokenHolder, TokenRecord } from './token.ts';
+import type { TokenRecord } from './token.ts';
 
 /**
  * What the store keeps of a token it minted: the contract's record (`TokenRecord`), and the engine's task the session runs in (`task`),
@@ -73,53 +72,37 @@ const TokenFiledSchema = Schema.Struct({
  */
 export const tokenDigest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
 
-/** The holder of an agent's token as its record keeps it. */
-const AgentHolderSchema = Schema.Struct({
-  kind: Schema.Literal('agent'),
-  agent: Schema.String,
-  factory: Schema.NullOr(Schema.String),
-  roles: Schema.Array(Schema.Struct({ kind: Schema.Literals(['Role', 'ClusterRole']), name: Schema.String })),
-});
-
 /**
- * What the store keeps of a standing token, found by its digest: the name the person gave it, when it was minted (an ISO date), when it
- * expires (`expiresAt`, an ISO time; absent: never, as every record minted before expiries was said), and who
- * holds it (`holder`: absent, minted before holders were said, is the person).
+ * What the store keeps of a standing token, found by its digest: the name it was minted under, when it was minted (an ISO date), when it
+ * expires (`expiresAt`, an ISO time; absent: never), the user it signs in (`user`) and the user who minted it (`mintedBy`).
  */
-const PersonTokenFiledSchema = Schema.Struct({
+const StandingTokenFiledSchema = Schema.Struct({
   name: Schema.String,
   createdAt: Schema.String,
   expiresAt: Schema.optionalKey(Schema.String),
-  holder: Schema.optionalKey(Schema.Union([Schema.Struct({ kind: Schema.Literal('person') }), AgentHolderSchema])),
+  user: Schema.String,
+  mintedBy: Schema.String,
 });
-export type PersonTokenFiled = typeof PersonTokenFiledSchema.Type;
-
-/** The person, as a token's holder. */
-const PERSON_HOLDER: TokenHolder = { kind: 'person' };
+export type StandingTokenFiled = typeof StandingTokenFiledSchema.Type;
 
 /**
- * Who holds the token `record` is of: its holder, or the person where it names none.
- * @param record The standing token's record.
- */
-export const holderOf = (record: PersonTokenFiled) => record.holder ?? PERSON_HOLDER;
-
-/**
- * The standing record `record` is, as `callerOf` reads it: its name, its holder and its expiry in milliseconds (null: never; NaN where
+ * The standing record `record` is, as `callerOf` reads it: its name, its user and its expiry in milliseconds (null: never; NaN where
  * the time does not read, which is expired).
  * @param record The standing token's record.
  */
-export const standingOf = (record: PersonTokenFiled) => ({
+export const standingOf = (record: StandingTokenFiled) => ({
   name: record.name,
-  holder: holderOf(record),
+  user: record.user,
   expiresAt: record.expiresAt === undefined ? null : Date.parse(record.expiresAt),
 });
 
-/** A name a person's token takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most. */
+/** A name a standing token or a user takes: a letter or a digit, then letters, digits, `.`, `_` or `-`, 63 at most; no `:`, so no user
+ * takes `system:`. */
 const PERSON_TOKEN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$/;
 
-/** The record a file of a person's token holds, or null where it does not read as one, which vouches for no one. */
+/** The record a file of a standing token holds, or null where it does not read as one, which vouches for no one. */
 function personRecordOf(text: string) {
-  const read = Schema.decodeUnknownResult(Schema.fromJsonString(PersonTokenFiledSchema))(text);
+  const read = Schema.decodeUnknownResult(Schema.fromJsonString(StandingTokenFiledSchema))(text);
   return Result.isSuccess(read) ? read.success : null;
 }
 
@@ -130,15 +113,15 @@ const PERSONS = '/registry/persontokens/';
 /** A new token, 32 random bytes in base64url: written nowhere but where the caller hands it. */
 const freshToken = () => crypto.randomBytes(32).toString('base64url');
 
-/** The refusals of a standing token's name or its holder's, or none. */
-function personRefusal(name: string, holder: TokenHolder) {
+/** The refusals of a standing token's name or its user's, or none. */
+function personRefusal(name: string, user: string) {
   if (!PERSON_TOKEN_NAME.test(name))
     return new Invalid({
-      message: `nemia token add takes a name of letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, 63 at most, and \`${name}\` is not one: name it for where it is used, as nemia token add laptop.`,
+      message: `nemia token add takes a name of letters, digits, \`.\`, \`_\` or \`-\`, starting with a letter or a digit, 63 at most, and \`${name}\` is not one: name it for where it is used, as nemia token add laptop --user owner.`,
     });
-  if (holder.kind === 'agent' && !PERSON_TOKEN_NAME.test(holder.agent))
+  if (!PERSON_TOKEN_NAME.test(user))
     return new Invalid({
-      message: `nemia token add --agent takes the agent's name, of letters, digits, \`.\`, \`_\` or \`-\`, and \`${holder.agent}\` is not one: nemia token add <name> --agent <agent>, as nemia token add ops --agent operator.`,
+      message: `nemia token add --user takes the user's name, of letters, digits, \`.\`, \`_\` or \`-\` (a user takes no \`:\`), and \`${user}\` is not one: nemia token add <name> --user <user>, as nemia token add ops --user operator.`,
     });
   return undefined;
 }
@@ -153,6 +136,14 @@ const nameTaken = (name: string) =>
 const raced = (err: KeyRefused) =>
   new Conflict({ message: `${err.key} was written by another while it was written here: run again.` }) satisfies Refusal as Refusal;
 
+/** What a record of before users says of itself, read raw: the move reads its holder and roles from `holder`. */
+const UnmovedSchema = Schema.Struct({
+  name: Schema.String,
+  createdAt: Schema.String,
+  expiresAt: Schema.optionalKey(Schema.String),
+  holder: Schema.optionalKey(Schema.Unknown),
+});
+
 /** The standing tokens' records `records` holds, each with its key, those that do not read left out. */
 const personsIn = (records: readonly { readonly key: string; readonly value: string }[]) =>
   records.flatMap((r) => {
@@ -160,18 +151,28 @@ const personsIn = (records: readonly { readonly key: string; readonly value: str
     return record === null ? [] : [{ key: r.key, record }];
   });
 
+/** A standing token's record of before users, as its file holds it: its name, its times and whatever else it says (a holder, roles). */
+export type UnmovedRecord = { readonly name: string; readonly createdAt: string; readonly expiresAt?: string; readonly holder?: unknown };
+
 /** The token door's shape: session tokens minted and read; standing tokens minted by name, read by digest, listed and removed by name. */
 export type TokenDoorShape = {
   readonly tokens: {
     readonly mint: (record: TokenMinted) => Effect.Effect<string, Refusal>;
     readonly read: (token: string) => Effect.Effect<TokenFiled | null, Refusal>;
   };
-  readonly persons: {
-    readonly mint: (name: string, holder?: TokenHolder, now?: Date, expiresAt?: string) => Effect.Effect<string, Refusal>;
-    readonly mintFree: (name: string, now?: Date) => Effect.Effect<{ readonly token: string; readonly name: string }, Refusal>;
-    readonly read: (digest: string) => Effect.Effect<PersonTokenFiled | null, Refusal>;
-    readonly list: () => Effect.Effect<PersonTokenFiled[], Refusal>;
-    readonly revoke: (name: string) => Effect.Effect<PersonTokenFiled, Refusal>;
+  readonly standing: {
+    readonly mint: (name: string, user: string, mintedBy: string, now?: Date, expiresAt?: string) => Effect.Effect<string, Refusal>;
+    readonly mintFree: (
+      name: string,
+      user: string,
+      mintedBy: string,
+      now?: Date,
+    ) => Effect.Effect<{ readonly token: string; readonly name: string }, Refusal>;
+    readonly unmoved: () => Effect.Effect<UnmovedRecord[], Refusal>;
+    readonly moved: (name: string, user: string, mintedBy: string) => Effect.Effect<void, Refusal>;
+    readonly read: (digest: string) => Effect.Effect<StandingTokenFiled | null, Refusal>;
+    readonly list: () => Effect.Effect<StandingTokenFiled[], Refusal>;
+    readonly revoke: (name: string) => Effect.Effect<StandingTokenFiled, Refusal>;
   };
 };
 
@@ -179,7 +180,8 @@ export type TokenDoorShape = {
 const mintedUnder = (
   open: Effect.Effect<Keyspace, Refusal>,
   names: (taken: ReadonlySet<string>) => string | undefined,
-  holder: TokenHolder,
+  user: string,
+  mintedBy: string,
   now: Date,
   expiresAt?: string,
 ) =>
@@ -191,11 +193,12 @@ const mintedUnder = (
           const taken = new Set(personsIn(yield* tx.list(PERSONS)).map((p) => p.record.name));
           const name = names(taken);
           if (name === undefined) return { taken: true as const };
-          const record: PersonTokenFiled = {
+          const record: StandingTokenFiled = {
             name,
             createdAt: now.toISOString(),
             ...(expiresAt === undefined ? {} : { expiresAt }),
-            ...(holder.kind === 'person' ? {} : { holder }),
+            user,
+            mintedBy,
           };
           const token = freshToken();
           yield* tx.write(`${PERSONS}${tokenDigest(token)}`, { verb: 'create', expected: null, value: JSON.stringify(record) });
@@ -204,43 +207,6 @@ const mintedUnder = (
       )
       .pipe(Effect.mapError(raced));
   });
-
-/**
- * The roots whose standing tokens' records of before roles this process has rewritten. The old shape is read here alone, and kept
- * because a store keeps its records across upgrades: an agent's token that said `narrowed: 'read'` held reads alone, so it holds the
- * built-in `view`; any other, `edit`.
- */
-const MIGRATED = new Set<string>();
-
-/**
- * Rewrites, once per `root` in this process, each standing token's record that still says `narrowed` to say `roles`, in one transaction.
- * @param root The store's root folder.
- * @param keyspace The root's keyspace.
- */
-const migrated = (root: string, keyspace: Keyspace) =>
-  MIGRATED.has(root)
-    ? Effect.void
-    : keyspace
-        .within((tx) =>
-          Effect.gen(function* () {
-            for (const record of yield* tx.list(PERSONS)) {
-              const old = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(record.value);
-              const holder =
-                Option.isSome(old) && typeof old.value === 'object' && old.value !== null ? Reflect.get(old.value, 'holder') : undefined;
-              if (typeof holder !== 'object' || holder === null || Reflect.get(holder, 'kind') !== 'agent' || Reflect.has(holder, 'roles'))
-                continue;
-              const { narrowed, ...rest } = holder as Record<string, unknown>;
-              const roles = [{ kind: 'ClusterRole', name: narrowed === 'read' ? 'view' : 'edit' }];
-              const value = JSON.stringify({ ...(old as { value: object }).value, holder: { ...rest, roles } });
-              yield* tx.write(record.key, { verb: 'update', expected: record.revision, value });
-            }
-          }),
-        )
-        .pipe(
-          Effect.mapError(raced),
-          Effect.tap(() => Effect.sync(() => MIGRATED.add(root))),
-          Effect.asVoid,
-        );
 
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
 const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>) =>
@@ -274,6 +240,32 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
   }) satisfies TokenDoorShape['tokens'];
 
 /**
+ * Rewrites the record of the old standing token `name` in the keyspace `open` opens, in one transaction, as the record of `user` minted by
+ * `mintedBy`: its name and times kept, its holder dropped.
+ * @param open Opens the keyspace the tokens are held in.
+ * @param name The old token's name.
+ * @param user The user it signs in from now on.
+ * @param mintedBy The user the token is recorded as minted by.
+ */
+const recordMoved = (open: Effect.Effect<Keyspace, Refusal>, name: string, user: string, mintedBy: string) =>
+  Effect.gen(function* () {
+    const keyspace = yield* open;
+    yield* keyspace
+      .within((tx) =>
+        Effect.gen(function* () {
+          for (const r of yield* tx.list(PERSONS)) {
+            const old = Schema.decodeUnknownOption(Schema.fromJsonString(UnmovedSchema))(r.value);
+            if (Option.isNone(old) || old.value.name !== name) continue;
+            const { createdAt, expiresAt } = old.value;
+            const value = JSON.stringify({ name, createdAt, ...(expiresAt === undefined ? {} : { expiresAt }), user, mintedBy });
+            yield* tx.write(r.key, { verb: 'update', expected: r.revision, value });
+          }
+        }),
+      )
+      .pipe(Effect.mapError(raced));
+  });
+
+/**
  * The tokens of the keyspace `open` opens when a method runs, as the door's shape. A read asks `held`, and answers none where it answers
  * no keyspace, so a store read is not a store made.
  * @param open Opens the keyspace the tokens are held in, refused as opening it is.
@@ -282,18 +274,18 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
 function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
   return {
     tokens: sessionTokens(open, held),
-    persons: {
-      mint: (name, holder = PERSON_HOLDER, now = new Date(), expiresAt) =>
+    standing: {
+      mint: (name, user, mintedBy, now = new Date(), expiresAt) =>
         Effect.gen(function* () {
-          const bad = personRefusal(name, holder);
+          const bad = personRefusal(name, user);
           if (bad !== undefined) return yield* bad;
-          const minted = yield* mintedUnder(open, (taken) => (taken.has(name) ? undefined : name), holder, now, expiresAt);
+          const minted = yield* mintedUnder(open, (taken) => (taken.has(name) ? undefined : name), user, mintedBy, now, expiresAt);
           if ('taken' in minted) return yield* nameTaken(name);
           return minted.token;
         }),
-      mintFree: (name, now = new Date()) =>
+      mintFree: (name, user, mintedBy, now = new Date()) =>
         Effect.gen(function* () {
-          const bad = personRefusal(name, PERSON_HOLDER);
+          const bad = personRefusal(name, user);
           if (bad !== undefined) return yield* bad;
           const minted = yield* mintedUnder(
             open,
@@ -303,7 +295,8 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
                 if (!taken.has(free)) return free;
               }
             },
-            PERSON_HOLDER,
+            user,
+            mintedBy,
             now,
           );
           if ('taken' in minted) return yield* nameTaken(name);
@@ -315,6 +308,16 @@ function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effec
           const record = keyspace === undefined ? undefined : yield* keyspace.get(`${PERSONS}${digest}`);
           return record === undefined ? null : personRecordOf(record.value);
         }),
+      unmoved: () =>
+        Effect.gen(function* () {
+          const keyspace = yield* held;
+          if (keyspace === undefined) return [];
+          return (yield* keyspace.list(PERSONS)).records.flatMap((r) => {
+            const old = Schema.decodeUnknownOption(Schema.fromJsonString(UnmovedSchema))(r.value);
+            return Option.isSome(old) && personRecordOf(r.value) === null ? [old.value] : [];
+          });
+        }),
+      moved: (name, user, mintedBy) => recordMoved(open, name, user, mintedBy),
       list: () =>
         Effect.gen(function* () {
           const keyspace = yield* held;
@@ -356,7 +359,7 @@ export const TOKEN_FILES: ImportKind = {
     (
       [
         ['tokens', TOKENS, (text: string) => Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(text))],
-        ['person-tokens', PERSONS, (text: string) => personRecordOf(text) !== null],
+        ['person-tokens', PERSONS, (text: string) => Option.isSome(Schema.decodeUnknownOption(Schema.fromJsonString(UnmovedSchema))(text))],
       ] as const
     ).flatMap(([folder, prefix, reads]) =>
       namesIn(path.join(home, folder), '.json')
@@ -373,12 +376,8 @@ export const TOKEN_FILES: ImportKind = {
     ),
 };
 
-/** The token door over the keyspace at the store `root`, whose records of before roles are rewritten when it is first opened. */
-const tokensAt = (root: string) =>
-  tokenRecords(
-    kindKeyspace(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => migrated(root, keyspace))),
-    kindKeyspaceHeld(root, TOKEN_FILES).pipe(Effect.tap((keyspace) => (keyspace === undefined ? Effect.void : migrated(root, keyspace)))),
-  );
+/** The token door over the keyspace at the store `root`. */
+const tokensAt = (root: string) => tokenRecords(kindKeyspace(root, TOKEN_FILES), kindKeyspaceHeld(root, TOKEN_FILES));
 
 /**
  * The token door, as the service a program yields: a reference whose default is rooted (`rootedDoor`), the records at the store's root
@@ -412,40 +411,35 @@ export const mintToken = (home: string, record: TokenMinted) => atRoot(home, (do
 export const readToken = (home: string, token: string) => atRoot(home, (door) => door.tokens.read(token));
 
 /**
- * Mints a standing token under `name` at the root `home` (`persons.mint`), at once; refused as the door refuses.
+ * Mints a standing token under `name` at the root `home` (`standing.mint`), at once; refused as the door refuses.
  * @param home The store's root folder.
  * @param name The name the token is kept and removed under.
  * @param now When it is minted, written as its `createdAt`.
- * @param holder Who holds it: the person, or an agent and what bounds it.
+ * @param user The user it signs in.
  * @param expiresAt When it expires, an ISO 8601 time; left out, never.
  */
-export const mintPersonToken = (
-  home: string,
-  name: string,
-  now: Date = new Date(),
-  holder: TokenHolder = PERSON_HOLDER,
-  expiresAt?: string,
-) => atRoot(home, (door) => door.persons.mint(name, holder, now, expiresAt));
+export const mintStandingToken = (home: string, name: string, now: Date = new Date(), user: string = OWNER_USER, expiresAt?: string) =>
+  atRoot(home, (door) => door.standing.mint(name, user, OWNER_USER, now, expiresAt));
 
 /**
- * The record of the person's token whose digest is `digest` at the root `home` (`persons.read`), at once, or null.
+ * The record of the standing token whose digest is `digest` at the root `home` (`standing.read`), at once, or null.
  * @param home The store's root folder.
  * @param digest The token's digest (`tokenDigest`).
  */
-export const personTokenOf = (home: string, digest: string) => atRoot(home, (door) => door.persons.read(digest));
+export const standingTokenOf = (home: string, digest: string) => atRoot(home, (door) => door.standing.read(digest));
 
 /**
- * The person's tokens the store keeps at the root `home`, by name (`persons.list`), at once.
+ * The standing tokens the store keeps at the root `home`, by name (`standing.list`), at once.
  * @param home The store's root folder.
  */
-export const personTokens = (home: string) => atRoot(home, (door) => door.persons.list());
+export const standingTokens = (home: string) => atRoot(home, (door) => door.standing.list());
 
 /**
- * Removes the person's token named `name` at the root `home` (`persons.revoke`), at once; `Missing` where none is kept under it.
+ * Removes the standing token named `name` at the root `home` (`standing.revoke`), at once; `Missing` where none is kept under it.
  * @param home The store's root folder.
  * @param name The name the token is kept under.
  */
-export const revokePersonToken = (home: string, name: string) => atRoot(home, (door) => door.persons.revoke(name));
+export const revokeStandingToken = (home: string, name: string) => atRoot(home, (door) => door.standing.revoke(name));
 
 /**
  * A step's session token, minted as its try `attempt` is filed as the engine's task `task`, through the token door: its agent (the step's
@@ -494,9 +488,10 @@ export const sessionTokenFor = (
   );
 
 /**
- * The store's credential: the person's own standing token for this machine, kept in `<home>/credential` (mode 0600) so the person's
+ * The store's credential: the owner's own standing token for this machine, kept in `<home>/credential` (mode 0600) so the person's
  * `nemia` on the store's machine presents it with nothing to type. The daemon puts it in place at its start (`credentialKept`, called by
- * `up`): level-triggered, it leaves a file whose token the store still keeps as the person's, and otherwise mints a person-held token
+ * `up`): level-triggered, it leaves a file whose token the store still keeps as the person's, and otherwise mints a token for the user
+ * `owner`
  * named `local` (or the first free `local-2`, `local-3`…) and writes it there, so a token retired with `nemia token rm local`, or a file
  * that holds no kept token, is replaced at the next start. The client reads the file; nothing else of the store holds the token in the
  * clear.
@@ -527,8 +522,8 @@ function heldCredential(home: string) {
 }
 
 /**
- * Puts the person's credential in place under the store `home`: where `<home>/credential` holds a token the store keeps as a standing
- * token held by the person, leaves it and answers `kept`; else mints a person-held token named `local`, or the first free name after it,
+ * Puts the owner's credential in place under the store `home`: where `<home>/credential` holds a token the store keeps as a standing
+ * token of the user `owner`, leaves it and answers `kept`; else mints one for `owner` named `local`, or the first free name after it,
  * and writes it to the file with mode 0600 through a hidden file renamed over it, answering `minted` and the name.
  * @param home The store's root folder.
  * @param now When a token it mints is minted.
@@ -536,10 +531,10 @@ function heldCredential(home: string) {
 export const credentialKept = Effect.fnUntraced(function* (home: string, now: Date = new Date()) {
   const door = yield* TokenDoor;
   const held = yield* fromThrow(() => heldCredential(home));
-  const record = held === undefined ? null : yield* door.persons.read(tokenDigest(held));
-  if (record !== null && holderOf(record).kind === 'person')
+  const record = held === undefined ? null : yield* door.standing.read(tokenDigest(held));
+  if (record !== null && record.user === OWNER_USER)
     return { kind: 'kept' } satisfies { readonly kind: 'kept' } | { readonly kind: 'minted'; readonly name: string };
-  const { token, name } = yield* door.persons.mintFree(CREDENTIAL_NAME, now);
+  const { token, name } = yield* door.standing.mintFree(CREDENTIAL_NAME, OWNER_USER, OWNER_USER, now);
   yield* fromThrow(() => {
     fs.mkdirSync(home, { recursive: true });
     const hidden = path.join(home, `.${CREDENTIAL_FILE}.${process.pid}.tmp`);
@@ -551,7 +546,7 @@ export const credentialKept = Effect.fnUntraced(function* (home: string, now: Da
 });
 
 /**
- * Puts the person's credential in place under the store `home` (`credentialKept`), at once: a test's, as a daemon's start puts it.
+ * Puts the owner's credential in place under the store `home` (`credentialKept`), at once: a test's, as a daemon's start puts it.
  * @param home The store's root folder.
  * @param now When a token it mints is minted.
  */

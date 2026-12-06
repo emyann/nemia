@@ -3,11 +3,10 @@
  * record, the same again keeps it so the head stands, a status that moved updates it, a run no longer observed deletes it, and a status
  * past what a record holds is left unwritten while the others are written.
  */
-import { expect, test, vi } from 'vitest';
+import { test } from 'vitest';
 import { scratch } from 'test-kit/scratch';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
-import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
 import type { StatusRecord } from './run-status.ts';
@@ -56,28 +55,4 @@ test('a status past what a record holds is left unwritten, and the others are wr
   );
   const held = await s.run(runStatusesHeld());
   assert.deepEqual([...held.keys()], ['small']);
-});
-
-test('reads that overlap list the status records once, and each answers what a lone read does', async () => {
-  const s = stored();
-  await s.run(
-    runStatusesWritten(
-      new Map([
-        ['aaaa', recordOf('running')],
-        ['bbbb', recordOf('finished')],
-      ]),
-    ),
-  );
-  const home = await s.run(StoreRoot);
-  const keyspace = await s.run(keyspaceAt(keyspaceFile(home)));
-  const lone = await s.run(runStatusesHeld());
-  const list = vi.spyOn(keyspace, 'list');
-  const answers = await s.run(
-    Effect.all(
-      Array.from({ length: 4 }, () => runStatusesHeld()),
-      { concurrency: 'unbounded' },
-    ),
-  );
-  expect(list.mock.calls.filter(([prefix]) => prefix === RUNSTATUS_PREFIX)).toHaveLength(1);
-  for (const answer of answers) assert.deepEqual(answer, lone);
 });

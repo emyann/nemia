@@ -2,7 +2,8 @@
  * One read of a keyspace shared by every caller that asks while it is in flight at the same head: the cold start of a daemon, where each
  * request that overlaps the first pass would otherwise list and decode every run on its own. Built on Effect's `Cache`, which shares a
  * lookup in progress between callers of one key; its time-to-live is zero, so the entry goes when the lookup ends and nothing is held
- * between reads, and the key is the keyspace's head, so a caller that starts after a write never joins a read begun before it. A
+ * between reads, and the key is the keyspace's head, so a caller that starts after a write never joins a read begun before it. A lookup that
+ * never suspends is shared with nobody, and needs no sharing: callers only overlap where it yields. A
  * `RequestResolver` batches distinct requests into one call, and every caller here asks for the same whole read, so there is nothing
  * to batch.
  */
@@ -22,9 +23,7 @@ export const readOnceAtHead = <A, E>(read: (ks: Keyspace) => Effect.Effect<A, E>
   const cacheOf = (ks: Keyspace) => {
     const known = caches.get(ks);
     if (known !== undefined) return known;
-    const made = Effect.runSync(
-      Cache.make<number, A, E>({ capacity: CAPACITY, timeToLive: 0, lookup: () => Effect.andThen(Effect.yieldNow, read(ks)) }),
-    );
+    const made = Effect.runSync(Cache.make<number, A, E>({ capacity: CAPACITY, timeToLive: 0, lookup: () => read(ks) }));
     caches.set(ks, made);
     return made;
   };

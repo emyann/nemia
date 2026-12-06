@@ -88,7 +88,7 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
   if (under(out, CHECKOUT)) return `--out ${out} is inside the checkout: name a folder outside it, in the temp folder. ${USAGE}`;
   if (fs.existsSync(out) && fs.readdirSync(out).length > 0)
     return `--out ${out} already holds files: name a folder that is empty or not there. ${USAGE}`;
-  return { out, finished: counts['--finished'], open: counts['--open'], batch: counts['--batch'] } as SeedAsked;
+  return { out, finished: counts['--finished'], open: counts['--open'], batch: counts['--batch'] } satisfies SeedAsked;
 }
 
 const AGENT = '---\ndescription: Use this when a measure needs a node that runs a command.\n---\nYou run the command.\n';
@@ -126,7 +126,7 @@ function volumeWritten(volume: string) {
 }
 
 /** About 4 KB of closeout text. */
-const BODY = `${'The change is made as briefed and its checks are read. '.repeat(75)}`;
+const BODY = 'The change is made as briefed and its checks are read. '.repeat(75);
 
 /** The record of the finished run `id`, made `at` ms. */
 function finishedRecord(id: string, at: number, wf: string, volume: string) {
@@ -219,7 +219,7 @@ async function factoryMade(orch: typeof import('agent-orchestrator'), wf: string
         workflows: [PROBE_WORKFLOW],
         hires: {},
         schedules: {},
-      } as never),
+      }),
     ) as Effect.Effect<unknown>,
   );
 }

@@ -305,30 +305,30 @@ const statedOf = (run: Run, one: JudgedOrWhy, home: string) => {
   } satisfies Stated;
 };
 
-/** A run of a list asked by state left unjudged as its status record went between the rows and the page: its name, namespace, state. */
-const recordGone = (one: Stated) =>
-  ({
-    name: one.name,
-    namespace: runNamespace(one.run.factory),
-    error: 'its status record went while the list was read: list again',
-    state: one.state,
-  }) satisfies RunUnjudged;
-
-/** The objects and the unjudged runs a list asked by state answers for its `page`, each run off its record, read now, or its judgement. */
+/**
+ * The objects and the unjudged runs a list asked by state answers for its `page`, each run off its record, read now, or its judgement; a
+ * run whose record went since the rows were read is judged on demand, as a run with no record is.
+ */
 const pageAnswered = Effect.fnUntraced(function* <E, R, O>(page: readonly Stated[], reads: ByStateReads<E, R, O>, now: number) {
   const items: RunObject[] = [];
   const unjudged: RunUnjudged[] = [];
   const records = recordsUsable(yield* runStatusesHeld(page.filter((one) => 'fingerprint' in one.one).map((one) => one.run.id)));
-  for (const one of page) {
-    if ('fingerprint' in one.one) {
-      const record = records.get(one.run.id);
-      if (record === undefined) unjudged.push(recordGone(one));
-      else items.push(recordObject(one.run, record, now));
-      continue;
-    }
-    const answer = 'judgement' in one.one ? yield* reads.objectOf(one.run, one.one.judgement) : one.one;
-    if ('unjudged' in answer || one.summary === undefined || !('judgement' in one.one)) unjudged.push(unjudgedOf(one, answer));
-    else items.push(framed(answer, framePartsOf(one.summary, one.one.judgement, now)));
+  for (const listed of page) {
+    let one = listed;
+    let basis: JudgedOrWhy;
+    if ('fingerprint' in listed.one) {
+      const record = records.get(listed.run.id);
+      if (record !== undefined) {
+        items.push(recordObject(listed.run, record, now));
+        continue;
+      }
+      const judged = yield* reads.judging([listed.run]);
+      basis = judged.runs.get(listed.run.id) ?? (yield* notJudged(listed.run));
+      one = statedOf(listed.run, basis, reads.home);
+    } else basis = listed.one;
+    const answer = 'judgement' in basis ? yield* reads.objectOf(one.run, basis.judgement) : basis;
+    if ('unjudged' in answer || one.summary === undefined || !('judgement' in basis)) unjudged.push(unjudgedOf(one, answer));
+    else items.push(framed(answer, framePartsOf(one.summary, basis.judgement, now)));
   }
   return { items, unjudged };
 });

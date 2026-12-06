@@ -1,0 +1,39 @@
+| warm | before | now |
+|---|---|---|
+| heap limit, MB | 4496.3 | 4496.3 |
+| runs held (finished, open) | 565 (556, 9) | 578 (569, 9) |
+| pass p50, ms (max) | 2601.4 (2656.8) | 1424.2 (1485.8) |
+| pass allocated p50, MB (max) | 1713.9 (1723.3) | 701.2 (708.0) |
+| per run held: KB, ms | 3033.5, 4.604 | 1213.1, 2.464 |
+| status step p50, ms (n) | — | 92.8 (5) |
+| resident p50, MB | 2495.0 | 1294.6 |
+| resident peak, MB | 4173.1 | 1968.6 |
+| used heap p50, peak, MB | 1561.3, 3344.3 | 583.3, 1662.6 |
+| window passes p50, ms (n) | 4101.9 (23) | 1331.0 (15) |
+| samples (blind ms) | 781 (5597.3) | 831 (1301.3) |
+
+| top sites by nearest code of ours, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 2583.2 MB (30.1%) | (anonymous) packages/agent-orchestrator/src/shape/shape.ts:23: 743.3 MB (21.2%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/shape/shape.ts:23: 725.9 MB (8.5%) | (no frame of ours) (none): 567.3 MB (16.2%) |
+| 3 | (no frame of ours) (none): 675.9 MB (7.9%) | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 201.0 MB (5.7%) |
+| 4 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:75: 648.3 MB (7.6%) | parsed packages/agent-orchestrator/src/proposal/proposal.store.ts:159: 192.3 MB (5.5%) |
+| 5 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:74: 395.3 MB (4.6%) | decodeEvents packages/agent-runtime/src/core/engine/journal.ts:214: 131.0 MB (3.7%) |
+| 6 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 222.9 MB (2.6%) | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:276: 112.6 MB (3.2%) |
+| 7 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 192.8 MB (2.2%) | (anonymous) packages/agent-orchestrator/src/tick/tick.verb.ts:775: 75.6 MB (2.2%) |
+| 8 | parsed packages/agent-orchestrator/src/proposal/proposal.store.ts:159: 190.7 MB (2.2%) | recordDigest packages/agent-orchestrator/src/rest/informer.verb.ts:287: 70.5 MB (2.0%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 154.5 MB (1.8%) | walk packages/agent-orchestrator/src/definition-index/definition-index.store.ts:244: 63.5 MB (1.8%) |
+| 10 | decodeEvents packages/agent-runtime/src/core/engine/journal.ts:214: 120.0 MB (1.4%) | parsed packages/agent-orchestrator/src/frontmatter/frontmatter.ts:54: 54.7 MB (1.6%) |
+
+| top sites by allocating frame, MB over 5 passes | before | now |
+|---|---|---|
+| 1 | join (native): 1346.5 MB (15.7%) | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 431.1 MB (12.3%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:79: 1296.2 MB (15.1%) | sort (native): 420.5 MB (12.0%) |
+| 3 | sort (native): 1156.8 MB (13.5%) | entries (native): 301.0 MB (8.6%) |
+| 4 | try node_modules/@effect/sql-sqlite-node/dist/SqliteClient.js:117: 550.1 MB (6.4%) | try node_modules/effect/dist/SchemaGetter.js:947: 222.5 MB (6.3%) |
+| 5 | try node_modules/effect/dist/SchemaGetter.js:947: 432.9 MB (5.0%) | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 145.8 MB (4.2%) |
+| 6 | entries (native): 315.2 MB (3.7%) | next (native): 111.7 MB (3.2%) |
+| 7 | flatMap (native): 235.2 MB (2.7%) | join (native): 89.5 MB (2.6%) |
+| 8 | recordDue packages/agent-orchestrator/src/observed/observed.ts:13: 222.9 MB (2.6%) | (anonymous) node_modules/effect/dist/SchemaAST.js:1542: 81.9 MB (2.3%) |
+| 9 | (anonymous) packages/agent-orchestrator/src/record/record.store.ts:454: 138.7 MB (1.6%) | (anonymous) packages/agent-orchestrator/src/tick/tick.verb.ts:775: 75.6 MB (2.2%) |
+| 10 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:40: 129.4 MB (1.5%) | fromEntries (native): 73.6 MB (2.1%) |

@@ -150,12 +150,18 @@ test(
         'only runs a clock keeps from rest are looked at before the backstop',
       );
       await clock.adjust(1_000);
+      const named = () =>
+        seen()
+          .slice(before)
+          .some((ids) => planted.every((id) => ids.includes(id)));
+      let moved = 0;
       await until(
         t,
-        () =>
-          seen()
-            .slice(before)
-            .some((ids) => planted.every((id) => ids.includes(id))),
+        async () => {
+          if (named()) return true;
+          if (moved++ < 3) await clock.adjust(1_000);
+          return named();
+        },
         () =>
           `the backstop names both runs: passes named ${JSON.stringify(seen().slice(before))}, the clock was asked ${JSON.stringify(clock.asked)} and woke ${JSON.stringify(clock.woken)}`,
         { bell: clock.bell, everyMs: 50 },

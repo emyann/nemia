@@ -617,6 +617,7 @@ describe(
         assert.ok(first.at < read.at);
         const ours = read.disk!.entries.find((entry) => entry.part === 'runs' && entry.factory === DEFAULT_NAMESPACE);
         assert.ok(ours?.bytes, `the runs the pass answered, ${id} among them, are their factory's: ${JSON.stringify(read.disk!.entries)}`);
+        await Effect.runPromise(Fiber.interrupt(daemon));
         assert.equal(
           runRecord(ROOT, id).factory,
           undefined,

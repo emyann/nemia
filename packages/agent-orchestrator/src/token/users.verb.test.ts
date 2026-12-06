@@ -45,7 +45,11 @@ const state = Effect.gen(function* () {
   const users = Object.fromEntries((yield* tokens.standing.list()).map((t) => [t.name, t.user]));
   const cluster = (yield* roles.clusterBindings.list(null)).map((b) => [b.name, b.spec.roleRef.name]);
   const scoped = (yield* roles.bindings.list('f')).map((b) => [b.name, b.spec.roleRef.kind, b.spec.roleRef.name]);
-  return { users, cluster: cluster.sort(), scoped: scoped.sort() };
+  return {
+    users,
+    cluster: cluster.sort((a, b) => a.join().localeCompare(b.join())),
+    scoped: scoped.sort((a, b) => a.join().localeCompare(b.join())),
+  };
 });
 
 test('the old tokens move to users and bindings, and a second run moves nothing', async () => {

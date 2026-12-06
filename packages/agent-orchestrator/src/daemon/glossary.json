@@ -50,7 +50,7 @@
     },
     {
       "term": "Informer",
-      "meaning": "the daemon's memory of each run's judgement: what its pass judged of a run, served to the run's object, its sub-resources and the runs list while every input it was judged on holds — a run at rest across passes, a moving run within the pass that judged it — and judged again once one moves or a write through the api names the run. In memory alone: a restarted daemon starts with none, and a read through it waits while the daemon's first pass fills it.",
+      "meaning": "the daemon's memory of each run's judgement: what its pass judged of a run, served to the run's object, its sub-resources and the runs list while every input it was judged on holds — a run at rest across passes, a moving run within the pass that judged it — and judged again once one moves or a write through the api names the run. It also marks a finished run's observed status as recorded, so the pass leaves that run unbuilt until its judgement moves or ten minutes pass. In memory alone: a restarted daemon starts with none, and a read through it waits while the daemon's first pass fills it.",
       "see": {
         "label": "Two loops",
         "href": "/how-a-run-lives/#two-loops-both-level-triggered"

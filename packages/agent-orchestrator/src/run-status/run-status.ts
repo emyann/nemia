@@ -11,6 +11,22 @@ import { isObject } from 'effect/Predicate';
 import { RUN_STATES, type Run as RunObject, type RunClock } from 'objects';
 import type { MeasuredToNow } from '../../contracts/measured-to-now.contract.ts';
 import type { ClockNow, ClockPart } from '../../contracts/run-clock.contract.ts';
+import type { StatusKept } from '../../contracts/status-kept.contract.ts';
+
+/**
+ * How long a status the pass kept for a finished run stands without the run being observed again, in ms: the backstop for what no write
+ * announces, a folder removed by hand. Each run's mark expires on its own, so no pass observes every finished run at once.
+ */
+export const STATUS_BACKSTOP = 10 * 60_000;
+
+/**
+ * Whether the pass keeps a run's observed status as recorded or observes the run again: kept only where the run's last record says it is
+ * finished, the informer still holds the judgement it was built on, the keyspace holds the record at the revision the pass left it at, and
+ * the backstop has not passed.
+ * @param inputs What the pass knows of the run before it builds its status.
+ */
+export const statusKept: StatusKept = (inputs) =>
+  inputs.finished && inputs.sameJudgement && inputs.revisionHeld && inputs.withinBackstop ? 'keep' : 'observe';
 
 /**
  * A going run's clock as measured at `at` (epoch ms), and the part of it that grows while nothing else of the status moves: what a read

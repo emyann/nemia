@@ -352,6 +352,7 @@ const PINNED: Record<string, string[]> = {
     'informerLayer',
     'informerMemo',
     'informerRead',
+    'statusIndexLayer',
     'dueNote',
     'durationWord',
     'endWords',

@@ -1,0 +1,65 @@
+/**
+ * Which run a key the store wrote names (agent-orchestrator, src/runs/run-keys.ts, `runOfKey`): what the run controller's wake reads to
+ * put a run on its work queue. A key names a run when it is the run's record (`/registry/runs/<id>`), one of its asks
+ * (`/registry/asks/<id>/…`), one of its markers (`/registry/runmarks/<id>/…`), its stats record (`/registry/runstats/<id>`) or the marker
+ * `nemia delete runs` keeps of it (`/registry/forgetting/<id>`): the run is the first segment after the prefix. Its observed status
+ * (`/registry/runstatus/<id>`) names none, since the run controller alone writes it and its own write must not wake it; nor does any
+ * other key (a card, a claim, a proposal, a factory), which the step across runs wakes on instead.
+ */
+import { type Implementation, spec } from '@emyann/tsverify';
+
+/** The prefixes of the keys that name a run, its id the first segment after each. */
+const RUN_NAMING_PREFIXES = [
+  '/registry/runs/',
+  '/registry/asks/',
+  '/registry/runmarks/',
+  '/registry/runstats/',
+  '/registry/forgetting/',
+] as const;
+
+/** Where the run controller writes each run's observed status: no key under it names a run to wake. */
+const OWN_STATUS_PREFIX ='/registry/runstatus/';
+
+/** The text of `key` after `prefix` up to its next slash, or null where `key` is not under `prefix`. */
+const segmentAfter = (key: string, prefix: string) => {
+  if (!key.startsWith(prefix)) return null;
+  const rest = key.slice(prefix.length);
+  const slash = rest.indexOf('/');
+  return slash < 0 ? rest : rest.slice(0, slash);
+};
+
+/** The run a key under one of the prefixes names: its first segment there, where it is not empty. */
+const namedUnder = (key: string) => {
+  for (const prefix of RUN_NAMING_PREFIXES) {
+    const id = segmentAfter(key, prefix);
+    if (id !== null) return id.length > 0 ? id : null;
+  }
+  return null;
+};
+
+const runOfKeySpec = spec<(key: string) => string | null>({
+  ensures: {
+    aRunsKeyNamesIt: {
+      description: "A key under a run's record, asks, markers, stats or forgetting names the run its first segment there says",
+      condition: ({ input: [key], output }) => {
+        const named = namedUnder(key);
+        return named === null ? true : output === named;
+      },
+    },
+    ownStatusNamesNone: {
+      description: "A run's observed status, which the run controller alone writes, wakes no run",
+      condition: ({ input: [key], output }) => (key.startsWith(OWN_STATUS_PREFIX) ? output === null : true),
+    },
+    otherKeysNameNone: {
+      description: 'A key under none of the prefixes that name a run (a card, a claim, a proposal, a factory) names no run',
+      condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? true : output === null),
+    },
+    aNameIsOneSegment: {
+      description: 'A run named is never empty and holds no slash: it is an id, never a path',
+      condition: ({ output }) => (output === null ? true : output.length > 0 && !output.includes('/')),
+    },
+  },
+});
+
+/** `runOfKey`'s type, which `src/runs/run-keys.ts` takes. */
+export type RunOfKey = Implementation<typeof runOfKeySpec>;

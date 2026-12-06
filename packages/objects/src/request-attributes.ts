@@ -307,8 +307,9 @@ export const ANSWER_RESOURCES: readonly string[] = ['runs/approve', 'runs/retry'
 
 /**
  * What grants or reveals access, each a plural, which covers its sub-resources too: the roles and their bindings, the tokens, the
- * pairings and links, the session, the policy and a factory's access mode (`factories/access`), and the audit record (`auditevents`,
- * which names every caller's token and what each wrote). Only the built-in `admin` role reaches them.
+ * pairings and links, the session, the policy and a factory's access mode (`factories/access`), the audit record (`auditevents`,
+ * which names every caller's token and what each wrote) and the folders of the machine's disk, which show what lies outside every
+ * factory. Only the built-in `admin` role reaches them.
  */
 export const ACCESS_RESOURCES: readonly string[] = [
   'roles',
@@ -322,7 +323,15 @@ export const ACCESS_RESOURCES: readonly string[] = [
   'policy',
   'factories/access',
   'auditevents',
+  'folders',
 ];
+
+/**
+ * What acts on the machine outside every factory, each a plural covering its sub-resources: the catalogs and their plugins, a need's
+ * fix and a harness's turn (`readiness`), an upgrade, and a new repository. Only the built-in `admin` role grants their writes; `view` and
+ * `edit` still read them.
+ */
+export const MACHINE_RESOURCES: readonly string[] = ['catalogs', 'readiness', 'upgrades', 'repositories'];
 
 /** The verb a kind route does, as discovery reads it. */
 const verbOfRoute = (route: NonNullable<ReturnType<typeof routeOf>>) => {

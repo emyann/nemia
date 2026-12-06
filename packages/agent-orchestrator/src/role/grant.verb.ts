@@ -58,6 +58,52 @@ export const boundGrantsFor = (factory: string | null) =>
   });
 
 /**
+ * Every binding of the store, each with its role's rules: every factory's RoleBindings (a Role of the binding's namespace, or a
+ * ClusterRole), every ClusterRoleBinding and Nemia's built-in ones. What a decision across factories is handed (`escalationOf`, the MCP
+ * port's listing).
+ */
+export const boundGrantsEverywhere = Effect.gen(function* () {
+  const door = yield* RoleDoor;
+  const at = new Date(0).toISOString();
+  const builtin = builtinClusterRoles(at);
+  const clusterRules = (name: string) =>
+    Effect.gen(function* () {
+      const built = builtin.find((role) => role.metadata.name === name);
+      if (built !== undefined) return built.spec.rules;
+      return (yield* door.clusterRoles.read(null, name))?.spec.rules ?? [];
+    });
+  const grants: BoundGrant[] = [];
+  for (const binding of yield* door.bindings.every()) {
+    const { roleRef } = binding.spec;
+    const rules: readonly RoleRule[] =
+      roleRef.kind === 'Role' ? ((yield* door.roles.read(binding.namespace, roleRef.name))?.spec.rules ?? []) : yield* clusterRules(roleRef.name);
+    grants.push({
+      binding: { kind: 'RoleBinding', name: binding.name, namespace: binding.namespace },
+      subjects: binding.spec.subjects,
+      role: roleRef,
+      rules,
+    });
+  }
+  for (const binding of yield* door.clusterBindings.every()) {
+    grants.push({
+      binding: { kind: 'ClusterRoleBinding', name: binding.name, namespace: null },
+      subjects: binding.spec.subjects,
+      role: binding.spec.roleRef,
+      rules: yield* clusterRules(binding.spec.roleRef.name),
+    });
+  }
+  for (const binding of builtinClusterRoleBindings(at)) {
+    grants.push({
+      binding: { kind: 'ClusterRoleBinding', name: binding.metadata.name, namespace: null },
+      subjects: binding.spec.subjects,
+      role: binding.spec.roleRef,
+      rules: yield* clusterRules(binding.spec.roleRef.name),
+    });
+  }
+  return grants;
+});
+
+/**
  * The grants Nemia's built-in ClusterRoleBindings make (`system:owner`, `system:discovery`), each with its role's rules:
  * what needs no read of the store. Pure.
  */

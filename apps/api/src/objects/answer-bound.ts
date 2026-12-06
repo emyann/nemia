@@ -16,6 +16,7 @@ import { HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder } from 'effect/http-api';
 import {
   accessModeOf,
+  adminAlone,
   callVerdictOf,
   grantAnswered,
   heldBy,
@@ -23,7 +24,19 @@ import {
   ungrantedRecorded,
   type GrantAnswer,
 } from 'agent-orchestrator';
-import { Api, type ApiGetName, Failed, Forbidden, OWNER_USER, READS } from 'objects';
+import {
+  ACCESS_RESOURCES,
+  Api,
+  type ApiGetName,
+  Failed,
+  Forbidden,
+  MACHINE_RESOURCES,
+  OWNER_USER,
+  READS,
+  REQUEST_ATTRIBUTES,
+  type ResourceVerb,
+  ruleResourceOf,
+} from 'objects';
 import { entryOf, grantCallerOf, grantRequestOf, heldUnnamedWords, userUngrantedWords, ungrantedWords } from '../caller/index.ts';
 import { type ApiError, bodyOf, ServedNow, statusOf } from './refused.ts';
 
@@ -356,7 +369,11 @@ const roleHandled = <Args extends ReadonlyArray<unknown>, A, E, R>(
       const parts = partsOf(args[0]);
       const entry = entryOf(`${group}.${name}`, { method, query: parts.query, payload: parts.payload });
       const judgedAs = requestClassOf(entry, { method, query: parts.query, payload: parts.payload });
-      const refused = yield* grantJudged(group, name, args, Effect.succeed(route), heldBy(judgedAs));
+      const row = (REQUEST_ATTRIBUTES as Readonly<Record<string, { verb: ResourceVerb; resource: string; subresource: string | null } | undefined>>)[
+        `${group}.${name}`
+      ];
+      const alone = row !== undefined && adminAlone(ruleResourceOf(row), row.verb, ACCESS_RESOURCES, MACHINE_RESOURCES);
+      const refused = yield* grantJudged(group, name, args, Effect.succeed(route), heldBy(judgedAs) || alone);
       if (refused !== undefined) return HttpServerResponse.jsonUnsafe(bodyOf(refused), { status: statusOf(refused) });
       return yield* handler(...args);
     })) satisfies (

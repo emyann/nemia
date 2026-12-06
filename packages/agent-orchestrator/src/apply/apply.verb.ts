@@ -39,8 +39,8 @@ const nowOf = (place: ProposalPlace, factory: string, objects: readonly Proposed
   );
 
 /**
- * Whether a rule's approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the user or agent that approved
- * it; the owner's outright approval always does.
+ * Whether an agent's approval of `proposal` still holds, `proposalApproval` asked again as if it waited, of the agent that approved it; a
+ * user's outright approval always does.
  */
 const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   Effect.gen(function* () {
@@ -54,7 +54,7 @@ const stillApproved = (place: ProposalPlace, factory: string, proposal: Proposal
           ? undefined
           : { kind: 'user', name: by.user };
     if (caller === undefined) return true;
-    const standing = yield* standingOf(place.home, caller, facts);
+    const standing = yield* standingOf(place.home, caller, facts, proposal);
     return proposalApproval(caller, facts, standing).kind === 'approved';
   });
 

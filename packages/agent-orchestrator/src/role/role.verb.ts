@@ -1,14 +1,13 @@
 /**
  * The programs over access control a caller asks of the api: list and read the four kinds as objects' `Role`, `ClusterRole`,
- * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, the person's alone (`Forbidden`, `person-only`, for an agent's
- * session). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
+ * `RoleBinding` and `ClusterRoleBinding`; write one whole and remove one, judged by the roles as any write is, and a write by
+ * the escalation rule: a caller writes only what it holds every rule of, at the object's scope (`Forbidden`, `escalates`). A Role and a RoleBinding are in a factory's namespace; the other two are store-wide. Nemia's built-in ClusterRoles (`view`,
  * `edit`, `admin`, `system:discovery`) and ClusterRoleBindings (`system:owner`, `system:discovery`) (`builtin.ts`) are
  * read-only: writing or removing one is `Invalid`.
  */
 import { Effect } from 'effect';
 import {
   API_VERSION,
-  OWNER_USER,
   type ClusterRole,
   type ClusterRoleBinding,
   type ClusterRoleBindingSpec,
@@ -18,20 +17,15 @@ import {
   type RoleSpec,
   type RoleStatus,
 } from 'objects';
-import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
-import type { ProposalCaller } from '../caller/index.ts';
+import { Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
+import { grantCallerOf, type ProposalCaller } from '../caller/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { atRevisions, type AtRevisions } from '../object/listed.verb.ts';
 import type { WatchedKind } from '../list-watch/index.ts';
 import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, OWNER_BINDING_NAME, builtinClusterRoleBindings, builtinClusterRoles } from './builtin.ts';
+import { objectJudged } from './escalation.verb.ts';
+import type { GrantedRules } from './escalation.ts';
 import { RoleDoor, type RoleCollection, type RoleDoorShape, type RoleRecord } from './role.store.ts';
-
-/** The refusal of an agent's session writing access control. */
-const personOnly = (what: string, name: string) =>
-  new Forbidden({
-    reason: 'person-only',
-    message: `the person writes access, never an agent: ask them to write the ${what} ${name}.`,
-  });
 
 /** When Nemia's built-in roles are said to have been made: the epoch, since they are code and no record. */
 const BUILTIN_SINCE = new Date(0).toISOString();
@@ -45,7 +39,22 @@ type Serving<Spec, Obj> = {
   readonly object: (record: RoleRecord<Spec>, at: AtRevisions) => Obj;
   readonly builtins?: (at: AtRevisions) => readonly Obj[];
   readonly builtinNames?: readonly string[];
+  readonly granted: (door: RoleDoorShape, namespace: string | null, spec: Spec) => Effect.Effect<readonly GrantedRules[], Refusal>;
 };
+
+/**
+ * The rules of the Role or ClusterRole a binding names, in the binding's namespace for a Role; none where it is gone.
+ * @param door The Role door.
+ * @param namespace The binding's namespace, or null for a ClusterRoleBinding.
+ * @param roleRef The role the binding names.
+ */
+const rulesOfRef = (door: RoleDoorShape, namespace: string | null, roleRef: RoleBindingSpec['roleRef']) =>
+  Effect.gen(function* () {
+    if (roleRef.kind === 'Role') return (yield* door.roles.read(namespace, roleRef.name))?.spec.rules ?? [];
+    const built = builtinClusterRoles(BUILTIN_SINCE).find((role) => role.metadata.name === roleRef.name);
+    if (built !== undefined) return built.spec.rules;
+    return (yield* door.clusterRoles.read(null, roleRef.name))?.spec.rules ?? [];
+  });
 
 /** The four verbs of one kind. */
 function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string } }>(serving: Serving<Spec, Obj>) {
@@ -78,14 +87,15 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
       }),
     put: (caller: ProposalCaller, namespace: string | null, name: string, spec: Spec) =>
       Effect.gen(function* () {
-        if (caller.kind !== 'user' || caller.name !== OWNER_USER) return yield* Effect.fail(personOnly(serving.what, name));
         if (builtinNamed(name))
           return yield* Effect.fail(
             new Invalid({
               message: `${name} is one of Nemia's built-in roles, served read-only: write a ${serving.what} of another name and bind that. Nothing was written.`,
             }),
           );
-        const written = yield* serving.collection(yield* RoleDoor).write({
+        const door = yield* RoleDoor;
+        yield* objectJudged(grantCallerOf(caller), yield* serving.granted(door, namespace, spec), `the ${serving.what} ${name}`);
+        const written = yield* serving.collection(door).write({
           namespace,
           name,
           since: new Date().toISOString(),
@@ -94,9 +104,8 @@ function verbsOf<Spec, Obj extends { readonly metadata: { readonly name: string 
         });
         return serving.object(written, yield* at);
       }),
-    remove: (caller: ProposalCaller, namespace: string | null, name: string) =>
+    remove: (namespace: string | null, name: string) =>
       Effect.gen(function* () {
-        if (caller.kind !== 'user' || caller.name !== OWNER_USER) return yield* Effect.fail(personOnly(serving.what, name));
         if (builtinNamed(name))
           return yield* Effect.fail(
             new Invalid({
@@ -131,6 +140,7 @@ const roles = verbsOf<RoleSpec, Role>({
   kind: 'Role',
   what: 'role',
   namespaced: true,
+  granted: (_door, namespace, spec) => Effect.succeed([{ scope: namespace, rules: spec.rules }]),
   collection: (door) => door.roles,
   object: (record, at) => ({
     apiVersion: API_VERSION,
@@ -145,6 +155,7 @@ const clusterRoles = verbsOf<RoleSpec, ClusterRole>({
   kind: 'ClusterRole',
   what: 'cluster role',
   namespaced: false,
+  granted: (_door, _namespace, spec) => Effect.succeed([{ scope: null, rules: spec.rules }]),
   collection: (door) => door.clusterRoles,
   builtinNames: [...BUILTIN_ROLE_NAMES, DISCOVERY_NAME],
   object: (record, at) => ({
@@ -165,6 +176,8 @@ const bindings = verbsOf<RoleBindingSpec, RoleBinding>({
   kind: 'RoleBinding',
   what: 'role binding',
   namespaced: true,
+  granted: (door, namespace, spec) =>
+    Effect.map(rulesOfRef(door, namespace, spec.roleRef), (rules) => [{ scope: namespace, rules }] satisfies readonly GrantedRules[]),
   collection: (door) => door.bindings,
   object: (record, at) => ({
     apiVersion: API_VERSION,
@@ -179,6 +192,8 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
   kind: 'ClusterRoleBinding',
   what: 'cluster role binding',
   namespaced: false,
+  granted: (door, _namespace, spec) =>
+    Effect.map(rulesOfRef(door, null, spec.roleRef), (rules) => [{ scope: null, rules }] satisfies readonly GrantedRules[]),
   collection: (door) => door.clusterBindings,
   builtinNames: [DISCOVERY_NAME, OWNER_BINDING_NAME],
   object: (record, at) => ({
@@ -203,15 +218,15 @@ const clusterBindings = verbsOf<ClusterRoleBindingSpec, ClusterRoleBinding>({
 export const rolesList = (factory: string) => roles.list(factory);
 
 /**
- * `name`'s role in `factory`; `Missing` where the person wrote none.
+ * `name`'s role in `factory`; `Missing` where none is written.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
 export const roleGet = (factory: string, name: string) => roles.get(factory, name);
 
 /**
- * The role `name` of `factory` written whole by `caller`, the person: the object written.
- * @param caller Who asks: only the person writes.
+ * The role `name` of `factory` written whole by `caller`: the object written.
+ * @param caller Who asks: judged by the roles and the escalation rule.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
@@ -219,12 +234,11 @@ export const roleGet = (factory: string, name: string) => roles.get(factory, nam
 export const rolePut = (caller: ProposalCaller, factory: string, name: string, spec: RoleSpec) => roles.put(caller, factory, name, spec);
 
 /**
- * The role `name` of `factory` removed by `caller`, the person: the object removed.
- * @param caller Who asks: only the person writes.
+ * The role `name` of `factory` removed by `caller`: the object removed.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
-export const roleRemove = (caller: ProposalCaller, factory: string, name: string) => roles.remove(caller, factory, name);
+export const roleRemove = (factory: string, name: string) => roles.remove(factory, name);
 
 /** The store-wide roles, by name, Nemia's built-in view, edit and admin among the rest. */
 export const clusterRolesList = clusterRoles.list(null);
@@ -236,19 +250,18 @@ export const clusterRolesList = clusterRoles.list(null);
 export const clusterRoleGet = (name: string) => clusterRoles.get(null, name);
 
 /**
- * The store-wide role `name` written whole by `caller`, the person; a built-in name is refused.
- * @param caller Who asks: only the person writes.
+ * The store-wide role `name` written whole by `caller`; a built-in name is refused.
+ * @param caller Who asks: judged by the roles and the escalation rule.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
  */
 export const clusterRolePut = (caller: ProposalCaller, name: string, spec: RoleSpec) => clusterRoles.put(caller, null, name, spec);
 
 /**
- * The store-wide role `name` removed by `caller`, the person; a built-in name is refused.
- * @param caller Who asks: only the person writes.
+ * The store-wide role `name` removed by `caller`; a built-in name is refused.
  * @param name The object's name.
  */
-export const clusterRoleRemove = (caller: ProposalCaller, name: string) => clusterRoles.remove(caller, null, name);
+export const clusterRoleRemove = (name: string) => clusterRoles.remove(null, name);
 
 /**
  * The role bindings of `factory`.
@@ -257,15 +270,15 @@ export const clusterRoleRemove = (caller: ProposalCaller, name: string) => clust
 export const roleBindingsList = (factory: string) => bindings.list(factory);
 
 /**
- * `name`'s role binding in `factory`; `Missing` where the person wrote none.
+ * `name`'s role binding in `factory`; `Missing` where none is written.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
 export const roleBindingGet = (factory: string, name: string) => bindings.get(factory, name);
 
 /**
- * The role binding `name` of `factory` written whole by `caller`, the person.
- * @param caller Who asks: only the person writes.
+ * The role binding `name` of `factory` written whole by `caller`.
+ * @param caller Who asks: judged by the roles and the escalation rule.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
@@ -274,12 +287,11 @@ export const roleBindingPut = (caller: ProposalCaller, factory: string, name: st
   bindings.put(caller, factory, name, spec);
 
 /**
- * The role binding `name` of `factory` removed by `caller`, the person.
- * @param caller Who asks: only the person writes.
+ * The role binding `name` of `factory` removed by `caller`.
  * @param factory The factory whose namespace holds the object.
  * @param name The object's name.
  */
-export const roleBindingRemove = (caller: ProposalCaller, factory: string, name: string) => bindings.remove(caller, factory, name);
+export const roleBindingRemove = (factory: string, name: string) => bindings.remove(factory, name);
 
 /** The store-wide role bindings. */
 export const clusterRoleBindingsList = clusterBindings.list(null);
@@ -291,8 +303,8 @@ export const clusterRoleBindingsList = clusterBindings.list(null);
 export const clusterRoleBindingGet = (name: string) => clusterBindings.get(null, name);
 
 /**
- * The store-wide role binding `name` written whole by `caller`, the person.
- * @param caller Who asks: only the person writes.
+ * The store-wide role binding `name` written whole by `caller`.
+ * @param caller Who asks: judged by the roles and the escalation rule.
  * @param name The object's name.
  * @param spec The object's spec, written whole.
  */
@@ -300,11 +312,10 @@ export const clusterRoleBindingPut = (caller: ProposalCaller, name: string, spec
   clusterBindings.put(caller, null, name, spec);
 
 /**
- * The store-wide role binding `name` removed by `caller`, the person.
- * @param caller Who asks: only the person writes.
+ * The store-wide role binding `name` removed by `caller`.
  * @param name The object's name.
  */
-export const clusterRoleBindingRemove = (caller: ProposalCaller, name: string) => clusterBindings.remove(caller, null, name);
+export const clusterRoleBindingRemove = (name: string) => clusterBindings.remove(null, name);
 
 /**
  * A binding that names an agent: the factory it is in (null for a ClusterRoleBinding), its name, the role it gives and when it was made.

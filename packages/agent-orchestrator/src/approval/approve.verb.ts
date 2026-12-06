@@ -1,12 +1,11 @@
 /**
  * The programs over a factory's proposals a caller asks of the api: list and read them; approve one (`approveProgram`), the caller's
- * standing read afresh and judged by `proposalApproval` — the owner's approval of anything waiting, any other caller's at auto where its
- * roles grant it and every change, and under a confirmed rule, never its own — then applied at once where it is due
- * (`applyProgram`); decline one, the
- * owner's alone (`declineProgram`). Each takes its caller explicitly and the store's place; a refusal by who calls is `Forbidden`.
+ * standing read afresh and judged by `proposalApproval` — a user's outright where its roles grant it and every change and it holds every
+ * rule the proposal grants, an agent's under a confirmed rule, never its own agent's — then applied at once where it is due
+ * (`applyProgram`); decline one, judged by the api's roles (`declineProgram`). Each takes its caller explicitly and the store's place; a refusal by who calls is `Forbidden`.
  */
 import { Effect } from 'effect';
-import { OWNER_USER, PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';
+import { PROPOSAL_OFFERS, PROPOSAL_PHASES } from 'objects';
 import { Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { phaseTakes, proposalPhaseSelector } from '../proposal/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -98,10 +97,7 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 ) {
   const proposal = yield* proposalAt(factory, name);
   const facts = factsOf(proposal, PROPOSAL_OFFERS[proposal.status.phase].approve);
-  const standing =
-    caller.kind === 'user' && caller.name === OWNER_USER
-      ? { rules: [], roles: { approval: false, changes: false } }
-      : yield* standingOf(place.home, caller, facts);
+  const standing = yield* standingOf(place.home, caller, facts, proposal);
   const verdict = proposalApproval(caller, facts, standing);
   if (verdict.kind === 'refused')
     return yield* Effect.fail(
@@ -109,14 +105,16 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
         reason: verdict.reason,
         message:
           verdict.reason === 'ungranted'
-            ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or the owner approves it: nemia proposals approve ${name} -n ${factory}.`
-            : `${name} is not approved by this caller (${verdict.reason}): the owner approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
+            ? `${name} is not approved by this caller (ungranted): its roles must grant create on proposals/approve and each change the proposal makes. Bind it a role that does, written with nemia apply -f or on the board's Roles page, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
+            : verdict.reason === 'escalates'
+              ? `${name} is not approved by this caller (escalates): it writes a Role or a RoleBinding that grants a rule this caller does not hold. Bind it the roles that grant those rules, or ask a user who holds them to approve it: nemia proposals approve ${name} -n ${factory}.`
+              : `${name} is not approved by this caller (${verdict.reason}): a user who holds the roles approves it, nemia proposals approve ${name} -n ${factory}, or the board.`,
       }),
     );
   const at = new Date().toISOString();
   const approvedBy =
     verdict.by === 'person'
-      ? { by: 'person' as const, user: OWNER_USER, at }
+      ? { by: 'person' as const, user: caller.kind === 'user' ? caller.name : '', at }
       : {
           by: 'rule' as const,
           ...(caller.kind === 'agent' ? { agent: caller.agent } : { user: caller.name }),
@@ -130,17 +128,12 @@ export const approveProgram = Effect.fn('approveProgram')(function* (
 });
 
 /**
- * The proposal `name` of `factory` declined by the owner, written `declined`: what it is after. Refused: an agent (`Forbidden`,
- * `person-only`), and a proposal no longer waiting or approved (`Conflict`).
+ * The proposal `name` of `factory` declined, written `declined`: what it is after. Refused `Conflict` for a proposal no longer waiting or
+ * approved. Who may decline is the api's role gate (`create` on `proposals/decline`).
+ * @param factory The proposal's factory.
+ * @param name The proposal's name.
  */
-export const declineProgram = Effect.fn('declineProgram')(function* (caller: ProposalCaller, factory: string, name: string) {
-  if (caller.kind !== 'user' || caller.name !== OWNER_USER)
-    return yield* Effect.fail(
-      new Forbidden({
-        reason: 'person-only',
-        message: `the owner declines a proposal, never an agent or another user: ask them to decline ${name}.`,
-      }),
-    );
+export const declineProgram = Effect.fn('declineProgram')(function* (factory: string, name: string) {
   const proposal = yield* proposalAt(factory, name);
   const { phase: _phase, applyingBy: _claim, ...kept } = proposal.status;
   return yield* (yield* ProposalDoor).proposals.move(proposal, 'decline', { ...kept, message: 'the person declined it.' });

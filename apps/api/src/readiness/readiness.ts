@@ -12,8 +12,8 @@
  *   Refused 404 (`Missing`) for no such need, factory or workflow; 422 (`Invalid`) for a workflow named without its factory, an index or
  *   an answer amiss, a fix a person types on the server (naming its command), and a workflow's or a repository's fix of a factory not
  *   trusted, naming `nemia factory trust <factory>`; 409 (`Conflict`) for a fix that takes a need away while an unfinished run needs it,
- *   naming `nemia cancel <run>` for each; 403 (`Forbidden`) for a session's token, since a fix acts on the machine outside a step's fence
- *   (`personOnly`).
+ *   naming `nemia cancel <run>` for each; 403 (`Forbidden`) unless the caller's roles grant it (`admin`'s alone), since a fix acts on the
+ *   machine outside a step's fence.
  * - `GET /api/readiness/fixes/:id` — the fix as it stands (`fixOf`): its phase, the tail of what it printed, its exit code once settled.
  *   404 for an id no fix was started under.
  * - `GET /api/readiness/fixes/:id/output` — what the fix prints, followed, as server-sent events (`followFix`): an `output` event a chunk
@@ -21,7 +21,7 @@
  *   an id no fix was started under; a read that fails on the way ends the stream, and a `GET` of the fix says where it stands.
  * - `POST /api/readiness/turns` — one tiny real turn through an installed, signed-in harness, filed on the engine as a job of it under a
  *   spend cap and a deadline (`startTurn`), or the one of it still running. 404 for a harness that runs none; 422 while it is not
- *   installed or not signed in, naming the fix; 403 for a session's token, since a turn spends the person's money or quota (`personOnly`).
+ *   installed or not signed in, naming the fix; 403 unless the caller's roles grant it (`admin`'s alone), since a turn spends the person's money or quota.
  * - `GET /api/readiness/turns/:id` — the turn as it stands (`turnOf`): running, passed on its answer with its cost, or failed saying why.
  *   404 for an id no turn was started under.
  */
@@ -40,7 +40,6 @@ import {
 } from 'agent-orchestrator';
 import { Api, type FixStreamEvent } from 'objects';
 import { answered, answeredWrite } from '../objects/refused.ts';
-import { personOnly } from '../caller/index.ts';
 
 /**
  * The machine's facts the readiness read asks, over the environment `env` the api listens under: the process's own (`liveFacts`) by
@@ -60,17 +59,11 @@ export const readinessHandlers = readsBounded(Api, 'readiness', (handlers) =>
   handlers
     .handle('read', () => answeredWrite((s) => s.inRequest(Effect.flatMap(Facts, (facts) => readinessOf(facts(s.env))))))
     .handle('fix', ({ payload }) =>
-      answeredWrite((s) => {
-        personOnly(s, 'POST /api/readiness/fixes', `\`nemia doctor fix ${payload.need}\``);
-        return s.inRequest(startFix(payload));
-      }),
+      answeredWrite((s) => s.inRequest(startFix(payload))),
     )
     .handle('fixOf', ({ params }) => answeredWrite((s) => s.inRequest(fixOf(params.id))))
     .handle('turn', ({ payload }) =>
-      answeredWrite((s) => {
-        personOnly(s, 'POST /api/readiness/turns', "the board's Setup, Run the check");
-        return s.inRequest(startTurn(payload));
-      }),
+      answeredWrite((s) => s.inRequest(startTurn(payload))),
     )
     .handle('turnOf', ({ params }) => answeredWrite((s) => s.inRequest(turnOf(params.id))))
     .handle('fixOutput', ({ params }) =>

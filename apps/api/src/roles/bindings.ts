@@ -1,7 +1,7 @@
 /**
  * The role bindings' and cluster role bindings' groups' handlers (`objects`' `Api`): a factory's RoleBindings in its namespace, and the
- * store-wide ClusterRoleBindings. Listed and read by anyone; written whole and removed by the person alone, an agent's session refused
- * (`Forbidden`, `person-only`). A removal answers the object it removed.
+ * store-wide ClusterRoleBindings. Listed and read by anyone; written whole and removed as the caller's roles grant, a write only where the caller holds
+ * every rule of the role it binds (`Forbidden`, `escalates`). A removal answers the object it removed.
  */
 import {
   roleBindingsList,
@@ -34,7 +34,7 @@ export const roleBindingsHandlers = readsBounded(Api, 'rolebindings', (handlers)
       answeredWriteIn(namespace, (s) => s.inRequest(roleBindingPut(s.caller, namespace, name, payload))),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingRemove(s.caller, namespace, name))),
+      answeredWriteIn(namespace, (s) => s.inRequest(roleBindingRemove(namespace, name))),
     ),
 );
 
@@ -48,5 +48,5 @@ export const clusterRoleBindingsHandlers = readsBounded(Api, 'clusterrolebinding
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(clusterRoleBindingGet(name))))
     .handle('put', ({ params: { name }, payload }) => answeredWrite((s) => s.inRequest(clusterRoleBindingPut(s.caller, name, payload))))
-    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleBindingRemove(s.caller, name)))),
+    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleBindingRemove(name)))),
 );

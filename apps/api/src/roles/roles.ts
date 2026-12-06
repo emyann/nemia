@@ -1,7 +1,7 @@
 /**
  * The roles' and cluster roles' groups' handlers (`objects`' `Api`): a factory's Roles in its namespace, and the store-wide ClusterRoles,
- * Nemia's built-in view, edit and admin among them, by name. Listed and read by anyone; written whole and removed by the person
- * alone: the package refuses an agent's session (`Forbidden`, `person-only`), the api's 403, and a built-in name (`Invalid`). A removal
+ * Nemia's built-in view, edit and admin among them, by name. Listed and read by anyone; written whole and removed as the caller's roles grant, a write
+ * only where the caller holds every rule it writes (`Forbidden`, `escalates`), the api's 403, and a built-in name refused (`Invalid`). A removal
  * answers the object it removed.
  */
 import {
@@ -35,7 +35,7 @@ export const rolesHandlers = readsBounded(Api, 'roles', (handlers) =>
       answeredWriteIn(namespace, (s) => s.inRequest(rolePut(s.caller, namespace, name, payload))),
     )
     .handle('delete', ({ params: { namespace, name } }) =>
-      answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(s.caller, namespace, name))),
+      answeredWriteIn(namespace, (s) => s.inRequest(roleRemove(namespace, name))),
     ),
 );
 
@@ -49,5 +49,5 @@ export const clusterRolesHandlers = readsBounded(Api, 'clusterroles', (handlers)
     )
     .handle('get', ({ params: { name } }) => answered((s) => s.inRequest(clusterRoleGet(name))))
     .handle('put', ({ params: { name }, payload }) => answeredWrite((s) => s.inRequest(clusterRolePut(s.caller, name, payload))))
-    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleRemove(s.caller, name)))),
+    .handle('delete', ({ params: { name } }) => answeredWrite((s) => s.inRequest(clusterRoleRemove(name)))),
 );

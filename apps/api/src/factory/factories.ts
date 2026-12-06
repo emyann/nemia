@@ -64,7 +64,6 @@ import {
   type TemplateGiven,
 } from 'objects';
 import type { Served } from '../layer.ts';
-import { personOnly } from '../caller/index.ts';
 import { factoryNamed, queryOf } from './parts/index.ts';
 import { permissionsRead } from './permissions.ts';
 import { answered, answeredWrite } from '../objects/refused.ts';
@@ -263,10 +262,7 @@ export const factoriesHandlers = readsBounded(Api, 'factories', (handlers) =>
       }),
     )
     .handle('setAccess', ({ params: { name }, payload, query }) =>
-      answeredWrite((s: Served) => {
-        personOnly(s, `PUT /api/factories/${name}/access`, `\`nemia access ${name} ${payload.mode}\``);
-        return s.inRequest(accessSet(name, payload.mode, query.dryRun !== undefined));
-      }),
+      answeredWrite((s: Served) => s.inRequest(accessSet(name, payload.mode, query.dryRun !== undefined))),
     )
     .handle('words', ({ params: { name } }) => words('GET', name))
     .handle('putWords', ({ params: { name }, payload }) => words('PUT', name, payload))

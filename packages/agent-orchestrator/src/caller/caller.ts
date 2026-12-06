@@ -5,6 +5,7 @@
  */
 import { OWNER_USER, type Actor } from 'objects';
 import type { Caller } from '../../contracts/proposal-approval.contract.ts';
+import type { GrantCaller } from '../../contracts/role-grant.contract.ts';
 import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
 
 export type { Caller } from '../../contracts/proposal-approval.contract.ts';
@@ -23,6 +24,23 @@ export type ProposalCaller = Caller & {
 
 /** The user `owner`, as an in-process program calls: no token presented, so under no token's name. */
 export const OWNER: ProposalCaller = { kind: 'user', name: OWNER_USER, token: null };
+
+/**
+ * The caller as the roles' judgement reads it: a user by its name, or the subject an agent's token was minted for.
+ * @param caller Who calls.
+ */
+export const grantCallerOf = (caller: ProposalCaller) =>
+  (caller.kind === 'user'
+    ? { kind: 'user', name: caller.name }
+    : {
+        kind: 'subject',
+        holds: caller.holds ?? 'agent',
+        name: caller.agent,
+        factory: caller.factory ?? null,
+        run: caller.run ?? null,
+        step: caller.step ?? null,
+        workflow: caller.workflow ?? null,
+      }) satisfies GrantCaller;
 
 /**
  * The name a caller's proposals are minted under: its user's name, or its agent's.

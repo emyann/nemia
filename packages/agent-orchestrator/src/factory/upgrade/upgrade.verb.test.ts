@@ -680,7 +680,7 @@ describe('an upgrade that removes an agent and turns a step it fills into a wait
     const kept = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'tidy'), 'utf8'));
     const proposal: string = kept.proposals?.['Workflow/dev'] ?? '';
     assert.ok(proposal, 'both choices proposed the workflow');
-    await runWith(noEngine(), declineProgram(OWNER, 'tidy', proposal));
+    await runWith(noEngine(), declineProgram('tidy', proposal));
     const declined = await reconciled(templated('tidy'));
     assert.equal(
       (declined.conditions[1].message.match(/nemia factory resolve tidy/g) ?? []).length,

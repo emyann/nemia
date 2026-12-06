@@ -64,11 +64,12 @@ const PairingFiled = Schema.Struct({
   createdAtMs: Schema.Number,
   ttlMs: Schema.Number,
   approvedAtMs: Schema.optionalKey(Schema.Number),
+  approvedBy: Schema.optionalKey(Schema.String),
 });
 type PairingFiled = typeof PairingFiled.Type;
 
 /** What a link's file holds: its times in ms. Its secret's digest is its file's name. */
-const LinkFiled = Schema.Struct({ createdAtMs: Schema.Number, ttlMs: Schema.Number });
+const LinkFiled = Schema.Struct({ createdAtMs: Schema.Number, ttlMs: Schema.Number, by: Schema.optionalKey(Schema.String) });
 type LinkFiled = typeof LinkFiled.Type;
 
 /** What a claim's mark holds: when the ticket was claimed. */
@@ -213,13 +214,16 @@ export function pairingAsked(home: string, client: string, nowMs: number) {
   return { id, code: codeShown(code), secret, expiresAt: iso(nowMs + PAIRING_TTL_MS) };
 }
 
-/** A ticket's claim marked: the name its token is to be minted under. The mark is never taken back: a refused mint spends the ticket. */
-export type Marked = { readonly name: string };
+/**
+ * A ticket's claim marked: the name its token is to be minted under, and the user who approved the ticket, whose token it is (none for a
+ * ticket made before tickets kept it). The mark is never taken back: a refused mint spends the ticket.
+ */
+export type Marked = { readonly name: string; readonly user: string | undefined };
 
-/** The mark of the ticket kept in `file` taken at `nowMs` (`marked`), for a token named `name`. */
-const markTaken = (file: string, name: string, nowMs: number) => {
+/** The mark of the ticket kept in `file` taken at `nowMs` (`marked`), for a token named `name` of the user `user` who approved it. */
+const markTaken = (file: string, name: string, user: string | undefined, nowMs: number) => {
   marked(file, nowMs);
-  return { name } satisfies Marked;
+  return { name, user } satisfies Marked;
 };
 
 /**
@@ -241,7 +245,7 @@ export function pairingMarked(home: string, id: string, secret: string, nowMs: n
   const move = ticketMove(phase, 'claim');
   if (move.kind === 'refused') throw claimRefusal(phase, 'pairing', 'ask for a new one, as nemia pair <url> does');
   if (move.kind === 'stays') return { phase: 'waiting' as const };
-  return markTaken(file, pairing.client, nowMs);
+  return markTaken(file, pairing.client, pairing.approvedBy, nowMs);
 }
 
 /** The refusal of a claim of a ticket of `kind` that stands `phase`, naming `next`. */
@@ -267,9 +271,10 @@ export function pairingsListed(home: string, nowMs: number) {
  * one past its time or claimed already (`Conflict`).
  * @param home The store's root.
  * @param code The short code as the person typed it.
+ * @param user The user who approves: the token the client claims signs in this user.
  * @param nowMs The time of the approval, in ms since the epoch.
  */
-export function pairingApproved(home: string, code: string, nowMs: number) {
+export function pairingApproved(home: string, code: string, user: string, nowMs: number) {
   const read = codeRead(code);
   const digest = read === undefined ? undefined : ticketDigest(read);
   const found = digest === undefined ? undefined : pairingsKept(home).find(({ pairing }) => same(pairing.codeDigest, digest));
@@ -283,7 +288,7 @@ export function pairingApproved(home: string, code: string, nowMs: number) {
   if (move.kind === 'refused')
     throw claimRefusal(phase, 'pairing', 'the client asks for a new one, as nemia pair <url> does, and shows its new code');
   if (move.kind === 'stays') return pairingShown(pairing, claimed, nowMs);
-  const approved: PairingFiled = { ...pairing, approvedAtMs: nowMs };
+  const approved: PairingFiled = { ...pairing, approvedAtMs: nowMs, approvedBy: user };
   filed(file, approved);
   return pairingShown(approved, claimed, nowMs);
 }
@@ -297,16 +302,17 @@ const linkFile = (home: string, digest: string) => path.join(linksDir(home), `${
  * http or https address.
  * @param home The store's root.
  * @param base The board's address the link is printed under.
+ * @param user The user who mints it: the token its claim mints signs in this user.
  * @param nowMs The time it is minted at, in ms since the epoch.
  */
-export function linkMinted(home: string, base: string, nowMs: number) {
+export function linkMinted(home: string, base: string, user: string, nowMs: number) {
   if (!/^https?:$/.test(URL.parse(base)?.protocol ?? ''))
     throw new Invalid({
       message: `a first-visit link is printed under the board's http or https address, and ${base} is none: --base http://<host>:<port>, as --base http://box:8787.`,
     });
   swept(linksDir(home), nowMs);
   const secret = secretNew();
-  filed(linkFile(home, ticketDigest(secret)), { createdAtMs: nowMs, ttlMs: LINK_TTL_MS } satisfies LinkFiled);
+  filed(linkFile(home, ticketDigest(secret)), { createdAtMs: nowMs, ttlMs: LINK_TTL_MS, by: user } satisfies LinkFiled);
   return { url: `${base.replace(/\/+$/, '')}/?link=${secret}`, expiresAt: iso(nowMs + LINK_TTL_MS) };
 }
 
@@ -331,7 +337,7 @@ export function linkMarked(home: string, secret: string, nowMs: number) {
   const phase = ticketState({ createdAtMs: link.createdAtMs, ttlMs: link.ttlMs, needsApproval: false, ...claimedOf(file) }, nowMs);
   if (ticketMove(phase, 'claim').kind !== 'edge')
     throw claimRefusal(phase, 'first-visit link', 'nemia open --no-browser, at the server, prints a new one');
-  return markTaken(file, boardName(nowMs), nowMs);
+  return markTaken(file, boardName(nowMs), link.by, nowMs);
 }
 
 /** The ticket's claim kept in `file`, as `Ticket` takes it: none where it was not claimed. */

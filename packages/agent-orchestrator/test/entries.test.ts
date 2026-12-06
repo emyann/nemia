@@ -720,6 +720,7 @@ const PINNED: Record<string, string[]> = {
     'definitionJudged',
     'skillRemoved',
     'runHeld',
+    'factoryCommandsAll',
     'factoryCommandsOf',
     'factoryList',
     'factoryObject',

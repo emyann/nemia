@@ -851,7 +851,12 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
 });
 
 test('a chat word wakes the keeper at the floor, and a key of no kind of hers wakes nothing', async (sub) => {
-  stage.board();
+  turnOff();
+  const board = stage.board();
+  const open = board.tasks.get(herTask());
+  if (open !== undefined && !['succeeded', 'failed', 'stopped'].includes(open.phase)) board.settle(herTask(), 'stopped');
+  for (let i = 0; i < 4 && (await beat()).length > 0; i++);
+  assert.deepEqual(await beat(), [], 'let go: nothing owed, so the first beat asks the backstop alone');
   const clock = stage.clock();
   const hub = Effect.runSync(PubSub.sliding<string>(16));
   const keeper = Effect.runFork(

@@ -146,7 +146,7 @@ describe('A person subscribes a long-lived task: given by its words or the defau
   s.test(
     "REFUSED: an agent that is no agent's name is a 422 in the package's words; one of the wrong type a 400 naming the key",
     async () => {
-      const nonsense = await asked('PUT', 'd', { task: 'nemia', agent: 'Not A Name' });
+      const nonsense = await asked('PUT', 'd', { task: 'nemia', agent: 'not/a-name' });
       assert.equal(nonsense.status, 422);
       assert.match(String(nonsense.body.error), /the scope's agent/);
       const numbered = await asked('PUT', 'd', { task: 'nemia', agent: 7 });

@@ -276,7 +276,6 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     }
   });
   test("a factory's word no rule names is Unknown, never another kind's code", () => {
-    assert.equal(reasonOf({ word: 'level changed' }, 'Factory'), 'Unknown');
     assert.equal(reasonOf({ word: 'conflicts reworded' }, 'Factory'), 'Unknown');
   });
   test('a reason is only named of a kind the table gives it', () => {
@@ -293,10 +292,10 @@ describe('reasonOf names a reason for every word the package writes, only of a k
     const entries = REASON_CODES.flatMap((reason) => kindsOf(reason).map((kind) => `${reason}/${kind}`));
     assert.equal(
       entries.length,
-      68,
-      "the table the owner named has 68 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), and the keeper's failing beats one (NemiaUnkept)",
+      67,
+      "the table the owner named has 67 entries: a run's assignee adds three (AssigneePut, AssigneeGivenBack, AssigneeLapsed), a factory's library adds two of them, a card its triggers clash on two more (TriggersClash, ClashSettled), and a card's stalled wait two more (CardWaitStalled, CardWaitFreed), and a call no role granted two (Ungranted, of a step and of the store), her session's definition two (NemiaOutdated, NemiaCurrent), and the keeper's failing beats one (NemiaUnkept)",
     );
-    assert.equal(REASON_CODES.length, 55, 'of 55 distinct codes');
+    assert.equal(REASON_CODES.length, 54, 'of 54 distinct codes');
     assert.deepEqual(
       entries.filter((entry) => !reached.has(entry)),
       [],
@@ -421,7 +420,6 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
       [
         ['person', true, 'Normal', false],
         ['person', true, 'Normal', false],
-        ['person', false, 'Normal', false],
         ['tick', false, 'Warning', false],
         ['tick', false, 'Normal', false],
         ['tick', false, 'Normal', false],
@@ -429,7 +427,7 @@ describe('typeOf, messageOf and sourceOf: how serious a line is, what a person r
         ['daemon', false, 'Warning', false],
         ['daemon', false, 'Warning', false],
       ],
-      "the store's pause and resume are a person's verbs, said once each, a factory's level a person's word that stands until it changes, the store's readiness the tick's word that stands until it changes, a Warning while a run waits on a missing piece, and the processes a finished run left running, and the keeper's beats that began to fail, the daemon's deeds, each a Warning; none waits on anybody",
+      "the store's pause and resume are a person's verbs, said once each, the store's readiness the tick's word that stands until it changes, a Warning while a run waits on a missing piece, and the processes a finished run left running, and the keeper's beats that began to fail, the daemon's deeds, each a Warning; none waits on anybody",
     );
     assert.equal(sourceOf('Running'), 'tick', "a word the tick judged is the tick's, which is what a reason naming no source is");
   });

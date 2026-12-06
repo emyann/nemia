@@ -16,7 +16,7 @@ import { eachTest, runOver } from '../../test/placed.ts';
 import type { Env } from '../config/config.store.ts';
 import { STATUS } from './status.verb.ts';
 import { writeSession } from './nemia.store.ts';
-import { bindNemia } from '../../testing.ts';
+import { bindNemia, unbindNemia } from '../../testing.ts';
 import { bridgeOf } from '../views/views.verb.ts';
 import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { engineOf, runWith as runEngine } from '../runtime-client.ts';
@@ -98,7 +98,8 @@ describe("`nemia status` reads her task off the keeper's record, says a stop fro
     const ended = await statusOver(undefined, 'stopped');
     assert.equal(ended.state, 'stopped');
   });
-  test('put to rest by the keeper: resting, never stopped', async () => {
+  test('put to rest by the keeper, no binding naming her: resting, never stopped', async () => {
+    unbindNemia(ROOT);
     writeSession(ROOT, { tasks: ['nemia-1', TASK], rested: '2026-10-06T09:00:00.000Z' });
     const rested = await statusOver(undefined, 'stopped');
     assert.deepEqual([rested.task, rested.state], [TASK, 'resting']);

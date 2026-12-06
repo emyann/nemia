@@ -139,7 +139,7 @@ const PINNED: Record<string, string[]> = {
     'StartInput',
     'runCells',
     'runTable',
-    'LEVEL',
+    'STATUS',
     'MEMORY',
     'POLICY',
     'POLICY_CONFIRM',

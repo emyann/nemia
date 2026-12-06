@@ -138,6 +138,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               const file = yield* fromThrow(() => removedFactory(snap, name));
               yield* dropIn(tx, factoryKey(name));
               for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
+              yield* dropIn(tx, accessKey(name));
               return file;
             }),
           )

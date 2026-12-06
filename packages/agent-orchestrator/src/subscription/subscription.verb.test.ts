@@ -122,7 +122,7 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
     await typed(SUBSCRIBE, ['scoped', 'nemia', '--agent', 'nemia']);
     assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'scoped')?.subscription.scope, { agent: 'nemia' });
     await typed(UNSUBSCRIBE, ['scoped']);
-    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--agent', 'No Such Agent']));
+    await refusal(() => typed(SUBSCRIBE, ['n', 'nemia', '--agent', 'not/an-agent']));
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
   });
   test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {

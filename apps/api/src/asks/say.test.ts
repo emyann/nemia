@@ -227,7 +227,7 @@ describe("who says words to a step: a session by its token as its agent, framed;
         return yield* (yield* TokenDoor).tokens.mint({
           agent: 'implementer',
           holds: 'agent',
-          factory: null,
+          factory: 'default',
           run: R,
           workflow: null,
           step: 'implement',

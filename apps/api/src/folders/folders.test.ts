@@ -1,7 +1,7 @@
 /**
  * The folders routes, on the stand-ins (the runtime's test engine, the test place), with `WF_FOLDER_ROOTS` a scratch root: the person's
  * listing names the folders planted there, a path outside the roots is refused 422, a folder is made a repository, and an agent's session
- * token is refused 403 `person-only` on all three routes. Statuses and fields are asserted, never a sentence.
+ * token is refused 403 on all three routes. Statuses and fields are asserted, never a sentence.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';
@@ -63,7 +63,7 @@ test('POST /api/folders/repository makes a folder under the root a repository', 
   assert.deepEqual((await res.json()) as RepositoryMade, { path: path.join(ROOTS(), 'alpha'), made: true });
 });
 
-test("REFUSED: a session's token is refused 403 person-only on all three routes, and nothing is made", async () => {
+test("REFUSED: a session's token is refused 403 on all three routes, and nothing is made", async () => {
   const task = 't-folders-session';
   const token = Effect.runSync(
     Effect.gen(function* () {
@@ -91,6 +91,6 @@ test("REFUSED: a session's token is refused 403 person-only on all three routes,
     [403, 403, 403],
   );
   const reasons = await Promise.all(refused.map(async (r) => ((await r.json()) as { reason?: string }).reason));
-  assert.deepEqual(reasons, ['person-only', 'person-only', 'person-only']);
+  assert.deepEqual(reasons, ['person-only', 'ungranted', 'ungranted']);
   assert.equal(fs.existsSync(path.join(root, 'repositories', 'acme')), false, 'no repository made');
 });

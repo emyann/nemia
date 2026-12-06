@@ -399,8 +399,7 @@ export { retryRun, type Asked } from './retry/retry.verb.ts';
 export { sayRun, type Told } from './say/say.verb.ts';
 export { COMMANDS, TABLE } from './command/commands.verb.ts';
 export { admitted } from './admission/admit.verb.ts';
-export { agentFloor, FLOOR_LEAST, type FloorRequest } from './admission/floor.verb.ts';
-export { floorOf, heldBy, requestClassOf, type AdmissionEntry, type FloorAnswer, type FloorRefusal } from './admission/index.ts';
+export { heldBy, requestClassOf, type AdmissionEntry } from './admission/index.ts';
 export { CANCEL } from './cancel/commands.verb.ts';
 export { ROUTE } from './gate/route.verb.ts';
 export { CONDITION } from './condition/condition.verb.ts';
@@ -520,10 +519,10 @@ export { RETRY } from './retry/commands.verb.ts';
 export { SAY } from './say/commands.verb.ts';
 export { APPROVE } from './gate/commands.verb.ts';
 /**
- * Nemia's entries the api calls by type (the nemia group of `objects`' Api): her level, her memory, an agent's rules for auto, and what
+ * Nemia's entries the api calls by type (the nemia group of `objects`' Api): her status, her memory, an agent's rules for auto, and what
  * they reach.
  */
-export { LEVEL } from './nemia/level.verb.ts';
+export { STATUS } from './nemia/status.verb.ts';
 export { MEMORY } from './nemia/memory.verb.ts';
 export { POLICY, POLICY_CONFIRM, POLICY_DROP } from './auto/auto.verb.ts';
 export { POLICY_REACH } from './reach/reach.verb.ts';
@@ -619,7 +618,7 @@ export type { Pin } from './revisions/revisions.ts';
 export { chatAnswer, chatHistory, chatRead, chatSay, chatStop, FILES_CHECK_MS, followChat, RECORD_BEAT_MS } from './chat/chat.verb.ts';
 export type { ChatChanges, ChatFollow, ChatFollowed, ChatHistory, ChatReads, ChatSent } from './chat/chat.verb.ts';
 export type { Ask, AskEvent, AskOption, AskPick, AskQuestion, ChatEvent, Presence } from './chat/index.ts';
-export { NEMIA_SKILLS, nemiaChatPlace } from './nemia/level.store.ts';
+export { NEMIA_SKILLS, nemiaChatPlace } from './nemia/nemia.store.ts';
 
 import * as RunModel from './record/record.model.ts';
 import * as RunObject from './object/run.model.ts';

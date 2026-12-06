@@ -36,7 +36,6 @@ import {
   type FeedMemo,
   type FeedPause,
   type FeedResumed,
-  type FeedLevels,
   type FeedConflicts,
   type FeedMissing,
   type FeedClashes,
@@ -288,8 +287,7 @@ export const feedDoorFiles = (root: string) => Layer.succeed(FeedDoor)(feedDoorO
  * (`FeedAppended`). `now` is every run the pass judged: one the feed still names that is not in it is gone, and gets its `removed` — but
  * for one of `unjudged`, which the pass read and could not judge (`feedChanges`). `pause` is the store's pause as the pass read it
  * (`readPause`), whose put and lift the feed says once each; a caller that read none gives none, and nothing is said of the store.
- * `levels` is each factory's level in force as the pass read it (`levelsNow`), whose changes the feed says (`levelLines`); none given,
- * none said. `conflicts` is each factory's `ConflictsPending` condition as the pass read it (`conflictsNow`), whose turns the feed says
+ * `conflicts` is each factory's `ConflictsPending` condition as the pass read it (`conflictsNow`), whose turns the feed says
  * (`conflictLines`); none given, none said. `missing` is each recorded factory's library adds as the pass read them
  * (`addsMissingNow`), whose missing adds the feed says (`addsLines`); none given, none said. `readiness` is the store's readiness as the
  * daemon last read it, whose moves the feed says (`readinessLines`); none given, none said. `nemia` is whether her session runs an older
@@ -312,7 +310,6 @@ export const feedPass = (
     unjudged = new Set<string>(),
     pause,
     resumed,
-    levels,
     conflicts,
     missing,
     readiness,
@@ -325,7 +322,6 @@ export const feedPass = (
     unjudged?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
-    levels?: FeedLevels;
     conflicts?: FeedConflicts;
     missing?: FeedMissing;
     readiness?: FeedReadiness;
@@ -352,7 +348,6 @@ export const feedPass = (
       at,
       unjudged,
       pause,
-      levels,
       conflicts,
       readiness,
       resumed,
@@ -398,7 +393,6 @@ export const recordFeed = (
     unjudged?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
-    levels?: FeedLevels;
     conflicts?: FeedConflicts;
     missing?: FeedMissing;
     readiness?: FeedReadiness;

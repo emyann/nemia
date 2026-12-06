@@ -332,7 +332,7 @@ async function runsTheFirstCard(page: Page, milestones: { answer: object }) {
     await page.waitForURL((url) => url.pathname === '/welcome/next');
     await idle(page);
     await expectVisible(page.locator('article[data-you-are-set="set"]'), 'a run succeeded: the last page says You are set');
-    await expectVisible(page.locator('[data-next-step="level"]'), 'its first next step is the level of the factory');
+    await expectVisible(page.locator('[data-next-step="nemia"]'), 'its first next step is to turn Nemia on');
     await expectVisible(
       page.locator('[data-next-step="github"] [data-follow-line]'),
       `${MADE} was given a folder of this machine and sdlc follows github.com: connecting it is a next step, with the line the api answers`,

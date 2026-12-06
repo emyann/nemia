@@ -94,10 +94,10 @@ async function frameFits(from: Page) {
     await idle(page);
     const reading = (await spanOf(page)).width;
     if (reading > 768) throw new Refused(`the reading span is ${reading} wide at 2560, past its 48rem measure`);
-    const select = page.locator('[data-nemia-pick] button').first();
+    const select = page.locator('[data-nemia-role] button').first();
     await movesNothing(
       page,
-      "her level's select",
+      "her role's select",
       () => select.click(),
       () => expectVisible(page.getByRole('listbox'), 'the select opens'),
     );

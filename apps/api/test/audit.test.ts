@@ -52,7 +52,7 @@ const BOARD = {
   host: '127.0.0.1:8787',
 };
 
-const ALICE = userToken('audit-alice', 'alice', 'edit');
+const ALICE = userToken('audit-alice', 'alice', 'admin');
 const BOB = userToken('audit-bob', 'bob', 'edit');
 const VIEWER = userToken('audit-viewer', 'viewer', 'view');
 const STEP = Effect.runSync(
@@ -88,7 +88,6 @@ const read = async (query: string, bearer: string = PERSON_TOKEN) => {
 };
 
 test('a read of one user’s writes since a time answers theirs alone, newest first, each with who, what and its take-back', async () => {
-  assert.equal((await send('PUT', '/api/level', PERSON_TOKEN, { level: 'semi-auto' })).status, 200);
   await label(BOB, 'before');
   const since = new Date().toISOString();
   await send('POST', `${RUN}/steps/implement/say`, STEP, { words: 'hello' });

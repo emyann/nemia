@@ -60,13 +60,13 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'each put, by its name, sorted, a scope kept',
       walk: ({ door }) => {
         put(door, 'zeta');
-        put(door, 'alpha', aSubscription('nemia-2', { scope: { atLeast: 'semi-auto' } }));
+        put(door, 'alpha', aSubscription('nemia-2', { scope: { agent: 'nemia' } }));
         const { listed: all, left } = done(door.subscriptions.list());
         return { listed: all.map(({ name, subscription }) => ({ name, subscription })), left };
       },
       says: {
         listed: [
-          { name: 'alpha', subscription: aSubscription('nemia-2', { scope: { atLeast: 'semi-auto' } }) },
+          { name: 'alpha', subscription: aSubscription('nemia-2', { scope: { agent: 'nemia' } }) },
           { name: 'zeta', subscription: aSubscription() },
         ],
         left: [],

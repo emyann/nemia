@@ -39,7 +39,6 @@ import { Delivery, FeedCursor, Subscription as SubscriptionModel, SubscriptionNa
 import type { KeptDelivery, Subscription } from './subscription.ts';
 import { selectorsOfWake } from './former-wake.ts';
 import { SELECTOR_FORM, selectorsRefusal } from '../watch/selector.ts';
-import { LEVELS } from '../level/level.ts';
 
 /** A subscription listed: its name, what its record holds, and when it was made, where its record says (`born`, an ISO timestamp). */
 export type Listed = { name: string; subscription: Subscription; born?: string };
@@ -182,7 +181,7 @@ const SubscriptionSchema = Schema.StructWithRest(
     wake: Schema.optionalKey(Schema.Array(Word)),
     digestEvery: Schema.Finite.check(Schema.isGreaterThan(0)),
     from: Bytes,
-    scope: Schema.optionalKey(Schema.Struct({ atLeast: Schema.Literals(LEVELS) })),
+    scope: Schema.optionalKey(Schema.Struct({ agent: Schema.String })),
     createdAt: Schema.optionalKey(Schema.String),
   }),
   Rest,
@@ -284,7 +283,7 @@ function listedOf(name: string, value: string, left: (words: string) => void) {
   return [
     {
       name,
-      subscription: { task, selectors, digestEvery, from, ...(scope ? { scope: { atLeast: scope.atLeast } } : {}) },
+      subscription: { task, selectors, digestEvery, from, ...(scope ? { scope: { agent: scope.agent } } : {}) },
       ...(createdAt !== undefined ? { born: createdAt } : {}),
     } satisfies Listed,
   ];

@@ -13,7 +13,7 @@ const setFactoryOf = (factories: readonly Factory[]) => {
 /**
  * The welcome's last page, "You are set", at `/welcome/next`, once a run has succeeded (the store's `succeeded` milestone): three next
  * steps
- * (`nextStepsOf`) — raise Nemia's level; connect the host the factory's template follows, shown only where its first writable volume was a
+ * (`nextStepsOf`) — turn Nemia on; connect the host the factory's template follows, shown only where its first writable volume was a
  * folder of this machine, with the line the api answers for it (`follow`); and Nemia from a terminal or a coding agent. Before a run has
  * succeeded, it says so and leads back to the first card. A way to the board on every screen.
  */
@@ -39,14 +39,14 @@ export function YouAreSet() {
         <ol className="m-0 flex list-none flex-col gap-6 p-0">
           {steps.map((step) => (
             <li key={step} data-next-step={step} className="flex flex-col items-start gap-2">
-              {step === 'level' && (
+              {step === 'nemia' && (
                 <>
                   <h2 className="m-0 text-title-medium text-on-surface">Let Nemia watch for you</h2>
                   <p className="m-0 text-body-medium text-on-surface-variant">
-                    Raise her level, and she reads what your runs need and answers what she may, saying what she did.
+                    Bind her in a factory, and she reads what your runs need and answers what she may, saying what she did.
                   </p>
                   <CutButton to="/nemia" quiet>
-                    Her level, on her page
+                    Turn her on, on her page
                   </CutButton>
                 </>
               )}

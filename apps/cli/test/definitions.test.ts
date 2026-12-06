@@ -88,7 +88,7 @@ test("`nemia policy`: an agent's rules read, a proposal sent from stdin, a rule 
 
 test("`nemia policy reach` reads a factory's gates; REFUSED, exit 2, given neither --factory nor --run, or a proposal of no file", async () => {
   const reach = ok(await store.nemia(['policy', 'reach', 'nemia', '--factory', 'elsewhere']), 'reach');
-  assert.match(reach, /^nemia, in the factory elsewhere at \S+: the rules in force can approve 0 of the 0 step\(s\) at their gate/m);
+  assert.match(reach, /^nemia, in the factory elsewhere: the rules in force can approve 0 of the 0 step\(s\) at their gate/m);
   const neither = await store.nemia(['policy', 'reach', 'nemia']);
   assert.equal(neither.code, 2, neither.err);
   assert.match(neither.err, /--factory <name> or --run <runId>/);

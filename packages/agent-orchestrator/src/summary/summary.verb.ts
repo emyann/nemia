@@ -7,6 +7,7 @@
  * client, and where branches stand off `standing.json` (`standingSnapshot`).
  */
 import path from 'node:path';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { Effect } from 'effect';
 import type { StepSpec } from '../step/step.ts';
 import type { Engine } from '../runtime-client.ts';
@@ -298,7 +299,7 @@ export function summaryOf({ run, names, steps, views, judged }: Judgement, home:
     after: [...(run.after ?? [])],
     context: [...(run.context ?? [])],
     ...judgedFields(run, judged, views),
-    holdUntil: judged.holding && run.hold ? [...run.hold.until] : [],
+    holdUntil: judged.holding ? [...(holdOf(run)?.until ?? [])] : [],
     steps: names.map((name) => ({
       name,
       taskId: run.steps[name]?.taskId ?? null,
@@ -365,7 +366,7 @@ const unjudged = Effect.fnUntraced(function* (run: Run, views: Views, unreadable
     after: [...(run.after ?? [])],
     context: [...(run.context ?? [])],
     ...unjudgedFields(),
-    holdUntil: run.hold && !run.cancelledAt ? [...run.hold.until] : [],
+    holdUntil: run.cancelledAt ? [] : [...(holdOf(run)?.until ?? [])],
     steps: names.map((name) => ({
       name,
       taskId: run.steps[name]?.taskId ?? null,

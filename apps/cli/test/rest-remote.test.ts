@@ -69,7 +69,7 @@ test("under a remote context, each verb reads and writes that context's store, p
   assert.equal((await typed(['memory', 'feed-cursor'])).out, '42\n');
   assert.match((await typed(['memory'])).out, /^ {2}feed-cursor$/m);
   assert.match((await typed(['chat', 'allow', 'operator'], 2)).err, /nemia token add/, 'retired, here as there');
-  assert.match((await typed(['level'])).out, /^Nemia: the store at manual$/m);
+  assert.match((await typed(['status'])).out, /^Nemia is bound nowhere/m);
   assert.match((await typed(['daemon', '--include', 'passes'])).out, /^no pass is kept yet/);
   assert.match((await typed(['series'])).out, /^nothing is kept for 24h yet/);
   assert.match((await typed(['stats', '--line'])).out, /^stats, last 14 days/);

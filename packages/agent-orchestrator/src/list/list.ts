@@ -3,6 +3,7 @@
  * (`waitingWords`, `harnessWaitLine`), a denial's (`deniedWords`), a person's (`onYouWords`). Pure.
  */
 import { gated, hasStarted, waitWord, type Wait } from '../wait/wait.ts';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { slotWord, type RunSlot } from '../cap/cap.ts';
 import { waitingOnNeedsWord, type NeedWaited } from '../needs/index.ts';
 import type { ToDecide } from '../ending/ending.ts';
@@ -509,7 +510,7 @@ function listedSteps(
     steps: asking(rows, steps, run, waitingOnYou, closeoutOf),
     waitingOnYou: honoursAsks(run) ? waitingOnYou : [],
     waiting,
-    ...(run.hold && !run.cancelledAt ? { holding: holds ? [...holds] : run.hold.until.map((id) => ({ run: id })) } : {}),
+    ...(holdOf(run) && !run.cancelledAt ? { holding: holds ? [...holds] : (holdOf(run)?.until ?? []).map((id) => ({ run: id })) } : {}),
     ...(held ? { slot: held } : {}),
     ...(spendKnown(total) ? { cost: spentWord(total) } : {}),
     ...(decide ? { toDecide: decide } : {}),
@@ -802,14 +803,16 @@ export const shownNote = (s: Pick<Listing['steps'][number], 'note' | 'denied' | 
  * Pruned, neither word is left: `nemia approve` and `nemia retry` are each refused there (`prunedRefusal`). Cancelled, neither is either
  * (`approvalRefusal`): a cancelled run files nothing more, held or not. Held, neither is yet (`heldRefusal`).
  */
-const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step: string, back: readonly string[]) =>
-  run.pruned
+const gateNote = (run: Pick<Run, 'id' | 'pruned' | 'hold' | 'cancelledAt'>, step: string, back: readonly string[]) => {
+  const held = holdOf(run);
+  return run.pruned
     ? neverApproved(run.pruned)
     : run.cancelledAt
       ? `not approved, and never can be: the run was cancelled at ${run.cancelledAt}`
-      : run.hold
-        ? heldLater(run.hold, 'its approval')
+      : held
+        ? heldLater(held, 'its approval')
         : `approve it: nemia approve ${run.id} ${step}${back.length ? ` — or send it back: ${back.map((name) => `nemia retry ${run.id} ${name} --message "<objection>"`).join(' or ')}` : ''}`;
+};
 
 /**
  * What `nemia get runs` names after `→ waiting on you:`, one entry per step a person has to act on (`waitingOnYou`): the step's name —

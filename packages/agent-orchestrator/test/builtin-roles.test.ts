@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { ACCESS_RESOURCES, RULE_VOCABULARY } from 'objects';
+import { ACCESS_RESOURCES, ANSWER_RESOURCES, RULE_VOCABULARY } from 'objects';
 import { BUILTIN_ROLE_NAMES, DISCOVERY_NAME, builtinClusterRoles, builtinGrants } from '../src/role/builtin.ts';
 
 const pairsOf = (rules: readonly { readonly resources: readonly string[]; readonly verbs: readonly string[] }[]) =>
@@ -19,7 +19,7 @@ test('each built-in role grants exactly the pairs of the vocabulary builtinGrant
   for (const role of roles.filter((one) => one.metadata.name !== DISCOVERY_NAME)) {
     const expected = RULE_VOCABULARY.flatMap((entry) =>
       entry.verbs
-        .filter((verb) => builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES))
+        .filter((verb) => builtinGrants(role.metadata.name as 'view', entry.resource, verb, ACCESS_RESOURCES, ANSWER_RESOURCES))
         .map((verb) => `${entry.resource} ${verb}`),
     ).sort();
     assert.deepEqual(pairsOf(role.spec.rules), expected, role.metadata.name);

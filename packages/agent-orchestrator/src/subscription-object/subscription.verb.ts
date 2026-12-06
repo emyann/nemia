@@ -26,7 +26,7 @@ import { deliveryKept, subscriptionDelivered } from './subscription.ts';
 const subscriptionObjectOf = (listed: Listed, delivered: DeliveryKept | undefined, born: string, revs: AtRevisions, error?: string) => {
   const { task, selectors, digestEvery, from, scope } = listed.subscription;
   const at = subscriptionDelivered({ task, from }, delivered);
-  const spec = { task, selectors: [...selectors], digestEvery, ...(scope !== undefined ? { scope: { atLeast: scope.atLeast } } : {}) };
+  const spec = { task, selectors: [...selectors], digestEvery, ...(scope !== undefined ? { scope: { agent: scope.agent } } : {}) };
   const status = {
     from,
     cursor: at.cursor,

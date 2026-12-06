@@ -91,7 +91,7 @@ function templateFolder() {
 
 /**
  * The source's factory `shop`: made from a template kept at a folder of the source's machine, on one repository it cloned from its origin
- * (a repository of the test place), its folder with its tree, its base, a proposal, its level, and three cards: one to
+ * (a repository of the test place), its folder with its tree, its base, a proposal, and three cards: one to
  * follow, one a run was started from, one of another factory.
  */
 function planted(src: Side, template = templateFolder()) {
@@ -119,7 +119,6 @@ function planted(src: Side, template = templateFolder()) {
       fileOf('harness/claude/.claude.json', '{}\n'),
     ]),
   );
-  done(src.factories.level.write(NAME, { level: 'auto', since: SINCE }));
   done(src.factories.servers.write(NAME, { docs: { type: 'sse', url: 'https://docs.example/mcp' } }));
   done(src.factories.status.write(NAME, { version: '1.0.0', digest: null, params: {}, conditions: [] }));
   done(src.cards.cards.add(CardName.read('add-a-flag-c3d4'), aCard('Add a flag', { workflow: 'build', factory: 'shop', queued: SINCE })));
@@ -176,7 +175,7 @@ describe('the export reads the source whole and writes nothing of it', () => {
     assert.deepEqual(exp.stays, ['proposals', 'harness']);
     assert.deepEqual(
       unpackArchive(Buffer.from(exp.folder.archive, 'base64')).files.map((f) => f.path),
-      ['applied/factory.json', 'level.json', 'servers.json', 'tree/factory.json', 'tree/workflows/press/implement.md'],
+      ['applied/factory.json', 'servers.json', 'tree/factory.json', 'tree/workflows/press/implement.md'],
     );
   });
   test('its status stays: the source holds one, and the archive packs none', () => {
@@ -239,11 +238,10 @@ describe('the import files the factory on the target, clones its repositories, a
     assert.deepEqual([record.template?.version, record.template?.params], ['1.0.0', { team: 'ann' }]);
     assert.equal(record.tree, path.join(MEMORY_ROOT, 'factories', 'shop', 'tree'), 'the tree is where the door puts it, under its root');
   });
-  test('its tree’s edits, its level and its servers, and none of what stays', () => {
+  test('its tree’s edits and its servers, and none of what stays', () => {
     const { files } = done(dst.factories.folder.read(NAME));
     const implement = files.find((f) => f.path === 'tree/workflows/press/implement.md');
     assert.equal(new TextDecoder().decode(implement?.bytes), '---\n---\nBuild it, edited.\n');
-    assert.deepEqual(done(dst.factories.level.read(NAME)), { level: 'auto', since: SINCE });
     assert.deepEqual(done(dst.factories.servers.read(NAME)), { docs: { type: 'sse', url: 'https://docs.example/mcp' } });
     assert.deepEqual(done(dst.factories.folder.read(NAME)).stays, []);
   });

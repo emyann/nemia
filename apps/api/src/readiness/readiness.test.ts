@@ -147,7 +147,7 @@ test("a session's token starts no fix: 403, and nothing is filed", async () => {
   assert.ok(before > 0, 'the session task is listed, so the count is read');
   const res = await send('POST', '/api/readiness/fixes', { need: 'identity', answers: { name: 'x', email: 'y@example.com' } }, token);
   assert.equal(res.status, 403);
-  assert.equal(((await res.json()) as { reason?: string }).reason, 'person-only');
+  assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
   assert.equal(Effect.runSync(engineFor(engine()).list()).views.length, before, 'no fix filed');
 });
 
@@ -189,7 +189,7 @@ test("a check turn: a session's token starts none (403), a harness that runs non
   const before = engine().specs.length;
   const refused = await send('POST', '/api/readiness/turns', { harness: 'claude' }, token);
   assert.equal(refused.status, 403);
-  assert.equal(((await refused.json()) as { reason?: string }).reason, 'person-only');
+  assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
   assert.equal(engine().specs.length, before, 'no turn filed');
   assert.equal((await send('POST', '/api/readiness/turns', { harness: 'command' })).status, 404);
   assert.equal((await send('GET', '/api/readiness/turns/no-such-turn')).status, 404);

@@ -32,16 +32,14 @@ const { ChatActions } = await import('../src/components/nemia/chat/ChatActions.t
 type AskQuestion = import('../src/lib/api/chat.ts').AskQuestion;
 
 /**
- * Nemia's page, drawn over a cache holding `level`, her memory, `facts`, and each fact's words, read as if opened once; `factory`
+ * Nemia's page, drawn over a cache holding `status`, her memory, `facts`, and each fact's words, read as if opened once; `factory`
  * draws that factory's section instead.
  */
-async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], factory?: string) {
+async function nemiaWith(status: Record<string, unknown>, facts: string[] = [], factory?: string) {
   const { NemiaPage } = await import('../src/components/nemia/NemiaPage.tsx');
-  const { NemiaFactoryLevel } = await import('../src/components/nemia/NemiaFactoryLevel.tsx');
+  const { NemiaFactoryBinding } = await import('../src/components/nemia/NemiaFactoryBinding.tsx');
   const client = new QueryClient();
-  client.setQueryData(['nemia', 'level'], {
-    level: 'manual',
-    since: null,
+  client.setQueryData(['nemia', 'status'], {
     task: null,
     phase: null,
     sessionId: null,
@@ -50,80 +48,48 @@ async function nemiaWith(level: Record<string, unknown>, facts: string[] = [], f
     state: 'resting',
     spend: null,
     allows: [],
-    factories: [],
+    bindings: [],
     untrusted: null,
     unkept: null,
-    ...level,
+    ...status,
   });
   client.setQueryData(['nemia', 'memory'], { dir: '/store/nemia/memory', facts, fact: null });
   for (const name of facts)
     client.setQueryData(['nemia', 'memory', name], { dir: '/store/nemia/memory', facts, fact: { name, text: `What ${name} says.` } });
-  return factory === undefined
-    ? renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(NemiaPage)))
-    : routedWith(createElement(QueryClientProvider, { client }, createElement(NemiaFactoryLevel, { name: factory })));
+  return routedWith(
+    createElement(
+      QueryClientProvider,
+      { client },
+      factory === undefined ? createElement(NemiaPage) : createElement(NemiaFactoryBinding, { name: factory }),
+    ),
+  );
 }
 
-/** The level the Select pressed at `mark` shows in `html`, or undefined where there is none. */
-const pickedAt = (html: string, mark: string) =>
-  html.slice(html.indexOf(mark)).match(/data-slot="select-value"[^>]*>(?:<[^>]*>)*([^<]+)</)?.[1] satisfies string | undefined;
+/** A binding of her, as the api lists one. */
+const binding = (factory: string | null, role: string, name = 'nemia') => ({ factory, binding: name, role });
 
-test("REFUSED to offer: the default factory's own switch or raise, a raise over a raise, a raise of a factory at Semi-auto by default", async () => {
-  const row = (factory: string, over: Record<string, unknown> = {}) => ({
-    factory,
-    level: 'manual',
-    default: 'manual',
-    own: null,
-    raise: null,
-    ...over,
-  });
-  const level = {
-    factories: [
-      row('default'),
-      row('mill', { level: 'semi-auto', raise: { level: 'semi-auto', until: '2026-10-05T18:00:00.000Z' } }),
-      row('quay'),
-      row('harbour', { level: 'semi-auto', default: 'semi-auto', own: 'semi-auto' }),
-    ],
-  };
-  const sections: Record<string, string> = {};
-  for (const name of ['default', 'mill', 'quay', 'harbour']) sections[name] = await nemiaWith(level, [], name);
-  const of = (factory: string) => sections[factory] ?? '';
-  assert.doesNotMatch(await nemiaWith(level), /data-factory-level/, 'the factories left her page');
-  assert.doesNotMatch(await nemiaWith(level, [], 'nowhere'), /data-factory-level/);
-  assert.match(of('default'), /data-level="manual"/);
-  assert.match(of('default'), /the store&#x27;s level, for runs in no factory/);
-  assert.doesNotMatch(
-    of('default'),
-    /data-factory-default|data-factory-raise|data-factory-end/,
-    "the default factory's level is the store's",
-  );
-  assert.match(of('mill'), /data-level="semi-auto"/);
-  assert.match(of('mill'), /data-factory-raised/);
-  assert.match(of('mill'), /data-factory-end/);
-  assert.doesNotMatch(of('mill'), /data-factory-raise=/, 'a raise in force is ended, never raised again');
-  assert.match(of('quay'), /data-factory-raise=/);
-  assert.match(of('quay'), /data-factory-stretch/);
-  assert.doesNotMatch(of('quay'), /data-factory-end|data-factory-raised/);
-  assert.doesNotMatch(of('harbour'), /data-factory-raise=|data-factory-end/, 'Semi-auto by default has nothing to raise');
-  assert.match(of('harbour'), /Semi-auto by default \(its own\)\./);
+test("her bindings in a factory: the factory's own and a ClusterRoleBinding of every factory, each with its role; none where no binding names her", async () => {
+  const status = { bindings: [binding('mill', 'edit'), binding('quay', 'admin'), binding(null, 'edit', 'everywhere')] };
+  const mill = await nemiaWith(status, [], 'mill');
+  assert.match(mill, /data-nemia-factory-binding/);
+  assert.match(mill, /data-nemia-binding="nemia" data-role="edit"/);
+  assert.match(mill, /data-nemia-binding="everywhere" data-role="edit"/, 'a ClusterRoleBinding reaches every factory');
+  assert.doesNotMatch(mill, /data-role="admin"/, "another factory's binding is not shown");
+  assert.match(await nemiaWith(status, [], 'quay'), /data-nemia-binding="nemia" data-role="admin"/);
+  const harbour = await nemiaWith({ bindings: [binding('mill', 'edit')] }, [], 'harbour');
+  assert.match(harbour, /data-nemia-unbound/);
+  assert.match(harbour, /data-nemia-turn-on/, 'a factory she is not bound in offers to turn her on');
+  assert.doesNotMatch(harbour, /data-nemia-turn-off/);
+  assert.match(mill, /data-nemia-turn-off/, 'a binding of the factory can be taken back');
+  assert.doesNotMatch(harbour, /data-nemia-binding=/);
 });
 
-test('at Auto: her level and a factory by default picked at Auto in one control each', async () => {
-  const html = await nemiaWith({
-    ...nemiaUp,
-    level: 'auto',
-    factories: [{ factory: 'quay', level: 'auto', default: 'auto', own: 'auto', raise: null }],
-  });
-  assert.equal(pickedAt(html, 'data-nemia-pick'), 'Auto');
-  const quay = await nemiaWith(
-    { ...nemiaUp, level: 'auto', factories: [{ factory: 'quay', level: 'auto', default: 'auto', own: 'auto', raise: null }] },
-    [],
-    'quay',
-  );
-  assert.equal(pickedAt(quay, 'data-factory-default'), 'Auto');
-  assert.equal(html.split('data-slot="select-trigger"').length - 1, 1, 'one control for her level');
-  assert.equal(quay.split('data-slot="select-trigger"').length - 1, 1, 'one control for the factory: no raise over Auto');
-  assert.doesNotMatch(html, /data-slot="switch"/, 'no switch beside it');
-  assert.doesNotMatch(html, /kept from before/);
+test("her page lists each binding that names her, in its factory, with what its role means; the factories' sections hold no level", async () => {
+  const html = await nemiaWith({ ...nemiaUp, bindings: [binding('mill', 'edit'), binding('quay', 'admin')] });
+  assert.match(html, /data-nemia-bindings="2"/);
+  assert.match(html, /data-nemia-binding="nemia" data-role="edit"/);
+  assert.match(html, /data-nemia-binding="nemia" data-role="admin"/);
+  assert.doesNotMatch(html, /data-nemia-pick|data-nemia-level|data-factory-level/);
 });
 
 test('her session is said to run an older definition only where the api says so', async () => {
@@ -131,19 +97,18 @@ test('her session is said to run an older definition only where the api says so'
   assert.doesNotMatch(await nemiaWith({ ...nemiaUp, outdated: false }), /data-nemia-outdated/);
 });
 
-test('Turn Nemia on: offered while she and every factory are at Manual, with the command line, and by no level above', async () => {
+test('Turn Nemia on: offered while no binding names her, with a choice of factories, her role and the command line; none once one does', async () => {
   const off = await nemiaWith({});
   assert.match(off, /data-nemia-off/);
   assert.match(off, /data-nemia-turn-on/);
-  assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-turn-on/, 'her level above Manual');
-  const raised = { factory: 'mill', level: 'semi-auto', default: 'manual', own: 'manual', raise: null };
-  assert.doesNotMatch(await nemiaWith({ factories: [raised] }), /data-nemia-turn-on/, 'a factory above Manual');
+  assert.match(off, /data-nemia-role/);
+  assert.match(off, /data-nemia-choose/, 'with no factory chosen, the button says to choose one');
+  assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-turn-on/, 'a binding names her');
 });
 
-test('Nemia resting: her level picked at Manual, her session resting, no reach, and her memory empty with how to prune it', async () => {
+test('Nemia resting: bound nowhere, her session resting, no reach, and her memory empty with how to prune it', async () => {
   const html = await nemiaWith({});
-  assert.match(html, /data-nemia-level="manual"/);
-  assert.equal(pickedAt(html, 'data-nemia-pick'), 'Manual');
+  assert.match(html, /data-nemia-bindings="0"/);
   assert.match(html, /data-nemia-session="true" data-state="resting"/);
   assert.match(html, /title="No session of hers is open[^"]*"[^>]*data-nemia-state-word="resting"|data-nemia-state-word="resting"/);
   assert.doesNotMatch(html, /data-nemia-reach/);
@@ -152,12 +117,12 @@ test('Nemia resting: her level picked at Manual, her session resting, no reach, 
   assert.match(html, /data-nemia-prune[^>]*>She keeps these facts herself[^<]*ask her to in her session\./);
 });
 
-test('Nemia up: her level picked at Semi-auto, her task and phase, the attach line as code to copy and the rest as words, her spend and allows', async () => {
+test('Nemia up: bound to Edit, her task and phase, the attach line as code to copy and the rest as words, her spend and allows', async () => {
   const html = await nemiaWith({ ...nemiaUp, spend: { usd: 1.25, measured: 2, unmeasured: 0 }, allows: ['Bash(git status)'] }, [
     'owner',
     'style',
   ]);
-  assert.equal(pickedAt(html, 'data-nemia-pick'), 'Semi-auto');
+  assert.match(html, /data-nemia-binding="nemia" data-role="edit"/);
   assert.match(html, /data-state="kept"/);
   assert.match(html, /data-nemia-state-word="working"/);
   assert.match(html, /data-nemia-task[^>]*>nemia-1</);
@@ -185,7 +150,7 @@ test('Nemia asked bridged and not up: why, in place of her link; not asked: her 
     reach: ['attach 01234567', `her web link is not up: ${why}`],
     bridge: { url: null, why },
   });
-  assert.doesNotMatch(down, /data-nemia-bridge|<a /, 'no link while it is not up');
+  assert.doesNotMatch(down, /data-nemia-bridge|<a [^>]*href="https?:/, 'no web link while it is not up');
   assert.match(down, /data-bridge-why[^>]*>The web link is not up: no `bridgeSessionId` yet\.</);
   assert.equal(down.split('is not up: no `bridgeSessionId`').length, 2, 'said once');
   assert.match(down, /data-bridge-why[^>]*class="[^"]*\bwrap-anywhere\b/, 'a word it quotes breaks where it must, on a phone too');
@@ -200,24 +165,23 @@ test('Nemia asked bridged and not up: why, in place of her link; not asked: her 
   assert.doesNotMatch(unasked, /data-nemia-bridge|data-bridge-why/, 'not asked: nothing of a bridge');
 });
 
-/** Where the line that trusts her folder sits in Nemia's section `html`: inside her level's part, under its switch, or elsewhere. */
+/** Where the line that trusts her folder sits in Nemia's section `html`: inside her bindings' part, or elsewhere. */
 const trustAt = (html: string) => {
   const at = html.indexOf('data-nemia-trust');
-  if (at < 0) return 'none' as const satisfies 'level' | 'elsewhere' | 'none';
+  if (at < 0) return 'none' as const satisfies 'bound' | 'elsewhere' | 'none';
   return (
-    at > html.indexOf('data-nemia-pick') && at < html.indexOf('data-auto-rules') ? ('level' as const) : ('elsewhere' as const)
-  ) satisfies 'level' | 'elsewhere' | 'none';
+    at > html.indexOf('data-nemia-bindings') && at < html.indexOf('data-auto-rules') ? ('bound' as const) : ('elsewhere' as const)
+  ) satisfies 'bound' | 'elsewhere' | 'none';
 };
 
-test("Nemia's folder the keeper could not trust: under the switch, the refusal's words said once, no command to run; her session untrusted; no refusal: no such line", async () => {
+test("Nemia's folder the keeper could not trust: beside her bindings, the refusal's words said once, no command to run; her session untrusted; no refusal: no such line", async () => {
   const html = await nemiaWith({
-    level: 'semi-auto',
-    since: '2026-10-05T12:00:00.000Z',
+    bindings: [binding('mill', 'edit')],
     task: 'nemia-1',
     state: 'untrusted',
     untrusted: UNTRUSTED,
   });
-  assert.equal(trustAt(html), 'level', 'the refusal is plain beside the switch that reads Semi-auto');
+  assert.equal(trustAt(html), 'bound', 'the refusal is plain beside her bindings');
   assert.match(html, /data-nemia-trust[\s\S]*\/home\/me\/\.claude\.json did not take the trust of her folder/);
   assert.doesNotMatch(trustLineOf(html), /<code|data-copy/, 'no command to copy');
   assert.equal(html.split('data-nemia-trust').length, 2, 'the line is drawn once');
@@ -225,14 +189,18 @@ test("Nemia's folder the keeper could not trust: under the switch, the refusal's
     html,
     /data-nemia-session="true" data-state="untrusted"[\s\S]*title="Wanted, but not filed: the keeper could not trust her folder\./,
   );
-  assert.equal(trustAt(await nemiaWith({ untrusted: UNTRUSTED })), 'level', 'off, a refusal still standing is said');
+  assert.equal(trustAt(await nemiaWith({ untrusted: UNTRUSTED })), 'bound', 'off, a refusal still standing is said');
   assert.doesNotMatch(await nemiaWith({ ...nemiaUp }), /data-nemia-trust/, 'a trusted folder: no line');
-  assert.doesNotMatch(await nemiaWith({ level: 'semi-auto', task: 'nemia-1' }), /data-nemia-trust/, 'nothing refused: nothing to say');
+  assert.doesNotMatch(
+    await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1' }),
+    /data-nemia-trust/,
+    'nothing refused: nothing to say',
+  );
 });
 
 test("Nemia unkept: her state tag holds the keeper's refusal in its hover", async () => {
   const html = await nemiaWith({
-    level: 'semi-auto',
+    bindings: [binding('mill', 'edit')],
     task: 'nemia-1',
     state: 'unkept',
     unkept: { message: 'the runtime refused her task', since: '2026-10-05T12:00:00.000Z' },
@@ -240,29 +208,28 @@ test("Nemia unkept: her state tag holds the keeper's refusal in its hover", asyn
   assert.match(html, /title="the runtime refused her task"[^>]*data-nemia-state-word="stuck"/);
 });
 
-test('Nemia stopped from outside: said so, with a way to a fresh session', async () => {
+test('Nemia stopped from outside: said so, with the way to a fresh session: her next message', async () => {
   const html = await nemiaWith({ ...nemiaUp, state: 'stopped' });
   assert.match(html, /data-state="stopped"/);
   assert.match(html, /title="Stopped from outside[^"]*"/);
-  assert.match(html, /data-nemia-restart[^>]*>(?:<[^>]*>)*Start a fresh session</);
+  assert.match(html, /data-nemia-restart[^>]*>Her next message in her chat starts a fresh session\./);
 });
 
 test('Nemia not filed yet, or her folder untrusted, names no task; filed, it names its task and phase', async () => {
   const untrusted = await nemiaWith({
-    level: 'semi-auto',
-    since: '2026-10-05T12:00:00.000Z',
+    bindings: [binding('mill', 'edit')],
     task: 'nemia-1',
     state: 'untrusted',
     untrusted: UNTRUSTED,
   });
   assert.match(untrusted, /data-state="untrusted"/);
   assert.doesNotMatch(untrusted, /data-nemia-task|>Task/, 'waiting on her trust: nothing filed, no task named');
-  const notFiled = await nemiaWith({ level: 'semi-auto', task: 'nemia-1', state: 'due' });
+  const notFiled = await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1', state: 'due' });
   assert.match(notFiled, /data-state="due"/);
   assert.match(notFiled, /data-nemia-state-word="starting"/);
   assert.doesNotMatch(notFiled, /data-nemia-restart/);
   assert.doesNotMatch(notFiled, /data-nemia-task|>Task/, 'not filed yet: no task named');
-  const starting = await nemiaWith({ level: 'semi-auto', task: 'nemia-1', phase: 'pending', state: 'filed' });
+  const starting = await nemiaWith({ bindings: [binding('mill', 'edit')], task: 'nemia-1', phase: 'pending', state: 'filed' });
   assert.match(starting, /data-state="filed"/);
   assert.match(starting, /data-nemia-task[^>]*>nemia-1</);
   assert.match(starting, /data-nemia-phase[^>]*>pending</);

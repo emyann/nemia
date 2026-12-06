@@ -14,6 +14,8 @@ import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { aboveTheWorkflow, approvedCaps, ceilingsOf, laterSteps, proposedBudgets, type StepBudget } from '../budget/budget.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { gateWait } from '../wait-point/wait-point.ts';
+import { WaitPoint, type GateResult } from '../wait-point/wait-point.store.ts';
 
 /**
  * What `nemia approve` did: the run, the approval as written, and its file; the caps it set for the steps after the gate, in the order the
@@ -89,15 +91,15 @@ export const approveRun = Effect.fn('approve')(function* (
     );
   }
   const caps = set.caps.map((c) => ({ step: c.step, usd: c.usd }));
-  const approval: Approval = {
-    step: stepName,
-    try: tryOf(run, stepName),
+  const wait = gateWait(run, stepName, tryOf(run, stepName));
+  const granted: GateResult = {
     at: new Date().toISOString(),
     ...(message !== undefined ? { message } : {}),
     ...(caps.length ? { budgets: Object.fromEntries(caps.map((c) => [c.step, c.usd])) } : {}),
     ...(actor ? { actor } : {}),
   };
-  const written = yield* door.asks.write(RunId.read(id), { kind: 'approve', of: 'gate', ask: approval });
+  const approval: Approval = { step: wait.step, try: wait.try, ...granted };
+  const written = yield* (yield* WaitPoint).approve(wait, granted);
   const file = written.where;
   if (!written.written) {
     const { stray } = written;
@@ -141,7 +143,7 @@ export const takeBackRun = Effect.fn('approve-off')(function* (id: string, stepN
   if ('refused' in judged) return yield* Effect.fail(new Conflict({ message: judged.refused }));
   const { approval } = judged;
   const takenBack: TakenBack = { at: new Date().toISOString(), ...(actor ? { actor } : {}) };
-  const moved = yield* door.asks.takeBack(RunId.read(id), { of: 'gate', step: stepName, n: approval.try }, takenBack);
+  const moved = yield* (yield* WaitPoint).takeBack(gateWait(run, stepName, approval.try), takenBack);
   if (moved === null) {
     const now = takeBackJudged(steps, yield* door.runs.read(RunId.read(id)), stepName);
     return yield* Effect.fail(

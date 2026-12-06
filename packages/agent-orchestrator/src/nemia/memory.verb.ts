@@ -8,7 +8,7 @@ import { Effect, Schema } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { tried } from '../runtime-client.ts';
-import { listFacts, memoryDir, readFact } from './level.store.ts';
+import { listFacts, memoryDir, readFact } from './nemia.store.ts';
 
 /** What `nemia memory` answers: the folder she keeps her facts in, their names, and the words of the one asked (`fact`), if any. */
 export type NemiaMemory = { dir: string; facts: string[]; fact: { name: string; text: string } | null };

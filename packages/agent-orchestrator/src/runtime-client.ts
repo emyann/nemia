@@ -146,7 +146,7 @@ export { refusedText } from 'agent-runtime';
  * `nemia retry` ask of a step's filed config before anything is written, and word in the step's keys (`filedRefusal`).
  */
 export { configRefusal } from 'agent-runtime';
-/** Whether a harness trusts a folder to run a long-lived session in: what `nemia level` asks before it lets the keeper file one there. */
+/** Whether a harness trusts a folder to run a long-lived session in: what the keeper asks before it files one there. */
 export { trustedFolder } from 'agent-runtime';
 /**
  * A harness's trust of a folder a factory names, in the runtime's words: read as it is now (`folderTrust`), and given (`trustFolder`),

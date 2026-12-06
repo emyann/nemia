@@ -16,6 +16,7 @@ import type {
   ProposalRefusal,
   Unchanged,
 } from '../../contracts/budget.contract.ts';
+import { approvalsOf } from '../wait-point/wait-point.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { fieldsOf, itemsOf, knownSchemas, sameSchema } from '../shape/shape.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -241,7 +242,7 @@ export const budgetArgs = (budgets: readonly StepBudget[]) => budgets.map((b) =>
  */
 const approvedCapsOf = (run: Run, step: string) => {
   let last: { at: string; usd: number } | undefined;
-  for (const a of run.approvals ?? []) {
+  for (const a of approvalsOf(run)) {
     const usd = a.budgets?.[step];
     if (usd === undefined || a.try !== tryOf(run, a.step)) continue;
     if (last === undefined || a.at >= last.at) last = { at: a.at, usd };

@@ -3,26 +3,26 @@
  * its held fields the write changes: `PUT /api/factories/:name`, which `apply` of a Factory calls from the port, the CLI and the board.
  * A write makes no factory: one is made by `nemia factory add`, so a write of a missing one is Missing, naming it. A Factory's parts
  * that are objects of their own — its hires, its volumes — are written as those objects, by `apply` of a Hire or a Volume, and its
- * template and its level by their own verbs (`nemia factory upgrade`, `nemia level`): a write whose spec changes any of them is Invalid,
+ * template by their own verbs (`nemia factory upgrade`): a write whose spec changes any of them is Invalid,
  * naming each it changes, so the caller fixes them all at once. Every other field of the spec — its workflows and the repository each
  * works on, its harness settings, its revisions policy, its cost lines, its label values, its radius and its first workflow — is the
  * write's to change. Its kind is the api's answer; its words are nobody's law. Whether a field changed is the caller's reading of the
- * two specs (`factoryApplyRefusal`), handed here as the four booleans.
+ * two specs (`factoryApplyRefusal`), handed here as the three booleans.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import { heldWords } from '../src/factory/same/factory-same.ts';
 
 /** A field of a Factory's spec that a write of the Factory leaves as it is served, each written its own way. */
-export type FactoryHeldField = 'hires' | 'volumes' | 'template' | 'level';
+export type FactoryHeldField = 'hires' | 'volumes' | 'template';
 
 /** Which held field of a Factory a write changes. */
 export type FactoryChanged = { readonly [F in FactoryHeldField]: boolean };
 
 /** The held fields, in the order a refusal names them: the code keeps its own list, which `fieldsInOrder` holds to this one. */
-const FACTORY_HELD_FIELDS: readonly FactoryHeldField[] = ['hires', 'volumes', 'template', 'level'];
+const FACTORY_HELD_FIELDS: readonly FactoryHeldField[] = ['hires', 'volumes', 'template'];
 
 /** Where a held field stands in the order a refusal names them. */
-const rank = (f: FactoryHeldField) => (f === 'hires' ? 0 : f === 'volumes' ? 1 : f === 'template' ? 2 : 3);
+const rank = (f: FactoryHeldField) => (f === 'hires' ? 0 : f === 'volumes' ? 1 : 2);
 
 /**
  * A refusal of a Factory's write: Missing where no factory has the name, or Invalid naming each held field the write changes, in

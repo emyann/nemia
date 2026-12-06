@@ -248,12 +248,10 @@ describe('a schedule written after its latest fire waits for its next; refused b
   });
 });
 
-test("at Manual, with no Nemia, a due schedule starts all the same: the scheduled start reads no level and no Nemia's lease", async (t) => {
+test("with no binding naming Nemia, a due schedule starts all the same: the scheduled start reads no binding and no Nemia's lease", async (t) => {
   aStore(t, '2026-10-04T12:00:00Z');
   weekly();
   const e = runtime();
-  await verb(['level', 'manual'], e);
-  await verb(['level', 'manual', '--factory', 'solo'], e);
   vi.setSystemTime(Date.parse(MONDAY) + 30_000);
   await runWith(e, tickRun());
   assert.deepEqual(scheduledDues(), [MONDAY]);

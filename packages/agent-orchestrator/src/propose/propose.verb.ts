@@ -65,7 +65,6 @@ const PERSONS_SETTINGS: Readonly<Record<string, string>> = {
   costLines: 'nemia edit factories/<factory>',
   revisions: 'nemia edit factories/<factory>',
   template: 'nemia factory upgrade <factory>',
-  level: 'nemia level <level> --factory <factory>',
   hires: 'a Hire object, named <workflow>.<step>, in the proposal',
 };
 

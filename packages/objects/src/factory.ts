@@ -2,7 +2,7 @@
  * The Factory: a factory served as an object, which no namespace holds (it is the namespace its parts are in). Its `spec` is what its
  * record says — its volumes, the writable ones those it works on, the workflows it offers, its hires by `<workflow>/<step>`, its harness
  * settings,
- * whether its runs follow merged revisions, the template it was applied from and its own level — and its `status` what the controller
+ * whether its runs follow merged revisions, the template it was applied from — and its `status` what the controller
  * last observed of it: the generation it read, its conditions, the template's version its base holds, an upgrade waiting, its places a
  * harness does not trust now, and why its record does not read. Its `metadata.generation` counts the changes to its spec.
  *
@@ -28,7 +28,6 @@ import {
   FACTORY_CONDITION_REASONS,
   FACTORY_CONDITION_STATUSES,
   FACTORY_CONDITION_TYPES,
-  LEVELS,
   PROPOSABLE_KINDS,
   PROPOSAL_PHASES,
   REVISIONS_POLICIES,
@@ -85,7 +84,7 @@ export type HarnessSettings = typeof HarnessSettings.Type;
  * What a factory's record says: its volumes, the folders and repositories it reaches, its writable ones those it works on; the workflows it
  * offers, absent on the default factory, which offers every workflow
  * found; its hires, `<workflow>/<step>` to an agent's name; and, where its record names them, its harness settings, its
- * revisions policy, the template it was applied from, its own level (absent where it follows the store's), and its cost line per
+ * revisions policy, the template it was applied from, and its cost line per
  * workflow: the dollars a run of that workflow should stay under, all tries and rounds included (absent where it sets none); and the
  * repository each workflow it attaches works on, by the workflow's name to the repository's folder name, absent where it names
  * none: a workflow it names none for works on its only repository; and the values each label key
@@ -117,7 +116,6 @@ export const FactorySpec = Schema.Struct({
   template: Schema.optionalKey(
     FactoryTemplate.annotate({ description: 'The template it was applied from; absent on a hand-made factory.' }),
   ),
-  level: Schema.optionalKey(Schema.Literals(LEVELS).annotate({ description: "Its own level; absent where it follows the store's." })),
   access: Schema.optionalKey(
     Schema.Literals(ACCESS_MODES).annotate({
       description: 'What it does with a call no role grants: record it, or refuse it; absent where it records, as every factory starts.',
@@ -174,7 +172,7 @@ export const FactorySpec = Schema.Struct({
     }),
   ),
 }).annotate({
-  description: "What the factory's record says: its volumes, workflows, hires, settings, template, level and cost lines.",
+  description: "What the factory's record says: its volumes, workflows, hires, settings, template and cost lines.",
 });
 export type FactorySpec = typeof FactorySpec.Type;
 
@@ -281,7 +279,7 @@ export type Factory = typeof Factory.Type;
 /**
  * A factory written whole (`PUT /api/factories/<name>`, what `nemia apply` sends): its spec as it is to be, and the `resourceVersion` it
  * was read at, which makes the write refused where the factory has changed since (absent: the last writer wins). A write makes no
- * factory, and changes none of its hires, volumes, template, level or access mode: each has its own object or verb.
+ * factory, and changes none of its hires, volumes, template or access mode: each has its own object or verb.
  */
 export const FactoryWrite = Schema.Struct({
   metadata: Schema.Struct({

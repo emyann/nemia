@@ -4,6 +4,7 @@
  * (`runtime-client.ts`), the runs through the Run door, and a workflow folder off disk, and writes nothing.
  */
 import fs from 'node:fs';
+import { holdOf } from '../wait-point/wait-point.ts';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { frozenStepsOf } from '../steps/steps.ts';
@@ -97,7 +98,7 @@ export const judgedUnlessUnreadable = Effect.fnUntraced(function* <T, E, R>(
  * (`everyView`), and never a run waited on a `view` a task, its journal once more.
  */
 export const viewsFor = Effect.fn('viewsFor')(function* (e: Engine, runs: readonly Run[], given?: () => readonly Run[]) {
-  const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.hold && !run.cancelledAt ? run.hold.until : [])]));
+  const parents = new Set(runs.flatMap((run) => [...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))]));
   const store = parents.size ? (given ? given() : yield* (yield* RunDoor).runs.list()) : [];
   const read = parents.size ? [...runs, ...store.filter((run) => parents.has(run.id))] : runs;
   const listed = yield* asked('list', e.list(read.flatMap(runTasks)));

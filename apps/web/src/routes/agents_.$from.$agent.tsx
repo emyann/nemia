@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { DefinitionTrail } from '../components/agent/AgentParts';
-import { AgentPage, loadAgent } from '../components/agent/AgentPage';
+import { AgentPage } from '../components/agent/AgentPage';
+import { loadAgent } from '@/lib/routeLoads';
 import { pagePlaceOf } from '../lib/factories';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 

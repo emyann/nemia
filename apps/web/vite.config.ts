@@ -4,6 +4,7 @@ import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import type { Logger, LoggerEvent } from 'babel-plugin-react-compiler';
 import tailwindcss from '@tailwindcss/vite';
+import type { Plugin as PostcssPlugin } from 'postcss';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 
 /**
@@ -43,14 +44,36 @@ function skipped(event: LoggerEvent) {
   }
 }
 
+/**
+ * Drops, from each `@font-face` whose `src` names a woff2 file, the woff alternative: every browser the board runs in reads woff2, so
+ * the stock `@fontsource` stylesheets ship each face once. A face with no woff2 keeps what it names.
+ */
+const woff2Only: PostcssPlugin = {
+  postcssPlugin: 'woff2-only',
+  AtRule: {
+    'font-face'(rule) {
+      rule.walkDecls('src', (decl) => {
+        const sources = decl.value.split(/,(?![^(]*\))/).map((source) => source.trim());
+        if (!sources.some((source) => /format\(["']?woff2["']?\)/.test(source))) return;
+        decl.value = sources.filter((source) => !/format\(["']?woff["']?\)/.test(source)).join(', ');
+      });
+    },
+  },
+};
+
 export default defineConfig({
   plugins: [
-    tanstackRouter({ target: 'react', autoCodeSplitting: true }),
+    tanstackRouter({
+      target: 'react',
+      autoCodeSplitting: true,
+      codeSplittingOptions: { defaultBehavior: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']] },
+    }),
     babel({ presets: [reactCompilerPreset({ logger })] }),
     react(),
     tailwindcss(),
   ],
   resolve: { tsconfigPaths: true },
+  css: { postcss: { plugins: [woff2Only] } },
   server: {
     proxy: { '/api': viewer },
   },

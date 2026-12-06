@@ -14,10 +14,10 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 /**
  * The skills an agent of yours gives, composed from a list: each given one with where it is found and what it costs a turn, and Remove; and
  * Add a skill, a sheet of every skill an agent of yours can be given — your library, then this repository's, in the order a start finds a
- * name — and Nemia's builtin skills, each copied into your library before it is given, since an agent of yours finds none where Nemia keeps
- * them.
+ * name — and Nemia's builtin skills, which an agent of yours finds by name, last. Beside a builtin skill Copy writes it into your
+ * library, for a person who wants to change it.
  *
- * Adding and removing edit the form's `skills:` line, saved with the agent. The copy does not wait for Save: it writes your library at
+ * Adding and removing edit the form's `skills:` line, saved with the agent. A copy does not wait for Save: it writes your library at
  * once, and the sheet says so.
  */
 export function SkillPicker({
@@ -91,7 +91,7 @@ export function SkillPicker({
         </SideSheet>
         <p className="text-body-small text-on-surface-variant">
           <code className="font-mono">skills:</code> — Claude Code skills, found in your library, then the repository's{' '}
-          <code className="font-mono">.claude/skills/</code>. Saved with the agent.
+          <code className="font-mono">.claude/skills/</code>, then Nemia's own. Saved with the agent.
         </p>
       </div>
     </div>
@@ -126,8 +126,8 @@ function Place({
         {place.dir !== null && <p className="font-mono text-body-small break-all text-on-surface-variant">{place.dir}</p>}
         {place.from === 'builtin' && (
           <p data-copy-note className="text-body-small text-on-surface-variant">
-            An agent of yours finds no skill here. Copy to my library writes the skill's folder into your library at once — a write of its
-            own, kept there whether or not this agent is saved — and gives it to this agent.
+            An agent of yours finds these by name, last, after your library and this repository. Add gives one by name. Copy writes its
+            folder into your library at once — a write of its own, kept there whether or not this agent is saved — so you can change it.
           </p>
         )}
       </header>
@@ -195,24 +195,26 @@ function Offered({
         {row.cost && offer.kind !== 'refused' && <p className="text-body-small text-on-surface-variant">{costWords(row.cost)}</p>}
       </div>
       <div className="shrink-0">
-        {offer.kind === 'add' && (
-          <Button variant="outlined" size="xsmall" aria-label={`Add ${row.name}`} onPress={onAdd}>
-            Add
-          </Button>
-        )}
-        {offer.kind === 'given' && <span className="text-body-small text-on-surface-variant">given</span>}
-        {offer.kind === 'copy' && (
-          <Button
-            icon={copying ? Pending : undefined}
-            variant="outlined"
-            size="xsmall"
-            aria-label={`Copy ${row.name} to my library and add`}
-            onPress={onCopy}
-            isDisabled={busy}
-          >
-            {copying ? 'Copying…' : 'Copy to my library and add'}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {offer.kind === 'add' && (
+            <Button variant="outlined" size="xsmall" aria-label={`Add ${row.name}`} onPress={onAdd}>
+              Add
+            </Button>
+          )}
+          {offer.kind === 'given' && <span className="text-body-small text-on-surface-variant">given</span>}
+          {(offer.kind === 'add' || offer.kind === 'given') && offer.copy && (
+            <Button
+              icon={copying ? Pending : undefined}
+              variant="outlined"
+              size="xsmall"
+              aria-label={`Copy ${row.name}`}
+              onPress={onCopy}
+              isDisabled={busy}
+            >
+              {copying ? 'Copying…' : 'Copy'}
+            </Button>
+          )}
+        </div>
         {offer.kind === 'found' && (
           <span className="flex items-center gap-1.5 text-body-small text-on-surface-variant">
             {offer.where === 'user' ? 'in' : 'given from'} <SkillSourceBadge from={offer.where} />

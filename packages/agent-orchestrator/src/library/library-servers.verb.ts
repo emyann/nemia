@@ -12,11 +12,9 @@ import { atRevisions, objectsListed, type AtRevisions, type ObjectQuery } from '
 import { specOf } from '../factory/object/mcp-server.verb.ts';
 import { headersKept, writeRefusal } from '../factory/servers/servers.verb.ts';
 import { factoryServerRefusal, serverNameRefusal } from '../factory/servers/index.ts';
-import { installedPlugins, libraryServers, libraryServerThere, serverDigest, writeLibraryServers } from './library.store.ts';
+import { installedPlugins, libraryServers, serverDigest, writeLibraryServers } from './library.store.ts';
 import { CatalogDoor } from '../skills/catalog.store.ts';
 import { libraryUsers, recordedAt } from './library.verb.ts';
-
-export { libraryServerThere };
 
 /** Where a plugin's server came from, as served. */
 type ServerInstalled = NonNullable<NonNullable<McpServer['status']>['installed']>;
@@ -112,16 +110,6 @@ export function libraryServerWritten(home: string, name: string, write: McpServe
   if (refused !== undefined) throw new Invalid({ message: `${refused} Nothing was recorded.` });
   const mine = libraryServers(home);
   writeLibraryServers(home, { ...mine, [name]: headersKept(server, mine[name]) });
-}
-
-/**
- * The user library's server `name` taken off its record; nothing where it holds none.
- * @param home The store's root.
- * @param name The server's name.
- */
-export function libraryServerRemoved(home: string, name: string) {
-  const { [name]: _gone, ...rest } = libraryServers(home);
-  writeLibraryServers(home, rest);
 }
 
 /**

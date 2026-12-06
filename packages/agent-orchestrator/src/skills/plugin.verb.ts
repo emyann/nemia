@@ -23,6 +23,7 @@ import {
   forgetInstall,
   installedPlugins,
   libraryServers,
+  libraryServerTaken,
   libraryServerThere,
   recordInstall,
   recordPlugin,
@@ -131,18 +132,17 @@ const fetchedIn = (record: CatalogRecord, plugin: string, work: string) =>
       if (staged[skill.name] !== undefined)
         return yield* Effect.fail(
           new Invalid({
-            message: `${plugin} holds two skills named ${skill.name}: the library's names are flat, so it cannot be installed.`,
+            message: `${plugin} holds two skills named ${skill.name}, and the library's names are flat: ask the plugin to rename one in its SKILL.md name: line.`,
           }),
         );
       if (contents.kind === 'installs')
         staged[skill.name] = { ...(yield* tried(() => stagedSkill(root, skill, skill.name, path.join(work, 'stage')))), path: skill.path };
     }
-    const where = source.path === '' ? '' : source.path;
     return {
       url: source.url,
       ref: fetched.ref,
       commit: fetched.commit,
-      path: where,
+      path: source.path,
       hash: installDigest(filesOf(root)),
       license: read.license,
       source: source.url.startsWith(GITHUB) ? source.url.slice(GITHUB.length) : source.url,
@@ -157,11 +157,6 @@ const serverRecorded = (root: string, name: string, server: McpServerWrite | und
   writeLibraryServers(root, { ...libraryServers(root), [name]: { ...server, type: server?.type ?? 'http', url: server?.url ?? '' } });
 
 /** The user library's server `name` taken off its record. */
-const serverTakenOff = (root: string, name: string) => {
-  const { [name]: _gone, ...rest } = libraryServers(root);
-  writeLibraryServers(root, rest);
-};
-
 /** The id of a plugin as a marketplace writes it. */
 const idOf = (plugin: string, catalog: string) => `${plugin}@${catalog}`;
 
@@ -336,15 +331,21 @@ const skillDone = (root: string, work: string, id: string, f: Fetched, part: Par
 const serverDone = (root: string, f: Fetched, part: PartJudged) =>
   tried(() => {
     if (part.change === 'added' || part.change === 'changed') serverRecorded(root, part.name, f.servers[part.name]);
-    if (part.change === 'removed') serverTakenOff(root, part.name);
+    if (part.change === 'removed') libraryServerTaken(root, part.name);
   });
 
 /** What the update leaves the plugin holding: each part it keeps, by name, with its digest. */
-const keptDigests = (f: Fetched, parts: readonly PartJudged[], kind: PartJudged['kind']) => {
-  const digests: Record<string, string> =
+const keptDigests = (f: Fetched, pin: PluginInstall, parts: readonly PartJudged[], kind: PartJudged['kind']) => {
+  const fetched: Record<string, string> =
     kind === 'skill' ? Object.fromEntries(Object.entries(f.staged).map(([name, s]) => [name, s.digest])) : serverDigests(f);
-  const kept = parts.filter((p) => p.kind === kind && (p.change === 'same' || p.change === 'added' || p.change === 'changed'));
-  return Object.fromEntries(kept.flatMap((p) => [[p.name, digests[p.name] ?? ''] as const]));
+  const pinned = kind === 'skill' ? pin.skills : pin.servers;
+  const kept = (change: PartJudged['change']) => (change === 'dropped' || change === 'edited' ? pinned : fetched);
+  return Object.fromEntries(
+    parts.flatMap((p) => {
+      const digest = p.kind === kind && !['removed', 'held'].includes(p.change) ? kept(p.change)[p.name] : undefined;
+      return digest === undefined ? [] : [[p.name, digest] as const];
+    }),
+  );
 };
 
 /**
@@ -371,7 +372,7 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
         Effect.gen(function* () {
           const f = yield* fetchedIn(record, plugin, work);
           const { parts, versions } = yield* judgedParts(root, pin, f, discardEdits);
-          const moved = parts.some((p) => p.change !== 'same') || f.commit !== pin.commit;
+          const moved = parts.some((p) => p.change !== 'same' && p.change !== 'dropped') || f.commit !== pin.commit;
           const answer = {
             plugin: id,
             kind: moved ? 'updated' : 'current',
@@ -386,7 +387,11 @@ export const PLUGINS_UPDATE: Served<PluginUpdated, PluginUpdateInput> = {
           for (const part of parts)
             yield* part.kind === 'skill' ? skillDone(root, work, id, f, part, versions.get(part.name)) : serverDone(root, f, part);
           yield* tried(() =>
-            recordPlugin(root, id, pluginPin(record, plugin, f, keptDigests(f, parts, 'skill'), keptDigests(f, parts, 'mcp-server'))),
+            recordPlugin(
+              root,
+              id,
+              pluginPin(record, plugin, f, keptDigests(f, pin, parts, 'skill'), keptDigests(f, pin, parts, 'mcp-server')),
+            ),
           );
           yield* definitionsSwept();
           return answer;

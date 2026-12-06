@@ -1,9 +1,9 @@
 /**
  * What a fetched plugin holds, read from its folder, beneath `plugin.verb.ts`: its manifest (`plugin.json` beside the marketplace
- * file's folder, optional, the
- * marketplace entry standing for it where it is absent), the default folders of the plugin standard's layout and the component keys the
- * manifest and the entry declare. The skills and the MCP servers it names are what the library can hold; every other part is only named,
- * so that the install can say it is left out. Nothing here judges what installs: `pluginContentsOf` does.
+ * file's folder, optional, the marketplace entry standing for it where it is absent), the default folders of the plugin standard's
+ * layout and the component keys the manifest and the entry declare. The skills and the MCP servers it names are what the library
+ * can hold; every other part is only named, so that the install can say it is left out. Nothing here judges what installs:
+ * `pluginContentsOf` does.
  */
 import fs from 'node:fs';
 import { PLUGIN_MARKETPLACE_FILE } from 'agent-runtime/vocabulary';
@@ -160,9 +160,26 @@ const OTHERS = [
   { kind: 'executable', key: 'bin', read: (root: string, d: readonly unknown[]) => namesOf(root, ['bin'], d) },
 ] as const satisfies readonly { kind: PluginPartKind; key: string; read: (root: string, d: readonly unknown[]) => string[] }[];
 
+/** The folders of a plugin that hold a skill: the default folder's, those the declared values name, the root where nothing else does. */
+function skillFoldersOf(root: string, named: readonly unknown[]) {
+  const folders = new Set<string>();
+  const defaultFolders = skillFoldersAt(root, 'skills');
+  for (const rel of defaultFolders) folders.add(rel);
+  for (const value of named.flatMap(listOf))
+    if (typeof value === 'string') {
+      const rel = relative(root, value);
+      if (rel !== null) for (const folder of skillFoldersAt(root, rel)) folders.add(folder);
+    }
+  if (defaultFolders.length === 0 && named.length === 0 && skillFoldersAt(root, '').includes('')) folders.add('');
+  return [...folders];
+}
+
+/** The component keys a marketplace entry may declare beside the manifest's, or in its place: the others are the manifest's alone. */
+const ENTRY_KEYS: readonly string[] = ['skills', 'commands', 'agents', 'hooks', 'mcpServers', 'lspServers'];
+
 /**
  * What the plugin whose folder is `root` holds: the manifest where there is one, else the marketplace `entry`, which then stands for it
- * (and, with `strict` false, always); the entry's own components are appended to the manifest's otherwise.
+ * (and, with `strict` false, always). Only the keys of `ENTRY_KEYS` are read from the entry; they are appended to the manifest's.
  * @param root The plugin's folder in the fetched tree.
  * @param plugin The plugin's name in its catalog.
  * @param entry The plugin's entry of the marketplace file, as written.
@@ -176,19 +193,9 @@ export function pluginFolderRead(
 ) {
   const found = jsonAt(path.join(root, PLUGIN_MARKETPLACE_FILE[0], 'plugin.json'));
   const manifest = isRecord(found) && entry.strict !== false ? found : undefined;
-  const declared = (key: string) => [manifest?.[key], entry[key]].filter((value) => value !== undefined);
-  const named = declared('skills');
-  const folders = new Set<string>();
-  const defaultFolders = skillFoldersAt(root, 'skills');
-  for (const rel of defaultFolders) folders.add(rel);
-  for (const value of named.flatMap(listOf))
-    if (typeof value === 'string') {
-      const rel = relative(root, value);
-      if (rel !== null) for (const folder of skillFoldersAt(root, rel)) folders.add(folder);
-    }
-  const rootSkill = defaultFolders.length === 0 && named.length === 0 && skillFoldersAt(root, '').includes('');
-  if (rootSkill) folders.add('');
-  const skills = [...folders].map((folder) => ({
+  const declared = (key: string) =>
+    [manifest?.[key], ENTRY_KEYS.includes(key) ? entry[key] : undefined].filter((value) => value !== undefined);
+  const skills = skillFoldersOf(root, declared('skills')).map((folder) => ({
     name: skillName(path.join(root, folder, 'SKILL.md')) ?? (folder === '' ? plugin : path.basename(folder)),
     path: folder,
   }));
@@ -196,7 +203,7 @@ export function pluginFolderRead(
   const others = OTHERS.flatMap(({ kind, key, read }) =>
     read(root, declared(key)).map((name) => ({ kind, name }) satisfies PluginOtherPart),
   );
-  const license = textOf(manifest?.license) ?? textOf(entry.license);
+  const license = textOf(isRecord(found) ? found.license : undefined) ?? textOf(entry.license);
   return {
     read: { plugin, skills, servers: servers.map((s) => s.read), others },
     servers: Object.fromEntries(servers.map((s) => [s.read.name, s.write])),

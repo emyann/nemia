@@ -1,16 +1,17 @@
 /**
- * A plugin of a marketplace catalog installed into the store's library, and its update, judged by what is pure (agent-orchestrator,
- * src/skills/plugin/plugin.ts): where a marketplace entry's source is fetched from (`pluginSourceOf`), what of a fetched plugin
- * installs and
- * what is left out (`pluginContentsOf`), and what an update does to one installed part (`pluginPartUpdateOf`).
+ * A plugin of a marketplace catalog installed into the store's library, and its update, judged by what is pure
+ * (agent-orchestrator, src/skills/plugin/plugin.ts): where a marketplace entry's source is fetched from (`pluginSourceOf`), what
+ * of a fetched plugin installs and what is left out (`pluginContentsOf`), and what an update does to one installed part
+ * (`pluginPartUpdateOf`).
  *
  * A Claude Code plugin bundles skills, MCP servers, hooks, commands, agents, language servers, output styles, monitors, themes,
  * workflows and executables. The library holds skills and MCP servers: a plugin's skills install, and a server installs where the
- * library would record it by hand (remote, no credential header) and needs no value Claude Code alone substitutes (`${…}`). Everything
- * else is left out, and named. An installed part is never written over an edit made in the library, unless the person says so.
+ * library would record it by hand (remote, no credential header) and needs no value Claude Code alone substitutes (`${…}`).
+ * Everything else is left out, and named. An installed part is never written over an edit made in the library, unless the person
+ * says so.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { PluginLeftReason, PluginPartChange, PluginPartKind } from 'objects';
+import type { PluginLeft, PluginLeftReason, PluginPartChange, PluginPartKind } from 'objects';
 
 /** Where GitHub's repositories are. */
 const GITHUB = 'https://github.com/';
@@ -144,14 +145,6 @@ export type PluginRead = {
   readonly skills: readonly PluginSkill[];
   readonly servers: readonly PluginServerRead[];
   readonly others: readonly PluginOtherPart[];
-};
-
-/** A part left out, and why; `message` says more where the library's rule refused it, else null. */
-export type PluginLeft = {
-  readonly kind: PluginPartKind;
-  readonly name: string;
-  readonly reason: PluginLeftReason;
-  readonly message: string | null;
 };
 
 /** What installs of a plugin and what is left out; or the refusal of a plugin with nothing to install, still naming what is left out. */

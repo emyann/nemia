@@ -1,13 +1,10 @@
 /**
  * A plugin of a marketplace installed into the library, on git for real: a scratch repository stands in for a marketplace holding
- * the plugin
- * `kit` (a skill with a license, a remote and a stdio MCP server, a hook and a command) and `go-lsp` (a language server declared in its
- * entry alone), and the git place fetches it. The skill and the remote server land in the library with their pins and their
- * origin; the hook,
- * the command and the stdio server are named as left out; a plugin with nothing to install, one installed twice and a name the
- * library holds
- * are refused with nothing written; an update shows each part and writes nothing on a dry run, writes the changes, and never writes over an
- * edit made in the library unless told to. Its store is its own at `ROOT`.
+ * the plugin `kit` (a skill with a license, a remote and a stdio MCP server, a hook and a command) and `go-lsp` (a language server
+ * declared in its entry alone), and the git place fetches it. The skill and the remote server land in the library with their pins
+ * and their origin; the hook, the command and the stdio server are named as left out; a plugin with nothing to install, one
+ * installed twice and a name the library holds are refused with nothing written; an update shows each part and writes nothing on a
+ * dry run, writes the changes, and never writes over an edit made in the library unless told to. Its store is its own at `ROOT`.
  */
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -264,5 +261,54 @@ describe("a plugin installed from a marketplace catalog, and updated on the pers
       'Missing',
       'nemia plugins add ghost@plugmarket',
     );
+  });
+
+  test('REFUSED: a catalog of skills is no marketplace, and the refusal names the command for a skill', async () => {
+    const skills = path.join(fs.mkdtempSync(path.join(ROOT, 'upstream-')), 'skillrepo');
+    fs.mkdirSync(skills);
+    git(skills, 'init', '-q', '-b', 'main');
+    put(skills, 'skills/solo/SKILL.md', '---\nname: solo\ndescription: Solo.\n---\nSolo.\n');
+    committed(skills, 'skills');
+    await runWith(e, CATALOGS_ADD.handler({ source: skills }));
+    await refusedAs(runWith(e, PLUGINS_INSTALL.handler({ catalog: 'skillrepo', plugin: 'solo' })), 'Invalid', 'nemia skills add');
+    assert.equal(installedPlugins(ROOT)['solo@skillrepo'], undefined);
+  });
+
+  test('a part the entry declares beside a manifest counts only for the keys an entry may declare, and strict false leaves the manifest out', async () => {
+    const file = JSON.parse(fs.readFileSync(path.join(market, '.claude-plugin/marketplace.json'), 'utf8'));
+    file.plugins.push({ name: 'dual', source: './plugins/dual', strict: false, themes: './extra' });
+    put(market, '.claude-plugin/marketplace.json', JSON.stringify(file));
+    put(
+      market,
+      'plugins/dual/.claude-plugin/plugin.json',
+      JSON.stringify({ name: 'dual', mcpServers: { a: { type: 'http', url: 'https://example.test/a' } } }),
+    );
+    put(market, 'plugins/dual/skills/s1/SKILL.md', '---\nname: s1\ndescription: One.\n---\nOne.\n');
+    put(market, 'plugins/dual/extra/light.json', '{}');
+    committed(market, 'dual');
+    await runWith(e, CATALOGS_UPDATE.handler({ name: 'plugmarket' }));
+    const done = await runWith(e, PLUGINS_INSTALL.handler({ catalog: 'plugmarket', plugin: 'dual' }));
+    assert.deepEqual(done.skills, ['s1']);
+    assert.deepEqual(done.servers, [], 'the manifest is left out where strict is false');
+    assert.deepEqual(done.left, [], 'a key only the manifest may declare is not read from the entry');
+  });
+
+  test('a part removed from the library stays out across updates, however many the plugin moves on', async () => {
+    fs.rmSync(path.join(library(), 'greet'), { recursive: true });
+    put(market, 'plugins/kit/README.md', 'Moved on.\n');
+    committed(market, 'readme');
+    await runWith(e, CATALOGS_UPDATE.handler({ name: 'plugmarket' }));
+    const first = await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' }));
+    assert.deepEqual(
+      first.parts.map((p) => [p.name, p.change]),
+      [['greet', 'dropped']],
+    );
+    const second = await runWith(e, PLUGINS_UPDATE.handler({ catalog: 'plugmarket', plugin: 'kit' }));
+    assert.equal(second.kind, 'current');
+    assert.deepEqual(
+      second.parts.map((p) => [p.name, p.change]),
+      [['greet', 'dropped']],
+    );
+    assert.equal(fs.existsSync(path.join(library(), 'greet')), false);
   });
 });

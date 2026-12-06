@@ -1,12 +1,11 @@
 /**
  * A plugin of a marketplace catalog, judged by what is pure (`contracts/plugin-install.contract.ts` proves each): where an entry's
- * source is
- * fetched from, what of a fetched plugin installs and what is left out, and what an update does to one installed part. The fetch is
- * `snapshot.store.ts`'s, the files of the fetched plugin are read in `plugin.verb.ts`.
+ * source is fetched from, what of a fetched plugin installs and what is left out, and what an update does to one installed part.
+ * The fetch is `snapshot.store.ts`'s, the files of the fetched plugin are read in `plugin-read.store.ts`.
  */
+import type { PluginLeft } from 'objects';
 import type {
   PluginContentsOf,
-  PluginLeft,
   PluginPartUpdateOf,
   PluginServerRead,
   PluginSourceFound,

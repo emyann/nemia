@@ -1,8 +1,7 @@
 /**
- * An agent's session token is refused 403 `person-only` on every write of the catalogs, on the stand-ins (the runtime's test engine, the
- * test place): add, trust label, read again, plugin install, plugin update and remove, so no agent labels a catalog official, and
- * nothing is written. Statuses and fields
- * are asserted, never a sentence.
+ * An agent's session token is refused 403 `person-only` on every write of the catalogs, on the stand-ins (the runtime's test
+ * engine, the test place): add, trust label, read again, plugin install, plugin update and remove, so no agent labels a catalog
+ * official, and nothing is written. Statuses and fields are asserted, never a sentence.
  */
 import '../../test/harness.ts';
 import { test } from 'vitest';

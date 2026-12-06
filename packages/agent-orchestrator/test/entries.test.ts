@@ -15,7 +15,7 @@ const PINNED: Record<string, string[]> = {
     'libraryAddWritten',
     'libraryServerList',
     'libraryServerObjects',
-    'libraryServerRemoved',
+    'libraryServerTaken',
     'libraryServerThere',
     'libraryServerWritten',
     'libraryUsers',

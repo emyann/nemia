@@ -6,17 +6,13 @@
  *   whose record is no file. Absent, the factory is *unrecorded*: its adds are those its workflows resolve today, and nothing is migrated.
  * - `$WF_ROOT/workflows/mcpservers.json`, the person's library servers, in the shape of a factory's `servers.json`.
  * - `$WF_ROOT/workflows/skills-lock.json`, the skills installed from a source (`nemia skills add`), pinned, by name, in the shape of the
- *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia adds
- *   `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched). Beside them, each
- * builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest.
- * A skill a
- *   plugin brought carries `plugin` (`<plugin>@<catalog>`), and its plugin's pin is in `plugins-lock.json`, below.
- *
- * - `$WF_ROOT/workflows/plugins-lock.json`, the plugins installed from a catalog (`nemia plugins add`), by `<plugin>@<catalog>`:
- *   where each was
- *   fetched from and at which commit, the digest of its folder and of each skill and server it brought, and each part it left out. A
- *   skill it
- *   brought is also pinned in the skills lock, with its `plugin`; a server has no other pin.
+ *   `skills` CLI's lock (version 2): where each came from, at which commit, and the digest of its folder and of each file in it. Nemia
+ *   adds `ref` (what an update follows), `license` and `files` (which files an update changed or a local edit touched). Beside them, each
+ *   builtin skill the person copied (`sourceType: builtin`), with the builtin's version (`skillVersion`) at the copy as its digest. A
+ *   skill a plugin brought carries `plugin` (`<plugin>@<catalog>`), and its plugin's pin is in `plugins-lock.json`, below.
+ * - `$WF_ROOT/workflows/plugins-lock.json`, the plugins installed from a catalog (`nemia plugins add`), by `<plugin>@<catalog>`: where each
+ *   was fetched from and at which commit, the digest of its folder and of each skill and server it brought, and each part it left out. A
+ *   skill it brought is also pinned in the skills lock, with its `plugin`; a server has no other pin.
  *
  * The lock replaced `$WF_ROOT/workflows/copies.json`, which held the builtins' digests by `Skill/<name>`: where one is left, the first read
  * of the lock takes its entries in and removes it. An agent copied from a builtin keeps its own record (`copyRecordFile`).
@@ -261,17 +257,18 @@ export function recordPlugin(home: string, id: string, entry: PluginInstall) {
 }
 
 /**
- * The digest of a library server as it is held: of its type, url and headers, whatever order its keys were written in.
+ * The digest of a library server as it is held: of its type, url, headers and oauth client, whatever order its keys were written in.
  * @param server The server as the library records it.
  */
 export function serverDigest(server: {
   readonly type?: string;
   readonly url: string;
   readonly headers?: Readonly<Record<string, string>>;
+  readonly oauth?: { readonly clientId: string; readonly callbackPort?: number };
 }) {
   const headers = Object.entries(server.headers ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return createHash('sha256')
-    .update(JSON.stringify({ type: server.type ?? 'http', url: server.url, headers }))
+    .update(JSON.stringify({ type: server.type ?? 'http', url: server.url, headers, oauth: server.oauth ?? null }))
     .digest('hex');
 }
 
@@ -284,6 +281,14 @@ export const libraryServerThere = (home: string, name: string) => {
   if (libraryServers(home)[name] !== undefined) return 'user';
   return builtinServers(BUILTIN_SERVERS).some((s) => s.name === name) ? 'builtin' : 'none';
 };
+
+/**
+ * The user library's server `name` taken off its record; nothing where it holds none.
+ * @param home The store's root.
+ * @param name The server's name.
+ */
+export const libraryServerTaken = (home: string, name: string) =>
+  writeLibraryServers(home, Object.fromEntries(Object.entries(libraryServers(home)).filter(([held]) => held !== name)));
 
 /** The lock's file under the store `home`. */
 const lockFile = (home: string) => path.join(libraryDir(home), 'skills-lock.json');

@@ -1,8 +1,7 @@
 /**
- * The catalogs' group's handlers (`objects`' `Api`): the catalogs listed and read by anyone, answering the record the store kept at its
- * last read, never the repository. Every write — add, trust label, read again, plugin install and update, remove — is the person's
- * alone: an agent's token is
- * refused `Forbidden`, `person-only`, the api's 403, so no agent labels a catalog official.
+ * The catalogs' group's handlers (`objects`' `Api`): the catalogs listed and read by anyone, answering the record the store kept
+ * at its last read, never the repository. Every write — add, trust label, read again, plugin install and update, remove — is the
+ * person's alone: an agent's token is refused `Forbidden`, `person-only`, the api's 403, so no agent labels a catalog official.
  */
 import {
   CATALOGS_ADD,

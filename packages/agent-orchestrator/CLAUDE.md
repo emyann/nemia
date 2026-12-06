@@ -121,6 +121,9 @@ of its kind, never from an older file that looks alike:
 
 ## Runs, phases and asks
 
+- **A gate, a hold and a release are read and completed through the wait point** (`src/wait-point/`): read by `approvalOf`, `approvalsOf`,
+  `holdOf` and `releasedOf`, or `WaitPoint.state`, never off the run's `approvals`, `hold` or `released`, and completed only by `WaitPoint`
+  (`approve`, `lift`, `release`, `takeBack`). `test/wait-point.test.ts` refuses any other read or write; `src/record/` and `src/runs/` own the fields.
 - **The runtime's words stop here**: the orchestrator translates a runtime phase into its own status (`harnessBlocked`, `waitingOf`,
   `blockedWord`, `phaseOfView`), and the listing reads a session's block off the run's one read (`sessionBlocked`, `RunRead`), and the api and the board read only the orchestrator's words: the board compares no
   `needs-human` (`apps/web/test/structure.test.ts` refuses one). A new runtime phase is translated in `listing` and

@@ -13,7 +13,8 @@ import { Missing } from '../refusal/refusal.ts';
 import { mergeSpent } from '../merge/merge.ts';
 import { spentRoundAsks } from '../round/round.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
-import { spentAcceptances, spentApprovals, type RoundAsk } from '../status/status.ts';
+import { spentAcceptances, type RoundAsk } from '../status/status.ts';
+import { spentApprovals } from '../wait-point/wait-point.ts';
 import type {
   AskKey,
   AskOf,

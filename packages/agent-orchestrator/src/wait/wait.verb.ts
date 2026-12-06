@@ -18,6 +18,8 @@ import { EngineService } from '../runtime-client.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
+import { holdOf, holdWait } from '../wait-point/wait-point.ts';
+import { WaitPoint } from '../wait-point/wait-point.store.ts';
 
 /** What `nemia hold` did: the run, and the hold that now stands on it. */
 export type Holding = { run: Run; hold: Hold };
@@ -117,14 +119,15 @@ export const unhold = Effect.fn('unhold')(function* (id: string, actor?: Actor) 
       }),
     );
   const run = yield* (yield* RunDoor).runs.read(RunId.read(id));
-  const held = run.hold;
+  const held = holdOf(run);
   if (!held)
     return yield* Effect.fail(
       new Conflict({
         message: `${id} is not held, so there is no hold to lift. To hold it until you lift it: nemia hold ${id}; until other runs succeed: nemia hold ${id} --until <runId>.`,
       }),
     );
-  if (!(yield* (yield* RunDoor).holds.lift(RunId.read(id), held.at, actor)) && (yield* (yield* RunDoor).holds.stands(RunId.read(id))))
+  const waitPoint = yield* WaitPoint;
+  if (!(yield* waitPoint.lift(holdWait(run), { at: held.at, ...(actor ? { actor } : {}) })) && (yield* waitPoint.holdStands(holdWait(run))))
     return yield* Effect.fail(
       new Conflict({
         message: `${id}'s hold changed as it was lifted: read it again (nemia get runs ${id}), then lift it: nemia hold ${id} --off.`,

@@ -7,6 +7,7 @@
  * store's workflow folders and where branches stand as its `git` gives them.
  */
 import { isDeepStrictEqual } from 'node:util';
+import { holdOf } from '../wait-point/wait-point.ts';
 import { Effect } from 'effect';
 import type { Engine } from '../runtime-client.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
@@ -45,7 +46,7 @@ export const BRIEF_LEFT_OUT = '(brief left out of the judgement: read the task f
 const judgedViews = (run: Run, tasksOf: ReadonlyMap<string, readonly string[]>, views: Views) => {
   const ids = [
     ...runTasks(run),
-    ...[...(run.after ?? []), ...(run.hold && !run.cancelledAt ? run.hold.until : [])].flatMap((id) => tasksOf.get(id) ?? []),
+    ...[...(run.after ?? []), ...(run.cancelledAt ? [] : (holdOf(run)?.until ?? []))].flatMap((id) => tasksOf.get(id) ?? []),
   ];
   const out = new Map<string, TaskView>();
   for (const id of ids) {
@@ -178,7 +179,7 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
   store?: () => readonly Run[],
   programs: ProgramsHeld = {},
 ) {
-  if (run.after?.length || (run.hold && !run.cancelledAt)) return undefined;
+  if (run.after?.length || (holdOf(run) && !run.cancelledAt)) return undefined;
   if (!runTasks(run).every((id) => read.views.has(id))) return undefined;
   const listed: Listed = { views: read.views, tasksOf: new Map(), unreadable: new Map() };
   return yield* judgedOne(e, home, run, listed, git, programs, store);
@@ -191,7 +192,7 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
  * in rest.ts) reads what a pass would file; this reads what the run is judged as.
  */
 export const restingOf = Effect.fnUntraced(function* (e: Engine, { run, judged, asked, views }: Judgement) {
-  if (!run.workflow || run.hold || asked.failed || judged.moving || judged.waiting || judged.holding) return false;
+  if (!run.workflow || holdOf(run) || asked.failed || judged.moving || judged.waiting || judged.holding) return false;
   if (!run.pruned && judged.status === 'running') return false;
   return [...(yield* viewsOf(run, seenBy(e, views))).values()].every((view) => view.state.settled);
 });

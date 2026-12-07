@@ -657,10 +657,28 @@ export type RunStore = {
     readonly settle: (run: Run, spent: Spent) => boolean;
     /**
      * Each run's stamp: a text that changes whenever anything a pass reads of the run changes — its record, a person's file, an ask — and
-     * that the memo of runs at rest compares. Taken before the pass reads the records, so a change between the two is never missed; a pass
+     * that the open mark is closed against. Taken before the pass reads the records, so a change between the two is never missed; a pass
      * reads no record whose stamp holds.
      */
     readonly stamps: () => Map<string, string>;
+    /**
+     * The id of every run with an open mark, sorted: a run not finished, or finished and not yet closed by the run controller
+     * (`close`). Every write that names a run puts its mark back, so a run closed comes back by any write that names it. A store
+     * written before the marks existed has each run marked, once, the first time this is read.
+     */
+    readonly opened: () => string[];
+    /**
+     * Closes the run's open mark, only while its stamp is `stamp` (the one `stamps` or `stamp` read): true where the mark is closed,
+     * false where a write named the run since and the mark stands.
+     */
+    readonly close: (id: string, stamp: string) => boolean;
+    /** One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. */
+    readonly stamp: (id: string) => string | undefined;
+    /**
+     * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
+     * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
+     */
+    readonly fromCards: (cards: readonly string[]) => Run[];
     /** Whether the run's record is there. */
     readonly exists: (id: string) => boolean;
     /** Whether a new run may not take the id: a record, a person's file, an ask or a directory of the store already has it. */

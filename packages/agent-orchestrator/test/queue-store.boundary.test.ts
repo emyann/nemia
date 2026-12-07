@@ -258,7 +258,7 @@ test('a queued card whose start fails without a refusal — its `.worktreeinclud
   const inner = up.e.tick;
   retick(up.e, () => {
     if (++passes > 2) return Effect.die(stop);
-    return inner();
+    return Effect.map(inner(), (report) => ({ ...report, views: [{ id: 'at-work', phase: 'running' }] as unknown as typeof report.views }));
   });
   const printed: string[] = [];
   const log = vi.spyOn(console, 'log');
@@ -364,7 +364,7 @@ test('a `nemia up` at a cap of 1 names the card its queue is stuck on once a slo
   retick(b.e, () => {
     if (++passes > 2) return Effect.die(stop);
     if (passes === 2) b.settle(`${busy.id}-implement`, 'succeeded', SIGNED);
-    return inner();
+    return Effect.map(inner(), (report) => ({ ...report, views: [{ id: 'at-work', phase: 'running' }] as unknown as typeof report.views }));
   });
   const printed: string[] = [];
   const log = vi.spyOn(console, 'log');

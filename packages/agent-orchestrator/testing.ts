@@ -52,14 +52,25 @@ import path from 'node:path';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile } from './src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.store.ts';
+import { create } from './src/runs/marks.store.ts';
+import { openedRuns } from './src/runs/open-marks.store.ts';
 import { runFilesOf, runsImported } from './src/runs/records.store.ts';
-import { askKey, askKeyOf, asksPrefix, runKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
+import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import { FORGETTING_PREFIX, RUNMARKS_PREFIX, RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
+import {
+  FORGETTING_PREFIX,
+  OPENRUNS_PREFIX,
+  openKey,
+  RUNMARKS_PREFIX,
+  RUNSTATS_PREFIX,
+  runMarkKey,
+  runMarksPrefix,
+  type RunMarker,
+} from './src/runs/run-keys.ts';
 import { RUN_MARK_FILES } from './src/runs/marks.store.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
@@ -623,21 +634,34 @@ export const keysUnder = (root: string, prefix: string) => {
 };
 
 /**
- * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it.
+ * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
+ * record with its open mark, as the Run door writes the two together.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
 export const plantRecord = (root: string, key: string, text: string) =>
-  void Effect.runSync(
+  Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
         Effect.flatMap(tx.get(key), (there) =>
-          tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text }),
+          tx
+            .write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text })
+            .pipe(Effect.andThen(() => openedByHand(tx, key))),
         ),
       ),
     ),
   );
+
+/** The open mark of the run a write of `key` names (its record, ask or marker) put in `tx` where it has none, as the Run door puts it. */
+const openedByHand = (tx: KeyTxn, key: string) => {
+  const id = key.startsWith(RUNS_PREFIX) || key.startsWith(ASKS_PREFIX) || key.startsWith(RUNMARKS_PREFIX) ? runOfKey(key) : null;
+  return id === null
+    ? Effect.void
+    : Effect.flatMap(tx.get(openKey(id)), (there) =>
+        there === undefined ? Effect.asVoid(tx.write(openKey(id), create(''))) : Effect.void,
+      );
+};
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that
@@ -655,7 +679,15 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
 export const emptyRuns = (root: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return;
-  for (const prefix of [RUNSTATS_PREFIX, '/registry/runs/', '/registry/claims/', '/registry/asks/', RUNMARKS_PREFIX, FORGETTING_PREFIX])
+  for (const prefix of [
+    RUNSTATS_PREFIX,
+    '/registry/runs/',
+    '/registry/claims/',
+    '/registry/asks/',
+    RUNMARKS_PREFIX,
+    FORGETTING_PREFIX,
+    OPENRUNS_PREFIX,
+  ])
     for (const key of Effect.runSync(keyspace.keys(prefix))) dropRecord(root, key);
 };
 
@@ -674,7 +706,10 @@ export const compactedAt = (root: string, windowMs: number, now: number) => Effe
  * @param key The key.
  */
 export const dropRecord = (root: string, key: string) => {
-  if (key.startsWith(RUNS_PREFIX)) dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
+  if (key.startsWith(RUNS_PREFIX)) {
+    dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
+    dropKey(root, openKey(key.slice(RUNS_PREFIX.length)));
+  }
   dropKey(root, key);
 };
 
@@ -874,11 +909,14 @@ export const emptyCards = (root: string) => {
 
 /**
  * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
- * cards and tries — as each door's first read takes them up: what a test that prints a store
+ * cards and tries — as each door's first read takes them up, and the open marks of its runs built, as the daemon's first read builds
+ * them: what a test that prints a store
  * before its first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
 export const kindsTakenUp = (root: string) => {
   for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, RUN_MARK_FILES, FACTORY_FILES])
     void Effect.runSync(kindKeyspaceHeld(root, kind));
+  const runs = keyspaceRead(root);
+  if (runs !== undefined) void Effect.runSync(openedRuns(runs));
 };

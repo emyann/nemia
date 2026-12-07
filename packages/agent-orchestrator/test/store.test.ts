@@ -6,8 +6,8 @@
  * its mind. `nemia cancel` is meant to be typed while `nemia up` is running — that is the whole point of
  * the verb — so "what happens when they overlap" is a property worth pinning down.
  *
- * Its store is its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` judges in full every run a
- * pass answers from its memo of runs at rest, and a difference throws (`verifyRest` in tick.verb.ts).
+ * Its store is its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against the
+ * records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
 import {
   askKeyOf,

@@ -1,6 +1,6 @@
 /**
  * A run at rest: one whose pass would read the same things and decide the same nothing until one of its inputs changes — the pure half of
- * the tick's memo of such runs (`restMemo` in tick.verb.ts). What makes a run at rest (`atRest`), which task ids name a run on the engine's
+ * the runs the daemon answers from memory. What makes a run at rest (`atRest`), which task ids name a run on the engine's
  * feed (`evictedBy`). Whether its result branches still stand where it saw them is
  * `tipsSeen`'s, as a full pass asks it.
  *

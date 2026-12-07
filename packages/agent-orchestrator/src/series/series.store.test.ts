@@ -76,7 +76,6 @@ const pass = (at: string, ms: number) => ({
   queued: 0,
   admitted: 0,
   records: 0,
-  rested: 0,
   reads: 1,
   phases: Object.fromEntries(PHASES.map((p) => [p, 1])) as RecentPass['phases'],
   waitMs: 0,

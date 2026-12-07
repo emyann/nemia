@@ -3,7 +3,7 @@
  * stand-ins: each selector takes exactly the runs `kindOf` puts in its state, an outcome selector the finished runs that ended so (or
  * every other run), the counts ignore the selector and the page, the finished
  * runs come newest first by when their work stopped, each run carries the frame's parts measured to `metadata.asOf` (`framePartsOf`,
- * runlist.verb.ts), and a warm read costs no record of a finished run (the big quiet store of rest-store.test.ts says the same on the
+ * runlist.verb.ts), and a warm read costs no record of a finished run (the working-set.test.ts says the same on the
  * runtime itself); a plain list carries none of it, and a selector that is none is refused before any run is judged.
  *
  * On a store of its own at `ROOT`, given as `ENV`; each test empties the store's runs first, and a test that compares two answers, or

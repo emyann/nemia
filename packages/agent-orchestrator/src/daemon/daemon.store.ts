@@ -124,7 +124,7 @@ const HarnessCostSchema = Schema.StructWithRest(
 );
 
 /**
- * A pass's cost as `recordPassCost` writes it (`PassCost`), every phase and `rested` there, and what it saw (`Seen`) where an older tick
+ * A pass's cost as `recordPassCost` writes it (`PassCost`), every phase there, and what it saw (`Seen`) where an older tick
  * that kept none did not write it. A key it does not name is kept, as a newer `nemia` may write one.
  */
 const isPassCost = Schema.is(
@@ -138,7 +138,6 @@ const isPassCost = Schema.is(
       bytes: Count,
       spawned: Count,
       overheadMs: Count,
-      rested: Count,
       runs: Schema.optionalKey(Count),
       tasks: Schema.optionalKey(Count),
       queued: Schema.optionalKey(Count),
@@ -567,7 +566,6 @@ const isRecentPass = Schema.is(
       queued: Count,
       admitted: Count,
       records: Count,
-      rested: Count,
       reads: Count,
       phases: Schema.Struct(Object.fromEntries(PHASES.map((p) => [p, Count])) as Record<Phase, typeof Count>),
       waitMs: Schema.optionalKey(Count),

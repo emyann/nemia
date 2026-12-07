@@ -6,9 +6,9 @@
  * read (`WF_VERIFY_REST=1`, `informerReadNow`) compares the index with a whole read.
  */
 import { Context, Effect, Layer, SynchronizedRef } from 'effect';
-import type { Keyspace } from '../keyspace/keyspace.store.ts';
+import type { Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Held } from './marks.store.ts';
-import { ASKS_PREFIX, RUNMARKS_PREFIX, RUNS_PREFIX } from './run-keys.ts';
+import { ASKS_PREFIX, asksPrefix, RUNMARKS_PREFIX, runKey, runMarksPrefix, RUNS_PREFIX } from './run-keys.ts';
 
 /** One revision of a run's stamp: which part it is of (record, ask, mark) and its name, as the stamp words it. */
 type StampPart = { readonly group: 0 | 1 | 2; readonly label: string; readonly revision: number };
@@ -145,4 +145,23 @@ export const stampsOf = (held: Held) =>
       Effect.map(stampsCaughtUp(ks, state), (next) => [next.stamps, next] as const),
     );
     return new Map(kept);
+  });
+
+/**
+ * One run's stamp, read through `tx` from the three places a stamp is made of (`stampPartOf`) and joined as `stampsOf` joins it: the
+ * same text, so a stamp read here and one read there compare. Undefined for a run the store holds nothing of.
+ * @param tx What reads the keyspace: a transaction, or a keyspace's reads.
+ * @param id The run's id.
+ */
+export const runStampIn = (tx: Pick<KeyTxn, 'get' | 'list'>, id: string) =>
+  Effect.gen(function* () {
+    const own = new Map<string, StampPart>();
+    const record = yield* tx.get(runKey(id));
+    if (record !== undefined) own.set(record.key, { group: 0, label: 'record', revision: record.revision });
+    const related = [...(yield* tx.list(asksPrefix(id))), ...(yield* tx.list(runMarksPrefix(id)))];
+    for (const { key, revision } of related) {
+      const part = stampPartOf(key);
+      if (part !== undefined) own.set(key, { group: part.group, label: part.label, revision });
+    }
+    return own.size === 0 ? undefined : stampJoined(own);
   });

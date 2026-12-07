@@ -1,6 +1,7 @@
 /**
- * Whether the run controller passes again at once, after its floor, rather than wait for a write or its backstop (agent-orchestrator,
- * src/controller/run.verb.ts, `passMoved`): exactly when the pass moved something whose next move only another pass makes. The runtime
+ * Whether the run controller ticks the engine again at once, after its floor, rather than wait for a write or its backstop
+ * (agent-orchestrator, src/controller/run.verb.ts, `passMoved`): exactly when the pass moved something whose next move only another
+ * pass makes. The runtime
  * acted on a task (`TickReport.actions`); a run filed a task, which the runtime's next pass admits; or the runtime admitted a task, which
  * its next pass starts, while the store is not paused, since a paused store starts none. The hand-off a filed task makes — filed, then
  * admitted, then started, a pass each (`tickRun`'s doc) — is three passes at the floor rather than three at the backstop.

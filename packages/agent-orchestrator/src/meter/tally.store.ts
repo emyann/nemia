@@ -13,7 +13,7 @@
  * carried by its async context (`AsyncLocalStorage`): what else in the process reads through these readers while a pass is open (the api's
  * own requests) counts nothing to it, and an Effect pass yields to no other fiber but where it waits (`PreventSchedulerYield`), so their
  * work falls in none of its phases either. A wait is the pass's time, whatever the process did meanwhile, and so is the event loop the
- * pass gives up between two runs it judged in full (`Effect.yieldNow`, `advanceResting`), so the api answers while a long pass runs.
+ * pass gives up between two runs it judged in full (`Effect.yieldNow`, `judged`), so the api answers while a long pass runs.
  * What the runtime reports of its own reads (`addRuntime`) is the pass's alone too: `tickRun` runs the pass in a tally of the runtime's
  * (`talliedIn`).
  *
@@ -30,13 +30,12 @@ type Kind = Phase;
 type Tally = PhaseCost;
 
 /**
- * A pass's counts: each kind's, the run records read, the runs at rest answered from the tick's memo (`rested`), what the pass saw beside
+ * A pass's counts: each kind's, the run records read, what the pass saw beside
  * its time (`seen`, `noteSeen`), the checks it filed (`checks`, `noteFiledCheck`), and the time the counting itself took (`overheadMs`).
  */
 export type Tallies = {
   kinds: Record<Kind, Tally>;
   records: number;
-  rested: number;
   seen: Seen;
   checks: CheckLabels[];
   overheadMs: number;
@@ -152,12 +151,6 @@ export const countRecord = () => {
   if (m) m.records++;
 };
 
-/** One run at rest, answered from the tick's memo (`rest.ts`). */
-export const countRested = () => {
-  const m = open();
-  if (m) m.rested++;
-};
-
 /**
  * What the pass saw (`Seen`), each figure given taking the place of the one before, while a pass is metered.
  * @param seen The figures the pass saw, each one given taking the place of the one before.
@@ -231,7 +224,6 @@ export const metering = () => open() !== undefined;
 const opened = (t0: number) => ({
   kinds: Object.fromEntries(PHASES.map((k) => [k, empty()])) as Record<Kind, Tally>,
   records: 0,
-  rested: 0,
   seen: NOTHING_SEEN,
   checks: [],
   overheadMs: 0,
@@ -245,7 +237,7 @@ const counted = (m: Meter, t0: number) => {
   charge(m, end);
   return {
     ms: end - t0,
-    tallies: { kinds: m.kinds, records: m.records, rested: m.rested, seen: m.seen, checks: m.checks, overheadMs: m.overheadMs },
+    tallies: { kinds: m.kinds, records: m.records, seen: m.seen, checks: m.checks, overheadMs: m.overheadMs },
   };
 };
 

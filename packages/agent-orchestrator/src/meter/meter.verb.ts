@@ -119,7 +119,6 @@ export const costOf = (t: Tallies, ms: number, before: EngineIo | undefined, aft
     phases: t.kinds,
     harnesses: observedBetween(before, after),
     records: t.records,
-    rested: t.rested,
     ...t.seen,
     overheadMs: t.overheadMs,
   });

@@ -29,7 +29,8 @@ import { clockAt, steeredClock } from './steered.ts';
 import type { PlaceRequests, PlaceVerb } from '../src/place/place.ts';
 import { storeConfigLayer } from '../src/config/root.store.ts';
 import { approveRun, cancelRun, decideRun, startRun, runWith as runEngine } from '../src/runner.ts';
-import { tickRun, freshRestMemo } from '../src/tick/tick.verb.ts';
+import { tickRun } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PlaceService } from '../src/place/place.store.ts';
 import { free, freeOnce, freshFreeMemory, FREE_A_SWEEP, FREE_AGAIN } from '../src/forget/prune/free.verb.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
@@ -69,6 +70,10 @@ const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 
 /** The stage's engine with a pass of its own that does nothing, and no tally: what a whole-store pass asks of the engine first. */
 const engine = () => Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET), tallied: undefined });
+/** A task still at work, which the daemon's controller ticks the runtime for on each interval. */
+const unsettled = [{ id: 'at-work', phase: 'running' }] as unknown as (typeof QUIET)['views'];
+/** The stage's engine, with a pass that leaves a task at work: a daemon that passes more than once. */
+const engineAtWork = () => Object.assign(engine(), { tick: () => Effect.succeed({ ...QUIET, views: unsettled }) });
 
 /** A repository with one commit on main. */
 const aRepo = () => {
@@ -135,7 +140,8 @@ const counting = (asked: Asked) =>
     },
   });
 
-const tick = (memo?: ReturnType<typeof freshRestMemo>) => stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { memo } : {}) }));
+const tick = (memo?: ReturnType<typeof freshWorkingSet>) =>
+  stage.runWith(engine(), tickRun({ repo: ROOT, ...(memo ? { workingSet: memo } : {}) }));
 
 /** Passes until `ok` holds of one, a dozen at most. */
 async function ticked(ok: (pass: Pass) => boolean, what: string) {
@@ -467,7 +473,7 @@ describe(
       async () => {
         const { id, repo } = await started(ENDING);
         await land(id, repo);
-        const pass = await tick(freshRestMemo());
+        const pass = await tick(freshWorkingSet());
         assert.ok(rests(pass, id, 'succeeded'), 'judged in full by a pass with no memo, it is at rest');
         const done = await sweep(pass, [id], freshFreeMemory());
         assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true]);
@@ -479,7 +485,7 @@ describe(
         const { id } = await merged();
         const wt = lane(id);
         files.runs.prune(id, { at: '2026-10-11T10:00:00.000Z', worktrees: [] });
-        const done = await sweep(await tick(freshRestMemo()), [id], freshFreeMemory());
+        const done = await sweep(await tick(freshWorkingSet()), [id], freshFreeMemory());
         assert.deepEqual([done.freed.map((p) => p.id), gone(id)], [[id], true]);
         assert.deepEqual(
           runRecord(ROOT, id).pruned?.worktrees.map((w) => w.path),
@@ -591,7 +597,7 @@ describe(
         const turn = Effect.promise(() => new Promise<void>((next) => setImmediate(next)));
         const turns = Effect.forEach(Array.from({ length: 200 }), () => turn, { discard: true });
         const daemon = Effect.runFork(
-          Effect.scoped(up(engine(), { every: 20, repo: ROOT, holder: 'up', onTaken: () => turns })).pipe(
+          Effect.scoped(up(engineAtWork(), { every: 20, repo: ROOT, holder: 'up', onTaken: () => turns })).pipe(
             Effect.provide(stage.place().layer),
             Effect.provide(storeConfigLayer(ENV)),
             Effect.provide(Logger.layer([])),
@@ -611,6 +617,7 @@ describe(
         assert.ok(first.at < read.at);
         const ours = read.disk!.entries.find((entry) => entry.part === 'runs' && entry.factory === DEFAULT_NAMESPACE);
         assert.ok(ours?.bytes, `the runs the pass answered, ${id} among them, are their factory's: ${JSON.stringify(read.disk!.entries)}`);
+        await Effect.runPromise(Fiber.interrupt(daemon));
         assert.equal(
           runRecord(ROOT, id).factory,
           undefined,

@@ -43,14 +43,19 @@ const STREAM = '/api/feed/stream';
 
 /**
  * A store whose feed is gone, and a writer that has read none of it — the tick's memo, started afresh. Returns one pass, as the tick hands
- * the feed what it judged — every run in the store, by id — written on the app's runtime, its lines published to the app's streams; and
+ * the feed what it judged — the runs it judged, by id, and the ones the last pass judged and this one does not as gone — written on the
+ * app's runtime, its lines published to the app's streams; and
  * one written as another process writes it (`elsewhere`), with no hub, whose lines a stream reads from the file alone.
  */
 const emptyFeed = () => {
   fs.rmSync(feedFile(root), { force: true });
   const memo = freshFeedMemo();
-  const written = (runs: Record<string, FeedWords>) =>
-    emitFeed(new Map(Object.entries(runs)), { memo }).pipe(Effect.provide(Logger.layer([])));
+  let said = new Set<string>();
+  const written = (runs: Record<string, FeedWords>) => {
+    const gone = new Set([...said].filter((id) => !(id in runs)));
+    said = new Set(Object.keys(runs));
+    return emitFeed(new Map(Object.entries(runs)), { memo, gone }).pipe(Effect.provide(Logger.layer([])));
+  };
   return Object.assign((runs: Record<string, FeedWords>) => runtime.runPromise(written(runs)), {
     elsewhere: (runs: Record<string, FeedWords>) =>
       Effect.runPromise(written(runs).pipe(Effect.provide(StoreRoot.layer(path.dirname(feedFile(root)))))),

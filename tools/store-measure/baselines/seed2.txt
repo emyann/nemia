@@ -23,7 +23,7 @@ The seeded run, before and after (the seed writes through the doors, so it now w
 | wf folder, without engine | 208,269 bytes | 22,126 bytes (includes the database, 18.4 MB in all, and the frozen store, 192,153 bytes in all: the 4 distinct nodes and their digests, kept once) |
 | engine (runtime journals) | 21,880 bytes | 40,808 bytes (not explained here: the engine's journals are the runtime's, which this work does not change, and the seed's open runs add sessions' files that a smaller count shares over fewer runs) |
 
-Seed2's wf folder in all: 22,126,048 bytes, of which the database is 18,406,560 and the frozen store 192,153. Seed1's wf was 2,082,688,387 bytes at 10,000 runs.
+Seed2's wf folder in all: 22,126,057 bytes, of which the database is 18,406,560 and the frozen store 192,153. Seed1's wf was 2,082,688,387 bytes at 10,000 runs.
 
 The server before, as read by the intake at 599 runs on 2026-12-07 (3.86 GB in agents/, carried/ and workflow/, and 90.6 MB of the records' 100.4 MB were steps):
 

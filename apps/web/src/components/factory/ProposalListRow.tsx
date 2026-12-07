@@ -2,7 +2,8 @@
  * A proposal in the factory's Proposals list (`FactoryProposals`): a row of a day (`ProposalListRow`) and the frame of one that waits on
  * the person (`WaitingProposal`). Each reads the proposal as the list serves it, none of its objects' specs: its outcome, its title linking
  * to its page, one chip for each object it changes with the lines its change adds and removes, the time, who proposed it (a person's mark,
- * or an agent's, with the step of the run it proposed from, linking to that step) and who approved or declined it. Review is the one
+ * or an agent's, with the step of the run it proposed from, linking to that step), who approved or declined it, and its message where its
+ * phase draws one (`messageToneOf`: a failed one's in the error colour, an applied one's never). Review is the one
  * judgement the list offers, a link to the proposal's page.
  */
 import { Bot, UserRound } from 'lucide-react';
@@ -10,6 +11,7 @@ import { OWNER_USER } from 'objects';
 import { Body, Title } from '@/components/ui/ds';
 import { CutButton, CutFrame, Glyph, ObjectChip, OutcomeTag, TextLink } from '@/components/look';
 import { dateParts } from '@/lib/runWords';
+import { messageToneOf } from '@/lib/proposalStatus';
 import { timeOfDay } from '@/lib/timeOfDay';
 import type { ProposalListed } from '@/lib/proposals';
 import type { ProposalPhase } from 'objects';
@@ -139,6 +141,7 @@ function Chips({ proposal }: { proposal: ProposalListed }) {
  */
 export function ProposalListRow({ factory, proposal, timeZone }: { factory: string; proposal: ProposalListed; timeZone?: string }) {
   const { name } = proposal.metadata;
+  const tone = messageToneOf(proposal.status.phase);
   return (
     <li
       data-factory-proposal={name}
@@ -158,8 +161,8 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
             {proposal.spec.title}
           </TextLink>
         </Body>
-        {proposal.status.message !== undefined && (
-          <Body size="small" component="p" data-proposal-message className="text-error">
+        {proposal.status.message !== undefined && tone !== 'none' && (
+          <Body size="small" component="p" data-proposal-message className={tone === 'failure' ? 'text-error' : 'text-on-surface-variant'}>
             {proposal.status.message}
           </Body>
         )}

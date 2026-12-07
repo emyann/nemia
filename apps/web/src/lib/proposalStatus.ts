@@ -1,5 +1,6 @@
 /**
- * What a proposal's page decides of its Status box, its folds and its stale diffs (`ProposalCard`, `ProposalChanges`, `ProposalDiff`),
+ * What a proposal's page decides of its Status box, its folds and its stale diffs (`ProposalCard`, `ProposalChanges`,
+ * `ProposalDiff`), and how its message is drawn there and in the Proposals list (`ProposalListRow`),
  * the first two proved by `contracts/proposal-status.contract.ts`. Which of Approve, Decline and Propose undo a phase offers is objects'
  * `PROPOSAL_OFFERS`. Each is a table over every phase, so a ninth phase fails the typecheck until it is placed. Pure.
  */
@@ -57,3 +58,27 @@ const STALE: Record<ProposalPhase, boolean> = {
  * @param phase The proposal's phase.
  */
 export const staleAtDiffs = (phase: ProposalPhase) => STALE[phase];
+
+/** How a proposal's message is drawn: in the failure colour, muted, or not at all. */
+export type MessageTone = 'failure' | 'muted' | 'none';
+
+/**
+ * How each phase's message is drawn: a failed proposal's says why, in the failure colour; an applied one's says what its tag says, so
+ * it is not drawn.
+ */
+const MESSAGE_TONE: Record<ProposalPhase, MessageTone> = {
+  waiting: 'muted',
+  approved: 'muted',
+  applying: 'muted',
+  applied: 'none',
+  declined: 'muted',
+  stale: 'muted',
+  dropped: 'muted',
+  failed: 'failure',
+};
+
+/**
+ * How a proposal in `phase` draws its message, where it has one: the Proposals list's row and the proposal's page read it alike.
+ * @param phase The proposal's phase.
+ */
+export const messageToneOf = (phase: ProposalPhase) => MESSAGE_TONE[phase];

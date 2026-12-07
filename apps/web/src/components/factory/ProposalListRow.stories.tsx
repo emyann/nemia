@@ -24,8 +24,9 @@ const row = (args: Args) => (
 );
 
 /**
- * A proposal in the factory's Proposals list: a row of a day, one story a case (applied by the owner, proposed by an agent from a run's
- * step, declined with nobody recorded, declined by a user, failed with its message), and the yellow frame of one that waits.
+ * A proposal in the factory's Proposals list: a row of a day, one story a case (applied by the owner, with no message line, proposed by an
+ * agent from a run's step, declined with nobody recorded, declined by a user with a muted message, stale with a muted message, failed
+ * with its message in the error colour), and the yellow frame of one that waits.
  */
 const meta: Meta<Args> = {
   title: 'Factory/ProposalListRow',
@@ -37,9 +38,29 @@ export default meta;
 
 type Story = StoryObj<Args>;
 
-/** Proposed and approved by the owner, with the chips of three objects and their counts. */
+/**
+ * That the row's message is drawn in the colour of `toned`: a probe with that class beside it computes the same colour.
+ * @param canvasElement The story's canvas.
+ * @param toned The colour class the message's colour is compared against.
+ */
+async function expectTone(canvasElement: HTMLElement, toned: string) {
+  const message = canvasElement.querySelector('[data-proposal-message]');
+  if (message === null) throw new Error('the row draws no message: give the story a proposal with one');
+  const probe = document.createElement('span');
+  probe.className = toned;
+  canvasElement.append(probe);
+  try {
+    await expect(getComputedStyle(message).color).toBe(getComputedStyle(probe).color);
+  } finally {
+    probe.remove();
+  }
+}
+
+/** Proposed and approved by the owner, with the chips of three objects and their counts; its message is not drawn, its tag says it. */
 export const Applied: Story = {
+  args: { proposal: { ...APPLIED, status: { ...APPLIED.status, message: 'applied as a new revision.' } } },
   play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-proposal-message]')).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-object-chip]')).toHaveLength(3);
     await expect(canvasElement.querySelector('[data-judged="approved"]')?.textContent).toContain('owner');
   },
@@ -78,19 +99,39 @@ export const DeclinedByAUser: Story = {
       [{ kind: 'Hire', name: 'build.plan', verb: 'create' }],
       {
         declinedBy: { user: 'sam', at: '2026-12-05T11:00:00.000Z' },
+        message: 'declined: the plan step already has a reviewer.',
       },
     ),
   },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-judged="declined"]')?.textContent).toContain('sam');
+    await expectTone(canvasElement, 'text-on-surface-variant');
   },
 };
 
-/** Failed: the machinery's message under the title. */
+/** Stale: the machinery's message under the title, muted. */
+export const Stale: Story = {
+  args: {
+    proposal: listed(
+      'person-st4l1',
+      'stale',
+      '2026-12-02T09:00:00.000Z',
+      'Hire a reviewer into plan.',
+      [{ kind: 'Hire', name: 'build.plan', verb: 'create' }],
+      { message: 'build moved since it was proposed.' },
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await expectTone(canvasElement, 'text-on-surface-variant');
+  },
+};
+
+/** Failed: the machinery's message under the title, in the error colour. */
 export const Failed: Story = {
   args: { proposal: FAILED },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-message]')?.textContent).toContain('propose it again');
+    await expectTone(canvasElement, 'text-error');
   },
 };
 

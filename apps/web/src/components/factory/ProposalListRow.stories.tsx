@@ -30,7 +30,7 @@ const row = (args: Args) => (
 const meta: Meta<Args> = {
   title: 'Factory/ProposalListRow',
   component: ProposalListRow,
-  args: { factory: FACTORY, proposal: APPLIED!, timeZone: LIST_ZONE },
+  args: { factory: FACTORY, proposal: APPLIED, timeZone: LIST_ZONE },
   render: (args) => row(args),
 };
 export default meta;
@@ -47,7 +47,7 @@ export const Applied: Story = {
 
 /** Proposed by the agent grace from the `implement` step of a run: the step links to that run's step page. */
 export const ProposedByAnAgentFromARun: Story = {
-  args: { proposal: FROM_A_RUN! },
+  args: { proposal: FROM_A_RUN },
   play: async ({ canvasElement }) => {
     const step = canvasElement.querySelector('[data-proposed-by] a');
     await expect(step?.textContent).toBe('implement');
@@ -61,7 +61,7 @@ export const ProposedByAnAgentFromARun: Story = {
 
 /** Declined on an old record that names nobody who declined it. */
 export const DeclinedNotRecorded: Story = {
-  args: { proposal: DECLINED! },
+  args: { proposal: DECLINED },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-judged="declined"]')?.textContent).toContain('not recorded');
   },
@@ -88,7 +88,7 @@ export const DeclinedByAUser: Story = {
 
 /** Failed: the machinery's message under the title. */
 export const Failed: Story = {
-  args: { proposal: FAILED! },
+  args: { proposal: FAILED },
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-message]')?.textContent).toContain('propose it again');
   },
@@ -96,7 +96,7 @@ export const Failed: Story = {
 
 /** Waiting on the person: the yellow frame, its Review the filled button. */
 export const Waiting: Story = {
-  args: { proposal: WAITING!, filled: true },
+  args: { proposal: WAITING, filled: true },
   render: (args) => (
     <ul style={{ width: 840 }}>
       <WaitingProposal factory={args.factory} proposal={args.proposal} filled={args.filled === true} timeZone={args.timeZone} />

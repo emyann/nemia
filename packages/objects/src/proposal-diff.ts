@@ -9,7 +9,7 @@
 import type { CountedAgainst } from '../contracts/proposal-lines.contract.ts';
 import type { ListItemsOf, SetChange, SetChangeOf } from '../contracts/tool-sets.contract.ts';
 import { STEP_KEY_FORM, STEP_KEYS } from './workflow.ts';
-import type { ChangeVerb } from './words.ts';
+import { PROPOSAL_NOT_YET_APPLIED, PROPOSAL_PUT_ASIDE, type ChangeVerb } from './words.ts';
 
 /** A run of a line's text, and whether it is lit as a change inside its line. */
 type Word = { readonly text: string; readonly changed: boolean };
@@ -322,7 +322,7 @@ export type ObjectLines = { readonly added: number; readonly removed: number };
  * @param before Its spec as it stood or stands; undefined where there was none.
  * @param spec The spec the proposal carries; undefined where it removes the object.
  */
-export function objectLines(kind: string, name: string, verb: ChangeVerb, before: unknown, spec: unknown): ObjectLines {
+export function objectLines(kind: string, name: string, verb: ChangeVerb, before: unknown, spec: unknown) {
   const after = verb === 'delete' ? undefined : proposedOf(kind, before, spec);
   let added = 0;
   let removed = 0;
@@ -336,7 +336,7 @@ export function objectLines(kind: string, name: string, verb: ChangeVerb, before
         else if (line.kind === 'removed') removed++;
       }
   }
-  return { added, removed };
+  return { added, removed } satisfies ObjectLines;
 }
 
 /**
@@ -345,7 +345,7 @@ export function objectLines(kind: string, name: string, verb: ChangeVerb, before
  * @param facts The proposal's phase and whether its status holds `before`.
  */
 export const countedAgainst: CountedAgainst = (facts) => {
-  if (facts.phase === 'declined' || facts.phase === 'stale' || facts.phase === 'dropped' || facts.phase === 'failed') return 'none';
+  if (PROPOSAL_PUT_ASIDE.includes(facts.phase)) return 'none';
   if (facts.beforeKept) return 'before';
-  return facts.phase === 'applied' ? 'none' : 'now';
+  return PROPOSAL_NOT_YET_APPLIED.includes(facts.phase) ? 'now' : 'none';
 };

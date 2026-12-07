@@ -5,18 +5,10 @@
  * failed (`countedAgainst`). Nothing is stored in a record: a count is worked out here and kept in a process's memory by revision.
  */
 import { Context, Effect, Layer } from 'effect';
-import {
-  RESOURCE_PLURALS,
-  countedAgainst,
-  objectLines,
-  type ObjectLines,
-  type Proposal,
-  type ProposalChange,
-  type ProposedObject,
-} from 'objects';
+import { RESOURCE_PLURALS, countedAgainst, objectLines, type ObjectLines, type Proposal, type ProposalChange } from 'objects';
 import { currentOf, type ProposalPlace } from '../propose/current.verb.ts';
 
-/** What a process keeps of a proposal's counts: the record's revision, the versions of the definitions it was counted against, the counts. */
+/** What a process keeps of a proposal's counts: the record's revision, the versions of the definitions counted against, the counts. */
 type LinesRow = { readonly revision: string | undefined; readonly versions: string; readonly lines: readonly (ObjectLines | undefined)[] };
 
 /**
@@ -33,10 +25,10 @@ export const ProposalLines = Context.Reference<Map<string, LinesRow> | undefined
 export const proposalLinesLayer = () => Layer.sync(ProposalLines, () => new Map<string, LinesRow>());
 
 /** The object of `proposal` that `change` names, as its page finds it. */
-const objectOf = (proposal: Proposal, change: ProposalChange): ProposedObject | undefined =>
+const objectOf = (proposal: Proposal, change: ProposalChange) =>
   proposal.spec.objects.find((o) => RESOURCE_PLURALS[o.kind] === change.resource && o.metadata.name === change.name);
 
-/** What each change of a proposal is set against now: its definition's version and spec, or undefined where there is none to set it against. */
+/** What each change of a proposal is set against now: its definition's version and spec, or undefined where there is none. */
 type Nows = readonly ({ readonly version: string; readonly spec: unknown } | undefined)[];
 
 /**
@@ -63,7 +55,7 @@ const nowsOf = (place: ProposalPlace, factory: string, proposal: Proposal) =>
  * change whose object cannot be found, or whose definition could not be read.
  */
 const linesOf = (proposal: Proposal, nows: Nows | undefined) =>
-  proposal.status.changes.map((change, at): ObjectLines | undefined => {
+  proposal.status.changes.map((change, at) => {
     const object = objectOf(proposal, change);
     if (object === undefined) return undefined;
     if (nows === undefined) {

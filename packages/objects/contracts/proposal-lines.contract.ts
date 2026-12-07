@@ -9,7 +9,7 @@
  * that kept none, a record from before `before` was written, carries none: what it changed is no longer readable.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { ProposalPhase } from '../src/words.ts';
+import { PROPOSAL_NOT_YET_APPLIED, PROPOSAL_PUT_ASIDE, type ProposalPhase } from '../src/words.ts';
 
 /** The side a listed proposal's counts are set against: the objects it kept from before it applied, the definitions now, or none. */
 export type LinesAgainst = 'before' | 'now' | 'none';
@@ -18,10 +18,10 @@ export type LinesAgainst = 'before' | 'now' | 'none';
 export type LinesFacts = { readonly phase: ProposalPhase; readonly beforeKept: boolean };
 
 /** Whether `phase` is one whose proposal was put aside or failed, so its objects were never written as proposed. */
-const putAside = (phase: ProposalPhase) => phase === 'declined' || phase === 'stale' || phase === 'dropped' || phase === 'failed';
+const putAside = (phase: ProposalPhase) => PROPOSAL_PUT_ASIDE.includes(phase);
 
 /** Whether `phase` is one whose proposal has not applied yet, and may still: it waits, is approved, or is being written. */
-const notYetApplied = (phase: ProposalPhase) => phase === 'waiting' || phase === 'approved' || phase === 'applying';
+const notYetApplied = (phase: ProposalPhase) => PROPOSAL_NOT_YET_APPLIED.includes(phase);
 
 const countedAgainstSpec = spec<(facts: LinesFacts) => LinesAgainst>({
   ensures: {
@@ -39,7 +39,8 @@ const countedAgainstSpec = spec<(facts: LinesFacts) => LinesAgainst>({
     },
     appliedWithoutBeforeCarriesNone: {
       description: 'An applied proposal that kept nothing of before carries no counts',
-      condition: ({ input: [facts], output }) => facts.phase !== 'applied' || facts.beforeKept || output === 'none',
+      condition: ({ input: [facts], output }) =>
+        putAside(facts.phase) || notYetApplied(facts.phase) || facts.beforeKept || output === 'none',
     },
     beforeOnlyWhereKept: {
       description: 'The counts are set against before only where the proposal kept it',

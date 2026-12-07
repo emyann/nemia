@@ -1,7 +1,8 @@
 /**
  * What a proposal's page shows it changes (`src/proposal-diff.ts`): a proposal that grows one step's body by a paragraph and changes
  * one other field shows exactly those two under their paths, the body line by line with its context; an agent's field opens on the agent;
- * a definition made is all added and one removed all removed; and the proposed side is merged as apply merges it. The lines a list serves beside each change are `objectLines`, the page's own counts.
+ * a definition made is all added and one removed all removed; and the proposed side is merged as apply merges it.
+ * The lines a list serves beside each change are `objectLines`, the page's own counts.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

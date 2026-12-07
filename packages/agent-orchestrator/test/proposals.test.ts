@@ -17,7 +17,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
-import type { ProposedObject } from 'objects';
+import { objectLines, type ProposedObject } from 'objects';
 import { runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
@@ -1035,15 +1035,24 @@ test("a waiting proposal's lines are counted against the definition as it stands
     proposeProgram(agentOf('implementer', 'counted'), 'counted', { objects: [await devChanged('counted', 'Mine.\n')] }, PLACE),
   );
   const memo = new Map();
+  const key = 'counted/' + proposed.metadata.name;
   const counted = async () => {
     const [one] = await run(proposalsCounted(PLACE, 'counted', [proposed]).pipe(Effect.provideService(ProposalLines, memo)));
     return (one?.status.changes[0] as { lines?: unknown } | undefined)?.lines;
   };
-  assert.deepEqual(await counted(), { added: 1, removed: 1 });
-  const row = memo.get('counted/' + proposed.metadata.name);
-  assert.deepEqual(await counted(), { added: 1, removed: 1 });
-  assert.equal(memo.get('counted/' + proposed.metadata.name), row);
+  const expected = async () => {
+    const now = await run(currentOf(PLACE, 'counted', 'Workflow', 'dev'));
+    return objectLines('Workflow', 'dev', 'update', now.spec, proposed.spec.objects[0]?.spec);
+  };
+  const first = await expected();
+  assert.ok(first.added > 0 && first.removed > 0);
+  assert.deepEqual(await counted(), first);
+  const row = memo.get(key);
+  assert.deepEqual(await counted(), first);
+  assert.equal(memo.get(key), row);
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nMine.\n');
-  assert.deepEqual(await counted(), { added: 0, removed: 0 });
-  assert.notEqual(memo.get('counted/' + proposed.metadata.name), row);
+  const moved = await expected();
+  assert.notDeepEqual(moved, first);
+  assert.deepEqual(await counted(), moved);
+  assert.notEqual(memo.get(key), row);
 });

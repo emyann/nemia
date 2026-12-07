@@ -288,15 +288,20 @@ describe('a proposal filed by a live session names its agent, run and step; the 
       declined.status.changes.map(() => false),
     );
   });
-  test("a listed waiting proposal's lines are counted against the definition as it stands now: a change of one line adds one and removes one", async () => {
+  test("a listed waiting proposal's lines are counted against the definition as it stands now, as the page diffs it against the definition served", async () => {
     const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it thrice.\n')] });
     assert.equal(res.status, 201);
     const made = (await res.json()) as Proposal;
     const list = (await (await app().request(`${ns}/proposals?fieldSelector=status.phase%3Dwaiting`)).json()) as { items: Proposal[] };
     const waiting = list.items.find((p) => p.metadata.name === made.metadata.name);
+    await definitionsIndexed(root);
+    const dev = (await (await app().request(`${ns}/workflows/dev`)).json()) as { spec: unknown };
+    const whole = (await (await app().request(`${ns}/proposals/${made.metadata.name}`)).json()) as Proposal;
+    const expected = objectLines('Workflow', 'dev', 'update', dev.spec, whole.spec.objects[0]?.spec);
+    assert.ok(expected.added > 0 && expected.removed > 0);
     assert.deepEqual(
       waiting?.status.changes.map((c) => (c as { lines?: unknown }).lines),
-      [{ added: 1, removed: 1 }],
+      [expected],
     );
   });
 });

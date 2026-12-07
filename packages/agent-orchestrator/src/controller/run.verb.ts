@@ -38,7 +38,7 @@ import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type Tick
 import { workingSetOf } from '../tick/working-set.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 import { makeWorkQueue } from '../workqueue/workqueue.store.ts';
-import { nextWake } from '../workqueue/workqueue.ts';
+import { delaysOf, nextWake } from '../workqueue/workqueue.ts';
 
 /** How often every run not finished is named again, whatever was written: what the store's writes from another process reach it by. */
 const RUN_BACKSTOP: Duration.Input = '30 seconds';
@@ -90,7 +90,7 @@ const keysStepped = Effect.fnUntraced(function* (
       for (const key of these) yield* Effect.andThen(queue.forget(key), queue.done(key));
       yield* afterPass(pass);
       const now = yield* Clock.currentTimeMillis;
-      for (const [key, instants] of wakes) yield* queue.armAt(key, nextWake(instants, judgedAt, now));
+      for (const [key, instants] of wakes) yield* queue.armAt(key, nextWake(delaysOf(instants, judgedAt, now)));
       yield* queue.addAll([...waiters, ...named]);
       if (startsFailed(pass)) yield* queue.addRateLimited(STORE_KEY);
       if (moved) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);

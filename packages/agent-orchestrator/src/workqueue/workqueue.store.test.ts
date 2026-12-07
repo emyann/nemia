@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Effect, Fiber } from 'effect';
 import { until } from 'agent-runtime/testing';
 import { steeredClock } from '../../test/steered.ts';
-import { workQueueStep, nextWake, EMPTY_QUEUE, type QueueMove, type QueueState } from './workqueue.ts';
+import { workQueueStep, delaysOf, nextWake, EMPTY_QUEUE, type QueueMove, type QueueState } from './workqueue.ts';
 import { makeWorkQueue } from './workqueue.store.ts';
 
 const run = <A>(program: Effect.Effect<A, never, import('effect').Scope.Scope>) => Effect.runPromise(Effect.scoped(program));
@@ -155,10 +155,11 @@ test('armAt adds the key at its delay and not before, a second arm replaces the 
 });
 
 test('nextWake names the delay to the earliest instant after the judgement, and none where none is', () => {
-  assert.equal(nextWake([], 100, 100), null);
-  assert.equal(nextWake([100], 100, 100), null, 'an instant the step already acted on arms nothing');
-  assert.equal(nextWake([150, 400], 100, 120), 30);
-  assert.equal(nextWake([150], 100, 200), 0, 'an instant that fell between the judgement and the arming wakes at once');
+  const wake = (instants: number[], judgedAt: number, now: number) => nextWake(delaysOf(instants, judgedAt, now));
+  assert.equal(wake([], 100, 100), null);
+  assert.equal(wake([100], 100, 100), null, 'an instant the step already acted on arms nothing');
+  assert.equal(wake([150, 400], 100, 120), 30);
+  assert.equal(wake([150], 100, 200), 0, 'an instant that fell between the judgement and the arming wakes at once');
 });
 
 const hold = (state: QueueState, moves: readonly QueueMove[]) => moves.reduce((s, m) => workQueueStep(s, m).state, state);

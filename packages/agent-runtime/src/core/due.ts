@@ -3,8 +3,7 @@
  * `observe` judges (`domain.ts`) is a clock here — a deadline, the grace window of a session not yet seen, a respawn's gap, a restart's
  * backoff — read off a task's fold as `observe` reads it (`elapsedMs`), so the moment named is the one `observe` acts at.
  */
-import { invariant } from '@emyann/tsverify';
-import type { DueIn, RunningClock } from '../../contracts/due.contract.ts';
+import type { DueIn, LeastLeft, RunningClock } from '../../contracts/due.contract.ts';
 import { elapsedMs, type Instant } from './clock.ts';
 import { deadlineFrom, heldNow } from './deadline.ts';
 import { nameFor, RESPAWN_GAP_MS, respawning, type Attempt, type Sighting, type State } from './domain.ts';
@@ -13,29 +12,40 @@ import { backoffOf, endedWhen } from './restart.ts';
 /** What a pass read of the world beside its look, as the clocks need it: the names it could not read, and a harness's drain. */
 export type DueWorld = { readonly unread: ReadonlySet<string>; readonly drained: (harness: string | undefined) => boolean };
 
+/** More time than any clock spans: what `leastLeft` names where no clock owes a move. */
+const NEVER = 4_503_599_627_370_496;
+
+/**
+ * The least time left among the clocks that count and have not run out, or `NEVER` where none: what `contracts/due.contract.ts` proves of
+ * the loop `dueIn` is read through.
+ * @param clocks Each duration `observe` judges, as a pass reads it.
+ * @public
+ */
+export const leastLeft: LeastLeft = (clocks) => {
+  let soonest = NEVER;
+  for (const c of clocks) {
+    if (c.counts && c.leftMs > 0 && c.leftMs < soonest) soonest = c.leftMs;
+  }
+  return soonest;
+};
+
 /**
  * The time until the first clock that counts runs out: what `contracts/due.contract.ts` proves.
  * @param clocks Each duration `observe` judges, as a pass reads it.
  */
 export const dueIn: DueIn = (clocks) => {
-  let soonest = -1;
-  for (const c of clocks) {
-    invariant(() => soonest === -1 || soonest > 0);
-    invariant((i) => soonest < 0 === !clocks.slice(0, i).some((o) => o.counts && o.elapsedMs < o.spanMs));
-    invariant(
-      (i) => soonest < 0 || clocks.slice(0, i).every((o) => !(o.counts && o.elapsedMs < o.spanMs) || soonest <= o.spanMs - o.elapsedMs),
-    );
-    invariant(
-      (i) => soonest < 0 || clocks.slice(0, i).some((o) => o.counts && o.elapsedMs < o.spanMs && soonest === o.spanMs - o.elapsedMs),
-    );
-    const left = c.spanMs - c.elapsedMs;
-    if (c.counts && left > 0 && (soonest < 0 || left < soonest)) soonest = left;
-  }
-  return soonest < 0 ? null : soonest;
+  const soonest = leastLeft(clocks);
+  return soonest === NEVER ? null : soonest;
 };
 
-/** A duration read off two moments as a whole number of milliseconds from 0. */
-const wholeMs = (ms: number) => Math.max(0, Math.floor(ms));
+/**
+ * A clock's time left, in whole milliseconds, from how long it may run and how long it has.
+ * @param spanMs How long the clock may run.
+ * @param elapsed How long it has run, as `elapsedMs` reads it.
+ * @param counts Whether it counts now.
+ */
+const clock = (spanMs: number, elapsed: number, counts = true) =>
+  ({ leftMs: spanMs - Math.max(0, Math.floor(elapsed)), counts }) satisfies RunningClock;
 
 /**
  * The deadline of the attempt in flight `last`, as a clock: it counts unless a drain stands, the attempt is held at its hook or a stop was
@@ -49,9 +59,7 @@ const deadlineClock = (state: State, last: Attempt, world: DueWorld, now: Instan
   const from = deadlineFrom(state);
   if (state.deadlineSeconds === undefined || from === undefined) return [];
   const counts = !world.drained(state.harness) && !heldNow(last) && !state.stopRequested;
-  return [
-    { elapsedMs: wholeMs(elapsedMs(from, now)), spanMs: Math.ceil(state.deadlineSeconds * 1000) + 1, counts },
-  ] satisfies RunningClock[];
+  return [clock(Math.ceil(state.deadlineSeconds * 1000) + 1, elapsedMs(from, now), counts)];
 };
 
 /**
@@ -68,11 +76,11 @@ const sessionClock = (state: State, last: Attempt, sighting: Sighting | undefine
   if (sighting === undefined) {
     if (!last.spawnedAt || world.unread.has(nameFor(state.taskId, last.n))) return [];
     const spawned = { at: Date.parse(last.spawnedAt), mono: last.spawnedMono };
-    return [{ elapsedMs: wholeMs(elapsedMs(spawned, now)), spanMs: graceMs, counts: true }] satisfies RunningClock[];
+    return [clock(graceMs, elapsedMs(spawned, now))];
   }
   if (!respawning(state, sighting) || last.gapSince === undefined) return [];
   const gap = { at: Date.parse(last.gapSince), mono: last.gapMono };
-  return [{ elapsedMs: wholeMs(elapsedMs(gap, now)), spanMs: RESPAWN_GAP_MS, counts: true }] satisfies RunningClock[];
+  return [clock(RESPAWN_GAP_MS, elapsedMs(gap, now))];
 };
 
 /**
@@ -95,7 +103,5 @@ export const clocksOf = (state: State, observed: ReadonlyMap<string, Sighting>, 
     ];
   const restarts = last.parked !== undefined || (state.restartPolicy === 'Always' && last.reason !== 'unstartable');
   if (!restarts || state.stopRequested) return [];
-  return [
-    { elapsedMs: wholeMs(elapsedMs(endedWhen(last), now)), spanMs: backoffOf(state.attempts), counts: true },
-  ] satisfies RunningClock[];
+  return [clock(backoffOf(state.attempts), elapsedMs(endedWhen(last), now))];
 };

@@ -1,5 +1,5 @@
 /**
- * The serving memory of the runs' observed status (`status-cache.store.ts`): filled once by a list of the prefix, then followed — a
+ * The serving memory of the runs' observed status (`status-cache.verb.ts`): filled once by a list of the prefix, then followed — a
  * record written after the fill is in it once the write has woken the loop, one written by a process that wakes nothing after the
  * backstop —, a delete is remembered for a watch to say, and a replay from a revision it no longer holds, or from one it has not reached,
  * is refused. On a store of its own, written through the controller's writer (`runStatusesWritten`), over the real clock: each wait is
@@ -15,7 +15,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { storeWritesLayer } from '../pace/pace.store.ts';
 import { recordIn, runStatusesWritten } from './run-status.store.ts';
 import type { StatusDoc } from './run-status.ts';
-import { statusCacheLayer, statusHead, statusReplay, statusSnapshot } from './status-cache.store.ts';
+import { statusCacheLayer, statusHead, statusReplay, statusSnapshot } from './status-cache.verb.ts';
 
 /** A cache over a store of its own, as a process that serves has one: `woken` says whether the store's writes wake it (a hub). */
 const served = (backstop: '1 hour' | '100 millis', woken: boolean) => {

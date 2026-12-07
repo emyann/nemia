@@ -203,7 +203,7 @@ export const statusCacheIsControlled = Effect.fnUntraced(function* () {
  * (`paced`, woken by a write under the prefix, its backstop `cache.backstop`). A failed pass is said once and tried again at the backstop.
  * @param cache The process's cache.
  */
-export const statusCacheStarted = Effect.fnUntraced(function* (cache: StatusCache) {
+const statusCacheStarted = Effect.fnUntraced(function* (cache: StatusCache) {
   if (cache.started) return;
   cache.started = true;
   yield* Effect.forkIn(
@@ -247,7 +247,7 @@ export const statusHead = Effect.fnUntraced(function* () {
 });
 
 /** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
-export type StatusReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
+type StatusReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
 
 /**
  * The changes to the runs after revision `after`, read from the cache alone: each run whose record moved, as it is sent, ADDED where

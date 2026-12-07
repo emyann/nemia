@@ -1,7 +1,7 @@
 /**
  * The runs as a list of objects (`RunList`, from `objects`), and one run read in its namespace. A run's namespace is its factory,
  * `default` for one that names none (`runNamespace`, run-list.ts). A list is answered from the status cache (`statusSnapshot`,
- * status-cache.store.ts), the memory of every run's last observed status record (`/registry/runstatus/<id>`, `run-status/`) that the
+ * status-cache.verb.ts), the memory of every run's last observed status record (`/registry/runstatus/<id>`, `run-status/`) that the
  * run controller writes: it makes no read of the store, and judges no run.
  *
  * A list keeps the runs of its namespace (every run where none is given), then those its label selectors take off the record's whole
@@ -23,7 +23,7 @@ import { listOf, selectorsRefused } from '../object/listed.verb.ts';
 import { pageOf } from '../object/page.ts';
 import { recordIn } from '../run-status/run-status.store.ts';
 import { servedStatus } from '../run-status/index.ts';
-import { statusSnapshot, type StatusEntry } from '../run-status/status-cache.store.ts';
+import { statusSnapshot, type StatusEntry } from '../run-status/status-cache.verb.ts';
 import {
   byFinishedPlace,
   finishedPageOf,

@@ -13,11 +13,11 @@ import { Effect, Layer, ManagedRuntime } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
-import { kindHead, kindReplay } from '../src/list-watch/kind-watch.store.ts';
+import { kindHead, kindReplay } from '../src/list-watch/kind-watch.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { recordIn, runStatusesHeld, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import type { StatusDoc } from '../src/run-status/run-status.ts';
-import { statusCacheLayer, statusHead } from '../src/run-status/status-cache.store.ts';
+import { statusCacheLayer, statusHead } from '../src/run-status/status-cache.verb.ts';
 import { steeredClock } from './steered.ts';
 
 const home = scratch('nemia-list-reads-');

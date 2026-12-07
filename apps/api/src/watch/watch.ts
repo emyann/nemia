@@ -533,9 +533,9 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
  * word that is no number, refused 400. Such a watch sends a BOOKMARK once it has sent every line written before it
  * opened (at once where none was), as the initial state's BOOKMARK ends what a reader was sent of what was there already: a reader
  * that resumes counts what it missed by it.
- * @param list The list's handler, which answers a request that is no watch and gives each read of one.
- * @param options The `follow` of a list that follows the feed; the `kind` the keyspace watches; and `viewed`, run before each look at the
- * kind's head, for a kind whose records a process with no controller brings up to date.
+ * @param list The list's handler, which answers a request that is no watch and gives each read of one. Its options say the `follow` of a list that
+ * follows the feed, the `kind` the keyspace watches and `viewed`, run before each look at the kind's head, for a kind whose records a
+ * process with no controller brings up to date.
  */
 export const watchable =
   (list: Listed, { follow, kind, viewed }: { readonly follow?: Follow; readonly kind?: WatchedKind; readonly viewed?: Viewed } = {}) =>

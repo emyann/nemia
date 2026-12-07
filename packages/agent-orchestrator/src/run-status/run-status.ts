@@ -41,7 +41,7 @@ export type StatusRecord = {
  * A run the pass could not judge, as the keyspace holds it in place of a status: its metadata, why it has none, each step's word and the
  * state a list counts it in. A list serves it under `unjudged`, with no run read.
  */
-export type UnjudgedRecord = {
+type UnjudgedRecord = {
   readonly metadata: RecordMetadata;
   readonly unjudged: { readonly error: string; readonly steps: NonNullable<RunUnjudged['steps']>; readonly state: RunState };
 };

@@ -26,7 +26,7 @@ import { passStanding, standingReader, standingSnapshot } from '../standing/stan
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
 import { type Judged, runStatusesObserved } from '../run-status/run-status.verb.ts';
-import { statusCacheControlled } from '../run-status/status-cache.store.ts';
+import { statusCacheControlled } from '../run-status/status-cache.verb.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
 import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.verb.ts';

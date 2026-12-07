@@ -558,7 +558,7 @@
     },
     {
       "term": "Status cache",
-      "meaning": "a process's memory of each run's observed status record, finished runs included, which the runs' lists, the list asked by a field and a watch of the runs are answered from with no read of the store (`RunStatusCache`, `packages/agent-orchestrator/src/run-status/status-cache.store.ts`): filled once by a list of `/registry/runstatus/`, then followed by the keyspace's changes in revision order, each skipped, put or remembered as a delete (`statusChangeApplied`, proved by `packages/agent-orchestrator/contracts/status-cache.contract.ts`); the run controller is its records' only writer.",
+      "meaning": "a process's memory of each run's observed status record, finished runs included, which the runs' lists, the list asked by a field and a watch of the runs are answered from with no read of the store (`RunStatusCache`, `packages/agent-orchestrator/src/run-status/status-cache.verb.ts`): filled once by a list of `/registry/runstatus/`, then followed by the keyspace's changes in revision order, each skipped, put or remembered as a delete (`statusChangeApplied`, proved by `packages/agent-orchestrator/contracts/status-cache.contract.ts`); the run controller is its records' only writer.",
       "type": "StatusChangeAction"
     },
     {

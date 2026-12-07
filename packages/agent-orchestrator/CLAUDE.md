@@ -260,7 +260,7 @@ of its kind, never from an older file that looks alike:
   through `informerReadNow`, never the waiting door; the Run door's whole list where nothing is kept is read once for the callers that
   overlap at one keyspace head (`readOnceAtHead`, `src/keyspace/at-head.store.ts`), holding nothing between reads. The informer
   serves the run object and its sub-resources, never the runs' lists. **The runs' lists are served from the status cache**
-  (`RunStatusCache`, `src/run-status/status-cache.store.ts`): the memory of each run's observed status record, finished runs included,
+  (`RunStatusCache`, `src/run-status/status-cache.verb.ts`): the memory of each run's observed status record, finished runs included,
   filled once by a list of `/registry/runstatus/` (the records and the keyspace head read together) and then followed by the keyspace's
   changes since its head (`since`), woken by a write under the prefix and read again every backstop, whatever process wrote it. A list,
   the list asked by a field, a watch's first state and a watch's replay read it and nothing of the store (`statusSnapshot`, `statusReplay`,

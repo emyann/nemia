@@ -5,7 +5,7 @@
  * keyspace's writer (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not build, is
  * recorded as left unjudged, its words and its state, so the lists serve it from the record too. The record of a run the store no longer
  * has is deleted. This controller is the record's only writer, whatever the process: the runs' lists are served from the status cache
- * (`status-cache.store.ts`) that follows what it writes. A program over the engine and the store's root.
+ * (`status-cache.verb.ts`) that follows what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -22,7 +22,7 @@ import { summaryOf } from '../summary/summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
 import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
-import { caughtUp, RunStatusCache, statusCacheIsControlled, statusSnapshot, type StatusCache } from './status-cache.store.ts';
+import { caughtUp, RunStatusCache, statusCacheIsControlled, statusSnapshot, type StatusCache } from './status-cache.verb.ts';
 import { ASKS_PREFIX, RUNMARKS_PREFIX, RUNS_PREFIX, runOfKey } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';

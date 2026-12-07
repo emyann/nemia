@@ -12,7 +12,7 @@
  * its judgement rests on sightings of its harnesses that no stamp or feed line announces. In memory alone: nothing is written for it, and
  * a process started again starts with none and judges every run afresh.
  *
- * The runs' lists are not served from it: they are answered from the status cache (`status-cache.store.ts`), the memory of the status
+ * The runs' lists are not served from it: they are answered from the status cache (`status-cache.verb.ts`), the memory of the status
  * the run controller records of each run. The informer serves the run object and its sub-resources.
  *
  * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it

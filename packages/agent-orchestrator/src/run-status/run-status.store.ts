@@ -1,7 +1,7 @@
 /**
  * The keyspace's records of the runs' observed status (`/registry/runstatus/<id>`, `run-status.ts`) in the store `StoreRoot` names:
  * written by the run controller alone (`runStatusesWritten`), read by whoever serves the runs from the status cache
- * (`status-cache.store.ts`) and by what reads one run's status (`runStatusesHeld`). A record is written only where it differs from the
+ * (`status-cache.verb.ts`) and by what reads one run's status (`runStatusesHeld`). A record is written only where it differs from the
  * keyspace's (`recordDue`, the times measured to the read left out of what is compared), one that no run stands for is deleted, all in
  * one transaction, so a revision moves exactly when a run's status does. A GET writes nothing here.
  */

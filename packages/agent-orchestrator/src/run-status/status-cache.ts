@@ -1,5 +1,5 @@
 /**
- * The pure parts of the serving memory of the runs' observed status (`status-cache.store.ts`): what it does with one change of the
+ * The pure parts of the serving memory of the runs' observed status (`status-cache.verb.ts`): what it does with one change of the
  * keyspace (`statusChangeApplied`, proved by contracts/status-cache.contract.ts), and what it holds of a record, its row: what a list
  * selects, counts, orders and pages by without decoding the record.
  */

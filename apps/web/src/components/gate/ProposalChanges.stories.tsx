@@ -44,7 +44,7 @@ export const Contents: Story = {
       const [own, ...fields] = [...object.querySelectorAll('[data-diff-count]')].map(
         (c) => c.textContent?.match(/\d+/g)?.map(Number) ?? [],
       );
-      const sum = fields.reduce((s, f) => [s[0]! + f[0]!, s[1]! + f[1]!], [0, 0]);
+      const sum = fields.reduce((s, f) => [s[0] + f[0], s[1] + f[1]], [0, 0]);
       await expect(own).toEqual(sum);
     }
   },
@@ -60,7 +60,7 @@ export const Folded: Story = {
   play: async ({ canvasElement }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
-    await userEvent.click(triggers[0]!);
+    await userEvent.click(triggers[0]);
     await expect(triggers[0]?.getAttribute('aria-expanded')).toBe('false');
   },
 };
@@ -84,7 +84,7 @@ export const FoldedOnPage: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.every((t) => t.getAttribute('aria-expanded') === 'false')).toBe(true);
-    await userEvent.click(triggers[0]!);
+    await userEvent.click(triggers[0]);
     await expect(triggers[0]?.getAttribute('aria-expanded')).toBe('true');
     await expect(triggers[1]?.getAttribute('aria-expanded')).toBe('false');
     const panel = canvasElement.ownerDocument.getElementById(triggers[0]?.getAttribute('aria-controls') ?? '');

@@ -21,7 +21,7 @@ import { tickRun } from './tick.verb.ts';
 import { freshWorkingSet } from './working-set.verb.ts';
 import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
-import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
+import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
 import { runStatusesViewed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';

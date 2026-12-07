@@ -99,37 +99,42 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
 const NAMING = [RUNS_PREFIX, RUNMARKS_PREFIX, ASKS_PREFIX];
 
 /**
+ * The runs a write named since `seen`, the heads the process last read the keyspace to under each of `NAMING`, and the heads it has now:
+ * none where the keyspace no longer holds what it asks (`refused`).
+ * @param seen The heads the process last read to, by prefix.
+ */
+const namedSince = Effect.fnUntraced(function* (seen: ReadonlyMap<string, number>) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const named = new Set<string>();
+  const heads = new Map<string, number>();
+  for (const prefix of NAMING) {
+    const read = yield* keyspace.since(seen.get(prefix) ?? 0, prefix);
+    if ('refused' in read) return undefined;
+    heads.set(prefix, read.head);
+    for (const change of read.changes) {
+      const id = runOfKey(change.key);
+      if (id !== null) named.add(id);
+    }
+  }
+  return { named, heads };
+});
+
+/**
  * The runs a write named since the process last looked (`cache.seen`): those whose record, marker or ask moved; at its first look, or
  * where the keyspace no longer holds what it asks, the runs that hold an open mark, which a controller closes once it has judged them.
  * @param cache The process's status cache, none where it keeps none: every look is then a first.
  */
 const touchedRuns = Effect.fnUntraced(function* (cache: StatusCache | undefined) {
-  const home = yield* StoreRoot;
-  const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const touched = new Set<string>();
-  let first = cache === undefined || cache.seen.size === 0;
-  const heads = new Map<string, number>();
-  if (!first)
-    for (const prefix of NAMING) {
-      const read = yield* keyspace.since(cache?.seen.get(prefix) ?? 0, prefix);
-      if ('refused' in read) {
-        first = true;
-        break;
-      }
-      heads.set(prefix, read.head);
-      for (const change of read.changes) {
-        const id = runOfKey(change.key);
-        if (id !== null) touched.add(id);
-      }
-    }
-  if (first) {
-    touched.clear();
-    for (const id of yield* (yield* RunDoor).runs.opened()) touched.add(id);
-    const head = yield* keyspace.head;
-    for (const prefix of NAMING) heads.set(prefix, head);
+  const since = cache === undefined || cache.seen.size === 0 ? undefined : yield* namedSince(cache.seen);
+  if (since !== undefined) {
+    for (const [prefix, head] of since.heads) cache?.seen.set(prefix, head);
+    return since.named;
   }
-  if (cache !== undefined) for (const [prefix, head] of heads) cache.seen.set(prefix, head);
-  return touched;
+  const home = yield* StoreRoot;
+  const head = yield* (yield* keyspaceAt(keyspaceFile(home))).head;
+  if (cache !== undefined) for (const prefix of NAMING) cache.seen.set(prefix, head);
+  return new Set(yield* (yield* RunDoor).runs.opened());
 });
 
 /**

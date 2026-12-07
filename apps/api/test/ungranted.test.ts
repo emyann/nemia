@@ -71,7 +71,7 @@ const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 const request = (url: string, headers: Record<string, string>, init: RequestInit = {}) => app().request(url, { headers, ...init });
 const recorded = () => keysUnder(root, '/registry/ungranted/').length;
 
-/** The status and body of an answer, whole, but for the revision the list was read at: the store moves between two calls (the one recorded). */
+/** The status and body of an answer, whole, but for the revision the list was read at: the store moves between two calls. */
 const whole = async (res: Response) => ({
   status: res.status,
   body: (await res.text()).replace(/("remainingItemCount":\d+,"resourceVersion":")\d+/, '$1_'),

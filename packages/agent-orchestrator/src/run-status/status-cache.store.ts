@@ -51,7 +51,7 @@ export type StatusCache = {
   started: boolean;
   /** Whether this process runs the run controller, which writes the records the cache follows (`statusCacheControlled`). */
   controlled: boolean;
-  /** Where a process with no controller has read the keyspace to under each prefix that names a run it must judge again (`runStatusesViewed`). */
+  /** Where a process with no controller has read the keyspace to, by prefix naming a run to judge again (`runStatusesViewed`). */
   readonly seen: Map<string, number>;
   /** What the tick's last pass had read of where the branches stand when a process with no controller last looked (`runStatusesViewed`). */
   standingSeen: string | undefined;
@@ -112,7 +112,7 @@ const legacyRead = Effect.fnUntraced(function* (id: string, doc: StatusDoc) {
   return { ...doc, metadata: { name, namespace, creationTimestamp, labels } } satisfies StatusDoc;
 });
 
-/** The entry of the run `id`'s record `value` at `revision`: a record without metadata (`legacyRead`) has the run's read now; none where it reads as no record. */
+/** The entry of `id`'s record `value` at `revision`: a record with no metadata (`legacyRead`) has the run's read now; none if unread. */
 const entryFrom = Effect.fnUntraced(function* (id: string, value: string, revision: number, createRevision: number) {
   const doc = recordIn(value);
   if (doc === null) return undefined;

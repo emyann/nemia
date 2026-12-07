@@ -23,7 +23,7 @@ import { unloadedFolder } from '../steps/steps.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
-import { dropInformed, Informer, informedJudgements, informerReadNow } from '../rest/informer.verb.ts';
+import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
 import { type Judged, runStatusesObserved } from '../run-status/run-status.verb.ts';
 import { statusCacheControlled } from '../run-status/status-cache.store.ts';
@@ -126,64 +126,71 @@ const recorded = (e: Engine, runs: readonly Run[], judged: ReadonlyMap<string, J
   );
 
 /**
- * Each run of `runs` judged as the api serves it, off what the batch read of it (`judgementOfRead`) or, for a run it acted on, off one
- * listing (`judgementsOf`), and where the process keeps an informer laid on it for the requests that read the run (`informedJudgements`: a
- * run judged and not changed since is not judged again), and its observed status written where it differs from the record (`runStatusesObserved`), the record of a
- * run `gone` removed. This controller alone writes the record, whatever the process: the lists are served from it. A run the batch left
- * unjudged is recorded as so. Answers the runs whose status is written as finished.
+ * Each run of `runs` judged through `informer` (`informedJudgements`): one it judged and nothing moved since is not judged again, and
+ * every judgement it makes is kept for the requests that read the run. A run the batch left unjudged is judged as so.
  * @param e The engine the runs are judged through.
+ * @param informer The informer the process keeps.
  * @param ws The working set, whose open runs are the listing the judgements read.
  * @param runs The runs the batch judged.
  * @param judging What the batch judged and read.
  * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
- * @param gone The runs the store no longer has.
  */
-export const observed = Effect.fn('observed')(function* (
+const informedBy = Effect.fnUntraced(function* (
   e: Engine,
+  informer: InformerMemo,
   ws: WorkingSet,
   runs: readonly Run[],
   { unjudged, reads }: Judging,
   verify: boolean,
-  gone: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const listing = openRuns(ws);
   const programs: ProgramsHeld = {};
+  const read = yield* informerReadNow(
+    e,
+    informer,
+    verify,
+    git,
+    sameJudgement,
+    runs.map((run) => run.id),
+  );
+  for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
+  const informed = yield* informedJudgements(
+    e,
+    home,
+    runs.filter((run) => !unjudged.has(run.id)),
+    read,
+    git,
+    () => listing,
+    (run) => {
+      const own = reads.get(run.id);
+      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => listing, programs);
+    },
+  );
   const judged = new Map<string, Judged>();
-  const informer = yield* Informer;
-  if (informer) {
-    const read = yield* informerReadNow(
-      e,
-      informer,
-      verify,
-      git,
-      sameJudgement,
-      runs.map((run) => run.id),
-    );
-    for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
-    const informed = yield* informedJudgements(
-      e,
-      home,
-      runs.filter((run) => !unjudged.has(run.id)),
-      read,
-      git,
-      () => listing,
-      (run) => {
-        const own = reads.get(run.id);
-        return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => listing, programs);
-      },
-    );
-    for (const run of runs) {
-      const why = unjudged.get(run.id);
-      if (why !== undefined) judged.set(run.id, { unjudged: why.why, steps: [] });
-      else {
-        const one = informed.runs.get(run.id);
-        if (one !== undefined) judged.set(run.id, one);
-      }
-    }
-    return yield* recorded(e, runs, judged, gone);
+  for (const run of runs) {
+    const why = unjudged.get(run.id);
+    const one = why === undefined ? informed.runs.get(run.id) : ({ unjudged: why.why, steps: [] } satisfies Judged);
+    if (one !== undefined) judged.set(run.id, one);
   }
+  return judged;
+});
+
+/**
+ * Each run of `runs` judged with no informer: off what the batch read of it (`judgementOfRead`) or, for a run it acted on, off one listing
+ * (`judgementsOf`). A run the batch left unjudged is judged as so.
+ * @param e The engine the runs are judged through.
+ * @param ws The working set, whose open runs are the listing the judgements read.
+ * @param runs The runs the batch judged.
+ * @param judging What the batch judged and read.
+ */
+const judgedAlone = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, runs: readonly Run[], { unjudged, reads }: Judging) {
+  const home = yield* StoreRoot;
+  const git = standingReader(yield* standingSnapshot());
+  const listing = openRuns(ws);
+  const programs: ProgramsHeld = {};
+  const judged = new Map<string, Judged>();
   const rest: Run[] = [];
   for (const run of runs) {
     const why = unjudged.get(run.id);
@@ -197,6 +204,31 @@ export const observed = Effect.fn('observed')(function* (
     else judged.set(run.id, one);
   }
   if (rest.length > 0) for (const [id, one] of (yield* judgementsOf(e, home, rest, git, () => listing)).runs) judged.set(id, one);
+  return judged;
+});
+
+/**
+ * Each run of `runs` judged as the api serves it — through the informer where the process keeps one — and its observed status written
+ * where it differs from the record (`runStatusesObserved`), the record of a run `gone` removed. This controller alone writes the record,
+ * whatever the process: the lists are served from it. A run the batch left unjudged is recorded as so. Answers the runs whose status is
+ * written as finished.
+ * @param e The engine the runs are judged through.
+ * @param ws The working set, whose open runs are the listing the judgements read.
+ * @param runs The runs the batch judged.
+ * @param judging What the batch judged and read.
+ * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
+ * @param gone The runs the store no longer has.
+ */
+export const observed = Effect.fn('observed')(function* (
+  e: Engine,
+  ws: WorkingSet,
+  runs: readonly Run[],
+  judging: Judging,
+  verify: boolean,
+  gone: ReadonlySet<string>,
+) {
+  const informer = yield* Informer;
+  const judged = informer ? yield* informedBy(e, informer, ws, runs, judging, verify) : yield* judgedAlone(e, ws, runs, judging);
   return yield* recorded(e, runs, judged, gone);
 });
 

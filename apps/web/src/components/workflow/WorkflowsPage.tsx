@@ -143,7 +143,7 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
 /** The height of the band a card's mark is drawn in, the same on every card so the rows of a grid line up. */
 const MARK_BAND = 'h-[132px]';
 
-/** The agents a workflow's steps are worked by, each once, with the model of the first step that names one: `seldon · opus`. */
+/** The agents a workflow's steps are worked by, each once, with the model of the first step that names one: `planner · opus`. */
 const agentsOf = (steps: WorkflowRow['steps']) => {
   const seen = new Map<string, string>();
   for (const step of steps) {

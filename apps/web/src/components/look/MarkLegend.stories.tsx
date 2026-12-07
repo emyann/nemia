@@ -7,6 +7,7 @@ import { MarkLegend } from './MarkLegend';
 const meta: Meta<typeof MarkLegend> = {
   title: 'Look/MarkLegend',
   component: MarkLegend,
+  args: {},
   render: () => (
     <div style={{ padding: 16, minHeight: 520 }}>
       <MarkLegend />

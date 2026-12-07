@@ -543,15 +543,15 @@ export const BuildMStarted: Story = {
         starts={['cards', 'time']}
         named={
           new Map([
-            ['design', { agent: 'seldon · opus', said: '' }],
-            ['implement', { agent: 'grace · sonnet', said: '' }],
+            ['design', { agent: 'planner · opus', said: '' }],
+            ['implement', { agent: 'builder · sonnet', said: '' }],
           ])
         }
       />,
     ),
   play: async ({ canvasElement }) => {
     const text = canvasElement.textContent ?? '';
-    for (const word of ['Trigger', 'Schedule', 'seldon · opus', 'grace · sonnet']) await expect(text).toContain(word);
+    for (const word of ['Trigger', 'Schedule', 'planner · opus', 'builder · sonnet']) await expect(text).toContain(word);
   },
 };
 

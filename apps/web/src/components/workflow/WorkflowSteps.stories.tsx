@@ -14,7 +14,7 @@ const column = (width: number, children: ReactNode) => (
 );
 
 /** A workflow's steps table and its aside, one story a width and a workflow. */
-const meta: Meta<typeof WorkflowSteps> = { title: 'Pages/Workflow/Steps', component: WorkflowSteps };
+const meta: Meta<typeof WorkflowSteps> = { title: 'Pages/Workflow/Steps', component: WorkflowSteps, args: {} };
 export default meta;
 
 type Story = StoryObj<typeof WorkflowSteps>;

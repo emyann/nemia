@@ -59,7 +59,7 @@ export const NotListed: Story = {
 };
 
 /** Build as one of yours: its mark, its steps and its aside, drawn whole. */
-const SHAPED: WorkflowListing = { ...BUILD, from: 'user', dir: '/store/workflows/build' };
+const SHAPED: WorkflowListing = { ...BUILD, from: 'user', dir: '/store/library/build' };
 
 /** The page of `SHAPED` at `width` pixels, read with no factory, or in the factory `in` where it is given. */
 const shaped = (args: Parameters<NonNullable<Story['render']>>[0], width: number, factory?: string) => {

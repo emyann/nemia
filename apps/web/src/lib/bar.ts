@@ -153,7 +153,7 @@ type BarPage =
  * @param bar The workflow's step the bar shows.
  * @param place The place the page under the bar is read in; empty by default.
  */
-export const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
+const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
   ({
     to: '/workflows/$from/$workflow/$step',
     params: { from: bar.from, workflow: bar.workflow, step: bar.step },

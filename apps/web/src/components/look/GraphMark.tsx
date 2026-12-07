@@ -53,7 +53,7 @@ type WrappedStep = { name: string; state: StepState; on: WaitOn | null };
 export type GraphWrap = (node: ReactNode, step: WrappedStep) => ReactNode;
 
 /** What wraps a workflow's node: given the node and the step's name, as a press that opens the step. */
-export type WorkflowWrap = (node: ReactNode, step: { name: string }) => ReactNode;
+type WorkflowWrap = (node: ReactNode, step: { name: string }) => ReactNode;
 
 /**
  * What wraps each node of a workflow's mark where a press opens its step: a button, `data-tile` its step, pressed while it is the step
@@ -76,7 +76,7 @@ export const pressStep =
   );
 
 /** What starts a workflow by itself, drawn at the mark's left: a bolt for cards a trigger selects, a clock for a schedule. */
-export type MarkStart = 'cards' | 'time';
+type MarkStart = 'cards' | 'time';
 
 /** The line that has been walked: solid. */
 const GONE = 'var(--md-sys-color-outline)';
@@ -519,7 +519,8 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
  * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
  * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item.
  */
-export function MarkOutline({ kind, gate = false, each = false }: { kind: NodeKind; gate?: boolean; each?: boolean }) {
+export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: boolean }) {
+  const { kind, gate = false, each = false } = props;
   return (
     <span data-mark-outline={kind} className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant">
       <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} />

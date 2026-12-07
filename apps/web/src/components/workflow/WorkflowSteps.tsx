@@ -1,6 +1,7 @@
 import { Clock, Zap } from 'lucide-react';
 import { AgentLink, RouteLink } from '../agent/AgentParts';
 import { MarkOutline, TextLink } from '@/components/look';
+import { Body, Label } from '@/components/ui/ds';
 import type { PagePlace, WorkflowListing } from '@/lib/api/workflows';
 import { workflowLink } from '@/lib/factoryAddress';
 import { budgetWord } from '@/lib/money';
@@ -14,17 +15,14 @@ import { focusRing } from '@/components/ui/ds/utils';
 /** The columns of the steps table, one template for the head and every row so their edges line up; stacked below the page's room for it. */
 const COLUMNS = '@3xl/page:grid @3xl/page:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_5rem] @3xl/page:items-start @3xl/page:gap-x-4';
 
-const NAME = cn(
-  'font-mono text-body-medium font-semibold underline decoration-outline underline-offset-2 hover:decoration-on-surface',
-  focusRing(),
-);
+const NAME = cn('font-mono font-semibold underline decoration-outline underline-offset-2 hover:decoration-on-surface', focusRing());
 
 /**
  * A tag said as the step's file says it: that it waits for your approval, the routes a condition answers, the routes it runs only on, the
  * step it goes back to and its rounds, what it waits on, and the list it runs once for each item of.
  * @param tag One tag of `stepTags`.
  */
-export const tagWords = (tag: StepTag) => {
+const tagWords = (tag: StepTag) => {
   if (tag.kind === 'gate') return 'waits for your approval';
   if (tag.kind === 'routes') return `routes: ${tag.routes.join(' · ')}`;
   if (tag.kind === 'only') return `only on ${tag.routes.join(' · ')}`;
@@ -47,7 +45,7 @@ function AgentCell({
 }) {
   if (node?.kind === 'workflow' && node.workflow)
     return (
-      <span className="text-body-small text-on-surface-variant">
+      <Body size="small" component="span" colorRole="on-surface-variant">
         starts{' '}
         <RouteLink
           {...workflowLink(place, workflow.from, node.workflow)}
@@ -55,15 +53,24 @@ function AgentCell({
         >
           {node.workflow}
         </RouteLink>
-      </span>
+      </Body>
     );
   const agent = step.hired ?? step.spec.agent;
-  if (!agent) return <span className="text-body-small text-on-surface-variant">—</span>;
+  if (!agent)
+    return (
+      <Body size="small" component="span" colorRole="on-surface-variant">
+        —
+      </Body>
+    );
   const how = [step.spec.model, step.spec.effort].filter(Boolean).join(' · ');
   return (
     <span className="flex min-w-0 flex-col gap-0.5">
       <AgentLink from={workflow.from} name={agent} place={place} />
-      {how && <span className="truncate text-body-small text-on-surface-variant">{how}</span>}
+      {how && (
+        <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
+          {how}
+        </Body>
+      )}
     </span>
   );
 }
@@ -77,13 +84,12 @@ export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowList
   const kinds = new Map(workflow.graph.nodes.map((node) => [node.name, node]));
   return (
     <div data-steps-table className="min-w-0">
-      <div
-        aria-hidden="true"
-        className={cn('hidden border-b border-outline-variant pb-2 text-label-medium text-on-surface-variant uppercase', COLUMNS)}
-      >
-        <span>Step</span>
-        <span>Agent</span>
-        <span>Budget</span>
+      <div aria-hidden="true" className={cn('hidden border-b border-outline-variant pb-2', COLUMNS)}>
+        {['Step', 'Agent', 'Budget'].map((head) => (
+          <Label key={head} size="medium" component="span" colorRole="on-surface-variant" className="uppercase">
+            {head}
+          </Label>
+        ))}
       </div>
       <ol aria-label={`Steps of ${workflow.name}`} className="divide-y divide-outline-variant">
         {workflow.steps.map((step) => {
@@ -108,25 +114,29 @@ export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowList
                     <RouteLink {...workflowLink(place, workflow.from, workflow.name, step.name)} className={NAME}>
                       {step.name}
                     </RouteLink>
-                    {word && <span className="text-body-small text-on-surface-variant">{word}</span>}
+                    {word && (
+                      <Body size="small" component="span" colorRole="on-surface-variant">
+                        {word}
+                      </Body>
+                    )}
                   </span>
                   {tags.length > 0 && (
-                    <span className="flex flex-wrap gap-x-3 text-body-small text-on-surface-variant">
+                    <Body size="small" component="span" colorRole="on-surface-variant" className="flex flex-wrap gap-x-3">
                       {tags.map((tag) => (
                         <span key={tag.kind} data-tag={tag.kind}>
                           {tagWords(tag)}
                         </span>
                       ))}
-                    </span>
+                    </Body>
                   )}
                 </div>
               </div>
               <div data-agent-cell className="min-w-0 pl-9 @3xl/page:pl-0">
                 <AgentCell step={step} node={node} workflow={workflow} place={place} />
               </div>
-              <div data-budget-cell className="pl-9 text-body-small text-on-surface-variant @3xl/page:pl-0 @3xl/page:text-body-medium">
+              <Body size="small" component="div" colorRole="on-surface-variant" data-budget-cell className="pl-9 @3xl/page:pl-0">
                 {step.spec.budget != null ? budgetWord(step.spec.budget) : '—'}
-              </div>
+              </Body>
             </li>
           );
         })}
@@ -139,7 +149,9 @@ export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowList
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="min-w-0 space-y-1">
-      <h3 className="text-label-medium text-on-surface-variant uppercase">{title}</h3>
+      <Label size="medium" component="h3" colorRole="on-surface-variant" className="uppercase">
+        {title}
+      </Label>
       {children}
     </section>
   );
@@ -155,60 +167,62 @@ export function WorkflowAside({ workflow, starts, factory }: { workflow: Workflo
   const triggers = starts.filter((one) => one.kind === 'cards');
   const schedules = starts.filter((one) => one.kind === 'time');
   return (
-    <aside aria-label="About this workflow" data-workflow-aside className="min-w-0 space-y-4 text-body-small">
-      {triggers.length > 0 && (
-        <Part title="Trigger">
-          {triggers.map((one) => (
-            <p key={one.words} className="flex items-center gap-1.5">
-              <Zap size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
-              <span className="min-w-0 break-words">{one.words}</span>
-            </p>
-          ))}
-        </Part>
-      )}
-      {schedules.length > 0 && (
-        <Part title="Schedule">
-          {schedules.map((one) => (
-            <p key={one.words} className="flex items-center gap-1.5">
-              <Clock size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
-              <span className="min-w-0 break-words">{one.words}</span>
-            </p>
-          ))}
-        </Part>
-      )}
-      {needs.length > 0 && (
-        <Part title="Needs">
-          <ul className="space-y-1">
-            {needs.map((need) => (
-              <li key={need.name}>
-                <span className="font-mono">{need.name}</span>
-                <span className="block text-on-surface-variant">{need.message}</span>
-              </li>
+    <aside aria-label="About this workflow" data-workflow-aside className="min-w-0">
+      <Body size="small" component="div" className="space-y-4">
+        {triggers.length > 0 && (
+          <Part title="Trigger">
+            {triggers.map((one) => (
+              <p key={one.words} className="flex items-center gap-1.5">
+                <Zap size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <span className="min-w-0 break-words">{one.words}</span>
+              </p>
             ))}
-          </ul>
-        </Part>
-      )}
-      {factory !== undefined && (
-        <Part title="Changes">
-          <TextLink to="/factories/$factory/proposals" params={{ factory }} search={{ workflow: workflow.name }}>
-            Proposals for {workflow.name}
-          </TextLink>
-        </Part>
-      )}
-      {files.length > 0 && (
-        <Part title="Files">
-          <ul className="space-y-0.5 font-mono break-all">
-            {files.map((path) => (
-              <li key={path}>{path}</li>
+          </Part>
+        )}
+        {schedules.length > 0 && (
+          <Part title="Schedule">
+            {schedules.map((one) => (
+              <p key={one.words} className="flex items-center gap-1.5">
+                <Clock size={14} aria-hidden="true" className="shrink-0 text-on-surface-variant" />
+                <span className="min-w-0 break-words">{one.words}</span>
+              </p>
             ))}
-          </ul>
+          </Part>
+        )}
+        {needs.length > 0 && (
+          <Part title="Needs">
+            <ul className="space-y-1">
+              {needs.map((need) => (
+                <li key={need.name}>
+                  <span className="font-mono">{need.name}</span>
+                  <span className="block text-on-surface-variant">{need.message}</span>
+                </li>
+              ))}
+            </ul>
+          </Part>
+        )}
+        {factory !== undefined && (
+          <Part title="Changes">
+            <TextLink to="/factories/$factory/proposals" params={{ factory }} search={{ workflow: workflow.name }}>
+              Proposals for {workflow.name}
+            </TextLink>
+          </Part>
+        )}
+        {files.length > 0 && (
+          <Part title="Files">
+            <ul className="space-y-0.5 font-mono break-all">
+              {files.map((path) => (
+                <li key={path}>{path}</li>
+              ))}
+            </ul>
+          </Part>
+        )}
+        <Part title="Folder">
+          <p data-folder className="font-mono break-all text-on-surface-variant">
+            {workflow.dir}
+          </p>
         </Part>
-      )}
-      <Part title="Folder">
-        <p data-folder className="font-mono break-all text-on-surface-variant">
-          {workflow.dir}
-        </p>
-      </Part>
+      </Body>
     </aside>
   );
 }

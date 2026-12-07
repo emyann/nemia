@@ -38,7 +38,7 @@ export const TEAM_NAMES: Baseline = {
   'apps/web/test/bar.test.ts': { count: 3, ...TEAM_MOVES.fixtures },
   'apps/web/test/builder.test.ts': { count: 4, ...TEAM_MOVES.fixtures },
   'apps/web/test/components-agent.test.ts': { count: 42, ...TEAM_MOVES.fixtures },
-  'apps/web/test/components-step.test.ts': { count: 13, ...TEAM_MOVES.fixtures },
+  'apps/web/test/components-step.test.ts': { count: 10, ...TEAM_MOVES.fixtures },
   'apps/web/test/e2e/pages/475-step-hire.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'apps/web/test/e2e/seed.ts': { count: 1, ...TEAM_MOVES.fixtures },
   'apps/web/test/factories.test.ts': { count: 16, ...TEAM_MOVES.fixtures },

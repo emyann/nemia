@@ -3,11 +3,11 @@ import { expect, within } from 'storybook/test';
 import { FrameTabs } from './FrameTabs';
 
 /** What a story of the strip draws: the page at `path`, standing in for the page the frame holds under it. */
-type Args = { path: string };
+type Args = { path: string; width?: number };
 
-/** The strip over a page at `path` that says which it is, as wide as a page's column. */
-const drawn = ({ path }: Args) => (
-  <div style={{ width: 720 }}>
+/** The strip over a page at `path` that says which it is, as wide as a page's column (`width`, 720 by default). */
+const drawn = ({ path, width = 720 }: Args) => (
+  <div style={{ width }}>
     <FrameTabs path={path}>
       <p data-page className="px-4 py-6 text-body-medium">
         The page at {path}.
@@ -65,4 +65,28 @@ export const OnePage: Story = {
     await expect(within(canvasElement).queryByRole('tablist')).toBeNull();
     await expect(within(canvasElement).getByText('The page at /stats.')).toBeVisible();
   },
+};
+
+/** Reads the strip in a column: it stays inside the column, scrolls what does not fit, and no tab is cut off its own label. */
+async function stripHolds(canvasElement: HTMLElement) {
+  const list = within(canvasElement).getByRole('tablist', { name: 'Library' });
+  const column = canvasElement.firstElementChild!.getBoundingClientRect();
+  let scroller: HTMLElement | null = list;
+  while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
+  if (scroller === null) await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
+  else await expect(scroller.getBoundingClientRect().right).toBeLessThanOrEqual(column.right + 1);
+  await expect(list.getBoundingClientRect().left).toBeGreaterThanOrEqual(column.left - 1);
+  for (const tab of within(list).getAllByRole('tab')) await expect(tab.scrollWidth).toBeLessThanOrEqual(tab.clientWidth + 1);
+}
+
+/** In a 640 px column the Library's strip holds its four tabs, scrolling what does not fit. */
+export const At640: Story = {
+  args: { path: '/agents', width: 640 },
+  play: async ({ canvasElement }) => stripHolds(canvasElement),
+};
+
+/** The same in a 360 px column, a phone's. */
+export const At360: Story = {
+  args: { path: '/agents', width: 360 },
+  play: async ({ canvasElement }) => stripHolds(canvasElement),
 };

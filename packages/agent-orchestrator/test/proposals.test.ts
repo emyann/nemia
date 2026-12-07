@@ -17,11 +17,12 @@ import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
-import type { ProposedObject } from 'objects';
+import { objectLines, type ProposedObject } from 'objects';
 import { runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
+import { ProposalLines, proposalsCounted } from '../src/approval/lines.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
@@ -576,7 +577,7 @@ test('REFUSED as it is written: a workflow the Workflow door refuses leaves the 
   assert.equal(after.status.phase, 'failed');
   assert.deepEqual(after.status.written, []);
   assert.equal(planIn(tree), was);
-  assert.deepEqual(await run(proposalsPass(PLACE, () => undefined)), [], 'no pass applies a failed proposal again');
+  assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed(undefined))), [], 'no pass applies a failed proposal again');
 });
 
 test('a run-end proposal stays approved while its run goes or sits failed, applies on the pass after it succeeds, and is dropped once its run is called off', async () => {
@@ -596,17 +597,17 @@ test('a run-end proposal stays approved while its run goes or sits failed, appli
   const approved = await run(approveProgram(OWNER, 'runend', p.metadata.name, PLACE));
   assert.equal(approved.status.phase, 'approved', 'its run is read on a pass, not at approval');
   for (const state of ['running', 'waiting', 'failed', undefined] as const) {
-    assert.deepEqual(await run(proposalsPass(PLACE, () => state)), [], `${state ?? 'unread'}: nothing moves`);
+    assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed(state))), [], `${state ?? 'unread'}: nothing moves`);
     assert.equal((await run(proposalGet('runend', p.metadata.name))).status.phase, 'approved');
   }
   assert.doesNotMatch(planIn(tree), /At the end/);
-  assert.deepEqual(await run(proposalsPass(PLACE, () => 'succeeded')), [`runend/${p.metadata.name}`]);
+  assert.deepEqual(await run(proposalsPass(PLACE, () => Effect.succeed('succeeded'))), [`runend/${p.metadata.name}`]);
   assert.equal((await run(proposalGet('runend', p.metadata.name))).status.phase, 'applied');
   assert.match(planIn(tree), /At the end\./);
 
   const q = await make('Never.\n');
   await run(approveProgram(OWNER, 'runend', q.metadata.name, PLACE));
-  await run(proposalsPass(PLACE, () => 'cancelled'));
+  await run(proposalsPass(PLACE, () => Effect.succeed('cancelled')));
   assert.equal((await run(proposalGet('runend', q.metadata.name))).status.phase, 'dropped');
   assert.doesNotMatch(planIn(tree), /Never/);
 });
@@ -658,7 +659,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
       await run(
         proposalsPass(
           PLACE,
-          () => 'succeeded',
+          () => Effect.succeed('succeeded'),
           () => held,
         ),
       ),
@@ -671,7 +672,7 @@ test('a proposal an apply claimed is refused a decline, and a pass fails the cla
     await run(
       proposalsPass(
         PLACE,
-        () => 'succeeded',
+        () => Effect.succeed('succeeded'),
         () => 'gone',
       ),
     ),
@@ -706,7 +707,7 @@ test('a claim that names no holder is failed by the next pass', async () => {
     await run(
       proposalsPass(
         PLACE,
-        () => 'succeeded',
+        () => Effect.succeed('succeeded'),
         () => 'same',
       ),
     ),
@@ -742,7 +743,7 @@ test('an agent approves where its roles grant the approval and the change, under
   assert.equal(approved.status.phase, 'approved');
   assert.deepEqual([approved.status.approvedBy?.by, approved.status.approvedBy?.agent], ['rule', 'reviewer']);
   await run(roleBindingRemove('deleg', 'reviewer-approves'));
-  await run(proposalsPass(PLACE, () => 'succeeded'));
+  await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
   const back = await run(proposalGet('deleg', p.metadata.name));
   assert.equal(back.status.phase, 'waiting');
   assert.equal(back.status.approvedBy, undefined);
@@ -792,7 +793,7 @@ test('a user other than the owner approving is judged by the bindings that name 
   );
   const approved = await run(approveProgram(asUser('reviewer-ops'), 'tokapp', p.metadata.name, PLACE));
   assert.deepEqual([approved.status.phase, approved.status.approvedBy?.user], ['approved', 'reviewer-ops']);
-  await run(proposalsPass(PLACE, () => 'succeeded'));
+  await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
   assert.equal((await run(proposalGet('tokapp', p.metadata.name))).status.phase, 'applied', 'the binding still holds');
   assert.match(planIn(tree), /Approved by a user/);
   const q = await run(
@@ -805,7 +806,7 @@ test('a user other than the owner approving is judged by the bindings that name 
   );
   await run(approveProgram(asUser('reviewer-ops'), 'tokapp', q.metadata.name, PLACE));
   await run(roleBindingRemove('tokapp', 'reviewer-ops-as-user'));
-  await run(proposalsPass(PLACE, () => 'succeeded'));
+  await run(proposalsPass(PLACE, () => Effect.succeed('succeeded')));
   const back = await run(proposalGet('tokapp', q.metadata.name));
   assert.equal(back.status.phase, 'waiting', 'the binding taken back, the approval goes back to the owner');
   assert.doesNotMatch(planIn(tree), /Second/);
@@ -1026,4 +1027,32 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
   assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);
+});
+
+test("a waiting proposal's lines are counted against the definition as it stands now, from the memo until its file moves", async () => {
+  const tree = factory('counted');
+  const proposed = await run(
+    proposeProgram(agentOf('implementer', 'counted'), 'counted', { objects: [await devChanged('counted', 'Mine.\n')] }, PLACE),
+  );
+  const memo = new Map();
+  const key = 'counted/' + proposed.metadata.name;
+  const counted = async () => {
+    const [one] = await run(proposalsCounted(PLACE, 'counted', [proposed]).pipe(Effect.provideService(ProposalLines, memo)));
+    return (one?.status.changes[0] as { lines?: unknown } | undefined)?.lines;
+  };
+  const expected = async () => {
+    const now = await run(currentOf(PLACE, 'counted', 'Workflow', 'dev'));
+    return objectLines('Workflow', 'dev', 'update', now.spec, proposed.spec.objects[0]?.spec);
+  };
+  const first = await expected();
+  assert.ok(first.added > 0 && first.removed > 0);
+  assert.deepEqual(await counted(), first);
+  const row = memo.get(key);
+  assert.deepEqual(await counted(), first);
+  assert.equal(memo.get(key), row);
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nMine.\n');
+  const moved = await expected();
+  assert.notDeepEqual(moved, first);
+  assert.deepEqual(await counted(), moved);
+  assert.notEqual(memo.get(key), row);
 });

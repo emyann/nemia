@@ -1196,10 +1196,16 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
     );
     assert.deepEqual(
       feedChanges(fold, new Map(), at),
+      [],
+      'a run absent from the pass is not removed: the working set holds only the runs not finished',
+    );
+    assert.deepEqual(
+      feedChanges(fold, new Map(), at, new Set(['r-1', 'r-3', 'r-9'])),
       [
         { at, run: 'r-1', word: 'removed' },
         { at, run: 'r-3', word: 'removed' },
       ].map(upgraded),
+      'a run the store no longer has is removed once, and one the feed never named says nothing',
     );
   });
   test("a removed run's one-shots go with it: a run back under an id it had says its acts again, and never reads them as already written", () => {
@@ -1388,12 +1394,12 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
       steps: [{ name: 'plan', word: 'done', note: 'said to 2 times' }],
     };
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', { ...reworded, atRest: true as const }]]), at, new Set(['r-2'])),
+      feedChanges(fold, new Map([['r-1', { ...reworded, atRest: true as const }]]), at),
       [],
       'at rest, the same words with new notes are a change of wording, not of the run',
     );
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', reworded]]), at, new Set(['r-2'])),
+      feedChanges(fold, new Map([['r-1', reworded]]), at),
       [
         { at, run: 'r-1', word: 'succeeded', note: 'a note it never had' },
         { at, run: 'r-1', step: 'plan', word: 'done', note: 'said to 2 times' },
@@ -1402,18 +1408,18 @@ describe('foldFeed keeps the last word of each run and step, forgets a removed r
     );
     const moved = { ...reworded, atRest: true as const, steps: [{ name: 'plan', word: 'failed', note: 'said to 2 times' }] };
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', moved]]), at, new Set(['r-2'])),
+      feedChanges(fold, new Map([['r-1', moved]]), at),
       [upgraded({ at, run: 'r-1', step: 'plan', word: 'failed', note: 'said to 2 times' })],
       'at rest, a word that moved is a line, with its note',
     );
     const added = { ...reworded, atRest: true as const, steps: [...reworded.steps, { name: 'ship', word: 'done' }] };
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', added]]), at, new Set(['r-2'])),
+      feedChanges(fold, new Map([['r-1', added]]), at),
       [upgraded({ at, run: 'r-1', step: 'ship', word: 'done' })],
       'at rest, a step the feed never named says its word',
     );
     assert.deepEqual(
-      feedChanges(fold, new Map([['r-1', { ...reworded, atRest: true as const }]]), at),
+      feedChanges(fold, new Map([['r-1', { ...reworded, atRest: true as const }]]), at, new Set(['r-2'])),
       [upgraded({ at, run: 'r-2', word: 'removed' })],
       'a run gone from the store is removed, at rest or not',
     );

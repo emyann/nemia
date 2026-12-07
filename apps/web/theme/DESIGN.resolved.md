@@ -257,8 +257,9 @@ and a part takes its colour from exactly one of them.
 1. **Neutrals** draw the page: its surfaces, its text, its lines. Nine
    tenths of any view, and often more.
 2. **Ink** draws what a person selects, sets and reads the state of.
-3. **The four meanings** are the only hues. A part is coloured only when it
-   says one of them.
+3. **The four meanings** are the only hues of state. A part is coloured only
+   when it says one of them. A diff's two tints are drawn on a diff alone
+   (*A diff's two tints*, below) and say no state.
 
 ### Neutrals: the surface ladder
 
@@ -375,7 +376,7 @@ board's failure with no mapping. The other three are the board's alone.
 
 Every meaning is a state: what something is doing, or what it asks of a
 person. **Data never takes a hue; only what the data means for a person
-does.** A cost, a clock, a count and a try's number are data, drawn in
+does,** with the one exception of a diff's two tints, below. A cost, a clock, a count and a try's number are data, drawn in
 ink. So money is no meaning: a cost's sticker keeps its shape, rounded
 and mono, on the Control rung with plain ink, and takes a colour only
 when the cost becomes a state: over its budget it is `failure`, and a
@@ -405,6 +406,30 @@ spend that needs a person's word is `yours`.
   are (`--meaning-sage`): `#9aa3ad`, ink `#0c0d0e` dark; `#6b6e72`, ink
   `#ffffff` light. It is no `outline`, which is a line and too light
   under white ink.
+
+### A diff's two tints
+
+A diff is read as two colours by every tool a person has used: green for what
+a change adds, rose for what it removes. They are no meaning and no fifth
+hue of state. They are grounds, written beside the theme as the meanings are
+(`src/styles.css`, `--diff-*`), and the board draws them on a diff's lines,
+its counts (`+n −n`) and its bar, nowhere else, through the look's Diff part
+(`DiffLines`, `DiffCount`, `DiffBar`). A line's band is the ground, the
+words that changed inside it take the stronger band, and the mark takes the
+third colour. Text on a band stays `on-surface`; only the mark is ink of a tint.
+The rose is kept off the failure red: a removed line did not fail. Ink on a
+line band reads at 7:1, ink on a word band and a mark on its band and on every
+rung of the ladder at 4.5:1, in both schemes. A third hue is refused
+(`test/palette.test.ts`).
+
+| Variable | Is | Dark | Light |
+| :--- | :--- | :--- | :--- |
+| `--diff-added` | the band of an added line | `#0f2c1c` | `#e3f6e9` |
+| `--diff-added-word` | the words added inside a line | `#1f5c38` | `#9fdcb3` |
+| `--diff-added-mark` | the mark of an added line, and its count | `#74db9c` | `#126135` |
+| `--diff-removed` | the band of a removed line | `#36141c` | `#fbe6ea` |
+| `--diff-removed-word` | the words removed inside a line | `#6d2537` | `#f2b8c4` |
+| `--diff-removed-mark` | the mark of a removed line, and its count | `#f3a5b6` | `#a3264a` |
 
 ### The names the board writes
 

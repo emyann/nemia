@@ -3,7 +3,8 @@
 `packages/objects` (npm name `objects`) holds what every kind Nemia serves is, as Effect Schemas: the metadata every object carries,
 the envelope of a list (`src/meta.ts`), and, as the kinds move in, each kind's object and the HttpApi definition that serves them. The
 orchestrator, the api, the board and the client import it through its one entry, `objects` (`src/index.ts`); the runtime never does
-(`docs/architecture.md`, *The layers*).
+(`docs/architecture.md`, *The layers*). It also holds the one diff of a proposed object (`src/proposal-diff.ts`), which the board draws and the
+orchestrator counts; it imports nothing, as the rest does.
 
 ## Files to copy from
 

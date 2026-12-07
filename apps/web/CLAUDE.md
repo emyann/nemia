@@ -91,7 +91,10 @@ lines of text; `Pending` for a wait still out drawn small, the kit's circular `P
 `ScanLines` for the ground of a page; `Pager`, `TextLink` and `CopyId`; `HeldTooltip` in place of the kit's `Tooltip` inside a
 `TooltipTrigger` whose trigger is no kit control, drawn only where its trigger stands, once it has stood still two frames (a scroll that follows the focus would close it) and, with `repeats`, only while the text it says again is cut; `RadioTileGroup` and `RadioTile` for one choice among a few, each a tile with its title and its line (the kit's `radio-tile-block`, copied in); `CheckTileGroup` and `CheckTile` for several choices among a few, their twin on the kit's checkbox; `Glyph` for one of the navigation's glyphs by its `GlyphName`, `FactoryMark` for a factory's mark, 24 pixels in the sidebar, 36 in a row of Home, 56 on the identity sheet (its letters from `markLetters`, `lib/factoryMark.ts`, proved by `contracts/factory-mark.contract.ts`) and `AtWorkSign` for the square that says a session is at work; `Trace` for
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
-`TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation. Each is shown in its stories beside it
+`TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
+changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
+`lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
+`DiffBar` for its bar. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
 here.
@@ -333,7 +336,11 @@ here.
   `src/styles.css` writes each beside the theme, light at its root and dark under the media query (`--meaning-*`, `bg-yours`), at the
   values of `DESIGN.md`'s table, which `test/meanings.test.ts` holds, with contrast; `failure` is Material's error. A cost is no meaning:
   it is drawn in ink, `failure` past its budget, and its sticker takes the look's `ink` tone (`Sticker`'s `hue: 'ink'`), the Control rung
-  under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`.
+  under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. A diff's
+  two tints, green for what it adds and rose for what it removes (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink, written
+  beside the meanings at `DESIGN.md`'s table (*A diff's two tints*), held by `test/meanings.test.ts` with contrast, and drawn only by the
+  look's `Diff` part (`DiffLines`, `DiffCount`, `DiffBar`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
+  hue, and refuses a tint named in any other file.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A
   button of the kit's drawn filled, as words alone or in a variant it cannot read is refused where it is written, with no

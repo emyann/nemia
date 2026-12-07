@@ -28,6 +28,7 @@ import {
 import { StoreRoot } from '../../config/root.store.ts';
 import { endLeftBehind, LEFT_GRACE } from './left-behind.verb.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
+import { RunId } from '../../record/record.model.ts';
 import type { FreeJudged } from '../../../contracts/free-turn.contract.ts';
 
 /** The sweep's pace when it is given none. */
@@ -139,7 +140,7 @@ const saidOnce = Effect.fnUntraced(function* (left: ReadonlyArray<{ id: string; 
  * - a candidate whose worktree another process works in (a person's shell, another run's session) is left this sweep, and said once
  *   while the same processes hold it (`heldWords`): it is not judged, so nothing is removed under a process at work;
  * - the sweep takes `FREE_A_SWEEP` of them not judged yet, or, once every one was, the one whose judgement no longer stands: a run left
- *   keeps its judgement while its stamp (`runs.stamps()`) is the one it was judged at and `FREE_AGAIN` has not passed, and costs no
+ *   keeps its judgement while its stamp (`runs.stamp()`) is the one it was judged at and `FREE_AGAIN` has not passed, and costs no
  *   judgement, no `inventory` and no walk (`freeTurn`);
  * - each is judged as `nemia prune <id>` judges it, with no flag (`judging`), and sized when ready (`sized`), side by side;
  * - those ready are removed by one `remove` a repository (`freedByRepo`), repositories side by side;
@@ -171,7 +172,9 @@ export const freeOnce = Effect.fn('freeOnce')(function* (
     return why && fs.existsSync(path.join(home, 'worktrees', a.run.id)) ? [{ id: a.run.id, words: untakenWords(a.run, why) }] : [];
   });
   forgotten(memory, [...candidates, ...untakenLeft.map((u) => u.id)]);
-  const stamps = yield* (yield* RunDoor).runs.stamps();
+  const door = (yield* RunDoor).runs;
+  const stamps = new Map<string, string | undefined>();
+  for (const id of candidates) stamps.set(id, yield* door.stamp(RunId.read(id)));
   const now = yield* Clock.currentTimeMillis;
   const turn = freeTurn(
     candidates.filter((id) => !holds.has(id)).map((id) => ({ id, stamp: stamps.get(id) ?? null, judged: memory.left.get(id) ?? null })),
@@ -293,17 +296,25 @@ export const paced = <A, E, R>(once: () => Effect.Effect<A, E, R>, pace: Pace<A>
   );
 
 /**
- * The retention, for as long as the daemon runs: a sweep (`freeOnce`) over what `answers` gives then — the latest pass's runs — woken
- * after each run pass (`passes`, which the daemon publishes to as the pass ends) and again after `FREE_EVERY` (`paced`), whichever
- * comes first. A run finished is read off the pass that found it at rest, so no write of the store wakes it.
- * @param answers What the latest pass answered, read again at each sweep.
- * @param passes Where the daemon says a run pass ended; none where the sweep runs on its timer alone.
+ * The retention, for as long as the daemon runs: a sweep (`freeOnce`) over what `answers` gives then — the runs the working set holds,
+ * which a finished run stays among until its worktrees are freed — woken when a run reaches finished (`finished`, which the run
+ * controller publishes to) and again after `FREE_EVERY` (`paced`), whichever comes first. Each run it freed is said to `settled`, which the
+ * run controller reads to let the run leave the working set.
+ * @param answers What the working set holds of each run, read again at each sweep.
+ * @param finished Where the daemon says a run reached finished; none where the sweep runs on its timer alone.
+ * @param settled Where the sweep says it freed a run's worktrees; none where nothing reads it.
  */
-export const free = (answers: () => readonly Answered[], passes?: PubSub.PubSub<string>) => {
+export const free = (answers: () => readonly Answered[], finished?: PubSub.PubSub<string>, settled?: PubSub.PubSub<string>) => {
   const memory = freshFreeMemory();
-  return paced(() => freeOnce(answers(), memory), {
-    every: FREE_EVERY,
-    words: 'The worktrees of finished runs could not be freed this sweep',
-    ...(passes ? { wakes: { hub: passes, under: [''] } } : {}),
-  });
+  return paced(
+    () =>
+      freeOnce(answers(), memory).pipe(
+        Effect.tap(({ freed }) => (settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void)),
+      ),
+    {
+      every: FREE_EVERY,
+      words: 'The worktrees of finished runs could not be freed this sweep',
+      ...(finished ? { wakes: { hub: finished, under: [''] } } : {}),
+    },
+  );
 };

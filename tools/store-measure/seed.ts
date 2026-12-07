@@ -7,10 +7,11 @@
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
  * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses and stats as a
- * daemon that has run on the store leaves them. A finished run is a build run's shape: four session steps in a chain (`plan`, `make`,
- * `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run in flight has one command node, `sleep
- * 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0` gives the same runs in flight and none
- * finished: the store bar 3 of `bars.ts` compares against.
+ * daemon that has run on the store leaves them, and a finished run's open mark is closed where its stamp is still the one read, as
+ * the daemon closes it (a finished run holds none, so a start reads none of them). A finished run is a build run's shape: four
+ * session steps in a chain (`plan`, `make`, `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run
+ * in flight has one command node, `sleep 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0`
+ * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against.
  *
  * It refuses, exit 2, an `--out` inside either live store, inside the checkout, or already holding files, before it writes anything;
  * exit 1 where a pass fails (naming the batch it reached) or the fence refused anything.
@@ -246,6 +247,20 @@ async function factoryMade(orch: typeof import('agent-orchestrator'), wf: string
 }
 
 /**
+ * Closes the open mark of the finished run `id` through the Run door, where its stamp is the one read, as the daemon does.
+ * @param orch The orchestrator's entry.
+ * @param rootLayer The layer that gives the store's root.
+ * @param id The finished run.
+ */
+async function closed(orch: typeof import('agent-orchestrator'), rootLayer: ReturnType<typeof orch.storeRootLayer>, id: string) {
+  await Effect.runPromise(
+    Effect.flatMap(orch.RunDoor, (door) =>
+      Effect.flatMap(door.runs.stamp(id as never), (stamp) => (stamp === undefined ? Effect.void : door.runs.close(id as never, stamp))),
+    ).pipe(Effect.provide(rootLayer)) as Effect.Effect<unknown>,
+  );
+}
+
+/**
  * Write the seed asked: the volume, the factory, the runs and their journals, a pass after each batch, and `seed.json`.
  * @param asked What the seed was asked.
  * @param progress Where a line of progress goes, one per batch.
@@ -299,6 +314,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         } catch (err) {
           throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
         }
+        for (let n = from; n <= to; n++) await closed(orch, rootLayer, finishedId(n));
         progress(`finished ${to} of ${asked.finished}`);
       }
       const open: string[] = [];

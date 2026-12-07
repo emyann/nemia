@@ -910,7 +910,12 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     aCard('up-card-a1b2', { workflow: 'dev', queued: at(30), factory: 'solo' }, 'Show the flag');
     let passes = 0;
     const stop = new Error('the test stops the daemon');
-    Object.assign(b.e, { tick: () => (++passes > 1 ? Effect.die(stop) : Effect.succeed(QUIET)) });
+    Object.assign(b.e, {
+      tick: () =>
+        ++passes > 1
+          ? Effect.die(stop)
+          : Effect.succeed({ ...QUIET, views: [{ id: 'at-work', phase: 'running' }] as unknown as (typeof QUIET)['views'] }),
+    });
     const printed: string[] = [];
     const log = vi.spyOn(console, 'log');
     try {

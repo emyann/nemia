@@ -14,7 +14,8 @@ import {
 import { type RetryMode } from '../../lib/api/asks.ts';
 import type { RunDetail, StepView } from '../../lib/runView';
 import { askedSaid, type Answer } from '../../lib/asks';
-import { barOf, changeOf, decidableRun, decisionStamp, diffLine, isDecidable, mostLines, type DiffLine } from '../../lib/decide';
+import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines } from '../../lib/decide';
+import { markedRows, unifiedRows } from '../../lib/diffRows';
 import { cn } from '../../lib/utils';
 import { MODES, Refusal, useAsk } from './Ask';
 import { CommandLine } from '../command/CommandLine';
@@ -25,7 +26,7 @@ import { RaiseRow } from './Raise';
 import { container, dashed, ringed } from '../../lib/meaning';
 import { OFFERS } from '../../lib/words';
 import { Body, Button, Radio, RadioGroup, Tag, TextField } from '@/components/ui/ds';
-import { Pending } from '@/components/look';
+import { DiffBar, DiffCount, DiffLines, Pending } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /**
@@ -401,7 +402,7 @@ function GroupRows({ groups }: { groups: readonly Group[] }) {
               <span className="font-mono tabular-nums">
                 {counted > 0 && (
                   <>
-                    <span className="text-on-surface">+{g.added}</span> <span className="text-on-surface-variant">−{g.removed}</span>
+                    <DiffCount added={g.added} removed={g.removed} />
                   </>
                 )}
                 {g.binary > 0 && <span className="text-on-surface-variant">{counted > 0 ? ` · ${g.binary} binary` : 'binary'}</span>}
@@ -417,17 +418,7 @@ function GroupRows({ groups }: { groups: readonly Group[] }) {
 /** A group's lines as a bar: added then removed, as long as the group's share of the most lines any group on the branch changed. */
 export function GroupBar({ group, most }: { group: Pick<Group, 'added' | 'removed'>; most: number }) {
   const { added, removed } = barOf(group, most);
-  return (
-    <span
-      data-bar
-      role="img"
-      aria-label={`+${group.added} −${group.removed}`}
-      className="flex h-2 w-full overflow-hidden bg-surface-container-highest"
-    >
-      <span data-added className="h-full bg-on-surface" style={{ width: `${added}%` }} />
-      <span data-removed className="h-full bg-outline" style={{ width: `${removed}%` }} />
-    </span>
-  );
+  return <DiffBar added={added} removed={removed} label={`+${group.added} −${group.removed}`} />;
 }
 
 const AGENT_FACING = 'the next agent reads this';
@@ -506,18 +497,10 @@ function InFull({ sensitive, touched }: { sensitive: readonly SensitiveDiff[]; t
   );
 }
 
-/** A diff's line coloured by its kind: a run's diff here, and a proposal's field (`ProposalDiff`). */
-export const DIFF_LINE_CLASS: Record<DiffLine, string> = {
-  meta: 'font-semibold text-on-surface-variant',
-  hunk: 'bg-surface-container-highest text-on-surface-variant',
-  added: 'bg-surface-container-high text-on-surface',
-  removed: 'text-on-surface-variant',
-  context: '',
-};
-
 /**
- * One file's unified diff, folded under its name, coloured by line; where the api cut it, how much more the CLI's `decide` prints. Its
- * summary is a flex row, which draws no marker of its own: a chevron says it opens, and turns when it has.
+ * One file's unified diff, folded under its name, in green and rose with both line numbers (`DiffLines`); where the api cut it, how much
+ * more the CLI's `decide` prints. Its summary is a flex row, which draws no marker of its own: a chevron says it opens, and turns when
+ * it has.
  */
 export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { added: number | null; removed: number | null } }) {
   return (
@@ -527,30 +510,14 @@ export function DiffFileView({ file, counts }: { file: DiffFile; counts?: { adde
         <span className="min-w-0 flex-1 truncate font-mono" title={file.path}>
           {file.path}
         </span>
-        {counts && (
-          <span className="shrink-0 font-mono tabular-nums">
-            {counts.added === null ? (
-              'binary'
-            ) : (
-              <>
-                <span className="text-on-surface">+{counts.added}</span> <span className="text-on-surface-variant">−{counts.removed}</span>
-              </>
-            )}
-          </span>
-        )}
+        {counts &&
+          (counts.added === null ? (
+            <span className="shrink-0 font-mono">binary</span>
+          ) : (
+            <DiffCount added={counts.added} removed={counts.removed ?? 0} />
+          ))}
       </Body>
-      <Body size="small" component="div" className="contents">
-        <pre className="max-h-96 overflow-auto border-t border-outline-variant py-1 font-mono leading-snug">
-          {file.lines.map((line, i) => {
-            const kind = diffLine(line);
-            return (
-              <span key={i} data-line={kind} className={cn('block w-max min-w-full whitespace-pre px-2', DIFF_LINE_CLASS[kind])}>
-                {line || ' '}
-              </span>
-            );
-          })}
-        </pre>
-      </Body>
+      <DiffLines rows={markedRows(unifiedRows(file.lines))} />
       {file.cut > 0 && (
         <Body size="small" colorRole="on-surface-variant" data-cut={file.cut} className="border-t border-outline-variant px-2 py-1">
           {file.cut} more line{file.cut === 1 ? '' : 's'} — the command line&apos;s decide prints them all

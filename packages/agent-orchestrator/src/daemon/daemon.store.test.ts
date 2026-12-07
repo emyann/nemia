@@ -7,7 +7,7 @@
  * asks of it, so a test counts the passes and reads the file between them. A holder that is alive is a real process of the test's — a
  * sleeper — written with its own start from `/proc`, as `nemia up` writes its own; one that is gone is a child that has exited; and a pid
  * reused after a crash is the sleeper under a start that is not its own. Its store is at `ROOT`, given as `ENV`,
- * where `WF_VERIFY_REST=1` judges in full every run a pass answers from its memo of runs at rest, and a difference throws (`verifyRest`
+ * where `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against the records, and a difference throws (`verifyRest`
  * in tick.verb.ts).
  */
 import { afterAll, beforeAll, describe, test, vi, type TestContext } from 'vitest';
@@ -152,12 +152,15 @@ const read = () =>
 const STOP = Object.assign(new Error('the test stops the daemon'), { exitCode: 9 });
 
 /** An engine whose tick counts the passes and runs `each` on each, which may throw to stop the daemon. */
-/** A pass's report that did nothing, with what a test says of it. */
+/**
+ * A pass's report that did nothing, with what a test says of it. A task of the runtime is left at work, so that the controller ticks
+ * the runtime again every interval, as the tests count passes by.
+ */
 const pass = (said: Partial<TickReport> = {}) => ({
   tasks: 0,
   actions: 0,
   running: {},
-  views: [],
+  views: [{ id: 'task-1', phase: 'running' }] as unknown as TickReport['views'],
   ms: 0,
   observed: {},
   refused: [],
@@ -972,7 +975,6 @@ const COST = passCost({
   harnesses: { claude: { calls: 1, ms: 118, listed: 3, spawned: 1 }, check: { calls: 1, ms: 2, listed: 40, spawned: 0, unread: 1 } },
   records: 12,
   overheadMs: 0.4,
-  rested: 3,
   runs: 40,
   tasks: 5,
   queued: 2,
@@ -984,7 +986,6 @@ const COST = passCost({
 describe('what a pass kept reads back: its cost, the recent passes, the ceilings; REFUSED, read as none, where it does not read', () => {
   const text = JSON.stringify(COST);
   const { place: _, ...noPlace } = COST.phases;
-  const { rested: _rested, ...unrested } = COST;
   const unobserved = ['harness `claude`: claude agents: timed out'];
   const refused: readonly (readonly [string, string])[] = [
     ['half a file', text.slice(0, text.length / 2)],
@@ -998,9 +999,6 @@ describe('what a pass kept reads back: its cost, the recent passes, the ceilings
       "a harness's count that is not one",
       JSON.stringify({ ...COST, harnesses: { claude: { calls: 1, ms: 1, listed: 'all', spawned: 0 } } }),
     ],
-    ['no count of the runs answered from memory', JSON.stringify(unrested)],
-    ['a count of them in words', JSON.stringify({ ...COST, rested: 'some' })],
-    ['a count of them below zero', JSON.stringify({ ...COST, rested: -1 })],
     ['what it saw, not a count', JSON.stringify({ ...COST, queued: 'two' })],
     ['a reason it could not read a harness that is not words', JSON.stringify({ ...COST, unobserved: [1] })],
     ['those reasons not a list', JSON.stringify({ ...COST, unobserved: 'harness `claude`: down' })],

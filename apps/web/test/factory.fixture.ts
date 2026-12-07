@@ -142,7 +142,6 @@ export const passCost = (extra: Partial<PassCost> = {}) =>
     bytes: 800,
     spawned: 8,
     overheadMs: 2,
-    rested: 4,
     ...extra,
   }) satisfies PassCost;
 

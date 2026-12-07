@@ -1,42 +1,62 @@
 /**
  * What a proposal changes in one definition, drawn under the line its card gives it (`ProposalCard`): each field that differs under its
- * path in words, its lines diffed with a few lines of context (`fieldChanges`), coloured as a run's diff is (`DIFF_LINE_CLASS`). The side
- * it is set against is the definition as it stood before the proposal applied (`status.before`) once it has, and until then the
- * definition as it stands now, read live (`definitionNowQuery`); one the proposal makes is all added, one it removes all removed. A
- * change that widens access is edged in the proposal's widening hue (`widensHue`).
+ * path in words, its lines diffed with a few lines of context (`fieldChanges`), drawn by the look's `DiffLines` in green and rose, the
+ * words that changed inside a line on a stronger band. A list of tools is read as a set, what entered and what left, with its lines a
+ * press away. The side it is set against is the definition as it stood before the proposal applied (`status.before`) once it has, and
+ * until then the definition as it stands now, read live (`definitionNowQuery`); one the proposal makes is all added, one it removes all
+ * removed. A change that widens access is edged in the proposal's widening hue (`widensHue`).
  */
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { RESOURCE_PLURALS, type ChangeVerb, type Proposal, type ProposalChange, type ProposedObject } from 'objects';
+import {
+  RESOURCE_PLURALS,
+  fieldChanges,
+  proposedOf,
+  type ChangeVerb,
+  type FieldChange,
+  type Proposal,
+  type ProposalChange,
+  type ProposedObject,
+} from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { ReadingLines, Reading } from '@/components/look';
-import { Body } from '@/components/ui/ds';
+import { DiffCount, DiffLines, ReadingLines, Reading } from '@/components/look';
+import { Body, Button } from '@/components/ui/ds';
 import { definitionNowQuery } from '@/lib/api/proposals';
 import { edged } from '@/lib/meaning';
-import { fieldChanges, proposedOf, type FieldChange, type FieldLine } from '@/lib/proposalDiff';
+import { markedRows } from '@/lib/diffRows';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
-import { DIFF_LINE_CLASS } from './Decide';
 
-/** The mark a line of a field's diff opens with. */
-const MARK: Record<FieldLine['kind'], string> = { added: '+ ', removed: '- ', context: '  ', hunk: '… ' };
+/** How many lines of `kind` a field's diff holds. */
+const countOf = (field: FieldChange, kind: 'added' | 'removed') => field.lines.filter((line) => line.kind === kind).length;
 
-/** One field's diff: its path, then its lines. */
+/** The words over a set: how many tools entered, how many left, how many stayed. */
+const setWords = (set: NonNullable<FieldChange['set']>) => `${set.entered.length} in, ${set.left.length} out, ${set.kept} kept`;
+
+/** One field's diff: its path with its counts, then its lines; a list of tools as a set, its lines a press away. */
 function FieldDiff({ field }: { field: FieldChange }) {
+  const [lines, setLines] = useState(false);
+  const set = field.set;
   return (
     <section data-diff-field={field.path} className="border border-outline-variant">
-      <Body size="small" component="h3" className="px-2 py-1 font-mono break-all">
-        {field.path}
+      <Body size="small" component="h3" className="flex items-baseline justify-between gap-2 px-2 py-1">
+        <span className="min-w-0 break-all font-mono">{field.path}</span>
+        <DiffCount added={set ? set.entered.length : countOf(field, 'added')} removed={set ? set.left.length : countOf(field, 'removed')} />
       </Body>
-      <Body size="small" component="div" className="contents">
-        <pre className="max-h-96 overflow-auto border-t border-outline-variant py-1 font-mono leading-snug">
-          {field.lines.map((line, i) => (
-            <span key={i} data-line={line.kind} className={cn('block w-max min-w-full whitespace-pre px-2', DIFF_LINE_CLASS[line.kind])}>
-              {MARK[line.kind]}
-              {line.text}
-            </span>
-          ))}
-        </pre>
-      </Body>
+      {set && (
+        <Body
+          size="small"
+          colorRole="on-surface-variant"
+          component="div"
+          className="flex items-center justify-between gap-2 border-t border-outline-variant px-2 py-1"
+        >
+          <span data-diff-set>{setWords(set)}</span>
+          <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
+            {lines ? 'Hide the lines' : 'Show it as lines'}
+          </Button>
+        </Body>
+      )}
+      {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={markedRows(field.lines)} />}
     </section>
   );
 }

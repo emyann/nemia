@@ -44,7 +44,7 @@ export const REAL_REACH: Baseline = {
   'packages/agent-orchestrator/src/following/following.verb.test.ts': ['hand'],
   'packages/agent-orchestrator/src/meter/tally.store.test.ts': ['hand'],
   'packages/agent-orchestrator/src/tick/pause.test.ts': ['engine'],
-  'packages/agent-orchestrator/src/tick/rest-store.test.ts': ['engine'],
+  'packages/agent-orchestrator/src/tick/working-set.test.ts': ['engine'],
   'packages/agent-orchestrator/src/views/viewed-once.test.ts': ['hand'],
   'packages/agent-orchestrator/test/check-handed.test.ts': ['engine'],
   'packages/agent-orchestrator/test/check-views.test.ts': ['engine'],

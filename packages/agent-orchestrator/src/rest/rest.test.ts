@@ -1,7 +1,7 @@
 /**
  * What makes a run at rest (`atRest`), and which runs the engine's feed takes out of the tick's memo (`evictedBy`): pure, so each guard is
- * made to refuse on data. What the memo saves a pass, and that every input moves it, is
- * proven on a store in rest-store.test.ts. And the one list of a run's inputs (`RUN_INPUTS`): every marker the keyspace names for a run
+ * made to refuse on data. That every input moves a run's stamp is
+ * proven on a store in working-set.test.ts. And the one list of a run's inputs (`RUN_INPUTS`): every marker the keyspace names for a run
  * is a
  * stamped input of it (`STAMPED_KEYS`), and every stamped input a key it names.
  */

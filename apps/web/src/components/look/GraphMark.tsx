@@ -282,9 +282,7 @@ function factsOf({ size, run, workflow }: GraphMarkProps) {
   const at = new Map(
     drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
   );
-  const canvas = new Map(
-    run && edges ? edgesOf({ ...run.graph, edges } as Frozen<RunGraph>, flowSteps(run)).map((edge) => [edge.id, edge]) : [],
-  );
+  const canvas = new Map(run && edges ? edgesOf({ ...run.graph, edges }, flowSteps(run)).map((edge) => [edge.id, edge]) : []);
   const sentence = run
     ? railSaid(run.steps, cancelled, held)
     : `workflow: ${nodes.map((one) => `${one.name} (${one.kind === 'workflow' ? `hands off to ${one.word}` : one.kind})`).join(', ')}`;

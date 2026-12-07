@@ -132,7 +132,7 @@ const GATES: Record<string, Array<{ step: string }>> = {
 };
 
 /** A workflow alone as GraphMark takes it. */
-const workflowOf = (name: string) => ({ graph: GRAPHS[name]!, gates: GATES[name] ?? [] });
+const workflowOf = (name: string) => ({ graph: GRAPHS[name], gates: GATES[name] ?? [] });
 
 type Mark = keyof typeof CODES;
 
@@ -141,7 +141,7 @@ type Mark = keyof typeof CODES;
  * draws every step at rest; `round` puts `implement` on a round of its loop.
  */
 function runOf(name: string, marks: Record<string, Mark>, extra: { cancelled?: boolean; round?: number; held?: boolean } = {}) {
-  const graph = GRAPHS[name]!;
+  const graph = GRAPHS[name];
   return {
     steps: graph.nodes.map((node) => ({
       name: node.name,
@@ -245,7 +245,7 @@ export const States: Story = {
     const names = ['a', 'b', 'c', 'd', 'e', 'f'];
     const all = {
       roots: ['a'],
-      nodes: GRAPHS.alphabet!.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i]! })),
+      nodes: GRAPHS.alphabet.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i] })),
       edges: [],
     } satisfies Shape;
     const rows = [...marks, 'rest'] as const;
@@ -256,7 +256,7 @@ export const States: Story = {
             steps: all.nodes.map((node) => ({ name: node.name, ...CODES[mark === 'rest' ? 'done' : mark], note: null })),
             graph: {
               ...all,
-              edges: all.nodes.slice(1).map((node, i) => ({ from: all.nodes[i]!.name, to: node.name, kind: 'after' as const })),
+              edges: all.nodes.slice(1).map((node, i) => ({ from: all.nodes[i].name, to: node.name, kind: 'after' as const })),
             },
             gates: [],
             cancelledAt: mark === 'rest' ? '2026-12-01T10:00:00.000Z' : null,
@@ -481,7 +481,7 @@ export const LongChain: Story = {
     const graph = {
       roots: ['a'],
       nodes: names.map((name) => ({ name, kind: 'step' as const })),
-      edges: names.slice(1).map((to, i) => ({ from: names[i]!, to, kind: 'after' as const })),
+      edges: names.slice(1).map((to, i) => ({ from: names[i], to, kind: 'after' as const })),
     } as unknown as Shape;
     const run = {
       steps: names.map((name, i) => ({ name, ...CODES[i < 5 ? 'done' : i === 5 ? 'alive' : 'todo'], note: null })),

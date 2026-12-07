@@ -189,7 +189,7 @@ describe('markLayout on the graphs the board draws', () => {
             (line) =>
               segmentsOf(line.path)
                 .filter((s) => s.horizontal)
-                .sort((a, b) => a.fixed - b.fixed)[0]!,
+                .sort((a, b) => a.fixed - b.fixed)[0],
           );
         for (const [i, one] of heights.entries()) {
           for (const other of heights.slice(i + 1)) {

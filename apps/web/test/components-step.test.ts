@@ -3335,6 +3335,17 @@ test('Check offers a fold that reads all its check printed where the check was f
   assert.ok(!noTry.includes('data-fold="check-output"'), noTry);
 });
 
+test('a card node says it files its card with no session, not no spec', () => {
+  const run = runWith(null);
+  const name = run.steps[0]?.name ?? '';
+  const html = nodeMarkup({
+    ...run,
+    graph: { ...run.graph, nodes: [{ name, kind: 'card' }] },
+  });
+  assert.match(html, /files its card, no session/);
+  assert.doesNotMatch(html, /no spec|not filed yet/);
+});
+
 test('a workflow node that started a run for each part says how many in its band, the runs in its hover', () => {
   const at = '2026-11-19T00:00:00Z';
   const run = runWith(null);

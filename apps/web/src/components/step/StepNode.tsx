@@ -30,7 +30,7 @@ export type StepNodeData = {
   runCancelled: boolean;
   runHeld: boolean;
   waitingOnYou: boolean;
-  /** Its node in the graph where it is a condition or a workflow node (`nodeKinds`); null for a plain step. */
+  /** Its node in the graph where it is no plain step (`nodeKinds`); null for a plain step. */
   node?: Frozen<GraphNode> | null;
   /** A condition's routes (`routesOf`), the one it took (`takenRoutes`), and what its sentence says of its routing (`routedOf`). */
   routes?: string[];
@@ -224,12 +224,12 @@ const nodeFrame = (state: StepState, gate: boolean) => {
     : 'bg-surface-container-low shadow-sm border border-outline';
 };
 
-/** A node's head: its place in the order, after its kind where it is a condition or a workflow node (`condition · step 02`). */
+/** A node's head: its place in the order, after its kind where it is no plain step (`condition · step 02`). */
 const headOf = (node: Frozen<GraphNode> | null | undefined, index: number) =>
   node ? `${node.kind} · ${stepLabel(index)}` : stepLabel(index);
 
 /**
- * What a node with no attempt says of its session: none at all for a workflow node, which starts a run, and for a condition with no agent,
+ * What a node with no attempt says of its session: none at all for a workflow or card node, which sends, and for a condition with no agent,
  * which its table or script answers; else that it is not filed yet, or has no session yet.
  */
 function unfiledLine(
@@ -249,8 +249,8 @@ function unfiledLine(
 }
 
 /**
- * What a condition or a workflow node runs on, in its node's second line: the workflow a workflow node starts a run of; a condition with
- * an agent (a judge) runs on it as a step does, and one with none answers its route with no session.
+ * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, a card node
+ * files its card; a condition with an agent (a judge) runs on it as a step does, and one with none answers its route with no session.
  */
 function nodeLine(
   node: Frozen<GraphNode> | null | undefined,
@@ -287,7 +287,7 @@ type SpecNodeData = {
   spec: WorkflowStepSpec;
   build?: { unsaved: boolean; refused: boolean; selected: boolean };
   inspected?: boolean;
-  /** Its node in the graph where it is a condition or a workflow node, and a condition's routes (`routesOf`). */
+  /** Its node in the graph where it is no plain step, and a condition's routes (`routesOf`). */
   node?: Frozen<GraphNode> | null;
   routes?: string[];
 };
@@ -505,9 +505,9 @@ function SentBand({ sent }: { sent: StepView['sent'] | null }) {
 }
 
 /**
- * What a condition or a workflow node says of its routing, under its head: a condition its routes, the one it took in bold and marked
- * `data-taken`, the one a gate proposes said so, and each it ends on followed by `(ends)`; a workflow node the card it sent, a link to the
- * card's page, which names the run it started.
+ * What a condition, a workflow node or a card node says of its routing, under its head: a condition its routes, the one it took in bold
+ * and marked `data-taken`, the one a gate proposes said so, and each it ends on followed by `(ends)`; a workflow or card node the card it
+ * sent, a link to the card's page, which names the run it started.
  */
 function RouteBand({
   node,

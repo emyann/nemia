@@ -65,6 +65,7 @@ const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 /** A workflow folder of `files`, each a step's file by its name, or a schema beside them. */
 const folder = (files: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   return dir;
 };

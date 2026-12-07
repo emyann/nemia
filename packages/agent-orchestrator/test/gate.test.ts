@@ -101,6 +101,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   const write = (name: string, after: string | null, lines = '') => {
     const front = [...(after ? [`after: ${after}`] : []), 'place: git', ...(lines ? [lines] : [])];
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${front.join('\n')}\n---\n${name} it\n`);
   };
   write('plan', null, keys.plan);
@@ -569,6 +570,7 @@ describe('a parent whose last step waits at its gate has not landed, though a pe
   let child = '';
   s.test('the parent signs off at its gate, and a person merges its branch', async () => {
     const oneStep = fs.mkdtempSync(path.join(ROOT, 'one-'));
+    fs.writeFileSync(path.join(oneStep, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(oneStep, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
     parent = (await runPlaced(startRun({ brief: 'the parent', repo, workflowDir: oneStep, gates: ['implement'] }))).id;
     await tick(b.e, parent);

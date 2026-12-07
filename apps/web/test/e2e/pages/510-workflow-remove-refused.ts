@@ -24,6 +24,7 @@ export default {
     const refused = await page.context().newPage();
     try {
       fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A workflow a queued card still names.\n---\n');
       fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
       storeCard(CARD, `---\nworkflow: ${dir}\nqueued: 2026-10-01T00:00:00.000Z\n---\nAn idea queued on it.\n`);
       const { problems } = watch(refused);

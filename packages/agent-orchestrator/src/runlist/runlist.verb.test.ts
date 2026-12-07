@@ -60,6 +60,7 @@ const T0 = Date.UTC(2026, 9, 4, 10);
 /** A workflow folder of the steps named, each after those `after` gives it. */
 const folder = (steps: Record<string, string | null>) => {
   const dir = scratch('wf-runlist-team-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [name, after] of Object.entries(steps))
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${after ? `after: ${after}\n` : ''}place: git\n---\n${name} it\n`);
   return dir;

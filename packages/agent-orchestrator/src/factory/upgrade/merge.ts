@@ -7,6 +7,7 @@
  * for a hire, `<path>:<a>-<b>` for base lines. The person's choices are composed into the tree's files (`compose`), and the merge said as
  * `nemia factory upgrade --dry-run` prints it (`planLines`). Pure.
  */
+import { isWorkflowPage } from '../../step/step.ts';
 import { diff2Lines, diff3Lines, linesOf } from './lines.ts';
 import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
 import type { BaseTemplateOf, MergeBaseOf, UnrelatedKey, UnrelatedSet } from '../../../contracts/switch.contract.ts';
@@ -133,10 +134,13 @@ function keyOrder(ours: readonly string[], theirs: readonly string[]) {
   return order;
 }
 
-/** The path of a workflow's step file, `workflows/<workflow>/<step>.md`, README apart: its step's name, or undefined for any other file. */
+/**
+ * The path of a workflow's step file, `workflows/<workflow>/<step>.md`, its page and README apart: its step's name, or undefined
+ * for any other file.
+ */
 function stepOf(path: string) {
   const [, name] = /^workflows\/[^/]+\/([^/]+)\.md$/.exec(path) ?? [];
-  return name === undefined || name === 'README' ? undefined : name;
+  return name === undefined || name === 'README' || isWorkflowPage(`${name}.md`) ? undefined : name;
 }
 
 /**
@@ -558,10 +562,9 @@ export type Switched = { from: string; to: string };
 
 /**
  * What `nemia factory upgrade --dry-run` prints of the merge of `name`'s upgrade from `from` to `to`: where it is a switch
- * (`switched`), both templates
- * and that it has no common base; what merges cleanly, then each conflict, its base side where it has one, the parameters the upgrade
- * drops where any, the plan's digest, and `next`'s line, which files it; then, where there are conflicts, the line that resolves each,
- * after the upgrade's, since a resolve is taken for an upgrade once it is filed.
+ * (`switched`), both templates and that it has no common base; what merges cleanly, then each conflict, its base side where it has
+ * one, the parameters the upgrade drops where any, the plan's digest, and `next`'s line, which files it; then, where there are
+ * conflicts, the line that resolves each, after the upgrade's, since a resolve is taken for an upgrade once it is filed.
  * @param name The factory's name.
  * @param from The version the base holds.
  * @param to The version the upgrade goes to; the same as `from` for a change of parameters alone.

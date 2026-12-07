@@ -32,7 +32,9 @@ import {
   tokensOf,
   toPut,
   UNSET,
-  readmeSent,
+  bodySent,
+  descriptionSent,
+  described,
   unsaved,
   unsavedSteps,
   type DraftStep,
@@ -204,7 +206,7 @@ describe('draftOf, connect, disconnect, addStep, removeStep, setKey, setSchema: 
   });
 });
 
-describe('orderOf, listUnsetWords, listOf, listedWith, readmeSent: the steps placed, the list fields, and what a save sends', () => {
+describe('orderOf, listUnsetWords, listOf, listedWith, descriptionSent, bodySent: the steps placed, the list fields, and what a save sends', () => {
   test('the steps are placed left to right by after; steps that wait on each other, which the package refuses, in a row', () => {
     const { at, cycle } = placesOf(draftOf(folder));
     assert.equal(cycle, false);
@@ -266,7 +268,7 @@ describe('orderOf, listUnsetWords, listOf, listedWith, readmeSent: the steps pla
         from,
         dir: `/${from}/${name}`,
         description: null,
-        readme: null,
+        body: null,
         steps: [],
         graph: { roots: [], edges: [] },
         schemas: [],
@@ -289,13 +291,18 @@ describe('orderOf, listUnsetWords, listOf, listedWith, readmeSent: the steps pla
       ['built'],
     );
   });
-  test("a README is sent only when the draft is not what was listed: none as it was, none blank over no README, '' over one cleared", () => {
-    const listed = { readme: '# dev\n\nImplement, then review.\n' };
-    assert.equal(readmeSent('# dev\n\nImplement, then review.\n', listed), undefined, 'unchanged: not sent');
-    assert.equal(readmeSent('# dev\n\nPlan first.\n', listed), '# dev\n\nPlan first.\n', 'changed: the text');
-    assert.equal(readmeSent('', { readme: null }), undefined, 'blank over a folder with no README: no empty README is written');
-    assert.equal(readmeSent('A first README.\n', { readme: null }), 'A first README.\n', 'written over none: the text');
-    assert.equal(readmeSent('', listed), '', 'cleared: sent blank');
+  test("a body is sent only when the draft is not what was listed: none as it was, none blank over no body, '' over one cleared", () => {
+    const listed = { body: '# dev\n\nImplement, then review.\n' };
+    assert.equal(bodySent('# dev\n\nImplement, then review.\n', listed), undefined, 'unchanged: not sent');
+    assert.equal(bodySent('# dev\n\nPlan first.\n', listed), '# dev\n\nPlan first.\n', 'changed: the text');
+    assert.equal(bodySent('', { body: null }), undefined, 'blank over a folder with no body: no empty body is written');
+    assert.equal(bodySent('A first body.\n', { body: null }), 'A first body.\n', 'written over none: the text');
+    assert.equal(bodySent('', listed), '', 'cleared: sent blank');
+  });
+  test('a description is sent only when the draft is not what was listed', () => {
+    assert.equal(descriptionSent('Plan and ship.', { description: 'Plan and ship.' }), undefined, 'unchanged: not sent');
+    assert.equal(descriptionSent('Plan.', { description: 'Plan and ship.' }), 'Plan.', 'changed: the line');
+    assert.equal(descriptionSent('', { description: null }), undefined, 'blank over none: not sent');
   });
 });
 
@@ -462,14 +469,20 @@ describe("a step with an agent: what it owns, what its agent gives it, and the k
 test("a save's files, as the board says them: each step changed or added and each schema pasted written, the rest left, a step gone removed", () => {
   const draft = draftOf(folder);
   const changed = setSchema(setBody(draft, 'implement', 'Implement it twice.'), 'implement', { file: 'implement.schema.json', text: '{}' });
-  assert.deepEqual(filesSaved(changed, undefined, folder), {
+  assert.deepEqual(filesSaved(changed, false, folder), {
     written: ['implement.md', 'implement.schema.json'],
     kept: ['review.md'],
     removed: [],
   });
-  assert.deepEqual(filesSaved(removeStep(draft, 'review'), '# dev\n', folder), {
-    written: ['README.md'],
+  assert.deepEqual(filesSaved(removeStep(draft, 'review'), true, folder), {
+    written: ['WORKFLOW.md'],
     kept: ['implement.md'],
     removed: ['review.md'],
   });
+});
+
+test('described: a draft whose description is blank, or only spaces, is not one a save can send', () => {
+  assert.equal(described('Plan and ship.'), true);
+  assert.equal(described(''), false);
+  assert.equal(described('   '), false);
 });

@@ -551,7 +551,7 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const said = (file: string) => fs.readFileSync(path.join(QUICK, file), 'utf8');
   const bound = /at\s+most\s+(?:\*\*)?\d+\s+(?:lines|files)/;
   assert.match('a change of at most **300 lines** changed', bound, 'a bound in the words the notes once said is caught');
-  for (const file of ['implement.md', 'review.md', 'README.md']) assert.doesNotMatch(said(file), bound, `${file} bounds no size`);
+  for (const file of ['implement.md', 'review.md', 'WORKFLOW.md']) assert.doesNotMatch(said(file), bound, `${file} bounds no size`);
   const { before, github, local } = waysOf(CHECK);
   const check = before + github;
   const clauses = [
@@ -578,7 +578,7 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
   const runs = new RegExp(
     `runs\\s+${ticked.slice(0, ahead.length).join(',\\s+')},\\s+${OWN_SAID},\\s+${ticked.slice(ahead.length, -1).join(',\\s+')}\\s+and\\s+${ticked.at(-1)},\\s+in\\s+that\\s+order,\\s+and\\s+nothing\\s+else`,
   );
-  for (const file of ['implement.md', 'README.md']) {
+  for (const file of ['implement.md']) {
     assert.match(said(file), runs, `${file} says what the check runs`);
     assert.doesNotMatch(said(file).replace(/`probe\.ts`,\s+`parts\.ts`,/g, '`probe.ts`, `parts.ts`, `change.ts tests`,'), runs);
     assert.match(said(file), runsHere, `${file} says what the check runs in the checkout`);
@@ -589,5 +589,5 @@ test("REFUSED: a note or a README that says a bound on the size, or other clause
     .split(',')
     .map((entry) => entry.trim().slice(1, -1))
     .concat('linguist-generated'))
-    for (const file of ['implement.md', 'README.md']) assert.ok(said(file).includes(`\`${made}\``), `${file} names ${made}`);
+    for (const file of ['implement.md']) assert.ok(said(file).includes(`\`${made}\``), `${file} names ${made}`);
 });

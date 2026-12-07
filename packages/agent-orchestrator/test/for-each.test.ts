@@ -37,6 +37,7 @@ const SCHEMA = JSON.stringify({
 /** plan, then ship, the workflow node on `deliver` starting a run for each part of plan's `parts`. */
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const written: Record<string, string> = {
     'plan.md': '---\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
@@ -55,6 +56,7 @@ const planned = async (parts: unknown, labels?: Record<string, string>) => {
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   const deliver = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(deliver, { recursive: true });
+  fs.writeFileSync(path.join(deliver, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
   const run = await stage.runPlaced(startRun({ brief: 'cut it', repo, workflowDir: folder() }));
   if (labels) files.labels.put(run.id, labels);

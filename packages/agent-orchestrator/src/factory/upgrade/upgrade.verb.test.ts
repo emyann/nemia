@@ -128,7 +128,7 @@ const textIn = (folder: string, file: string) => fs.readFileSync(path.join(folde
 
 /** The review step's file, as a factory's tree or base holds it. */
 const REVIEW = 'workflows/dev/review.md';
-const README = 'workflows/dev/README.md';
+const README = 'workflows/dev/WORKFLOW.md';
 
 /** A factory's rules, as its tree, its base and its template hold them. */
 const RULES = 'RULES.md';
@@ -432,7 +432,7 @@ test('choices made for another version are not merged, and the next resolve drop
   rewrite(dir, README, '# dev\n', '# dev, theirs\n');
   await main(['factory', 'upgrade', 'stale', '--to', '0.2.0'], noEngine());
   await main(['factory', 'resolve', 'stale', `${REVIEW}#rounds`, '--theirs'], noEngine());
-  await main(['factory', 'resolve', 'stale', `${README}:1-1`, '--ours'], noEngine());
+  await main(['factory', 'resolve', 'stale', `${README}:4-4`, '--ours'], noEngine());
   released(dir, '0.3.0', 6);
   rewrite(dir, README, '# dev, theirs\n', '# dev, three\n');
   await main(['factory', 'upgrade', 'stale', '--to', '0.3.0'], noEngine());
@@ -440,23 +440,23 @@ test('choices made for another version are not merged, and the next resolve drop
   const waiting = await reconciled(templated('stale'));
   assert.deepEqual(
     waiting.upgrade?.conflicts.map((c) => c.at),
-    [`${README}:1-1`, `${REVIEW}#rounds`],
+    [`${README}:4-4`, `${REVIEW}#rounds`],
     'the choices for 0.2.0 answer no conflict of 0.3.0',
   );
   assert.deepEqual(bytesUnder(treeDir(ROOT, 'stale')), tree, 'and nothing is merged with them');
-  await main(['factory', 'resolve', 'stale', `${README}:1-1`, '--theirs'], noEngine());
+  await main(['factory', 'resolve', 'stale', `${README}:4-4`, '--theirs'], noEngine());
   const { seen, ...written } = JSON.parse(fs.readFileSync(resolutionsFile(ROOT, 'stale'), 'utf8'));
-  assert.deepEqual(Object.keys(seen), [`${README}:1-1`], 'the choice records what it was made against, and the dropped ones none');
+  assert.deepEqual(Object.keys(seen), [`${README}:4-4`], 'the choice records what it was made against, and the dropped ones none');
   assert.deepEqual(written, {
     to: '0.3.0',
     template: 'team',
     base: digestOf(entriesIn(appliedDir(ROOT, 'stale'))),
-    choices: { [`${README}:1-1`]: 'theirs' },
+    choices: { [`${README}:4-4`]: 'theirs' },
   });
   assert.deepEqual(
     (await reconciled(templated('stale'))).upgrade?.conflicts.map((c) => [c.at, c.proposal]),
     [
-      [`${README}:1-1`, undefined],
+      [`${README}:4-4`, undefined],
       [`${REVIEW}#rounds`, undefined],
     ],
     "the proposal made for 0.2.0 answers no conflict of 0.3.0, and a choice for a workflow's conflict is a draft until its proposal",

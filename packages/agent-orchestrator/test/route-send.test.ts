@@ -57,6 +57,7 @@ const SCHEMA = JSON.stringify({
 /** plan → triage (a table over plan's surface: web routes on to `build`, docs ends) → ship, the workflow node on `deliver`. */
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const files: Record<string, string> = {
     'plan.md': '---\nplace: git\noutput: plan.schema.json\n---\nplan it\n',
     'plan.schema.json': SCHEMA,
@@ -73,12 +74,14 @@ const started = async (inputs: readonly string[] = [], deeper = false) => {
   stage.place().world.repository(repo, { 'a.txt': 'one\n' });
   const deliver = path.join(repo, 'workflows', 'deliver');
   fs.mkdirSync(deliver, { recursive: true });
+  fs.writeFileSync(path.join(deliver, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(deliver, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
   fs.writeFileSync(path.join(deliver, 'review.md'), '---\nplace: git\nafter: implement\n---\nreview it\n');
   if (deeper) {
     fs.writeFileSync(path.join(deliver, 'hand.md'), '---\nplace: git\nafter: implement\nworkflow: finish\n---\nhand it on\n');
     const finish = path.join(repo, 'workflows', 'finish');
     fs.mkdirSync(finish, { recursive: true });
+    fs.writeFileSync(path.join(finish, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(finish, 'check.md'), '---\nplace: git\n---\ncheck it\n');
   }
   return stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), inputs }));
@@ -239,6 +242,7 @@ describe('a start the repository refuses is written on the node as refused, left
   });
   s.test('once the workflow is there, the next pass starts the run and the refusal is gone', async () => {
     fs.mkdirSync(deliver, { recursive: true });
+    fs.writeFileSync(path.join(deliver, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(deliver, name), text);
     await pass(id);
     const node = runRecord(ROOT, id).steps.ship;
@@ -378,6 +382,7 @@ describe("a gated table condition on the tests' team: its producer signs off, a 
     stage.place().world.repository(repo, { 'a.txt': 'one\n' });
     const dev = path.join(repo, 'workflows', 'dev');
     fs.mkdirSync(dev, { recursive: true });
+    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dev, 'implement.md'), '---\nplace: git\n---\nbuild it\n');
     run = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: path.join(TEAM, 'triage'), gates: ['triage'] }));
     id = run.id;

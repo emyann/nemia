@@ -36,7 +36,9 @@ fence blocks edits to your store's factories, workflows, and inbox.
   in the sprint, ready to work (`sdlc/stage=sprint` and `sdlc/state=ready-to-work`, see [its labels](#its-labels)), and names no
   workflow. Iris, as a read-only judge, then sends it unchanged to intake, build, or quick, answers it, or files it back to the
   backlog. She only asks you when she can't tell.
-- **intake** turns an idea into an intent, with Iris asking you about anything it leaves open.
+- **intake** turns an idea into an intent, with Iris asking you about anything it leaves open. You approve the intent and its route
+  together at `next`: take both with `nemia approve <run> next`; change the intent with `nemia retry <run> intake --message "<what to change>"`;
+  change the route and keep the intent with `nemia route <run> next <build|quick|end>`, then approve.
 - **build** takes an intent to your base branch: a design you approve, an implementation in rounds, then a review whose approval lands
   it, with no gate at the landing. To approve before it lands, start the run with `--gate review`.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
@@ -164,6 +166,17 @@ Preview the upgrade with `nemia factory upgrade <name> --to 5.0.0 --dry-run`, wh
 command it prints. A card with the old key is no longer queued: label it `sdlc/stage=sprint` and `sdlc/state=ready-to-work` so the
 front door routes it.
 
+## Upgrading to 9.0.0
+
+Version 9.0.0 moves what a workflow says of itself from a `README.md` to a WORKFLOW.md page: a one-line `description`, its `needs`, and a
+short body. A factory still on an older version has folders with a README and no page, so it starts no run until you upgrade it. Runs
+already going finish on the folder they started with.
+
+1. Upgrade the server to the release that reads WORKFLOW.md. Each factory then lists its workflows with an error naming the fix.
+2. Upgrade each factory onto 9.0.0: `nemia factory upgrade <factory> --to 9.0.0`.
+3. A factory whose record still sets a parameter 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
+   factory's `spec.template.params` first, then upgrade.
+
 ## Moving onto it from another template
 
 A factory applied from a different template, such as one you made by hand, can switch to sdlc through an upgrade. Because the two
@@ -207,7 +220,7 @@ Once the daemon has rendered the factory, its tree is yours to change. Four comm
 ## Sources
 
 This page is based on `packages/templates/CLAUDE.md`, `packages/templates/sdlc/nemia.yaml`,
-`packages/templates/sdlc/workflows/front-door/README.md` (_Its labels_), and
+and
 `packages/agent-orchestrator/src/template/door/templates.store.ts` (`templatePlace` and `BUILTIN_TEMPLATES`). _Moving onto it from
 another template_ is based on `packages/agent-orchestrator/src/factory/upgrade/merge.ts`. _Fit it to your repository_ is based on
 `packages/agent-orchestrator/src/factory/factory.verb.ts`, `packages/agent-orchestrator/src/step/step.ts`,

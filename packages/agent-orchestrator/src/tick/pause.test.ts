@@ -66,6 +66,7 @@ const aRepo = () => {
  */
 const folder = (steps: readonly string[], more: (name: string) => string = () => '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   steps.forEach((name, k) =>
     fs.writeFileSync(
       path.join(dir, `${name}.md`),

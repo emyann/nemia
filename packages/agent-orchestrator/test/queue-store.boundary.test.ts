@@ -167,6 +167,7 @@ const aRepo = () => {
 /** A workflow of one step, `implement`. */
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 })();
@@ -205,6 +206,7 @@ const aRepoWith = (...workflows: string[]) => {
   const repo = aRepo();
   for (const name of workflows) {
     fs.mkdirSync(path.join(repo, 'workflows', name), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'workflows', name, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nplace: git\n---\nimplement it, on ${name}\n`);
   }
   return repo;
@@ -310,6 +312,7 @@ test("REFUSED at shipped defaults: a queued card on a daemon whose folder is no 
   const b = board();
   const bare = fs.mkdtempSync(path.join(ROOT, 'bare-'));
   fs.mkdirSync(path.join(bare, 'workflows', 'dev'), { recursive: true });
+  fs.writeFileSync(path.join(bare, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(bare, 'workflows', 'dev', 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   const cwd = process.cwd();
   process.chdir(bare);

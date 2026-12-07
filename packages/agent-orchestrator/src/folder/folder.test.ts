@@ -27,8 +27,8 @@ describe("`stepNameRefusal`: a step's name is its file's in the folder", () => {
     ['REFUSED: spaces around', ' review', ['` review`', '`after:` trims', 'without the spaces']],
     ['REFUSED: a comma', 'plan,review', ['`plan,review`', 'split on every comma']],
     ['REFUSED: its .md', 'review.md', ['`review.md`', '`review`']],
-    ['REFUSED: the README', 'README', ['`README`', "folder's README"]],
-    ['REFUSED: the readme in any case', 'readme', ['`readme`', "folder's README"]],
+    ['REFUSED: the README', 'README', ['`README`', 'README.md is not a step']],
+    ['REFUSED: the readme in any case', 'readme', ['`readme`', 'readme.md is not a step']],
     ['REFUSED: too long', 'r'.repeat(253), ['255 bytes']],
   ];
   for (const [row, name, naming] of rows)

@@ -56,6 +56,7 @@ const aRepo = () => {
  */
 const folder = (...steps: string[]) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   steps.forEach((name, k) =>
     fs.writeFileSync(
       path.join(dir, `${name}.md`),
@@ -229,6 +230,7 @@ test('two factories on two repositories ask one place, the instance the pass is 
   const dir = path.join(team, 'hired');
   fs.mkdirSync(path.join(team, 'agents'));
   fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(team, 'agents', 'worker.md'), '---\nname: worker\n---\nDo the work.\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\nharness: codex\n---\nWork it.\n');
   for (const [name, repo] of [

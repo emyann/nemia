@@ -46,9 +46,9 @@ export default {
         0,
         "and not as this repository's, the default factory having none",
       );
-      const readme = page.getByRole('region', { name: 'README' });
-      await expectVisible(readme.getByText(good.description, { exact: true }), 'the README, its first paragraph');
-      await expectVisible(readme.getByText(good.more, { exact: true }), 'and the rest of it: the README whole');
+      const about = page.getByRole('region', { name: 'About' });
+      await expectVisible(page.getByText(good.description, { exact: true }), 'the description');
+      await expectVisible(about.getByText(good.more, { exact: true }), 'and the body');
       await expectVisible(
         page.locator('[data-no-builder]', { hasText: "No builder: the board writes only yours, and nothing into a factory's folder." }),
         "the repository's says why it has no builder",
@@ -240,10 +240,7 @@ export default {
         await again.goto(new URL(`/workflows/repo/${broken.name}${IN}`, again.url()).href, { waitUntil: 'load' });
         await idle(again);
         await expectVisible(again.getByText(broken.error), `a folder the loader refuses shows the refusal (${broken.error})`);
-        await expectVisible(
-          again.getByRole('region', { name: 'README' }).getByText('A reviewer whose after is misspelt.'),
-          'and its README',
-        );
+        await expectVisible(again.getByText('A reviewer whose after is misspelt.'), 'and its description');
         const bad = again.locator(`article[aria-label="Workflow ${broken.name}"]`);
         await expectCount(bad.getByRole('button', { name: 'Start', exact: true }), 0, 'it cannot start');
         await expectCount(bad.locator('textarea, .react-flow'), 0, 'and has no brief box and no graph');
@@ -255,7 +252,7 @@ export default {
           again.locator('article').getByText('the user library', { exact: true }),
           `${yours.name}, under workflows/ in the store, is marked as the user library's`,
         );
-        await expectVisible(again.getByRole('region', { name: 'README' }).getByText('No README'), 'one with no README says so');
+        await expectCount(again.getByRole('region', { name: 'About' }), 0, 'one with no body shows no About');
         await expectCount(again.locator('.react-flow__node'), yours.steps.length, `${yours.name}'s graph has its one step`);
         await expectVisible(again.getByRole('button', { name: 'Build' }), 'one of yours has Build');
         await expectVisible(again.getByRole('button', { name: 'Remove…' }), 'and Remove');

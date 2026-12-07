@@ -5,12 +5,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Invalid } from '../refusal/refusal.ts';
+import { WORKFLOW_PAGE } from '../step/step.ts';
 import { triesDir, tryDir, tryFence, tryText, type FencedKeys } from './try.ts';
 
 export { triesDir, tryDir };
 
 /** The step a try's folder has, and so the one step of its run. */
 export const TRY_STEP = 'try';
+
+/** The page a try's folder has, which a start of any folder asks for: one line, and what the try is. */
+const TRY_PAGE = '---\ndescription: An agent of yours tried on a short brief, in a folder of its own.\n---\n';
 
 /**
  * Writes the try folder of the agent `name` in the store `home`, its step file `text`, when the file does not read or says otherwise,
@@ -30,13 +34,18 @@ export function writeTryFolder(name: string, text: string, home: string) {
       });
     }
   }
-  let was: string | undefined;
-  try {
-    was = fs.readFileSync(file, 'utf8');
-  } catch {}
-  if (was === text) return dir;
+  const page = path.join(dir, WORKFLOW_PAGE);
+  const read = (at: string) => {
+    try {
+      return fs.readFileSync(at, 'utf8');
+    } catch {
+      return undefined;
+    }
+  };
+  if (read(file) === text && read(page) === TRY_PAGE) return dir;
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, text);
+  fs.writeFileSync(page, TRY_PAGE);
   return dir;
 }
 

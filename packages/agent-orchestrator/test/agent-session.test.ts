@@ -77,6 +77,7 @@ fs.writeFileSync(path.join(STORE, 'skills', 'write-a-note', 'template.md'), '# T
 function storeTeam(name: string, steps: Record<string, string>) {
   const dir = path.join(STORE, name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [step, text] of Object.entries(steps)) fs.writeFileSync(path.join(dir, `${step}.md`), text);
   return dir;
 }
@@ -371,6 +372,7 @@ describe('REFUSED at shipped defaults: a start that cannot tell a step its agent
       const team = teamCopy('wf-agent-session-team-');
       const solo = path.join(team, 'solo');
       fs.mkdirSync(solo);
+      fs.writeFileSync(path.join(solo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(solo, 'write.md'), '---\nplace: git\nagent: reviewer\n---\nWrite it.\n');
       const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
       stage.place().world.repository(repo, {});

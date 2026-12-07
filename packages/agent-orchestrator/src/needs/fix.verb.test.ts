@@ -137,8 +137,8 @@ test("a workflow's fix of a factory whose places are not trusted is refused, nam
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
-    path.join(dir, 'README.md'),
-    '---\nneeds:\n  - name: tool\n    message: the tool\n    check: exit 1\n    fixes:\n      - command: echo installed\n        message: install it\n---\n',
+    path.join(dir, 'WORKFLOW.md'),
+    '---\ndescription: A test workflow.\nneeds:\n  - name: tool\n    message: the tool\n    check: exit 1\n    fixes:\n      - command: echo installed\n        message: install it\n---\n',
   );
   createFactoryAt(ROOT, { name: 'acme', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   const refused = await refusedBy(startFix({ need: 'tool', factory: 'acme', workflow: 'dev' }));
@@ -277,8 +277,10 @@ test("a workflow's need of scope repository is fixed in its factory's repository
     '        message: install it',
   ];
   fs.writeFileSync(
-    path.join(dir, 'README.md'),
-    ['---', 'needs:', ...need('inside', '    scope: repository'), ...need('outside'), '---', ''].join('\n'),
+    path.join(dir, 'WORKFLOW.md'),
+    ['---', 'description: A test workflow.', 'needs:', ...need('inside', '    scope: repository'), ...need('outside'), '---', ''].join(
+      '\n',
+    ),
   );
   createFactoryAt(ROOT, { name: 'scoped', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   await run(trustPlaces([repo]));

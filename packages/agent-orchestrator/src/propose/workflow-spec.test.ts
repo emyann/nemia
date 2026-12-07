@@ -9,15 +9,22 @@ import { readKeys } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { splitFrontmatter } from '../step/step.ts';
 
-test("a folder's files as a spec: its steps by name, its README, and its other text files sorted, none of them markdown", () => {
+test("a folder's files as a spec: its steps by name, its page's parts, and its other text files sorted, none of them markdown", () => {
   const spec = workflowSpecOf([
     { name: 'route.schema.json', text: '{}' },
     { name: 'b.md', text: '---\nagent: x\n---\nDo b.\n' },
-    { name: 'README.md', text: '# Flow\n' },
+    {
+      name: 'WORKFLOW.md',
+      text: '---\ndescription: Plan and ship.\nneeds:\n  - {name: shell, message: a shell, check: "true"}\n---\n# dev\n',
+    },
+    { name: 'README.md', text: '# Notes\n' },
     { name: 'check.ts', text: 'export {};\n' },
     { name: 'a.md', text: 'Do a.\n' },
   ]);
-  assert.equal(spec.readme, '# Flow\n');
+  assert.equal(spec.description, 'Plan and ship.');
+  assert.deepEqual(spec.needs, [{ name: 'shell', message: 'a shell', check: 'true' }]);
+  assert.equal(spec.body, '# dev\n');
+  assert.equal('readme' in spec, false);
   assert.deepEqual(
     spec.steps.map((s) => [s.name, s.keys]),
     [
@@ -29,7 +36,7 @@ test("a folder's files as a spec: its steps by name, its README, and its other t
     (spec.files ?? []).map((f) => f.path),
     ['check.ts', 'route.schema.json'],
   );
-  assert.equal('readme' in workflowSpecOf([{ name: 'a.md', text: '' }]), false, 'a folder with no README says none');
+  assert.equal('description' in workflowSpecOf([{ name: 'a.md', text: '' }]), false, 'a folder with no page says none');
 });
 
 test("a step's keys in the form the spec carries them: a list a file writes `a, b` as its names", () => {
@@ -42,13 +49,14 @@ test("a step's skills, which a file writes as 'a, b', are carried as its names",
   assert.deepEqual(step?.keys, { skills: ['a', 'b'] });
 });
 
-test('markdown in capitals is markdown: a README.MD is the README, and no .MD is among the other files', () => {
+test('markdown in capitals is markdown: a WORKFLOW.MD is the page, and no .MD is among the other files', () => {
   const spec = workflowSpecOf([
-    { name: 'README.MD', text: '# Flow\n' },
+    { name: 'WORKFLOW.MD', text: '---\ndescription: Flow.\n---\n# Flow\n' },
     { name: 'NOTES.MD', text: 'notes\n' },
     { name: 'a.md', text: 'Do a.\n' },
   ]);
-  assert.equal(spec.readme, '# Flow\n');
+  assert.equal(spec.body, '# Flow\n');
+  assert.equal(spec.steps.length, 1, 'and no step is the page');
   assert.equal(spec.files, undefined, 'no file but markdown, so no files are said');
 });
 

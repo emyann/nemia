@@ -77,6 +77,8 @@ process.env.HKB_REPO = own;
 write(path.join(own, 'workflows', 'beta', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
 
 const repoR = gitRepo('nemia-api-factory-r-');
+write(path.join(repoR, 'workflows', 'alpha', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+write(path.join(repoR, 'workflows', 'gamma', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(repoR, 'workflows', 'alpha', 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
 write(path.join(repoR, 'workflows', 'gamma', 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
 write(path.join(repoR, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
@@ -381,6 +383,7 @@ function asShipped(t: { onTestFinished: (fn: () => void) => void }) {
   const was = process.env.WF_DEFAULT_FACTORY_STARTS;
   delete process.env.WF_DEFAULT_FACTORY_STARTS;
   const repoT = gitRepo('nemia-api-factory-t-');
+  write(path.join(repoT, 'workflows', 'delta', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(repoT, 'workflows', 'delta', 'implement.md'), '---\nplace: git\nharness: claude\nagent: ada\n---\nImplement it.\n');
   write(path.join(repoT, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
   addFactory({ name: 'trio', volumes: [repoT].map((r) => `${r}:rw`) });
@@ -626,6 +629,7 @@ describe('a person reads the factories: the default first, each by name, a broke
     addFactory({ name: 'treed', volumes: [repoR].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
     const tree = path.join(root, 'factories', 'treed', 'tree');
     write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['alpha', 'gamma'], hires: {} }));
+    write(path.join(tree, 'workflows', 'alpha', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(tree, 'workflows', 'alpha', 'implement.md'), '---\nplace: git\nagent: ada\n---\nImplement it, as the tree says.\n');
     write(path.join(tree, 'workflows', 'agents', 'ada.md'), '---\nharness: claude\n---\nYou implement what the tree asks.\n');
     try {
@@ -842,5 +846,33 @@ test("a factory's required label keys, as its file states them, are served on it
     assert.deepEqual((await get<Factory>('/api/factories/solo')).body.spec.requiredLabels, ['team']);
   } finally {
     plantFactory(root, 'solo', was);
+  }
+});
+
+test("a templated factory's PUT that leaves a parameter out of spec.template.params is refused, naming the upgrade, and writes nothing: apply does not retire a parameter", async () => {
+  const headers = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
+  addFactory({
+    name: 'retiring',
+    volumes: [repoR].map((r) => `${r}:rw`),
+    template: { source: '/t/team', version: '0.1.0', params: { budget: 7, landingCheckMemory: '2Gi' } },
+  });
+  try {
+    const served = (await get<Factory>('/api/factories/retiring')).body;
+    assert.deepEqual(served.spec.template?.params, { budget: 7, landingCheckMemory: '2Gi' });
+    const template = { ...served.spec.template, params: { budget: 7 } };
+    const res = await app.request('/api/factories/retiring', {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({ ...served, spec: { ...served.spec, template } }),
+    });
+    assert.ok(res.status >= 400 && res.status < 500, String(res.status));
+    assert.match(((await res.json()) as { error: string }).error, /nemia factory upgrade/);
+    assert.deepEqual(
+      (await get<Factory>('/api/factories/retiring')).body.spec.template?.params,
+      { budget: 7, landingCheckMemory: '2Gi' },
+      'nothing written',
+    );
+  } finally {
+    removeFactory('retiring');
   }
 });

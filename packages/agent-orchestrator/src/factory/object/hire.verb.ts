@@ -15,7 +15,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { API_VERSION, type Hire, type HireList, HireSettings } from 'objects';
 import { workflowDirAt } from '../../folder/folder.store.ts';
-import type { Fills } from '../../folder/folder.ts';
+import { stepFiles as stepFilesOf, type Fills } from '../../folder/folder.ts';
 import { fillsOf, type Factory } from '../factory.ts';
 import { hireNamed, hireRowError, hiresCollided, hireStatusOf, type HiredStep } from '../hire/hire.ts';
 
@@ -64,12 +64,12 @@ const readOf = (written: StepRead, filled: StepRead, hired: string | undefined, 
 const bothFill = (f: HiringFactory, workflow: string, step: string, written: string, hired: string) =>
   `the step ${step} of ${workflow} names its own agent, ${written}, and the factory ${f.name} hires ${hired} into it too, which a start refuses: fire the hire with nemia delete hires/${workflow}.${step} -n ${f.name}, or take the agent: line out of the step`;
 
-/** The steps of the folder `dir` by their files, for a folder that does not read: each markdown file but its README. */
+/** The steps of the folder `dir` by their files, for a folder that does not read: each markdown file but its page and README. */
 const stepFiles = (dir: string) => {
   try {
     return fs
       .readdirSync(dir)
-      .filter((f) => f.endsWith('.md') && f !== 'README.md')
+      .filter((f) => stepFilesOf([f]).length > 0)
       .sort()
       .map((f) => ({ name: f.slice(0, -'.md'.length) })) satisfies StepRead[] as StepRead[];
   } catch {

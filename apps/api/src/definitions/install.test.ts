@@ -35,7 +35,7 @@ write(
 );
 write(
   path.join(builtins, 'mill', 'workflows', 'press', 'workflow.yaml'),
-  'apiVersion: nemia.dev/v1alpha1\nkind: Workflow\nmetadata:\n  name: press\nspec:\n  steps:\n    - name: draft\n      place: folder\n',
+  'apiVersion: nemia.dev/v1alpha1\nkind: Workflow\nmetadata:\n  name: press\n  description: Press a page.\nspec:\n  steps:\n    - name: draft\n      place: folder\n',
 );
 write(path.join(builtins, 'mill', 'workflows', 'press', 'draft.md'), 'Draft the page.\n');
 
@@ -98,7 +98,7 @@ describe('an install with no repository and no factory named: yours is created, 
   test('a workflow of yours', async () => {
     const made = await send('PUT', `/api/workflows/notes`, {
       metadata: { name: 'notes' },
-      spec: { steps: [{ name: 'write', keys: { place: 'folder' }, body: 'Write the notes.' }] },
+      spec: { description: 'Write the notes.', steps: [{ name: 'write', keys: { place: 'folder' }, body: 'Write the notes.' }] },
     });
     const created = (await made.json()) as Workflow;
     assert.equal(made.status, 200, JSON.stringify(created));

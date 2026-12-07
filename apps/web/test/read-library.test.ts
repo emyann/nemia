@@ -61,8 +61,8 @@ const viewed = (listing: WorkflowListing = workflow()) =>
     graph: { ...listing.graph, nodes: listing.steps.map((step) => ({ name: step.name, kind: 'step' })) },
   }) satisfies WorkflowListing;
 
-/** `listing` as a list of workflows carries it: without its README, nor each step's body, own note and layers. */
-const rowOf = ({ readme: _, steps, ...listing }: WorkflowListing) =>
+/** `listing` as a list of workflows carries it: without its body, nor each step's body, own note and layers. */
+const rowOf = ({ body: _, steps, ...listing }: WorkflowListing) =>
   ({
     ...listing,
     steps: steps.map(({ body: _body, layers: _layers, own, ...step }) => ({ ...step, own: own && { keys: own.keys } })),
@@ -126,11 +126,11 @@ describe("a step's page and a list of workflows are read in the place named, und
     assert.equal(asked.at(-1), '/api/namespaces/f/workflows?limit=500&repo=%2Fcode%2Fapp');
     assert.deepEqual([...placed.queryKey], ['factory-workflows', 'f', '/code/app']);
   });
-  test("a list of workflows carries no file's content; the one workflow, read in its place under a key of that place, carries its README and each step's body and layers", async (t) => {
+  test("a list of workflows carries no file's content; the one workflow, read in its place under a key of that place, carries its body and each step's body and layers", async (t) => {
     const listAsked = answering(t, listOfItems('Workflow', [workflowObject()]));
     const [row] = await readWorkflows();
     assert.equal(listAsked.length, 1);
-    assert.equal(Object.hasOwn(row, 'readme'), false);
+    assert.equal(Object.hasOwn(row, 'body'), false);
     assert.equal(Object.hasOwn(row.steps[0], 'body') || Object.hasOwn(row.steps[0], 'layers'), false);
     const asked = answering(t, workflowObject());
     const one = workflowQuery('user', viewed().name, { factory: 'f', repo: '/code/app' });

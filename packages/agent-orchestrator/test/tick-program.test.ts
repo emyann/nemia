@@ -52,6 +52,7 @@ const REPO = fs.mkdtempSync(path.join(ROOT, 'repo-'));
 stand().world.repository(REPO, {});
 
 const FOLDER = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 
 const tasks = new Map<string, Awaited<ReturnType<AsyncJournal['read']>>>();
@@ -192,6 +193,7 @@ test('a pass handed a reading of the disk keeps it as it is and measures nothing
 
 test('a check filed by a pass is kept with its labels among the recent passes, and in the series as check.load', async () => {
   const folder = fs.mkdtempSync(path.join(ROOT, 'checked-'));
+  fs.writeFileSync(path.join(folder, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(folder, 'work.md'), '---\nplace: git\nharness: codex\ncheck: node -e 0\n---\nwork it\n');
   const run = await runPlaced(startRun({ brief: 'a checked run', repo: REPO, workflowDir: folder }));
   const before = recentPasses(ROOT).length;

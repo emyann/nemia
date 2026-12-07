@@ -107,8 +107,10 @@ const aRepo = () => {
 /** A workflow folder: each step's frontmatter lines past `place: git`, and its files beside it. */
 const folderOf = (steps: Record<string, string[]>, files: Record<string, string> = {}, dir = fs.mkdtempSync(path.join(ROOT, 'wf-'))) => {
   fs.mkdirSync(dir, { recursive: true });
-  for (const [name, lines] of Object.entries(steps))
+  for (const [name, lines] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+  }
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 };

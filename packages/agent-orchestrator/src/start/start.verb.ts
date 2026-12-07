@@ -17,7 +17,7 @@ import { budgetUsdFor } from '../status/status.ts';
 import { renderedFlags } from '../agents/agents.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { isFolderTeam, stepSetRefusal, unallowedRefusal } from '../workflow/index.ts';
-import { formerModesWritten, workflowDirAt } from '../folder/folder.store.ts';
+import { formerModesWritten, workflowDirAt, workflowPageRefused } from '../folder/folder.store.ts';
 import { isBuiltinPlace, type Places } from '../skills/read.store.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { WorkflowDoor } from '../workflows/workflows.store.ts';
@@ -111,6 +111,8 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
   const home = yield* StoreRoot;
   const workflows = (yield* WorkflowDoor).workflows;
   const dir = yield* tried(() => workflowDirAt(workflowDir));
+  const unwritten = workflowPageRefused(dir);
+  if (unwritten !== undefined) return yield* Effect.fail(new Invalid({ message: `${unwritten} Nothing was started.` }));
   if (!factory) return yield* workflows.read(dir, places);
   const workflow = path.basename(path.resolve(workflowDir));
   const unattached = unattachedRefusal(factory, workflow);

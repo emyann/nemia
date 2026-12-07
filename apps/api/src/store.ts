@@ -7,6 +7,13 @@
  */
 import { Context, Effect, Layer, Tracer } from 'effect';
 import { asked, engine, engineOf, runFound, runWith, PlaceService, type EngineService, stepNames, workflowsOf } from 'agent-orchestrator';
+
+/**
+ * One pass of the run controller over the store, for a harness that serves the api with no daemon ticking (`--no-tick`): the board's
+ * e2e takes it before a list of runs is answered. The api's own request path never takes it.
+ * @public
+ */
+export { runStatusesPassed } from 'agent-orchestrator';
 import type { Run } from 'agent-orchestrator/run';
 
 /**

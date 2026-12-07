@@ -5,9 +5,8 @@
  * harness's, as `apps/api/test/passed.ts` is for the api's tests; the api's own request path judges and writes nothing.
  */
 import { Effect } from 'effect';
-import { runStatusesPassed } from 'agent-orchestrator';
 import { app, runtime } from '../../../api/src/app.ts';
-import { Engine } from '../../../api/src/store.ts';
+import { Engine, runStatusesPassed } from '../../../api/src/store.ts';
 
 const fetched = app.fetch;
 app.fetch = async (request, ...rest) => {

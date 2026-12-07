@@ -189,6 +189,15 @@ export function keptSteps(steps: readonly unknown[]) {
 }
 
 /**
+ * `steps` kept in the frozen store of the store at `root`, as `keptSteps` keeps them: what the seed writes before the api serves it.
+ * @param root The store's root folder.
+ * @param steps The steps to keep.
+ */
+export function keptStepsAt(root: string, steps: readonly unknown[]) {
+  return inApi('return t.keepSteps(input.root, input.steps);', { root, steps });
+}
+
+/**
  * The record of the run `id` in the seeded store written as `text`, over the one there or none: what a page plants or changes.
  * @param id The run's id.
  * @param text The record's text.

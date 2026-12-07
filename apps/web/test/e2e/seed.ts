@@ -34,7 +34,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { dropStoredRun, storeAsk, storeFactory, storeRecord, storedFactory } from './world.ts';
+import { dropStoredRun, keptStepsAt, storeAsk, storeFactory, storeRecord, storedFactory } from './world.ts';
 
 export const FAKE = {
   id: 'give-the-board-a-look-e2e0',
@@ -674,7 +674,7 @@ export function seedFolder(root: string, now = Date.now()) {
         workspace: work,
         brief: `${FOLDER.title}\n\nA run seeded by npm run e2e: a team that works in folders it makes for its steps.`,
         workflowDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           {
             name: 'write',
             after: [],
@@ -692,7 +692,7 @@ export function seedFolder(root: string, now = Date.now()) {
             workspace: 'folder',
             permissionMode: 'dontAsk',
           },
-        ],
+        ]),
         factory: FOLDER.factory,
         createdAt: ago(20),
         steps: { write: { taskId: `${id}-write`, workspace: wrote }, review: { taskId: `${id}-review`, workspace: wrote } },
@@ -754,7 +754,9 @@ export function seedFinished(
         workspace: work,
         brief: `${run.title}\n\nA run written by a page of npm run e2e, which takes it back.`,
         workflowDir: run.workflowDir ?? path.join(root, FOLDER.workflow),
-        workflow: [{ name: 'write', after: [], body, harness: 'claude', workspace: 'folder', permissionMode: 'dontAsk' }],
+        stepsFiles: keptStepsAt(root, [
+          { name: 'write', after: [], body, harness: 'claude', workspace: 'folder', permissionMode: 'dontAsk' },
+        ]),
         factory: run.factory,
         createdAt: ago(run.finishedAgo + 2),
         steps: { write: { taskId: `${id}-write`, workspace: path.join(work, 'write') } },
@@ -860,7 +862,7 @@ export function seedRouted(root: string, now = Date.now()) {
         workspace: work,
         brief: `${ROUTED.title}\n\nA routed run written by a page of npm run e2e, which takes it back.`,
         workflowDir: path.join(root, 'workflows', ROUTED.folder),
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'plan', after: [], ...body('Say which surface the change is on.') },
           {
             name: ROUTED.condition,
@@ -880,7 +882,7 @@ export function seedRouted(root: string, now = Date.now()) {
             body: 'Hand the board change to dev.',
           },
           { name: 'notes', after: ['build-web', ROUTED.skipped], ...body('Write the release notes.') },
-        ],
+        ]),
         factory: ROUTED.factory,
         createdAt: ago(30),
         steps: {
@@ -1077,7 +1079,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
           isolate: true,
           brief: `${run.title}\n\nA run seeded by npm run e2e, in the diamond: ${run.after.length ? `after ${run.after.join(' and ')}` : 'waiting on no run'}.`,
           workflowDir,
-          workflow,
+          stepsFiles: keptStepsAt(root, workflow),
           ...(run.after.length ? { after: run.after } : {}),
           createdAt: ago(minutes),
           steps: { implement },
@@ -1959,7 +1961,7 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
           isolate: true,
           brief: `${title}\n\nA run seeded by npm run e2e: ${why}`,
           workflowDir: shipDir,
-          workflow,
+          stepsFiles: keptStepsAt(root, workflow),
           createdAt: ago(minutes),
           steps,
         },
@@ -2050,7 +2052,7 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
         isolate: true,
         brief: `${UNMERGED.title}\n\nA run seeded by npm run e2e: it finished, and its branch is ahead of the base with nothing asking for a merge.`,
         workflowDir: aloneDir,
-        workflow: [{ name: 'implement', after: [], body: 'Implement what was asked.', harness: 'claude' }],
+        stepsFiles: keptStepsAt(root, [{ name: 'implement', after: [], body: 'Implement what was asked.', harness: 'claude' }]),
         createdAt: ago(0.7),
         /**
          * Handed off, as the tick writes it once the step signed off: the `prune` page cuts its worktree, and a hand-off owed would hold
@@ -2162,11 +2164,11 @@ export function writeRegated(root: string, now: number) {
         isolate: true,
         brief: `${title}\n\nA run seeded by npm run e2e, started --gate plan --gate build: plan was approved, and build awaits its own approval.`,
         workflowDir: dir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'plan', after: [], body: 'Plan it.', harness: 'claude' },
           { name: 'build', after: ['plan'], body: 'Build the plan.', harness: 'claude' },
           { name: 'ship', after: ['build'], body: 'Ship what was built.', harness: 'claude' },
-        ],
+        ]),
         gates: ['plan', 'build'],
         createdAt: ago(planEnded + 1),
         steps: { plan: record('plan'), build: record('build'), ship: { taskId: null } },
@@ -2260,7 +2262,10 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${FAKE.title}\n\nA run seeded by npm run e2e: implement signed off blocked, the engine has no record of review's task, and respond is not filed; tokens signed off with no check, and theme's check refused.`,
         workflowDir,
-        workflow: STEPS.map((step) => step.frozen),
+        stepsFiles: keptStepsAt(
+          root,
+          STEPS.map((step) => step.frozen),
+        ),
         createdAt: ago(42),
         pinned: [
           { kind: 'agent', name: 'coder', n: 5, hash: 'coder5'.padEnd(16, '0') },
@@ -2423,7 +2428,7 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${NEIGHBOUR.title}\n\nA second run seeded by npm run e2e: plan signed off and draft's session still runs, while sketch failed — the card beside the first.`,
         workflowDir: besideDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'plan', after: [], body: 'Plan it.', harness: 'claude' },
           {
             name: 'draft',
@@ -2434,7 +2439,7 @@ export function seed(root: string, now = Date.now()) {
           },
           { name: 'sketch', after: [], body: 'Sketch it.', harness: 'codex' },
           { name: 'ship', after: ['sketch'], body: 'Ship it.', harness: 'claude' },
-        ],
+        ]),
         createdAt: ago(5),
         steps: {
           plan: { taskId: `${NEIGHBOUR.id}-plan` },
@@ -2498,7 +2503,7 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${LOOPING.title}\n\nA third run seeded by npm run e2e: review loops back to implement, and asked for another round on the last of the three a loop runs.`,
         workflowDir: loopDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'implement', after: [], body: 'Implement it.', harness: 'claude' },
           {
             name: 'review',
@@ -2509,7 +2514,7 @@ export function seed(root: string, now = Date.now()) {
             rounds: 3,
             output: { file: 'review.json', schema: again },
           },
-        ],
+        ]),
         createdAt: ago(4),
         steps: Object.fromEntries(
           LOOPING.steps.map((name) => [
@@ -2595,10 +2600,10 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${HELD.title}\n\nA fourth run seeded by npm run e2e: implement's session is at work, its conversation ending on the login refresh race.`,
         workflowDir: heldDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'implement', after: [], body: 'Implement it.', harness: 'claude' },
           { name: 'review', after: ['implement'], body: 'Review it.', harness: 'claude' },
-        ],
+        ]),
         createdAt: ago(3),
         steps: { implement: { taskId: heldTask, workspace: '/code/hkb-v2', branch: `wf/${HELD.id}/implement` }, review: { taskId: null } },
       },
@@ -2655,7 +2660,7 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${GATED.title}\n\nA sixth run seeded by npm run e2e, started --gate plan: plan signed off, and nothing after it is filed until a person approves it.`,
         workflowDir: gateDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           {
             name: 'plan',
             after: [],
@@ -2672,7 +2677,7 @@ export function seed(root: string, now = Date.now()) {
             },
           },
           { name: 'implement', after: ['plan'], body: 'Implement the plan.', harness: 'claude' },
-        ],
+        ]),
         gates: [GATED.gated],
         createdAt: ago(1.2),
         steps: { plan: { taskId: gatedPlan, workspace: gatedLane, branch: `wf/${GATED.id}/plan` }, implement: { taskId: null } },
@@ -2731,7 +2736,7 @@ export function seed(root: string, now = Date.now()) {
         isolate: true,
         brief: `${COSTLY.title}\n\nA fifth run seeded by npm run e2e: tokens' tries cost more than its budget, and review's loop would file implement again past its own.`,
         workflowDir: costDir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: 'implement', after: [], body: 'Implement it.', harness: 'claude', budget: 2 },
           {
             name: 'review',
@@ -2744,7 +2749,7 @@ export function seed(root: string, now = Date.now()) {
           },
           { name: 'tokens', after: [], body: 'Pick the colour tokens.', harness: 'claude', budget: 3, check: 'npm test', context: 200_000 },
           { name: 'palette', after: [], body: 'Pick the palette for the dark theme.', harness: 'claude', budget: 1 },
-        ],
+        ]),
         createdAt: ago(1.5),
         steps: {
           implement: {
@@ -3113,10 +3118,10 @@ export function writeAsking(root: string, now = Date.now()) {
         isolate: true,
         brief: `${ASKING.title}\n\nA run written by the gate's question pages of npm run e2e, and taken back when they leave.`,
         workflowDir: dir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output },
           { name: raised, after: [], body: `Do ${raised}.`, harness: 'claude', budget: 1, output },
-        ],
+        ]),
         gates: [gated],
         createdAt: ago(10),
         steps: { [gated]: { taskId: `${id}-${gated}` }, [raised]: { taskId: `${id}-${raised}` } },
@@ -3289,7 +3294,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
         isolate: true,
         brief: `${SHAPED.title}\n\nA run written by the run page's pages of npm run e2e, and taken back when they leave.`,
         workflowDir: dir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: giver, after: [], body: `Do ${giver}.`, harness: 'claude', output: { file: `${giver}.schema.json`, schema: planSchema } },
           {
             name: step,
@@ -3299,7 +3304,7 @@ export function writeShaped(root: string, { now = Date.now(), tried }: { now?: n
             harness: 'claude',
             output: { file: `${step}.schema.json`, schema: buildSchema, shapes },
           },
-        ],
+        ]),
         context: [SHAPED.other.id],
         createdAt: ago(14),
         steps: { [giver]: { taskId: `${id}-${giver}` }, [step]: { taskId: `${id}-${step}` } },
@@ -3445,11 +3450,11 @@ export function writeBudgeting(root: string, { id = BUDGETING.id, costLine }: { 
         isolate: true,
         brief: `${BUDGETING.title}\n\nA run written by the gate's budgets page of npm run e2e, and taken back when it leaves.`,
         workflowDir: dir,
-        workflow: [
+        stepsFiles: keptStepsAt(root, [
           { name: gated, after: [], body: `Do ${gated}.`, harness: 'claude', output: { file: 'budgets.schema.json', schema } },
           { name: above.step, after: [gated], body: `Do ${above.step}.`, harness: 'claude', budget: above.budget },
           { name: under.step, after: [above.step], body: `Do ${under.step}.`, harness: 'claude', budget: under.budget },
-        ],
+        ]),
         gates: [gated],
         createdAt: ago(10),
         steps: { [gated]: { taskId: `${id}-${gated}` }, [above.step]: { taskId: null }, [under.step]: { taskId: null } },

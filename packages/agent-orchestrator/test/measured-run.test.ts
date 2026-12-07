@@ -33,7 +33,7 @@ import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
 import { clockOf, gateWaitOf, timeline, timelineRows } from '../src/timeline/index.ts';
 import { readDay } from '../src/series/series.store.ts';
@@ -83,7 +83,7 @@ const MEASURED = {
   'ship.md': '---\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
 };
 
-/** A daemon's life: its memo of runs at rest, and the spans its passes leave, kept by a tracer of the test's own. */
+/** A daemon's life: its working set, and the spans its passes leave, kept by a tracer of the test's own. */
 const daemon = () => {
   const spans: Tracer.NativeSpan[] = [];
   const tracer = Tracer.make({
@@ -93,7 +93,7 @@ const daemon = () => {
       return span;
     },
   });
-  return { memo: freshRestMemo(), spans, tracer };
+  return { memo: freshWorkingSet(), spans, tracer };
 };
 type Daemon = ReturnType<typeof daemon>;
 
@@ -147,7 +147,7 @@ const measuring = () => {
     for (let i = 0; i < n; i++)
       await stage.runWith(
         b.e,
-        tickRun({ memo: life().memo }).pipe(
+        tickRun({ workingSet: life().memo }).pipe(
           Effect.provideService(Metric.MetricRegistry, registry),
           Effect.provideService(References.MinimumLogLevel, 'Error'),
           Effect.withTracer(life().tracer),
@@ -176,8 +176,8 @@ const measuring = () => {
 describe('A measured run, end to end: a gate answered, two tries with checks, a loop round twice and a landing, measured once across a restart', () => {
   let b!: Board;
   let later!: (minutes: number) => void;
-  let lives!: { memo: import('../src/tick/tick.verb.ts').RestMemo; spans: Tracer.NativeSpan[]; tracer: References.Tracer }[];
-  let life!: () => { memo: import('../src/tick/tick.verb.ts').RestMemo; spans: Tracer.NativeSpan[]; tracer: References.Tracer };
+  let lives!: { memo: import('../src/tick/working-set.verb.ts').WorkingSet; spans: Tracer.NativeSpan[]; tracer: References.Tracer }[];
+  let life!: () => { memo: import('../src/tick/working-set.verb.ts').WorkingSet; spans: Tracer.NativeSpan[]; tracer: References.Tracer };
   let tick!: (n?: number) => Promise<void>;
   let spansOf!: (name: string, id: string, of?: readonly Daemon[]) => { [k: string]: unknown }[];
   let snapshot!: () => Promise<readonly Metric.Metric.Snapshot[]>;

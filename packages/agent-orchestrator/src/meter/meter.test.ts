@@ -44,7 +44,6 @@ const COST: PassCost = passCost({
   harnesses: { claude: { calls: 1, ms: 118, listed: 3, spawned: 1 }, check: { calls: 1, ms: 2, listed: 40, spawned: 0 } },
   records: 12,
   overheadMs: 0.4,
-  rested: 0,
   runs: 40,
   tasks: 5,
   queued: 2,
@@ -120,11 +119,6 @@ row('the breakdown names every phase, each harness observed, and what measuring 
     ),
     'an observe that could not read its harness is said beside the rest, and none is said of a harness read in full',
   );
-  assert.equal(
-    breakdownLines({ ...COST, rested: 200 })[0],
-    'the last pass, at 2026-09-25T10:00:00.000Z: 212 ms, 12 run records read, 812.0 kB read, 1 process started, 200 runs at rest answered from memory',
-  );
-  assert.equal(breakdownLines({ ...COST, rested: 0 })[0], lines[0], 'none answered, nothing said of it');
 });
 
 row('a pass keeps what it saw beside its time: the runs listed, the tasks, the sessions queued and admitted', () => {

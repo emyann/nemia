@@ -9,8 +9,8 @@
  * here is the runtime's own. What the run files held open is told on the stand-in in `retry.test.ts`, and what a held task reads of its
  * current turn is pure, in `assess-retries.test.ts`.
  *
- * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` judges in full every run a pass answers
- * from its memo of runs at rest as well, and throws on a difference (`verifyRest` in tick.verb.ts).
+ * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open marks against
+ * the records as well, and throws on a difference (`verifyRest` in tick.verb.ts).
  */
 import { readAsks, rewriteRun, runRecord, plantMarker } from '../testing.ts';
 import { test, vi } from 'vitest';

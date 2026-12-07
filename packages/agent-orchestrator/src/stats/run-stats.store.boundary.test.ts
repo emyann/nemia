@@ -370,35 +370,39 @@ describe('A store of before: the stats read records each run whose tasks have se
     await aRun('s-swept', 8);
     const tried = new Map<string, string>();
     assert.equal(
-      await runWith(
-        e,
-        rooted(
-          recordedOnce(
-            new Map([
-              ['s-swept', true],
-              ['s-a', true],
-            ]),
-            tried,
+      (
+        await runWith(
+          e,
+          rooted(
+            recordedOnce(
+              new Map([
+                ['s-swept', true],
+                ['s-a', true],
+              ]),
+              tried,
+            ),
           ),
-        ),
-      ),
+        )
+      ).length,
       2,
     );
     assert.equal((await recorded()).includes('s-swept'), true);
     assert.deepEqual(viewedRuns(), ['s-swept']);
     assert.equal(
-      await runWith(
-        e,
-        rooted(
-          recordedOnce(
-            new Map([
-              ['s-swept', true],
-              ['s-a', true],
-            ]),
-            tried,
+      (
+        await runWith(
+          e,
+          rooted(
+            recordedOnce(
+              new Map([
+                ['s-swept', true],
+                ['s-a', true],
+              ]),
+              tried,
+            ),
           ),
-        ),
-      ),
+        )
+      ).length,
       0,
     );
     assert.deepEqual(viewedRuns(), []);

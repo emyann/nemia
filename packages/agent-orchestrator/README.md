@@ -4225,8 +4225,7 @@ with its `run`, and one about a step with its `step` too; the runtime's journal 
   through Effect's own exporter (`OtlpTracer`, `OtlpLogger`, `OtlpMetrics`), under one service and resource. The spans are the verbs' own
   (`Effect.fn`): `tick` > `pass` > `advancePass` > a filing (`fileReady`) > the runtime's `file` > its journal's `append`, each annotated
   with the run, the step and the task it was for. A pass spans the work it does: a run answered from memory, a settled task with nothing
-  to release and a harness that reports no quota make no span; `pass` counts the runs it listed and answered from memory (`runs`,
-  `rested`), and the runtime's `tick` its tasks and those it kept (`tasks`, `kept`). The metrics are every one in the process's registry (the pass's and the steps', below),
+  to release and a harness that reports no quota make no span; `pass` counts the runs it listed (`runs`), and the runtime's `tick` its tasks and those it kept (`tasks`, `kept`). The metrics are every one in the process's registry (the pass's and the steps', below),
   cumulative, posted every 10 s and once more as the process ends. A collector that does not answer costs a failed post, never a pass.
 - **Each step's session exports too, to the same endpoint.** `engine(env)` hands the runtime the collector (`telemetry: { endpoint }`), and
   a ready step, a try and a round are filed with their run and step as labels (`stepLabels`): the runtime starts each session exporting
@@ -4293,8 +4292,8 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   that ticks and a pass that holds the loop delays every request: Node's measure of the loop's delay (`monitorEventLoopDelay`) is read
   every 10 s into `nodejs.eventloop.delay`, a histogram in ms (`EVENT_LOOP_DELAY`), and a stall of a second or more is logged once as a
   warning annotated with how long the loop was held (`heldMs`) and the span of the daemon's most recently started and still open as it
-  came back (`span`, its parents in `spans`), kept by a wrapping of the process's tracer (`openSpans`). A pass gives the loop up between
-  two runs it judges in full (`advanceResting`), and so does a judgement of many runs (`judgementsOf`). What the passes cost the loop on a
+  came back (`span`, its parents in `spans`), kept by a wrapping of the process's tracer (`openSpans`). A reconcile gives the loop up between
+  two runs it judges in full, and so does a judgement of many runs (`judgementsOf`). What the passes cost the loop on a
   copy of the store is `tools/store-measure/loop.ts`'s, and what the heap holds there, and which memo holds it, is `tools/store-measure/heap.ts`'s.
 - **And records its memory** (`memoryWatched`, `src/telemetry/memory.store.ts`), so a leak or a burst shows as a line: every 10 s,
   `process.memoryUsage()` and `v8.getHeapStatistics()` are read into gauges in bytes (`MEMORY`), named by OpenTelemetry's semantic
@@ -4394,20 +4393,19 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   [--json]` reads them: a point a minute over the last day, an hour over 7 or 30 days, a day over all of them; it writes nothing, and a
   range it does not take is refused as `Invalid`. The api serves the same at `GET /api/series?range=<range>`, reading a past day off a
   memo while its file has not moved, and `nemia stats` says the period's health off the hour lines (`seriesHealth`).
-- **A finished run costs a pass nothing while nothing of it changed.** A run at rest — succeeded, failed, cancelled or pruned, its
-  workflow frozen on it, every task settled, nothing due, nothing done and nothing said on its last pass (`atRest`, `src/rest/rest.ts`) — is
-  answered from the tick's memo while its inputs are as they were: its record, every file beside it in the store (the markers, the
-  asks directory and its `done/`: the revisions of its record, asks and markers), each of its tasks' journals (the runtime's feed, read
-  once a pass, takes a run out of the memo when one of its tasks is on it) and its result branches' tips (read off the heads
-  of the pass's one `standing` a repository, place and base branch, `passStanding`). Its record is not read again either while its stamp holds: the memo keeps the run as it read it and hands it to the
-  listing (`keptOf`), so a pass reads only the records of runs in flight or whose files moved. The breakdown says how many (`, 200 runs at
-  rest answered from memory`); on a store of finished runs, however many (forty in the test), and a few in flight, a pass reads 4 journals, the records of the runs in
-  flight and starts 2 git processes, as it does with none (`src/tick/rest-store.test.ts`). On a store of 390 finished runs and 3 in flight,
-  a pass's `records` went from 393 records, 16 to 24 ms and 255 KB read to 3 records, 2 ms and 1.8 KB, and the pass from 32 to 49 ms to
-  10 to 13 ms (a fixture store, measured 2026-10-02; the owner's records are larger, so it read about 130 MB a minute). The memo lives in the
-  daemon's memory and nowhere else, and a restart rebuilds it with one full pass: it never decides what a full pass would not.
-  The tests that tick set `WF_VERIFY_REST=1`, which judges every run answered from memory in full as well and throws where the two differ.
-  It takes `1` or `0`, and unset or empty is off; anything else is refused by name, exit 2 (`verifiesRest`).
+- **A finished run costs the daemon nothing.** The run controller reconciles one run at a time, from a work queue of run keys
+  (`src/workqueue/workqueue.store.ts`): a write that names a run (its record, an ask, a marker: `runOfKey`), the runtime's feed of tasks
+  and a thirty-second backstop over every run not finished each put a key on it, and a key taken is one run read and judged
+  (`reconciled`, `src/tick/reconcile.verb.ts`) in the working set (`src/tick/working-set.verb.ts`). What decides across runs — the cap's
+  admission, the queue's starts, the pause, the proposals, the inbox, the feed — is the store step (`src/tick/store-step.verb.ts`), asked by
+  a key of its own. A run that is over leaves the working set once nothing more is owed (`leavesWorkingSet`, proved by
+  `contracts/working-set.contract.ts`), its open mark (`/registry/openruns/<id>`, written by the Run door beside every write that names the run) is
+  closed through the Run door while its stamp is the one read, and only a write that names it brings it back. A start reads the runs not
+  finished and no other. A store written before the marks existed gets them once, at the daemon's first start. The working set lives in the
+  daemon's memory and nowhere else, and a restart rebuilds it from the marks: it never decides what a full read would not.
+  The tests that tick set `WF_VERIFY_REST=1`, which judges every run the informer answers in full as well, throws where the two differ,
+  and refuses an unfinished record with no open mark and a mark that names no record. It takes `1` or `0`, and unset or empty is off;
+  anything else is refused by name, exit 2 (`verifiesRest`).
 
 ## Calling a run off
 
@@ -4858,7 +4856,7 @@ holding a concurrency slot forever.
 | `src/retry/retry-refusal.ts` | what `wf retry` refuses — pure: `retryRefusal`, the ask read first, then the step's standing, each refusal a named phase asked in the order a person is told them |
 | `src/retry/retry.ts` | a person's try from the run's side — pure: what may be asked (`retryable`), the tries due now (`retriesDue`), and what `wf get runs` and `wf decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`) |
 | `src/cap/cap.ts` | which queued tasks a pass lets start, the only ceiling on sessions since the runtime retired its own — pure: the pool each harness counts against (`POOLS`, `poolOf`), what holds a slot (`holdsSlot`), each task's momentum off the run records (`momentumOf`), and the tasks to admit under the ceiling, per pool, in order (`toAdmit`); **`runAdmitted`**, whether the cap on runs in flight leaves a run a slot, and which runs it holds (`heldRuns`), one run's step in a repository's own checkout at a time (`heldCheckouts`), and what is still in flight when a run is called off (`inFlight`) |
-| `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed takes out of the tick's memo (`evictedBy`); the memo is `tick/tick.verb.ts`'s |
+| `src/rest/rest.ts` | a finished run a pass may answer from memory — pure: what makes a run at rest (`atRest`), and which runs a task on the runtime's feed names (`evictedBy`) |
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |
@@ -4895,7 +4893,7 @@ holding a concurrency slot forever.
 | `src/start/start.verb.ts` | a run started (`wf start`), refused before a byte is written: the program `startRun` |
 | `src/plan/plan.verb.ts` | a plan's cards started (`startPlan`) |
 | `src/inbox/inbox.verb.ts` | an inbox card started (`startFromInbox`), and a queued card started by the tick (`startQueued`) |
-| `src/tick/tick.verb.ts` | a pass over every run: the engine's pass and the queued tasks it reported admitted, then started runs and the rest admitted oldest first: the program `tickRun`; and the memo of runs at rest (`RestMemo`) |
+| `src/tick/tick.verb.ts` | a step over the runs it is given, or every run not finished: the engine's pass and the queued tasks it reported admitted, the runs reconciled (`tickStep`), and `tickRun`, the step over every open run |
 | `src/tick/advance.verb.ts` | a pass over one run (`advanceRun`), which writes its record, and what a pass filed and never wrote down, adopted |
 | `src/tick/file.verb.ts` | what a pass files a step with: the first steps given what the runs they waited on and read concluded (`handedOf`), and the step as it is told (`toldOf`) |
 | `src/cap/cap.verb.ts` | the runs the cap on runs in flight holds between passes (`runSlots`) |

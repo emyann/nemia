@@ -1188,7 +1188,7 @@
     },
     {
       "term": "Backstop",
-      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand, a task the runtime settled — is read by the next."
+      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand — is read by the next."
     },
     {
       "term": "Store config",
@@ -1423,6 +1423,26 @@
       "term": "Wait point",
       "meaning": "the one place a gate, a hold and a release are read (`waitState`, `packages/agent-orchestrator/src/wait-point/wait-point.ts`) and completed (`WaitPoint`, `packages/agent-orchestrator/src/wait-point/wait-point.store.ts`), shaped like Effect's DurableDeferred: a named wait, a token naming one wait of one run, and a result that code outside the run completes.",
       "type": "WaitPointName"
+    },
+    {
+      "term": "Work queue",
+      "meaning": "the run controller's queue of run keys, as Kubernetes' client-go keeps one: a key waits once however often it is added, never two reconciles of one run run at once, a key added while it is processed runs again, and a key that fails is added again after a wait that doubles until it succeeds (`packages/agent-orchestrator/src/workqueue/workqueue.ts`, proved by `packages/agent-orchestrator/contracts/work-queue.contract.ts`)."
+    },
+    {
+      "term": "Working set",
+      "meaning": "the runs not finished that the daemon holds in memory, each with what it last read of the run (its record, its stamp, what its reconcile advanced). A run that is over leaves it once nothing more is owed, and returns only by a write that names it (`packages/agent-orchestrator/src/tick/working-set.verb.ts`)."
+    },
+    {
+      "term": "Open mark",
+      "meaning": "the key `/registry/openruns/<id>` the Run door writes beside every write that names a run, and closes through the door only while the run's stamp is the one read once the run is finished. A start reads the runs the marks name, so a finished run costs it nothing (`packages/agent-orchestrator/src/runs/open-marks.store.ts`)."
+    },
+    {
+      "term": "Store step",
+      "meaning": "what the run controller decides across runs when its queue takes the key of the store rather than a run's: the cap's admission, the starts, the pause, the proposals, the inbox and the feed (`packages/agent-orchestrator/src/tick/store-step.verb.ts`)."
+    },
+    {
+      "term": "Reconcile",
+      "meaning": "to read one run from the store and judge it, once: the run controller's step for a key of a run, which leaves the run in the working set or lets it go (`reconciled`, `packages/agent-orchestrator/src/tick/reconcile.verb.ts`)."
     }
   ]
 }

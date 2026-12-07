@@ -454,6 +454,23 @@ const entriesNow = Effect.fnUntraced(function* () {
   return yield* entriesRead((yield* Informer)?.cards, yield* setting('verifyRest'));
 });
 
+/**
+ * `runs`, the runs a pass holds, and the run each card of `files` was started from that it does not hold — a card's run that finished
+ * and left the working set — found by the card's claim (`runs.fromCards`) and kept in `kept`, so each is read once. Only a card another
+ * card waits on (`after:`) is looked for, since the waiting card needs to know whether its run is released: a store of many finished
+ * cards reads none of them for a start. A card nothing was started from is asked again on every call, by its claim alone.
+ * @param files The inbox folder's entries.
+ * @param runs The runs the pass holds.
+ * @param kept The runs found by their card, by the card's name, kept across calls; none where the caller keeps none.
+ */
+const withCardRuns = Effect.fnUntraced(function* (files: readonly ReadFile[], runs: readonly Run[], kept: Map<string, Run> = new Map()) {
+  const covered = new Set(runs.flatMap((run) => (run.from === undefined ? [] : [run.from.inbox])));
+  const wanted = namedAfter(files, (name) => covered.has(name) || kept.has(name)).filter((name) => !covered.has(name) && !kept.has(name));
+  if (wanted.length > 0) for (const run of yield* (yield* RunDoor).runs.fromCards(wanted)) if (run.from) kept.set(run.from.inbox, run);
+  const held = new Set(runs.map((run) => run.id));
+  return [...runs, ...[...kept.values()].filter((run) => !held.has(run.id))] satisfies Run[];
+});
+
 /** A run's release that reads none: every run is read as not released, so a card that waits on a known card is never started for it. */
 const NONE_RELEASED: RunReleased = () => Effect.succeed(false);
 
@@ -557,18 +574,22 @@ type StalledWait = { factory: string; card: string; waits: string[] };
  * its factory, its name and the triggers that clash; and each card whose wait only a person can release (`StalledWait`). It reads no run
  * record of its own: a card's runs are the pass's `runs`, so a pass costs what is in flight; no clash where no factory has a card
  * trigger, and no wait where no card names one.
- * @param runs The runs the pass read, which say which cards were started and what each passed its work on to.
+ * @param held The runs the pass holds, which with the runs of the cards that left it say which cards were started and what each passed
+ * its work on to.
  * @param released Whether a run has succeeded or been released, read once for the pass; none read, every run as not released, where not
  * given.
  * @param phaseOf A run's phase as the pass judged it, by id; undefined where it was not.
+ * @param kept The runs of cards that finished and left the working set, by card, kept across passes.
  */
 export const inboxNow = Effect.fn('inboxNow')(function* (
-  runs: readonly WaitedRuns[],
+  held: readonly Run[],
   released: RunReleased = NONE_RELEASED,
   phaseOf?: (run: string) => RunPhase | undefined,
+  kept?: Map<string, Run>,
 ) {
   const door = yield* CardDoor;
   const files = yield* entriesNow();
+  const runs: readonly WaitedRuns[] = yield* withCardRuns(files, held, kept);
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());
   const waiting = yield* waitingOf(files, runs, released, phaseOf);
@@ -608,10 +629,11 @@ export const startQueued = Effect.fn('startQueued')(function* (
   repo: string,
   given?: readonly Run[],
   released: RunReleased = NONE_RELEASED,
+  kept?: Map<string, Run>,
 ) {
   const door = yield* CardDoor;
-  const runs = given ?? (yield* (yield* RunDoor).runs.list());
   const files = yield* entriesNow();
+  const runs = given === undefined ? yield* (yield* RunDoor).runs.list() : yield* withCardRuns(files, given, kept);
   const tries = yield* door.tries.list();
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());

@@ -18,7 +18,7 @@
  * and an id no run names, which carry none whenever they were filed; and six codex tasks, in a pool of their own.
  *
  * The store is the test's own, at `ROOT`, given as `ENV`; `WF_MAX_CONCURRENT` is read by `engine(ENV)`.
- * Every run a pass answers from its memo of runs at rest is judged in full as well, and a difference throws (`WF_VERIFY_REST`).
+ * The informer's answers and the open marks are verified against the records as well, and a difference throws (`WF_VERIFY_REST`).
  */
 import { rewriteRun, runRecord } from '../testing.ts';
 import { test } from 'vitest';

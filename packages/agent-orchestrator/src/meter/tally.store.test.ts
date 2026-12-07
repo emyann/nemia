@@ -2,8 +2,8 @@
  * What a pass costs, counted on a store (`tally.store.ts`, composed by `tick`): the phases add up to the pass, the run records read are
  * counted, the harnesses' observes are moved out of the runtime's pass, and the cost is written for `nemia up --stats` and read back.
  *
- * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` judges in full
- * every run a pass answers from its memo of runs at rest, and a difference throws (`verifyRest` in tick.verb.ts).
+ * A file of its own, since `tick` reads every run of its store: its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the
+ * informer's answers and the open marks against the records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
 import { emptyRuns, listRuns, recordText, runKey, runRecord } from '../../testing.ts';
 import { describe, test, vi, type TestContext } from 'vitest';

@@ -658,7 +658,7 @@ test("on an empty store the warm measure profiles each pass's allocation, and it
   assert.ok(written.sites.length > 0);
   for (const s of written.sites) assert.match(s.at, /:\d+$|\(native\)/);
   assert.equal(written.perRun, null, 'no run is held to divide by');
-  assert.equal(written.statusStep.count, 2, "the status step's span is timed on each profiled pass");
+  assert.equal(written.statusStep.count, 0, 'a store with no run has no status step to time');
   assert.ok(Number.isFinite(written.statusStep.p50) && written.statusStep.p50 >= 0);
   assert.deepEqual(written.judgedInFull, { runs: 0, byClause: {} }, 'no run is held to be judged in full');
   assert.equal(written.daemon?.ended, 'answered');

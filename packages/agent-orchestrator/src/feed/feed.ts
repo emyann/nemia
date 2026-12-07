@@ -1108,12 +1108,13 @@ function ungrantedLines(fold: FeedFold, at: string, records: readonly UngrantedR
  * A run the pass found at rest (`FeedWords.atRest`) owes a line only where a word moved: a note that moved alone, as a new wording of
  * the listing moves every finished run's, is not news of the run, and the feed keeps the note it said last.
  *
- * `now` is every run in the store, as the pass read it: a run not in it is a run that is gone — but for one of `unjudged`, which the pass
- * read and could not judge, and of which it says nothing. A removed run's steps get no line of their own.
+ * `now` is the runs reconciled since the last emit, as they were read: a run absent from it says nothing, since the working set holds only
+ * the runs not finished. A run is removed only where `gone` names it: the store no longer has it. A removed run's steps get no line of
+ * their own.
  * @param fold What the feed has said so far, as folded (`foldFeed`).
- * @param now The words of every run in the store as the pass read it, by run id.
+ * @param now The words of each run reconciled since the last emit, by run id.
  * @param at When the pass wrote, an ISO time each line carries.
- * @param unjudged The ids of the runs the pass read and could not judge; none where not given.
+ * @param gone The ids of the runs the store no longer has, which the feed names removed once; none where not given.
  * @param pause The store's pause as the pass read it, or undefined where it read none.
  * @param conflicts Each factory's `ConflictsPending` condition, or undefined where the pass read none.
  * @param readiness The store's readiness as the daemon last read it, or undefined where none was handed.
@@ -1128,7 +1129,7 @@ export function feedChanges(
   fold: FeedFold,
   now: ReadonlyMap<string, FeedWords>,
   at: string,
-  unjudged: ReadonlySet<string> = new Set(),
+  gone: ReadonlySet<string> = new Set(),
   pause?: FeedPause,
   conflicts?: FeedConflicts,
   readiness?: FeedReadiness,
@@ -1161,10 +1162,7 @@ export function feedChanges(
         out.push(line(id, s.name, s, s.labels ?? { ...runLabels, step: s.name }));
     out.push(...onceLines(fold, at, id, words));
   }
-  for (const key of fold.said.keys()) {
-    const id = key.startsWith('Run/') ? key.slice('Run/'.length) : undefined;
-    if (id !== undefined && !now.has(id) && !unjudged.has(id)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
-  }
+  for (const id of gone) if (fold.said.has(`Run/${id}`)) out.push(line(id, undefined, { word: REMOVED }, { run: id }));
   return [
     ...out,
     ...storeChanges(fold, at, pause, readiness, resumed, nemia),

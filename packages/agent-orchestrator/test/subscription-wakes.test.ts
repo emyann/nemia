@@ -50,7 +50,7 @@ import { SUBSCRIBE, UNSUBSCRIBE } from '../src/subscription/subscription.verb.ts
 import { SubscriptionName } from '../src/feed/feed.model.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { DEFAULT_SELECTORS } from '../src/subscription/subscription.ts';
-import { DAEMON_STARTED, isRunLine, upgraded } from '../src/feed/feed.ts';
+import { DAEMON_STARTED, upgraded } from '../src/feed/feed.ts';
 import { FeedDoor, feedAt, feedDoorFiles } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
@@ -593,16 +593,7 @@ describe(
     const s = story(test);
     const following = () => Effect.runSync(Metric.value(FEED_FOLLOWERS)).value;
     const handed = () => Effect.runSync(Metric.value(FEED_FOLLOW_LINES)).count;
-    const published = (run: string, judged: FeedWords) =>
-      rt.runPromise(
-        emitFeed(new Map([[run, judged]]), {
-          unjudged: new Set(
-            done(w.feed.lines.read(0))
-              .lines.filter(isRunLine)
-              .map((l) => l.run),
-          ),
-        }),
-      );
+    const published = (run: string, judged: FeedWords) => rt.runPromise(emitFeed(new Map([[run, judged]]), {}));
     const awaiting = { run: { word: 'awaiting approval', note: 'waiting on you: approve land' }, steps: [] };
     s.test("a gate published to the process's hub is one say, with no beat to wait for", async () => {
       const task = await longLived('t-hub');

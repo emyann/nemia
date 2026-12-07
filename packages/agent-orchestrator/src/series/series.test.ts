@@ -38,7 +38,6 @@ const pass = (at: string, ms = 10, over: Partial<RecentPass> = {}) => ({
   queued: 1,
   admitted: 1,
   records: 3,
-  rested: 0,
   reads: 2,
   phases: Object.fromEntries(PHASES.map((p) => [p, 1])) as Record<Phase, number>,
   ...over,

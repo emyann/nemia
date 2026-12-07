@@ -1,8 +1,9 @@
 /**
- * The run controller's pace (`runController`), on a steered clock, over the engine's stand-in whose own pass reports nothing but what a
- * case plants: a write of any key but the status the controller alone writes brings the next pass at the floor, before its four seconds;
- * a status write brings none; with no write, and a quiet pass whose own writes wake nothing, the timer alone brings the next pass at four
- * seconds; a pass whose runtime acted is followed at once, after the floor; and a lease that fails ends the loop. Its hand-off law,
+ * The run controller (`runController`), on a steered clock, over the engine's stand-in whose own tick reports nothing but what a case
+ * plants: the first step reconciles every run the store marks open and runs the step across runs; a write that names a run brings that
+ * run alone at the floor; a write that names none brings the step across runs alone; with nothing written and nothing unsettled, nothing
+ * is read before the thirty-second backstop, which names every open run once; a tick whose runtime acted is followed after the floor, and a
+ * step that fails with a refusal is tried again after a wait that doubles; and a lease that fails ends the loop. Its hand-off law,
  * `passMoved`, is proved by `contracts/pass-moved.contract.ts`.
  */
 import { test } from 'vitest';
@@ -16,10 +17,14 @@ import { staged } from './story.ts';
 import { steeredClock } from './steered.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { runController } from '../src/controller/run.verb.ts';
+import type { TickOptions } from '../src/tick/tick.verb.ts';
+import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
+import { emptyRuns, rewriteRun, runRecord } from '../testing.ts';
 
 const ROOT = scratch('wf-run-controller-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined };
@@ -38,112 +43,219 @@ const ADMITTED = { id: 'task-1', admission: 'admitted' };
 /** The runtime's move for that task, refused: it can never start, so it holds nothing. */
 const REFUSED = { taskId: 'task-1', reason: 'refused' };
 
-/** The runs at rest a case plants before the controller runs: one filed and at work, and one waiting on it. */
+/** The runs at rest a case plants before the controller runs: one filed and at work, and one waiting on it; their ids. */
 const plantedRuns = async () => {
+  emptyRuns(ROOT);
   stage.place().world.repository(REPO, {});
   const first = await stage.runPlaced(startRun({ brief: 'at rest', repo: REPO, workflowDir: FOLDER, isolate: false }));
-  await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, isolate: false, after: [first.id] }));
+  const second = await stage.runPlaced(startRun({ brief: 'waits', repo: REPO, workflowDir: FOLDER, isolate: false, after: [first.id] }));
   await stage.runWith(
     Object.assign(stage.board().e, { tick: () => Effect.succeed(QUIET) as never, tallied: undefined }),
     tickRun({ repo: ROOT }),
   );
+  return [first.id, second.id] as const;
 };
 
 /**
- * The controller run on a steered clock in a store of its own, handed to `drive`: the clock, how many passes were made, and the hub the
- * store's writes are published to. `reports` is what the engine's passes report, one each pass, the last repeating.
+ * The controller run on a steered clock in a store of its own, handed to `drive`: the clock, how many passes were made, the hub the
+ * store's writes are published to, the runs each pass was handed (those it read from the store, by id) and the briefs it read.
+ * `reports` is what the engine's passes report, one each pass, the last repeating.
  * @param t The test.
  * @param reports What each engine pass reports beside the quiet one, one each pass, the last repeating.
  * @param drive What the test does while the controller runs.
  */
+let unreadable: string | undefined;
+
 const controlled = (
   t: Parameters<typeof until>[0],
   reports: readonly Partial<typeof QUIET>[],
-  drive: (c: { clock: ReturnType<typeof steeredClock>; passes: () => number; publish: (name: string) => void }) => Promise<void>,
+  drive: (c: {
+    clock: ReturnType<typeof steeredClock>;
+    passes: () => number;
+    seen: () => readonly (readonly string[])[];
+    handed: () => readonly (readonly string[])[];
+    found: () => readonly string[];
+    publish: (name: string) => void;
+  }) => Promise<void>,
+  options: Omit<TickOptions, 'repo' | 'workingSet'> = {},
+  tallied?: (program: Effect.Effect<unknown, unknown, unknown>) => Effect.Effect<unknown, unknown, unknown>,
 ) => {
   const board = stage.board();
   let told = 0;
   const e = Object.assign(board.e, {
     tick: () => Effect.succeed({ ...QUIET, ...reports[Math.min(told++, reports.length - 1)] }) as never,
-    tallied: undefined,
+    tallied: tallied as never,
   });
   let passes = 0;
+  const seen: string[][] = [];
+  const handed: string[][] = [];
+  const found: string[] = [];
+  let read: string[] = [];
   const hub = Effect.runSync(PubSub.sliding<string>(16));
   const clock = steeredClock();
   return stage.runWith(
     e,
     Effect.gen(function* () {
+      const real = yield* RunDoor;
+      const door = {
+        ...real,
+        runs: {
+          ...real.runs,
+          stamp: (...args: Parameters<typeof real.runs.stamp>) =>
+            Effect.tap(
+              real.runs.stamp(...args),
+              Effect.sync(() => void read.push(String(args[0]))),
+            ),
+          find: (...args: Parameters<typeof real.runs.find>) =>
+            Effect.tap(
+              String(args[0]) === unreadable
+                ? Effect.fail(new Invalid({ message: 'the record does not read: nemia doctor' }))
+                : real.runs.find(...args),
+              (run) => Effect.sync(() => void (run !== undefined && found.push(run.brief))),
+            ),
+        },
+      };
       yield* Effect.forkChild(
-        runController('4 seconds', { repo: ROOT }, Effect.void, () => Effect.sync(() => void passes++)).pipe(
-          Effect.provide(clock.layer),
-          Effect.provideService(StoreWrites, hub),
-        ),
+        runController('4 seconds', { repo: ROOT, ...options }, Effect.void, (pass) =>
+          Effect.sync(() => {
+            passes++;
+            seen.push(pass.runs.map((a) => a.run.id));
+            handed.push(read);
+            read = [];
+          }),
+        ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub), Effect.provideService(RunDoor, door)),
       );
       yield* Effect.promise(() =>
-        drive({ clock, passes: () => passes, publish: (name) => void Effect.runSync(PubSub.publish(hub, name)) }),
+        drive({
+          clock,
+          passes: () => passes,
+          seen: () => seen,
+          handed: () => handed,
+          found: () => found,
+          publish: (name) => void Effect.runSync(PubSub.publish(hub, name)),
+        }),
       );
     }),
   );
 };
 
-test('a write of a run brings the next pass at the floor, before four seconds', WAITED, async (t) => {
-  await controlled(t, [{}], async ({ clock, passes, publish }) => {
+test('a write that names a run brings that run alone at the floor, before the backstop', WAITED, async (t) => {
+  const [first] = await plantedRuns();
+  await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-    publish('/registry/runs/a');
+    publish(`/registry/runs/${first}`);
     await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
     await clock.adjust(1_000);
     await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
+    assert.deepEqual(seen()[1], [first], 'the run the write names is reconciled, and no other');
+  });
+});
+
+test('a write that names no run brings the step across runs alone, reconciling none at rest', WAITED, async (t) => {
+  const [, second] = await plantedRuns();
+  await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
+    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+    publish('/registry/cards/a-card');
+    await clock.adjust(1_000);
+    await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
+    assert.deepEqual(seen()[1], [second], 'only the run waiting on another, which the step across runs judges, is read');
   });
 });
 
 test('a write of the status the controller alone writes wakes nothing', WAITED, async (t) => {
+  emptyRuns(ROOT);
   await controlled(t, [{}], async ({ clock, passes, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     publish('/registry/runstatus/a');
-    await clock.adjust(3_999);
-    assert.deepEqual([passes(), clock.asked.includes(1_000)], [1, false]);
+    await clock.adjust(29_000);
+    assert.equal(passes(), 1);
   });
 });
 
 test(
-  'with no write, the timer alone brings the next pass at four seconds, a quiet pass waking nothing by its own writes',
+  'with nothing written, no pass is made for twenty-nine seconds, and the backstop at thirty hands every open run to one pass',
   WAITED,
   async (t) => {
-    await controlled(t, [{}], async ({ clock, passes }) => {
-      await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-      await clock.adjust(3_999);
-      assert.deepEqual([passes(), clock.asked.includes(1_000)], [1, false], 'a millisecond early, no pass');
-      await clock.adjust(1);
-      await until(t, () => passes() === 2, 'the second pass at four seconds', { bell: clock.bell });
+    const planted = await plantedRuns();
+    await controlled(t, [{}], async ({ clock, passes, handed }) => {
+      await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
+      const before = passes();
+      await clock.adjust(29_000);
+      assert.equal(passes(), before, 'nothing written, nothing unsettled: no pass before the backstop');
+      await clock.adjust(1_000);
+      await until(
+        t,
+        () => passes() > before,
+        () => `the backstop makes a pass: ${JSON.stringify(handed().slice(before))}`,
+        { bell: clock.bell },
+      );
+      assert.equal(passes(), before + 1, 'the backstop is one pass');
+      const ids = handed()[before] ?? [];
+      assert.ok(
+        planted.every((id) => ids.includes(id)),
+        'that one pass is handed both open runs',
+      );
     });
   },
 );
+
+test('a record changed with no write announced is read at the backstop and not before', WAITED, async (t) => {
+  const [first] = await plantedRuns();
+  await controlled(t, [{}], async ({ clock, passes, found }) => {
+    await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
+    const before = passes();
+    assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, first), brief: 'changed behind the hub' }), 'the record is written over');
+    await clock.adjust(29_000);
+    assert.equal(passes(), before, 'no pass at twenty-nine seconds');
+    assert.ok(!found().includes('changed behind the hub'), 'the change is not read before the backstop');
+    await clock.adjust(1_000);
+    await until(t, () => found().includes('changed behind the hub'), 'the backstop reads the changed record', { bell: clock.bell });
+  });
+});
+
+test('a run whose record does not read is tried again alone, and the runs batched with it are reconciled', WAITED, async (t) => {
+  emptyRuns(ROOT);
+  stage.place().world.repository(REPO, {});
+  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
+  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER, isolate: false }));
+  unreadable = broken;
+  try {
+    await controlled(t, [{}], async ({ clock, passes, handed }) => {
+      await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'a pass for the runs beside it, the failing one waiting', {
+        bell: clock.bell,
+      });
+      const before = passes();
+      unreadable = undefined;
+      await clock.adjust(1_000);
+      await until(t, () => handed().slice(before).flat().includes(broken), 'the failing run, read again after its wait', {
+        bell: clock.bell,
+      });
+    });
+  } finally {
+    unreadable = undefined;
+  }
+});
+
+test('with no run and nothing unsettled, the loop reads nothing between backstops', WAITED, async (t) => {
+  emptyRuns(ROOT);
+  await controlled(t, [{}], async ({ clock, passes }) => {
+    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+    await clock.adjust(29_999);
+    assert.equal(passes(), 1, 'a millisecond before the backstop, no pass');
+    await clock.adjust(1);
+    await until(t, () => passes() === 2, 'the backstop pass', { bell: clock.bell });
+  });
+});
 
 test('a pass whose runtime acted is followed after the floor with nothing written, and a quiet one is not', WAITED, async (t) => {
   await controlled(t, [{ actions: 1 }, {}], async ({ clock, passes }) => {
     await until(t, () => passes() === 1 && clock.asked.includes(1_000), 'the floor asked after the pass that acted', { bell: clock.bell });
     await clock.adjust(1_000);
     await until(t, () => passes() === 2, 'the second pass at one second', { bell: clock.bell });
-    await until(t, () => clock.asked.at(-1) === 4_000, 'its rest the backstop', { bell: clock.bell });
-    await clock.adjust(3_999);
+    await clock.adjust(28_000);
     assert.equal(passes(), 2, 'the quiet pass is followed by the backstop alone');
   });
 });
-
-test(
-  'a pass over runs at rest, one filed and one waiting on it, writes nothing and is followed by the backstop alone',
-  WAITED,
-  async (t) => {
-    await plantedRuns();
-    await controlled(t, [{}], async ({ clock, passes }) => {
-      await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-      await clock.adjust(3_999);
-      assert.deepEqual([passes(), clock.asked.includes(1_000)], [1, false], 'the pass over the runs woke nothing by its own writes');
-      await clock.adjust(1);
-      await until(t, () => passes() === 2, 'the second pass at four seconds', { bell: clock.bell });
-    });
-  },
-);
 
 test(
   'a task the runtime admitted and has not started is followed after the floor, one whose start it refused is not',
@@ -157,8 +269,31 @@ test(
     await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes }) => {
       await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
       await clock.adjust(3_999);
-      assert.deepEqual([passes(), clock.asked.includes(1_000)], [1, false], 'a refused start holds nothing at the floor');
+      assert.equal(passes(), 1, 'a refused start holds nothing at the floor');
     });
+  },
+);
+
+test(
+  'a step that fails with a refusal is tried again after a wait that doubles, the keys held until then, and no pass is reported',
+  WAITED,
+  async (t) => {
+    let broken = true;
+    await controlled(
+      t,
+      [{}],
+      async ({ clock, passes }) => {
+        await until(t, () => clock.asked.includes(1_000), 'the first retry asked after one second', { bell: clock.bell });
+        await clock.adjust(1_000);
+        await until(t, () => clock.asked.includes(2_000), 'the second retry asked after two seconds', { bell: clock.bell });
+        assert.equal(passes(), 0, 'a step that failed is no pass');
+        broken = false;
+        await clock.adjust(2_000);
+        await until(t, () => passes() === 1, 'the step that reads again is a pass', { bell: clock.bell });
+      },
+      {},
+      (program) => (broken ? Effect.fail(new Invalid({ message: 'the tally broke: read it with nemia doctor' })) : program),
+    );
   },
 );
 

@@ -6,7 +6,7 @@
  *
  * On a store of its own at `ROOT`, given as `ENV`.
  */
-import { emptyRuns, runRecord } from '../../testing.ts';
+import { emptyRuns, plantRecord, recordText, runKey, runRecord } from '../../testing.ts';
 import { beforeEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +17,8 @@ import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
-import { freshRestMemo, tickRun } from './tick.verb.ts';
+import { tickRun } from './tick.verb.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
@@ -74,7 +75,7 @@ const atWork = async (gates: string[] = []) => {
 
 /** One pass of the daemon over the store, through the informer `memo`. */
 const pass = (memo: InformerMemo) =>
-  runWith(e(), tickRun({ repo: ROOT, memo: freshRestMemo(), verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
+  runWith(e(), tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
 test('a step finishing moves the run, and a watch from before it is handed the run once, MODIFIED', async () => {
   const run = await atWork();
@@ -148,14 +149,14 @@ const finishedRun = async () => {
 };
 
 /** One pass of the daemon through the informer `memo` and the rest memo `rest`, both kept across passes. */
-const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshRestMemo>) =>
-  runWith(e(), tickRun({ repo: ROOT, memo: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
+const passOver = (memo: InformerMemo, rest: ReturnType<typeof freshWorkingSet>) =>
+  runWith(e(), tickRun({ repo: ROOT, workingSet: rest, verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
 test('a finished run is written once: the passes after read, build and write nothing of it, and what moves it brings it back', async () => {
   const done = [await finishedRun(), await finishedRun(), await finishedRun()];
   const open = await atWork();
   const memo = informerMemo();
-  const rest = freshRestMemo();
+  const rest = freshWorkingSet();
   await passOver(memo, rest);
   const held = await runPlaced(runStatusesHeld());
   assert.equal(held.get(done[0].id)?.record.status.state, 'finished');
@@ -173,13 +174,15 @@ test('a finished run is written once: the passes after read, build and write not
   get.mockRestore();
   txn.mockRestore();
   dropInformed(memo, done[0].id);
+  plantRecord(ROOT, runKey(done[0].id), recordText(ROOT, runKey(done[0].id)) ?? '');
   const again = vi.spyOn(keyspace, 'get');
   await passOver(memo, rest);
+  const statusReads = (id: string) => again.mock.calls.filter(([key]) => key.startsWith('/registry/runstatus/') && key.endsWith(id)).length;
   assert.equal(
-    again.mock.calls.filter(([key]) => key.endsWith(done[0].id)).length,
+    statusReads(done[0].id),
     1,
-    'a run the informer judges again is observed again, its record read once to compare',
+    'a run a write names comes back, is judged again and observed again, its status read once to compare',
   );
-  assert.equal(again.mock.calls.filter(([key]) => key.endsWith(done[1].id)).length, 0, 'its neighbours stay kept');
+  assert.equal(statusReads(done[1].id), 0, 'its neighbours stay out of the working set');
   again.mockRestore();
 });

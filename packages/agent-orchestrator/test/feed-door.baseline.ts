@@ -12,5 +12,5 @@
 
 /** Each file by its path from the package, and its calls of the feed's module spellings, comments left out. */
 export const FEED_DOOR_DEBT: Readonly<Record<string, number>> = {
-  'src/tick/tick.verb.ts': 1,
+  'src/tick/store-step.verb.ts': 1,
 };

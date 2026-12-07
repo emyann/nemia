@@ -351,12 +351,12 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
   });
   test('what a run in flight does now: the step it is on, its tone, and no duration at all', () => {
     const working = summary([...DONE.slice(0, 1), ['implement', 'running (working)'], ['review', 'waiting'], ['land', 'waiting']]);
-    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', agent: null, round: null, budget: null, words: [] });
+    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', budget: null, words: [] });
     const checking = summary([...DONE.slice(0, 1), ['implement', 'checking']]);
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail]);
     assert.equal(nowOf(checking)?.tone, 'alive');
     const queued = summary([['design', 'waiting']]);
-    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', agent: null, round: null, budget: null, words: [] });
+    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', budget: null, words: [] });
     const paused = summary([...DONE.slice(0, 1), ['implement', 'waiting on the pause']]);
     assert.deepEqual(nowOf(paused)?.words, [PAUSED.rail], 'a check the pause holds says so, as its chip does');
     assert.equal(nowOf(paused)?.tone, 'rest');
@@ -366,8 +366,8 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     for (const row of [working, checking, queued, paused])
       assert.doesNotMatch(nowOf(row)!.words.join(' '), DURATION, 'REFUSED: a duration in NOW, read as one with the Clock');
   });
-  test("NOW's marks: the step's agent, its round of its rounds, and its budget against what it spent", () => {
-    const spec = { ...givenAgent('Implementer'), rounds: 3 };
+  test("NOW's budget against what it spent", () => {
+    const spec = givenAgent('Implementer');
     const at = summary([['implement', 'running (working)']]);
     const step = {
       ...at.steps[0],
@@ -377,12 +377,9 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
       spent: { usd: 2.4, measured: 1, unmeasured: 0, said: '$2.40' },
     } as const;
     const now = nowOf({ ...at, steps: [step] });
-    assert.equal(now?.agent, 'Implementer');
-    assert.deepEqual(now?.round, { at: 2, of: 3 });
     assert.deepEqual(now?.budget, { spent: 2.4, cap: 12, capSaid: '$12', over: false });
     const over = nowOf({ ...at, steps: [{ ...step, budget: { ...step.budget, over: true }, spent: { ...step.spent, usd: 13 } }] });
     assert.deepEqual(over?.budget, { spent: 13, cap: 12, capSaid: '$12', over: true });
-    assert.equal(nowOf({ ...at, steps: [{ ...step, spec: givenAgent('Implementer') }] })?.round, null, 'a step with no rounds: no pips');
     assert.equal(nowOf({ ...at, steps: [{ ...step, budget: null }] })?.budget, null, 'a step with no budget: no ring');
     assert.equal(nowOf({ ...at, steps: [{ ...step, spent: null }] })?.budget?.spent, 0, 'nothing measured yet: none spent');
   });
@@ -402,8 +399,6 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.equal(nowOf(onRun)?.tone, 'waits');
     const slot = summary([['implement', 'waiting for a run slot']]);
     assert.deepEqual(nowOf(slot)?.words, [NOW_WORDS.slot]);
-    const given = { ...slot, steps: [{ ...slot.steps[0], spec: givenAgent('Implementer') }] };
-    assert.equal(nowOf(given)?.agent, null, 'a step not started names no agent: nobody works on it yet');
     assert.equal(nowOf(slot)?.tone, 'waits');
     const hold = { at: '2026-11-01T00:00:00.000Z', word: '', advice: '', waitingOnYou: false };
     const held = summary([['design', 'waiting']], {

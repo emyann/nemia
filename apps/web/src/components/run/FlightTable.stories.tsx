@@ -63,3 +63,67 @@ export const InFlight: Story = {
     await rowOpens(userEvent, foot, `/runs/${UNJUDGED.id}`);
   },
 };
+
+/** The graph of the row of `id`, its box, and its title's. */
+const partsOf = (canvas: HTMLElement, id: string) => {
+  const row = rowOf(canvas, id);
+  return {
+    title: row.querySelector<HTMLElement>('a[href^="/runs/"]')!.getBoundingClientRect(),
+    graph: row.querySelector<HTMLElement>('[data-run-steps]')!,
+    marks: row.querySelector<HTMLElement>('[data-run-marks]')!,
+    row,
+  };
+};
+
+/**
+ * What a row stacked in one cell holds: its graph whole (no scroll in its box, its marks beside it), under its text at the text's left
+ * edge, and the table with no sideways scroll.
+ */
+const stacksWhole = async (canvas: HTMLElement) => {
+  const box = canvas.querySelector<HTMLElement>('[data-table-box]')!;
+  await expect(box.scrollWidth <= box.clientWidth + 1, 'the table does not scroll sideways').toBe(true);
+  for (const run of AMONG) {
+    const { title, graph, marks, row } = partsOf(canvas, run.id);
+    await expect(graph.scrollWidth <= graph.clientWidth + 1, 'the graph is whole').toBe(true);
+    await expect(Math.abs(graph.getBoundingClientRect().left - title.left) <= 1, "the graph stands at the text's left edge").toBe(true);
+    await expect(graph.getBoundingClientRect().top >= title.bottom, 'the graph stands under the text').toBe(true);
+    await expect(row.querySelectorAll('td').length, 'the row is one cell').toBe(1);
+    const [g, m] = [graph.getBoundingClientRect(), marks.getBoundingClientRect()];
+    if (marks.childElementCount > 0)
+      await expect(
+        m.left >= g.right - 1 || m.top >= g.bottom - 1,
+        'the marks stand beside the graph, or under it where there is no room',
+      ).toBe(true);
+  }
+};
+
+/**
+ * The same list at 560 wide, a phone held sideways: the two columns no longer fit, so each row stacks, its text and then its graph
+ * under it at the text's left edge, its marks beside the graph; the table does not scroll.
+ */
+export const Narrow: Story = {
+  render: (args) => (
+    <div style={{ width: 560 }}>
+      <FlightTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await stacksWhole(canvasElement);
+    const { title, row } = partsOf(canvasElement, TARGET_RUNS.lgll.metadata.name);
+    const note = row.querySelector<HTMLElement>('[data-run-note]');
+    await expect(note, 'the run being checked says a note').not.toBeNull();
+    await expect(note!.getBoundingClientRect().top >= title.bottom - 1, 'the note stands under its title').toBe(true);
+  },
+};
+
+/** The same list at 360 wide, a phone held upright: the rows stack as at 560, in the room of a narrow column. */
+export const Phone: Story = {
+  render: (args) => (
+    <div style={{ width: 360 }}>
+      <FlightTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await stacksWhole(canvasElement);
+  },
+};

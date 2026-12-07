@@ -1,10 +1,10 @@
 import type { RunView } from '@/lib/api/judged';
-import type { GraphEdge, RunGraph } from '@/lib/api/graph';
+import type { RunGraph } from '@/lib/api/graph';
 import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 import { edgesOf } from '@/lib/canvas';
-import { flowSteps, GEOMETRY, markLayout, markLine, UNGRAPHED, type GraphGate } from '@/lib/graphMark';
-import type { MarkNode, MarkSize } from '../../../contracts/graph-mark.contract';
+import { drawnEdges, flowSteps, GEOMETRY, markLayout, markLine, markNodesOf, UNGRAPHED, type GraphGate } from '@/lib/graphMark';
+import type { MarkSize } from '../../../contracts/graph-mark.contract';
 import type { Frozen } from '@/lib/frozen';
 import { paint } from '@/lib/meaning';
 import { railSaid, railStates } from '@/lib/runWords';
@@ -193,12 +193,6 @@ const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? stateWo
 /** What a workflow node says under its name at M: its agent is not served, so its kind's word. */
 const kindWord = (node: { kind: NodeKind; forEach?: string }) => (node.forEach !== undefined ? EACH_WORD : NODE_WORDS[node.kind]);
 
-/** The graph's edges a run draws or lays out: every kind but an input's, which no graph draws. */
-const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined) =>
-  Array.isArray((graph as { edges?: unknown } | undefined)?.edges)
-    ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'input') as GraphEdge[])
-    : null;
-
 /** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
 function Written({
   node,
@@ -273,10 +267,7 @@ function factsOf({ size, run, workflow }: GraphMarkProps) {
   const cancelled = run ? run.cancelledAt !== null : false;
   const graph = run ? run.graph : workflow.graph;
   const edges = drawnEdges(graph);
-  const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
-  const nodes: Array<MarkNode & { forEach?: string }> = Array.isArray(served)
-    ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
-    : (run?.steps ?? []).map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
+  const nodes = markNodesOf(graph, run?.steps ?? []);
   const layout = markLayout(nodes, edges, size);
   const drawn = run ? railStates(run.steps, cancelled, held) : [];
   const at = new Map(
@@ -525,7 +516,7 @@ export function GraphMark(props: GraphMarkProps) {
                   h={g.h}
                   size={size}
                   side={one.label === 'side'}
-                  pitch={g.px + 16}
+                  pitch={g.px - 8}
                   ink={own ? NAME_INK[own.mark] : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
                 />

@@ -813,6 +813,7 @@ export const ROUTED = {
 
 /** ROUTED's workflow as its step files say it, each file's name and text: the run's steps, with `place: git` each, which load asks. */
 const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
+  ['WORKFLOW.md', '---\ndescription: Routes a change to the surface it is on.\n---\n'],
   ['plan.md', '---\nplace: git\nharness: claude\noutput: plan.schema.json\n---\nSay which surface the change is on.\n'],
   [
     'plan.schema.json',
@@ -1484,6 +1485,7 @@ export function writeFolderSkills(root: string) {
     path.join(root, 'workflows', 'agents', `${agent}.md`),
     `---\ndescription: Sets a page.\nskills: ${folderSkill(agentSkill).written}\nharness: claude\nmodel: opus\n---\nYou set pages.\n`,
   );
+  write(path.join(root, 'workflows', workflow, 'WORKFLOW.md'), '---\ndescription: Composes a page.\n---\n');
   write(
     path.join(root, 'workflows', workflow, `${step}.md`),
     `---\nplace: git\nagent: ${agent}\nskills: ${folderSkill(stepSkill).written}\n---\nCompose the page.\n`,

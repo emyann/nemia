@@ -14,7 +14,7 @@ type Args = { path: string; width?: number };
 /** The page's head at `path`, as wide as a page's column (`width`, 720 by default), under the frame's own state. */
 const drawn = ({ path, width = 720 }: Args) => (
   <FrameSidebarProvider>
-    <div style={{ width, '--frame-top': '4rem' } as CSSProperties}>
+    <div className="@container/page" style={{ width, '--frame-top': '4rem' } as CSSProperties}>
       <FrameHeader path={path} />
     </div>
   </FrameSidebarProvider>
@@ -95,19 +95,26 @@ const longNamed = (args: Args) => (
 );
 
 /**
- * Reads the head's row: the factory's name is cut (truncated) rather than pushing, the page's name stands clear of it, and the action
- * stays whole inside the row's right edge.
+ * Reads the head's row: the factory's crumb, where the row has room for it, is cut (truncated) with its mark whole and clear of the
+ * page's name, and below that room it is not drawn; the page's name stands clear of it, and the action stays whole inside the row's
+ * right edge.
  */
 async function rowHolds(canvasElement: HTMLElement) {
   const head = within(canvasElement);
   const start = await head.findByRole('button', { name: 'Start a run' });
   const row = canvasElement.querySelector('[data-frame-header]')!.getBoundingClientRect();
-  const crumb = canvasElement.querySelector('[data-head-factory]')!.getBoundingClientRect();
+  const crumb = canvasElement.querySelector('[data-head-factory]')!;
+  const shown = crumb.getClientRects().length > 0;
+  const mark = canvasElement.querySelector('[data-factory-mark]')!.getBoundingClientRect();
   const name = canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect();
   const press = start.getBoundingClientRect();
   await expect(press.right).toBeLessThanOrEqual(row.right + 1);
   await expect(name.right).toBeLessThanOrEqual(press.left + 1);
-  await expect(crumb.right).toBeLessThanOrEqual(name.left + 1);
+  if (shown) {
+    await expect(mark.width).toBeGreaterThanOrEqual(20);
+    await expect(mark.right).toBeLessThanOrEqual(name.left + 1);
+    await expect(crumb.getBoundingClientRect().right).toBeLessThanOrEqual(name.left + 1);
+  }
   await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth + 1);
   await expect(canvasElement.querySelector('[data-frame-header]')!.scrollWidth).toBeLessThanOrEqual(row.width + 1);
 }

@@ -9,13 +9,15 @@ import { RunsStart } from '../factory/FactoryStart';
 import { NewCard } from '../inbox/NewCardSheet';
 
 /**
- * The factory a page of the head sits in, before the page's name: its mark and its name, a link to its Runs, then a slash. As tall as the
- * page's name with its rule beneath (`pb-4.5`, `PageName`), so the name and the factory's line stand centred on one line of text.
+ * The factory a page of the head sits in, before the page's name: its mark and its name, a link to its Runs, then a slash.
+ * Drawn from a 28rem column, where the row has room for it beside the name and the action.
+ * As tall as the page's name with its rule beneath (`pb-4.5`, `PageName`), so the name and the factory's line
+ * stand centred on one line of text.
  */
 function FactoryCrumb({ factory }: { factory: string }) {
   const among = useListedFactories(factory).map((one) => one.name);
   return (
-    <span className="flex min-w-0 shrink items-center gap-2.5 pb-4.5">
+    <span className="hidden min-w-0 shrink items-center gap-2.5 pb-4.5 @md/page:flex">
       <Link
         href={placeHref('runs', factory)}
         color="inherit"

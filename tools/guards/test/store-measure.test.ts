@@ -36,7 +36,7 @@ import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/he
 import { startArgsOf, startReportOf, type StartMeasure } from '../../store-measure/start.ts';
 import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure/warm.ts';
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
-import { daemonReportOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
+import { daemonReportOf, figuresOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { snapshotRead } from '../../store-measure/graph.ts';
@@ -584,6 +584,31 @@ test('the idle window, the probes and the lists a child wrote are reported by th
   assert.equal(report.lists?.runFrame.ms.p50, 8);
 });
 
+test('an idle window that reads only a finished run journal, status or key rows misses bar 2, though the apart reads of a start hold bar 7', () => {
+  const idle = (apart: 'journal' | 'status' | 'keys') => {
+    const reads = totals(0);
+    reads[apart] = { reads: 1, rows: 1 };
+    return {
+      kind: 'idle',
+      seconds: [
+        { cpuMs: 10, rssMb: 400, reads },
+        { cpuMs: 10, rssMb: 400, reads: totals(0) },
+      ],
+    } satisfies DaemonLine;
+  };
+  for (const apart of ['journal', 'status', 'keys'] as const) {
+    const lines: DaemonLine[] = [
+      { kind: 'sample', t: 0, heapMb: 10, rssMb: 300, cpuMs: 0 },
+      idle(apart),
+      { kind: 'done', maxRssMb: 310, spawned: {}, refusals: [] },
+    ];
+    const report = daemonReportOf(lines, { code: 0, signal: null, timedOut: false });
+    const figures = figuresOf(report, 10);
+    assert.ok((figures.idle?.finishedReads ?? 0) > 0, `${apart} reads of the idle window count as reads of finished runs`);
+    assert.equal(barsOf(figures)[1]?.state, 'missed', `bar 2 with idle ${apart} reads`);
+  }
+});
+
 test('on an empty store a start answers its first pass and every read in flight, and leaves nothing in the temp folder', () => {
   const from = scratch('store-measure-start-wf-');
   const engine = scratch('store-measure-start-ae-');
@@ -816,6 +841,11 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
   assert.equal(readClassOf('/registry/runstatus/measure-open-01'), 'open');
   assert.equal(readClassOf('ae/tasks/measure-done-00001-implement.jsonl'), 'journal');
   assert.equal(readClassOf('/registry/runstatus/measure-done-00001'), 'status');
+  assert.equal(
+    readClassOf('/wf/engine/runs/claude/ae_measure_done_00001_plan_1.json'),
+    'journal',
+    'the engine spells its hyphens as underscores',
+  );
   assert.equal(readClassOf('ae/tasks/measure-probe-ab12-probe.jsonl'), 'probe');
   assert.equal(readClassOf('/x/volume/workflows/measure-probe/probe.md'), 'store', 'the probe workflow is not a probe run');
   assert.equal(readClassOf('/registry/factories/x'), 'store');

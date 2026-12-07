@@ -463,18 +463,20 @@ export const SEEDED = { finished: 'measure-done-', open: 'measure-open-', probe:
 
 /**
  * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed (its journal and its status
- * apart from the rest), an open one, one of the measure's probes, or anything else of the store. Task ids embed their run's id, so one
- * prefix classes a run's key, record, journal and files alike.
+ * apart from the rest; a settled task's run file under the engine's `runs` folder is its journal's too), an open one, one of the
+ * measure's probes, or anything else of the store. Task ids embed their run's id (the engine's file names spell its hyphens as
+ * underscores), so one prefix classes a run's key, record, journal and files alike.
  * @param keyOrPath The keyspace key, or the path, that was read.
  */
 export function readClassOf(keyOrPath: string) {
-  if (keyOrPath.includes(SEEDED.finished)) {
-    if (keyOrPath.includes('/tasks/')) return 'journal' satisfies ReadClass;
+  const named = keyOrPath.replaceAll('_', '-');
+  if (named.includes(SEEDED.finished)) {
+    if (keyOrPath.includes('/tasks/') || keyOrPath.includes('/engine/runs/')) return 'journal' satisfies ReadClass;
     if (keyOrPath.includes('/registry/runstatus/')) return 'status';
     return 'finished';
   }
-  if (keyOrPath.includes(SEEDED.open)) return 'open' satisfies ReadClass;
-  if (keyOrPath.includes(SEEDED.probe)) return 'probe';
+  if (named.includes(SEEDED.open)) return 'open' satisfies ReadClass;
+  if (named.includes(SEEDED.probe)) return 'probe';
   return 'store';
 }
 

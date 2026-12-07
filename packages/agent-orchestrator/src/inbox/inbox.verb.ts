@@ -488,9 +488,12 @@ const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], 
  * its steps filed (`StepRecord.sent`) and the card it was sent on as (`resentCardName`) where the inbox has it — each card's runs are read
  * for whether they were released, each once (`released`). A name is known where the inbox has a card of it or a run was started from it.
  * @param files The inbox folder's entries, each with its text.
- * @param runs The store's runs, with the cards they were started from and their steps.
+ * @param runs The runs the waits read, with the cards they were started from and their steps: those of the cards reached, read by id
+ * (`waitedRunsRead`), or the store's whole list where a caller has it.
  * @param released Whether a run has succeeded or been released, read once for the pass.
  * @param phaseOf A run's phase as read now, by id; undefined where it was not read.
+ * @param started The cards a run was started from, as the status memory says, which count as started though `runs` holds none of
+ * their runs.
  */
 export const waitingOf = Effect.fnUntraced(function* (
   files: readonly ReadFile[],

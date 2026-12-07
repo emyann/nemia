@@ -25,6 +25,8 @@ import { runController } from '../src/controller/run.verb.ts';
 import { cardList } from '../src/object/card.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
 import { readinessOf } from '../src/needs/readiness.verb.ts';
+import { diskOnce } from '../src/disk/disk.verb.ts';
+import { statusSnapshot } from '../src/run-status/status-cache.verb.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { howOf } from '../src/summary/how.verb.ts';
 import { plantCard } from '../testing.ts';
@@ -47,6 +49,15 @@ const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 
 /** What the engine's own pass reports when nothing is moved. */
 const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
+
+/** The door's key-only listings: they read one row of the keyspace for each run, and no record, which bar 7 counts apart as `keys`. */
+const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids']);
+
+/**
+ * The other calls that name no run: the controller's `opened` and `settle` (open marks, which finished runs have closed), and
+ * `fromCards`, which finds by their claims the runs of the cards another card waits on, and no others.
+ */
+const BOUNDED: ReadonlySet<string> = new Set(['opened', 'settle', 'fromCards']);
 
 /** The door's methods that read every run the store holds, and so name no run. */
 const LISTINGS: ReadonlySet<string> = new Set(['list', 'stamps', 'ids']);
@@ -170,7 +181,7 @@ test(
     const clock = steeredClock();
     const hub = Effect.runSync(PubSub.sliding<string>(16));
     let passes = 0;
-    const states = await stage.runWith(
+    const { cards, recorded } = await stage.runWith(
       e,
       Effect.gen(function* () {
         const door = counted(yield* RunDoor, calls) as typeof RunDoor.Service;
@@ -184,13 +195,15 @@ test(
         yield* Effect.promise(() =>
           until(t, () => passes >= 1 && clock.asked.includes(1_000), 'the first pass done', { bell: clock.bell }),
         );
+        const recorded = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.phase]));
         const read = Effect.gen(function* () {
           yield* readinessOf();
+          yield* diskOnce([], { said: new Set(), tallies: new Map() });
           yield* runList({});
           return yield* cardList(e, yield* howOf(), {});
         });
         const cards = yield* read.pipe(Effect.provideService(RunDoor, door));
-        return cards.items.map((card) => card.status.state);
+        return { cards: cards.items.map((card) => [card.metadata.name, card.status.state]), recorded };
       }),
     );
     assert.deepEqual(
@@ -203,8 +216,28 @@ test(
       [],
       'no finished run is read by its id but the one a waiting card waits on',
     );
-    assert.equal(states.length, finished.length + 1, 'every started card is listed');
-    assert.equal(states.filter((state) => state === 'filed').length, 1, 'each card reads its started run, the waiting one is not started');
+    assert.deepEqual(
+      [...new Set(calls.filter((c) => c.id === undefined).map((c) => c.method))].filter(
+        (method) => !KEY_ONLY.has(method) && !BOUNDED.has(method),
+      ),
+      [],
+      'the reads that name no run are the key-only listings, which bar 7 counts apart as key rows, and the bounded ones',
+    );
+    assert.ok(
+      calls.some((c) => c.method === 'stamps') && calls.some((c) => c.method === 'ids'),
+      'and the disk sweep and readiness did run, each listing the keys once',
+    );
+    assert.deepEqual(
+      cards.map(([name]) => name).sort(),
+      [...finished.map((_, n) => `card-${n}`), 'waits-a1b2'],
+      'every started card is listed, and the one that waits',
+    );
+    assert.deepEqual(
+      cards.filter(([name]) => name !== 'waits-a1b2').map(([name, state]) => [name, state]),
+      finished.map((id, n) => [`card-${n}`, recorded.get(id)]),
+      'each card reads the phase its run was recorded in',
+    );
+    assert.equal(cards.find(([name]) => name === 'waits-a1b2')?.[1], 'filed', 'the card that waits is not started');
   },
 );
 

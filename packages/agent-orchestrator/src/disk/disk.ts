@@ -9,7 +9,8 @@
 import type { DiskWalked } from '../../contracts/disk-walked.contract.ts';
 
 /**
- * The parts a reading is said by: the runs' worktrees, their records and files, the content they froze and share (`frozen/`), the folder handed to the runtime, `sessions`, the
+ * The parts a reading is said by: the runs' worktrees, their records and files, the content they froze and share (`frozen/`), the
+ * folder handed to the runtime, `sessions`, the
  * records the runtime's tasks left outside the store, which the runtime alone finds and measures, the checks' output, the series, and
  * `other` for every other name of the store's root and the root itself.
  */

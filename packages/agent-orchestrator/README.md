@@ -846,7 +846,7 @@ You write notes. Load `write-a-note` before you start.
 ```
 
 A Claude Code step whose agent has instructions, custom instructions, skills or a `harnessPrompt:` other than `keep`, or whose factory has rules, is *rendered* at `wf start`, under
-`runs/<id>/agents/<step>/`, frozen with the run as its workflow is (`agents/agents.ts`, `writeAgentFiles` in `agents/agents.store.ts`), and filed with
+`frozen/<hex>/` in the store, kept once for every run that renders the same folder and named on the run's record by step (`agentFiles`; `agents/agents.ts`, `agentFilesOf` in `agents/agents.store.ts`), and filed with
 Claude Code's flags for it in the engine's `config.claude` (docs/spike-2026-09-25-agents-skills.md says what each was measured to do):
 
 - `prompt.md` — the instructions, then your custom instructions for the agent, then the factory's rules, then a line naming each skill by its namespaced name, then the whole text of each skill whose
@@ -1705,8 +1705,8 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   attempt and read through the engine's `output` (`ae output <task> stdout`), since the engine's log of a task keeps
   only its last 8,000 characters.
 - **The command reads its workflow's own files as the run took them**, in `WF_WORKFLOW_FILES`: the absolute path of the
-  run's copy of its workflow folder (`runs/<id>/workflow/<hex>/`, every file at its path from the folder, none
-  writable), set for every check — a step's and a folder run's — and in every session's environment beside
+  run's copy of its workflow folder (`frozen/<hex>/` in the store, every file at its path from the folder, none
+  writable, shared by every run that took the same content), set for every check — a step's and a folder run's — and in every session's environment beside
   `WF_STEP_FILES`, its folder mounted read-only there and named on the brief. So a check line runs
   `node "$WF_WORKFLOW_FILES/<script>.ts"`, whatever repository the run is on, and a script edited in the folder after
   `nemia start` does not reach the run in flight. The copy is taken at `nemia start` (a link or a file of another kind
@@ -1715,7 +1715,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   are always the one revision: a refresh cannot hand a run a check whose scripts are not where its line reads them.
 - **The command reads the files its workflows share as the run took them**, in `WF_CARRIED_FILES`: a folder `carried/` beside the
   workflows (a template's own `carried/`, rendered byte for byte into a factory's `workflows/carried/`, any file at any depth), copied by
-  the run beside its workflow's copy, never into it, so the workflow's digest stays its own folder's (`runs/<id>/carried/<hex>/`,
+  the run beside its workflow's copy, never into it, so the workflow's digest stays its own folder's (`frozen/<hex>/`,
   `Run.carriedFiles`). It is taken and told wherever the workflow's copy is: at `nemia start` and wherever the pins move, set for
   every check, in every session's environment, mounted read-only and named on the brief. A run whose workflows have no `carried/` is
   told none. So a script two workflows run is one file (`node "$WF_CARRIED_FILES/<script>.ts"`), and no workflow is named `carried`.
@@ -4863,7 +4863,7 @@ holding a concurrency slot forever.
 | `src/check/check.ts` | the check — pure: the command the run files on the command harness, the verdict, the contract |
 | `src/workspace/workspace.ts` | what a worktree is given — pure: the `node_modules` plan, `.worktreeinclude`, and the line a step is told; where a step works and what a folder step is given (`workspacePlan`, `givenPlan`), where a step finds the run's inputs copied into its workspace, a folder or a worktree (`inputsGiven`), and which finished steps hand their work off on a pass (`handOffDue`) |
 | `src/record/record.store.ts` | the run store under `WF_ROOT`: a run's id (`runId`), its record read and written (`runRecord`, `listRuns`), the files a person owns beside it — a cancellation, a pruning, each ask, approval and acceptance — and where a check's stderr, a step's artifacts and a run's inputs are kept |
-| `src/agents/agents.store.ts` | a run's agent files: where a step's agent is rendered under `runs/<id>/agents/<step>` (`agentFilesDir`), the render at `wf start` (`writeAgentFiles`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `Missing`, `Conflict` — with the steps that still name the agent as `users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
+| `src/agents/agents.store.ts` | a run's agent files: where a step's rendered agent is kept in the frozen store (`agentFilesAt`), the render at `wf start` (`agentFilesOf`), and what the board's Agents page writes: an agent and its files (`writeAgent`, `removeAgent`, refused as `Missing`, `Conflict` — with the steps that still name the agent as `users` — or `Invalid`), and the agents it lists (`agentPlaces`, `listAgents`, `findAgent`) |
 | `src/agents/read.store.ts` | the agents read: every agent a workflow's steps may name, in its own folder and its places (`agentsFor`), the agents of one folder (`loadAgents`) and an agent's version (`agentVersion`), with a person's custom instructions for each (`customInstructionsFile`, `readCustomInstructions`); one level above the bottom of the store's tree, on the skills read alone |
 | `src/daemon/daemon.store.ts` | `tick.json` (the two ceilings, `ceilings` and `lastCeilings`), `tick-stats.json` (what the last pass cost, `recordPassCost` and `lastPassCost`), `tick-recent.json` (the recent passes, `recordRecentPass` and `recentPasses`) and `daemon.json` read, judged by `src/daemon/daemon.ts`, and written: the store taken, held, beaten and let go (`takeStore`, `beat`, `releaseStore`), each stamp with its monotonic reading (`instantNow`) |
 | `src/feed/feed.store.ts` | the feed's file: the store's `feed.jsonl` read, appended to and followed, a cursor refused where it falls inside a line or past the end, and this process's one fold of it (`recordFeed`, `recordDaemonLine`, `readFeed`, `watchFeed`, `feedCursorRefusal`), its size and the ends of its lines from a cursor (`feedSize`, `readFeedEnds`) |
@@ -4872,6 +4872,7 @@ holding a concurrency slot forever.
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
+| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`) |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
 | `src/branches/branches.store.ts` | where a run's result branches stand, read off a `BranchReader` over the place's `standing`: whether each is merged and where it stands (`standingsOf`, `branchStandings`, `resultBranches`), and a parent run as its record and the standing say it (`parentRecord`) |

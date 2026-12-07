@@ -2,15 +2,7 @@
  * What a run keeps of the frozen store (`contracts/frozen-keep.contract.ts` types each function here): the key of each frozen record a
  * run's record points to, whether a run is at work, and what the conversion does with a run written before the store. Pure.
  */
-import type {
-  Conversion,
-  ConversionOf,
-  FrozenKeysOf,
-  FrozenNamed,
-  RunAtWork,
-  RunKept,
-  TaskSeen,
-} from '../../contracts/frozen-keep.contract.ts';
+import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } from '../../contracts/frozen-keep.contract.ts';
 import type { Run } from '../record/record.ts';
 
 /** Where every frozen record is: a record's key is the hex of its content beneath it. */
@@ -39,7 +31,8 @@ export const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 
   }) satisfies FrozenNamed;
 
 /**
- * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the keyspace), and none while its record is not converted.
+ * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the
+ * keyspace), and none while its record is not converted.
  * @param named The digests the record names (`frozenNamedOf`).
  */
 export const frozenKeysOf: FrozenKeysOf = (named) => {
@@ -48,6 +41,14 @@ export const frozenKeysOf: FrozenKeysOf = (named) => {
   const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
   return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
 };
+
+/**
+ * A write of a run's record given the keys of the frozen records it points to (`frozenKeysOf`): the keyspace replaces a key's pointers on
+ * each write, so every write of the record carries them all.
+ * @param write The write, as `create` or `overwrite` makes it.
+ * @param run The run whose record it is.
+ */
+export const pointing = <W extends object>(write: W, run: Run) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
 
 /**
  * Whether a run is at work: any task of it — a step's session or a check, its id the run's then a dash — has not settled.
@@ -60,7 +61,7 @@ export const runAtWork: RunAtWork = (run, tasks) => tasks.some((t: TaskSeen) => 
  * What the conversion does with a run on this pass.
  * @param run Whether the run's record is converted, whether its own copies of before are left, and whether it is at work.
  */
-export const conversionOf: ConversionOf = (run: RunKept): Conversion => {
+export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
   return run.atWork ? 'wait' : 'aside';

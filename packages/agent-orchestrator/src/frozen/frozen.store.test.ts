@@ -1,5 +1,6 @@
 /**
- * Content kept once in the store (`FrozenDoor`): its bytes under `frozen/<hex>/` and its record, kept again where it is held; and a run's copy of
+ * Content kept once in the store (`FrozenDoor`): its bytes under `frozen/<hex>/` and its record, kept again where it is held; and
+ * a run's copy of
  * its factory's home (`freezeHomeFiles`): the tree's `home/` copied whole under `runs/<id>/home/<hex>/`, none for a
  * factory with no tree or no home, a link refused before anything is written; and what a filing finds of it (`startFoundAt`): its
  * `.mcp.json` and the skills of the home and of each folder a session in it may be added.

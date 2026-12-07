@@ -109,7 +109,7 @@ const plantedFor = (t: Finishes) =>
       else fs.rmSync(file, { recursive: true, force: true });
   });
 
-/** The digest a step's rendered folder of the run `id` is kept under in the store's frozen folder: any, as long as it is the same each time. */
+/** The digest a step's rendered folder of the run `id` is kept under in the frozen folder: any, the same each time. */
 const renderedHex = (id: string, step: string) => createHash('sha256').update(`${id}/${step}`).digest('hex');
 
 function writeRun(id: string, workflow: object[], steps: Record<string, object>, more: object = {}) {

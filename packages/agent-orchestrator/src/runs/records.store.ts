@@ -98,15 +98,7 @@ import {
   RUNS_PREFIX,
 } from './run-keys.ts';
 import { openedRuns, withOpenMarks } from './open-marks.store.ts';
-import { frozenKeysOf, frozenNamedOf } from '../frozen/frozen-keys.ts';
-
-/**
- * A write of a run's record given the keys of the frozen records it points to (`frozenKeysOf`): the keyspace replaces a key's pointers on
- * each write, so every write of the record carries them all.
- * @param write The write, as `create` or `overwrite` makes it.
- * @param run The run whose record it is.
- */
-const pointing = <W extends object>(write: W, run: Run) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
+import { pointing } from '../frozen/frozen-keys.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;

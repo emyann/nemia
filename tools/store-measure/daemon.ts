@@ -118,7 +118,7 @@ export type DaemonReport = {
   startReads: Totals | null;
   /** The status cache's fill alone, before the first pass: its time, its reads, the used heap it added and the resident peak. */
   filled: { ms: number; reads: Totals; heapMb: number; maxRssMb: number } | null;
-  /** The one-off conversion of the runs written before the frozen store, alone: its time and the reads it made, counted apart from the start. */
+  /** The one-off conversion of the runs written before the frozen store, alone: its time and reads, counted apart from the start. */
   converted: { ms: number; reads: Totals } | null;
   boards: BoardsRead | null;
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number } | null;

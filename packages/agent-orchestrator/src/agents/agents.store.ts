@@ -74,7 +74,8 @@ function copiedWithoutAllows(name: string, from: string, to: string) {
 }
 
 /**
- * The files of the plugin of the skills the run's repository's dependencies ship, as a folder to keep (`FrozenDoor`): its manifest naming it
+ * The files of the plugin of the skills the run's repository's dependencies ship, as a folder to keep (`FrozenDoor`): its
+ * manifest naming it
  * `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two dependencies holding its name or a link that
  * leaves, is left out. Answers no files where none is found.
  * @param found The skills by name, each the folder it is or the refusal of its name.

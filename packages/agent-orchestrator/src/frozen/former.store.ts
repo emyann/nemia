@@ -1,7 +1,8 @@
 /**
  * The layout of a run's frozen folders before the frozen store (`frozen.store.ts`), which the conversion (`converted.verb.ts`) reads and
  * moves aside, and nothing else does: a run held its own copies under `runs/<id>/workflow/<hex>`, `carried/<hex>`, `dependencies` and
- * `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep, and once its record names the content
+ * `agents/<step>`. A folder of a run holding one of them is due; its content is read as files to keep, and once its record names
+ * the content
  * in the store its folders are moved under `imported/frozen/<id>/`, which the operator removes. Nothing here deletes.
  */
 import fs from 'node:fs';

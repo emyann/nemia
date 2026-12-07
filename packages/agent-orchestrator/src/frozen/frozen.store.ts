@@ -3,14 +3,15 @@
  * (`WF_CARRIED_FILES`), the dependencies' plugin and each step's rendered agent folder are each `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
  * `<hex>` the digest of what it holds, shared by every run that froze the same content, with a record of its own at
  * `/registry/frozen/<hex>` (`FrozenDoor`); a run's record names each by its hex and points to each record (`frozenKeysOf`), so the keyspace
- * refuses to delete content a live run names. Its checks and sessions are told the folders, so a script a check line runs is the one the run
+ * refuses to delete content a live run names. Its checks and sessions are told the folders, so a script a check line runs is the
+ * one the run
  * took at `nemia start`, or at the pass that last moved its pins (`renderAgain`), whatever the folder holds now.
  *
  * Written once per content and never again: into a sibling folder first, then renamed into place, so a reader never sees half a copy;
  * content the store holds is not written twice. Every file's write bits are cleared. Deleting a run leaves its frozen content behind until
- * the sweep of what no run names lands: it is about 10 MB of distinct content. The factory's home stays a copy of each run (`homeFilesDir`).
+ * the sweep of what no run names lands: it is about 10 MB of distinct content. The factory's home stays a copy of each run
+ * (`homeFilesDir`).
  */
-import { createHash } from 'node:crypto';
 import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +27,6 @@ import { frozenDir, homeFilesRoot } from '../record/places.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { frozenKey } from './frozen-keys.ts';
 import type { Refusal } from '../refusal/refusal.ts';
-import { Invalid } from '../refusal/refusal.ts';
 import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
@@ -95,7 +95,8 @@ export const carriedFilesOf = (workflowDir: string) => {
 
 /**
  * Copies `files`, a folder as read, under its digest into `parent`, and answers the hex. A content already there is kept as it is and not
- * written again. Written into a sibling folder and renamed into place, each file with its write bits cleared; the sibling is removed where a
+ * written again. Written into a sibling folder and renamed into place, each file with its write bits cleared; the sibling is
+ * removed where a
  * write fails, and the error thrown.
  * @param parent The folder the content's own folder is made in.
  * @param files The folder's files, sorted by path (`workflowFilesOf`).

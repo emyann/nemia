@@ -408,14 +408,13 @@ export const behindNow = Effect.fn('behindNow')(function* (run: Run, succeeded: 
 /**
  * Render the steps' agent files again (`agentFilesOf`), so a pin the run took reaches the prompt its next filing is given; and read the
  * workflow folder again, setting `run.workflowFiles` to its digest, so a check line the run took and the scripts it runs are the one
- * revision: a refresh can no longer give a run a check whose scripts are not where its line reads them. Each is kept in the frozen store
- * (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps the folder it
- * was filed with. The record's fields are set last, so a write that throws leaves the run the copies it had. The carried folder beside the
- * workflow is kept again with it, and `run.carriedFiles` set to what is there now: none where the folder is gone. A folder that is no
- * directory on the disk — a workflow read through another door — keeps the copies the run had.
+ * revision: a refresh can no longer give a run a check whose scripts are not where its line reads them. Each is kept in the frozen
+ * store (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps
+ * the folder it was filed with. The record's fields are set last, so a write that throws leaves the run the copies it had. The carried
+ * folder beside the workflow is kept again with it, and `run.carriedFiles` set to what is there now: none where the folder is gone. A
+ * folder that is no directory on the disk — a workflow read through another door — keeps the copies the run had.
  */
 const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonly StepSpec[], given?: PassRevisions) {
-  const home = yield* StoreRoot;
   const found = yield* (yield* readOr(given)).skills(run);
   const door = yield* FrozenDoor;
   const folders = yield* Effect.try({

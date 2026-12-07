@@ -34,7 +34,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { dropStoredRun, keptStepsAt, storeAsk, storeFactory, storeRecord, storedFactory } from './world.ts';
+import { dropStoredRun, keptStepsAt, storeAsk, storeRunAt, storeFactory, storeRecord, storedFactory } from './world.ts';
 
 export const FAKE = {
   id: 'give-the-board-a-look-e2e0',
@@ -665,8 +665,9 @@ export function seedFolder(root: string, now = Date.now()) {
   write(path.join(wrote, FOLDER.outline), 'moon pulls · earth turns · two bulges\n');
   write(path.join(root, 'runs', id, 'artifacts', 'write', FOLDER.note), fs.readFileSync(path.join(wrote, FOLDER.note)));
 
-  write(
-    path.join(root, 'runs', `${id}.json`),
+  storeRunAt(
+    root,
+    id,
     JSON.stringify(
       {
         id,
@@ -1067,8 +1068,9 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   write(path.join(workflowDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
   const workflow = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }];
   const record = (run: (typeof DIAMOND_RUNS)[number], minutes: number, implement: object) =>
-    write(
-      path.join(root, 'runs', `${run.id}.json`),
+    storeRunAt(
+      root,
+      run.id,
       JSON.stringify(
         {
           id: run.id,
@@ -1949,8 +1951,9 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   ];
 
   const shipRun = (id: string, title: string, why: string, branch: string, minutes: number, steps: object, workflow = shipWorkflow) =>
-    write(
-      path.join(root, 'runs', `${id}.json`),
+    storeRunAt(
+      root,
+      id,
       JSON.stringify(
         {
           id,
@@ -2040,8 +2043,9 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
   write(path.join(aloneDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement what was asked.\n');
   const aloneLane = path.join(root, 'worktrees', UNMERGED.id, 'implement');
   signedOff(`${UNMERGED.id}-implement`, aloneLane, 'Implement what was asked.', 0.7, 0.5, done("Drew the queue at the floor's left edge."));
-  write(
-    path.join(root, 'runs', `${UNMERGED.id}.json`),
+  storeRunAt(
+    root,
+    UNMERGED.id,
     JSON.stringify(
       {
         id: UNMERGED.id,
@@ -2250,8 +2254,9 @@ export function seed(root: string, now = Date.now()) {
   const check = `${id}-theme-check`;
   const repo = path.join(root, 'hkb-v2');
   const baseRef = seedRepo(repo, laneBranch);
-  write(
-    path.join(root, 'runs', `${id}.json`),
+  storeRunAt(
+    root,
+    id,
     JSON.stringify(
       {
         id,
@@ -2416,8 +2421,9 @@ export function seed(root: string, now = Date.now()) {
   write(path.join(besideDir, 'draft.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nDraft it.\n');
   write(path.join(besideDir, 'sketch.md'), '---\nplace: git\nharness: codex\n---\nSketch it.\n');
   write(path.join(besideDir, 'ship.md'), '---\nplace: git\nharness: claude\nafter: sketch\n---\nShip it.\n');
-  write(
-    path.join(root, 'runs', `${NEIGHBOUR.id}.json`),
+  storeRunAt(
+    root,
+    NEIGHBOUR.id,
     JSON.stringify(
       {
         id: NEIGHBOUR.id,
@@ -2491,8 +2497,9 @@ export function seed(root: string, now = Date.now()) {
   const loopWorkspace = path.join(root, 'worktrees', LOOPING.id, 'implement');
   const loopBranch = `wf/${LOOPING.id}/implement`;
   const roundTask = (name: string, round: number) => `${LOOPING.id}-${name}-${round}`;
-  write(
-    path.join(root, 'runs', `${LOOPING.id}.json`),
+  storeRunAt(
+    root,
+    LOOPING.id,
     JSON.stringify(
       {
         id: LOOPING.id,
@@ -2588,8 +2595,9 @@ export function seed(root: string, now = Date.now()) {
   write(path.join(heldDir, 'implement.md'), '---\nplace: git\nharness: claude\n---\nImplement it.\n');
   write(path.join(heldDir, 'review.md'), '---\nplace: git\nharness: claude\nafter: implement\n---\nReview it.\n');
   const heldTask = `${HELD.id}-implement`;
-  write(
-    path.join(root, 'runs', `${HELD.id}.json`),
+  storeRunAt(
+    root,
+    HELD.id,
     JSON.stringify(
       {
         id: HELD.id,
@@ -2648,8 +2656,9 @@ export function seed(root: string, now = Date.now()) {
   write(path.join(gateDir, 'implement.md'), '---\nplace: git\nharness: claude\nafter: plan\n---\nImplement the plan.\n');
   const gatedPlan = `${GATED.id}-plan`;
   const gatedLane = path.join(root, 'worktrees', GATED.id, 'plan');
-  write(
-    path.join(root, 'runs', `${GATED.id}.json`),
+  storeRunAt(
+    root,
+    GATED.id,
     JSON.stringify(
       {
         id: GATED.id,
@@ -2724,8 +2733,9 @@ export function seed(root: string, now = Date.now()) {
   const costLane = path.join(root, 'worktrees', COSTLY.id, 'implement');
   const tokensLane = path.join(root, 'worktrees', COSTLY.id, 'tokens');
   const paletteLane = path.join(root, 'worktrees', COSTLY.id, 'palette');
-  write(
-    path.join(root, 'runs', `${COSTLY.id}.json`),
+  storeRunAt(
+    root,
+    COSTLY.id,
     JSON.stringify(
       {
         id: COSTLY.id,

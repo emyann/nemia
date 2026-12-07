@@ -84,7 +84,7 @@ const WIDE_CLOSEOUT = 'r-wide-closeout';
 
 for (const id of BIG_RUNS) plantRecord(root, runKey(id), JSON.stringify(record(id, 8, 20_000, false)));
 for (const name of [...PARKED, ...ENDED]) write(path.join(root, 'inbox', `${name}.md`), `# ${name}\n\n${CARD_BODY(name)}\n`);
-for (const name of ENDED) write(path.join(root, 'runs', `r-${name}.json`), JSON.stringify(record(`r-${name}`, 1, 100, true, name)));
+for (const name of ENDED) plantRecord(root, runKey(`r-${name}`), JSON.stringify(record(`r-${name}`, 1, 100, true, name)));
 plantRecord(root, runKey(LONG_CLOSEOUT), JSON.stringify(record(LONG_CLOSEOUT, 1, 100, true)));
 /** A step whose output declares two fields, `plan` long and `budget` short, as a design's closeout carries them. */
 const wide = record(WIDE_CLOSEOUT, 1, 100, true);

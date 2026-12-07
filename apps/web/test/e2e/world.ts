@@ -207,6 +207,17 @@ export function storeRecord(id: string, text: string) {
 }
 
 /**
+ * The record of the run `id` planted in the store at `root` as `text`, as `storeRecord` plants it: what the seed writes before the api
+ * serves it.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param text The record's text.
+ */
+export function storeRunAt(root: string, id: string, text: string) {
+  inApi('t.plantRecord(input.root, t.runKey(input.id), input.text);', { root, id, text });
+}
+
+/**
  * The record of the run `id` taken out of the seeded store, there or not: a run removed as `nemia delete runs` leaves its key.
  * @param id The run's id.
  */

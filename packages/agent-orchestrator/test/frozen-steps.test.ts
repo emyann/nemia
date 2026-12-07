@@ -156,4 +156,13 @@ describe("a test plants a run's steps as the store keeps them", () => {
       ['build'],
     );
   });
+
+  test('the keyspace refuses to let go of the steps a planted record names, as it refuses for a record the Run door wrote', async () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    const hex = keepSteps(root, STEPS);
+    plantRecord(root, runKey('r-pointing'), JSON.stringify({ ...record('r-pointing'), stepsFiles: hex }));
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
+    assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
+  });
 });

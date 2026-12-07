@@ -62,7 +62,7 @@ import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFI
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
-import { frozenKey, frozenKeysOf, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
+import { frozenKey, frozenKeysOf, pointing, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
 import { stepsConvertedOf } from './src/frozen/steps-converted.store.ts';
 import { shrunkOnce } from './src/keyspace/compact.verb.ts';
 import { frozenDir } from './src/record/places.store.ts';
@@ -769,7 +769,26 @@ export const keysUnder = (root: string, prefix: string) => {
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRecord = (root: string, key: string, text: string) => plantRawRecord(root, key, unsteppedRecord(key, text));
+export const plantRecord = (root: string, key: string, text: string) => planted(root, key, unsteppedRecord(key, text), pointsOf(key, text));
+
+/**
+ * The key of the frozen steps a run's record planted at `key` names by `stepsFiles`, which it points to as the Run door writes it
+ * (`pointing`), so the keyspace refuses to let go of steps a planted run names; none for any other key, or a record that names none.
+ * @param key The key the text is planted at.
+ * @param text The text planted.
+ */
+const pointsOf = (key: string, text: string) => {
+  if (!key.startsWith(RUNS_PREFIX)) return undefined;
+  const parsed: unknown = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  })();
+  if (typeof parsed !== 'object' || parsed === null || !('stepsFiles' in parsed) || typeof parsed.stepsFiles !== 'string') return undefined;
+  return pointing({}, { stepsFiles: parsed.stepsFiles }).points;
+};
 
 /**
  * The text planted, refused where it is a run's record that holds its steps in `workflow`: a record names its steps by `stepsFiles`,
@@ -800,13 +819,21 @@ const unsteppedRecord = (key: string, text: string) => {
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRawRecord = (root: string, key: string, text: string) =>
+export const plantRawRecord = (root: string, key: string, text: string) => planted(root, key, text, undefined);
+
+/** Text written at a key of the store `root` with the frozen keys it points to, where it points to any, and its run's open mark. */
+const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
   Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
         Effect.flatMap(tx.get(key), (there) =>
           tx
-            .write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text })
+            .write(key, {
+              verb: there === undefined ? 'create' : 'update',
+              expected: null,
+              value: text,
+              ...(points === undefined ? {} : { points }),
+            })
             .pipe(Effect.andThen(() => openedByHand(tx, key))),
         ),
       ),

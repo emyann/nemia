@@ -386,6 +386,7 @@ export const saveWorkflow = async (
  * name taken, or a step the package refuses.
  * @param name The folder's name, the workflow's.
  * @param step Its first step, as the builder holds it.
+ * @param description What the workflow is for, in one line: its page's `description`.
  */
 export const createWorkflow = async (name: string, step: StepWritten, description: string) =>
   workflowViewOf(await served.replace(name, { metadata: { name }, spec: { description, steps: [writtenStepOf(step)] } }, refused));

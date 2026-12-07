@@ -33,10 +33,14 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 const STORE = path.join(root, 'workflows');
+write(path.join(repo, 'workflows', 'make', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(repo, 'workflows', 'make', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+write(path.join(repo, 'workflows', 'shared', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(repo, 'workflows', 'shared', 'go.md'), '---\nplace: git\n---\nThe repository says go.\n');
 write(path.join(repo, 'workflows', 'agents', 'rex.md'), '---\nharness: claude\n---\nYou review.\n');
+write(path.join(STORE, 'shared', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(STORE, 'shared', 'go.md'), '---\nplace: git\n---\nYours says go.\n');
+write(path.join(STORE, 'mine', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(STORE, 'mine', 'plan.md'), '---\nplace: git\nharness: claude\n---\nWrite PLAN.md.\n');
 write(path.join(STORE, 'mine', 'make.md'), '---\nafter: plan\nplace: git\nagent: implementer\n---\nBuild it.\n');
 write(path.join(STORE, 'agents', 'implementer.md'), '---\nharness: claude\nmodel: opus\n---\nYou make what the plan says.\n');
@@ -45,6 +49,7 @@ attachWorkflow({ factory: 'works', workflow: 'make' });
 addFactory({ name: 'treed', volumes: [repo].map((r) => `${r}:rw`), template: { source: '/t/team', version: '0.1.0', params: {} } });
 const tree = path.join(root, 'factories', 'treed', 'tree');
 write(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['make', 'shared'], hires: {} }));
+write(path.join(tree, 'workflows', 'make', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(tree, 'workflows', 'make', 'implement.md'), '---\nplace: git\n---\nImplement it, as the tree says.\n');
 write(path.join(tree, 'workflows', 'agents', 'drafter.md'), '---\nharness: claude\nskills: [outline]\n---\nYou draft, as the tree says.\n');
 write(

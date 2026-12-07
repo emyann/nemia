@@ -336,7 +336,7 @@ const NeedsDeclared = Schema.Struct({ needs: Schema.optionalKey(Schema.Array(Nee
  * do not read (`why`, the decoder's words), none then. Pure.
  * @param text The page's text, frontmatter and all.
  */
-export function needsDeclaredIn(text: string) {
+function needsDeclaredIn(text: string) {
   const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
   if (block === undefined) return { needs: [] };
   try {

@@ -192,7 +192,6 @@ erDiagram
   Workflow {
     WorkflowDir dir PK
     WorkflowName name PK
-    string readme "optional"
   }
   WorkflowStep {
     StepName name PK

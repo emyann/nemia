@@ -18,7 +18,8 @@ const NO_TICK = '--no-tick';
 
 /**
  * What the api's process does, read off its arguments: with none it ticks the store every `DEFAULT_EVERY_MS`; with one interval in
- * whole milliseconds, as `nemia up [ms]` takes it (`everyOf`), it ticks at that; with `--no-tick` it ticks nothing. Anything else — an
+ * whole milliseconds, as `nemia up [ms]` takes it (`everyOf`), it beats its lease at that; with `--no-tick` it ticks nothing.
+ * Anything else — an
  * interval beside `--no-tick` among it — is refused (exit 2), naming the flag and the interval there are, rather than read as a daemon
  * started by mistake.
  * @param argv The process's arguments after the program.
@@ -33,7 +34,7 @@ export function argsOf(argv: readonly string[]) {
   throw Object.assign(
     new Error(
       `the api takes no ${other}. Give ${NO_TICK} to serve the board without ticking the store, or nothing to be the store's daemon, ` +
-        `or a pass interval in whole milliseconds, from 1 to ${MAX_EVERY_MS}, to be it at that interval: never both.`,
+        `or a lease beat in whole milliseconds, from 1 to ${MAX_EVERY_MS}, to be it at that interval: never both.`,
     ),
     { exitCode: 2 },
   );

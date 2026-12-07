@@ -54,6 +54,20 @@ const started = (r: Read, due: string) =>
   });
 
 /**
+ * The next fire of the factories' schedules after `now`: the earliest `fires.next` of those whose cron gives one, in milliseconds since the
+ * epoch, or null where none does. The moment the step across runs next has a schedule to start, which only the clock brings.
+ * @param runs The runs the schedules read their last run off (`schedulesRead`).
+ * @param now The time the fires are read around, in milliseconds since the epoch.
+ */
+export const nextFire = Effect.fn('nextFire')(function* (runs: readonly Run[], now: number = Date.now()) {
+  const home = yield* StoreRoot;
+  let earliest: number | null = null;
+  for (const r of schedulesRead(yield* (yield* FactoryDoor).factories.listed(), home, runs, now))
+    if (!('error' in r.fires) && (earliest === null || r.fires.next < earliest)) earliest = r.fires.next;
+  return earliest;
+});
+
+/**
  * The tick's scheduled start: the first schedule due (`scheduleDue`), factories by name, then workflows by name, started through `startRun`
  * on the repository the factory's wiring names for the workflow (`started`); one a pass, none when none is due. Its try is kept for its
  * fire (`putScheduleTry`): a start, so a removed run does not bring its fire back; a refusal (exit 2), not tried again until the next

@@ -287,12 +287,13 @@
  * frame measures and sets on the column the page stands in (`__root.tsx`); and at the window's foot the machine bar (`MachineBar.tsx`), as
  * tall as `--frame-foot`. A page that fills the window is `100svh` less the three. What stands in the page's column and is brought into
  * view, by a focus or by `scrollIntoView`, stands inside the column, which alone scrolls: the window never does, so the head and the
- * machine bar stand outside what scrolls and nothing needs to stop under them. `--frame-measure` is the most a reading page's line runs to.
+ * machine bar stand outside what scrolls and nothing needs to stop under them. `--frame-measure` is the most a reading page's line runs to, and `--frame-max` the widest the content area gets between the edges: it is fluid up to it and centred in the column past it.
  */
 :root {
   --frame-top: 3.5rem;
   --frame-lines: 0px;
   --frame-foot: 2.25rem;
   --frame-measure: 48rem;
+  --frame-max: 128rem;
   --frame-gutter: 1rem;
 }

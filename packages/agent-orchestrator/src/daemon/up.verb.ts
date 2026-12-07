@@ -69,7 +69,8 @@ import { memoryWatched } from '../telemetry/memory.store.ts';
 export type QuotaAsk = (harness: string) => Effect.Effect<HarnessQuota, unknown>;
 
 /**
- * What `up` runs with: its interval, `every` ms; the repository a queued card that names none starts on, and the folder the lease names
+ * What `up` runs with: the beat of its lease, `every` ms (it paces no pass: the run controller's wakes do); the repository a queued card
+ * that names none starts on, and the folder the lease names
  * (`repo`); the kind of daemon it is (`holder`); the calling process's own series a collector reads by their increase, born at zero
  * with the daemon's (`series`, `DAEMON_SERIES`); what to do once the lease is taken and before the first pass, in the lease's scope
  * (`onTaken` — where the api serves, and `nemia up` says what it holds); how a harness's quota is asked (`quota`, `QuotaAsk`), the
@@ -364,7 +365,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * onto the lease beside the api's url (`heldServes`), by this process, which is the one that holds it — so another process on this
  * store can follow one of those sessions live rather than off the files; its series and the caller's (`series`) born at zero and
  * exported so (`DAEMON_SERIES`, `seriesBorn`) before anything counts into them; its line in the feed (`saidStarted`); `onTaken`; then a
- * pass on `e` every interval, each written down (`passed`) and logged (`logPass`), through whatever logger the process provides. It
+ * pass on `e` each time a wake names a key (`runController`), each written down (`passed`) and logged (`logPass`), through whatever logger
+ * the process provides. It
  * beats on a fiber forked in the scope, so a long pass is not taken for stalled and taken over mid-pass, and it fails at the first pass
  * that finds the store taken over (`stillHeld`, `takenFromLine`). On another fiber in the scope it asks each harness for its quota, at
  * once and every `QUOTA_EVERY_MS` (`askedQuota`, through `quota` where given), sets the quota's gauges at each good reading
@@ -485,7 +487,6 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     if (onTaken) yield* onTaken(taken);
     let said = NOTHING_SAID;
     return yield* runController(
-      every,
       { repo, workingSet: ws, quota: () => reading, disk: () => measured, readiness: () => ready, nemia: () => outdatedNow(home) },
       stillOwned(home, taken.held, holder),
       (pass) =>

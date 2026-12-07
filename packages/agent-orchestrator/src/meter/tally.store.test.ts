@@ -267,7 +267,9 @@ counts('a pass on a fixture store counts the run records it read: twice as many 
 counts("a harness's observe is moved out of the runtime's pass into observe, and the harness is named with what it listed", async () => {
   emptyStore();
   await started(1);
-  const { cost } = await runWith(fake({ passMs: 30, observeMs: 20 }), tickRun());
+  const settled = fake({ passMs: 30, observeMs: 20 });
+  await runWith(settled, tickRun());
+  const { cost } = await runWith(settled, tickRun());
   assert.ok(cost);
   assert.deepEqual(cost.harnesses, { claude: { calls: 1, ms: 20, listed: 4, spawned: 1 } });
   const e = fake({ observeMs: 20, unread: 1 });

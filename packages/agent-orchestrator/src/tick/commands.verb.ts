@@ -44,7 +44,7 @@ function upRefusal(args: Args) {
   return ('refusal' in asked ? asked.refusal : null) satisfies string | null;
 }
 
-/** `nemia up`: a pass every interval, holding the store, until it is stopped; or, with `--stats`, what the last pass cost. */
+/** `nemia up`: passes as the work wakes them, holding the store, until it is stopped; or, with `--stats`, what the last pass cost. */
 export const UP: Ran = {
   name: 'up',
   usage: '[ms]',
@@ -69,7 +69,7 @@ export const UP: Ran = {
     flags: [STATS],
     unknown: (arg) => {
       const asked = everyOf(arg);
-      return 'refusal' in asked ? asked.refusal : `nemia up takes one pass interval at most, and was given ${arg} too: nemia up [ms].`;
+      return 'refusal' in asked ? asked.refusal : `nemia up takes one lease beat at most, and was given ${arg} too: nemia up [ms].`;
     },
   },
   check: upRefusal,

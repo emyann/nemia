@@ -80,7 +80,7 @@ a hairline) and its own focus ring in its cut, `CutBubble` for the agent's words
 icon button in a cut (a composer's send), `CutButton` for the filled cut button that is a link to a route and `CutPress` for the one that is pressed,
 `CutCue` for a cue in a small cut frame beside a face or in a header, `MeaningTag` for a tag in a meaning's colour at the kit Tag's metrics (a session at work, which the theme's ink `secondary` no longer says), `CutTextField`, `CutTextArea`, `CutSelect` and `CutComboBox` for a labelled text field, a text area, a select and a field that suggests, each in a cut (no raw `<input>`), `CutSearch` for the search bar (chips, suggestions, `/` to focus it), `SectionHead` for a section's head with its count tag, `CutField` for a box that holds a field, whose edge lights round its cut when the focus is in it, which keeps what it holds inside its diagonals and sets a control given as `end` in from its cut; `Plate` for a section's heading and `PageName` for
 a page's name; `Sticker` for a tile that carries a number and `StatTile` for one over its breakdown; `BreakdownRows` for a breakdown's rows and
-`BreakdownPreview` for one hung off a focusable trigger of your own; `StepGraph` for a run's steps as its workflow's graph;
+`BreakdownPreview` for one hung off a focusable trigger of your own; `GraphMark` for any small graph, a workflow's shape alone or a run of it painted by its marks, at `xs`, `s` and `m`;
 `Run` for a run at any of its five sizes, from its mark in a sentence to its opened panel (`RunMeta`, `RunClock` and
 `RunCost` for its parts a table draws alone, `QuietLabels` for a run's labels said quietly, `HoldLine` for a held run's hold under
 its row's words, `AssigneeLine` for who has a run in hand, after the hold's, `RunMark` for another run named in a run's words); `Reading`
@@ -383,7 +383,7 @@ here.
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by
-  its route's `staticData.frame` (`wide`, `reading`, `bleed`); none writes a centred `mx-auto max-w-*` of its own (`test/page-room.test.ts`). Where a page sits — the store's level under a line of the sidebar, or a
+  its route's `staticData.frame` (`wide`, `reading`, `bleed`); the grid is the frame's one content area (`FRAME_AREA`), fluid up to `--frame-max` (128rem) and centred in the column past it, `reading` centres its measure in it, and the head's row and the tabs strip share its edges. Where a page sits — the store's level under a line of the sidebar, or a
   factory's under a place of it — is `seatOf` (`components/nav/nav.ts`), read from the path alone, through `useSeat`; a page's
   factory is a segment of its path, never `?factory=`, which `factoryRedirect` (`lib/factoryAddress.ts`, in the root's `beforeLoad`)
   sends to its path, and `test/factory-address.test.ts` refuses in any other file. A page both levels draw is one body under

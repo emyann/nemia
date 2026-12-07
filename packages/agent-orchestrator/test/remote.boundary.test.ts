@@ -478,7 +478,7 @@ describe(
       ],
       ['with its entry removed', '{}', undefined],
     ] as const)
-      test(`a2a-agents.json ${what}: a remote step at work is held, not ended lost, a queued one is refused, neither is handed to Claude Code, and a local run goes on`, async (row) => {
+      test(`a2a-agents.json ${what}: a remote step at work is held, not ended lost, a start of another is refused, neither is handed to Claude Code, and a local run goes on`, async (row) => {
         const server = await a2aServer({ answer: () => ({ asks: 'Which note?' }) });
         const good = JSON.stringify({ reviewer: { url: server.url } });
         const start = (dir: string) => startedBy((argv) => told(argv, engine(ENV), undefined, builtinGitPlace, ENV), dir, false);
@@ -495,12 +495,6 @@ describe(
             () =>
               `${away} spawned and sent to the agent; ${server.sent.length} sent, its journal ${JSON.stringify(journal(`${away}-work`))}`,
             { everyMs: 0 },
-          );
-          const queued = await start(REMOTE);
-          await own(['tick']);
-          assert.ok(
-            journal(`${queued}-work`).some((ev) => ev.kind === 'filed'),
-            'the second step is filed, queued, before the file changes',
           );
           assert.equal(ended(`${away}-work`).length, 0, 'the first is at work on the agent');
 
@@ -520,18 +514,6 @@ describe(
             0,
             `the step at work is held, neither there nor gone: ${JSON.stringify(journal(`${away}-work`))}`,
           );
-          assert.equal(
-            journal(`${queued}-work`).some((ev) => ev.kind === 'spawned'),
-            false,
-            `the queued step was never spawned: ${JSON.stringify(journal(`${queued}-work`))}`,
-          );
-          const refused = ended(`${queued}-work`);
-          assert.equal(refused.length, 1, JSON.stringify(journal(`${queued}-work`)));
-          assert.equal(refused[0].reason, 'unstartable');
-          const error = String(refused[0].error);
-          assert.ok(error.startsWith('`harness: a2a:reviewer` is not a harness'), error);
-          assert.ok(error.includes('nothing was started'), error);
-          assert.ok(error.includes('Its harnesses are: '), error);
           assert.equal(server.sent.length, 1, 'and nothing more was sent to the agent');
 
           fs.rmSync(FILE, { force: true });

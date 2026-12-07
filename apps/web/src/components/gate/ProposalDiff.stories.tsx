@@ -11,6 +11,7 @@ import {
   proposal,
   reviewGrown,
   rulesEdited,
+  toolsChanged,
   seeded,
 } from '../../../.storybook/fixtures/proposals';
 
@@ -80,6 +81,22 @@ export const Removed: Story = {
   play: async ({ canvasElement }) => {
     await expect(linesOf(canvasElement, 'removed')).toBe(2);
     await expect(linesOf(canvasElement, 'added')).toBe(0);
+  },
+};
+
+/** An agent's tools changed: read as a set, one in and three out, and Show it as lines draws the numbered lines in its place. */
+export const ToolsAsASet: Story = {
+  args: argsOf(toolsChanged('nemia-t00l5')),
+  play: async ({ canvasElement, userEvent }) => {
+    await expect(canvasElement.querySelector('[data-diff-set]')?.textContent).toBe('1 in, 3 out, 3 kept');
+    await expect(linesOf(canvasElement, 'removed')).toBe(3);
+    await expect(canvasElement.querySelector('[data-line="added"]')?.hasAttribute('data-now')).toBe(false);
+    const toggle = [...canvasElement.querySelectorAll('button')].find((b) => b.textContent === 'Show it as lines');
+    if (toggle === undefined) throw new Error('the set offers no Show it as lines');
+    await userEvent.click(toggle);
+    await expect(linesOf(canvasElement, 'removed')).toBe(1);
+    await expect(canvasElement.querySelector('[data-line="removed"]')?.hasAttribute('data-was')).toBe(true);
+    await expect(canvasElement.textContent).toContain('Hide the lines');
   },
 };
 

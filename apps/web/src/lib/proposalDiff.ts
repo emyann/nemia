@@ -4,19 +4,32 @@
  * writer · model`), its text diffed line by line with a few lines of context around each change (`fieldChanges`). A definition
  * the proposal makes has every field added, one it removes every field removed. Pure.
  */
-import type { DiffLine } from './decide.ts';
+import type { DiffRow, ListItemsOf, SetChange, SetChangeOf } from '../../contracts/diff-rows.contract.ts';
+import { STEP_KEY_FORM, STEP_KEYS } from 'objects';
 
 /** How many unchanged lines are kept around each change of a field's text. */
 export const CONTEXT_LINES = 3;
 
-/** One line of a field's diff: kept, added, removed, or a run of unchanged lines left out (`hunk`, its text the count's words). */
-export type FieldLine = { readonly kind: Exclude<DiffLine, 'meta'>; readonly text: string };
+/**
+ * The keys whose value is a list of tools, read as a set: the list keys `objects` names for a step whose name ends in `tools` (the tools a
+ * session has, may use and may not). A step's are arrays, an agent's a string with a comma between tools.
+ */
+const TOOL_KEYS: readonly string[] = STEP_KEYS.filter((key) => STEP_KEY_FORM[key] === 'list' && key.toLowerCase().endsWith('tools'));
 
-/** One field a proposal changes: its path in words, and its lines. */
-export type FieldChange = { readonly path: string; readonly lines: readonly FieldLine[] };
+/**
+ * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each
+ * tool that entered, a removed row for each that left, none numbered).
+ */
+type FieldSet = SetChange & { readonly rows: readonly DiffRow[] };
 
-/** A field of a definition's spec, flattened: its path's words, its text, and whether its path opens on an item of a list. */
-type Leaf = { readonly words: readonly string[]; readonly text: string; readonly opened: boolean };
+/** One field a proposal changes: its path in words, its lines, and, for a list of tools, its reading as a set. */
+export type FieldChange = { readonly path: string; readonly lines: readonly DiffRow[]; readonly set?: FieldSet };
+
+/**
+ * A field of a definition's spec, flattened: its path's words, its text, whether its path opens on an item of a list, and, where its own
+ * key is a list of tools, the tools.
+ */
+type Leaf = { readonly words: readonly string[]; readonly text: string; readonly opened: boolean; readonly tools?: readonly string[] };
 
 /** The segments of a spec's path a person never needs to read: a step's `keys`, a file's `text`. */
 const SILENT = new Set(['keys', 'text', 'spec']);
@@ -61,7 +74,14 @@ function flatten(value: unknown, words: readonly string[], key: string, opened: 
     }
     return;
   }
-  into.set(key, { words, text: textOf(value), opened });
+  into.set(key, { words, text: textOf(value), opened, tools: toolsOf(key, value) });
+}
+
+/** The tools a field names where its own key (the last of its `key`) is a list of tools: an array of strings, or a comma-joined string. */
+function toolsOf(key: string, value: unknown) {
+  if (!TOOL_KEYS.includes(/\.([A-Za-z]+)$/.exec(key)?.[1] ?? '')) return undefined;
+  if (typeof value === 'string') return listItems(value);
+  return Array.isArray(value) && value.every((item): item is string => typeof item === 'string') ? value : undefined;
 }
 
 /** The fields of `spec`, flattened, by the key that tells their paths apart. */
@@ -122,24 +142,90 @@ function lineOps(was: readonly string[], now: readonly string[]) {
 /** The words of a run of `count` unchanged lines left out. */
 const leftOut = (count: number) => `${count} unchanged line${count === 1 ? '' : 's'}`;
 
-/** `ops` with only the CONTEXT_LINES unchanged lines around each change kept, each longer run left out as a `hunk` line. */
-function withContext(ops: readonly Op[]) {
-  const near = ops.map(() => false);
-  ops.forEach((op, at) => {
-    if (op.kind === 'context') return;
-    for (let k = Math.max(0, at - CONTEXT_LINES); k <= Math.min(ops.length - 1, at + CONTEXT_LINES); k++) near[k] = true;
+/**
+ * `ops` as rows, each numbered on the sides it stands on: a removed line by where it was, an added one by where it is now, a kept one
+ * by both.
+ */
+function numbered(ops: readonly Op[]) {
+  let was = 1;
+  let now = 1;
+  return ops.map((op) => {
+    const words = op.text === '' ? [] : [{ text: op.text, changed: false }];
+    if (op.kind === 'removed') return { kind: 'removed', was: was++, now: null, words } satisfies DiffRow;
+    if (op.kind === 'added') return { kind: 'added', was: null, now: now++, words } satisfies DiffRow;
+    return { kind: 'context', was: was++, now: now++, words } satisfies DiffRow;
   });
-  const lines: FieldLine[] = [];
+}
+
+/** `rows` with only the CONTEXT_LINES unchanged lines around each change kept, each longer run left out as a `hunk` row. */
+function withContext(rows: readonly DiffRow[]) {
+  const near = rows.map(() => false);
+  rows.forEach((row, at) => {
+    if (row.kind === 'context') return;
+    for (let k = Math.max(0, at - CONTEXT_LINES); k <= Math.min(rows.length - 1, at + CONTEXT_LINES); k++) near[k] = true;
+  });
+  const kept: DiffRow[] = [];
   let skipped = 0;
-  ops.forEach((op, at) => {
+  const hunk = () => ({ kind: 'hunk', was: null, now: null, words: [{ text: leftOut(skipped), changed: false }] }) satisfies DiffRow;
+  rows.forEach((row, at) => {
     if (near[at]) {
-      if (skipped > 0) lines.push({ kind: 'hunk', text: leftOut(skipped) });
+      if (skipped > 0) kept.push(hunk());
       skipped = 0;
-      lines.push(op);
+      kept.push(row);
     } else skipped++;
   });
-  if (skipped > 0) lines.push({ kind: 'hunk', text: leftOut(skipped) });
-  return lines;
+  if (skipped > 0) kept.push(hunk());
+  return kept;
+}
+
+/**
+ * The tools a list names, as a person reads them: a string split at its commas outside brackets (`Bash(git log --format=%H,%s)` is one
+ * tool), each trimmed, none blank.
+ * @param text A comma-joined list of tools.
+ */
+export const listItems: ListItemsOf = (text: string) => {
+  const items: string[] = [];
+  let depth = 0;
+  let from = 0;
+  for (let at = 0; at <= text.length; at++) {
+    const c = text.charAt(at);
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if ((c === ')' || c === ']' || c === '}') && depth > 0) depth--;
+    if (at === text.length || (c === ',' && depth === 0)) {
+      const item = text.slice(from, at).trim();
+      if (item !== '') items.push(item);
+      from = at + 1;
+    }
+  }
+  return items;
+};
+
+/**
+ * What a list gained and lost, as sets: the tools of `now` not in `was`, those of `was` not in `now`, and how many stayed.
+ * @param was The tools as they stood.
+ * @param now The tools as proposed.
+ */
+export const setChange: SetChangeOf = (was: readonly string[], now: readonly string[]) => ({
+  entered: now.filter((item, at) => !was.includes(item) && !now.slice(0, at).includes(item)),
+  left: was.filter((item, at) => !now.includes(item) && !was.slice(0, at).includes(item)),
+  kept: now.filter((item, at) => was.includes(item) && !now.slice(0, at).includes(item)).length,
+});
+
+/** The rows that say a set changed: an added row for each tool that entered, a removed row for each that left, none numbered. */
+const setRows = (change: SetChange) =>
+  [
+    ...change.entered.map((text) => ({ kind: 'added', was: null, now: null, words: [{ text, changed: false }] }) satisfies DiffRow),
+    ...change.left.map((text) => ({ kind: 'removed', was: null, now: null, words: [{ text, changed: false }] }) satisfies DiffRow),
+  ] satisfies DiffRow[];
+
+/**
+ * The set reading of a tool list from `was` to `now`: undefined where neither side is a list of tools, null where both name the same
+ * tools (a reorder is no change), else what entered and left with the rows that say so.
+ */
+function setOf(was: readonly string[] | undefined, now: readonly string[] | undefined) {
+  if (was === undefined && now === undefined) return undefined;
+  const change = setChange(was ?? [], now ?? []);
+  return change.entered.length === 0 && change.left.length === 0 ? null : { ...change, rows: setRows(change) };
 }
 
 /** The lines of `text`, none for none. */
@@ -166,7 +252,10 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
     if (a?.text === b?.text) return [];
     const leaf = b ?? a;
     const path = [...(leaf?.opened ? [] : [own]), ...(leaf?.words ?? [])].join(' · ');
-    return [{ path, lines: withContext(lineOps(linesOf(a?.text), linesOf(b?.text))) } satisfies FieldChange];
+    const set = setOf(a?.tools, b?.tools);
+    if (set === null) return [];
+    const lines = withContext(numbered(lineOps(linesOf(a?.text), linesOf(b?.text))));
+    return [{ path, lines, ...(set ? { set } : {}) } satisfies FieldChange];
   });
 }
 

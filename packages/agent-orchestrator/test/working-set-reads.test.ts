@@ -101,7 +101,7 @@ test('a start reads the open run and no finished one, and lists no run', WAITED,
           Effect.provideService(RunDoor, door),
         ),
       );
-      yield* Effect.promise(() => until(t, () => passes >= 1 && clock.asked.includes(1_000), 'the first pass done', { bell: clock.bell }));
+      yield* Effect.promise(() => until(t, () => passes >= 1 && clock.asked.includes(250), 'the first pass done', { bell: clock.bell }));
     }),
   );
   assert.ok(

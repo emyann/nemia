@@ -98,10 +98,10 @@ describe("a quiet board costs nothing per pass, and one append costs the feed's 
       const after = Effect.runSync(engine.io());
       assert.equal(
         after.bytesRead - before.bytesRead,
-        grown + 2 * sizeOf(journalFile),
-        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal is read whole twice (folded, then settled), as nothing keeps a settled task's journal`,
+        grown + sizeOf(journalFile),
+        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal is read whole once, as nothing keeps a settled task's journal`,
       );
-      assert.equal(after.reads - before.reads, 3, "the feed's new bytes, then the one journal it names, folded and settled");
+      assert.equal(after.reads - before.reads, 2, "the feed's new bytes, then the one journal it names, once");
     },
   );
   s.test('a settled task is not kept after the pass that saw it settle: each view of it reads its whole journal', async () => {
@@ -130,7 +130,7 @@ describe('a fresh engine on a settled store: what its first passes read, with a 
     const first = Effect.runSync(engine.io()).bytesRead - before.bytesRead;
     const journals = journalsOf(root);
     assert.ok(sizeOf(path.join(root, 'feed.jsonl')) > 0, 'the feed names every filing and settling');
-    assert.equal(first, 2 * journals, `read ${first}: each journal twice (${journals} bytes), folded and settled, and no byte of the feed`);
+    assert.equal(first, journals, `read ${first}: each journal once (${journals} bytes), and no byte of the feed`);
     const second = Effect.runSync(engine.io());
     await Effect.runPromise(engine.tick());
     assert.equal(
@@ -152,8 +152,8 @@ describe('a fresh engine on a settled store: what its first passes read, with a 
     const read = Effect.runSync(engine.io()).bytesRead - before.bytesRead;
     assert.equal(
       read,
-      sizeOf(path.join(root, 'feed.jsonl')) + 2 * sizeOf(journal),
-      `read ${read}: the feed written since, from its start, and the one journal it names, whole, folded and settled`,
+      sizeOf(path.join(root, 'feed.jsonl')) + sizeOf(journal),
+      `read ${read}: the feed written since, from its start, and the one journal it names, whole`,
     );
   });
 });

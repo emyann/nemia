@@ -347,13 +347,13 @@ const startingOf = Effect.fn('startingOf')(function* (state: State, action: Extr
  *    a fact `decide` never reads. `decide` ends a stopped or timed-out attempt before it settles, so only a journal an older
  *    runtime wrote settles over an open one, and the id is written for the task that journal is replayed into.
  */
-const reconcileOn = Effect.fn('reconcileOn')(function* (taskId: string, observed: Observed, world: World) {
+const reconcileOn = Effect.fn('reconcileOn')(function* (taskId: string, observed: Observed, world: World, folded?: State) {
   const journal = yield* Journal;
   const runner = yield* Runner;
 
   const move = yield* Lifecycle;
 
-  const state = yield* notedFold(taskId, observed);
+  const state = yield* notedFold(taskId, observed, folded);
   const action = decide(state, endedOnStatement(state, observed), nowFor(world, state), move);
   const at = () => new Date().toISOString();
 
@@ -429,9 +429,9 @@ const reconcileOn = Effect.fn('reconcileOn')(function* (taskId: string, observed
  * A task's fold, with what its sighting says of an attempt in flight journalled first (`notedOf`): the fold `decide` reads, so
  * the time a gap opened is on the record before the pass judges it.
  */
-const notedFold = Effect.fn('notedFold')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>) {
+const notedFold = Effect.fn('notedFold')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>, folded?: State) {
   const journal = yield* Journal;
-  const state = fold(taskId, yield* journal.read(TaskId.read(taskId)));
+  const state = folded ?? fold(taskId, yield* journal.read(TaskId.read(taskId)));
   const now = stamped();
   const facts = notedOf(state, observed, now.at, now.mono);
   for (const fact of facts) yield* journal.append(TaskId.read(taskId), fact);
@@ -459,11 +459,20 @@ export const settleTask = Effect.fn('settleTask')(function* (taskId: string, obs
   return yield* settleOn(taskId, observed, yield* allRead, maxSteps);
 });
 
-/** `settleTask`, told which names the pass could not read, as `reconcileOn` is. */
-const settleOn = Effect.fn('settleOn')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>, world: World, maxSteps: number) {
+/**
+ * `settleTask`, told which names the pass could not read, as `reconcileOn` is, and the task's fold where the pass has just made it:
+ * the first step judges that fold and reads nothing, every later one reads the journal again, which the step before wrote to.
+ */
+const settleOn = Effect.fn('settleOn')(function* (
+  taskId: string,
+  observed: ReadonlyMap<string, Sighting>,
+  world: World,
+  maxSteps: number,
+  folded?: State,
+) {
   const taken: Action[] = [];
   for (let i = 0; i < maxSteps; i++) {
-    const action = yield* reconcileOn(taskId, observed, world);
+    const action = yield* reconcileOn(taskId, observed, world, i === 0 ? folded : undefined);
     taken.push(action);
     if (!PROGRESSES.has(action.do)) break;
   }
@@ -751,9 +760,8 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  *    pass reports is what `view` reads after it.
  *    A task left unsettled with its last attempt open is kept in the memo's `inFlight`, for the look (`look`).
  * 6. It drops from the memo every task the store no longer lists, and from `inFlight` each that settled.
- * 7. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
- *
- * 8. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory and keeps no other.
+ * 7. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory and keeps no other.
+ * 8. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
  *
  * Its span says how many tasks the store listed (`tasks`) and how many the memo kept (`kept`): a kept task makes no span of its own.
  */
@@ -800,7 +808,7 @@ export const tick = Effect.fn('tick')(function* () {
     const before = folded.get(id);
     if (!before) continue;
     const noted = notedOf(before, observed, '');
-    const actions = yield* settleOn(id, observed, world, 8);
+    const actions = yield* settleOn(id, observed, world, 8, before);
     taken.push(...actions);
     for (const a of actions) if (a.do === 'nothing' && a.refused) stalled.push({ taskId: id, ...a.refused });
     const stepped = wroteAny(noted, actions) ? fold(id, yield* journal.read(id)) : before;

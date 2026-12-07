@@ -30,6 +30,7 @@ import { inClaudeConfig, listedWithin, passOf, serving, tasksIn, type Served } f
 import { commitHere, FINISHED, getJson, machineNow, rootAsWritten } from './report.ts';
 import { spreadOf } from './loop.ts';
 import { sampled, type Sampled } from './sample.ts';
+import { removedStore } from './clean.ts';
 import { findingsRendered, REGISTRY, type Findings } from './snapshot.ts';
 
 /** The passes and reads the measure samples, in the order a round runs them. */
@@ -431,7 +432,7 @@ export async function main(args: readonly string[]) {
     }
     return 0;
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removedStore(root);
   }
 }
 

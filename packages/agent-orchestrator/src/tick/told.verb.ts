@@ -324,6 +324,7 @@ export const filedAt = (
     | 'factory'
     | 'workflowFiles'
     | 'carriedFiles'
+    | 'frozenHome'
     | 'homeFiles'
     | 'mounts'
     | 'volumes'
@@ -340,15 +341,20 @@ export const filedAt = (
 });
 
 /**
- * The folder a step's session starts in (`startOf`): the run's copy of its factory's home where it froze one and the step's harness adds
+ * The folder a step's session starts in (`startOf`): the run's factory's home, kept in the store (`runHomeAt`), where it froze
+ * one and the step's harness adds
  * its workspace beside it, else its workspace, as before homes were.
  * @param step The step filed.
  * @param run The run: its frozen home, its mounts and its volumes.
  * @param home The store's root.
  * @param workspace The step's workspace, absolute.
  */
-export const sessionCwd = (step: StepSpec, run: Pick<Run, 'id' | 'homeFiles' | 'mounts' | 'volumes'>, home: string, workspace: string) =>
-  startOf(step, workspace, startFoundAt(home, run, workspace).start).cwd;
+export const sessionCwd = (
+  step: StepSpec,
+  run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'mounts' | 'volumes'>,
+  home: string,
+  workspace: string,
+) => startOf(step, workspace, startFoundAt(home, run, workspace).start).cwd;
 
 /**
  * The MCP servers the factory `factory` records, beside the library's it has added (its own winning a name), each through `mcpServerOf` —

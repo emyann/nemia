@@ -504,7 +504,13 @@ function takeBackFrozen() {
   ) as string[];
   const frozenDir = path.join(store!, 'frozen');
   for (const hex of fs.existsSync(frozenDir) ? fs.readdirSync(frozenDir) : [])
-    if (!kept.includes(hex)) fs.rmSync(path.join(frozenDir, hex), { recursive: true, force: true });
+    if (!kept.includes(hex)) {
+      const folder = path.join(frozenDir, hex);
+      for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true }))
+        if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
+      fs.chmodSync(folder, 0o755);
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
 }
 
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */

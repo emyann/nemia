@@ -8,9 +8,11 @@
  * took at `nemia start`, or at the pass that last moved its pins (`renderAgain`), whatever the folder holds now.
  *
  * Written once per content and never again: into a sibling folder first, then renamed into place, so a reader never sees half a copy;
- * content the store holds is not written twice. Every file's write bits are cleared. Deleting a run leaves its frozen content for the
+ * content the store holds is not written twice. Every directory and file's write bits are cleared. Deleting a run leaves its
+ * frozen content for the
  * daemon's sweep (`pruned`, `src/frozen/sweep.verb.ts`), which removes what no run names once a day has passed since it was last kept.
- * The factory's home stays a copy of each run (`homeFilesDir`).
+ * The factory's home is kept the same way (`runHomeAt`), and is the folder each local session of a run starts in. Every folder of content
+ * and every file of it is written without its write bits, so a session that starts there cannot change it.
  */
 import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
 import crypto from 'node:crypto';
@@ -23,22 +25,12 @@ import { Context, Effect, Option, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
 import { keyspaceAt, keyspaceFile, type KeyRecord, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { runsDir } from '../record/record.store.ts';
-import { frozenDir, homeFilesRoot } from '../record/places.store.ts';
+import { frozenDir } from '../record/places.store.ts';
+import { formerHomeOf } from './former.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { FROZEN_KEPT_FOR, frozenKey, frozenLetGo } from './frozen-keys.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
-
-/**
- * The run's own copies of its factory's home, `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the folder
- * each local session of the run starts in, where its harness adds its workspace beside it (`sessionStart`). Beside the run's record, and
- * removed with it (`nemia delete runs`).
- * @param home The store's home folder.
- * @param run The run, by its id.
- * @param hex The digest of one copy, or undefined for the folder of every copy.
- */
-export const homeFilesDir = (home: string, run: Pick<Run, 'id'>, hex?: string) => homeFilesRoot(runsDir(home), run.id, hex);
 
 /**
  * The home folder of a factory's tree (`tree`), `home/` in it, where its template gave one.
@@ -67,16 +59,18 @@ export const homeFilesOf = (tree: string | undefined) => {
 };
 
 /**
- * Copies the factory's home (`homeFilesOf`) into the run's own `home/<hex>/` (`homeFilesDir`), as `FrozenDoor` keeps the
- * workflow's, and answers the hex; undefined where the factory has none.
- * @param home The store's home folder.
- * @param run The run, by its id.
- * @param tree The factory's tree, or undefined for a factory made by hand.
+ * The folder a run's local sessions start in (`sessionStart`), its factory's home: the one kept in the store (`frozen/<hex>`,
+ * `Run.frozenHome`), shared and read-only; else the run's own copy of a run started before the store kept it (`Run.homeFiles`), until the
+ * home conversion (`homeConverted`) keeps that in the store; undefined where the run froze no home.
+ * @param home The store's root.
+ * @param run The run: its id and the digest of its home.
  */
-export function freezeHomeFiles(home: string, run: Pick<Run, 'id'>, tree: string | undefined) {
-  const files = homeFilesOf(tree);
-  return files === undefined ? undefined : freezeAt(homeFilesDir(home, run), files);
-}
+export const runHomeAt = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>) =>
+  run.frozenHome !== undefined
+    ? frozenDir(home, run.frozenHome)
+    : run.homeFiles === undefined
+      ? undefined
+      : formerHomeOf(home, run.id, run.homeFiles);
 
 /**
  * The carried folder of the workflow at `workflowDir`: `carried/` beside it, the files the workflows of its folder share.
@@ -94,11 +88,36 @@ export const carriedFilesOf = (workflowDir: string) => {
   return fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? workflowFilesOf(dir) : undefined;
 };
 
+/** The directories under `dir` and `dir` itself, deepest first. */
+const directoriesUnder = (dir: string) =>
+  [
+    dir,
+    ...fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(e.parentPath, e.name)),
+  ].sort((a, b) => b.split(path.sep).length - a.split(path.sep).length);
+
+/**
+ * Gives write back to every directory under `dir` and to `dir`, so what holds it can be removed: a folder of the store is kept read-only.
+ * @param dir The folder.
+ */
+function writable(dir: string) {
+  let found: string[];
+  try {
+    found = directoriesUnder(dir);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw err;
+  }
+  for (const each of found.reverse()) fs.chmodSync(each, 0o755);
+}
+
 /**
  * Copies `files`, a folder as read, under its digest into `parent`, and answers the hex. A content already there is kept as it is and not
- * written again. Written into a sibling folder and renamed into place, each file with its write bits cleared; the sibling is
- * removed where a
- * write fails, and the error thrown.
+ * written again. Written into a sibling folder and renamed into place, each file and, last, each directory with its write bits
+ * cleared; the sibling is
+ * removed where a write fails, and the error thrown.
  * @param parent The folder the content's own folder is made in.
  * @param files The folder's files, sorted by path (`workflowFilesOf`).
  */
@@ -115,9 +134,10 @@ function freezeAt(parent: string, files: readonly WorkflowFile[]) {
       fs.writeFileSync(to, file.bytes);
       fs.chmodSync(to, file.mode & 0o555);
     }
-    fs.chmodSync(temp, 0o755);
+    for (const dir of directoriesUnder(temp)) fs.chmodSync(dir, 0o555);
     fs.renameSync(temp, target);
   } catch (err) {
+    writable(temp);
     fs.rmSync(temp, { recursive: true, force: true });
     if (fs.existsSync(target)) return hex;
     throw err;
@@ -182,7 +202,13 @@ function movedAside(parent: string, name: string) {
 /** Removes folders off the event loop, whatever they hold. */
 const removed = (dirs: readonly string[]) =>
   Effect.tryPromise({
-    try: () => Promise.all(dirs.map((dir) => fs.promises.rm(dir, { recursive: true, force: true }))),
+    try: () =>
+      Promise.all(
+        dirs.map(async (dir) => {
+          writable(dir);
+          await fs.promises.rm(dir, { recursive: true, force: true });
+        }),
+      ),
     catch: (err) =>
       new Conflict({ message: `frozen content moved aside could not be removed: ${String(err)}; the next sweep tries again.` }),
   });
@@ -317,8 +343,12 @@ export const FrozenDoor = Context.Reference<FrozenDoorShape>('agent-orchestrator
  * @param run The run: its frozen home and its volumes.
  * @param workspace The step's workspace.
  */
-export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | 'volumes' | 'dependencyFiles'>, workspace: string) => {
-  const at = run.homeFiles === undefined ? undefined : homeFilesDir(home, run, run.homeFiles);
+export const startFoundAt = (
+  home: string,
+  run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles' | 'volumes' | 'dependencyFiles'>,
+  workspace: string,
+) => {
+  const at = runHomeAt(home, run);
   const plugin = run.dependencyFiles === undefined ? undefined : frozenDir(home, run.dependencyFiles);
   const names = plugin !== undefined && fs.existsSync(plugin) ? fs.readdirSync(path.join(plugin, 'skills')).sort() : [];
   const folders = [...(at === undefined ? [] : [at]), workspace, ...(run.volumes ?? []).map((m) => m.path)];
@@ -362,13 +392,14 @@ const projectSkillFilesIn = (folder: string) => {
 
 /**
  * The paths of the work (`appliesOf`) each skill of the run's frozen home declares, by skill name, sorted by name, read off the run's own
- * copy (`homeFilesDir`) and never the factory's live home: a skill declaring none is left out, and a run that froze no home has none.
+ * copy (`runHomeAt`) and never the factory's live home: a skill declaring none is left out, and a run that froze no home has none.
  * @param home The store's root.
  * @param run The run: its id and its frozen home.
  */
-export const homeSkillApplies = (home: string, run: Pick<Run, 'id' | 'homeFiles'>) => {
-  if (run.homeFiles === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
-  const files = projectSkillFilesIn(homeFilesDir(home, run, run.homeFiles));
+export const homeSkillApplies = (home: string, run: Pick<Run, 'id' | 'frozenHome' | 'homeFiles'>) => {
+  const at = runHomeAt(home, run);
+  if (at === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
+  const files = projectSkillFilesIn(at);
   return [...files]
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([skill, file]) => ({ skill, globs: appliesOf(fs.readFileSync(file, 'utf8')) }))

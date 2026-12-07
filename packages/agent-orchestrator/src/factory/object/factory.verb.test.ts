@@ -22,7 +22,8 @@ import { factoriesNow } from '../../../testing.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { treeDir } from '../applied/applied.store.ts';
 import type { Factory } from '../factory.ts';
-import { freezeHomeFiles } from '../../frozen/frozen.store.ts';
+import { homeFilesOf } from '../../frozen/frozen.store.ts';
+import { workflowFilesDigest } from '../../frozen/files.store.ts';
 import { factoryHomeOf } from './factory.verb.ts';
 
 const home = scratch('nemia-factory-object-');
@@ -240,7 +241,7 @@ test("a factory's home answers its files sorted by path, with their modes and by
       ['bin/run.sh', 0o755, '#!/bin/sh\n'],
     ],
   );
-  assert.equal(answered.digest, freezeHomeFiles(scratch('wf-home-store-'), { id: 'r-1' }, tree));
+  assert.equal(answered.digest, workflowFilesDigest(homeFilesOf(tree) ?? assert.fail('the tree holds a home')));
 });
 
 test('a factory with no tree is refused Missing: it has no home to open', async () => {

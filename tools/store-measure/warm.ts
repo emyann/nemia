@@ -33,6 +33,7 @@ import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } 
 import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
 import { tabled } from './sample.ts';
+import { removedStore } from './clean.ts';
 import { inClaudeConfig, listedWithin, passOf, serving, tasksIn } from './served.ts';
 
 /** What the warm measure was asked. */
@@ -494,7 +495,7 @@ export async function main(args: readonly string[]) {
     }
     return 0;
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removedStore(root);
   }
 }
 

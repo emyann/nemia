@@ -12,7 +12,11 @@ import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
 import { FROZEN_KEPT_FOR } from '../src/frozen/frozen-keys.ts';
-import { frozenSweep } from '../src/frozen/sweep.verb.ts';
+import { frozenSweep, frozenSweepOnce } from '../src/frozen/sweep.verb.ts';
+import { trustRunHome } from '../src/trust/home.verb.ts';
+import { parseWorkflow } from '../src/workflow.ts';
+import { trustedFolder } from '../src/runtime-client.ts';
+import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
 import { FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,8 +39,8 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, 
 const stage = staged({ runWith: runEngine, main, engineOf, env: ENV });
 const { runWith, runPlaced } = stage;
 
-/** The folders a run may hold of its own: what it makes, what it is given, and its home. */
-const OWN = ['artifacts', 'home', 'inputs', 'work'];
+/** The folders a run may hold of its own: what it makes and what it is given. */
+const OWN = ['artifacts', 'inputs', 'work'];
 
 let teams = 0;
 
@@ -102,7 +106,7 @@ const filesOf = (dir: string) =>
   );
 
 describe('frozen content is kept once, and a run points to it', () => {
-  test('a start, a pass and a refresh write nothing under runs/<id>/ but artifacts, inputs, work and home', async () => {
+  test('a start, a pass and a refresh write nothing under runs/<id>/ but artifacts, inputs and work', async () => {
     const t = team();
     const run = await started(t.dir);
     const b = stage.board();
@@ -204,6 +208,24 @@ describe('the sweep removes frozen content no run names', () => {
       [],
       'nothing moved aside is left',
     );
+  });
+  test('a home the sweep removes has its trust taken back with it: trust follows the content', async () => {
+    process.env.CLAUDE_CONFIG_DIR = scratch('wf-sweep-engine-');
+    const hex = 'c'.repeat(64);
+    const dir = frozenDir(ROOT, hex);
+    fs.mkdirSync(path.join(dir, 'sub'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'sub', 'CLAUDE.md'), '# home\n');
+    const step = parseWorkflow('look', '---\nplace: git\n---\nLook.\n');
+    assert.equal(trustRunHome(ROOT, { id: 'r-sweep', frozenHome: hex, factory: 'design' }, [step]), undefined);
+    const folder = harnessFolderOf(ROOT, 'design', 'claude');
+    const real = fs.realpathSync(dir);
+    assert.equal(trustedFolder('claude', real, undefined, undefined, folder), true, 'trusted while it is kept');
+    const old = new Date(Date.now() - 2 * FROZEN_KEPT_FOR);
+    for (const at of [path.join(dir, 'sub'), dir]) fs.utimesSync(at, old, old);
+    const gone = await Effect.runPromise(frozenSweepOnce().pipe(Effect.provideService(StoreRoot, ROOT)));
+    assert.ok(gone.includes(hex), 'no record names it and its grace has passed');
+    assert.equal(fs.existsSync(dir), false);
+    assert.equal(trustedFolder('claude', real, undefined, undefined, folder), false, 'its trust went with it');
   });
   test('bytes no record names go once past their grace, and a half-written sibling with them', async () => {
     const [stray, half] = ['a'.repeat(64), `.${'b'.repeat(12)}-abc123`].map((name) => path.join(frozenDir(ROOT), name));

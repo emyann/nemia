@@ -539,7 +539,7 @@ export function MarkOutline({ kind, gate = false, each = false }: { kind: NodeKi
 }
 
 /** Room at the mark's left for what starts a workflow, in pixels: a glyph, its word at M, and the dotted line to the first node. */
-const START_ROOM = { s: 44, m: 68 } as const;
+const START_ROOM = { s: 44, m: 80 } as const;
 
 /**
  * What starts a workflow by itself, at the left of its mark: a glyph for each of `starts` (a bolt, a clock) stacked about the height of

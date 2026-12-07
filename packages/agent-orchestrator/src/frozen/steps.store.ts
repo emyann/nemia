@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Schema } from 'effect';
-import { FrozenWorkflowStep } from '../folder/folder.model.ts';
+import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { asNamed, orderSteps } from '../workflow.ts';
 import { frozenDir } from '../record/places.store.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -22,7 +22,7 @@ export const STEPS_FILE = 'steps.json';
 export const stepsFilesOf = (steps: readonly unknown[]) =>
   [{ path: STEPS_FILE, mode: 0o444, bytes: Buffer.from(JSON.stringify(steps)) }] satisfies WorkflowFile[];
 
-const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(FrozenWorkflowStep)));
+const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(FrozenStepSchema)));
 
 /** The steps read so far, by the hex of their folder. */
 const remembered = new Map<string, StepSpec[]>();
@@ -38,7 +38,7 @@ export const frozenStepsAt = (home: string, hex: string) => {
   const known = remembered.get(key);
   if (known !== undefined) return known;
   const frozen = decode(fs.readFileSync(path.join(frozenDir(home, hex), STEPS_FILE), 'utf8'));
-  const steps = orderSteps(frozen.map((step) => asNamed(step as never)));
+  const steps = orderSteps(frozen.map((step) => asNamed(step)));
   remembered.set(key, steps);
   return steps;
 };

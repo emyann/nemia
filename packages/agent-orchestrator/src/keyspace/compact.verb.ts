@@ -36,16 +36,17 @@ const compactOnce = (home: string) =>
  * another connection holds, leaves the key as it was, so the next sweep asks again.
  * @param keyspace The store's keyspace.
  */
-const shrunkOnce = (keyspace: Keyspace) =>
+export const shrunkOnce = (keyspace: Keyspace) =>
   Effect.gen(function* () {
     const held = yield* keyspace.get(STEPS_CONVERTED_KEY);
-    if (held === undefined) return;
+    if (held === undefined) return false;
     const done = stepsConvertedOf(held.value);
-    if (!shrinkDue({ convertedAt: done.head, compacted: yield* keyspace.compacted, shrunk: done.shrunk })) return;
-    if (!(yield* keyspace.shrink)) return;
+    if (!shrinkDue({ convertedAt: done.head, compacted: yield* keyspace.compacted, shrunk: done.shrunk })) return false;
+    if (!(yield* keyspace.shrink)) return false;
     yield* keyspace
       .write(STEPS_CONVERTED_KEY, { verb: 'update', expected: held.revision, value: JSON.stringify({ ...done, shrunk: true }) })
       .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
+    return true;
   });
 
 /**

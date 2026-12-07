@@ -3,8 +3,9 @@
  * --out <dir> [--json <file>]`, where `<seed>` is a folder `seed.ts` wrote. It copies the seed's `wf` to `<dir>/wf`, writes its records
  * back as the release before wrote them (`formerStore`: steps inline, no digest, the file compacted and rebuilt), then, in a child
  * process of its own, opens that store through the Run door, which converts it, and reads every run. It reports the seconds the open took,
- * the child's peak resident memory, and the size of the database (`db/state.db`, the write-ahead log with it) before the open, after
+ * the first child's peak resident memory, and the size of the database (`db/state.db`, the write-ahead log with it) before the open, after
  * it, and after the shrink the compaction asks for once it has passed the conversion.
+ * The shrink runs in a second child, through the daemon's own sweep (`shrunkOnce`), so its seconds and its peak are its own.
  *
  * It copies, never converts the seed in place, and refuses an `--out` inside a live store, the checkout, the seed, or one that already
  * holds files, exit 2, before it writes anything; exit 1 where the child fails or a record is left unconverted.
@@ -22,22 +23,27 @@ type ConvertAsked = { from: string; out: string; json: string | undefined };
 /** What the child saw, in the order it saw it. */
 type ConvertSeen = {
   runs: number;
-  unconverted: number;
   openSeconds: number;
   peakKb: number;
   dbBytesAfterConversion: number;
+};
+
+/** What the second child saw, which only compacts and shrinks the converted store, so its memory is the shrink's own. */
+type ShrinkSeen = {
+  unconverted: number;
   shrinkSeconds: number;
   shrunk: boolean;
   peakAfterShrinkKb: number;
 };
 
 /** What the measure reports. */
-export type ConvertReport = ConvertSeen & {
-  dbBytesBefore: number;
-  dbBytesAfterConversion: number;
-  dbBytesAfterShrink: number;
-  copyBytes: number;
-};
+export type ConvertReport = ConvertSeen &
+  ShrinkSeen & {
+    dbBytesBefore: number;
+    dbBytesAfterConversion: number;
+    dbBytesAfterShrink: number;
+    copyBytes: number;
+  };
 
 const USAGE = 'usage: node tools/store-measure/convert.ts --from <seed folder> --out <folder> [--json <file>]';
 
@@ -91,29 +97,35 @@ const dbBytes = (wf: string) => {
 const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 
 /**
- * The child: opens the store `wf` through the Run door, which converts it, reads every run, then lets the compaction pass the
- * conversion and shrinks the file, and prints what it saw as one line of JSON.
+ * The first child: opens the store `wf` through the Run door, which converts it, and reads every run; it prints what it saw as one line
+ * of JSON.
  * @param wf The store's root folder.
  */
 async function seeing(wf: string) {
-  const { runsNow, compactedStore } = await import('./test/store.ts');
+  const { runsNow } = await import('./test/store.ts');
   const opened = performance.now();
   const runs = runsNow(wf).runs.list().length;
   const openSeconds = (performance.now() - opened) / 1000;
   const peakKb = process.resourceUsage().maxRSS;
   const dbBytesAfterConversion = dbBytes(wf);
-  const shrinking = performance.now();
+  return { runs, openSeconds, peakKb, dbBytesAfterConversion } satisfies ConvertSeen;
+}
+
+/**
+ * The second child, a process of its own so that its peak is the shrink's alone: lets the compaction pass the conversion and the
+ * daemon's own sweep (`shrunkOnce`) rebuild the file, and prints what it saw as one line of JSON.
+ * @param wf The store's root folder.
+ */
+async function shrinking(wf: string) {
+  const { compactedStore } = await import('./test/store.ts');
+  const shrinkingAt = performance.now();
   const { shrunk, inline } = compactedStore(wf);
   return {
-    runs,
     unconverted: inline,
-    openSeconds,
-    peakKb,
-    dbBytesAfterConversion,
-    shrinkSeconds: (performance.now() - shrinking) / 1000,
+    shrinkSeconds: (performance.now() - shrinkingAt) / 1000,
     shrunk,
     peakAfterShrinkKb: process.resourceUsage().maxRSS,
-  } satisfies ConvertSeen;
+  } satisfies ShrinkSeen;
 }
 
 /**
@@ -127,12 +139,15 @@ export async function converted(asked: ConvertAsked) {
   const { formerStore } = await import('./test/store.ts');
   formerStore(wf);
   const dbBytesBefore = dbBytes(wf);
-  const child = spawnSync(process.execPath, [...process.execArgv, import.meta.filename, '--child', wf], {
-    encoding: 'utf8',
-    maxBuffer: 1 << 26,
-  });
-  if (child.status !== 0) throw new Error(`the child failed: ${child.stderr.slice(-2000)}`);
-  const seen = fromJson(child.stdout.trim().split('\n').at(-1) ?? '') as ConvertSeen;
+  const child = (mode: '--child' | '--shrink-child') => {
+    const ran = spawnSync(process.execPath, [...process.execArgv, import.meta.filename, mode, wf], {
+      encoding: 'utf8',
+      maxBuffer: 1 << 26,
+    });
+    if (ran.status !== 0) throw new Error(`the child failed: ${ran.stderr.slice(-2000)}`);
+    return fromJson(ran.stdout.trim().split('\n').at(-1) ?? '');
+  };
+  const seen = { ...(child('--child') as ConvertSeen), ...(child('--shrink-child') as ShrinkSeen) };
   const copy = path.join(wf, 'db', 'state.db.before-steps');
   const report = {
     ...seen,
@@ -148,8 +163,9 @@ export async function converted(asked: ConvertAsked) {
  * @param args The command's arguments.
  */
 export async function main(args: readonly string[]) {
-  if (args[0] === '--child') {
-    process.stdout.write(`${JSON.stringify(await seeing(args[1] ?? ''))}\n`);
+  if (args[0] === '--child' || args[0] === '--shrink-child') {
+    const seen = args[0] === '--child' ? await seeing(args[1] ?? '') : await shrinking(args[1] ?? '');
+    process.stdout.write(`${JSON.stringify(seen)}\n`);
     return 0;
   }
   const asked = convertArgsOf(args, process.env);

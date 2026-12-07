@@ -247,11 +247,10 @@ export const stepsJudged = (run: Run, folder: readonly StepSpec[] | null) =>
  * @param home The store's root folder.
  */
 export const stepNamesOf = Effect.fnUntraced(function* (run: Run, home: string) {
-  const folder = yield* workflowsOf(run, home);
   const frozen =
     run.stepsFiles === undefined
-      ? folder.steps
-      : yield* Effect.provideService(stepsOf(run), StoreRoot, home).pipe(Effect.catch(() => Effect.succeed(folder.steps)));
+      ? (yield* workflowsOf(run, home)).steps
+      : yield* Effect.provideService(stepsOf(run), StoreRoot, home).pipe(Effect.catch(() => Effect.succeed(null)));
   return stepNames(run, frozen);
 });
 

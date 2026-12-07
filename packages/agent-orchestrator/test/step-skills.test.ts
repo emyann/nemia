@@ -32,7 +32,7 @@ import { SkillName } from '../src/agents/agents.model.ts';
 import { runWith as runEngine, startRun, writeWorkflow } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
-import { FrozenStepSchema } from '../src/folder/folder.store.ts';
+import { FrozenStepSchema } from '../src/folder/frozen-step.model.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { workflowVersion } from '../src/folder/version.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';

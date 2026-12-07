@@ -102,7 +102,11 @@ const converting = (home: string, keyspace: Keyspace, key: string, beforeWrite: 
         );
       if (written) return true;
     }
-    return false;
+    return yield* Effect.die(
+      new Error(
+        `steps: the record ${key} was changed by another writer on each of five tries, so its steps are not moved; open the store again once nothing else writes it`,
+      ),
+    );
   });
 
 /** The digests a converted record names, as `frozenKeysOf` reads them. */

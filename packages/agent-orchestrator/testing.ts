@@ -63,6 +63,8 @@ import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
 import { frozenKey, frozenKeysOf, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
+import { stepsConvertedOf } from './src/frozen/steps-converted.store.ts';
+import { shrunkOnce } from './src/keyspace/compact.verb.ts';
 import { frozenDir } from './src/record/places.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
@@ -657,7 +659,11 @@ export const compactedStore = (root: string) =>
   Effect.runSync(
     Effect.gen(function* () {
       const keyspace = keyspaceNow(root);
-      const shrunk = yield* compactedThrough(keyspace);
+      yield* keyspace.compact(0, Date.now());
+      yield* keyspace.compact(0, Date.now() + 1);
+      yield* shrunkOnce(keyspace);
+      const held = yield* keyspace.get(STEPS_CONVERTED_KEY);
+      const shrunk = held !== undefined && stepsConvertedOf(held.value).shrunk;
       const { records } = yield* keyspace.list(RUNS_PREFIX);
       return { shrunk, inline: records.filter((record) => record.value.includes('"workflow":[')).length };
     }),

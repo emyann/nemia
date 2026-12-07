@@ -402,14 +402,16 @@ const copiedTo = (client: Context.Context<SqlClient.SqlClient>, file: string) =>
   Effect.suspend(() =>
     fs.existsSync(file)
       ? Effect.succeed(false)
-      : Effect.as(
-          Effect.orDie(
-            Effect.provide(
-              Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM INTO ${file}`),
-              client,
-            ),
+      : Effect.provide(
+          Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM INTO ${file}`),
+          client,
+        ).pipe(
+          Effect.as(true),
+          Effect.catchTag('SqlError', (err) =>
+            fs.existsSync(file)
+              ? Effect.succeed(false)
+              : Effect.die(new Error(`The keyspace could not be copied to ${file}: ${err.message}`)),
           ),
-          true,
         ),
   );
 
@@ -420,7 +422,14 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
     client,
   ).pipe(
     Effect.as(true),
-    Effect.catchTag('SqlError', () => Effect.succeed(false)),
+    Effect.catchTag('SqlError', (err) =>
+      Effect.as(
+        Effect.logWarning(
+          `The keyspace's file was not rebuilt: ${err.message}. A lock another process holds clears by itself and the next sweep asks again; free disk space as large as the file (\`db/state.db\`) if the disk is full, or restore \`db/state.db.before-steps\` if the file is corrupt.`,
+        ),
+        false,
+      ),
+    ),
   );
 
 /**

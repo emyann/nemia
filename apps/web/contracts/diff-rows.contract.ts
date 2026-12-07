@@ -94,7 +94,7 @@ export const wordMarksSpec = spec<(was: string, now: string) => WordMarks>({
     },
     sharingNothingLightsNothing: {
       description: 'Two lines with no character in common light nothing: a pair too unlike to mark is left to its band',
-      condition: ({ input: [was, now], output }) => [...was].some((c) => now.includes(c)) || (!lit(output.was) && !lit(output.now)),
+      condition: ({ input: [was, now], output }) => was.split('').some((c) => now.includes(c)) || (!lit(output.was) && !lit(output.now)),
     },
   },
 });

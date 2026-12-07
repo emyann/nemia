@@ -148,8 +148,8 @@ describe("unifiedRows: a file's diff as numbered rows", () => {
         [2, 2],
       ],
     );
-    assert.equal(textOf(rows[4]!), '{"a":1}');
-    assert.equal(textOf(rows[5]!), '{"a":2}');
+    assert.equal(textOf(rows[4]), '{"a":1}');
+    assert.equal(textOf(rows[5]), '{"a":2}');
     assert.deepEqual(brokenBy(unifiedRowsSpec.ensures, [lines], rows), []);
   });
 

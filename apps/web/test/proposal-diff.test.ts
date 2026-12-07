@@ -41,7 +41,7 @@ test("a step's body grown by a paragraph and another step's model changed show a
     { kind: 'added', text: 'sonnet' },
   ]);
   const body = changes[1]?.lines ?? [];
-  assert.deepEqual(shape(body[0]!), { kind: 'hunk', text: `${10 - CONTEXT_LINES} unchanged lines` });
+  assert.deepEqual(shape(body[0]), { kind: 'hunk', text: `${10 - CONTEXT_LINES} unchanged lines` });
   assert.deepEqual([body[0]?.was, body[0]?.now], [null, null], 'a run left out is numbered on neither side');
   assert.deepEqual([body[1]?.was, body[1]?.now], [8, 8], 'the first line kept after it stands at line 8 on both sides');
   assert.deepEqual(

@@ -170,11 +170,21 @@ export const AtNarrowestWide: Story = {
   play: async ({ canvasElement }) => asideInside(canvasElement),
 };
 
-/** At the whole room the story's stage gives it (1152 px): the whole aside ends inside the part. */
+/**
+ * At the whole room the story's stage gives it (1152 px): the whole aside ends inside the part, its Status box is the first block of
+ * it, above the contents and the facts, and its top lines up with the top of the first diff's frame.
+ */
 export const AtWide: Story = {
   args: { name: 'person-dplyg' },
   render: (args) => drawn(rulesMoved(args.name), '100%'),
-  play: async ({ canvasElement }) => asideInside(canvasElement),
+  play: async ({ canvasElement }) => {
+    await asideInside(canvasElement);
+    const top = (selector: string) => canvasElement.querySelector(selector)?.getBoundingClientRect().top ?? Number.NaN;
+    const decision = top('[data-proposal-section="decision"]');
+    await expect(Math.abs(decision - top('[data-proposal-section="diffs"] [data-proposal-diff]'))).toBeLessThanOrEqual(1);
+    await expect(decision).toBeLessThan(top('[data-proposal-contents]'));
+    await expect(top('[data-proposal-contents]')).toBeLessThan(top('[data-proposal-section="facts"]'));
+  },
 };
 
 /** Read at 900 px of its own column, it stacks: who proposed it, the text, the changes, the decision, the diffs, the facts. */

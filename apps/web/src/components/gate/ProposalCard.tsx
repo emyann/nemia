@@ -480,7 +480,7 @@ function ProposalView({ form, ...props }: ViewProps & { form: ProposalForm }) {
           <div data-proposal-section="decision" className="order-4">
             <StatusBox {...props} />
           </div>
-          <div className="hidden flex-col gap-2 @min-[960px]/proposal:flex">
+          <div className="order-5 hidden flex-col gap-2 @min-[960px]/proposal:flex">
             {sectionHead('Changes')}
             <ChangesContents proposal={proposal} entries={entries} />
           </div>

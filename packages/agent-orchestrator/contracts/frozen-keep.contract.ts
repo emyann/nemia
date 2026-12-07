@@ -91,10 +91,13 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) =>
         named.agents === undefined ? true : named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
     },
+    onlyFrozenRecords: {
+      description: 'Every key a record points to is a frozen record: no other key',
+      condition: ({ output }) => output.every((key) => key.startsWith(FROZEN_PREFIX)),
+    },
     onlyWhatItNames: {
-      description: 'Every key a record points to is the frozen record of a digest it names, and no other key',
-      condition: ({ input: [named], output }) =>
-        output.every((key) => key.startsWith(FROZEN_PREFIX) && namesHex(named, key.slice(FROZEN_PREFIX.length))),
+      description: 'Every key a record points to is the frozen record of a digest it names',
+      condition: ({ input: [named], output }) => output.every((key) => namesHex(named, key.slice(FROZEN_PREFIX.length))),
     },
   },
 });

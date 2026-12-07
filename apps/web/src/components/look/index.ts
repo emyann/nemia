@@ -34,7 +34,7 @@ export { CheckTile, CheckTileGroup } from './CheckTile';
 export { RadioTile, RadioTileGroup } from './RadioTile';
 export { Reading, ReadingLines } from './Reading';
 export { SectionHead } from './SectionHead';
-export { Run, type RunProps } from './Run';
+export { noteColumnWidth, nowColumnWidth, Run, type RunProps } from './Run';
 export { RunClock, RunCost } from './RunFigures';
 export { QuietLabels, RunMeta } from './RunMeta';
 export { HoldLine } from './RunHold';

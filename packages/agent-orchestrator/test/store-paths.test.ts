@@ -64,17 +64,11 @@ type Exception = { through: readonly string[]; why: string };
 
 /** Each file whose paths from the store's folders reach `fs` on purpose, through the declarations named, and why. */
 const EXCEPTIONS: Readonly<Record<string, Exception>> = {
-  'packages/agent-orchestrator/src/frozen/frozen.store.ts': {
-    through: ['homeFilesDir'],
-    why:
-      "a run's copy of its factory's home, runs/<id>/home/<hex>, is written at nemia start and read at each filing for its .mcp.json and " +
-      "its skills (part `home` moves it to the frozen store): neither its record, a person's file nor the inbox",
-  },
   'packages/agent-orchestrator/src/frozen/former.store.ts': {
     through: ['runFolder'],
     why:
-      "the layout of before the frozen store, runs/<id>/{workflow,carried,dependencies,agents}, is the conversion's input alone: its folders " +
-      "are read once, kept in the store and moved under imported/frozen/, never written: neither its record, a person's file nor the inbox",
+      "the layout of before the frozen store, runs/<id>/{workflow,carried,dependencies,agents,home}, is the conversions' input alone, and the start of a run not yet converted: " +
+      "its folders are read, kept in the store and moved under imported/frozen/, never written: neither its record, a person's file nor the inbox",
   },
 };
 

@@ -24,7 +24,6 @@ export const runRecipe = tv({
     id: 'font-mono text-on-surface-variant',
     title: 'relative z-10 m-0 min-w-0 font-medium text-on-surface',
     now: 'flex min-w-0 items-center gap-x-2.5 gap-y-1',
-    agent: 'shrink-0 font-medium text-on-surface',
     end: 'ml-auto inline-flex shrink-0 items-center gap-2.5',
     clock: 'font-mono whitespace-nowrap text-on-surface',
     words: '',
@@ -82,7 +81,6 @@ export const runRecipe = tv({
         base: 'flex flex-col gap-1.5 pt-[11px] pr-4 pb-2 pl-3.5',
         head: 'justify-between gap-2 text-on-surface-variant uppercase',
         title: 'line-clamp-2',
-        agent: 'min-w-0 shrink truncate',
         foot: 'justify-between',
       },
     },
@@ -101,8 +99,8 @@ const body = (size: RunType['size']) => ({ role: 'body', size }) satisfies RunTy
 const LABEL_SMALL = { role: 'label', size: 'small' } satisfies RunType;
 
 /**
- * The type role of each part of a run that says words, at its size and in its layout: its meta line (`head`), its id, its title, its
- * agent and its clock.
+ * The type role of each part of a run that says words, at its size and in its layout: its meta line (`head`), its id, its title and its
+ * clock.
  * @param size How much the run says (`xs` to `xl`).
  * @param layout Its shape at md: a row of the runs table or a card.
  */
@@ -113,7 +111,6 @@ export function runType(size: 'xs' | 'sm' | 'md' | 'lg' | 'xl', layout: 'row' | 
     head: card ? LABEL_SMALL : body('small'),
     id: card ? LABEL_SMALL : body('small'),
     title,
-    agent: card ? body('small') : body('medium'),
     clock: { role: 'body', size: size === 'sm' || card ? 'small' : 'medium' } as const,
   } satisfies Record<string, RunType>;
 }

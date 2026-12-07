@@ -1,12 +1,12 @@
 /**
  * Where a step's session starts, from `nemia start` to the tick's filings — a person's story on the stage (`story.ts`). A factory made
  * from a template, whose tree (`treeDir`) holds a home (`home/CLAUDE.md`) and its wiring, its worked-on repository switched to load its
- * memory files: the start freezes the home under `runs/<id>/home/<hex>/` and records `homeFiles` and the switches (`worked`); the first
- * filing of implement starts its session in that copy, its workspace added beside it; and a try of it starts there again. The copy is
- * trusted by its harness's own record before its first session, in the scratch `.claude.json` the seat gives (`CLAUDE_CONFIG_DIR`):
- * at the start, again at a filing that finds it gone, never while the file does not read (the step left unfiled with a note), and
- * every record under the run's home is taken back at `nemia delete runs`; a start whose home cannot be trusted is refused, and
- * leaves no run.
+ * memory files: the start keeps the home once in the store (`frozen/<hex>/`), writes nothing of it under `runs/<id>/`, and records
+ * `frozenHome` and the switches (`worked`); the first filing of implement starts its session in that folder, its workspace added beside it;
+ * and a try of it starts there again. The folder is trusted by its harness's own record before its first session, in the scratch
+ * `.claude.json` the seat gives (`CLAUDE_CONFIG_DIR`): at the start, again at a filing that finds it gone, never while the file does not
+ * read (the step left unfiled with a note); `nemia delete runs` leaves the content and its trust to the sweep; a start whose home cannot
+ * be trusted is refused, and leaves no run.
  * What `filedConfig` makes of a home, row by row, is `src/filed/session-start/session-start.test.ts`.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
@@ -24,7 +24,10 @@ import { advanceRun, forgetRun, retryRun, runWith } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../testing.ts';
 import { treeDir, writeTreeWiring } from '../src/factory/applied/applied.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
-import { homeFilesDir } from '../src/frozen/frozen.store.ts';
+import { runHomeAt } from '../src/frozen/frozen.store.ts';
+import { frozenKey } from '../src/frozen/frozen-keys.ts';
+import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
+import { Effect } from 'effect';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { factsOf, typed as onHandler } from './typed.ts';
@@ -102,7 +105,7 @@ function homedFactory(name: string) {
   return { repo, plain };
 }
 
-describe("a run of a factory with a home: frozen at start, its switches recorded, and every filing of a step started in the run's copy", () => {
+describe('a run of a factory with a home: frozen at start, its switches recorded, and every filing of a step started in the home kept in the store', () => {
   let repo = '';
   let plain = '';
   beforeAll(() => {
@@ -113,11 +116,25 @@ describe("a run of a factory with a home: frozen at start, its switches recorded
   const s = story(test);
   let id = '';
   let home = '';
-  s.test("nemia start copies the factory's home into the run and records it, with the switches of the volume it works on", async () => {
+  s.test("nemia start keeps the factory's home once in the store and records it, with the switches of the volume it works on", async () => {
     id = (await started(['build it', '--workflows', plain, '--factory', 'homed', '--repo', repo])).id;
     const run = runRecord(ROOT, id);
-    assert.equal(typeof run.homeFiles, 'string', 'the copy recorded');
-    home = homeFilesDir(ROOT, run, run.homeFiles);
+    assert.equal(typeof run.frozenHome, 'string', 'the digest of the home is recorded');
+    assert.equal(run.homeFiles, undefined, 'no copy of its own is named');
+    const own = path.join(ROOT, 'runs', id);
+    const held = fs.existsSync(own) ? fs.readdirSync(own) : [];
+    assert.deepEqual(
+      held.filter((name) => !['artifacts', 'inputs', 'work'].includes(name)),
+      [],
+      `the run's own folder holds home content: ${held.join(', ')}`,
+    );
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    const deleted = await Effect.runPromise(
+      Effect.result(keyspace.write(frozenKey(run.frozenHome!), { verb: 'delete', expected: null, value: '' })),
+    );
+    assert.ok(deleted._tag === 'Failure' && deleted.failure.refusal === 'referenced', 'the keyspace refuses to delete a home a run names');
+    home = runHomeAt(ROOT, run)!;
+    assert.equal(fs.statSync(home).mode & 0o222, 0, 'the home is read-only');
     assert.equal(fs.readFileSync(path.join(home, 'CLAUDE.md'), 'utf8'), '# Where you stand\n');
     assert.deepEqual(run.worked, { claudeMd: true });
   });
@@ -131,7 +148,7 @@ describe("a run of a factory with a home: frozen at start, its switches recorded
     assert.ok(trusts(home), 'the filing trusted the home again');
     assert.ok(filedFor(id, 'implement'), 'and filed the step');
   });
-  s.test("implement's first filing starts its session in the run's home, its workspace added beside it, writable", () => {
+  s.test("implement's first filing starts its session in the home, its workspace added beside it, writable", () => {
     const first = filedFor(id, 'implement');
     assert.equal(first.cwd, home);
     const workspace = runRecord(ROOT, id).steps.implement.workspace ?? runRecord(ROOT, id).workspace;
@@ -172,26 +189,14 @@ describe("a run of a factory with a home: frozen at start, its switches recorded
       assert.ok(trusts(home), 'and the home trusted again');
     },
   );
-  s.test("nemia delete runs takes back every record under the run's home, and keeps a sibling run's whose id begins alike", async () => {
-    const homes = path.join(fs.realpathSync(path.join(ROOT, 'runs')), id, 'home');
-    const sibling = path.join(fs.realpathSync(path.join(ROOT, 'runs')), `${id}0`, 'home', 'x');
-    const inner = path.join(homes, 'inner');
-    fs.writeFileSync(
-      CONFIG_FILE,
-      `${JSON.stringify({ projects: { ...projects(), [inner]: { lastCost: 1 }, [sibling]: { hasTrustDialogAccepted: true } } })}\n`,
-    );
+  s.test('nemia delete runs leaves the home and its trust to the sweep, which takes them back with the content', async () => {
     const b = stage.board();
     const now = runRecord(ROOT, id).steps.implement.taskId;
     b.settle(now!, 'failed');
     await pass(id);
     await stage.runWith(b.e, forgetRun(id));
-    const left = Object.keys(projects());
-    assert.deepEqual(
-      left.filter((key) => key === homes || key.startsWith(`${homes}/`)),
-      [],
-      `no record under ${homes} is left`,
-    );
-    assert.ok(left.includes(sibling), "the sibling run's record is kept");
+    assert.ok(fs.existsSync(home), 'the home is kept: another run may name it');
+    assert.ok(trusts(home), 'and stays trusted while it is');
   });
 });
 

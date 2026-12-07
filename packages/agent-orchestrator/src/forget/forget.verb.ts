@@ -341,7 +341,9 @@ function deleteBranches(run: RepositoryRun, how: ForgetHow, place: RunPlaceRead,
 
 /**
  * Remove what is under `WF_ROOT` keyed by a run's id, and answer with each path removed, from `WF_ROOT`: first every record a harness
- * keeps of its home (`untrustRunHome`), said where one stays and the removal going on, so a `nemia delete runs` typed again
+ * keeps of its own copy of its home, where it still holds one (`untrustRunHome`: a run not yet converted by `homeConverted`; a home
+ * kept in the store is the sweep's, and goes with its content), said where one stays and the removal going on, so a `nemia delete
+ * runs` typed again
  * takes them again;
  * then what the run store keeps under it (the Run door's `runs.forget`: its record, cancellation, pruning, hold, asks and own directory
  * of inputs and artifacts), its check logs (`checkLogsOf`, by the steps `names`, or without them any under its id that is no other

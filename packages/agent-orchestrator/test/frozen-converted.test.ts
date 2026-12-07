@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { scratch } from 'test-kit/scratch';
+import { scratch, unlocked } from 'test-kit/scratch';
 import { staged } from './story.ts';
 import { rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
@@ -60,6 +60,8 @@ async function oldRun(kept = false) {
   fs.cpSync(frozenDir(root, hexes.workflow), path.join(own, 'workflow', hexes.workflow), { recursive: true });
   fs.cpSync(frozenDir(root, hexes.carried), path.join(own, 'carried', hexes.carried), { recursive: true });
   fs.cpSync(frozenDir(root, hexes.agent), path.join(own, 'agents', 'build'), { recursive: true });
+  for (const entry of fs.readdirSync(own, { recursive: true, withFileTypes: true }))
+    if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
   fs.mkdirSync(path.join(own, 'dependencies', '.claude-plugin'), { recursive: true });
   fs.writeFileSync(path.join(own, 'dependencies', '.claude-plugin', 'plugin.json'), '{"name":"nemia-dependencies"}\n');
   const { agentFiles: _, ...before } = record;
@@ -68,6 +70,7 @@ async function oldRun(kept = false) {
   if (!kept) {
     for (const hex of Object.values(hexes)) {
       await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' }));
+      unlocked(frozenDir(root, hex));
       fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
     }
   }

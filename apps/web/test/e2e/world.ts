@@ -517,7 +517,7 @@ export function takeBackRuns(before: readonly string[]) {
 function frozenNamedBy(ids: readonly string[]) {
   return JSON.parse(
     inApi(
-      "const hexes = new Set(); for (const id of input) { let run = {}; try { run = JSON.parse(t.recordText(root, t.runKey(id)) ?? '{}'); } catch {} for (const hex of [run.stepsFiles, run.workflowFiles, run.carriedFiles, run.dependencyFiles, ...Object.values(run.agentFiles ?? {})]) if (typeof hex === 'string') hexes.add(hex); } return JSON.stringify([...hexes]);",
+      "const hexes = new Set(); for (const id of input) { let run = {}; try { run = JSON.parse(t.recordText(root, t.runKey(id)) ?? '{}'); } catch {} for (const hex of [run.stepsFiles, run.workflowFiles, run.carriedFiles, run.dependencyFiles, run.frozenHome, ...Object.values(run.agentFiles ?? {})]) if (typeof hex === 'string') hexes.add(hex); } return JSON.stringify([...hexes]);",
       ids,
     ),
   ) as string[];
@@ -537,7 +537,15 @@ function takeBackFrozen(named: readonly string[]) {
       named,
     ),
   ) as string[];
-  for (const hex of named) if (!kept.includes(hex)) fs.rmSync(path.join(store!, 'frozen', hex), { recursive: true, force: true });
+  for (const hex of named)
+    if (!kept.includes(hex)) {
+      const folder = path.join(store!, 'frozen', hex);
+      if (!fs.existsSync(folder)) continue;
+      for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true }))
+        if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
+      fs.chmodSync(folder, 0o755);
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
 }
 
 /** The frozen content a store holds: each digest of a record under `/registry/frozen/` and of a folder under `frozen/`. */

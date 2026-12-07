@@ -633,6 +633,7 @@ export const formerStore = (root: string) =>
             carried: named('carriedFiles'),
             dependencies: named('dependencyFiles'),
             steps: undefined,
+            home: named('frozenHome'),
             agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
           }),
         });

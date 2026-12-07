@@ -194,7 +194,7 @@ export async function openFromBar(page: Page, bar: Locator) {
  * came from the keyboard. `where` names the table the row is in, for the refusal.
  */
 export async function reachClock(page: Page, row: Locator, where: string, cell: 'clock' | 'cost' = 'clock') {
-  const button = row.locator(`td[data-${cell}] button`);
+  const button = row.locator(`[data-${cell}] button`);
   await row.scrollIntoViewIfNeeded();
   await row.focus();
   const elsewhere = () => button.evaluate((found) => found !== document.activeElement);

@@ -5,7 +5,7 @@
  * and composes them. Pure.
  */
 import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
-import { agentOf, type RunView } from './api/judged.ts';
+import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
 import { actorWords, type WaitOn } from 'objects';
@@ -152,21 +152,16 @@ export function openWord(row: OpenedRow) {
   return wait ? wordsOf(wait.kind).open(wait, readAt(row, wait.step)) : OPENS;
 }
 
-/** Where a step stands that has started, so that its agent is named: at work, failed, or at rest. */
-const STARTED: readonly NowStands[] = ['atWork', 'failed', 'atRest'];
-
 /** A part of what NOW says: a word, or a run it names, which the row links by its id. */
 export type NowPart = string | { run: string };
 
 /**
- * What a row says it does now: the step it is on, its chip's colour (`chipTone`), the step's agent, its round of its rounds and its
- * budget against what it spent (each null where the step has none), and the few words of its wait, in parts.
+ * What a row says it does now: the step it is on, its chip's colour (`chipTone`), its budget against what it
+ * spent (null where the step has none), and the few words of its wait, in parts.
  */
 export type Now = {
   step: string;
   tone: ChipTone;
-  agent: string | null;
-  round: { at: number; of: number } | null;
   budget: { spent: number; cap: number; capSaid: string; over: boolean } | null;
   words: NowPart[];
 };
@@ -260,12 +255,10 @@ const askedWords = (row: NowRow, wait: Parameters<typeof yoursWords>[1], drawn: 
 
 /**
  * What a run does now: the step its wait on a person names, else its first step not done, with the colour of its chip (`chipTone` of
- * where it stands, `nowStandsOf`, and whether the row waits on a person), its agent as the run froze it where the step has started or
- * waits on a person, its round of its rounds, its budget and what it spent, and the few words of its wait: on a person, the wait's tag
- * (`yoursWords`), a hold's being the held words every held row says, and who has it where someone has the run in hand (`assignee`), its
- * chip then outlined, not yellow; on no person, `waitWords`. None for a run whose every step is
- * done. It says no duration: the row's Clock column says
- * how long the run has been at work.
+ * where it stands, `nowStandsOf`, and whether the row waits on a person), its budget and what it spent, and the few words of its
+ * wait: on a person, the wait's tag (`yoursWords`), a hold's being the held words every held row says, and who has it where someone
+ * has the run in hand (`assignee`), its chip then outlined, not yellow; on no person, `waitWords`. None for a run whose every step is
+ * done. It says no duration: the row's clock says how long the run has been at work.
  * @param row The run's row: its steps with their codes, spec, try, budget and spend, its calling off, its hold and its waits.
  */
 export function nowOf(row: NowRow) {
@@ -282,12 +275,9 @@ export function nowOf(row: NowRow) {
   const inHand = row.assignee != null;
   const yours = asked && !inHand;
   const stands = nowStandsOf(drawn.state, drawn.on, held, inHand);
-  const rounds = step.spec?.rounds ?? null;
   return {
     step: drawn.name,
     tone: chipTone({ stands, yours }),
-    agent: step.spec && (yours || STARTED.includes(stands)) ? agentOf({ spec: step.spec }) : null,
-    round: rounds !== null && step.current ? { at: step.current.round, of: rounds } : null,
     budget: step.budget ? { spent: step.spent?.usd ?? 0, cap: step.budget.usd, capSaid: step.budget.said, over: step.budget.over } : null,
     words: asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, drawn.on),
   };

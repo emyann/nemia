@@ -12,7 +12,8 @@
  * (`specOf`), so a controller's pass, which writes only the status, leaves a Factory proposal recorded in that status fresh. And
  * `factoryCommands`, the lines a person types for one factory, built off the command table as the board read them before. And
  * `factoryHomeOf`, a factory's home read whole for a client to render (`GET /api/factories/<name>/home`): every file of its tree's
- * `home/`, read and refused as a run's start reads it (`homeFilesOf`), and the digest the run's copy of the same files is named by.
+ * `home/`, read and refused as a run's start reads it (`homeFilesOf`), and the digest a run keeps them in the store under
+ * (`Run.frozenHome`).
  *
  * Every kind of a factory's parts is listed the one way (`objectsListed`, `src/object/listed.verb.ts`).
  */

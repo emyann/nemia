@@ -30,7 +30,7 @@ import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
 import { agentFilesAt, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
-import { homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
+import { homeSkillApplies, runHomeAt } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
@@ -65,7 +65,16 @@ import { runStatsHeld, runStatsWritten, type StatsHeld } from './run-stats.store
 const frozenKey = (run: Run) =>
   createHash('sha1')
     .update(
-      JSON.stringify([run.stepsFiles, run.workflowDir, run.pinned, run.workflowFiles, run.carriedFiles, run.homeFiles, run.createdAt]),
+      JSON.stringify([
+        run.stepsFiles,
+        run.workflowDir,
+        run.pinned,
+        run.workflowFiles,
+        run.carriedFiles,
+        run.frozenHome,
+        run.homeFiles,
+        run.createdAt,
+      ]),
     )
     .digest('hex');
 
@@ -95,7 +104,7 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
 
 /**
  * The SKILL.md a session of `step` finds `skill` at, by name: the step's own plugin's copy, then the run's dependencies', then its
- * factory home's (`run.homeFiles`), then the run's repository and each folder it mounted, read now. Undefined where none holds it.
+ * factory home's (`runHomeAt`), then the run's repository and each folder it mounted, read now. Undefined where none holds it.
  * @param home The store's root.
  * @param run The run.
  * @param step The step whose session was offered the skill.
@@ -109,7 +118,7 @@ export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: str
     ...(run.dependencyFiles === undefined ? [] : [path.join(frozenDir(home, run.dependencyFiles), 'skills')]),
   ];
   const folders = [
-    ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),
+    ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),
     ...(run.repo === undefined ? [] : [run.repo]),
     ...(run.volumes ?? []).map((m) => m.path),
   ];
@@ -121,7 +130,7 @@ export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: str
 
 /**
  * What `skill` costs a session of `step`, off the copy of its SKILL.md the run froze: the step's own plugin's, then its factory home's
- * (`run.homeFiles`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
+ * (`runHomeAt`), then the run's repository and each folder it mounted, read now, the description and `when_to_use` cut at
  * what the step's
  * harness caps one skill's listing at (`skillListing`). Null where none holds it.
  * @param home The store's root.

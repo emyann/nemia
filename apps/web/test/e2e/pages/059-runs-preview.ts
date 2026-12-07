@@ -208,7 +208,7 @@ const breakdownOf = (page: Page) => page.locator('[data-slot="tooltip"] [data-br
 async function theClockPreview(page: Page) {
   const size = page.viewportSize() ?? LAPTOP;
   const first = page.locator(`${FLIGHT} tr[data-run]`).first();
-  const clock = first.locator('td[data-clock] button');
+  const clock = first.locator('[data-clock] button');
   try {
     for (const sized of [LAPTOP, PHONE]) {
       const where = JSON.stringify(sized);
@@ -238,7 +238,7 @@ async function theClockPreview(page: Page) {
     const bar = barred.locator('[data-step-bar]').first();
     await barred.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
-    await barred.locator('td[data-clock] button').hover();
+    await barred.locator('[data-clock] button').hover();
     await expectVisible(breakdownOf(page), "the clock's breakdown opens on the row the rail's bars stand in");
     await bar.hover();
     await expectVisible(glanceOf(page), "the pointer slid onto a bar of the same row opens the step's glance");

@@ -69,8 +69,8 @@ async function stated(page: Page) {
   await bar.fill('state:');
   const offered = page
     .getByRole('option')
-    .filter({ hasText: /^\s*state:/ })
-    .filter({ hasNotText: /\b0 cards$/ });
+    .filter({ hasText: /^\s*state:.*\d cards?$/ })
+    .filter({ hasNotText: /(?<!\d)0 cards$/ });
   await expectVisible(offered.first(), 'state: offers the phases that hold cards');
   const word = (
     await offered.first().evaluate((option) => {

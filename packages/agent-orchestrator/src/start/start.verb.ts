@@ -42,7 +42,7 @@ import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
-import { carriedFilesOf, freezeHomeFiles, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
+import { carriedFilesOf, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
 import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
@@ -663,7 +663,7 @@ function copyInputs(home: string, run: Run, inputs: readonly InputFile[], cards:
 /**
  * Renders the steps' agents (`agentFilesOf`), with the skills the Skill door `found` in the folder's places, reads the workflow folder
  * and the carried folder beside it where one is there, and the plugin of the dependencies' skills where it holds any, as the folders to
- * keep, and copies the factory's home, where its tree (`tree`) holds one, into the run's own `home/<hex>/` (`freezeHomeFiles`). Throws with
+ * keep, and the factory's home, where its tree (`tree`) holds one, as the folders to keep. Throws with
  * exit 1 when one cannot be read or written. A link or a file of another kind in either folder is refused before the run has an id
  * (`workflowFilesOf`), so what fails here is a write.
  */
@@ -680,8 +680,8 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
     const carried = carriedFilesOf(run.workflowDir);
     what = "the skills the repository's dependencies ship could not be read";
     const dependencies = dependencyFilesOf(dependencySkillsOfRun(factory, run));
-    what = `the factory's home could not be copied into ${path.join(runsDir(home), run.id, 'home')}`;
-    const homeFiles = freezeHomeFiles(home, run, factory?.tree);
+    what = "the factory's home could not be read";
+    const homeFiles = homeFilesOf(factory?.tree);
     return { agents, workflow, carried, dependencies, homeFiles };
   } catch (err) {
     throw Object.assign(
@@ -694,7 +694,7 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
 /**
  * Keeps the folders of a start (`renderedFolders`) once in the frozen store (`FrozenDoor`), each under the digest of its content, before
  * the run's record that names them is written, and answers the fields the record takes: `workflowFiles`, `stepsFiles` (the parsed steps),
- * `carriedFiles`, `homeFiles`, `dependencyFiles` and `agentFiles` (`{}` where no step renders an agent: the mark of a record kept in the
+ * `carriedFiles`, `frozenHome`, `dependencyFiles` and `agentFiles` (`{}` where no step renders an agent: the mark of a record kept in the
  * store).
  */
 const renderAgents = Effect.fn('renderAgents')(function* (
@@ -712,12 +712,13 @@ const renderAgents = Effect.fn('renderAgents')(function* (
   const workflowFiles = yield* door.frozen.keep(folders.workflow);
   const carriedFiles = folders.carried === undefined ? undefined : yield* door.frozen.keep(folders.carried);
   const dependencyFiles = folders.dependencies === undefined ? undefined : yield* door.frozen.keep(folders.dependencies);
+  const frozenHome = folders.homeFiles === undefined ? undefined : yield* door.frozen.keep(folders.homeFiles);
   return {
     workflowFiles,
     stepsFiles,
     agentFiles,
     ...(carriedFiles === undefined ? {} : { carriedFiles }),
-    ...(folders.homeFiles === undefined ? {} : { homeFiles: folders.homeFiles }),
+    ...(frozenHome === undefined ? {} : { frozenHome }),
     ...(dependencyFiles === undefined ? {} : { dependencyFiles }),
   };
 });

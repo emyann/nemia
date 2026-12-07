@@ -42,6 +42,7 @@ const namedOf = (record: Record<string, unknown>) => {
     carriedFiles: text('carriedFiles'),
     dependencyFiles: text('dependencyFiles'),
     stepsFiles: text('stepsFiles'),
+    frozenHome: text('frozenHome'),
     agentFiles:
       typeof agents === 'object' && agents !== null
         ? Object.fromEntries(Object.entries(agents).flatMap(([name, hex]) => (typeof hex === 'string' ? [[name, hex]] : [])))
@@ -117,6 +118,7 @@ const frozenNamedFields = (record: Record<string, unknown>) => {
     carried: named.carriedFiles,
     dependencies: named.dependencyFiles,
     steps: named.stepsFiles,
+    home: named.frozenHome,
     agents: named.agentFiles === undefined ? undefined : Object.values(named.agentFiles),
   };
 };

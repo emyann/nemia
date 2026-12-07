@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import type { Run } from 'objects';
 import { runViewOf } from '@/lib/api/judged';
-import { Chip, Fan, Pips, Ring, RunMark, Words } from './RunMarks';
+import { Chip, Fan, Ring, RunMark, Words } from './RunMarks';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 
 /** `run` as the surface has it. */
@@ -30,21 +30,6 @@ export const Chips: StoryObj<typeof Chip> = {
   play: async ({ canvasElement }) => {
     const tones = [...canvasElement.querySelectorAll('[data-now-word]')].map((chip) => chip.getAttribute('data-tone'));
     await expect(tones).toEqual(['alive', 'yours', 'failure', 'waits', 'rest']);
-  },
-};
-
-/** The round as pips: one of three, and two of three said in words, in violet and in yellow. */
-export const Rounds: StoryObj<typeof Pips> = {
-  args: { round: { at: 2, of: 3 }, tone: 'alive', words: true },
-  render: (args) => (
-    <div style={ROW}>
-      <Pips {...args} round={{ at: 1, of: 3 }} words={false} />
-      <Pips {...args} />
-      <Pips {...args} tone="yours" />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByText('round 2 of 3')).toHaveLength(2);
   },
 };
 

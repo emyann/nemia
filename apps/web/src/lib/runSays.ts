@@ -41,7 +41,7 @@ const FIRST: Record<RunSays, RunSize> = {
   title: 'sm',
   clock: 'sm',
   where: 'md',
-  agent: 'md',
+  agent: 'xl',
   round: 'md',
   words: 'md',
   graph: 'md',

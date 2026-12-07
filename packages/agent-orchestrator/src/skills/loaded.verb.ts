@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { OriginRoot } from '../../contracts/skills-loaded.contract.ts';
 import { agentFilesAt } from '../agents/agents.store.ts';
-import { homeFilesDir } from '../frozen/frozen.store.ts';
+import { runHomeAt } from '../frozen/frozen.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { runsDir } from '../record/record.store.ts';
 import { skillFolderOf } from '../stats/stats.verb.ts';
@@ -18,7 +18,7 @@ import type { SkillHeldIn } from 'objects';
 import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from './read.store.ts';
 
 /**
- * The places a run reads skills from, each ending in `/`: its frozen home copy (home), its dependencies' copy (dependency), each step's
+ * The places a run reads skills from, each ending in `/`: its frozen home (home), its dependencies' copy (dependency), each step's
  * workspace, its repository and each folder it mounted (repository), its volumes (shared), the store's library (library), Nemia's own
  * skills (builtin) and the workflow's own root (factory).
  * @param home The store's root.
@@ -27,7 +27,7 @@ import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from '
 export function originRootsOf(home: string, run: Run) {
   const library = libraryRootOf({ home });
   const roots: OriginRoot[] = [
-    ...(run.homeFiles === undefined ? [] : [{ path: homeFilesDir(home, run, run.homeFiles), heldIn: 'home' as const }]),
+    ...[runHomeAt(home, run)].flatMap((path) => (path === undefined ? [] : [{ path, heldIn: 'home' as const }])),
     ...(run.dependencyFiles === undefined ? [] : [{ path: frozenDir(home, run.dependencyFiles), heldIn: 'dependency' as const }]),
     ...Object.values(run.steps).flatMap((s) => (s.workspace ? [{ path: s.workspace, heldIn: 'repository' as const }] : [])),
     ...(run.repo === undefined ? [] : [{ path: run.repo, heldIn: 'repository' as const }]),

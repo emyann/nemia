@@ -136,7 +136,7 @@ const LONGEST_AGO = ['11 months ago', '59 minutes ago'];
  * in flight does now, which read as one word with the clock beside it.
  */
 const tightOf = (page: Page) =>
-  page.locator('td[data-finished] time, td[data-clock] [data-clock-words], tr[data-run] td [data-now-words]') satisfies Locator;
+  page.locator('td[data-finished] time, [data-clock] [data-clock-words], tr[data-run] td [data-now-words]') satisfies Locator;
 
 /** Every such text ends inside its cell's own room, short of the cell's padding: none reaches the next column. */
 async function expectRoom(page: Page, assertion: string) {

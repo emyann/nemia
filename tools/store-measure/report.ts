@@ -90,6 +90,7 @@ import { Duration, Effect, Layer, Logger, Option, Stream } from 'effect';
 import type { ChatFollow, ChatFollowed, ChatReads, Pass } from 'agent-orchestrator';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, placeRefused, readOnlyPlace, type Fence } from './fence.ts';
 import { passEngine, recordsReadBy } from './reads.ts';
+import { removedStore } from './clean.ts';
 import { comparedWith, MEASURES, rendered, type MeasureKey, type Measured, type StoreMeasure, type Timed } from './render.ts';
 
 export { comparedWith, MEASURES, rendered, type MeasureKey, type Measured, type StoreMeasure, type Timed };
@@ -881,7 +882,7 @@ export async function main(args: readonly string[]) {
     }
     return 0;
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removedStore(root);
   }
 }
 

@@ -6,7 +6,7 @@ import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } fro
 import type { Run } from '../record/record.ts';
 
 /** Where every frozen record is: a record's key is the hex of its content beneath it. */
-export const FROZEN_PREFIX = '/registry/frozen/';
+const FROZEN_PREFIX = '/registry/frozen/';
 
 /** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
 export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
@@ -22,7 +22,7 @@ export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
  * mark of a record kept in the frozen store.
  * @param run The run, or the fields of it that name frozen content.
  */
-export const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
+const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
   ({
     workflow: run.workflowFiles,
     carried: run.carriedFiles,
@@ -34,6 +34,7 @@ export const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 
  * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the
  * keyspace), and none while its record is not converted.
  * @param named The digests the record names (`frozenNamedOf`).
+ * @public
  */
 export const frozenKeysOf: FrozenKeysOf = (named) => {
   if (named.agents === undefined) return [];

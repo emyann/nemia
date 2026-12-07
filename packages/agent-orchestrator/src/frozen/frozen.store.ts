@@ -137,7 +137,7 @@ export type FrozenDoorShape = {
  * @param open Opens the keyspace the records are held in.
  * @param home The store's root, whose `frozen/` holds the bytes.
  */
-export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
+function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
   return {
     frozen: {
       keep: (files) =>

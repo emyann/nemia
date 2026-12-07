@@ -14,7 +14,8 @@
  * the peaks are those of the samples written before. A seeded store (`seed.ts`) is what a start is measured on at 10,000 runs.
  *
  * It prints, and with `--json` writes, the report with the bars it reads (`bars.ts`: resident memory and what a start reads of finished
- * runs); with `--compare`, each figure beside the earlier report's. The sample is a timer's, so a pass that holds the event loop hides its
+ * runs; bar 8, what a finished run adds, is unmeasured by a start, which starts no probe); with `--compare`, each figure beside the earlier
+ * report's. The sample is a timer's, so a pass that holds the event loop hides its
  * peak: `blindMs` says how blind it was and `maxRssMb` is the exact upper bound. It refuses itself, exit 1, where the fence refused
  * anything; a crashed start is a finding, not a failure of the tool, exit 0; exit 2 for what it cannot be called with.
  */

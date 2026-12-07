@@ -1,0 +1,53 @@
+What a finished run adds to the store, before and after the frozen store, and what the operator gets back.
+
+Size of each baseline taken here (the operator's note: no more than 1,000 runs on the server; the 10,000-run baselines are to be retaken on another machine):
+
+| baseline | runs | taken at | to retake at 10,000 |
+|---|---|---|---|
+| seed2.json | 1,000 finished, 10 open | 1,000 | `node --max-old-space-size=8192 tools/store-measure/seed.ts --out <dir> --finished 10000 --open 10 --batch 500` |
+| start4.json (start4-vs-start3.txt) | 1,000 finished, 10 open | 1,000 | `node tools/store-measure/start.ts --from <dir>/wf --engine <dir>/ae --json baselines/start4.json --compare baselines/start3.json` |
+| warm6.json (warm6-vs-warm5.txt) | 1,000 finished, 10 open | 1,000 | `node --max-old-space-size=4096 tools/store-measure/warm.ts --from <dir>/wf --engine <dir>/ae --compare baselines/warm5.json --against baselines/warm6-open-only.json --json baselines/warm6.json` |
+| warm6-open-only.json | 0 finished, 10 open | 0 | the same, on a `--finished 0 --open 10` seed, without `--compare` and `--against` |
+
+Each was taken from the committed tree of this change (its `commit` field names the commit that held the bar-8 code), one measure at a time.
+
+The earlier baselines (seed1, start3, warm5, warm5-open-only) were taken at 10,000 finished runs. A figure per run is the same at any size; a total, a peak or a time is not, so read each comparison for the size beside it. Bars 2 and 3 (idle reads, one run moving) and 7 of start4 are reported as measured: they are missed at 1,000 runs, as the verdicts in warm6-vs-warm5.txt and start4-vs-start3.txt say, and they are not changed by this baseline's bar 8.
+
+Bar 8 (what a finished run adds), read off the probe runs the warm measure starts through the product's own start: 0 bytes on disk under runs/<id>/ apart from artifacts and inputs (it holds the empty work/ folder the measure plants), and a record of 0.8 KB, against ceilings of 16 KB and 32 KB. The probe's command carries 48 KB of text, so a per-run copy of the workflow folder or the steps held in the record would cross a ceiling. warm6 and warm6-open-only both read bar 8 held.
+
+The seeded run, before and after (the seed writes through the doors, so it now writes the new shape):
+
+| per finished run | seed1.json (10,000 runs) | seed2.json (1,000 runs) |
+|---|---|---|
+| run record | 192,935 bytes | 987 bytes |
+| wf folder, without engine | 208,269 bytes | 22,126 bytes (includes the database, 18.4 MB in all, and the frozen store, 192,153 bytes in all: the 4 distinct nodes and their digests, kept once) |
+| engine (runtime journals) | 21,880 bytes | 40,808 bytes (not explained here: the engine's journals are the runtime's, which this work does not change, and the seed's open runs add sessions' files that a smaller count shares over fewer runs) |
+
+Seed2's wf folder in all: 22,126,057 bytes, of which the database is 18,406,560 and the frozen store 192,153. Seed1's wf was 2,082,688,387 bytes at 10,000 runs.
+
+The server before, as read by the intake at 599 runs on 2026-12-07 (3.86 GB in agents/, carried/ and workflow/, and 90.6 MB of the records' 100.4 MB were steps):
+
+| | intake, 599 runs | operator, 633 runs, v1.65.0, before any conversion |
+|---|---|---|
+| runs/*/agents | 3,664 MB | not given |
+| runs/*/carried | 126 MB | 147,720 KB (144 MB) |
+| runs/*/workflow | 73 MB | 94,020 KB (92 MB) |
+| runs/*/home | not sized | 37,452 KB (37 MB) |
+| runs/*/dependencies | not sized | 0 KB |
+| runs/ in all | not given | 9,308,516 KB (8.9 GB, most of it artifacts and inputs) |
+| run records | 100.4 MB, of which steps 90.6 MB | not given |
+| database history | 308 MB | not given |
+| db/state.db | not given | 775,057,408 bytes (739 MB) |
+| frozen/, imported/frozen/, db/state.db.before-steps | not there yet | not there yet |
+
+The operator's figures were given at the gate (design, try 1). The after-figures come at the release that converts: they are for the operator to read on the server after it (docs/playbook-operator.md, steps 7 and 8), and this file does not have them.
+
+What the operator gets back once the aside copies are removed (expected, not measured: no step may read the live store):
+
+| | gets back | basis |
+|---|---|---|
+| disk, imported/frozen/ | about the sum of the moved copies: agents 3,664 MB, carried 126 MB, workflow 73 MB (the intake, 3.86 GB at 599 runs), the operator's carried 144 MB and workflow 92 MB at 633 runs, and home 37 MB, less what frozen/ keeps once (about 10 MB, from the distinct content: seed2's four nodes weigh 192 KB, a real workflow's few MB) | intake and operator figures above; agents/ at 633 runs is not given, so the total is read with `du -sk` of imported/frozen/ |
+| database, db/state.db.before-steps | the whole file: the size of db/state.db before the conversion, 739 MB (775,057,408 bytes), read with `ls -l` | operator's figure |
+| database, db/state.db itself | not given back by removing a copy: the conversion took the steps out of the records (at least the 90.6 MB the intake counted) and the file's VACUUM gave that room back; the operator reads the new size with `ls -l` and compares it with 775,057,408 | intake |
+
+So, expected: removing imported/frozen/ gives back about 3.9 GB at least (the intake's 3.86 GB plus home), and removing db/state.db.before-steps gives back 739 MB; the live database is smaller than before by at least 90.6 MB.

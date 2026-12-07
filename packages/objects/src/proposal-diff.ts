@@ -2,10 +2,28 @@
  * What a proposal changes in one definition, field by field, as its page draws it (`ProposalDiff`): the definition as it stood against it
  * as proposed (`proposedOf`, merged as apply merges it), each field that differs under its path in words (`step check · body`, `agent
  * writer · model`), its text diffed line by line with a few lines of context around each change (`fieldChanges`). A definition
- * the proposal makes has every field added, one it removes every field removed. Pure.
+ * the proposal makes has every field added, one it removes every field removed. How many lines an object adds and removes is counted by
+ * `objectLines`, what a list serves beside each change, so the page and the list agree. Pure; the board draws it and the orchestrator
+ * counts with it, one copy.
  */
-import type { DiffRow, ListItemsOf, SetChange, SetChangeOf } from '../../contracts/diff-rows.contract.ts';
-import { STEP_KEY_FORM, STEP_KEYS } from 'objects';
+import type { CountedAgainst } from '../contracts/proposal-lines.contract.ts';
+import type { ListItemsOf, SetChange, SetChangeOf } from '../contracts/tool-sets.contract.ts';
+import { STEP_KEY_FORM, STEP_KEYS } from './workflow.ts';
+import type { ChangeVerb } from './words.ts';
+
+/** A run of a line's text, and whether it is lit as a change inside its line. */
+type Word = { readonly text: string; readonly changed: boolean };
+
+/** What a line of a field's diff is: kept for context, added, removed, or a run of kept lines left out. */
+export type FieldLineKind = 'context' | 'added' | 'removed' | 'hunk';
+
+/** One row of a field's diff: its kind, its number as it was and as it is now (null on a side it does not stand on), and its text. */
+export type FieldLine = {
+  readonly kind: FieldLineKind;
+  readonly was: number | null;
+  readonly now: number | null;
+  readonly words: readonly Word[];
+};
 
 /** How many unchanged lines are kept around each change of a field's text. */
 export const CONTEXT_LINES = 3;
@@ -20,10 +38,10 @@ const TOOL_KEYS: readonly string[] = STEP_KEYS.filter((key) => STEP_KEY_FORM[key
  * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each
  * tool that entered, a removed row for each that left, none numbered).
  */
-type FieldSet = SetChange & { readonly rows: readonly DiffRow[] };
+type FieldSet = SetChange & { readonly rows: readonly FieldLine[] };
 
 /** One field a proposal changes: its path in words, its lines, and, for a list of tools, its reading as a set. */
-export type FieldChange = { readonly path: string; readonly lines: readonly DiffRow[]; readonly set?: FieldSet };
+export type FieldChange = { readonly path: string; readonly lines: readonly FieldLine[]; readonly set?: FieldSet };
 
 /**
  * A field of a definition's spec, flattened: its path's words, its text, whether its path opens on an item of a list, and, where its own
@@ -151,22 +169,22 @@ function numbered(ops: readonly Op[]) {
   let now = 1;
   return ops.map((op) => {
     const words = op.text === '' ? [] : [{ text: op.text, changed: false }];
-    if (op.kind === 'removed') return { kind: 'removed', was: was++, now: null, words } satisfies DiffRow;
-    if (op.kind === 'added') return { kind: 'added', was: null, now: now++, words } satisfies DiffRow;
-    return { kind: 'context', was: was++, now: now++, words } satisfies DiffRow;
+    if (op.kind === 'removed') return { kind: 'removed', was: was++, now: null, words } satisfies FieldLine;
+    if (op.kind === 'added') return { kind: 'added', was: null, now: now++, words } satisfies FieldLine;
+    return { kind: 'context', was: was++, now: now++, words } satisfies FieldLine;
   });
 }
 
 /** `rows` with only the CONTEXT_LINES unchanged lines around each change kept, each longer run left out as a `hunk` row. */
-function withContext(rows: readonly DiffRow[]) {
+function withContext(rows: readonly FieldLine[]) {
   const near = rows.map(() => false);
   rows.forEach((row, at) => {
     if (row.kind === 'context') return;
     for (let k = Math.max(0, at - CONTEXT_LINES); k <= Math.min(rows.length - 1, at + CONTEXT_LINES); k++) near[k] = true;
   });
-  const kept: DiffRow[] = [];
+  const kept: FieldLine[] = [];
   let skipped = 0;
-  const hunk = () => ({ kind: 'hunk', was: null, now: null, words: [{ text: leftOut(skipped), changed: false }] }) satisfies DiffRow;
+  const hunk = () => ({ kind: 'hunk', was: null, now: null, words: [{ text: leftOut(skipped), changed: false }] }) satisfies FieldLine;
   rows.forEach((row, at) => {
     if (near[at]) {
       if (skipped > 0) kept.push(hunk());
@@ -214,9 +232,9 @@ export const setChange: SetChangeOf = (was: readonly string[], now: readonly str
 /** The rows that say a set changed: an added row for each tool that entered, a removed row for each that left, none numbered. */
 const setRows = (change: SetChange) =>
   [
-    ...change.entered.map((text) => ({ kind: 'added', was: null, now: null, words: [{ text, changed: false }] }) satisfies DiffRow),
-    ...change.left.map((text) => ({ kind: 'removed', was: null, now: null, words: [{ text, changed: false }] }) satisfies DiffRow),
-  ] satisfies DiffRow[];
+    ...change.entered.map((text) => ({ kind: 'added', was: null, now: null, words: [{ text, changed: false }] }) satisfies FieldLine),
+    ...change.left.map((text) => ({ kind: 'removed', was: null, now: null, words: [{ text, changed: false }] }) satisfies FieldLine),
+  ] satisfies FieldLine[];
 
 /**
  * The set reading of a tool list from `was` to `now`: undefined where neither side is a list of tools, null where both name the same
@@ -291,3 +309,43 @@ export function proposedOf(kind: string, before: unknown, spec: unknown) {
       : {};
   return { ...now, ...kept, ...composed };
 }
+
+/** The lines an object's proposed spec adds and removes, as its page counts them. */
+export type ObjectLines = { readonly added: number; readonly removed: number };
+
+/**
+ * The lines the proposal adds and removes of one object, its page's total over each changed field: a field's added and removed lines,
+ * or for a list of tools read as a set the tools that entered and left; lines kept for context count nothing.
+ * @param kind The definition's kind, as a proposal's object names it.
+ * @param name The definition's name.
+ * @param verb What the proposal does to it: a removal counts every line of `before` as removed.
+ * @param before Its spec as it stood or stands; undefined where there was none.
+ * @param spec The spec the proposal carries; undefined where it removes the object.
+ */
+export function objectLines(kind: string, name: string, verb: ChangeVerb, before: unknown, spec: unknown): ObjectLines {
+  const after = verb === 'delete' ? undefined : proposedOf(kind, before, spec);
+  let added = 0;
+  let removed = 0;
+  for (const field of fieldChanges(kind, name, before, after)) {
+    if (field.set) {
+      added += field.set.entered.length;
+      removed += field.set.left.length;
+    } else
+      for (const line of field.lines) {
+        if (line.kind === 'added') added++;
+        else if (line.kind === 'removed') removed++;
+      }
+  }
+  return { added, removed };
+}
+
+/**
+ * What a listed proposal's counts are set against, by its phase and whether it kept the objects as they stood before it applied: those
+ * (`before`), the definitions as they stand now (`now`), or none. Proved by `contracts/proposal-lines.contract.ts`.
+ * @param facts The proposal's phase and whether its status holds `before`.
+ */
+export const countedAgainst: CountedAgainst = (facts) => {
+  if (facts.phase === 'declined' || facts.phase === 'stale' || facts.phase === 'dropped' || facts.phase === 'failed') return 'none';
+  if (facts.beforeKept) return 'before';
+  return facts.phase === 'applied' ? 'none' : 'now';
+};

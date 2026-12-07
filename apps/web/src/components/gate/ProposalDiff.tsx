@@ -8,14 +8,22 @@
  */
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { RESOURCE_PLURALS, type ChangeVerb, type Proposal, type ProposalChange, type ProposedObject } from 'objects';
+import {
+  RESOURCE_PLURALS,
+  fieldChanges,
+  proposedOf,
+  type ChangeVerb,
+  type FieldChange,
+  type Proposal,
+  type ProposalChange,
+  type ProposedObject,
+} from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { DiffCount, DiffLines, ReadingLines, Reading } from '@/components/look';
 import { Body, Button } from '@/components/ui/ds';
 import { definitionNowQuery } from '@/lib/api/proposals';
 import { edged } from '@/lib/meaning';
 import { markedRows } from '@/lib/diffRows';
-import { fieldChanges, proposedOf, type FieldChange } from '@/lib/proposalDiff';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
 

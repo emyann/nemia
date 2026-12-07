@@ -22,6 +22,7 @@ import { runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { proposeProgram, undoProgram } from '../src/propose/propose.verb.ts';
 import { approveProgram, declineProgram, proposalGet } from '../src/approval/approve.verb.ts';
+import { ProposalLines, proposalsCounted } from '../src/approval/lines.verb.ts';
 import { applyProgram } from '../src/apply/apply.verb.ts';
 import { proposalsPass } from '../src/apply/pass.verb.ts';
 import { thisProcess } from '../src/daemon/daemon.store.ts';
@@ -1026,4 +1027,23 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
   assert.equal(applied.status.phase, 'applied', applied.status.message);
   assert.deepEqual((await run(roleGet('access', 'reader'))).spec, role.spec);
   assert.deepEqual((await run(roleBindingGet('access', 'readers'))).spec, binding.spec);
+});
+
+test("a waiting proposal's lines are counted against the definition as it stands now, from the memo until its file moves", async () => {
+  const tree = factory('counted');
+  const proposed = await run(
+    proposeProgram(agentOf('implementer', 'counted'), 'counted', { objects: [await devChanged('counted', 'Mine.\n')] }, PLACE),
+  );
+  const memo = new Map();
+  const counted = async () => {
+    const [one] = await run(proposalsCounted(PLACE, 'counted', [proposed]).pipe(Effect.provideService(ProposalLines, memo)));
+    return (one?.status.changes[0] as { lines?: unknown } | undefined)?.lines;
+  };
+  assert.deepEqual(await counted(), { added: 1, removed: 1 });
+  const row = memo.get('counted/' + proposed.metadata.name);
+  assert.deepEqual(await counted(), { added: 1, removed: 1 });
+  assert.equal(memo.get('counted/' + proposed.metadata.name), row);
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\nbudget: 5\n---\nMine.\n');
+  assert.deepEqual(await counted(), { added: 0, removed: 0 });
+  assert.notEqual(memo.get('counted/' + proposed.metadata.name), row);
 });

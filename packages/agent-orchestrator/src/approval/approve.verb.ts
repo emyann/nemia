@@ -17,6 +17,7 @@ import type { ProposalPlace } from '../propose/current.verb.ts';
 import type { ProposalCaller } from '../caller/index.ts';
 import { ProposalDoor } from '../proposal/proposal.store.ts';
 import { factsOf, standingOf } from './standing.verb.ts';
+import { proposalsCounted } from './lines.verb.ts';
 
 /** The proposal `name` of `factory`, refused (`Missing`) where none is. */
 const proposalAt = (factory: string, name: string) =>
@@ -58,12 +59,18 @@ export const proposalsList = Effect.fn('proposalsList')(function* (factory: stri
  * `resourceVersion` says it: read in one transaction, so the revision is at least each item's.
  * @param factory The factory whose proposals are listed.
  * @param fieldSelector The phase the list keeps, as `?fieldSelector=status.phase…` spells it; every proposal where it is empty or none.
+ * @param place Where the definitions are read, to count each proposal's lines against them (`proposalsCounted`).
  */
-export const proposalsListed = Effect.fn('proposalsListed')(function* (factory: string, fieldSelector?: string) {
+export const proposalsListed = Effect.fn('proposalsListed')(function* (
+  factory: string,
+  fieldSelector: string | undefined,
+  place: ProposalPlace,
+) {
   const selector = yield* selectorOf(fieldSelector);
   const { items, revision } = yield* (yield* ProposalDoor).proposals.listed(factory);
+  const kept = selector === undefined ? items : items.filter((p) => phaseTakes(selector, p.status.phase));
   return {
-    items: selector === undefined ? items : items.filter((p) => phaseTakes(selector, p.status.phase)),
+    items: yield* proposalsCounted(place, factory, kept),
     resourceVersion: String(revision),
   };
 });

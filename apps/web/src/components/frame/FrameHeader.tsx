@@ -42,7 +42,7 @@ function FactoryCrumb({ factory }: { factory: string }) {
  * mark and name leading to its Runs, and a slash (`FactoryCrumb`); then the page's name (`PageName`, `pageNameOf`), none on an address
  * no route has; and at its right the one filled press of a list page: New card on an Inbox's list (`inboxListOf`), Start a run on a
  * factory's Runs (`runsListOf`). On a narrow screen the menu button that opens the drawer comes first, and Nemia's face beside it
- * (`HerFace`, from a 24rem head: a phone's row has no room for it beside the name and the action, and the drawer holds it), the
+ * (`HerFace`, from a 22rem head: a phone's row has no room for it beside the name and the action, and the drawer holds it), the
  * sidebar that holds it elsewhere being a drawer there. The row shares the content area's edges (`FRAME_AREA`), while the head's
  * background spans the column. The machine's gauges and the pause stand in the machine bar at the window's foot (`MachineBar`).
  */
@@ -57,7 +57,7 @@ export function FrameHeader({ path }: { path: string }) {
       <div className={`${FRAME_AREA} flex h-full items-center gap-3`}>
         {narrow && <MenuButton />}
         {narrow && (
-          <span className="hidden shrink-0 @sm/head:flex">
+          <span className="hidden shrink-0 @[22rem]/head:flex">
             <HerFace path={path} />
           </span>
         )}

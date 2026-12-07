@@ -40,6 +40,7 @@ const OWN = [
   'packages/agent-orchestrator/src/record/record.store.ts',
   'packages/agent-orchestrator/src/record/files.store.ts',
   'packages/agent-orchestrator/src/runs/records.store.ts',
+  'packages/agent-orchestrator/src/runs/run-files.store.ts',
 ];
 
 /** The functions whose call names a folder of the store. */

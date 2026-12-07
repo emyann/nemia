@@ -35,6 +35,10 @@ const stepsReadSpec = spec<(run: StepsHeld) => StepsRead>({
       description: 'A run that has filed is never read from the folder: what it was filed on is what it keeps',
       condition: ({ input: [run], output }) => (run.filed ? output !== 'folder' : true),
     },
+    aFiledRunWithNothingFrozenIsRefused: {
+      description: 'A run that has filed and names no frozen steps is refused',
+      condition: ({ input: [run], output }) => (run.filed && !run.frozen ? output === 'refused' : true),
+    },
     refusedOnlyWhenNothingIsFrozen: {
       description: 'A run is refused only where it has filed and names no frozen steps',
       condition: ({ input: [run], output }) => (output === 'refused' ? run.filed && !run.frozen : true),

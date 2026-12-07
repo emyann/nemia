@@ -20,7 +20,10 @@ const filesIn = (dir: string) => {
   }
 };
 
-/** Where the claims of the cards started were kept as files, `<card>.json` each. */
+/**
+ * Where the claims of the cards started were kept as files, `<card>.json` each.
+ * @param home The store's root folder.
+ */
 export const startedDir = (home: string) => path.join(home, 'started');
 
 /** A file to import: where it is, the key it goes to, and where it is moved once imported. */

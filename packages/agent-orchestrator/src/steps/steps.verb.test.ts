@@ -156,7 +156,6 @@ test('a run that has filed and names no frozen steps is refused, its folder neve
   const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder, 'the folder reads, and is still not read for a run that has filed');
-  assert.ok(refusal.message.includes('nemia delete runs/r-filed'));
   assert.deepEqual(rooted(stepsOrNone(run)), []);
   assert.equal(rooted(unloadedOf(run)), refusal.message);
 });

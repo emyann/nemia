@@ -507,3 +507,26 @@ describe("the keyspace publishes the keys a committed write touched to the proce
     assert.equal((await Effect.runPromise(ks.write('/registry/runs/a', create('1')))).key, '/registry/runs/a');
   });
 });
+
+describe('a copy of the file and its rebuilding', () => {
+  test('copyTo copies what the keyspace holds, and refuses a file that is there', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    await Effect.runPromise(ks.write('/registry/runs/a', create('1')));
+    const copy = path.join(path.dirname(file), 'state.db.copy');
+    assert.equal(await Effect.runPromise(ks.copyTo(copy)), true);
+    await Effect.runPromise(ks.write('/registry/runs/b', create('2')));
+    assert.equal(await Effect.runPromise(ks.copyTo(copy)), false, 'a copy that is there is never written over');
+    const held = await Effect.runPromise(keyspaceAt(copy));
+    assert.equal((await Effect.runPromise(held.get('/registry/runs/a')))?.value, '1');
+    assert.equal(await Effect.runPromise(held.get('/registry/runs/b')), undefined, 'the copy holds the keyspace as it was copied');
+  });
+
+  test('shrink rebuilds the file and every record reads as it did', async () => {
+    const ks = await Effect.runPromise(keyspaceAt(fileOf()));
+    await Effect.runPromise(ks.write('/registry/runs/a', create('1')));
+    await Effect.runPromise(ks.write('/registry/runs/a', update('2', null)));
+    assert.equal(await Effect.runPromise(ks.shrink), true);
+    assert.equal((await Effect.runPromise(ks.get('/registry/runs/a')))?.value, '2');
+  });
+});

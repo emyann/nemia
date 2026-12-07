@@ -23,8 +23,8 @@ The diagram below is printed by the code (`src/model/diagram.model.ts`, through 
   its stores (`src/factory/door/factories.store.test.ts`). **S5b**, the Workflow door (`WorkflowDoor`, `src/workflows/workflows.store.ts`): a workflow
   and its steps (`src/folder/folder.model.ts`), addressed by its folder, `WorkflowDir`, over `folder.store.ts` and `write.store.ts`,
   rooted as S5a's, a write judged against the version it was read at by `workflowVersionRefusal`, which
-  `contracts/workflow-version.contract.ts` proves; a run names the folder it started on and the steps it froze (`Run.workflow`, read
-  loosely); no caller is left on the folder's stores (`src/workflows/workflows.store.test.ts` refuses one). **S5d**, the Template door
+  `contracts/workflow-version.contract.ts` proves; a run names the folder it started on and the digest of the steps it froze (`Run.stepsFiles`, kept in the
+  frozen store and read loosely); no caller is left on the folder's stores (`src/workflows/workflows.store.test.ts` refuses one). **S5d**, the Template door
   (`TemplateDoor`, `src/template/door/templates.store.ts`): a template's folder or archive read, written and packed, rooted as S5a's, each
   tree written checked by `TemplateTreeWrite`; the model's `Template` (`src/template/door/templates.model.ts`) is keyed by its source, and a
   factory's `template` is an `AppliedTemplate`, whose source names it. **S5c**, the Agent and Skill doors (`AgentDoor`,
@@ -56,6 +56,7 @@ erDiagram
     string workspace
     string brief
     WorkflowDir workflowDir FK
+    string stepsFiles "optional"
     list after FK "optional"
     list context FK "optional"
     list handedThrough "optional"
@@ -111,6 +112,7 @@ erDiagram
     string workspace
     string brief
     WorkflowDir workflowDir FK
+    string stepsFiles "optional"
     list after FK "optional"
     list context FK "optional"
     list handedThrough "optional"
@@ -381,7 +383,6 @@ erDiagram
   }
   Run ||--o{ RepositoryRun : id
   Workflow ||--o{ RepositoryRun : workflowDir
-  RepositoryRun ||--o{ WorkflowStep : workflow
   Run ||--o{ RepositoryRun : after
   Run ||--o{ RepositoryRun : context
   WorkflowStep ||--o{ RepositoryRun : gates
@@ -391,7 +392,6 @@ erDiagram
   RepositoryRun ||--o{ Step : steps
   Run ||--o{ FolderRun : id
   Workflow ||--o{ FolderRun : workflowDir
-  FolderRun ||--o{ WorkflowStep : workflow
   Run ||--o{ FolderRun : after
   Run ||--o{ FolderRun : context
   WorkflowStep ||--o{ FolderRun : gates

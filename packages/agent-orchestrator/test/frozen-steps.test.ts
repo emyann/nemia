@@ -9,12 +9,12 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { runRecord } from '../testing.ts';
+import { plantRawRecord, runRecord, stepsOfRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
-import { frozenKey } from '../src/frozen/frozen-keys.ts';
+import { STEPS_CONVERTED_KEY, frozenKey } from '../src/frozen/frozen-keys.ts';
 import { frozenDir } from '../src/record/places.store.ts';
 import { runKey } from '../src/runs/run-keys.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -63,5 +63,66 @@ describe('a run record holds its steps by digest, never their text', () => {
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
     const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
+  });
+});
+
+describe('a store kept before steps were named by digest is converted when it is opened', () => {
+  const OLD = 'run-old';
+  const REVISION = '/registry/revisions/workflow/x';
+
+  const planted = async () => {
+    const run = await started();
+    const steps = stepsOfRecord(ROOT, run.id);
+    const {
+      stepsFiles: _named,
+      workflowFiles: _workflow,
+      carriedFiles: _carried,
+      homeFiles: _home,
+      dependencyFiles: _dependencies,
+      agentFiles: _agents,
+      ...rest
+    } = JSON.parse(await rawOf(run.id));
+    const other = scratch('wf-frozen-steps-old-');
+    plantRawRecord(other, runKey(OLD), JSON.stringify({ ...rest, id: OLD, workflow: steps }));
+    plantRawRecord(other, REVISION, '{}');
+    return { other, steps, rest };
+  };
+
+  const rawIn = async (root: string, key: string) => {
+    const keyspace = await Effect.runPromise(keyspaceAt(root.endsWith('.before-steps') ? root : keyspaceFile(root)));
+    return (await Effect.runPromise(keyspace.get(key)))?.value;
+  };
+
+  test('the record names its steps by digest, every other field as it was, and a copy of the file is kept first', async () => {
+    const { other, steps, rest } = await planted();
+    const run = runRecord(other, OLD);
+    const hex = run.stepsFiles ?? assert.fail('the record names its steps by digest');
+    assert.deepEqual(
+      JSON.parse(fs.readFileSync(path.join(frozenDir(other, hex), 'steps.json'), 'utf8')),
+      JSON.parse(JSON.stringify(steps)),
+    );
+    const raw = JSON.parse((await rawIn(other, runKey(OLD))) ?? assert.fail('the record is there'));
+    assert.equal('workflow' in raw, false, 'the record holds no workflow');
+    const without = (record: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'stepsFiles' && key !== 'approvedFirst'));
+    assert.deepEqual(without(raw), without({ ...rest, id: OLD }));
+    assert.equal(await rawIn(other, REVISION), undefined, 'the ledger of revisions is gone');
+    assert.ok(await rawIn(other, STEPS_CONVERTED_KEY), 'the conversion is marked');
+    const copy = path.join(other, 'db', 'state.db.before-steps');
+    assert.equal(fs.existsSync(copy), true, 'a copy of the file was made');
+    assert.ok(
+      'workflow' in JSON.parse((await rawIn(copy, runKey(OLD))) ?? assert.fail('the old record is in the copy')),
+      'the copy holds the old shape',
+    );
+    assert.equal(await rawIn(copy, STEPS_CONVERTED_KEY), undefined, 'the copy was made before the conversion');
+  });
+
+  test('a second open writes nothing', async () => {
+    const { other } = await planted();
+    runRecord(other, OLD);
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(other)));
+    const head = await Effect.runPromise(keyspace.head);
+    runRecord(other, OLD);
+    assert.equal(await Effect.runPromise(keyspace.head), head);
   });
 });

@@ -180,7 +180,7 @@ const engineOf = (
     tick: async () => {
       state.passes++;
       each(state.passes);
-      return pass();
+      return pass() as TickReport;
     },
   };
   const e = promised({ tick: () => state.tick(), admit: async () => [] });

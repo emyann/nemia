@@ -408,6 +408,7 @@ async function undoneFromPage(page: Page, name: string) {
     await expectVisible(part, 'the undo is a new proposal, waiting on its own page');
     await expectVisible(part.locator('[data-proposal-title]', { hasText: `Undo ${name}` }), 'titled Undo and the name of the proposal');
   } finally {
+    await goto(page, `/factories/${FACTORY}/proposals`);
     keyspaceWritten(made, made, () => undefined);
   }
 }

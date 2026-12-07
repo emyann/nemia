@@ -59,12 +59,12 @@ export function FrameHeader({ path }: { path: string }) {
         {name && factory !== undefined && <FactoryCrumb factory={factory} />}
         {name && <PageName>{name}</PageName>}
         {inbox && (
-          <span className="ml-auto self-end">
+          <span className="ml-auto shrink-0 self-end">
             <NewCard factory={inbox.factory} />
           </span>
         )}
         {runs && (
-          <span className="ml-auto self-end">
+          <span className="ml-auto shrink-0 self-end">
             <RunsStart name={runs.factory} />
           </span>
         )}

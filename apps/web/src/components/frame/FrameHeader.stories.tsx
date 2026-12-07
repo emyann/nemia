@@ -9,12 +9,12 @@ import { FrameHeader } from './FrameHeader';
 import { FrameSidebarProvider } from './HerSheet';
 
 /** What a story of the head draws: the page at `path`. */
-type Args = { path: string };
+type Args = { path: string; width?: number };
 
-/** The page's head at `path`, as wide as a page's column, under the frame's own state. */
-const drawn = ({ path }: Args) => (
+/** The page's head at `path`, as wide as a page's column (`width`, 720 by default), under the frame's own state. */
+const drawn = ({ path, width = 720 }: Args) => (
   <FrameSidebarProvider>
-    <div style={{ width: 720, '--frame-top': '4rem' } as CSSProperties}>
+    <div style={{ width, '--frame-top': '4rem' } as CSSProperties}>
       <FrameHeader path={path} />
     </div>
   </FrameSidebarProvider>
@@ -82,6 +82,48 @@ export const StartsARun: Story = {
     await userEvent.click(start);
     await waitFor(() => expect(start).toHaveAttribute('aria-expanded', 'true'));
   },
+};
+
+/** A factory whose name cannot fit the row, on its Runs. */
+const LONG = 'a-factory-with-a-name-far-too-long-for-the-row';
+
+/** The head of the long-named factory's Runs in a column `width` wide, as the narrow-column stories draw it. */
+const longNamed = (args: Args) => (
+  <QueryClientProvider client={seeded([[factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), factoryView(LONG)]]])}>
+    {drawn(args)}
+  </QueryClientProvider>
+);
+
+/**
+ * Reads the head's row: the factory's name is cut (truncated) rather than pushing, the page's name stands clear of it, and the action
+ * stays whole inside the row's right edge.
+ */
+async function rowHolds(canvasElement: HTMLElement) {
+  const head = within(canvasElement);
+  const start = await head.findByRole('button', { name: 'Start a run' });
+  const row = canvasElement.querySelector('[data-frame-header]')!.getBoundingClientRect();
+  const crumb = canvasElement.querySelector('[data-head-factory]')!.getBoundingClientRect();
+  const name = canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect();
+  const press = start.getBoundingClientRect();
+  await expect(press.right).toBeLessThanOrEqual(row.right + 1);
+  await expect(name.right).toBeLessThanOrEqual(press.left + 1);
+  await expect(crumb.right).toBeLessThanOrEqual(name.left + 1);
+  await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth + 1);
+  await expect(canvasElement.querySelector('[data-frame-header]')!.scrollWidth).toBeLessThanOrEqual(row.width + 1);
+}
+
+/** In a 640 px column a long factory name is cut, and Start a run stays whole beside the page's name. */
+export const LongNameAt640: Story = {
+  args: { path: `/factories/${LONG}/runs`, width: 640 },
+  render: longNamed,
+  play: async ({ canvasElement }) => rowHolds(canvasElement),
+};
+
+/** The same in a 360 px column, a phone's. */
+export const LongNameAt360: Story = {
+  args: { path: `/factories/${LONG}/runs`, width: 360 },
+  render: longNamed,
+  play: async ({ canvasElement }) => rowHolds(canvasElement),
 };
 
 /** An address no route has: the head names nothing. */

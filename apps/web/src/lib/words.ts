@@ -273,7 +273,6 @@ export const NOW_WORDS = {
   noWhy: 'no reason given',
   by: 'by',
   over: (cap: string) => `over its ${cap}`,
-  round: (at: number, of: number) => `round ${at} of ${of}`,
   ring: (spent: string, cap: string) => `its step: ${spent} of its ${cap} cap`,
   more: (count: number) => `+${count}`,
   waitedBy: (count: number) => (count === 1 ? 'a run waits on it' : `${count} runs wait on it`),

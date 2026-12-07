@@ -84,8 +84,7 @@ async function pageIsMarked(page: Page) {
 /**
  * In a browser whose bars take room: no table's box gives room to an upright bar; the page's column, longer than its room, keeps the
  * look's 8-pixel lane and the window has none; the sidebar's list, in a window shorter than it, keeps the same lane; and 390 wide, the
- * table in flight is narrower
- * than its columns and scrolls sideways, still with no upright bar.
+ * table in flight stacks its rows, so it scrolls neither sideways nor upright, while the finished table scrolls sideways, upright bar none.
  */
 async function barsTakeTheLooksRoom(from: Page) {
   const browser = await launch('classic');
@@ -111,13 +110,18 @@ async function barsTakeTheLooksRoom(from: Page) {
       throw new Refused(`the sidebar's list, longer than a short window, keeps an 8-pixel lane — ${JSON.stringify(list)}`);
     await page.setViewportSize({ width: 390, height: 844 });
     const narrow = await measured(page, BOXES[0][0]);
-    if (narrow.inside[0] <= narrow.room[0] || narrow.upright !== 0 || narrow.inside[1] > narrow.room[1])
-      throw new Refused(`390 wide, the table in flight scrolls sideways and not upright — ${JSON.stringify(narrow)}`);
-    const moved = await page.locator(BOXES[0][0]).evaluate((box) => {
+    if (narrow.inside[0] > narrow.room[0] || narrow.upright !== 0 || narrow.inside[1] > narrow.room[1])
+      throw new Refused(
+        `390 wide, the table in flight stacks its rows and scrolls neither sideways nor upright — ${JSON.stringify(narrow)}`,
+      );
+    const wide = await measured(page, BOXES[1][0]);
+    if (wide.inside[0] <= wide.room[0] || wide.upright !== 0)
+      throw new Refused(`390 wide, the finished table scrolls sideways and not upright — ${JSON.stringify(wide)}`);
+    const moved = await page.locator(BOXES[1][0]).evaluate((box) => {
       box.scrollLeft = 80;
       return box.scrollLeft;
     });
-    if (moved !== 80) throw new Refused(`390 wide, the table in flight is scrolled sideways by 80 — it stands at ${moved}`);
+    if (moved !== 80) throw new Refused(`390 wide, the finished table is scrolled sideways by 80 — it stands at ${moved}`);
   } finally {
     await browser.close();
   }
@@ -135,7 +139,7 @@ async function shown(page: Page, selector: string) {
 
 /**
  * The page's pictures in a browser whose bars are `kind`, each bar marked as scrolling so that it is seen: the window with the
- * page's own bar; 390 wide, the table in flight with its sideways bar; in a window 300 tall, the sidebar's list with its bar; and the
+ * page's own bar; 390 wide, the finished table with its sideways bar; in a window 300 tall, the sidebar's list with its bar; and the
  * window's top-right corner four times as large, the thumb and the lane beside the scan lines.
  */
 async function pictured(from: Page, kind: Bars) {
@@ -147,9 +151,9 @@ async function pictured(from: Page, kind: Bars) {
     await shown(page, 'main[data-frame-page]');
     await photograph(page, fileOf('page'));
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator(BOXES[0][0]).evaluate((box) => box.scrollIntoView({ block: 'center' }));
+    await page.locator(BOXES[1][0]).evaluate((box) => box.scrollIntoView({ block: 'center' }));
     await shown(page, 'main[data-frame-page]');
-    await shown(page, BOXES[0][0]);
+    await shown(page, BOXES[1][0]);
     await photograph(page, fileOf('table'));
     const short = await sameIn(browser, from, 1280, 300);
     await shown(short, '[data-sidebar-factories]');
@@ -167,7 +171,7 @@ export default {
    * The runs page's tables and scroll bars, as a browser that draws scroll bars shows them: no table's box is taller inside than its
    * content, the last row of each draws no line and the pager stands under its own, or under none past the last page, and the page
    * is marked while it scrolls; in a browser whose bars take room, which the page opens itself, no table shows an upright bar, the
-   * page and the sidebar's list keep the look's lane, and the narrow table scrolls sideways. Pictured in that browser and in one
+   * page and the sidebar's list keep the look's lane, and the narrow finished table scrolls sideways. Pictured in that browser and in one
    * whose bars float. Writes nothing.
    */
   name: 'runs-bars',

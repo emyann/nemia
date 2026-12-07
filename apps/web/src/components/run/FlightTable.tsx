@@ -1,13 +1,26 @@
+import { useRef } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Body, Cell, Column, Label, Row, Table, TableBody, TableHeader, TooltipTrigger } from '@/components/ui/ds';
 import type { ListedRun } from '@/lib/api/runs';
 import { judged, type UnjudgedRun } from '@/lib/api/judged';
 import { namespaceOf } from '@/lib/factories';
 import { ink } from '@/lib/meaning';
+import { useFrameSize } from '@/lib/useFrameSize';
 import { cn } from '@/components/ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
-import { CopyId, CutFrame, FRAMED_ROW, FRAMED_TABLE, HeldTooltip, Run, TableAtCut, TextLink } from '../look';
+import {
+  CopyId,
+  CutFrame,
+  FRAMED_ROW,
+  FRAMED_TABLE,
+  HeldTooltip,
+  noteColumnWidth,
+  nowColumnWidth,
+  Run,
+  TableAtCut,
+  TextLink,
+} from '../look';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
@@ -20,8 +33,13 @@ const TITLE = 'block w-fit max-w-full truncate font-medium';
  * copy control and its factory; nothing at work and no cost, since nothing of it is judged; and what it does now, the list's sentence
  * of why. The row opens the run's page, as its title does, on a press or Enter, through the board's router.
  */
-function UnjudgedRow({ run }: { run: UnjudgedRun }) {
+function UnjudgedRow({ run, stacked }: { run: UnjudgedRun; stacked: boolean }) {
   const navigate = useNavigate();
+  const why = (
+    <Body size="small" component="span" data-now-unreadable className={`block break-words ${ink.failure}`}>
+      {run.unjudged}
+    </Body>
+  );
   return (
     <Row
       id={run.id}
@@ -30,7 +48,7 @@ function UnjudgedRow({ run }: { run: UnjudgedRun }) {
       className={FRAMED_ROW}
       onAction={() => void navigate({ to: '/runs/$runId', params: { runId: run.id } })}
     >
-      <Cell className="py-3">
+      <Cell className="py-3 align-top">
         <span className="flex min-w-0 flex-col gap-1">
           <TooltipTrigger delay={300}>
             <TextLink to="/runs/$runId" params={{ runId: run.id }} className={TITLE}>
@@ -45,14 +63,9 @@ function UnjudgedRow({ run }: { run: UnjudgedRun }) {
             <span data-factory={namespaceOf(run.factory)}>{namespaceOf(run.factory)}</span>
           </Body>
         </span>
+        {stacked && why}
       </Cell>
-      <Cell>
-        <Body size="small" component="span" data-now-unreadable className={`break-words ${ink.failure}`}>
-          {run.unjudged}
-        </Body>
-      </Cell>
-      <Cell data-clock />
-      <Cell data-cost />
+      {!stacked && <Cell className="align-top">{why}</Cell>}
     </Row>
   );
 }
@@ -68,12 +81,18 @@ const rowRunOf = (runs: readonly (ListedRun | UnjudgedRun)[], target: Element) =
   return row && run && judged(run) ? { run, at: row } : null;
 };
 
+/** The table's least width besides its graph column, in pixels: the room the Run column needs to read its title (20rem). */
+const RUN_ROOM = 320;
+
 /**
- * The runs in flight, as the kit's dense table in the look's cut frame, quiet: each judged run the run part at md as a row (`Run`,
- * `layout="row"`) — its title over its meta line, what it does now in marks over its steps' graph, each node a button that opens its
- * step's card, how many of `among` wait on it, its time at work at `asOf` and its cost, each with its breakdown over it. Narrower than
- * its columns, the table scrolls sideways inside its frame. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged
- * row's actions open by right-click, a long press or the keyboard's menu key (`RunActions`).
+ * The runs in flight, as the kit's dense table in the look's cut frame, quiet, in two columns: each judged run the run part at md as a
+ * row (`Run`, `layout="row"`) — on the left its title, its id with its factory / workflow and labels, and its time at work at `asOf` and
+ * its cost, each with its breakdown over it, beside the title what it waits on, in a column as wide as the widest note
+ * (`noteColumnWidth`); on the right its steps' graph, each node a button that opens its step's card, with how many of `among` wait on it.
+ * The right column is as wide as the widest graph of the list (`nowColumnWidth`) and no wider, with its marks beside it, so the columns
+ * line up. Where the frame is too narrow for the two columns, each row stacks in one: the text, the graph under it at the text's left
+ * edge, its marks beside the graph. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
+ * open by right-click, a long press or the keyboard's menu key (`RunActions`).
  */
 export function FlightTable({
   runs,
@@ -84,45 +103,60 @@ export function FlightTable({
   among: readonly ListedRun[];
   asOf: Date;
 }) {
+  const shown = runs.filter(judged);
+  const graphWidth = nowColumnWidth(shown, among);
+  const noteWidth = noteColumnWidth(shown);
+  const room = useRef<HTMLDivElement>(null);
+  const { width } = useFrameSize(room, true);
+  const stacked = width > 0 && width < RUN_ROOM + graphWidth;
   return (
-    <CutFrame size={24}>
-      <TableAtCut data-table-box>
-        <RunActions runOf={(target) => rowRunOf(runs, target)} className="contents">
-          <Table aria-label="Runs in flight" density="dense" className={cn('min-w-[880px] table-fixed', FRAMED_TABLE)}>
-            <TableHeader>
-              <Column id="run" isRowHeader className={HEAD}>
-                <Label size="small" component="span">
-                  Run
-                </Label>
-              </Column>
-              <Column id="now" className={cn(HEAD, 'w-[360px]')}>
-                <Label size="small" component="span">
-                  Now
-                </Label>
-              </Column>
-              <Column id="clock" align="end" className={cn(HEAD, 'w-[160px]')}>
-                <Label size="small" component="span">
-                  Clock
-                </Label>
-              </Column>
-              <Column id="cost" align="end" className={cn(HEAD, 'w-[96px]')}>
-                <Label size="small" component="span">
-                  Cost
-                </Label>
-              </Column>
-            </TableHeader>
-            <TableBody>
-              {runs.map((run) =>
-                judged(run) ? (
-                  <Run key={run.id} run={run} size="md" layout="row" asOf={asOf} among={among} wrap={previewBar(run, asOf)} />
-                ) : (
-                  <UnjudgedRow key={run.id} run={run} />
-                ),
-              )}
-            </TableBody>
-          </Table>
-        </RunActions>
-      </TableAtCut>
-    </CutFrame>
+    <div ref={room}>
+      <CutFrame size={24}>
+        <TableAtCut data-table-box>
+          <RunActions runOf={(target) => rowRunOf(runs, target)} className="contents">
+            <Table
+              aria-label="Runs in flight"
+              density="dense"
+              className={cn('table-fixed', FRAMED_TABLE)}
+              style={stacked ? undefined : { minWidth: RUN_ROOM + graphWidth }}
+            >
+              <TableHeader>
+                <Column id="run" isRowHeader className={HEAD}>
+                  <Label size="small" component="span">
+                    Run
+                  </Label>
+                </Column>
+                {!stacked && (
+                  <Column id="now" className={HEAD} style={{ width: graphWidth }}>
+                    <Label size="small" component="span">
+                      Now
+                    </Label>
+                  </Column>
+                )}
+              </TableHeader>
+              <TableBody>
+                {runs.map((run) =>
+                  judged(run) ? (
+                    <Run
+                      key={run.id}
+                      run={run}
+                      size="md"
+                      layout="row"
+                      asOf={asOf}
+                      among={among}
+                      noteWidth={noteWidth}
+                      stacked={stacked}
+                      wrap={previewBar(run, asOf)}
+                    />
+                  ) : (
+                    <UnjudgedRow key={run.id} run={run} stacked={stacked} />
+                  ),
+                )}
+              </TableBody>
+            </Table>
+          </RunActions>
+        </TableAtCut>
+      </CutFrame>
+    </div>
   );
 }

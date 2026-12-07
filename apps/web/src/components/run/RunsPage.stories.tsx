@@ -55,12 +55,12 @@ const chipsOf = (page: HTMLElement) =>
     }),
   );
 
-/** The tone of each row's chip in the section `name`, by the run's id's last four characters. */
+/** The tone each row or card draws in, in the section `name`, by the run's id's last four characters. */
 const tonesOf = (page: HTMLElement, name: string) =>
   Object.fromEntries(
     [...page.querySelectorAll(`[data-section="${name}"] [data-run]`)].map((run) => [
       run.getAttribute('data-run')!.slice(-4),
-      run.querySelector('[data-now-word]')?.getAttribute('data-tone'),
+      (run.hasAttribute('data-now') ? run : run.querySelector('[data-now]'))?.getAttribute('data-now'),
     ]),
   );
 
@@ -128,7 +128,7 @@ export const NothingWaits: Story = {
     await expect(waiting.getByText('Nothing waits on you.')).toBeVisible();
     await expect(waiting.getByRole('button', { name: 'Waiting in every factory ›' })).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(tonesOf(page, 'in-flight')).toEqual({ lgll: 'alive', '649a': 'waits', '5zt1': 'waits' }));
-    await expect(headsOf(page, 'Runs in flight')).toEqual(['RUN', 'NOW', 'CLOCK', 'COST']);
+    await expect(headsOf(page, 'Runs in flight')).toEqual(['RUN', 'NOW']);
     await expect(headsOf(page, 'Finished runs')).toEqual(['RUN', 'FINISHED', 'CLOCK', 'COST', 'OUTCOME']);
     const lgll = page.querySelector<HTMLElement>(`[data-run="${TARGET_RUNS.lgll.metadata.name}"]`)!;
     await expect(within(lgll).getByRole('link', { name: 'area=api' })).toHaveTextContent('api');
@@ -149,7 +149,7 @@ export const OneWaitsOnYou: Story = {
     await expect(page.querySelector('[data-section="waiting"] [data-nothing]')).toBeNull();
     await expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '3 alive', finished: '123 rest' });
     const card = page.querySelector<HTMLElement>('[data-section="waiting"] article[data-run]')!;
-    await expect(card.querySelector('[data-now-word]')?.getAttribute('data-tone')).toBe('yours');
+    await expect(card.getAttribute('data-tone')).toBe('yours');
     const [open] = [...card.querySelectorAll('[data-cut-button]')];
     await expect(card.querySelectorAll('[data-cut-button]').length).toBe(1);
     await expect(open).toHaveTextContent('Open the run');
@@ -182,7 +182,7 @@ export const EveryState: Story = {
     const row = (end: keyof typeof TARGET_RUNS) =>
       within(page.querySelector<HTMLElement>(`[data-section="in-flight"] [data-run="${TARGET_RUNS[end].metadata.name}"]`)!);
     await expect(row('wov8').getByText('over its $6')).toBeVisible();
-    await expect(row('1sw7').getByRole('img', { name: 'round 2 of 3' })).toBeVisible();
+    await expect(row('1sw7').getByText('2/3'), 'its graph counts the round').toBeVisible();
     await expect(row('1sw7').getByRole('img', { name: 'a run waits on it' })).toHaveTextContent('1');
     await expect(row('649a').getByRole('link', { name: /^lgll: / })).toBeVisible();
     await lgllWaits(page, ['5zt1']);

@@ -216,8 +216,10 @@ async function cardSays(page: Page, run: WaitingRun) {
   const open = `[href="/runs/${run.id}"]`;
   const now = nowOf(run);
   if (!now) throw new Refused(`${run.id}, which waits on you, has a step it is on now`);
-  const chip = await card.locator('[data-now-word]').evaluate((tag) => `${tag.textContent} ${tag.getAttribute('data-tone')}`);
-  if (chip !== `${now.step} yours`) throw new Refused(`the card of ${run.id} draws its step in the yellow chip — it draws ${chip}`);
+  await expectCount(card.locator('[data-now-word]'), 0, `the card of ${run.id} names its step in its graph, with no chip`);
+  await expectCount(card.locator(`[data-run-steps] [data-step="${now.step}"]`), 1, `the graph of ${run.id} draws its step now`);
+  if ((await card.getAttribute('data-tone')) !== 'yours')
+    throw new Refused(`the card of ${run.id} is drawn in yellow, the tone of a run that waits on you`);
   const actions = await card.locator('[data-approve], [data-answer]').count();
   if (actions > 0)
     await expectCount(card.locator('[data-now-words]'), 0, `the card of ${run.id} leaves what is asked to its Approve or Answer`);
@@ -543,7 +545,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
       const drawn = drawnWith(where);
       if (!drawn) return 'the page was given no RunList of the runs not finished to draw its rows against';
       const words = await section(page, where)
-        .locator('tr[data-run] td[data-clock] [data-clock-words]')
+        .locator('tr[data-run] [data-clock] [data-clock-words]')
         .evaluateAll((all) => all.map((at) => (at.textContent ?? '').trim()));
       said = { words, runs: drawn.runs };
       const want = drawn.runs.map((run) => runClock(run, drawn.at, drawn.done, 'row').words);
@@ -563,7 +565,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     await row.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     page.on('request', hear);
-    await row.locator('td[data-clock] button').hover();
+    await row.locator('[data-clock] button').hover();
     await expectVisible(tooltip(page), `the Clock cell of a ${where} row opens its preview on a resting pointer`);
     const rows = await tooltip(page)
       .locator('[data-breakdown-row]')
@@ -685,7 +687,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   if (!run?.cost || !run.tokens) throw new Refused(`a ${where} row has a cost and tokens, for its preview to be read`);
   const want = tokensBreakdown(run.tokens, run.cost.said);
   const row = section(page, where).locator(`tr[data-run="${run.id}"]`);
-  const over = await row.locator('td[data-cost] [data-cost-words]').evaluate((text) => {
+  const over = await row.locator('[data-cost] [data-cost-words]').evaluate((text) => {
     const cell = text.closest('td')!;
     const room = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight);
     return Math.round(text.getBoundingClientRect().right - room);
@@ -696,7 +698,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   await row.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   page.on('request', hear);
-  await row.locator('td[data-cost] button').hover();
+  await row.locator('[data-cost] button').hover();
   await expectVisible(tooltip(page), `the Cost cell of a ${where} row opens its preview on a resting pointer`);
   await expectTexts(tooltip(page).locator('[data-slot="tooltip-headline"]'), [want.head], "headed by the cost's words over its tokens");
   const head = (await tooltip(page).locator('[data-slot="tooltip-headline"]').innerText()).trim();
@@ -762,22 +764,21 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
     throw new Refused(`the row of ${flying.id} says its whole id in the kit's tooltip`);
   await expectCount(row.locator('[data-run-steps] [data-step]'), flying.steps.length, 'its own steps as a rail');
   const flights = open.inFlight.filter(judged);
-  const tones = await section(page, 'in-flight')
-    .locator('tr[data-run]:has([data-now]) [data-now-word]')
-    .evaluateAll((all) => all.map((chip) => `${chip.textContent} ${chip.getAttribute('data-tone')}`));
-  const toned = flights.flatMap((run) => {
+  await expectCount(section(page, 'in-flight').locator('[data-now-word]'), 0, 'a row in flight draws no chip: its graph names its step');
+  for (const run of flights) {
     const now = nowOf(run);
-    return now ? [`${now.step} ${now.tone}`] : [];
-  });
-  if (tones.join('|') !== toned.join('|'))
-    throw new Refused(
-      `each row in flight draws its step in one chip, in its tone — expected ${toned.join(', ')}, found ${tones.join(', ')}`,
-    );
+    if (now)
+      await expectCount(
+        section(page, 'in-flight').locator(`tr[data-run="${run.id}"] [data-run-steps] [data-step="${now.step}"]`),
+        1,
+        `the graph of ${run.id} draws its step now, ${now.step}`,
+      );
+  }
   const cut = await section(page, 'in-flight')
-    .locator('[data-now-words], [data-now-word]')
+    .locator('[data-now-words]')
     .evaluateAll((all) => all.filter((words) => words.scrollWidth > words.clientWidth + 1).map((words) => words.textContent));
   if (cut.length) throw new Refused(`what a run does now is never cut — ${cut.join(', ')}`);
-  await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now', 'Clock', 'Cost'], 'the table in flight has its columns');
+  await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now'], 'the table in flight has its two columns');
   await expectTexts(
     section(page, 'finished').locator('th'),
     ['Run', 'Finished', 'Clock', 'Cost', 'Outcome'],
@@ -797,7 +798,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
       return `${style.textTransform} ${style.fontSize} ${style.fontWeight}`;
     }),
   );
-  if (heads.length !== 9 || heads.some((head) => head !== 'uppercase 11px 600'))
+  if (heads.length !== 7 || heads.some((head) => head !== 'uppercase 11px 600'))
     throw new Refused(
       `every heading of the two tables is in the look's small caps, the small label role in capitals — ${heads.join(', ')}`,
     );
@@ -997,7 +998,6 @@ async function lookDetails(page: Page) {
     '1.1px',
     'a heading is the small label, tracked by a tenth of its 11 pixels',
   );
-  await expectDrawn(page, '[data-now-word] span', 'tracking', '0.72px', 'a chip is tracked by six hundredths of its 12 pixels');
   await expectDrawn(page, '[data-cut-button] [data-cut-shape]', 'tracking', '0.84px', 'the cut button, by six hundredths of its 14');
   await expectDrawn(
     page,
@@ -1006,13 +1006,7 @@ async function lookDetails(page: Page) {
     '0.84px',
     "the pager's buttons, as the cut button",
   );
-  await expectDrawn(
-    page,
-    '[data-now-word], [data-count-chip]',
-    'cut',
-    TAG_CUT,
-    'a chip that says a state or a count has its top-right corner cut',
-  );
+  await expectDrawn(page, '[data-count-chip]', 'cut', TAG_CUT, 'a chip that says a count has its top-right corner cut');
   const [head] = await drawnOf(page, 'th [data-slot=typography]');
   const buttons = await drawnOf(page, '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]');
   const [count] = await drawnOf(page, '[data-pager-rows]');
@@ -1106,6 +1100,122 @@ async function flightAligned(page: Page) {
   }
 }
 
+/**
+ * The in-flight rows are two columns that line up down the list: every title and every graph at one left edge; no graph scrolls inside
+ * its box; a row's marks stand right beside its graph and whole inside the cell, and the column is no wider than the widest graph with
+ * its marks (a few pixels over, since the marks' width is estimated); a note (what the run waits on, or its hold) stands inside the left
+ * cell, at most 18rem wide, beside its title, and where the left cell is under 36rem under it; and the page never scrolls sideways. At
+ * least two rows hold a note, or the check would prove nothing.
+ */
+async function rowsAlign(page: Page) {
+  const rows = await section(page, 'in-flight')
+    .locator('tr[data-run]:not([data-unreadable])')
+    .evaluateAll((all) =>
+      all.map((row) => {
+        const inkRight = (holder: Element | null) => {
+          if (!holder) return 0;
+          const seen: number[] = [];
+          const walk = (at: Node) => {
+            if (at.nodeType === Node.TEXT_NODE && (at.textContent ?? '').trim() !== '') {
+              const range = document.createRange();
+              range.selectNodeContents(at);
+              seen.push(range.getBoundingClientRect().right);
+            } else if (at instanceof SVGElement) seen.push(at.getBoundingClientRect().right);
+            else at.childNodes.forEach(walk);
+          };
+          walk(holder);
+          const padded = holder.querySelector('[data-hold], [data-assignee]') ? 8 : 0;
+          return seen.length ? Math.max(...seen) + padded : 0;
+        };
+        const box = (found: Element | null) => (found ? found.getBoundingClientRect() : null);
+        const id = row.getAttribute('data-run') ?? '';
+        const title = box(row.querySelector(`a[href="/runs/${id}"]`));
+        const graph = row.querySelector('[data-run-steps]');
+        const marks = box(row.querySelector('[data-run-marks]'));
+        const note = box(row.querySelector('[data-now-words], [data-hold]'));
+        const left = box(row.querySelector('[data-run-left]'));
+        const now = row.querySelector('[data-run-marks]')?.closest('td') ?? graph?.closest('td') ?? null;
+        const nowBox = box(now);
+        const room = nowBox && now ? nowBox.right - parseFloat(getComputedStyle(now).paddingRight) : 0;
+        return {
+          id,
+          title: title ? Math.round(title.left) : null,
+          titleBottom: title ? title.bottom : 0,
+          graph: graph ? Math.round(graph.getBoundingClientRect().left) : null,
+          graphRight: graph ? graph.getBoundingClientRect().right : 0,
+          scrolls: graph ? graph.scrollWidth > graph.clientWidth + 1 : false,
+          stacked: row.querySelectorAll('td').length === 1,
+          graphTop: graph ? graph.getBoundingClientRect().top : 0,
+          marksLeft: marks ? marks.left : null,
+          marksRight: marks ? marks.right : null,
+          room,
+          note: note ? { left: Math.round(note.left), right: note.right, top: note.top, width: note.width } : null,
+          noteInk: inkRight(row.querySelector('[data-run-note]')),
+          leftRight: left ? left.right : 0,
+          under: left ? left.width < 576 : false,
+        };
+      }),
+    );
+  if (rows.length < 2) throw new Refused(`the runs in flight hold at least two judged rows — found ${rows.length}`);
+  const noted = rows.filter((row) => row.note !== null);
+  if (noted.length < 2) throw new Refused(`at least two rows in flight hold a note, or the notes prove nothing — ${noted.length}`);
+  for (const row of rows.filter((one) => one.stacked)) {
+    if (row.graph === null || Math.abs(row.graph - (row.title ?? 0)) > 1)
+      throw new Refused(`a stacked row's graph stands at its text's left edge — ${row.id} graph ${row.graph}, title ${row.title}`);
+    if (row.graphTop < row.titleBottom) throw new Refused(`a stacked row's graph stands under its text — ${row.id}`);
+  }
+  if (rows.some((row) => row.stacked !== rows[0].stacked)) throw new Refused('every row in flight stacks, or none does');
+  const checked: Array<'title' | 'graph'> = rows[0].stacked ? ['title'] : ['title', 'graph'];
+  for (const edge of checked) {
+    const at = rows.map((row) => row[edge]);
+    if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
+      throw new Refused(
+        `every ${edge} of a row in flight stands at one left edge — ${rows.map((row) => `${row.id} ${row[edge]}`).join(', ')}`,
+      );
+  }
+  for (const row of rows) {
+    if (row.marksLeft !== null && row.marksLeft < row.graphRight - 1)
+      throw new Refused(`the marks of ${row.id} stand beside its graph, not over it — ${row.marksLeft} against ${row.graphRight}`);
+    if (row.marksRight !== null && row.marksRight > row.room + 1)
+      throw new Refused(
+        `the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`,
+      );
+  }
+  const sideBySide = !rows[0].stacked;
+  const ends = rows.map((row) => Math.max(row.graphRight, row.marksRight ?? 0));
+  const widest = Math.max(...ends);
+  const room = Math.max(...rows.map((row) => row.room));
+  if (sideBySide && room - widest > 24)
+    throw new Refused(`the Now column is no wider than its widest graph and marks — ${Math.round(room - widest)}px of it holds nothing`);
+  const wide = rows.filter((row) => row.note !== null && !row.under);
+  const edges = wide.map((row) => Math.round(row.note!.left));
+  if (edges.length > 1 && Math.max(...edges) - Math.min(...edges) > 1)
+    throw new Refused(
+      `every note of a row in flight starts at one left edge — ${wide.map((row) => `${row.id} ${Math.round(row.note!.left)}`).join(', ')}`,
+    );
+  const inkWidest = Math.max(...noted.map((row) => row.noteInk - row.note!.left));
+  const columnWidth = Math.max(...noted.map((row) => row.note!.width));
+  if (columnWidth - inkWidest > 48 && columnWidth < 288)
+    throw new Refused(`the notes' column is no wider than its widest note — ${Math.round(columnWidth - inkWidest)}px of it holds nothing`);
+  if (columnWidth - inkWidest > 48 + 0 && columnWidth >= 288 && inkWidest < 288 - 48)
+    throw new Refused(
+      `the notes' column is no wider than its widest note — ${Math.round(columnWidth)}px for notes of ${Math.round(inkWidest)}px`,
+    );
+  for (const row of noted) {
+    const note = row.note!;
+    if (note.width > 288 + 1) throw new Refused(`the note of ${row.id} is at most 18rem wide — ${Math.round(note.width)}px`);
+    if (note.right > row.leftRight + 1) throw new Refused(`the note of ${row.id} stands inside its cell`);
+    if (row.under) {
+      if (Math.abs(note.left - (row.title ?? 0)) > 1 || note.top < row.titleBottom - 1)
+        throw new Refused(`under 36rem the note of ${row.id} stands under its title — note ${note.left}, title ${row.title}`);
+    } else if (note.left <= (row.title ?? 0)) throw new Refused(`the note of ${row.id} stands beside its title, right of it`);
+  }
+  const cut = rows.filter((row) => row.scrolls).map((row) => row.id);
+  if (cut.length) throw new Refused(`no graph scrolls inside its box — ${cut.join(', ')}`);
+  const past = await widthPast(page);
+  if (past > 0) throw new Refused(`the page runs ${past}px past its window`);
+}
+
 /** Each row in flight's second line inside its cell, its factory under no copy control's target. */
 async function flightWhole(page: Page) {
   for (const line of await flightLines(page)) {
@@ -1118,7 +1228,35 @@ async function flightWhole(page: Page) {
   }
 }
 
-/** At 390 wide nothing breaks: the document does not scroll sideways, the cards stack, and each table scrolls inside its frame. */
+/**
+ * At a width where the two columns stand side by side but the first cell is under 36rem (the page's window at 1150 wide): no row
+ * stacks, each note stands under its title, and the rows still line up.
+ */
+async function midWidth(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  await page.setViewportSize({ width: 1150, height: 900 });
+  try {
+    await idle(page);
+    const states = await section(page, 'in-flight')
+      .locator('tr[data-run]:not([data-unreadable])')
+      .evaluateAll((rows) =>
+        rows.map((row) => ({
+          stacked: row.querySelectorAll('td').length === 1,
+          under: (row.querySelector('[data-run-left]')?.getBoundingClientRect().width ?? 0) < 576,
+        })),
+      );
+    if (states.some((one) => one.stacked || !one.under))
+      throw new Refused(`at 1150 wide the rows stand side by side with the first cell under 36rem — ${JSON.stringify(states)}`);
+    await rowsAlign(page);
+  } finally {
+    await page.setViewportSize(size);
+  }
+}
+
+/**
+ * At 390 wide nothing breaks: the document does not scroll sideways, the cards stack, the runs in flight
+ * stack in one column, and the finished table scrolls inside its frame.
+ */
 async function narrow(page: Page) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1132,12 +1270,15 @@ async function narrow(page: Page) {
       .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
     if (new Set(lefts).size !== 1)
       throw new Refused(`at 390 wide the cards stack in one column — their left edges are ${lefts.join(', ')}`);
-    const boxes = await page
-      .locator('[data-table-box]')
-      .evaluateAll((all) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const));
-    if (boxes.length !== 2 || boxes.some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
-      throw new Refused(`at 390 wide each table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
+    const read = (all: Element[]) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const);
+    const flight = await section(page, 'in-flight').locator('[data-table-box]').evaluateAll(read);
+    if (flight.length !== 1 || flight.some(([wide, shown]) => wide > shown + 1))
+      throw new Refused(`at 390 wide the runs in flight stack and the table does not scroll sideways — ${JSON.stringify(flight)}`);
+    const boxes = await page.locator('[data-table-box]').evaluateAll(read);
+    if (boxes.length !== 2 || boxes.slice(1).some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
+      throw new Refused(`at 390 wide the finished table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
     await flightWhole(page);
+    await rowsAlign(page);
   } finally {
     await page.setViewportSize(size);
   }
@@ -1181,6 +1322,8 @@ async function withRegated(page: Page, drawn: () => Given) {
   await secondGate(page, open);
   await tableByKeyboard(page, finished);
   await finger(page, open, finished);
+  await rowsAlign(page);
+  await midWidth(page);
   await rowsSay(page, open, finished, drawn);
   await clocksSay(page, finished, drawn);
   await costsSay(page);

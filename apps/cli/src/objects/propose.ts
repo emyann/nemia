@@ -209,9 +209,7 @@ export async function propose(args: readonly string[]) {
     const namespace = said.namespace ?? DEFAULT_NAMESPACE;
     const params = { namespace, name: said.undo };
     const payload = { ...(said.title !== undefined ? { title: said.title } : {}), ...(said.body !== undefined ? { body: said.body } : {}) };
-    const made = await asked('propose', (c) => c.proposals.undo({ params, payload }), undefined, undefined, MINIMAL);
-    process.stdout.write(proposalLines(made, namespace));
-    return 0;
+    return printed(await asked('propose', (c) => c.proposals.undo({ params, payload }), undefined, undefined, MINIMAL), namespace);
   }
   const title = said.title;
   if (title === undefined)
@@ -231,16 +229,27 @@ export async function propose(args: readonly string[]) {
 }
 
 /**
- * The proposal `payload` asks, made in the factory `namespace` for the command `verb` names, and printed (`proposalLines`): the one call
- * a proposal is made by, `nemia propose`'s and a writer's on the `factory` place alike.
+ * A proposal the api answered, printed as `proposalLines` says it.
+ * @param made The proposal as the api answers it.
+ * @param namespace The factory it was asked in.
+ */
+function printed(made: Pick<Proposal, 'metadata' | 'status'>, namespace: string) {
+  process.stdout.write(proposalLines(made, namespace));
+  return 0;
+}
+
+/**
+ * The proposal `payload` asks, made in the factory `namespace` for the command `verb` names, and printed (`proposalLines`): the call a
+ * file's or `--objects`' proposal is made by.
  * @param verb The verb the person typed, named in a refusal.
  * @param namespace The factory the proposal is made in.
  * @param payload The proposal asked: its objects, and when it applies its title and its body.
  */
 async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
-  const made = await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL);
-  process.stdout.write(proposalLines(made, namespace));
-  return 0;
+  return printed(
+    await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL),
+    namespace,
+  );
 }
 
 /**

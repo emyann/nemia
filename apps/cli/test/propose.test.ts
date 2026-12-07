@@ -58,12 +58,12 @@ const HIRES: Record<string, ReturnType<typeof hire>> = {
 };
 
 /** A proposal as the api serves it, of `spec`, at `phase`. */
-const proposal = (name: string, phase: string, spec: unknown, extra: Record<string, unknown> = {}) => ({
+const proposal = (name: string, phase: string, spec: unknown) => ({
   apiVersion: 'nemia/v1',
   kind: 'Proposal',
   metadata: meta(name, 'f1', '1'),
   spec,
-  status: { phase, proposedBy: { agent: 'implementer' }, changes: [], widens: true, ...extra },
+  status: { phase, proposedBy: { agent: 'implementer' }, changes: [], widens: true },
 });
 
 /** The roles written, by name. */

@@ -10,7 +10,7 @@
  * made from a template, its tree written by hand, and the run its session's token names planted as a record (`pr-run`, its one step
  * `design` running as the engine's task `TASK`).
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -567,5 +567,21 @@ describe('an applied proposal is undone by a new proposal of the caller, which w
   test('REFUSED: an undo of a proposal that is waiting is 409', async () => {
     const res = await ask(`${ns}/proposals/${undone.metadata.name}/undo`, 'POST', {});
     assert.equal(res.status, 409);
+  });
+});
+
+describe('who may ask an undo is who may propose, no wider', () => {
+  test('REFUSED 403 ungranted: a user bound to view is refused create and undo alike; a user bound to edit passes both gates', async () => {
+    const view = userToken('proposals-view', 'proposals-view', 'view');
+    const edit = userToken('proposals-edit', 'proposals-edit', 'edit');
+    const create = { title: 'A change', objects: [await devChanged('Gated.\n')] };
+    const answers = async (bearer: string) => [
+      (await ask(`${ns}/proposals`, 'POST', create, bearer)).status,
+      (await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, bearer)).status,
+    ];
+    assert.deepEqual(await answers(view), [403, 403]);
+    assert.deepEqual(await answers(edit), [201, 404]);
+    const refused = await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, view);
+    assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
   });
 });

@@ -33,11 +33,12 @@ export const statusBoxOf: StatusBoxOf = (facts) => ({
 });
 
 /**
- * Whether an object's fold stands open: one that widens access while the proposal waits on the person, no other.
+ * Whether an object's fold stands open: in the chat, which draws no whole diff, one that widens access while the proposal waits on
+ * the person; on the page, where the whole diff stands beside it, none.
  * @public tsverify proves it through this export.
- * @param facts The proposal's phase and what the object's change does to access.
+ * @param facts The form the fold is drawn in, the proposal's phase and what the object's change does to access.
  */
-export const foldedOpen: FoldedOpen = (facts) => PROPOSAL_OFFERS[facts.phase].approve && facts.access === 'widens';
+export const foldedOpen: FoldedOpen = (facts) => facts.form === 'chat' && PROPOSAL_OFFERS[facts.phase].approve && facts.access === 'widens';
 
 /** Whether each phase's diffs are against what an object was, not what it is: only a stale proposal's. */
 const STALE: Record<ProposalPhase, boolean> = {

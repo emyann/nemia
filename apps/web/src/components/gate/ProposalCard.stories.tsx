@@ -22,7 +22,7 @@ import { saysReading, Unread } from '../../../.storybook/unread';
 import { snackbarShown } from '../../../.storybook/play';
 
 /** The part of `p`, `width` wide in a page column, read from a query client that holds it and the definitions it changes as they stand. */
-const drawn = (p: Proposal, width = 1280, extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (
+const drawn = (p: Proposal, width = 1200, extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (
   <QueryClientProvider client={seeded([[proposalQuery(FACTORY, p.metadata.name).queryKey, p], ...definitionsNow, ...extra])}>
     <div className="@container/page" style={{ width }}>
       <ProposalCard factory={FACTORY} name={p.metadata.name} />
@@ -38,7 +38,8 @@ const sectionsDown = (canvasElement: HTMLElement) =>
     .map((section) => section.getAttribute('data-proposal-section'));
 
 /**
- * A factory's proposal as its page draws it, at 1280 px: its outcome, who proposed and who judged it, its title and body, its objects as
+ * A factory's proposal as its page draws it, at 1200 px of the part's own width (a stage of 1280 px with its padding): its outcome,
+ * who proposed and who judged it, its title and body, its objects as
  * chips, then the diffs beside the aside of its Status, its contents, its revisions and its name. One story a state: waiting and
  * widening access (the page's pictures, `3-waiting-top` and `3-waiting-body`), applied with Propose undo (`2-page-top`, `2-page-aside`),
  * approved for its run's end, declined, failed, stale and read at 900 px, where it stacks. A press of Decline and of Propose undo are
@@ -144,6 +145,36 @@ export const Stale: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-diff] [data-diff-stale]')).not.toBeNull();
   },
+};
+
+/** Whether every block of the aside ends inside the part: none is cut off by its edge, and the aside stands right of the diffs. */
+const asideInside = async (canvasElement: HTMLElement) => {
+  const part = canvasElement.querySelector('[data-proposal-form="page"]')?.getBoundingClientRect();
+  const diffs = canvasElement.querySelector('[data-proposal-section="diffs"]')?.getBoundingClientRect();
+  if (!part || !diffs) throw new Error('the page draws no part');
+  const aside = canvasElement.querySelectorAll(
+    '[data-proposal-section="decision"], [data-proposal-section="facts"], [data-proposal-contents]',
+  );
+  await expect(aside.length).toBe(3);
+  for (const block of aside) {
+    const box = block.getBoundingClientRect();
+    await expect(box.right).toBeLessThanOrEqual(part.right + 0.5);
+    await expect(box.left).toBeGreaterThanOrEqual(diffs.right);
+  }
+};
+
+/** At exactly 960 px of its own width, the narrowest two columns: the whole aside ends inside the part. */
+export const AtNarrowestWide: Story = {
+  args: { name: 'person-dplyg' },
+  render: (args) => drawn(rulesMoved(args.name), 960),
+  play: async ({ canvasElement }) => asideInside(canvasElement),
+};
+
+/** At 1200 px of its own width: the whole aside ends inside the part. */
+export const AtWide: Story = {
+  args: { name: 'person-dplyg' },
+  render: (args) => drawn(rulesMoved(args.name), 1200),
+  play: async ({ canvasElement }) => asideInside(canvasElement),
 };
 
 /** Read at 900 px of its own column, it stacks: who proposed it, the text, the changes, the decision, the diffs, the facts. */

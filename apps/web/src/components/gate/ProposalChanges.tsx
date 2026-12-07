@@ -1,8 +1,8 @@
 /**
  * A proposal's changes in short, drawn without their diffs (`ProposalCard`, and her chat through it): the contents list of the page's
  * aside, each object and each of its fields with its counts, a press away from its diff (`ChangesContents`); and the folds the narrow
- * page and the chat draw, one a object, opened where it widens access while the proposal waits on the person (`foldedOpen`), its
- * fields under it (`ChangesFolded`). Both read what `useProposalFields` read.
+ * page and the chat draw, one an object, opened where it widens access while the proposal waits on the person, in the chat only, where
+ * no whole diff stands beside it (`foldedOpen`); on the page each fold links to its diff, its fields under it (`ChangesFolded`). Both read what `useProposalFields` read.
  */
 import type { MouseEvent } from 'react';
 import { fieldLines, type Proposal } from 'objects';
@@ -81,12 +81,20 @@ export function ChangesContents({ proposal, entries }: { proposal: Proposal; ent
  * @param props.proposal The proposal, whose phase colours WIDENS and opens a widening fold.
  * @param props.entries Its changes, as `useProposalFields` read them.
  */
-export function ChangesFolded({ proposal, entries }: { proposal: Proposal; entries: readonly ProposalFields[] }) {
+export function ChangesFolded({
+  proposal,
+  entries,
+  form,
+}: {
+  proposal: Proposal;
+  entries: readonly ProposalFields[];
+  form: 'page' | 'chat';
+}) {
   const phase = proposal.status.phase;
   return (
     <div data-proposal-folds className="flex flex-col divide-y divide-outline-variant border-y border-outline-variant">
       {entries.map((entry) => (
-        <Disclosure key={diffId(entry.change)} defaultExpanded={foldedOpen({ phase, access: entry.change.access })}>
+        <Disclosure key={diffId(entry.change)} defaultExpanded={foldedOpen({ form, phase, access: entry.change.access })}>
           <DisclosureTrigger
             className="min-h-10 gap-2 px-1"
             trailing={
@@ -108,6 +116,18 @@ export function ChangesFolded({ proposal, entries }: { proposal: Proposal; entri
             </span>
           </DisclosureTrigger>
           <DisclosurePanel isUnstyled>
+            {form === 'page' && (
+              <a
+                href={`#${diffId(entry.change)}`}
+                onClick={jumpTo(diffId(entry.change))}
+                data-proposal-to-diff
+                className="mb-1 ml-7 inline-block underline underline-offset-2"
+              >
+                <Body size="small" component="span">
+                  Go to its diff
+                </Body>
+              </a>
+            )}
             <ul className="flex flex-col gap-1 pb-2 pl-7">
               {entry.fields.map((field) => {
                 const counts = fieldLines(field);

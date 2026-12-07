@@ -55,8 +55,11 @@ const statusBoxSpec = spec<(facts: StatusFacts) => StatusBox>({
 });
 export type StatusBoxOf = Implementation<typeof statusBoxSpec>;
 
-/** What an object's fold is read off: the proposal's phase, and what the object's change does to access. */
-export type FoldFacts = { phase: ProposalPhase; access: AccessChange };
+/** The form a fold is drawn in: the page, whose whole diffs stand just under it, or the chat, which draws none. */
+export type FoldForm = 'page' | 'chat';
+
+/** What an object's fold is read off: the form it is drawn in, the proposal's phase, and what the object's change does to access. */
+export type FoldFacts = { form: FoldForm; phase: ProposalPhase; access: AccessChange };
 
 /** Whether each phase waits on the person, who judges what waits. */
 const WAITS_ON_PERSON = {
@@ -73,12 +76,16 @@ const WAITS_ON_PERSON = {
 const foldedOpenSpec = spec<(facts: FoldFacts) => boolean>({
   ensures: {
     opensWhatWidensWhileItWaits: {
-      description: 'An object whose change widens access stands open while the proposal waits on the person: it is what they judge',
-      condition: ({ input: [facts], output }) => !(WAITS_ON_PERSON[facts.phase] && facts.access === 'widens') || output,
+      description:
+        'Where no whole diff is beside it (the chat), an object whose change widens access stands open while the proposal waits on the person: it is what they judge',
+      condition: ({ input: [facts], output }) =>
+        !(facts.form === 'chat' && WAITS_ON_PERSON[facts.phase] && facts.access === 'widens') || output,
     },
     foldsEveryOther: {
-      description: 'Every other object stands folded: one that does not widen access, and any object once the proposal no longer waits',
-      condition: ({ input: [facts], output }) => (WAITS_ON_PERSON[facts.phase] && facts.access === 'widens' ? true : !output),
+      description:
+        'Every other object stands folded: one that does not widen access, any object once the proposal no longer waits, and every object on the page, whose whole diffs stand under the folds',
+      condition: ({ input: [facts], output }) =>
+        facts.form === 'chat' && WAITS_ON_PERSON[facts.phase] && facts.access === 'widens' ? true : !output,
     },
   },
 });

@@ -110,7 +110,7 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
   );
 }
 
-/** Who did something, and when: a label and a name in two columns that every row of the block shares, a step under its agent. */
+/** Who did something, and when: a label, a name and a date in three columns that every row of the block shares, a step under its agent. */
 type Actor = { label: string; who: string; at: string; step?: { run: string; name: string } };
 
 /** The agent, user or owner that proposed `proposal`, with the step of the run that it was, where a run's. */
@@ -130,7 +130,8 @@ const judgeOf = (proposal: Proposal) => {
 };
 
 /**
- * Who proposed and who approved or declined, in one block: the labels share one left edge and the names another, and an agent's step
+ * Who proposed and who approved or declined, in one block of three columns: the labels share one left edge, the names another and the
+ * dates a third, and an agent's step
  * stands on a line of its own under the agent, a link to the step of its run.
  * @param props.factory The factory's name, for the step's link.
  * @param props.proposal The proposal.
@@ -138,23 +139,20 @@ const judgeOf = (proposal: Proposal) => {
 function Who({ factory, proposal }: { factory: string; proposal: Proposal }) {
   const rows: Actor[] = [proposerOf(proposal), judgeOf(proposal)].filter((row) => row !== null);
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+    <dl className="grid grid-cols-[auto_auto_minmax(0,1fr)] gap-x-4 gap-y-1">
       {rows.map((row) => (
         <div key={row.label} className="col-span-full grid grid-cols-subgrid items-baseline">
           <Label size="small" component="dt" className="text-on-surface-variant uppercase">
             {row.label}
           </Label>
           <Body size="small" component="dd" className="m-0 flex min-w-0 flex-col">
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span
-                data-proposal-by={row.label === 'Proposed' ? '' : undefined}
-                data-proposal-approver={row.label === 'Approved' ? '' : undefined}
-                data-proposal-decliner={row.label === 'Declined' ? '' : undefined}
-                className="font-mono break-all"
-              >
-                {row.who}
-              </span>
-              <Instant at={row.at} className="text-on-surface-variant" />
+            <span
+              data-proposal-by={row.label === 'Proposed' ? '' : undefined}
+              data-proposal-approver={row.label === 'Approved' ? '' : undefined}
+              data-proposal-decliner={row.label === 'Declined' ? '' : undefined}
+              className="font-mono break-all"
+            >
+              {row.who}
             </span>
             {row.step && (
               <span className="flex items-center gap-1 text-on-surface-variant">
@@ -168,6 +166,9 @@ function Who({ factory, proposal }: { factory: string; proposal: Proposal }) {
                 </TextLink>
               </span>
             )}
+          </Body>
+          <Body size="small" component="dd" className="m-0 self-start">
+            <Instant at={row.at} className="text-on-surface-variant" />
           </Body>
         </div>
       ))}
@@ -393,7 +394,7 @@ function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }:
           <Body size="medium" component="p" data-proposal-title className="line-clamp-3">
             {proposal.spec.title}
           </Body>
-          <ChangesFolded proposal={proposal} entries={entries} />
+          <ChangesFolded proposal={proposal} entries={entries} form="chat" />
           <Judge
             offers={PROPOSAL_OFFERS[phase]}
             count={proposal.status.changes.length}
@@ -458,13 +459,13 @@ function ProposalView({ form, ...props }: ViewProps & { form: ProposalForm }) {
       data-proposal-form="page"
       className="@container/proposal min-w-0"
     >
-      <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 @min-[960px]/proposal:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 @min-[960px]/proposal:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
         <ProposalText factory={factory} proposal={proposal} />
         <section data-proposal-section="changes" className="order-3 col-span-full flex min-w-0 flex-col gap-3">
           {sectionHead('Changes')}
           <Chips proposal={proposal} entries={entries} />
           <div className="@min-[960px]/proposal:hidden">
-            <ChangesFolded proposal={proposal} entries={entries} />
+            <ChangesFolded proposal={proposal} entries={entries} form="page" />
           </div>
         </section>
         <div

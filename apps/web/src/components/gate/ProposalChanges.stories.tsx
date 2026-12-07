@@ -7,13 +7,17 @@ import { ChangesContents, ChangesFolded } from './ProposalChanges';
 import { FACTORY, definitionsNow, implementWidened, rulesMoved, seeded, widenedNow } from '../../../.storybook/fixtures/proposals';
 
 /** The changes of `p` as `form` draws them, read as the page reads them (`useProposalFields`). */
-function Changes({ p, form }: { p: Proposal; form: 'contents' | 'folded' }) {
+function Changes({ p, form }: { p: Proposal; form: 'contents' | 'chat' | 'page' }) {
   const entries = useProposalFields(FACTORY, p);
-  return form === 'contents' ? <ChangesContents proposal={p} entries={entries} /> : <ChangesFolded proposal={p} entries={entries} />;
+  return form === 'contents' ? (
+    <ChangesContents proposal={p} entries={entries} />
+  ) : (
+    <ChangesFolded proposal={p} entries={entries} form={form} />
+  );
 }
 
 /** The changes of `p` in a box 300 px wide (the aside's) or 440 px wide (the chat's), the definitions seeded as they stand. */
-const drawn = (p: Proposal, form: 'contents' | 'folded', width: number) => (
+const drawn = (p: Proposal, form: 'contents' | 'chat' | 'page', width: number) => (
   <QueryClientProvider client={seeded([...definitionsNow, ...widenedNow])}>
     <div style={{ width }}>
       <Changes p={p} form={form} />
@@ -46,10 +50,10 @@ export const Contents: Story = {
   },
 };
 
-/** The folds of a waiting proposal that widens access in two objects: both stand open; a press folds one. */
+/** The chat's folds of a waiting proposal that widens access in two objects: both stand open, there being no whole diff; a press folds one. */
 export const Folded: Story = {
   args: { name: 'person-w14y1' },
-  render: (args) => drawn(implementWidened(args.name), 'folded', 440),
+  render: (args) => drawn(implementWidened(args.name), 'chat', 440),
   play: async ({ canvasElement }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
@@ -60,9 +64,24 @@ export const Folded: Story = {
 
 /** The folds of an applied proposal: each stands folded, since nothing of it waits on the person. */
 export const FoldedApplied: Story = {
-  render: (args) => drawn(rulesMoved(args.name), 'folded', 440),
+  render: (args) => drawn(rulesMoved(args.name), 'chat', 440),
   play: async ({ canvasElement }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.every((t) => t.getAttribute('aria-expanded') === 'false')).toBe(true);
+  },
+};
+
+/**
+ * The page's folds of the same proposal: both stand folded, since the whole diffs stand just under them, and each opens on a link to
+ * its diff.
+ */
+export const FoldedOnPage: Story = {
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(implementWidened(args.name), 'page', 440),
+  play: async ({ canvasElement, userEvent }) => {
+    const triggers = within(canvasElement).getAllByRole('button');
+    await expect(triggers.every((t) => t.getAttribute('aria-expanded') === 'false')).toBe(true);
+    await userEvent.click(triggers[0]!);
+    await expect(canvasElement.querySelectorAll('[data-proposal-to-diff]').length).toBe(1);
   },
 };

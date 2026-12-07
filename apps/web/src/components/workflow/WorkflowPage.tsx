@@ -6,7 +6,7 @@ import { Markdown } from '../markdown/Markdown';
 import { RemoveWorkflow } from './RemoveWorkflow';
 import { WorkflowBuilder } from './WorkflowBuilder';
 import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
-import { FromBadge, Unplaced } from './WorkflowParts';
+import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
 import { CutPress, Glyph, GraphMark, MarkLegend, pressStep } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
@@ -363,6 +363,7 @@ function WorkflowHeader({
         {removable && <RemoveWorkflow workflow={removable} onRemoved={onRemoved} />}
       </div>
       {description && <p className="text-body-medium">{description}</p>}
+      <NoBuilder workflow={workflow} factory={factory} />
     </header>
   );
 }

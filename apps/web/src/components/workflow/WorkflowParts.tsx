@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { storeQuery } from '../../lib/api/store.ts';
 import { type WorkflowRow } from '../../lib/api/workflows.ts';
-import { fromWord, type ListPlace } from '../../lib/factories';
+import { FACTORY_WAY, fromWord, type ListPlace } from '../../lib/factories';
 import { repoName } from '../../lib/factory';
 import { container } from '../../lib/meaning';
 
@@ -27,6 +27,39 @@ export function FromBadge({ from, factory }: { from: WorkflowRow['from']; factor
 export function YoursFolder() {
   const { data: store } = useSuspenseQuery(storeQuery);
   return <code className="font-mono text-body-small">{store.workflows}/</code>;
+}
+
+/**
+ * Why `workflow` has no builder, or nothing for one of yours that reads: the board writes only yours, and nothing into a checkout, nor,
+ * read in the named factory `factory`, into a factory's folder — a factory's own tree changing the factory's way (`FACTORY_WAY`); and
+ * the builder puts back the steps a folder reads as, so one of yours that does not read is fixed by hand first.
+ */
+export function NoBuilder({ workflow: { from, error }, factory }: { workflow: WorkflowRow; factory?: string }) {
+  if (from === 'factory')
+    return (
+      <p data-no-builder data-way="factory" className="text-body-small text-on-surface-variant">
+        No builder: a factory&apos;s own workflows are its tree, and {FACTORY_WAY}.
+      </p>
+    );
+  if (from === 'repo' && factory !== undefined)
+    return (
+      <p data-no-builder className="text-body-small text-on-surface-variant">
+        No builder: the board writes only yours, and nothing into a factory&apos;s folder.
+      </p>
+    );
+  if (from === 'repo')
+    return (
+      <p data-no-builder className="text-body-small text-on-surface-variant">
+        No builder: the board writes only yours, and nothing into this checkout. To build it, copy the folder into <YoursFolder />, build it
+        there, and copy it back into the repository by hand.
+      </p>
+    );
+  if (!error) return null;
+  return (
+    <p data-no-builder className="text-body-small text-on-surface-variant">
+      No builder until the folder reads: the builder puts back the steps a folder reads as. Fix its files by hand first.
+    </p>
+  );
 }
 
 /**

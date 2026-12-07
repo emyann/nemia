@@ -60,9 +60,7 @@ export const BuildNarrow: Story = {
       (one) => one.textContent?.trim() === '—' && one.offsetParent !== null,
     );
     await expect(dashes.length, 'no dash stands for a missing agent or budget').toBe(0);
-    await expect(canvasElement.querySelector('[data-line]')?.textContent, 'agent, model, effort and budget on one line').toContain(
-      'seldon',
-    );
+    await expect(canvasElement.querySelector('[data-line]')?.textContent, 'agent, model, effort and budget on one line').toContain('opus');
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };

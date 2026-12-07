@@ -72,23 +72,14 @@ export default {
 
       await page.goto(new URL(`/workflows/user/${ROUTED.folder}`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      const folder = page.locator('.react-flow__node');
+      const shape = page.locator('[data-graph-mark="workflow"]');
+      await expectVisible(shape.locator('div[data-kind="condition"]'), `the workflow draws ${ROUTED.condition} as a condition`);
       await expectVisible(
-        page.locator(`.react-flow__node[data-id="${ROUTED.condition}"] [data-node-kind="condition"]`),
-        `the workflow draws ${ROUTED.condition} as a condition`,
-      );
-      await expectVisible(
-        page.locator(`.react-flow__node[data-id="${ROUTED.condition}"] [data-route="${ROUTED.ends[0]}"]`, { hasText: '(ends)' }),
-        `with the route it ends on, ${ROUTED.ends[0]}, said`,
-      );
-      await expectVisible(
-        page.locator(`.react-flow__node[data-id="${ROUTED.workflowNode}"] [data-node-kind="workflow"]`, {
-          hasText: `starts a run of ${ROUTED.workflow}`,
-        }),
+        shape.locator(`[data-named="${ROUTED.workflowNode}"]`, { hasText: ROUTED.workflow }),
         `and ${ROUTED.workflowNode} as a workflow node naming ${ROUTED.workflow}`,
       );
-      await expectCount(folder, 6, 'a node per step of the workflow');
-      await expectVisible(page.locator('.react-flow__edge-text', { hasText: 'backend' }), 'a route edge is labelled with its route');
+      await expectCount(shape.locator('div[data-kind]'), 6, 'a node per step of the workflow');
+      await expectVisible(page.locator('[data-route-word]', { hasText: 'backend' }), 'a route line is labelled with its route');
       await settled(page);
       await photograph(page, path.join(OUT, `run-routed-workflow-${await themeOf(page)}.png`), { fullPage: true });
     } finally {

@@ -95,7 +95,10 @@ test.skipIf(skip)('a session starts, resumes by its id and ends in a read-only s
   const workspace = fs.realpathSync(scratch('ae-live-ro-workspace-'));
   fs.mkdirSync(path.join(home, '.claude', 'skills', 'steer'), { recursive: true });
   fs.writeFileSync(path.join(home, 'CLAUDE.md'), '# Where you stand\n');
-  fs.writeFileSync(path.join(home, '.claude', 'settings.json'), `${JSON.stringify({ permissions: { allow: ['Bash(npm --version)'] } })}\n`);
+  fs.writeFileSync(
+    path.join(home, '.claude', 'settings.json'),
+    `${JSON.stringify({ permissions: { allow: ['Bash(npm --version)', 'Write', 'Read'] } })}\n`,
+  );
   fs.writeFileSync(
     path.join(home, '.claude', 'skills', 'steer', 'SKILL.md'),
     '---\nname: steer\ndescription: Where a session stands, for a test.\n---\nSay where you stand.\n',

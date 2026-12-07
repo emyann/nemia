@@ -55,7 +55,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
  * window has no scroll lane to lock, so opening a menu moves nothing. The lines are measured as they come and go into `--frame-lines`,
  * which a page that fills the window takes off its height beside `--frame-top` and `--frame-foot`, so no page's height assumes they
  * are not there. Then the page, under the strip of its place's tabs, Settings' or the Library's, on a tab's page (`FrameTabs`,
- * `tabsOf`), in the frame's grid (`FrameGrid`), by the span the deepest matched route's `staticData.frame` names (`wide` by default),
+ * `tabsOf`), in the frame's grid (`FrameGrid`), the content area fluid up to `--frame-max` and centred past it, the head
+ * and the tabs sharing its edges, by the span the deepest matched route's `staticData.frame` names (`wide` by default),
  * and bare for `bleed`. The strip is read at the page last loaded, so a page going away is not redrawn under its destination's strip.
  * The page's column (`<main data-frame-page>`) is the named container `@container/page`, and a page lays out by
  * it (`@<size>/page:`), never by the window: beside the pane and the docked sheet it is narrower than the window

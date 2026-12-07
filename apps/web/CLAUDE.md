@@ -383,7 +383,7 @@ here.
   page's column (`main[data-frame-page]`) is its one scroller, between a head and the bar that never scroll, so the window has no scroll
   lane for a menu's lock to take and nothing moves when one opens; a full-window height subtracts `--frame-top` and `--frame-foot`
   (`staleFrameHeights`, `lib/footer.ts`). A page takes the grid (`FrameGrid`, `--frame-gutter`, `--frame-measure`, edges `FRAME_EDGE`) by
-  its route's `staticData.frame` (`wide`, `reading`, `bleed`); none writes a centred `mx-auto max-w-*` of its own (`test/page-room.test.ts`). Where a page sits — the store's level under a line of the sidebar, or a
+  its route's `staticData.frame` (`wide`, `reading`, `bleed`); the grid is the frame's one content area (`FRAME_AREA`), fluid up to `--frame-max` (128rem) and centred in the column past it, `reading` centres its measure in it, and the head's row and the tabs strip share its edges. Where a page sits — the store's level under a line of the sidebar, or a
   factory's under a place of it — is `seatOf` (`components/nav/nav.ts`), read from the path alone, through `useSeat`; a page's
   factory is a segment of its path, never `?factory=`, which `factoryRedirect` (`lib/factoryAddress.ts`, in the root's `beforeLoad`)
   sends to its path, and `test/factory-address.test.ts` refuses in any other file. A page both levels draw is one body under

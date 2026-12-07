@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button as AriaButton, Link as AriaLink, type ButtonProps, type LinkProps } from 'react-aria-components';
 import { filled } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
@@ -55,7 +56,7 @@ function Body({
   quiet?: boolean;
   beside?: boolean;
   pending?: boolean;
-  children: string;
+  children: ReactNode;
 }) {
   return (
     <>
@@ -129,7 +130,8 @@ export const CutButton = routeLink(Cut);
 /**
  * The look's filled button with two cut corners, as a button that is pressed: `onPress` runs on a click, on Enter and on Space, and
  * its ring is the link's own. With `isDisabled` it takes no press and no focus, and is drawn in the disabled ground and ink. With
- * `pending`, its press still out, it draws the kit's small ProgressIndicator before its words.
+ * `pending`, its press still out, it draws the kit's small ProgressIndicator before its words. Its children are words, or an icon alone,
+ * which the press then names with `aria-label`.
  */
 export function CutPress({
   className,
@@ -137,7 +139,7 @@ export function CutPress({
   isDisabled = false,
   pending = false,
   ...props
-}: Omit<ButtonProps, 'className' | 'children' | 'style' | 'isPending'> & { className?: string; pending?: boolean; children: string }) {
+}: Omit<ButtonProps, 'className' | 'children' | 'style' | 'isPending'> & { className?: string; pending?: boolean; children: ReactNode }) {
   return (
     <AriaButton
       {...props}

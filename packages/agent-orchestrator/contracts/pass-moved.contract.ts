@@ -1,12 +1,12 @@
 /**
- * Whether the run controller ticks the engine again at once, after its floor, rather than wait for a write or its backstop
- * (agent-orchestrator, src/controller/run.verb.ts, `passMoved`): exactly when the pass moved something whose next move only another
- * pass makes. The runtime
- * acted on a task (`TickReport.actions`); a run filed a task, which the runtime's next pass admits; or the runtime admitted a task, which
- * its next pass starts, while the store is not paused, since a paused store starts none. The hand-off a filed task makes — filed, then
- * admitted, then started, a pass each (`tickRun`'s doc) — is three passes at the floor rather than three at the backstop.
+ * Whether a step ticks the engine again before it ends, rather than wait for a wake (agent-orchestrator, src/tick/tick.verb.ts,
+ * `passMoved`): exactly when the step moved something whose next move only another engine tick makes. The runtime acted on a task
+ * (`TickReport.actions`), which may have freed a slot; a run filed a task, which the runtime's next tick admits; or the runtime admitted
+ * a task, which its next tick starts, while the store is not paused, since a paused store starts none. The hand-off a filed task makes —
+ * filed, then admitted, then started — is one step and two ticks, with no floor between them; past the step's bound on ticks
+ * (`ENGINE_AGAIN`), the controller ticks it after its floor.
  *
- * It decides when a pass runs, never what it does: a pass passed again at once reads the store afresh and decides on that alone.
+ * It decides when the engine ticks, never what it does: a tick read again at once reads the store afresh and decides on that alone.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -51,5 +51,5 @@ const passMovedSpec = spec<(moves: PassMoves) => boolean>({
   },
 });
 
-/** `passMoved`'s type, which `src/controller/run.verb.ts` takes. */
+/** `passMoved`'s type, which `src/tick/tick.verb.ts` takes. */
 export type PassMovedOf = Implementation<typeof passMovedSpec>;

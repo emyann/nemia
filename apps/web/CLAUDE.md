@@ -58,7 +58,7 @@ root.
   `src/styles.css` from its npm package, under the exact family the package registers (`Michroma`, `Barlow`, `Chakra Petch`, `JetBrains Mono`),
   and given to the theme's hook (`--font-michroma`); the label face (`Archivo Variable`, `--font-label`) is the board's own.
   The symbols none of the five has are drawn from two faces served with them, declared under each family by
-  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✗`, which
+  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
@@ -94,7 +94,7 @@ what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` an
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
 `lib/diffRows.ts` for a file's unified diff and `lib/proposalDiff.ts` for a proposal's fields), with `DiffCount` for its `+n −n` and
-`DiffBar` for its bar. Each is shown in its stories beside it
+`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a dashed outline, failed ! in the failure hue), `CutTag`'s `edge="dashed"` for a tag with no ground whose edge is dashes along its whole cut, `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
 here.
@@ -339,7 +339,7 @@ here.
   under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. A diff's
   two tints, green for what it adds and rose for what it removes (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink, written
   beside the meanings at `DESIGN.md`'s table (*A diff's two tints*), held by `test/meanings.test.ts` with contrast, and drawn only by the
-  look's `Diff` part (`DiffLines`, `DiffCount`, `DiffBar`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
+  look's `Diff` part (`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
   hue, and refuses a tint named in any other file.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A

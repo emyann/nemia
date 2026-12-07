@@ -43,6 +43,26 @@ export const Outlined: StoryObj<typeof CutTag> = {
   ),
 };
 
+/**
+ * A tag with no ground, its edge dashed along the whole cut shape, the diagonal too, drawn beside the clipped shape so no clip cuts a
+ * dash at the corner.
+ */
+export const Dashed: StoryObj<typeof CutTag> = {
+  args: { edge: 'dashed' },
+  render: (args) => (
+    <div style={ON_CARD}>
+      <CutTag {...args}>
+        <span className="inline-flex h-6 items-center px-2 text-label-medium text-on-surface-variant">Declined</span>
+      </CutTag>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const edge = canvasElement.querySelector('[data-cut-edge="dashed"]');
+    await expect(edge).not.toBeNull();
+    await expect(edge!.closest('[data-cut-shape]')).toBeNull();
+  },
+};
+
 /** A span drawn with a hairline ring, as a server's grey state was: the ring taken off, the tag's edge drawn in its place. */
 export const Hairline: StoryObj<typeof CutTag> = {
   args: { edge: true },

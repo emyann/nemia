@@ -33,6 +33,11 @@ const descriptionKept = (disk: WorkflowPage, given: WorkflowPageGiven) =>
   given.description === undefined || given.description === disk.description;
 const bodyKept = (disk: WorkflowPage, given: WorkflowPageGiven) => given.body === undefined || given.body === disk.body;
 const needsKept = (given: WorkflowPageGiven, needsSame: boolean) => given.needs === undefined || needsSame;
+/**
+ * As many needs, the part of "the same needs" tsverify proves: it models no identity between two lists or two records, so that each
+ * need written is the one asked, in its order, is held by a test (test/workflow.test.ts).
+ */
+const asManyNeeds = (written: readonly Need[], asked: readonly Need[]) => written.length === asked.length;
 
 const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiven, needsSame: boolean) => WorkflowPage | undefined>({
   ensures: {
@@ -53,12 +58,14 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
         output === undefined || given.description !== undefined || output.description === disk.description,
     },
     givenNeedsWritten: {
-      description: 'Needs the write gives are the ones written, an empty list taking them away',
-      condition: ({ input: [, given], output }) => output === undefined || given.needs === undefined || output.needs === given.needs,
+      description: 'Needs the write gives are as many as written, an empty list taking them away',
+      condition: ({ input: [, given], output }) =>
+        output === undefined || given.needs === undefined || asManyNeeds(output.needs, given.needs),
     },
     leftOutNeedsKept: {
-      description: "Needs the write leaves out are the page's own",
-      condition: ({ input: [disk, given], output }) => output === undefined || given.needs !== undefined || output.needs === disk.needs,
+      description: "Needs the write leaves out are as many as the page's own",
+      condition: ({ input: [disk, given], output }) =>
+        output === undefined || given.needs !== undefined || asManyNeeds(output.needs, disk.needs),
     },
     givenBodyWritten: {
       description: 'A body the write gives is the one written, null leaving the page its frontmatter alone',

@@ -402,7 +402,6 @@ function PageField({
         value={text}
         onChange={onChange}
         placeholder={help}
-        supportingText={help}
         inputClassName={multiline ? 'font-mono text-body-small' : 'text-body-small'}
       />
     </div>

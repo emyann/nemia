@@ -172,6 +172,9 @@ test('the parts of a page, read and written: a part given is written, a part lef
   const none = workflowPageComposed(onDisk, { needs: [] }) ?? '';
   assert.doesNotMatch(none, /needs/, 'an empty list takes the needs away');
   assert.match(none, /owner: ops/, 'and keeps the other keys');
+  const other = { name: 'other', message: 'the other', check: 'command -v other' };
+  const two = workflowPageParts(workflowPageComposed(onDisk, { needs: [other, tool] }) ?? '').needs;
+  assert.deepEqual(two, [other, tool], 'needs given are the ones written, each in its order');
   assert.equal(
     workflowPageComposed('', { description: 'New.', body: null }),
     '---\ndescription: New.\n---\n',

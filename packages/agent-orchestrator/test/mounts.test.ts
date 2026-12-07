@@ -15,6 +15,7 @@
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
 import { clearFactories, runFolderNames } from '../testing.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { keysUnder, plantRecord, recordText, runKey, runRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -190,7 +191,7 @@ describe('mounts on every filing: a factory run whose implement writes one folde
       assert.deepEqual(out.facts.mounts, [web, docs], 'the start says the folders it mounts, in order');
       assert.deepEqual(out.facts.writable, [{ path: web, steps: ['implement'] }], 'and the one implement alone writes');
       assert.equal(out.notMounted, undefined, 'and none left out');
-      frozen = path.join(ROOT, 'runs', id, 'workflow', String(run.workflowFiles));
+      frozen = frozenDir(ROOT, String(run.workflowFiles));
       assert.equal(out.facts.workflowFiles, frozen, "the start says where it copied its workflow's files");
       writes = [{ path: web, readOnly: false }, ...readOnly(docs, inbox, inputs, frozen)];
     },
@@ -310,7 +311,7 @@ describe('where a run mounts less: the default factory and a factory of one repo
         assert.equal('mounts' in runRecord(ROOT, run.id), false, `${String(factory)}: no key`);
         await pass(run.id);
         const first = filedFor(run.id, 'implement');
-        const frozen = path.join(ROOT, 'runs', run.id, 'workflow', String(runRecord(ROOT, run.id).workflowFiles));
+        const frozen = frozenDir(ROOT, String(runRecord(ROOT, run.id).workflowFiles));
         assert.deepEqual(first.config?.mounts, readOnly(frozen), `${String(factory)}: the run's copy of its workflow folder alone`);
         assert.doesNotMatch(first.brief, /Folders of this factory|nemia start --input/, String(factory));
         stage.board().settle(first.id, 'succeeded', SIGNED);

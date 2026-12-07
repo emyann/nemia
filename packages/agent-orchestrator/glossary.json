@@ -965,8 +965,13 @@
       "type": "WorkflowDoor"
     },
     {
+      "term": "Frozen content",
+      "meaning": "a folder a run froze (its workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of what it holds (`<root>/frozen/<hex>/`, `FrozenDoor` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`) with a record at `/registry/frozen/<hex>`: every run that froze the same content shares it, and a run's record points to it, so the keyspace refuses to delete what a run names; deleting a run leaves it until a sweep.",
+      "type": "FrozenDoorShape"
+    },
+    {
       "term": "Workflow files",
-      "meaning": "the run's own copy of its workflow folder, every file at its path from the folder and none writable (`runs/<id>/workflow/<hex>/`, `freezeWorkflowFiles` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`): taken at `nemia start` and again wherever its pins move, named on the record as `workflowFiles`, and told to every check and session as `WF_WORKFLOW_FILES`, mounted read-only to a session.",
+      "meaning": "the run's own copy of its workflow folder, every file at its path from the folder and none writable (frozen content, `<root>/frozen/<hex>/`, `workflowFilesOf` in `packages/agent-orchestrator/src/frozen/files.store.ts`): taken at `nemia start` and again wherever its pins move, named on the record as `workflowFiles`, and told to every check and session as `WF_WORKFLOW_FILES`, mounted read-only to a session.",
       "type": "Run"
     },
     {

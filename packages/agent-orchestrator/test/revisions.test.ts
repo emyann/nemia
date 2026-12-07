@@ -13,7 +13,7 @@
  * The place is the stand-in (`testPlace`): the subject is the pin, not git, and the steps work in the checkout itself. Each
  * team is given a folder, an agent and a skill named for itself, so no test's edit of a kind moves another's number.
  */
-import { askKeyOf, askNames, plantRecord, recordText, rewriteRun, runKey, runRecord, markerText } from '../testing.ts';
+import { agentDirOf, askKeyOf, askNames, plantRecord, recordText, rewriteRun, runKey, runRecord, markerText } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -28,12 +28,12 @@ import { staged, story } from './story.ts';
 import { digestOf, followedSteps, kindsDrift, stepsDrift, takenOnFollow, type Pin } from '../src/revisions/revisions.ts';
 import { advanceRun, approveRun, driftNow, startRun, retryRun, runWith as runEngine } from '../src/runner.ts';
 import { addFactoryAt, attachWorkflowAt } from '../testing.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 
 import { stepTaskId } from '../src/record/record.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { definitionRevisionsNow } from '../src/definition-index/definition-index.store.ts';
 import type { StepSpec } from '../src/step/step.ts';
 import { budgetOf } from '../src/budget/budget.ts';
@@ -115,7 +115,7 @@ const aRepo = () => {
 };
 
 /** The step's rendered prompt, as the session is given it. */
-const promptOf = (id: string, step: string) => fs.readFileSync(path.join(agentFilesDir(ROOT, { id }, step), 'prompt.md'), 'utf8');
+const promptOf = (id: string, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, id, step), 'prompt.md'), 'utf8');
 
 /** The pin of one kind and name on a record. */
 const pinOf = (pinned: readonly Pin[] | undefined, kind: Pin['kind'], name: string) =>
@@ -143,7 +143,7 @@ function checked(t: Team, line: string, word: string) {
 }
 
 /** The run's copy of its workflow folder, as its record names it now. */
-const frozenOf = (id: string) => path.join(ROOT, 'runs', id, 'workflow', String(runRecord(ROOT, id).workflowFiles));
+const frozenOf = (id: string) => frozenDir(ROOT, String(runRecord(ROOT, id).workflowFiles));
 
 /** The environment the run's `build` check is filed with, once `build` is filed and has signed off. */
 async function checkEnvAfterBuild(b: ReturnType<typeof board>, id: string) {
@@ -450,7 +450,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     const run = await started(t.dir, aRepo());
     const before = runRecord(ROOT, run.id).carriedFiles;
     assert.equal(typeof before, 'string', 'the record names the copy');
-    const copy = path.join(ROOT, 'runs', run.id, 'carried', String(before));
+    const copy = frozenDir(ROOT, String(before));
     assert.match(fs.readFileSync(path.join(copy, 'shared.ts'), 'utf8'), /first/);
     assert.match(fs.readFileSync(path.join(copy, 'deep', 'more.ts'), 'utf8'), /deep/, 'at any depth');
     const b = board();
@@ -468,7 +468,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
     const after = runRecord(ROOT, run.id).carriedFiles;
     assert.notEqual(after, before, 'the refresh froze the folder again');
-    const again = path.join(ROOT, 'runs', run.id, 'carried', String(after));
+    const again = frozenDir(ROOT, String(after));
     assert.match(fs.readFileSync(path.join(again, 'shared.ts'), 'utf8'), /second/);
     b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
     await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));

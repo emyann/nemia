@@ -18,7 +18,7 @@ import { runReadingOf, stepsReadingOf } from '../object/read.verb.ts';
 import { framed, framedPartsOf, unjudgedStateOf } from '../runlist/runlist.verb.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { folderReader } from '../summary/reads.verb.ts';
-import { summaryOf } from '../summary/summary.verb.ts';
+import { summaryOf, unjudgedFields } from '../summary/summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
 import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
@@ -73,7 +73,13 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
     const one = judged.get(run.id);
     if (one === undefined) continue;
     const left = (error: string, steps: readonly UnjudgedStep[]) =>
-      observed.set(run.id, { metadata: metadataOf(run), unjudged: { error, steps: [...steps], state: unjudgedStateOf(run) } });
+      observed.set(run.id, {
+        metadata: metadataOf(run),
+        from: run.from ?? null,
+        startedBy: run.startedBy ?? null,
+        phase: unjudgedFields().phase,
+        unjudged: { error, steps: [...steps], state: unjudgedStateOf(run) },
+      });
     if ('unjudged' in one) {
       left(one.unjudged, one.steps);
       continue;

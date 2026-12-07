@@ -49,7 +49,7 @@ export type DaemonFile = {
   startedAt: string;
   startedMono?: Monotonic;
   cwd: string;
-  /** Its pass interval, in milliseconds (`nemia up [ms]`): how stale is stale is measured from it (`staleAfterMs`). */
+  /** Its lease beat, in milliseconds (`nemia up [ms]`): how stale is stale is measured from it (`staleAfterMs`). */
   every: number;
   passedAt: string | null;
   passedMono?: Monotonic;
@@ -129,7 +129,7 @@ export const STALE_FLOOR_MS = 15 * 60_000;
 
 /**
  * How long a holder of interval `every` may be silent before it reads as stalled: ten of its intervals, never under fifteen minutes.
- * @param every The holder's pass interval, in milliseconds.
+ * @param every The holder's lease beat, in milliseconds.
  */
 export const staleAfterMs = (every: number) => Math.max(STALE_PASSES * every, STALE_FLOOR_MS);
 
@@ -138,7 +138,7 @@ export const staleAfterMs = (every: number) => Math.max(STALE_PASSES * every, ST
  */
 export const MAX_EVERY_MS = 2 ** 31 - 1;
 
-/** The interval `nemia up` ticks at when it is given none. */
+/** The beat of `nemia up`'s lease when it is given none. */
 export const DEFAULT_EVERY_MS = 4_000;
 
 /**
@@ -155,7 +155,7 @@ export function everyOf(arg: string | undefined) {
     return { every } satisfies { every: number } | { refusal: string } as { every: number } | { refusal: string };
   return {
     refusal:
-      `nemia up takes its pass interval in whole milliseconds, from 1 to ${MAX_EVERY_MS}, and ${JSON.stringify(arg)} is not one: ` +
+      `nemia up takes its lease beat in whole milliseconds, from 1 to ${MAX_EVERY_MS}, and ${JSON.stringify(arg)} is not one: ` +
       `nemia up [ms], ${DEFAULT_EVERY_MS} when none is given. The interval is written into ${DAEMON_FILE}, and a holder whose interval does not ` +
       `read there holds nothing: a second nemia up would take the store from it while it ticks.`,
   } satisfies { every: number } | { refusal: string } as { every: number } | { refusal: string };

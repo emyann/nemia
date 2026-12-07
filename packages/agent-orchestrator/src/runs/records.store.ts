@@ -98,6 +98,7 @@ import {
   RUNS_PREFIX,
 } from './run-keys.ts';
 import { openedRuns, withOpenMarks } from './open-marks.store.ts';
+import { pointing } from '../frozen/frozen-keys.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -477,7 +478,7 @@ function createdRun(open: Opened) {
     Effect.gen(function* () {
       const ks = yield* open;
       const card = run.from?.inbox;
-      const writes = [[runKey(run.id), create(recordValue(run))] as const];
+      const writes = [[runKey(run.id), pointing(create(recordValue(run)), run)] as const];
       const claim = card === undefined ? [] : [[claimKey(card), create(JSON.stringify({ run: run.id }))] as const];
       const by = run.startedBy;
       const childClaim =
@@ -574,7 +575,7 @@ function runWrites(home: string, open: Opened, held: Held) {
           ks.within((tx) =>
             Effect.gen(function* () {
               const value = bareValue(run, (yield* tx.get(runMarkKey(run.id, 'cancelled'))) !== undefined);
-              return yield* tx.write(runKey(run.id), overwrite(value)).pipe(
+              return yield* tx.write(runKey(run.id), pointing(overwrite(value), run)).pipe(
                 Effect.as(true),
                 Effect.catchTag('KeyRefused', (err) => (err.refusal === 'missing' ? Effect.succeed(false) : Effect.fail(err))),
               );
@@ -590,7 +591,7 @@ function runWrites(home: string, open: Opened, held: Held) {
               if ((yield* tx.get(runKey(run.id))) === undefined) return false;
               if (spent.write) {
                 const value = bareValue(run, (yield* tx.get(runMarkKey(run.id, 'cancelled'))) !== undefined);
-                yield* tx.write(runKey(run.id), overwrite(value));
+                yield* tx.write(runKey(run.id), pointing(overwrite(value), run));
               }
               const waiting = waitingOf(run.id, yield* tx.list(asksPrefix(run.id)));
               yield* setAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));

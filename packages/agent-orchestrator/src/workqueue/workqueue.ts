@@ -6,6 +6,7 @@
 import type { QueueState, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
 import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
+import type { LeastDelay, NextWake } from '../../contracts/next-wake.contract.ts';
 
 export type { QueueMove, QueueState } from '../../contracts/work-queue.contract.ts';
 
@@ -78,6 +79,41 @@ export const workQueueStep: WorkQueueStep = (state, move) => {
   if (move.kind === 'take') return takeKey(state);
   return { state: doneKey(state, move.key), taken: null };
 };
+
+/** More time than a date's range holds: what `leastDelay` names where it is given none. */
+const NEVER = 9_007_199_254_740_991;
+
+/**
+ * The shortest delay among those that count, or `NEVER` where none does: what `contracts/next-wake.contract.ts` proves of the loop
+ * `nextWake` is read through.
+ * @param delays Each instant a key may be woken at, as whether it counts and how many whole milliseconds away it is.
+ * @public
+ */
+export const leastDelay: LeastDelay = (delays) => {
+  let least = NEVER;
+  for (const d of delays) if (d.counts && d.delayMs < least) least = d.delayMs;
+  return least;
+};
+
+/**
+ * How long until a key is woken by the clock alone: the least delay among `delays` that count, or none where none does. What
+ * `contracts/next-wake.contract.ts` proves.
+ * @param delays Each instant at which the key's judgement changes with nothing written, as `delaysOf` reads it.
+ */
+export const nextWake: NextWake = (delays) => {
+  const least = leastDelay(delays);
+  return least === NEVER ? null : least;
+};
+
+/**
+ * The instants a step found, as the delays `nextWake` reads: one counts when it falls after the judgement (the step acted on the others),
+ * and is as far from `now` as it is, or none where it fell between the judgement and `now`.
+ * @param instants The moments, in milliseconds since the epoch, at which the key's judgement changes with nothing written.
+ * @param judgedAt When the step that found them judged, in milliseconds since the epoch.
+ * @param now When the controller arms, in milliseconds since the epoch.
+ */
+export const delaysOf = (instants: readonly number[], judgedAt: number, now: number) =>
+  instants.map((at) => ({ counts: at > judgedAt, delayMs: Math.max(0, at - now) }));
 
 /**
  * How long a run waits before it is added again after it has failed `failures` times before: the base doubled for each, and no longer than

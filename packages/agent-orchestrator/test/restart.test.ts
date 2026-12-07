@@ -171,41 +171,41 @@ CODEX.forEach((id, i) => pending(id, 40 + i, { harness: 'codex' }));
 
 test("REFUSED at shipped defaults: the two sessions at work fill claude's pool, so the restarted daemon admits no claude task and starts none; codex takes its own two", async () => {
   await pass();
-  for (const id of [...CLAUDE, ...CODEX]) assert.equal(await attempts(id), 0, `${id} started on the pass that admitted it`);
+  for (const id of CLAUDE) assert.equal(await attempts(id), 0, `${id} waits: the two sessions at work fill the pool`);
   assert.deepEqual(
     await Promise.all(CLAUDE.map(admission)),
     CLAUDE.map(() => 'queued'),
   );
-  assert.deepEqual(await Promise.all(CODEX.map(admission)), ['admitted', 'admitted', 'queued', 'queued', 'queued', 'queued']);
+  assert.deepEqual(await Promise.all(CODEX.map(attempts)), [1, 1, 0, 0, 0, 0], 'codex takes its two, admitted and started by the one pass');
+  assert.deepEqual(await Promise.all(CODEX.map(admission)), [undefined, undefined, 'queued', 'queued', 'queued', 'queued']);
   await pass();
   for (const id of CLAUDE) {
     assert.equal(await admission(id), 'queued', `${id} still waits`);
     assert.equal(await attempts(id), 0);
   }
-  assert.deepEqual(await Promise.all(CODEX.map(attempts)), [1, 1, 0, 0, 0, 0], 'the pass after admitting starts');
+  assert.deepEqual(await Promise.all(CODEX.map(attempts)), [1, 1, 0, 0, 0, 0], 'and the next pass starts no more');
 });
 
-test('restarted under a raised ceiling, a fresh engine admits in the old order — priority, filing, id — a pass before it starts, and one more per session ended', async () => {
+test('restarted under a raised ceiling, a fresh engine admits in the old order — priority, filing, id — and starts what it admits in the same pass, and one more per session ended', async () => {
   ENV.WF_MAX_CONCURRENT = '5';
   e = engine(ENV);
   await pass();
-  for (const id of CLAUDE) assert.equal(await attempts(id), 0, `${id} started on the pass that admitted it`);
+  for (const id of ['try-a', 'try-b', 'try-c', 'x1', 'x2', 'x3', 'x4', 'x5'])
+    assert.equal(await attempts(id), 1, `${id} started on the pass that admitted it`);
   assert.deepEqual(
     await Promise.all(CLAUDE.map(admission)),
-    ['admitted', 'admitted', 'admitted', 'queued', 'queued', 'queued'],
-    'three claude tasks beside the two at work, the tries first and the two filed at once by id: try-a, try-b, try-c',
+    [undefined, undefined, undefined, 'queued', 'queued', 'queued'],
+    'three claude tasks beside the two at work, the tries first and the two filed at once by id: try-a, try-b, try-c; an admission is spent on the start it let through, so theirs reads as none',
   );
   assert.deepEqual(
     await Promise.all(CODEX.map(admission)),
-    [undefined, undefined, 'admitted', 'admitted', 'admitted', 'queued'],
-    'codex up to its own five, beside the two at work since the first case: an admission is spent on the start it let through, so theirs reads as none',
+    [undefined, undefined, undefined, undefined, undefined, 'queued'],
+    'codex up to its own five, beside the two at work since the first case',
   );
 
   await pass();
-  for (const id of ['try-a', 'try-b', 'try-c', 'x1', 'x2', 'x3', 'x4', 'x5'])
-    assert.equal(await attempts(id), 1, `${id} started on the second pass`);
   for (const id of ['orphan', 'root-new', 'root-old', 'x6'])
-    assert.equal(await admission(id), 'queued', `${id} waits: the second pass admits nothing more, the pools are full`);
+    assert.equal(await admission(id), 'queued', `${id} waits: the next pass admits nothing more, the pools are full`);
 
   fake.rows([
     { id: 'w1', state: 'done' },
@@ -215,11 +215,10 @@ test('restarted under a raised ceiling, a fresh engine admits in the old order �
   assert.equal((await Effect.runPromise(e.view('w1'))).state.settled, 'succeeded');
   assert.deepEqual(
     await Promise.all(['orphan', 'root-new', 'root-old'].map(admission)),
-    ['admitted', 'queued', 'queued'],
+    [undefined, 'queued', 'queued'],
     'one session ended: the next pass admits exactly one more, the earliest filing of those with none, which no run names',
   );
-  await pass();
-  assert.equal(await attempts('orphan'), 1, 'the pass after starts it');
+  assert.equal(await attempts('orphan'), 1, 'and starts it in that pass');
   assert.equal(await attempts('root-new'), 0);
 });
 

@@ -37,6 +37,19 @@ const recordOf = (phase: string, padding = '') => {
   return read satisfies StatusRecord;
 };
 
+/** The record of a finished run started from the card `idea` by a node of the run `parent`, its status as long as `padding` says. */
+const cardRecordOf = (padding: string) => {
+  const read = recordIn(
+    JSON.stringify({
+      metadata,
+      spec: { steps: [], from: { inbox: 'idea' }, startedBy: { run: 'parent', node: 'build' } },
+      status: { phase: 'succeeded', state: 'finished', padding },
+    }),
+  );
+  assert.ok(read !== null && 'status' in read);
+  return read satisfies StatusRecord;
+};
+
 /** `n` runs' statuses, by id. */
 const manyRecords = (n: number, phase = 'running') =>
   new Map<string, StatusDoc>(Array.from({ length: n }, (_, i) => [`run${i}`, recordOf(phase)] as const));
@@ -63,12 +76,21 @@ test('a status past what a record holds is recorded as a run left unjudged, and 
       new Map([
         ['big', recordOf('running', 'x'.repeat(RECORD_CEILING))],
         ['small', recordOf('running')],
+        ['card', cardRecordOf('x'.repeat(RECORD_CEILING))],
       ]),
     ),
   );
   assert.deepEqual([...(await s.run(runStatusesHeld())).keys()], ['small']);
   const left = recordIn((await s.text('big')) ?? '');
   assert.ok(left !== null && 'unjudged' in left, 'the oversize run is recorded as left unjudged');
+  assert.equal(left.phase, 'running', 'and keeps its phase');
+  const cardLeft = recordIn((await s.text('card')) ?? '');
+  assert.ok(cardLeft !== null && 'unjudged' in cardLeft, 'a finished run started from a card is recorded as left unjudged too');
+  assert.deepEqual(
+    [cardLeft.from, cardLeft.startedBy, cardLeft.phase],
+    [{ inbox: 'idea' }, { run: 'parent', node: 'build' }, 'succeeded'],
+    'and keeps its card, the run that started it and the phase it ended in',
+  );
   const head = await s.head();
   await s.run(runStatusesWritten(new Map([['big', recordOf('running', 'x'.repeat(RECORD_CEILING))]])));
   assert.equal(await s.head(), head, 'and observed again it is no new write');

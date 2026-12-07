@@ -157,11 +157,7 @@ describe(
             ['a2', 'claude'],
           ]);
           await runWith(e, tickRun());
-          assert.equal((await attempts('a1')) + (await attempts('a2')), 0, 'admitted on this pass, started on the next');
-          assert.deepEqual(
-            [(await Effect.runPromise(e.view('a1'))).admission, (await Effect.runPromise(e.view('a2'))).admission],
-            ['admitted', 'admitted'],
-          );
+          assert.equal((await attempts('a1')) + (await attempts('a2')), 2, 'admitted and started on the same pass');
           await runWith(e, tickRun());
           await reached(t, ['a1', 'a2'], 'working');
 
@@ -185,13 +181,10 @@ describe(
           await runWith(e, tickRun());
           assert.equal((await Effect.runPromise(e.view('a1'))).state.settled, 'succeeded');
           assert.equal(
-            (await Effect.runPromise(e.view('b1'))).admission,
-            'admitted',
-            "a claude session ended, and the slot it freed is the pool's: b1, filed first, is admitted into it",
+            await attempts('b1'),
+            1,
+            "a claude session ended, and the slot it freed is the pool's: b1, filed first, is admitted into it and starts on that pass",
           );
-          assert.equal(await attempts('b1'), 0, 'and starts a pass later');
-          await runWith(e, tickRun());
-          assert.equal(await attempts('b1'), 1, 'b1 took the slot');
           assert.equal(await attempts('b2'), 0, 'and the pool is full again');
           assert.equal((await Effect.runPromise(e.view('b2'))).admission, 'queued');
         } finally {
@@ -241,9 +234,13 @@ describe(
           );
           assert.deepEqual(
             [(await Effect.runPromise(e.view('s1'))).admission, (await Effect.runPromise(e.view('s3'))).admission],
-            ['admitted', 'queued'],
+            [undefined, 'queued'],
           );
-          assert.equal(first?.harnesses.claude?.calls, 1, 'and the meter counts the observe, which listed the jobs alone');
+          assert.equal(
+            first?.harnesses.claude?.calls,
+            3,
+            'and the meter counts the observe of each of its three ticks, which listed the jobs alone',
+          );
           assert.equal(first?.harnesses.claude?.spawned, 0);
           await runWith(e, tickRun());
           await reached(t, ['s1', 's2'], 'working');

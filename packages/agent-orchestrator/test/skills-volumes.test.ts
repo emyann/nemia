@@ -11,8 +11,10 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../src/workflow.ts';
 import { filedConfig } from '../src/filed/filed.ts';
-import { freezeDependencySkills } from '../src/agents/agents.store.ts';
-import { dependenciesDir, startFoundAt } from '../src/frozen/frozen.store.ts';
+import { dependencyFilesOf } from '../src/agents/agents.store.ts';
+import { startFoundAt } from '../src/frozen/frozen.store.ts';
+import { workflowFilesDigest, type WorkflowFile } from '../src/frozen/files.store.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { dependencySkillsOf, skillsFor } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';
 
@@ -38,12 +40,25 @@ const volumes = [
 const step = parseWorkflow('implement', '---\nplace: git\npermissionMode: dontAsk\nallowedTools: ["Edit(src/**)"]\n---\nBuild.\n');
 const HOME = '/runs/r/home/abc';
 
+/** The files of a plugin kept in the store's frozen folder under their digest, as the Frozen door keeps them; the hex. */
+function placed(store: string, files: readonly WorkflowFile[]) {
+  const hex = workflowFilesDigest(files);
+  for (const file of files) {
+    const to = path.join(frozenDir(store, hex), ...file.path.split('/'));
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.writeFileSync(to, file.bytes);
+  }
+  return hex;
+}
+
 /** What a step of a run on `repo` is filed with, the other repository mounted read-only as the run mounts it. */
 function offered(repo: string, other: string, mounted: ReadonlyArray<{ path: string; readOnly: boolean }>, declared: readonly string[]) {
   const store = scratch('wf-vol-store-');
   const run = { id: `r-${path.basename(repo)}` };
-  const names = freezeDependencySkills(dependenciesDir(store, run), declared.length ? dependencySkillsOf(repo, 'a', declared) : new Map());
-  const start = startFoundAt(store, { ...run, volumes: [] }, repo).start;
+  const files = declared.length ? dependencyFilesOf(dependencySkillsOf(repo, 'a', declared)) : undefined;
+  const dependencyFiles = files === undefined ? undefined : placed(store, files);
+  const names = files === undefined ? undefined : [...new Set(files.flatMap((f) => /^skills\/([^/]+)\//.exec(f.path)?.[1] ?? []))].sort();
+  const start = startFoundAt(store, { ...run, volumes: [], ...(dependencyFiles === undefined ? {} : { dependencyFiles }) }, repo).start;
   const home = { ...start, home: HOME, skills: { ...start.skills, [HOME]: ['home-skill'], [other]: ['must-not-show'] } };
   const config = filedConfig(
     step,
@@ -59,7 +74,12 @@ function offered(repo: string, other: string, mounted: ReadonlyArray<{ path: str
       start: home,
     },
   );
-  return { enabled: config.enabledSkills, plugin: dependenciesDir(store, run), names, config };
+  return {
+    enabled: config.enabledSkills,
+    plugin: dependencyFiles === undefined ? undefined : frozenDir(store, dependencyFiles),
+    names,
+    config,
+  };
 }
 
 describe('a factory of two repositories: the three layers a session is offered', () => {

@@ -136,7 +136,10 @@ const tallied = (t: BoardsRead['reads'][keyof BoardsRead['reads']]) =>
   t ? `${t.answered} answered, ${t.refused} refused (p50 ${one(t.ms.p50)} ms)` : '—';
 
 /** What a start read of one class, as a cell: its disk reads and its keyspace rows. */
-const classed = (m: StartMeasure, c: keyof Totals) => (m.startReads ? `${m.startReads[c].reads} reads, ${m.startReads[c].rows} rows` : '—');
+const classed = (m: StartMeasure, c: keyof Totals) => {
+  const t: Totals[keyof Totals] | undefined = m.startReads?.[c];
+  return t === undefined ? '—' : `${t.reads} reads, ${t.rows} rows`;
+};
 
 /**
  * The report as a person reads it, beside `before` where given, and the bars after it.
@@ -154,6 +157,9 @@ export function startRendered(report: StartMeasure, before?: StartMeasure) {
     ['samples (blind ms)', (m) => `${m.samples.count} (${one(m.samples.blindMs)})`],
     ['runs (finished, open)', (m) => (m.counts ? `${m.counts.runs} (${m.counts.finishedRuns}, ${m.counts.openRuns})` : '—')],
     ['start read, finished runs', (m) => classed(m, 'finished')],
+    ["start read, settled tasks' journals (apart)", (m) => classed(m, 'journal')],
+    ["start read, finished runs' status records (apart)", (m) => classed(m, 'status')],
+    ["start read, finished runs' key rows (apart)", (m) => classed(m, 'keys')],
     ['start read, runs in flight', (m) => classed(m, 'open')],
     ['start read, the rest of the store', (m) => classed(m, 'store')],
     ['boards', (m) => String(m.boards)],

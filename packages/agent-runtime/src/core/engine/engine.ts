@@ -39,6 +39,8 @@ export { ReconcileRefused } from './reconcile-refusal.ts';
 import { ownPool, runsUnder, toAdmit, type AdmissionRule, type AdmissionWait } from '../admission.ts';
 import { notedOf } from './noted.ts';
 import { instantNow } from './now.ts';
+import type { RunningClock } from '../../../contracts/due.contract.ts';
+import { clocksOf, dueIn } from '../due.ts';
 import { spawnedEntry, stamped } from './stamped.ts';
 import { TaskId } from '../model.ts';
 import { continuedCap, parkedEnd } from '../cap.ts';
@@ -780,6 +782,7 @@ export const tick = Effect.fn('tick')(function* () {
   const views: TaskView[] = [];
   const running: Record<string, number> = {};
   const stalled: RefusedMove[] = [];
+  const clocks: RunningClock[] = [];
   let keptCount = 0;
   for (const id of ids) {
     const held = keptIn(memo, id);
@@ -807,6 +810,7 @@ export const tick = Effect.fn('tick')(function* () {
     }
     keepInFlight(memo, id, after);
     if (after.settled) continue;
+    clocks.push(...clocksOf(after, observed, world, instantNow(), GRACE_MS));
     views.push(viewOfState(after, observed, unreadWhy, runner.bridgeAsked));
     if (atWork(after, observed)) running[after.harness ?? 'default'] = (running[after.harness ?? 'default'] ?? 0) + 1;
   }
@@ -827,8 +831,18 @@ export const tick = Effect.fn('tick')(function* () {
     refused: stalled,
     unreadable,
     unobserved,
+    ...dueReport(clocks),
   };
 });
+
+/**
+ * What a pass reports of the engine's next move by its own clock: `dueInMs`, absent where no clock counts.
+ * @param clocks The clocks of the tasks the pass left unsettled.
+ */
+const dueReport = (clocks: readonly RunningClock[]) => {
+  const due = dueIn(clocks);
+  return due === null ? {} : { dueInMs: due };
+};
 
 /** What a person wants to see. Derived, never stored. Over a full listing (`observe`), which says no session's `unreadWhy`. */
 export const view = Effect.fn('view')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>) {

@@ -589,6 +589,20 @@ describe('a deadline: past it a session working or blocked is stopped and settle
   });
 });
 
+describe('a pass reports how long until the engine’s next move by its own clock (TickReport.dueInMs)', () => {
+  test('a task inside its deadline reports at most its remaining time, and one with no clock that counts reports none', async () => {
+    const timed = board();
+    await timed.run(file({ ...spec, id: 'timed', deadlineSeconds: 60, brief: 'timed' }));
+    await timed.run(tick());
+    const report = await timed.run(tick());
+    assert.ok(report.dueInMs !== undefined && report.dueInMs > 0 && report.dueInMs <= 60_001, `its deadline: ${report.dueInMs}`);
+    const plain = board();
+    await plain.run(file({ ...spec, id: 'plain', brief: 'plain' }));
+    await plain.run(tick());
+    assert.equal((await plain.run(tick())).dueInMs, undefined, 'a session seen, with no deadline: nothing is owed by the clock');
+  });
+});
+
 /**
  * A board whose harness fails some spawns, two ways.
  *

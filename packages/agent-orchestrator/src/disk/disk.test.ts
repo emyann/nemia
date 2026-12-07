@@ -53,7 +53,8 @@ describe('`partOf`, `kindAt`, `kindIn` and `runOf`: the part, the kind and the r
       'other',
       'other',
     ]);
-    assert.deepEqual([...DISK_PARTS].sort(), ['checks', 'engine', 'other', 'runs', 'series', 'sessions', 'worktrees']);
+    assert.deepEqual([...DISK_PARTS].sort(), ['checks', 'engine', 'frozen', 'other', 'runs', 'series', 'sessions', 'worktrees']);
+    assert.deepEqual([partOf('frozen'), kindAt('frozen')], ['frozen', 'frozen'], 'the content runs share is a part of its own');
     assert.equal(partOf('sessions'), 'other', 'the sessions are no folder of the store: a name so called is any other name');
   });
   test('every kind is inside one part, and a root is of a kind of its own part', () => {
@@ -75,7 +76,7 @@ describe('`partOf`, `kindAt`, `kindIn` and `runOf`: the part, the kind and the r
       ['engine-other', 'harness-records', 'checks', 'series', 'other'],
     );
   });
-  test("inside a run's folder, its handed files, agents and inputs are their kinds, and a picture is one only among the handed", () => {
+  test("inside a run's folder, its handed files and inputs are their kinds, and a former agents folder is no kind, and a picture is one only among the handed", () => {
     const under = (path: string[], start: DiskKind = 'runs-other') => path.reduce<DiskKind>(kindIn, start) satisfies DiskKind;
     assert.deepEqual(
       [
@@ -89,7 +90,7 @@ describe('`partOf`, `kindAt`, `kindIn` and `runOf`: the part, the kind and the r
         ['work', 'artifacts', 'x.png'],
         ['brief-copy.txt'],
       ].map((names) => under(names)),
-      ['pictures', 'pictures', 'handed', 'handed', 'agents', 'agents', 'inputs', 'pictures', 'runs-other'],
+      ['pictures', 'pictures', 'handed', 'handed', 'runs-other', 'runs-other', 'inputs', 'pictures', 'runs-other'],
     );
     assert.deepEqual(
       [['artifact', 'x.png'], ['artifacts.png'], ['shot.png'], ['constructor', 'x.png']].map((names) => under(names)),
@@ -172,7 +173,7 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
     const walked: Walked = {
       bytes: [4 + 30 + 60 + 10, 4 + 5],
       kinds: [
-        { 'runs-other': 4, pictures: 30, handed: 60, agents: 10 },
+        { 'runs-other': 4, pictures: 30, handed: 60, inputs: 10 },
         { 'runs-other': 4, handed: 5 },
       ],
       unread: [2, 0],
@@ -183,7 +184,7 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
       { part: 'runs', kind: 'runs-other', factory: 'nemia', bytes: 4, unread: 2 },
       { part: 'runs', kind: 'pictures', factory: 'nemia', bytes: 30, unread: 0 },
       { part: 'runs', kind: 'handed', factory: 'nemia', bytes: 60, unread: 0 },
-      { part: 'runs', kind: 'agents', factory: 'nemia', bytes: 10, unread: 0 },
+      { part: 'runs', kind: 'inputs', factory: 'nemia', bytes: 10, unread: 0 },
       { part: 'runs', kind: 'runs-other', factory: 'pipao', bytes: 4, unread: 0 },
       { part: 'runs', kind: 'handed', factory: 'pipao', bytes: 5, unread: 0 },
     ]);
@@ -210,7 +211,7 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
     );
     assert.deepEqual(
       unreadByPart(entries).map(({ part, unread }) => `${part} ${unread}`),
-      ['worktrees 0', 'runs 4', 'engine 1', 'sessions 0', 'checks 0', 'series 0', 'other 0'],
+      ['worktrees 0', 'runs 4', 'frozen 0', 'engine 1', 'sessions 0', 'checks 0', 'series 0', 'other 0'],
       'every part is said, zero where all read',
     );
   });

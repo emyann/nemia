@@ -127,7 +127,8 @@ function upStats(home: string) {
 }
 
 /**
- * `nemia up`: the headless daemon, a pass every interval until it is stopped, or `--stats`. It refuses its interval (`everyOf`) and its
+ * `nemia up`: the headless daemon, passes as the work wakes them, its lease beaten every interval, until it is stopped, or
+ * `--stats`. It refuses its interval (`everyOf`) and its
  * ceilings (`ceilings`) before it takes the store, then runs the daemon's verb (`up`) as `nemia up` under `runMain`, its passes
  * said through the process's telemetry (`telemetryLayer`), its feed's lines published to its live readers (`feedHubLayer`) and its loops
  * woken by the writes of its own process (`storeWritesLayer`). A queued

@@ -4,7 +4,7 @@
  * waits for a key, a key added after a delay, and a key added again after a failure, the wait longer for each failure (`retryDelay`)
  * until the key is forgotten. A store: it keeps its state in the process and reads no file.
  */
-import { Deferred, Duration, Effect } from 'effect';
+import { Deferred, Duration, Effect, FiberMap } from 'effect';
 import { EMPTY_QUEUE, RETRY_BASE_MS, RETRY_MAX_MS, retryDelay, workQueueStep, type QueueMove, type QueueState } from './workqueue.ts';
 
 /** A work queue of run keys: what `makeWorkQueue` answers. */
@@ -19,6 +19,13 @@ type WorkQueue = {
   done: (key: string) => Effect.Effect<void>;
   /** Adds a key once `delay` has passed. */
   addAfter: (key: string, delay: Duration.Input) => Effect.Effect<void>;
+  /**
+   * Holds one timer for a key, which adds it once `delay` milliseconds have passed: a number replaces the key's timer, null takes it back.
+   * A key's timer is armed by every step that judges it, so what the clock alone changes wakes it at that instant and no poll does.
+   */
+  armAt: (key: string, delay: number | null) => Effect.Effect<void>;
+  /** The keys holding a timer that has not fired. */
+  armed: Effect.Effect<readonly string[]>;
   /** Adds a key after the wait its failures so far call for (`retryDelay`), and counts one more failure. */
   addRateLimited: (key: string) => Effect.Effect<void>;
   /** Clears a key's failures: its next failure waits the base again. It does not end the worker's hold on the key (`done`). */
@@ -43,6 +50,7 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
     let down = false;
     let waiters: Deferred.Deferred<void>[] = [];
     const failed = new Map<string, number>();
+    const timers = yield* FiberMap.make<string>();
     const wake = Effect.suspend(() => {
       const woken = waiters;
       waiters = [];
@@ -72,6 +80,10 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
     });
     const addAfter = (key: string, delay: Duration.Input) =>
       Effect.sleep(delay).pipe(Effect.andThen(add(key)), Effect.forkIn(scope), Effect.asVoid);
+    const armAt = (key: string, delay: number | null) =>
+      delay === null
+        ? FiberMap.remove(timers, key)
+        : FiberMap.run(timers, key)(Effect.sleep(delay).pipe(Effect.andThen(add(key)))).pipe(Effect.asVoid);
     yield* Effect.addFinalizer(() =>
       Effect.suspend(() => {
         down = true;
@@ -84,6 +96,8 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
       take,
       done: (key) => Effect.andThen(move({ kind: 'done', key }), wake),
       addAfter,
+      armAt,
+      armed: Effect.sync(() => [...timers].map(([key]) => key)),
       addRateLimited: (key) =>
         Effect.suspend(() => {
           const before = failed.get(key) ?? 0;

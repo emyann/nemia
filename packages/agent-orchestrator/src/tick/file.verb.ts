@@ -49,7 +49,7 @@ import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/p
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
 import { artifactsDir, inputsDir } from '../record/record.store.ts';
-import { carriedFilesDir, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import {
   cutNotes,
@@ -697,8 +697,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       workspace,
       files,
       closeout: closeout && writeCheckCloseout(home, taskId, closeout),
-      ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
-      ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
+      ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
+      ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
     }),
     WF_CHECK: check.name,
     [SESSION_TOKEN]: yield* sessionTokenFor(run, step, taskId, tryOf(run, name)),

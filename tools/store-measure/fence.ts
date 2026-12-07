@@ -412,6 +412,9 @@ export type ClassTotals = Record<ReadClass, { reads: number; rows: number }>;
 export const emptyTotals = () =>
   ({
     finished: { reads: 0, rows: 0 },
+    journal: { reads: 0, rows: 0 },
+    status: { reads: 0, rows: 0 },
+    keys: { reads: 0, rows: 0 },
     open: { reads: 0, rows: 0 },
     probe: { reads: 0, rows: 0 },
     store: { reads: 0, rows: 0 },
@@ -442,8 +445,15 @@ function fenceReads(state: FenceState) {
     );
 }
 
-/** What a read of the copy is classed as, by the seed's ids (`readClassOf`). */
-export type ReadClass = 'finished' | 'open' | 'probe' | 'store';
+/**
+ * What a read of the copy is classed as, by the seed's ids (`readClassOf`): of a finished run, its whole records, asks, marks and files
+ * (`finished`), a settled task's journal under the engine's root (`journal`), its status record's value (`status`) and a keyspace row
+ * read without its value (`keys`).
+ */
+export type ReadClass = 'finished' | 'journal' | 'status' | 'keys' | 'open' | 'probe' | 'store';
+
+/** The classes that are reads of a finished run, in the order a report names them. */
+export const FINISHED_CLASSES = ['finished', 'journal', 'status', 'keys'] as const satisfies readonly ReadClass[];
 
 /**
  * The prefix of the id of each run the seed writes finished, and of each it leaves in flight; `measure-probe-` begins the id of each run
@@ -452,15 +462,21 @@ export type ReadClass = 'finished' | 'open' | 'probe' | 'store';
 export const SEEDED = { finished: 'measure-done-', open: 'measure-open-', probe: 'measure-probe-' } as const;
 
 /**
- * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed, an open one, one of the
- * measure's probes, or anything else of the store. Task ids embed their run's id, so one prefix classes a run's key, record, journal
- * and files alike.
+ * What a read of `keyOrPath` (a keyspace key or a path) was a read of: a finished run of the seed (its journal and its status
+ * apart from the rest; a settled task's run file under the engine's `runs` folder is its journal's too), an open one, one of the
+ * measure's probes, or anything else of the store. Task ids embed their run's id (the engine's file names spell its hyphens as
+ * underscores), so one prefix classes a run's key, record, journal and files alike.
  * @param keyOrPath The keyspace key, or the path, that was read.
  */
 export function readClassOf(keyOrPath: string) {
-  if (keyOrPath.includes(SEEDED.finished)) return 'finished' satisfies ReadClass;
-  if (keyOrPath.includes(SEEDED.open)) return 'open' satisfies ReadClass;
-  if (keyOrPath.includes(SEEDED.probe)) return 'probe';
+  const named = keyOrPath.replaceAll('_', '-');
+  if (named.includes(SEEDED.finished)) {
+    if (keyOrPath.includes('/tasks/') || keyOrPath.includes('/engine/runs/')) return 'journal' satisfies ReadClass;
+    if (keyOrPath.includes('/registry/runstatus/')) return 'status';
+    return 'finished';
+  }
+  if (named.includes(SEEDED.open)) return 'open' satisfies ReadClass;
+  if (named.includes(SEEDED.probe)) return 'probe';
   return 'store';
 }
 
@@ -510,7 +526,9 @@ function fenceRows(state: FenceState) {
     const name = state.mode === undefined ? undefined : (row as { name?: unknown } | undefined)?.name;
     if (typeof name !== 'string') return;
     state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
-    state.totals[readClassOf(name)].rows += 1;
+    const read = readClassOf(name);
+    const keyOnly = typeof row === 'object' && row !== null && !('value' in row);
+    state.totals[keyOnly && (read === 'finished' || read === 'status') ? 'keys' : read].rows += 1;
   };
   for (const call of ['all', 'get'])
     replace(

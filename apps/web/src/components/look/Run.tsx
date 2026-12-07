@@ -48,6 +48,7 @@ export type RunProps = {
   ringed?: 'focus' | 'yours';
   still?: string;
   noteWidth?: number;
+  stacked?: boolean;
   children?: ReactNode;
   className?: string;
 };
@@ -294,18 +295,38 @@ export function noteColumnWidth(runs: readonly PartRun[]) {
  * The run as a row of the runs table, two columns. Its first cell holds three lines — the title; the id, factory / workflow and labels;
  * the clock glyph with the time at work, then the cost — and beside the title, unboxed, what the run waits on (its words, or a hold's
  * note, then who has it in hand) in a sub-column of its own, so it adds no height. Where the cell is narrow (under 36rem) the note stands
- * under the title. The note is `noteWidth` wide where given (`noteColumnWidth`), the same for every row. Its second cell is the run's
- * graph at S with its marks (who waits on it, the step's budget ring) beside it.
+ * under the title. Where the table is too narrow for its two columns (`stacked`) the row is one cell: the text, then the graph under
+ * it at the text's left edge with its marks beside it. The note is `noteWidth` wide where given (`noteColumnWidth`), the same for every
+ * row. Its second cell is the run's graph at S with its marks (who waits on it, the step's budget ring) beside it.
  * The row opens the run's page, as its title does, on a press or Enter, through the board's router (the kit's interactive row, with its
  * hover, pressed and focus states); a control inside it does its own thing.
  *
  * Departures from the design system: the first cell's two-part grid and its third line are hand markup, since the kit has no list row
  * with a sub-column, and the clock glyph (lucide's `Clock`, 14 px, in the ink of a meta line) is hand-placed beside kit text.
  */
-function RunRow({ run, asOf, among = [], wrap, still, noteWidth, look }: RunProps & { look: Look }) {
+function RunRow({ run, asOf, among = [], wrap, still, noteWidth, stacked = false, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
   const note = look.now.words.length > 0 || run.holding || run.assignee;
+  const now = (
+    <span data-now={look.now.tone} className={cn('flex items-start gap-3', stacked && 'flex-wrap')}>
+      <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
+        <GraphMark size="s" run={run} wrap={wrap} />
+      </span>
+      <span data-run-marks className="flex shrink-0 flex-col items-start gap-1.5">
+        {waiters > 0 && (
+          <span {...saying('waitedBy')} className="inline-flex">
+            <Fan count={waiters} />
+          </span>
+        )}
+        {look.now.budget && (
+          <span {...saying('budget')} className="inline-flex">
+            <Ring budget={look.now.budget} />
+          </span>
+        )}
+      </span>
+    </span>
+  );
   return (
     <Row
       id={run.id}
@@ -344,26 +365,9 @@ function RunRow({ run, asOf, among = [], wrap, still, noteWidth, look }: RunProp
             </span>
           </span>
         </span>
+        {stacked && <div className="mt-3">{now}</div>}
       </Cell>
-      <Cell className="py-3 align-top">
-        <span data-now={look.now.tone} className="flex items-start gap-3">
-          <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
-            <GraphMark size="s" run={run} wrap={wrap} />
-          </span>
-          <span data-run-marks className="flex shrink-0 flex-col items-start gap-1.5">
-            {waiters > 0 && (
-              <span {...saying('waitedBy')} className="inline-flex">
-                <Fan count={waiters} />
-              </span>
-            )}
-            {look.now.budget && (
-              <span {...saying('budget')} className="inline-flex">
-                <Ring budget={look.now.budget} />
-              </span>
-            )}
-          </span>
-        </span>
-      </Cell>
+      {!stacked && <Cell className="py-3 align-top">{now}</Cell>}
     </Row>
   );
 }

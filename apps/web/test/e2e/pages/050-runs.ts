@@ -1129,6 +1129,8 @@ async function rowsAlign(page: Page) {
           graph: graph ? Math.round(graph.getBoundingClientRect().left) : null,
           graphRight: graph ? graph.getBoundingClientRect().right : 0,
           scrolls: graph ? graph.scrollWidth > graph.clientWidth + 1 : false,
+          stacked: row.querySelectorAll('td').length === 1,
+          graphTop: graph ? graph.getBoundingClientRect().top : 0,
           marksLeft: marks ? marks.left : null,
           marksRight: marks ? marks.right : null,
           room,
@@ -1141,7 +1143,13 @@ async function rowsAlign(page: Page) {
   if (rows.length < 2) throw new Refused(`the runs in flight hold at least two judged rows — found ${rows.length}`);
   const noted = rows.filter((row) => row.note !== null);
   if (noted.length < 2) throw new Refused(`at least two rows in flight hold a note, or the notes prove nothing — ${noted.length}`);
-  for (const edge of ['title', 'graph'] as const) {
+  for (const row of rows.filter((one) => one.stacked)) {
+    if (row.graph === null || Math.abs(row.graph - (row.title ?? 0)) > 1)
+      throw new Refused(`a stacked row's graph stands at its text's left edge — ${row.id} graph ${row.graph}, title ${row.title}`);
+    if (row.graphTop < row.titleBottom) throw new Refused(`a stacked row's graph stands under its text — ${row.id}`);
+  }
+  if (rows.some((row) => row.stacked !== rows[0]!.stacked)) throw new Refused('every row in flight stacks, or none does');
+  for (const edge of (rows[0]!.stacked ? ['title'] : ['title', 'graph']) as Array<'title' | 'graph'>) {
     const at = rows.map((row) => row[edge]);
     if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
       throw new Refused(
@@ -1156,10 +1164,11 @@ async function rowsAlign(page: Page) {
         `the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`,
       );
   }
+  const sideBySide = !rows[0]!.stacked;
   const ends = rows.map((row) => Math.max(row.graphRight, row.marksRight ?? 0));
   const widest = Math.max(...ends);
   const room = Math.max(...rows.map((row) => row.room));
-  if (room - widest > 24)
+  if (sideBySide && room - widest > 24)
     throw new Refused(`the Now column is no wider than its widest graph and marks — ${Math.round(room - widest)}px of it holds nothing`);
   const wide = rows.filter((row) => row.note !== null && !row.under);
   const edges = wide.map((row) => Math.round(row.note!.left));
@@ -1194,7 +1203,10 @@ async function flightWhole(page: Page) {
   }
 }
 
-/** At 390 wide nothing breaks: the document does not scroll sideways, the cards stack, and each table scrolls inside its frame. */
+/**
+ * At 390 wide nothing breaks: the document does not scroll sideways, the cards stack, the runs in flight
+ * stack in one column, and the finished table scrolls inside its frame.
+ */
 async function narrow(page: Page) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };
   await page.setViewportSize({ width: 390, height: 844 });
@@ -1208,11 +1220,13 @@ async function narrow(page: Page) {
       .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
     if (new Set(lefts).size !== 1)
       throw new Refused(`at 390 wide the cards stack in one column — their left edges are ${lefts.join(', ')}`);
-    const boxes = await page
-      .locator('[data-table-box]')
-      .evaluateAll((all) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const));
-    if (boxes.length !== 2 || boxes.some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
-      throw new Refused(`at 390 wide each table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
+    const read = (all: Element[]) => all.map((box) => [box.scrollWidth, box.clientWidth, getComputedStyle(box).overflowX] as const);
+    const flight = await section(page, 'in-flight').locator('[data-table-box]').evaluateAll(read);
+    if (flight.length !== 1 || flight.some(([wide, shown]) => wide > shown + 1))
+      throw new Refused(`at 390 wide the runs in flight stack and the table does not scroll sideways — ${JSON.stringify(flight)}`);
+    const boxes = await page.locator('[data-table-box]').evaluateAll(read);
+    if (boxes.length !== 2 || boxes.slice(1).some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
+      throw new Refused(`at 390 wide the finished table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
     await flightWhole(page);
     await rowsAlign(page);
   } finally {

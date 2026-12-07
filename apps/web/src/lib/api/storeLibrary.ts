@@ -26,7 +26,7 @@ export type LibraryItem = {
 type Held = {
   metadata: { name: string };
   spec?: { description?: string | null };
-  status: { origin: string; factories?: readonly string[]; builtinChanged?: boolean};
+  status: { origin: string; factories?: readonly string[]; builtinChanged?: boolean };
 };
 
 /** `one` of `kind` as a library item, the builtin's origin kept and every other said the user library's. */

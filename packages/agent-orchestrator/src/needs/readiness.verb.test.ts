@@ -281,7 +281,10 @@ test("a need of a factory whose places are not trusted is unknown, its check nev
   const repo = fs.mkdtempSync(path.join(ROOT, 'stray-'));
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\nneeds:\n  - name: stray-tool\n    message: the tool\n    check: touch ran\n---\n');
+  fs.writeFileSync(
+    path.join(dir, 'WORKFLOW.md'),
+    '---\ndescription: A test workflow.\nneeds:\n  - name: stray-tool\n    message: the tool\n    check: touch ran\n---\n',
+  );
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   createFactoryAt(ROOT, { name: 'stray', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   const toolchain: Need = { name: 'toolchain', message: 'the toolchain', check: 'touch ran-here', scope: 'repository' };
@@ -646,7 +649,15 @@ test("a workflow's need of scope repository is read in its factory's repository,
   ];
   fs.writeFileSync(
     path.join(dir, 'WORKFLOW.md'),
-    ['---', 'description: A test workflow.', 'needs:', ...need('scoped-tool', '    scope: repository'), ...need('unscoped-tool'), '---', ''].join('\n'),
+    [
+      '---',
+      'description: A test workflow.',
+      'needs:',
+      ...need('scoped-tool', '    scope: repository'),
+      ...need('unscoped-tool'),
+      '---',
+      '',
+    ].join('\n'),
   );
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   fs.writeFileSync(path.join(repo, 'only-here'), '');

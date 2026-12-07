@@ -172,8 +172,8 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
 
 /**
  * The spec the definition `kind` will hold once a proposal's `spec` is applied over `before`, as apply merges it: a Factory's parts it
- * names over those it holds; a Workflow's description, needs, body and other files, and an Agent's `overridable:`, kept where the proposal leaves them out;
- * any other spec as proposed. Undefined where the
+ * names over those it holds; a Workflow's description, needs, body and other files, and an Agent's `overridable:`, kept where the
+ * proposal leaves them out; any other spec as proposed. Undefined where the
  * proposal removes the definition.
  * @param kind The definition's kind.
  * @param before Its spec as it stood; undefined where there was none.

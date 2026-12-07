@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fansOut, parseWorkflow, WorkflowError } from '../src/workflow.ts';
-import { workflowBody, workflowDescription, workflowFolder, workflowNeeds, workflowPageRefused } from '../src/folder/folder.store.ts';
+import { workflowBody, workflowDescription, workflowFolder, workflowPageRefused } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
@@ -132,7 +132,9 @@ test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page
 
   assert.equal(workflowDescription(folder({ 'implement.md': '---\nplace: git\n---\nImplement it.\n' })), null, 'no page: no description');
   assert.equal(
-    workflowDescription(folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' })),
+    workflowDescription(
+      folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' }),
+    ),
     null,
     'a README says nothing of the workflow',
   );
@@ -156,16 +158,25 @@ test('a folder with no page, no description or a description over two lines says
 
 test('the parts of a page, read and written: a part given is written, a part left out kept, nothing changed writes nothing', () => {
   const tool = { name: 'tool', message: 'the tool', check: 'command -v tool' };
-  const onDisk = '---\ndescription: Plan.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\nowner: ops\n---\n# dev\n';
+  const onDisk =
+    '---\ndescription: Plan.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\nowner: ops\n---\n# dev\n';
   assert.deepEqual(workflowPageParts(onDisk).others, { owner: 'ops' });
   assert.equal(workflowPageComposed(onDisk, {}), undefined, 'none given: nothing to write');
-  assert.equal(workflowPageComposed(onDisk, { description: 'Plan.', needs: [tool], body: '# dev\n' }), undefined, 'the parts read and given back: nothing to write');
+  assert.equal(
+    workflowPageComposed(onDisk, { description: 'Plan.', needs: [tool], body: '# dev\n' }),
+    undefined,
+    'the parts read and given back: nothing to write',
+  );
   const bodyOnly = workflowPageComposed(onDisk, { body: '# again\n' }) ?? '';
   assert.equal(bodyOnly, onDisk.replace('# dev', '# again'), "a body alone: the page's frontmatter is kept, in its order");
   const none = workflowPageComposed(onDisk, { needs: [] }) ?? '';
   assert.doesNotMatch(none, /needs/, 'an empty list takes the needs away');
-  assert.match(none, /owner: ops/, "and keeps the other keys");
-  assert.equal(workflowPageComposed('', { description: 'New.', body: null }), '---\ndescription: New.\n---\n', 'a folder with no page yet: the given parts');
+  assert.match(none, /owner: ops/, 'and keeps the other keys');
+  assert.equal(
+    workflowPageComposed('', { description: 'New.', body: null }),
+    '---\ndescription: New.\n---\n',
+    'a folder with no page yet: the given parts',
+  );
   assert.equal(workflowPageRefusal({ found: true, description: 'a\nb' })?.reason, 'description-lines');
 });
 

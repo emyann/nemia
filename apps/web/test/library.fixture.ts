@@ -245,7 +245,11 @@ export const workflowObject = (listing: WorkflowListing = workflow(), namespace 
     apiVersion: 'nemia/v1',
     kind: 'Workflow',
     metadata: { name: listing.name, namespace, creationTimestamp: MADE, resourceVersion: listing.version },
-    spec: { ...(listing.description === null ? {} : { description: listing.description }), ...(listing.body === null ? {} : { body: listing.body }), steps: listing.steps.map(writtenStepOf) },
+    spec: {
+      ...(listing.description === null ? {} : { description: listing.description }),
+      ...(listing.body === null ? {} : { body: listing.body }),
+      steps: listing.steps.map(writtenStepOf),
+    },
     status: {
       origin: listing.from,
       dir: listing.dir,

@@ -27,7 +27,9 @@ type StepSource = {
   passed?: HarnessPassed;
 };
 
-/** A workflow of the repository: its folder, what its page says (description, needs and body), its steps, and the other files of its folder, by path in it. */
+/**
+ * A workflow of the repository: its folder, what its page says (description, needs and body), its steps, and the other files of its
+ * folder, by path in it. */
 export type WorkflowSource = {
   name: string;
   dir: string;
@@ -323,7 +325,12 @@ function gatherWorkflow(source: Source, workflow: WorkflowSource, into: Gathered
       return [];
     }
   });
-  into.files.push({ path: `${folder}/workflow.yaml`, document: documentOf('Workflow', workflow.name, workflow.description, { steps, ...(workflow.needs.length > 0 && { needs: workflow.needs }) }),
+  into.files.push({
+    path: `${folder}/workflow.yaml`,
+    document: documentOf('Workflow', workflow.name, workflow.description, {
+      steps,
+      ...(workflow.needs.length > 0 && { needs: workflow.needs }),
+    }),
   });
   if (workflow.body !== null) into.files.push({ path: `${folder}/WORKFLOW.md`, text: workflow.body });
   for (const other of workflow.others) {
@@ -378,8 +385,8 @@ function gatherSkills(source: Source, into: Gathered) {
  * The draft of the template `source.template`: each workflow, the agents its steps are filled by, the skills those agents and steps name
  * (a place skill and a builtin skill of Nemia left out), and the manifest with every hire, a factory's and the steps' own, and the
  * factory's revisions policy where it says one; NEMIA.md from the factory's instruction,
- * and RULES.md from its rules.
- * Refused, each by name, nothing to write: a key the template has no place for, a step filled twice, an agent or a skill not found.
+ * and RULES.md from its rules. Refused, each by name, nothing to write: a key the template has no place for, a step filled twice, an
+ * agent or a skill not found.
  * @param source What the draft is made from: the template's name, its workflows and factory, and how each agent and skill named is found.
  */
 export function draftOf(source: Source) {

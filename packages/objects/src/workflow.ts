@@ -1,8 +1,9 @@
 /**
  * The Workflow: a folder of steps a factory resolves, served as an object in the factory's namespace (`default` for the api's repository
- * and your library). Its `spec` is what its files hold, the shape a proposal carries: its description, its machine needs and its body (`WORKFLOW.md`), its steps in their files' order,
- * each with the keys its own file writes and its own note, and its other files. Its `status` is what Nemia works out of it: where it was
- * found (`origin`), its typed graph (every node with its kind, decision 12),
+ * and your library). Its `spec` is what its files hold, the shape a proposal carries: its description, its machine needs and its
+ * body (`WORKFLOW.md`), its steps in their files' order, each with the keys its own file writes and its own note, and its other
+ * files. Its `status` is what Nemia works out of it: where it was found (`origin`), its typed graph (every node with its kind,
+ * decision 12),
  * each step resolved — its keys with its agent's, what its agent is told, the agent the factory hires into it,
  * its told layers and MCP servers — the schemas beside it, and why a run of it cannot start in the factory.
  *
@@ -458,9 +459,9 @@ export type Need = typeof Need.Type;
  * A workflow as its files hold it, the shape a proposal carries: the three parts of its page, `WORKFLOW.md` (its `description`, one line
  * saying what it is for; its machine `needs`; and its `body`, markdown written for a reader choosing a workflow), each step's file
  * in file-name order, and the folder's other text files (`files`, sorted by name). Proposing back what is read changes nothing. A part
- * a write gives is written as given and a part it leaves out is kept (`workflow-page-written`, the orchestrator's contract). Given on a write, `files` is their
- * whole set, as a Kubernetes replace is: a text file of the folder that is no markdown and is not named is removed, a file that is not
- * text is never touched; left out, the folder's other files stay.
+ * a write gives is written as given and a part it leaves out is kept (`workflow-page-written`, the orchestrator's contract). Given
+ * on a write, `files` is their whole set, as a Kubernetes replace is: a text file of the folder that is no markdown and is not named
+ * is removed, a file that is not text is never touched; left out, the folder's other files stay.
  */
 export const WorkflowSpec = Schema.Struct({
   description: Schema.optionalKey(
@@ -471,7 +472,8 @@ export const WorkflowSpec = Schema.Struct({
   ),
   needs: Schema.optionalKey(
     Schema.Array(Need).annotate({
-      description: "The machine needs its WORKFLOW.md's frontmatter declares (`needs:`); given on a write, their whole list, an empty one taking them away.",
+      description:
+        "The machine needs its WORKFLOW.md's frontmatter declares (`needs:`); given on a write, their whole list, an empty one taking them away.",
     }),
   ),
   body: Schema.optionalKey(

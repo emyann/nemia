@@ -447,6 +447,16 @@ export const descriptionSent = (draft: string, workflow: Pick<WorkflowListing, '
 export const bodySent = (draft: string, workflow: Pick<WorkflowListing, 'body'>) => (draft === (workflow.body ?? '') ? undefined : draft);
 
 /**
+ * Whether the page's description or body, as the draft has them, differ from the folder as it was listed.
+ *
+ * @param description The draft's description.
+ * @param body The draft's body.
+ * @param workflow The workflow as it was last read.
+ */
+export const pageUnsaved = (description: string, body: string, workflow: Pick<WorkflowListing, 'description' | 'body'>) =>
+  descriptionSent(description, workflow) !== undefined || bodySent(body, workflow) !== undefined;
+
+/**
  * The draft as a save puts it: each step in the listing's shape, a pasted schema's file named by its `output:`.
  * @param steps The draft's steps.
  */
@@ -460,8 +470,9 @@ export const toPut = (steps: readonly DraftStep[]) =>
 export type WorkflowSaved = { workflow: WorkflowListing; written: string[]; kept: string[]; removed: string[] };
 
 /**
- * The files a save of `steps` and the page's parts (sent, `descriptionSent`, `bodySent`) writes over the folder `base` was listed as: each step
- * changed or added and each schema pasted written, WORKFLOW.md when a part was sent, each step as it was left, and each step listed and gone removed.
+ * The files a save of `steps` and the page's parts (sent, `descriptionSent`, `bodySent`) writes over the folder `base` was listed
+ * as: each step changed or added and each schema pasted written, WORKFLOW.md when a part was sent, each step as it was left, and each
+ * step listed and gone removed.
  * @param steps The draft's steps, as saved.
  * @param pageSent Whether the save sent a description or a body.
  * @param base The folder as listed when the draft was drawn, its steps read.

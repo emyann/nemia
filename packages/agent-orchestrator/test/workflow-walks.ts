@@ -178,7 +178,9 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'a new workflow: every file written',
       walk: (side) => {
-        const { dir, written, kept, removed } = done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n')));
+        const { dir, written, kept, removed } = done(
+          side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n')),
+        );
         return { dir, written, kept, removed };
       },
       says: { dir: '<root>/workflows/dev', written: ['WORKFLOW.md', 'build.md', 'plan.md'], kept: [], removed: [] },

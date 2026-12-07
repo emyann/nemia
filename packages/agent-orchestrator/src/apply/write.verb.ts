@@ -123,12 +123,13 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
       );
 
 /**
- * A Workflow of the factory's tree written or removed. Its page, WORKFLOW.md, is written as the api's write writes it (`workflowPageOf`): each of its
- * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte for byte. A spec that gives `files` gives the whole set of the folder's other
+ * A Workflow of the factory's tree written or removed. Its page, WORKFLOW.md, is written as the api's write writes it
+ * (`workflowPageOf`): each of its
+ * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte
+ * for byte. A spec that gives `files` gives the whole set of the folder's other
  * text files, so one it leaves out is removed (`whole`); one that gives none leaves them as they are. Its steps are judged against the
  * agents and the hires of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds), the tree an
- * upgrade composes, else
- * against the factory's tree and its hires.
+ * upgrade composes, else against the factory's tree and its hires.
  */
 const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) =>
   Effect.gen(function* () {

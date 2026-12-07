@@ -144,7 +144,9 @@ export function writeWorkflowAt(
     return written.push(file);
   };
   const names = new Set(texts.map(([name]) => `${name}.md`));
-  const removed = entries.filter((e) => e.isFile() && e.name.endsWith('.md') && !isReadme(e.name) && !isWorkflowPage(e.name) && !names.has(e.name)).map((e) => e.name);
+  const removed = entries
+    .filter((e) => e.isFile() && e.name.endsWith('.md') && !isReadme(e.name) && !isWorkflowPage(e.name) && !names.has(e.name))
+    .map((e) => e.name);
   for (const file of removed) fs.rmSync(path.join(at, file));
   for (const [name, text] of texts) {
     const step = parsed.find((s) => s.name === name);
@@ -181,9 +183,10 @@ function droppedOf(at: string, entries: readonly fs.Dirent[], carried: ReadonlyM
 }
 
 /**
- * Why a write of the folder `at` follows a link, or undefined where it follows none: a carried file's name, or a `.md` — the WORKFLOW.md only
- * where one is written (`withPage`) — that is a link among its `entries`. A write follows a link, so it would write into whatever it
- * points at, outside the folder, and a link is not a file the write removes, so it would be left behind where its step went.
+ * Why a write of the folder `at` follows a link, or undefined where it follows none: a carried file's name, or a `.md` — the
+ * WORKFLOW.md only where one is written (`withPage`) — that is a link among its `entries`. A write follows a link, so it would write
+ * into whatever it points at, outside the folder, and a link is not a file the write removes, so it would be left behind where its
+ * step went.
  */
 function linkedRefusal(at: string, entries: readonly fs.Dirent[], withPage: boolean, files: readonly { path: string }[]) {
   const carried = entries.find((e) => e.isSymbolicLink() && files.some((file) => file.path === e.name));

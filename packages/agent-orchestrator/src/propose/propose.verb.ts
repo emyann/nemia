@@ -265,7 +265,9 @@ const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonl
   const { description, needs, body, ...rest } = spec;
   const kept = (given: unknown, was: unknown) => (given === undefined ? was : given);
   const parts = { description: kept(description, now?.description), needs: kept(needs, now?.needs), body: kept(body, now?.body) };
-  const present = Object.entries(parts).filter(([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0));
+  const present = Object.entries(parts).filter(
+    ([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0),
+  );
   return { ...rest, ...Object.fromEntries(present) };
 };
 

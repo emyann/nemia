@@ -194,8 +194,9 @@ export type StepTold = {
 export type Told = StepTold & PlaceTold;
 
 /**
- * For a judge (`route: judge`), what each workflow a node after it routes to says it is for: its page's description and body (`WORKFLOW.md`), read from the
- * folder beside the run's own workflow, where a team keeps its workflows. Empty for any other step, and for a workflow with no description.
+ * For a judge (`route: judge`), what each workflow a node after it routes to says it is for: its page's description and body
+ * (`WORKFLOW.md`), read from the folder beside the run's own workflow, where a team keeps its workflows. Empty for any other step,
+ * and for a workflow with no description.
  * @param run The run, whose workflow folder's siblings are read.
  * @param steps The steps the run is judged by.
  * @param step The step asked of.

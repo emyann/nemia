@@ -569,7 +569,7 @@ test('REFUSED as it is written: a workflow the Workflow door refuses leaves the 
   const tree = factory('failing');
   const was = planIn(tree);
   const object = await devChanged('failing', 'x\n');
-  const spec = object.spec as { steps: { name: string; keys: Record<string, unknown>; body: string }[] };
+  const spec = object.spec;
   const placeless = { ...object, spec: { ...spec, steps: spec.steps.map((st) => ({ ...st, keys: { budget: 5 } })) } };
   const p = await run(proposeProgram(OWNER, 'failing', { objects: [placeless] }, PLACE));
   const after = await run(approveProgram(OWNER, 'failing', p.metadata.name, PLACE));

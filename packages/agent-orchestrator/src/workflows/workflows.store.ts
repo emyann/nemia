@@ -1,7 +1,7 @@
 /**
- * The Workflow door: the one way a program reads and writes a workflow — its folder of markdown, its steps and its WORKFLOW.md page — an Effect
- * service, `WorkflowDoor`, whose methods take a workflow's folder as `WorkflowDir` and answer an Effect failing with a refusal. Its pattern
- * is the Factory door's (`src/door/door.store.ts`, `src/factory/door/factories.store.ts`).
+ * The Workflow door: the one way a program reads and writes a workflow — its folder of markdown, its steps and its WORKFLOW.md page
+ * — an Effect service, `WorkflowDoor`, whose methods take a workflow's folder as `WorkflowDir` and answer an Effect failing with a
+ * refusal. Its pattern is the Factory door's (`src/door/door.store.ts`, `src/factory/door/factories.store.ts`).
  *
  * Two layers: the files (`workflowFiles`, over `folder.store.ts`, `version.store.ts` and `write.store.ts` at a store's root, so a folder is
  * the very bytes today's writer writes), and the memory stand-in (`workflowDoorMemory`, `memory.store.ts`), which a test gives its
@@ -30,7 +30,17 @@ import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts'
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
 import type { StepDraft } from '../workflow/index.ts';
 import type { Places } from '../skills/read.store.ts';
-import { isMarkdown, textIn, workflowPageParts, workflowPageRefusal, workflowPageRefusalMessage, workflowVersionRefusal, type Fills, type Found, type WorkflowThere } from '../folder/folder.ts';
+import {
+  isMarkdown,
+  textIn,
+  workflowPageParts,
+  workflowPageRefusal,
+  workflowPageRefusalMessage,
+  workflowVersionRefusal,
+  type Fills,
+  type Found,
+  type WorkflowThere,
+} from '../folder/folder.ts';
 import { StepName, Workflow, WorkflowDir, WorkflowName } from '../folder/folder.model.ts';
 import {
   formerKeyLines,
@@ -46,14 +56,16 @@ import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 
-/** A file a draft folder carries beside its steps and WORKFLOW.md — a script its check runs, a schema an `output:` names — by its name in it. */
+/**
+ * A file a draft folder carries beside its steps and WORKFLOW.md — a script its check runs, a schema an `output:` names — by its
+ * name in it. */
 export type CarriedFile = { readonly path: string; readonly text: string };
 
 /**
- * What a workflow is written from: its steps as the builder sends them, its WORKFLOW.md page where one is given, and the other files its draft
- * folder carries where given (`files`), which the command line reads off `--folder` and a Workflow's `spec.files` gives. Where `whole`,
- * the files are the whole set of the folder's other text files: one it does not carry is removed (`writeWorkflowAt`), as a spec's
- * `files` says; the command line's `--folder` never sets it.
+ * What a workflow is written from: its steps as the builder sends them, its WORKFLOW.md page where one is given, and the other
+ * files its draft folder carries where given (`files`), which the command line reads off `--folder` and a Workflow's `spec.files`
+ * gives. Where `whole`, the files are the whole set of the folder's other text files: one it does not carry is removed
+ * (`writeWorkflowAt`), as a spec's `files` says; the command line's `--folder` never sets it.
  */
 export type WorkflowDraft = {
   readonly steps: readonly StepDraft[];
@@ -384,8 +396,7 @@ export const writeWorkflow = writeWorkflowOnDisk;
 /**
  * The steps of the draft folder `folder`, a plain path, read through the Workflow door the program is given with its agents and skills
  * found in `places`, filled with the hires `fills` where it is written for a factory: what `nemia apply -f workflow.yaml`
- * sends the builder.
- * Refused where the folder is no workflow's (`workflowDirAt`) or does not load; anything else dies.
+ * sends the builder. Refused where the folder is no workflow's (`workflowDirAt`) or does not load; anything else dies.
  */
 export const draftSteps = Effect.fn('draftSteps')(function* (folder: string, places: Places, fills?: Fills) {
   const dir = yield* fromThrow(() => workflowDirAt(path.resolve(folder)));

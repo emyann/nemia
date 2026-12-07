@@ -67,12 +67,9 @@ export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets
     const reached = followers.filter((f) => f.when === undefined || f.when.includes(route)).map((f) => described(f, targets));
     return `- \`${route}\`: ${reached.join('; ')}.`;
   });
-  const bodies = [...new Set(followers.flatMap((f) => (f.workflow !== undefined && targets[f.workflow]?.body ? [f.workflow] : [])))].flatMap((workflow) => [
-    `### ${workflow}`,
-    '',
-    (targets[workflow]?.body ?? '').trim(),
-    '',
-  ]);
+  const bodies = [
+    ...new Set(followers.flatMap((f) => (f.workflow !== undefined && targets[f.workflow]?.body ? [f.workflow] : []))),
+  ].flatMap((workflow) => [`### ${workflow}`, '', (targets[workflow]?.body ?? '').trim(), '']);
   return [
     '',
     '## The routes you choose between',

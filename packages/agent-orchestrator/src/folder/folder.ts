@@ -4,7 +4,16 @@
  */
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, isReadme, isWorkflowPage, refuse, SKILLS_FOLDER, type StepSpec } from '../step/step.ts';
+import {
+  AGENTS_FOLDER,
+  CARRIED_FOLDER,
+  FRONTMATTER,
+  isReadme,
+  isWorkflowPage,
+  refuse,
+  SKILLS_FOLDER,
+  type StepSpec,
+} from '../step/step.ts';
 import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
@@ -17,8 +26,9 @@ export type { WorkflowThere, VersionRefused } from '../../contracts/workflow-ver
 
 /**
  * Why `name` cannot be a step's name, or `undefined` when it can. A step is its file, `<name>.md`, in its workflow's folder, and other
- * steps name it in `after:`, `input:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the page's or a README's, and one
- * a list can hold. What `writeWorkflow` refuses a step with before it writes; a folder read from disk has its names from its files already.
+ * steps name it in `after:`, `input:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the page's or
+ * a README's, and one a list can hold. What `writeWorkflow` refuses a step with before it writes; a folder read from disk has its
+ * names from its files already.
  * @param name The name asked for, as given: anything, since a writer's draft is not typed.
  */
 export function stepNameRefusal(name: unknown) {
@@ -143,7 +153,8 @@ export const twiceRefusal = (name: string) => `two steps are named ${name}, and 
  * The files of a folder that are steps: every `.md` but its page (`WORKFLOW.md`) and a README, sorted.
  * @param entries The names the folder holds.
  */
-export const stepFiles = (entries: readonly string[]) => entries.filter((f) => f.endsWith('.md') && !isReadme(f) && !isWorkflowPage(f)).sort();
+export const stepFiles = (entries: readonly string[]) =>
+  entries.filter((f) => f.endsWith('.md') && !isReadme(f) && !isWorkflowPage(f)).sort();
 
 /**
  * What a factory gives one workflow's steps: the agents it hires into them — the factory's name, the workflow's (its folder's name, as a
@@ -310,7 +321,9 @@ export function textIn(bytes: Uint8Array) {
   }
 }
 
-/** A workflow's page read into its parts: the frontmatter's `description` and `needs` as written (not yet checked), its other keys, and its body.
+/**
+ * A workflow's page read into its parts: the frontmatter's `description` and `needs` as written (not yet checked), its other keys,
+ * and its body.
  * @public
  */
 export type WorkflowPageParts = {
@@ -322,27 +335,33 @@ export type WorkflowPageParts = {
 };
 
 /**
- * The parts of a workflow's page, `WORKFLOW.md`'s `text`: the frontmatter's `description:` (null where it is not text or is blank), its `needs:`
- * as written, its other keys, and the markdown below it, null where blank. A page with no frontmatter is a body alone. A frontmatter that
- * does not read says why in `error`, and the page is then a body alone. Pure.
+ * The parts of a workflow's page, `WORKFLOW.md`'s `text`: the frontmatter's `description:` (null where it is not text or is blank),
+ * its `needs:` as written, its other keys, and the markdown below it, null where blank. A page with no frontmatter is a body alone. A
+ * frontmatter that does not read says why in `error`, and the page is then a body alone. Pure.
  * @param text The page's text, frontmatter and all.
  */
-export function workflowPageParts(text: string): WorkflowPageParts {
+export function workflowPageParts(text: string) {
   text = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
   const m = FRONTMATTER.exec(text);
   const rest = m ? text.slice(m[0].length) : text;
   const body = rest.trim() === '' ? null : rest;
-  if (!m) return { description: null, needs: undefined, body, others: {} };
+  if (!m) return { description: null, needs: undefined, body, others: {} } satisfies WorkflowPageParts;
   let values: unknown;
   try {
     values = frontmatterValues(m[1] ?? '');
   } catch (err) {
-    return { description: null, needs: undefined, body, others: {}, error: err instanceof Error ? err.message : String(err) };
+    return {
+      description: null,
+      needs: undefined,
+      body,
+      others: {},
+      error: err instanceof Error ? err.message : String(err),
+    } satisfies WorkflowPageParts;
   }
   const { description, needs, ...others } =
     values !== null && typeof values === 'object' && !Array.isArray(values) ? (values as Record<string, unknown>) : {};
   const line = typeof description === 'string' ? description.replace(/\n+$/, '') : '';
-  return { description: line.trim() === '' ? null : line, needs, body, others };
+  return { description: line.trim() === '' ? null : line, needs, body, others } satisfies WorkflowPageParts;
 }
 
 /**

@@ -278,7 +278,9 @@ test("a workflow's need of scope repository is fixed in its factory's repository
   ];
   fs.writeFileSync(
     path.join(dir, 'WORKFLOW.md'),
-    ['---', 'description: A test workflow.', 'needs:', ...need('inside', '    scope: repository'), ...need('outside'), '---', ''].join('\n'),
+    ['---', 'description: A test workflow.', 'needs:', ...need('inside', '    scope: repository'), ...need('outside'), '---', ''].join(
+      '\n',
+    ),
   );
   createFactoryAt(ROOT, { name: 'scoped', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   await run(trustPlaces([repo]));

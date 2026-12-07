@@ -13,7 +13,10 @@ test("a folder's files as a spec: its steps by name, its page's parts, and its o
   const spec = workflowSpecOf([
     { name: 'route.schema.json', text: '{}' },
     { name: 'b.md', text: '---\nagent: x\n---\nDo b.\n' },
-    { name: 'WORKFLOW.md', text: '---\ndescription: Plan and ship.\nneeds:\n  - {name: shell, message: a shell, check: "true"}\n---\n# dev\n' },
+    {
+      name: 'WORKFLOW.md',
+      text: '---\ndescription: Plan and ship.\nneeds:\n  - {name: shell, message: a shell, check: "true"}\n---\n# dev\n',
+    },
     { name: 'README.md', text: '# Notes\n' },
     { name: 'check.ts', text: 'export {};\n' },
     { name: 'a.md', text: 'Do a.\n' },

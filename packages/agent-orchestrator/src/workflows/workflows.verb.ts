@@ -137,8 +137,8 @@ const StepDrafts = Schema.declare((u: unknown): u is StepDraft[] => Array.isArra
 
 /**
  * What `nemia apply -f workflow.yaml`'s handler takes: the place it writes (`from`, `yours` or `factory`, and the `factory`
- * whose tree), the
- * folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its WORKFLOW.md, and the other files the
+ * whose tree), the folder's `name`, the repository it is judged on, the `version` it was read at, its steps (`draft`), its
+ * WORKFLOW.md, and the other files the
  * draft folder carries (`files`, a script, a schema), each by its path and with its text; `whole` where they are the whole set of the
  * folder's other text files, as a Workflow's `spec.files` is, which the api sets and the command line's `--folder` never does.
  */
@@ -185,10 +185,10 @@ export type WorkflowStepInput = typeof WorkflowStepInput.Type;
  * A folder of yours, `<home>/workflows/<name>`, or of the tree of the factory `--factory` names (the place `factory`), written from its
  * steps through the Workflow door, which judges the whole folder before a byte is written and checks it against the version it was read at
  * (`workflowVersionRefusal`): `draft`, the steps as JSON text, which the api reads off the client's `--folder`; `page`, the folder's
- * WORKFLOW.md where one is given; `files`, the other files the draft folder carries — a script, a schema — read off `--folder` too, and a file
- * the folder holds that the draft does not carry is left, but where `whole` says the files are the whole set of its other text files, as
- * the api's write of a Workflow's `spec.files` does: then a text file not carried is removed. Answers what was written, and the version the
- * folder is at now.
+ * WORKFLOW.md where one is given; `files`, the other files the draft folder carries — a script, a schema — read off `--folder` too,
+ * and a file the folder holds that the draft does not carry is left, but where `whole` says the files are the whole set of its other
+ * text files, as the api's write of a Workflow's `spec.files` does: then a text file not carried is removed. Answers what was
+ * written, and the version the folder is at now.
  */
 export const WORKFLOWS_WRITE: Handled<WorkflowWritten & { version: string }, WorkflowWriteInput> = {
   input: WorkflowWriteInput,

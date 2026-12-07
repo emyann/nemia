@@ -19,6 +19,7 @@ import {
   schemasOf,
   toPut,
   unsaved,
+  pageUnsaved,
   unsavedSteps,
   type DraftStep,
   type WorkflowSaved,
@@ -71,8 +72,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   const form = useQuery(keyFormQuery);
   const [base, setBase] = useState(workflow);
   const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(workflow));
-  const [description, setDescription] = useState(workflow.description ?? '');
-  const [body, setBody] = useState(workflow.body ?? '');
+  const { description, setDescription, body, setBody, resetPage } = usePageDraft(workflow);
   const [selected, setSelected] = useState<string | null>(workflow.steps[0]?.name ?? null);
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -87,8 +87,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   const startFrom = (listing: WorkflowListing) => {
     setBase(listing);
     setSteps(draftOf(listing));
-    setDescription(listing.description ?? '');
-    setBody(listing.body ?? '');
+    resetPage(listing);
     setVersion((v) => v + 1);
   };
 
@@ -123,7 +122,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
     onError: (err) => setRefusal((was) => new BuildRefusal(troubleLine('the folder again', err), [], was?.status ?? null)),
   });
 
-  const dirty = unsaved(steps, base) || descriptionSent(description, base) !== undefined || bodySent(body, base) !== undefined;
+  const dirty = unsaved(steps, base) || pageUnsaved(description, body, base);
   const changedSteps = new Set(unsavedSteps(steps, base));
   const order = orderOf(steps);
   const { at, cycle } = placesOf(steps);
@@ -193,7 +192,6 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
           Saved to <code className="font-mono break-all">{saved.workflow.dir}</code>: {fileLine(saved)}.
         </p>
       )}
-
       {adding && (
         <AddStep
           steps={steps}
@@ -206,28 +204,14 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
         />
       )}
 
-      <PageField
-        label="Description"
-        help="One line: what this workflow is for."
-        text={description}
-        changed={descriptionSent(description, base) !== undefined}
-        onChange={(text) => {
-          setDescription(text.replace(/\n/g, ' '));
-          setSaved(null);
-        }}
+      <PageFields
+        description={description}
+        body={body}
+        base={base}
+        onDescription={setDescription}
+        onBody={setBody}
+        onEdit={() => setSaved(null)}
       />
-      <PageField
-        label="Body"
-        help="Optional, in markdown: what it takes and refuses, what it costs and what it hands on."
-        multiline
-        text={body}
-        changed={bodySent(body, base) !== undefined}
-        onChange={(text) => {
-          setBody(text);
-          setSaved(null);
-        }}
-      />
-
       <div className="grid gap-4 @3xl/page:grid-cols-[minmax(0,1fr)_18rem]">
         <div
           aria-label={`The steps of ${base.name}, to draw`}
@@ -287,6 +271,57 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
         </aside>
       </div>
     </section>
+  );
+}
+
+/** The draft's description and body, started from `workflow` and put back to a listing's by `resetPage`. */
+function usePageDraft(workflow: WorkflowListing) {
+  const [description, setDescription] = useState(workflow.description ?? '');
+  const [body, setBody] = useState(workflow.body ?? '');
+  const resetPage = (listing: WorkflowListing) => {
+    setDescription(listing.description ?? '');
+    setBody(listing.body ?? '');
+  };
+  return { description, setDescription, body, setBody, resetPage };
+}
+
+/**
+ * The page's two fields of the draft, a one-line description and a markdown body, each marked where it differs from the folder as
+ * read.
+ */
+function PageFields(props: {
+  description: string;
+  body: string;
+  base: WorkflowListing;
+  onDescription: (text: string) => void;
+  onBody: (text: string) => void;
+  onEdit: () => void;
+}) {
+  const { description, body, base } = props;
+  return (
+    <>
+      <PageField
+        label="Description"
+        help="One line: what this workflow is for."
+        text={description}
+        changed={descriptionSent(description, base) !== undefined}
+        onChange={(text) => {
+          props.onDescription(text.replace(/\n/g, ' '));
+          props.onEdit();
+        }}
+      />
+      <PageField
+        label="Body"
+        help="Optional, in markdown: what it takes and refuses, what it costs and what it hands on."
+        multiline
+        text={body}
+        changed={bodySent(body, base) !== undefined}
+        onChange={(text) => {
+          props.onBody(text);
+          props.onEdit();
+        }}
+      />
+    </>
   );
 }
 

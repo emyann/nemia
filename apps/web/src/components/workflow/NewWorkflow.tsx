@@ -98,7 +98,8 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
       <div className="space-y-0.5">
         <h2 className="text-title-small">New workflow</h2>
         <p className="text-body-small text-on-surface-variant">
-          A folder of yours, under <code className="font-mono">{folder}/</code>, with its first step and a line saying what it is for. Its page opens in its builder.
+          A folder of yours, under <code className="font-mono">{folder}/</code>, with its first step and a line saying what it is for. Its
+          page opens in its builder.
         </p>
       </div>
       <TextField label="Description" value={description} onChange={setDescription} placeholder="What this workflow is for, in one line" />

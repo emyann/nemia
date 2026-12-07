@@ -54,6 +54,14 @@ test("the Api's get answers a workflow and its list a page of them, every key ke
   assert.equal(answered('workflows', 'list', { ...page, kind: 'AgentList' }), undefined);
 });
 
+test("a workflow's spec holds its description, needs and body, and neither it nor its status holds a README, a README body or a description or needs of the status", () => {
+  const spec = Object.keys(Workflow.fields.spec.fields);
+  for (const key of ['description', 'needs', 'body']) assert.ok(spec.includes(key), `spec.${key}`);
+  assert.equal(spec.includes('readme'), false, 'spec.readme');
+  const status = Object.keys(Workflow.fields.status.fields);
+  for (const key of ['readmeBody', 'description', 'needs']) assert.equal(status.includes(key), false, `status.${key}`);
+});
+
 test('REFUSED: a node without its kind, a kind outside the words, a graph without nodes, an origin outside the four words', () => {
   const graph = workflow.status.graph;
   const withGraph = (g: unknown) => ({ ...workflow, status: { ...workflow.status, graph: g } });

@@ -74,7 +74,9 @@ const withPage = (page: string) => {
 
 describe("a workflow's needs are its page's frontmatter, which its body leaves out", () => {
   test('the needs read, and the body without the frontmatter', () => {
-    const dir = withPage('---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\n---\n# Build\n\nBuilds it.\n');
+    const dir = withPage(
+      '---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\n---\n# Build\n\nBuilds it.\n',
+    );
     assert.deepEqual(workflowNeeds(dir), [{ name: 'tool', message: 'the tool', check: 'command -v tool' }]);
     assert.equal(workflowBody(dir), '# Build\n\nBuilds it.\n');
   });
@@ -129,7 +131,10 @@ const devRepo = (home: string, check: string) => {
   const repo = fs.mkdtempSync(path.join(home, 'repo-'));
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), `---\ndescription: A workflow.\nneeds:\n  - name: tool\n    message: the tool\n    check: ${check}\n---\n`);
+  fs.writeFileSync(
+    path.join(dir, 'WORKFLOW.md'),
+    `---\ndescription: A workflow.\nneeds:\n  - name: tool\n    message: the tool\n    check: ${check}\n---\n`,
+  );
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   return { repo, dir };
 };

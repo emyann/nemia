@@ -1,11 +1,11 @@
 /**
  * sdlc's machine needs (`spec.needs` of `build` and `quick`), as a factory gets them: rendered each way of landing into each workflow's
- * WORKFLOW.md frontmatter, where the daemon reads them, and run as the sweep runs a check (`sh -c`). Where `github` is true a run needs gh on
- * the PATH, signed in with the `workflow` scope, and a git identity, which the account fills; where it is false nothing of GitHub holds
- * a run: the two gh checks are met, whatever the machine has. Either way a run needs the Chromium the steps' browser tools open
- * (`browser`), checked and fixed in the factory's repository (`scope: repository`) by the carried `needs.ts`, whose fix the server runs.
- * Where `github` is true, a run needs its factory to have added the `github` MCP server (`github-server`), asked of the api by `nemia
- * get`; where it is false, nothing.
+ * WORKFLOW.md frontmatter, where the daemon reads them, and run as the sweep runs a check (`sh -c`). Where `github` is true a run
+ * needs gh on the PATH, signed in with the `workflow` scope, and a git identity, which the account fills; where it is false nothing
+ * of GitHub holds a run: the two gh checks are met, whatever the machine has. Either way a run needs the Chromium the steps' browser
+ * tools open (`browser`), checked and fixed in the factory's repository (`scope: repository`) by the carried `needs.ts`, whose fix
+ * the server runs. Where `github` is true, a run needs its factory to have added the `github` MCP server (`github-server`), asked of
+ * the api by `nemia get`; where it is false, nothing.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

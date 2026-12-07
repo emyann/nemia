@@ -766,7 +766,8 @@ export const isReadme = (file: string) => /^readme\.md$/i.test(file);
 export const WORKFLOW_PAGE = 'WORKFLOW.md';
 
 /**
- * Whether a file's name is a workflow's page, `WORKFLOW.md` in any case: read for the workflow's description, needs and body, and never a step.
+ * Whether a file's name is a workflow's page, `WORKFLOW.md` in any case: read for the workflow's description, needs and body, and
+ * never a step.
  * @param file A file's name.
  */
 export const isWorkflowPage = (file: string) => /^workflow\.md$/i.test(file);

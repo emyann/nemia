@@ -58,8 +58,7 @@ const workflowPageWrittenSpec = spec<(disk: WorkflowPage, given: WorkflowPageGiv
     },
     leftOutNeedsKept: {
       description: "Needs the write leaves out are the page's own",
-      condition: ({ input: [disk, given], output }) =>
-        output === undefined || given.needs !== undefined || output.needs === disk.needs,
+      condition: ({ input: [disk, given], output }) => output === undefined || given.needs !== undefined || output.needs === disk.needs,
     },
     givenBodyWritten: {
       description: 'A body the write gives is the one written, null leaving the page its frontmatter alone',

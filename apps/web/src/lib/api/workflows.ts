@@ -352,8 +352,9 @@ const refused: Refuse = (words, status, answer) =>
   );
 
 /**
- * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its description and body
- * when they changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version` it was read at: answers the folder
+ * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its
+ * description and body when they changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version`
+ * it was read at: answers the folder
  * read back from disk. Rejects with a `BuildRefusal`: the package's sentence and the steps it names, a folder changed since it was read
  * (409), or the api's own about the request; and with an `UnreadAnswer` for an answer the board does not read, saying the folder may be
  * written.

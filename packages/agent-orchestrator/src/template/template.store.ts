@@ -306,7 +306,17 @@ function workflowSources(root: string, names: readonly string[], factory: string
     }
     const dir = path.join(root, name);
     const steps = stepFiles(entriesOf(dir)).flatMap((file) => stepSource(dir, file, refusals));
-    return [{ name, dir, description: workflowDescription(dir), needs: workflowNeeds(dir), body: workflowBody(dir), steps, others: othersOf(dir, refusals) }];
+    return [
+      {
+        name,
+        dir,
+        description: workflowDescription(dir),
+        needs: workflowNeeds(dir),
+        body: workflowBody(dir),
+        steps,
+        others: othersOf(dir, refusals),
+      },
+    ];
   });
 }
 

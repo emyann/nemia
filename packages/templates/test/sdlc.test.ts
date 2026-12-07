@@ -411,6 +411,30 @@ test('every workflow sdlc ships loads as a start loads it, each way, every step 
     }
 });
 
+test('each workflow sdlc ships says what it is for in one line of at most 120 characters, and its rendered page holds that line and the body the template ships, with no README beside it', () => {
+  for (const workflow of ['build', 'front-door', 'intake', 'janitor', 'quick']) {
+    const source = path.join(SDLC, 'workflows', workflow);
+    const { metadata } = yaml.load(fs.readFileSync(path.join(source, 'workflow.yaml'), 'utf8')) as { metadata: { description?: string } };
+    const description = metadata.description ?? '';
+    assert.ok(
+      description.length > 0 && description.length <= 120 && !description.includes('\n'),
+      `${workflow}: ${JSON.stringify(description)}`,
+    );
+    assert.equal(fs.existsSync(path.join(source, 'README.md')), false, `${workflow} ships no README`);
+    for (const name of ['set', 'plain', 'own']) {
+      const rendered = path.join(treeOf(name), 'workflows', workflow);
+      assert.equal(fs.existsSync(path.join(rendered, 'README.md')), false, `${name}: ${workflow} renders no README`);
+      const { block, body } = splitFrontmatter(`${workflow}/WORKFLOW.md`, fs.readFileSync(path.join(rendered, 'WORKFLOW.md'), 'utf8'));
+      assert.equal((yaml.load(block ?? '') as { description?: string }).description, description, `${name}: ${workflow}'s page says it`);
+      assert.equal(
+        body.trim(),
+        fs.readFileSync(path.join(source, 'WORKFLOW.md'), 'utf8').trim(),
+        `${name}: ${workflow}'s page carries the body the template ships`,
+      );
+    }
+  }
+});
+
 /** The code `change.ts` exits with, read from its shipped text: it imports nothing, so it keeps its own copy of `PERSONS_EXIT`. */
 const changeExit = () => {
   const found = /^const PERSONS_EXIT = (\d+);$/m.exec(fs.readFileSync(path.join(SDLC, 'workflows', 'quick', 'change.ts'), 'utf8'));

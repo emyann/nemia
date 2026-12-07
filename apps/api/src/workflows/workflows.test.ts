@@ -71,7 +71,10 @@ const again = JSON.stringify({
 
 /** implement ⇄ review, described by its WORKFLOW.md. */
 const good = path.join(repo, 'workflows', 'good');
-write(path.join(good, 'WORKFLOW.md'), '---\ndescription: Implement it, then review it, two rounds at most.\n---\n# good\n\nMore about it.\n');
+write(
+  path.join(good, 'WORKFLOW.md'),
+  '---\ndescription: Implement it, then review it, two rounds at most.\n---\n# good\n\nMore about it.\n',
+);
 write(path.join(good, 'implement.md'), '---\nplace: git\nharness: claude\nmodel: opus\ncheck: npm test\n---\nImplement it.\n');
 write(
   path.join(good, 'review.md'),
@@ -1026,7 +1029,8 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
 });
 
 describe("a Workflow's spec carries its page's description, needs and body, and a read then a write changes nothing", () => {
-  const PAGE = '---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool is installed\n    check: command -v tool\n---\n# Needful\n';
+  const PAGE =
+    '---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool is installed\n    check: command -v tool\n---\n# Needful\n';
   let dir!: string;
   let read!: Awaited<ReturnType<typeof got>>;
   beforeAll(async () => {
@@ -1083,7 +1087,10 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
   });
   test('PUT of a description over more than one line is refused, and nothing is written', async () => {
     const now = await got();
-    const res = await put({ metadata: { resourceVersion: now.metadata.resourceVersion }, spec: { steps: now.spec.steps, description: 'a\nb' } });
+    const res = await put({
+      metadata: { resourceVersion: now.metadata.resourceVersion },
+      spec: { steps: now.spec.steps, description: 'a\nb' },
+    });
     assert.equal(res.status, 422);
     assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it again.'), true);
   });

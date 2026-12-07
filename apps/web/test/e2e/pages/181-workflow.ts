@@ -240,10 +240,7 @@ export default {
         await again.goto(new URL(`/workflows/repo/${broken.name}${IN}`, again.url()).href, { waitUntil: 'load' });
         await idle(again);
         await expectVisible(again.getByText(broken.error), `a folder the loader refuses shows the refusal (${broken.error})`);
-        await expectVisible(
-          again.getByText('A reviewer whose after is misspelt.'),
-          'and its description',
-        );
+        await expectVisible(again.getByText('A reviewer whose after is misspelt.'), 'and its description');
         const bad = again.locator(`article[aria-label="Workflow ${broken.name}"]`);
         await expectCount(bad.getByRole('button', { name: 'Start', exact: true }), 0, 'it cannot start');
         await expectCount(bad.locator('textarea, .react-flow'), 0, 'and has no brief box and no graph');

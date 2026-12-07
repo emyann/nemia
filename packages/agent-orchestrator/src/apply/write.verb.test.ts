@@ -125,7 +125,8 @@ const devProposed = (version: string, spec: ProposedObject['spec']) =>
   }) satisfies ProposedObject;
 
 /** The spec `object` will hold once written over `now` (`mergedSpec`), its page's parts read. */
-const previewOf = (object: ProposedObject, now: unknown) => mergedSpec(object, now) as { description?: string; needs?: unknown[]; body?: string };
+const previewOf = (object: ProposedObject, now: unknown) =>
+  mergedSpec(object, now) as { description?: string; needs?: unknown[]; body?: string };
 
 describe('a Workflow read as the api serves it and proposed back leaves its page byte for byte, the preview showing it unchanged', () => {
   for (const [label, line] of [
@@ -141,7 +142,11 @@ describe('a Workflow read as the api serves it and proposed back leaves its page
       assert.equal(spec.body, '# dev\n\nBuild it.\n', 'and the body');
       const object = devProposed(version, spec);
       const preview = previewOf(object, spec);
-      assert.deepEqual([preview.description, preview.needs, preview.body], [spec.description, NEEDS, spec.body], 'the preview shows them unchanged');
+      assert.deepEqual(
+        [preview.description, preview.needs, preview.body],
+        [spec.description, NEEDS, spec.body],
+        'the preview shows them unchanged',
+      );
       await ran(objectWritten({ home }, FACTORY, object));
       assert.equal(fs.readFileSync(page, 'utf8'), line(PAGE));
     });

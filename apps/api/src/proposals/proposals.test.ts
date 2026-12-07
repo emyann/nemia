@@ -52,7 +52,8 @@ const FENCED: Readonly<Record<string, string>> = {
 };
 
 /** `dev`'s README: a frontmatter with a comment and a need, then the instruction. */
-const DEV_PAGE = '---\n# what a run of it needs\ndescription: Plan and ship.\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
+const DEV_PAGE =
+  '---\n# what a run of it needs\ndescription: Plan and ship.\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
 
 /** The factory `pmill`, made from a template: its tree one workflow `dev` with a step `plan`, attached. */
 const TREE = (() => {

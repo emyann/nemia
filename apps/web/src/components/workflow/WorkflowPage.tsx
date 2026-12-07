@@ -153,12 +153,12 @@ function InFactoryWhole({ from, name, address, place, building }: Asked & { plac
 }
 
 /**
- * The page of `workflow`: what it is, the factories in `tags`, its body — what it takes and refuses, for a reader choosing a workflow — then, for
- * one that reads, its graph, `children`, its steps a row each, and `start`; for one that does not, the loader's refusal in their
- * place. `own` is the folder as the list read with no factory has it, which the board writes: where it is one of yours that reads, it is
- * built here, its builder in place of the body, the graph, the rows and the start while `building` — the body is edited there — and
- * removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named factory it is read in, none
- * with none.
+ * The page of `workflow`: what it is, the factories in `tags`, its body — what it takes and refuses, for a reader choosing a
+ * workflow — then, for one that reads, its graph, `children`, its steps a row each, and `start`; for one that does not, the loader's
+ * refusal in their place. `own` is the folder as the list read with no factory has it, which the board writes: where it is one of
+ * yours that reads, it is built here, its builder in place of the body, the graph, the rows and the start while `building` — the body
+ * is edited there — and removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named
+ * factory it is read in, none with none.
  */
 function Workflow({
   workflow,

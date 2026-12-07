@@ -411,8 +411,8 @@ function agentHarness(specs: ReadonlyMap<string, Spec>, name: string | undefined
 }
 
 /**
- * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is not carried
- * into a factory: its one-line description and machine needs as the frontmatter, the template's own body below.
+ * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is
+ * not carried into a factory: its one-line description and machine needs as the frontmatter, the template's own body below.
  */
 function renderWorkflow(
   name: string,
@@ -423,7 +423,10 @@ function renderWorkflow(
   out: Rendered,
 ) {
   const folder = `${WORKFLOWS}/${name}`;
-  const document = read.folder.documents.get(`${folder}/workflow.yaml`) as { metadata?: { description?: unknown }; spec?: { steps?: Spec[] } } | null;
+  const document = read.folder.documents.get(`${folder}/workflow.yaml`) as {
+    metadata?: { description?: unknown };
+    spec?: { steps?: Spec[] };
+  } | null;
   const spec = document?.spec;
   for (const step of spec?.steps ?? []) {
     const overrides = isMap(step.overrides) ? step.overrides : {};
@@ -434,7 +437,10 @@ function renderWorkflow(
   carryWorkflowFiles(folder, read, out);
   const needs = (spec as { needs?: unknown } | undefined)?.needs;
   const description = document?.metadata?.description;
-  out.files.push({ path: `${folder}/WORKFLOW.md`, text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, read) });
+  out.files.push({
+    path: `${folder}/WORKFLOW.md`,
+    text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, read),
+  });
 }
 
 /** The files of the workflow at `folder` a render carries as they are, into `out`: every file that is no .md or .yaml. */
@@ -453,7 +459,13 @@ function carryWorkflowFiles(folder: string, read: TemplateRead, out: Rendered) {
  */
 function pageOf(folder: string, description: string | undefined, needs: unknown, read: TemplateRead) {
   const own = read.folder.files.find((file) => file.startsWith(`${folder}/`) && /^workflow\.md$/i.test(file.slice(folder.length + 1)));
-  const body = own === undefined ? '' : read.text(own).replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
+  const body =
+    own === undefined
+      ? ''
+      : read
+          .text(own)
+          .replace(/^\u{FEFF}/u, '')
+          .replace(/\r\n/g, '\n');
   const keys: Record<string, unknown> = {};
   if (description !== undefined) keys.description = description;
   if (Array.isArray(needs) && needs.length > 0) keys.needs = needs;
@@ -525,11 +537,10 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * The template `read`, which passes its check, rendered with `params` into the files of a factory's tree: each workflow's steps, each
  * agent, each skill carried whole (a `skill.yaml` left behind: what it fetches is refused by the check), `factory.json` holding every
  * workflow, the manifest's hires, its revisions policy, its card triggers whose selector renders non-empty, its label values and its
- * programs, the
- * template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's root, the
- * template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or the template's
- * own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what `renderStep`,
- * `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
+ * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
+ * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
+ * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
+ * `renderStep`, `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
  * @param read The template as read, which passes its check.
  * @param params The parameters' values to render with, by name.
  */

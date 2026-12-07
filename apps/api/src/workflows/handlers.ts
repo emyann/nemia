@@ -12,11 +12,11 @@
  * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that attach
  * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way: made with its steps
  * (the builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
- * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs` and `body` written into WORKFLOW.md as given, a part left out kept
+ * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs`
+ * and `body` written into WORKFLOW.md as given, a part left out kept
  * (`workflowPageOf`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
  * the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory attaches it. The builder's
- * refusal of a step is an `Invalid`
- * naming the steps (`steps`).
+ * refusal of a step is an `Invalid` naming the steps (`steps`).
  *
  * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that
  * name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's agents.

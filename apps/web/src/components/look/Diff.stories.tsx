@@ -150,8 +150,8 @@ export const Squares: Story = {
         [17, 9],
       ].map(([added, removed]) => (
         <div key={`${added}/${removed}`} data-case={`${added}/${removed}`} className="flex items-center gap-2">
-          <DiffCount added={added!} removed={removed!} />
-          <DiffSquares added={added!} removed={removed!} />
+          <DiffCount added={added} removed={removed} />
+          <DiffSquares added={added} removed={removed} />
         </div>
       ))}
     </div>

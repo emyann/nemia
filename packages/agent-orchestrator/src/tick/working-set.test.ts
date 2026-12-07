@@ -265,17 +265,18 @@ describe('a step over some runs reads and judges those runs, and no other', () =
     assert.ok(pass.runs.find((a) => a.run.id === id)?.run.pruned, 'the run reads as pruned');
   });
 
-  test("a hold, for as long as it holds: what it waits on is another run's, and only the clock moves it", async () => {
+  test("a hold, for as long as it holds: what it waits on is another run's status, which wakes it, and the clock moves it not at all", async () => {
     const s = await small({ inFlight: 1 });
     const [id] = restingIds(s);
     const [flying] = s.inFlight;
     assert.ok(id && flying);
     plantMarker(ROOT, id, 'hold', `${JSON.stringify({ at: new Date().toISOString(), until: [flying.id] })}\n`);
     const held = await s.step([id]);
-    assert.ok(held.again.includes(id), 'held on a run still at work, it is looked at again by the clock');
+    assert.ok(held.waiters.includes(id), 'held on a run still at work, it is reconciled when a run’s status changes');
+    assert.deepEqual(held.wakes.get(id), [], 'and no instant of the clock lifts it');
     dropMarker(ROOT, id, 'hold');
     const lifted = await s.step([id]);
-    assert.equal(lifted.again.includes(id), false, 'the hold lifted, nothing brings it back');
+    assert.equal(lifted.waiters.includes(id), false, 'the hold lifted, no run’s status brings it back');
   });
 
   test('an ask for a retry, and the try it asks for filed', async () => {

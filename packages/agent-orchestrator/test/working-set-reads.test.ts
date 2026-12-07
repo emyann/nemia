@@ -95,7 +95,7 @@ test('a start reads the open run and no finished one, and lists no run', WAITED,
     Effect.gen(function* () {
       const door = counted(yield* RunDoor, calls) as typeof RunDoor.Service;
       yield* Effect.forkChild(
-        runController('4 seconds', { repo: ROOT }, Effect.void, () => Effect.sync(() => void passes++)).pipe(
+        runController({ repo: ROOT }, Effect.void, () => Effect.sync(() => void passes++)).pipe(
           Effect.provide(clock.layer),
           Effect.provideService(StoreWrites, hub),
           Effect.provideService(RunDoor, door),

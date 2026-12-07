@@ -6,6 +6,7 @@
 import type { QueueState, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
 import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
+import type { NextWake } from '../../contracts/next-wake.contract.ts';
 
 export type { QueueMove, QueueState } from '../../contracts/work-queue.contract.ts';
 
@@ -77,6 +78,20 @@ export const workQueueStep: WorkQueueStep = (state, move) => {
   if (move.kind === 'add') return { state: addKey(state, move.key), taken: null };
   if (move.kind === 'take') return takeKey(state);
   return { state: doneKey(state, move.key), taken: null };
+};
+
+/**
+ * How long until a key is woken by the clock alone: the delay to the earliest of `instants` that fall after `judgedAt` (the step already
+ * acted on the others), or none where none does; zero where that instant fell between the judgement and `now`. What
+ * `contracts/next-wake.contract.ts` proves.
+ * @param instants The moments, in milliseconds since the epoch, at which the key's judgement changes with nothing written.
+ * @param judgedAt When the step that found them judged, in milliseconds since the epoch.
+ * @param now When the controller arms, in milliseconds since the epoch.
+ */
+export const nextWake: NextWake = (instants, judgedAt, now) => {
+  let earliest: number | null = null;
+  for (const at of instants) if (at > judgedAt && (earliest === null || at < earliest)) earliest = at;
+  return earliest === null ? null : Math.max(0, earliest - now);
 };
 
 /**

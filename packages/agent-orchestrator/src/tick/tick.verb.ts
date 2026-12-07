@@ -6,7 +6,8 @@
  * requires the engine as a service (`EngineService`), run by a caller with `runWith`.
  */
 import os from 'node:os';
-import { Effect } from 'effect';
+import { Clock, Effect } from 'effect';
+import type { PassMovedOf, PassMoves } from '../../contracts/pass-moved.contract.ts';
 import { EngineService, asked, refusedText, tried, type Engine, type RefusedMove } from '../runtime-client.ts';
 import type { QueueStarted } from '../inbox/index.ts';
 import { DRAIN_OF, pauseModeOf } from '../pause-machine/pause-machine.ts';
@@ -113,9 +114,6 @@ export function refusalLines(refused: readonly RefusedMove[], said: ReadonlySet<
 /** What the runtime's own pass reported (`Engine`'s `tick`). */
 type TickReport = Effect.Success<ReturnType<Engine['tick']>>;
 
-/** The phases of a task that is over, which the runtime does not move again. */
-const TASK_SETTLED: ReadonlySet<string> = new Set(['succeeded', 'failed', 'stopped']);
-
 /**
  * The series kept from the ring after a pass (`keepSeries`), and the time it took, which is measuring's. A failure costs the series, never
  * the pass: it is said on stderr.
@@ -159,10 +157,46 @@ export type TickOptions = {
 export type TickPlan = { ids: readonly string[] | 'open'; engine: boolean; store: boolean };
 
 /**
- * What a step answers: the pass as reported, the runs a person's hold, an assignee or a wait keeps from rest (`again`, which only the
- * clock moves), and whether a task of the runtime is not settled (`unsettled`), which the controller ticks the runtime again for.
+ * What a step answers, for the controller that wakes the keys: the pass as reported; when the step judged (`judgedAt`, milliseconds since
+ * the epoch); for each key it judged — a run's id, `~store` for the step across runs, `~engine` for the runtime's tick — the instants at
+ * which only the clock changes its judgement (`wakes`: a condition's overdue time, an assignee's return, a pause's timeout, a schedule's
+ * fire, the runtime's own next move), empty where none stands; the runs another run's status freed (`waiters`); the runs the runtime's feed
+ * named after the step's last tick (`named`); and whether the step ended with the runtime still moving (`moved`), which the controller
+ * ticks again after its floor.
  */
-type Stepped = { pass: Pass; again: readonly string[]; unsettled: boolean };
+export type Stepped = {
+  pass: Pass;
+  judgedAt: number;
+  wakes: ReadonlyMap<string, readonly number[]>;
+  waiters: readonly string[];
+  named: readonly string[];
+  moved: boolean;
+};
+
+/** The key of the step across runs in `Stepped.wakes`: no run has it, since a run's key is its id. */
+export const STORE_KEY = '~store';
+
+/** The key of the runtime's own tick in `Stepped.wakes`. */
+export const ENGINE_KEY = '~engine';
+
+/** How many more times a step ticks the runtime before it ends while it moved: one tick admits what a run filed, the next starts it. */
+const ENGINE_AGAIN = 2;
+
+/**
+ * What a pass moved, as `passMoved` reads it: the runtime's actions and admitted tasks, the tasks the runs filed, and whether the store
+ * was paused.
+ * @param runtime What the runtime's pass moved (`Pass.runtime`), where it did.
+ * @param filed The tasks the runs filed.
+ * @param paused Whether the store was paused.
+ */
+const movesOf = (runtime: Pass['runtime'], filed: number, paused: boolean) =>
+  ({ actions: runtime?.actions ?? 0, admitted: runtime?.admitted ?? 0, filed, paused }) satisfies PassMoves;
+
+/**
+ * Whether the step ticks the runtime again before it ends, rather than wait for a wake: what `contracts/pass-moved.contract.ts` proves.
+ * @public
+ */
+export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => actions > 0 || filed > 0 || (admitted > 0 && !paused);
 
 /**
  * Every run the store marks open, reconciled once after one engine tick, and the step across runs after it: what `nemia tick` and a test
@@ -254,26 +288,54 @@ const stepped = (engine: Engine, ws: WorkingSet, given: StepGiven, plan: TickPla
 const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet, given: StepGiven, plan: TickPlan) {
   const informer = yield* Informer;
   if (informer) passStarted(informer);
-  let report: TickReport | undefined;
-  if (plan.engine) {
+  const judgedAt = yield* Clock.currentTimeMillis;
+  const tickEngine = Effect.gen(function* () {
     yield* drainFromPause(engine);
-    report = yield* asked('tick', engine.tick());
-    noteSeen({ ...sessionsOf(report, Date.now()), load: loadNow() });
-    ws.views = report.views ?? [];
+    const ticked = yield* asked('tick', engine.tick());
+    noteSeen({ ...sessionsOf(ticked, Date.now()), load: loadNow() });
+    ws.views = ticked.views ?? [];
+    return { ticked, at: yield* Clock.currentTimeMillis };
+  });
+  let report: TickReport | undefined;
+  let engineDue: number | undefined;
+  let acted = 0;
+  if (plan.engine) {
+    const first = yield* tickEngine;
+    report = first.ticked;
+    acted += report.actions;
+    if (report.dueInMs !== undefined) engineDue = first.at + report.dueInMs;
   }
   const e = reportedEngine(engine, ws.views);
   const door = (yield* RunDoor).runs;
   const open = plan.ids === 'open' || plan.engine ? new Set([...(yield* door.opened()), ...ws.runs.keys()]) : new Set<string>();
-  const named = plan.engine ? yield* followedEngine(e, ws, open) : [];
-  const ids = [...new Set([...(plan.ids === 'open' ? open : plan.ids), ...named])];
+  const followed = plan.engine ? yield* followedEngine(e, ws, open) : [];
+  const ids = [...new Set([...(plan.ids === 'open' ? open : plan.ids), ...followed])];
   const reconcile = yield* reconciled(e, ws, ids, given.verify);
   const store: StoreStepped = plan.store || reconcile.signal ? yield* storeStep(e, ws, given) : {};
   ws.stood = undefined;
+  const filed = [...ws.reported.values()].reduce((n, r) => n + r.filed.length, 0);
+  const paused = store.pause !== undefined;
+  const named = new Set<string>();
+  let moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed, paused));
+  for (let again = 0; moved && again < ENGINE_AGAIN; again++) {
+    const next = yield* tickEngine;
+    report = next.ticked;
+    acted += report.actions;
+    engineDue = report.dueInMs === undefined ? undefined : next.at + report.dueInMs;
+    const known = new Set([...(yield* door.opened()), ...ws.runs.keys()]);
+    for (const id of yield* followedEngine(reportedEngine(engine, ws.views), ws, known)) named.add(id);
+    moved = passMoved(movesOf(passOf(report, [], ws).runtime, 0, paused));
+  }
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));
   ws.reported.clear();
-  const pass = { ...passOf(report, runs, ws), ...store } satisfies Pass;
-  const unsettled = ws.views.some((v) => !TASK_SETTLED.has(v.phase));
-  return { pass, again: reconcile.again, unsettled } satisfies Stepped;
+  const base = passOf(report, runs, ws);
+  const runtime = base.runtime === undefined && acted === 0 ? {} : { runtime: { actions: acted, admitted: base.runtime?.admitted ?? 0 } };
+  const pass = { ...base, ...runtime, ...store } satisfies Pass;
+  const wakes = new Map<string, readonly number[]>();
+  for (const [id, at] of reconcile.wakes) wakes.set(id, at === null ? [] : [at]);
+  if (plan.store || reconcile.signal) wakes.set(STORE_KEY, store.wakeAt === undefined ? [] : [store.wakeAt]);
+  if (report !== undefined) wakes.set(ENGINE_KEY, engineDue === undefined ? [] : [engineDue]);
+  return { pass, judgedAt, wakes, waiters: reconcile.waiters, named: [...named], moved } satisfies Stepped;
 });
 
 /**

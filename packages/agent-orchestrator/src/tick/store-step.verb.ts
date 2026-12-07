@@ -44,7 +44,7 @@ import { runOver } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { passParents } from '../views/views.verb.ts';
 import { inboxNow, releasedThrough, startQueued, type RunReleased } from '../inbox/inbox.verb.ts';
-import { startDue } from '../factory/schedule/schedule.verb.ts';
+import { nextFire, startDue } from '../factory/schedule/schedule.verb.ts';
 import type { ScheduleStarted } from '../factory/schedule/schedule.ts';
 import { noteSeen, within, withinEffect } from '../meter/tally.store.ts';
 import { heldRead } from '../list/list.verb.ts';
@@ -73,6 +73,11 @@ export type StoreStepped = {
   forgetting?: ForgettingLine[];
   feedError?: string;
   pause?: PauseStanding;
+  /**
+   * The first moment only the clock changes what this step decides, in milliseconds since the epoch: an assignee coming back to the person,
+   * a pause's timeout, a schedule's next fire. Absent where none stands: a write wakes the step, or the backstop.
+   */
+  wakeAt?: number;
 };
 
 /**
@@ -137,15 +142,21 @@ const inboxOfStep = (ws: WorkingSet, released: RunReleased) =>
  * (`judgedNow`), so the step ends one exactly when a read stops serving it (`assigneeStandingOf`) — `lapsed` while the run is in play, an
  * ask having waited past its time, and `ended` once it is over. Only the assignee this read saw is ended (`assignees.end`), so one given
  * back and put again since stays; and the words for the feed say the end at once (`assigneeOnce`). Level-triggered: a run not ended is
- * read again on the next step. A run left unjudged is left as it is.
+ * read again on the next step. A run left unjudged is left as it is. Answers the earliest moment an assignee that stands comes back to
+ * the person (`comesBackAt`), which only the clock brings; null where none is timed.
  */
 const assigneesEnded = Effect.fnUntraced(function* (e: Engine, home: string, ws: WorkingSet) {
   const held = [...ws.advanced.values()].flatMap(({ run }) => (run.assignee ? [run] : []));
-  if (!held.length) return;
+  let back: number | null = null;
+  if (!held.length) return back;
   const door = yield* RunDoor;
   for (const summary of yield* judgedNow(e, home, held)) {
     const run = held.find((r) => r.id === summary.id);
     const done = ws.advanced.get(summary.id);
+    if (summary.assignee?.comesBackAt) {
+      const at = Date.parse(summary.assignee.comesBackAt);
+      if (Number.isFinite(at) && (back === null || at < back)) back = at;
+    }
     if (!run?.assignee || !done || summary.unreadable !== null || summary.assignee !== null) continue;
     const how = RUN_PHASE_IN_PLAY[summary.phase] ? ('lapsed' as const) : ('ended' as const);
     if (!(yield* door.assignees.end(RunId.read(run.id), run.assignee.at, how))) continue;
@@ -155,6 +166,7 @@ const assigneesEnded = Effect.fnUntraced(function* (e: Engine, home: string, ws:
     ws.reconciled.set(run.id, ended);
     ws.reported.set(run.id, ended);
   }
+  return back;
 });
 
 /**
@@ -316,6 +328,21 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
   }
 });
 
+/** The earliest of some moments, or null where there are none. */
+const earliest = (moments: ReadonlyArray<number | null>) =>
+  moments.reduce<number | null>((soonest, at) => (at === null || (soonest !== null && soonest <= at) ? soonest : at), null);
+
+/**
+ * When the store's pause times out, in milliseconds since the epoch: where it holds a timeout the sessions' drain follows
+ * (`drainFromPause`), null otherwise.
+ * @param pause The store's pause, or null where it is not paused.
+ */
+const pauseEnds = (pause: Pause | null) => {
+  if (pause?.timeoutMs === undefined) return null;
+  const at = Date.parse(pause.at);
+  return Number.isFinite(at) ? at + pause.timeoutMs : null;
+};
+
 /**
  * One step across the runs of the working set `ws`, over the engine `e`: what the module's doc says, in its order.
  * @param e The engine the runs are judged through.
@@ -353,7 +380,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   kept(ws, judging);
   if (informer && waiting.length > 0) yield* informedAndObserved(e, informer, ws, waiting, judging, verify, new Set());
   const released = releasedThrough(e, passParents());
-  yield* withinEffect('act', assigneesEnded(e, home, ws));
+  const assigneeBack = yield* withinEffect('act', assigneesEnded(e, home, ws));
   const inbox = yield* inboxOfStep(ws, released);
   yield* withinEffect('act', (yield* ProposalsAct)(stateReader(ws, home)));
   const queue =
@@ -365,6 +392,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
       ? yield* withinEffect('act', startDue(runs))
       : undefined;
   const forgetting = yield* withinEffect('act', finishForgetting().pipe(over(e)));
+  const wakeAt = earliest([assigneeBack, pauseEnds(pause), yield* nextFire(runs).pipe(Effect.orElseSucceed(() => null))]);
   yield* Effect.annotateCurrentSpan({ runs: runs.length });
   const feedError = yield* feedErrorOf(home, ws, pause, { conflicts, missing, readiness, nemia, ungranted, ...inbox });
   yield* leaving(ws, feedError === undefined);
@@ -373,6 +401,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
     ...(scheduled ? { scheduled } : {}),
     ...(forgetting.length ? { forgetting } : {}),
     ...(feedError ? { feedError } : {}),
+    ...(wakeAt === null ? {} : { wakeAt }),
     ...(pause
       ? {
           pause: {

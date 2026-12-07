@@ -7,64 +7,50 @@
  * write that names no run wakes it, and so does a sweep that settled a run's due. Between two backstops, a store nothing writes to is read
  * not at all.
  *
+ * Three wakes are not store writes. A detached session's end reaches it on the runtime's stream of ended task ids (`Engine.ended`), which
+ * names the runs that own the tasks, and a look at the live sessions' run files every `LOOK_EVERY` (`Engine.look`) names the same where a
+ * message was lost, so a lost message costs that long at most. And each key's next due instant arms one timer for that key
+ * (`WorkQueue.armAt`): a step answers, for each key it judged, the instants at which only the clock changes its judgement — a condition's
+ * overdue time, an assignee's return, a pause's timeout, a schedule's fire, the runtime's own next move by its clock (a step's deadline,
+ * a grace window, a respawn gap, a restart backoff) — and the controller arms the earliest after the step's judgement (`nextWake`), so
+ * nothing polls for what is due. A run held by a hold or a wait on another run is woken when a run's status changes, not by a timer.
+ * The wakes decide when a key is reconciled and never what its reconcile does: a key woken early or twice reads the store afresh.
+ *
  * It is the one writer of each run's status record (`/registry/runstatus/<id>`) and of a proposal's phase. A step that fails with a refusal
  * is said in the log and tried again key by key (each run alone, the step across runs and the engine's tick together), so a run that
  * cannot be read does not hold the others; each key that fails is added again after a wait that doubles on each failure
- * (`addRateLimited`) until one succeeds (`forget`); anything else it dies of ends the loop. The runs a person's hold, an assignee or a
- * wait keeps from rest come back after the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`), since nothing writes when only the
- * clock moves them. A step that moved the
- * runtime — it filed, admitted or acted (`passMoved`) — ticks it again at once, after the floor, so the hand-off of a filed task (filed,
- * admitted, started, a step each) takes the floor between steps, not the backstop; and while any task of the runtime is not settled it
- * ticks every interval, which names the runs whose tasks moved.
+ * (`addRateLimited`) until one succeeds (`forget`); anything else it dies of ends the loop. A card's start or a schedule's that failed
+ * without a refusal is tried again by the step across runs, after the same wait. A step that moved the runtime ticks it again before it
+ * ends (`tick/tick.verb.ts`), so the hand-off of a filed task (filed, admitted, started) is one step; one still moving past that is
+ * ticked again after the floor.
  *
  * The lease before a step and the daemon's write-down after it are the daemon's own, handed in, so `up` still owns the lease and the log.
  *
  * A verb: it reaches the runtime through the client, by `tickStep` (`tick/tick.verb.ts`); run by `up` (`daemon/up.verb.ts`).
  */
-import { Clock, Duration, Effect, PubSub } from 'effect';
-import type { PassMovedOf, PassMoves } from '../../contracts/pass-moved.contract.ts';
+import { Clock, Duration, Effect, PubSub, Schedule, Stream } from 'effect';
 import { EngineService } from '../runtime-client.ts';
+import { evictedBy } from '../rest/index.ts';
 import { StoreWrites } from '../pace/pace.store.ts';
 import { AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS_BUILT, RUNSTATUS_PREFIX, runOfKey } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
+import { ENGINE_KEY, STORE_KEY, tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
 import { workingSetOf } from '../tick/working-set.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 import { makeWorkQueue } from '../workqueue/workqueue.store.ts';
-
-/**
- * Whether the run controller ticks the runtime again at once, after its floor: what `contracts/pass-moved.contract.ts` proves.
- * @public
- */
-export const passMoved: PassMovedOf = ({ actions, admitted, filed, paused }) => actions > 0 || filed > 0 || (admitted > 0 && !paused);
+import { nextWake } from '../workqueue/workqueue.ts';
 
 /** How often every run not finished is named again, whatever was written: what the store's writes from another process reach it by. */
 const RUN_BACKSTOP: Duration.Input = '30 seconds';
 
 /** The least time between the end of one step and the start of the next, so a burst of writes is one step. */
-const RUN_FLOOR: Duration.Input = '1 second';
+const RUN_FLOOR: Duration.Input = '250 millis';
 
-/** The key that asks the step across runs: no run has it, since a run's key is its id. */
-const STORE_KEY = '~store';
-
-/** The key that asks the runtime's own tick. */
-const ENGINE_KEY = '~engine';
+/** How often the runtime looks at the live sessions' run files, so a session's end whose message was lost is acted on within this long. */
+const LOOK_EVERY: Duration.Input = '5 seconds';
 
 /**
- * What a pass moved, as `passMoved` reads it: the runtime's actions and admitted tasks, the tasks the runs filed, and whether the store
- * was paused.
- * @param pass What the pass did and read.
- */
-const movesOf = (pass: Pass) =>
-  ({
-    actions: pass.runtime?.actions ?? 0,
-    admitted: pass.runtime?.admitted ?? 0,
-    filed: pass.runs.reduce((n, r) => n + r.filed.length, 0),
-    paused: pass.pause !== undefined,
-  }) satisfies PassMoves;
-
-/**
- * Whether a card's start or a schedule's failed without a refusal: the step across runs tries it again after the daemon's interval, since
+ * Whether a card's start or a schedule's failed without a refusal: the step across runs tries it again after a wait that doubles, since
  * nothing is written when only the cause clears.
  * @param pass What the pass did and read.
  */
@@ -84,14 +70,12 @@ type Queue = Effect.Success<ReturnType<typeof makeWorkQueue>>;
  * Answers whether a step failed, which leaves the loop with no floor to wait, as a failed step always did.
  * @param queue The queue the keys were taken from.
  * @param given What each step is given.
- * @param every The daemon's interval.
  * @param afterPass Run after each step, given what the step did.
  * @param keys The keys taken together.
  */
 const keysStepped = Effect.fnUntraced(function* (
   queue: Queue,
   given: TickOptions,
-  every: Duration.Input,
   afterPass: (pass: Pass) => Effect.Effect<void>,
   keys: readonly string[],
 ) {
@@ -100,15 +84,16 @@ const keysStepped = Effect.fnUntraced(function* (
     const plan = { ids: these.filter(isRun), engine: these.includes(ENGINE_KEY), store: these.includes(STORE_KEY) } satisfies TickPlan;
     return Effect.map(Effect.result(withProposalsPass(tickStep(given, plan))), (stepped) => ({ plan, stepped }));
   };
-  const done = (these: readonly string[], plan: TickPlan, success: Effect.Success<ReturnType<typeof tickStep>>) =>
+  const done = (these: readonly string[], success: Effect.Success<ReturnType<typeof tickStep>>) =>
     Effect.gen(function* () {
-      const { pass, again, unsettled } = success;
+      const { pass, judgedAt, wakes, waiters, named, moved } = success;
       for (const key of these) yield* Effect.andThen(queue.forget(key), queue.done(key));
       yield* afterPass(pass);
-      for (const id of again) yield* queue.addAfter(id, every);
-      if (startsFailed(pass)) yield* queue.addAfter(STORE_KEY, every);
-      if (passMoved(movesOf(pass))) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
-      else if (plan.engine && unsettled) yield* queue.addAfter(ENGINE_KEY, every);
+      const now = yield* Clock.currentTimeMillis;
+      for (const [key, instants] of wakes) yield* queue.armAt(key, nextWake(instants, judgedAt, now));
+      yield* queue.addAll([...waiters, ...named]);
+      if (startsFailed(pass)) yield* queue.addRateLimited(STORE_KEY);
+      if (moved) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
     });
   const refused = (these: readonly string[], message: string) =>
     Effect.gen(function* () {
@@ -117,7 +102,7 @@ const keysStepped = Effect.fnUntraced(function* (
     });
   const whole = yield* stepOf(keys);
   if (whole.stepped._tag === 'Success') {
-    yield* done(keys, whole.plan, whole.stepped.success);
+    yield* done(keys, whole.stepped.success);
     return false;
   }
   const others = keys.filter((k) => !isRun(k));
@@ -129,7 +114,7 @@ const keysStepped = Effect.fnUntraced(function* (
   let failed = false;
   for (const part of parts) {
     const alone = yield* stepOf(part);
-    if (alone.stepped._tag === 'Success') yield* done(part, alone.plan, alone.stepped.success);
+    if (alone.stepped._tag === 'Success') yield* done(part, alone.stepped.success);
     else {
       failed = true;
       yield* refused(part, alone.stepped.failure.message);
@@ -141,14 +126,11 @@ const keysStepped = Effect.fnUntraced(function* (
 /**
  * The run controller, for as long as it runs: `beforePass`, a step over the keys taken, `afterPass` on what it did, then the next keys.
  * It ends when `beforePass` fails.
- * @param every The daemon's interval: how long a run kept from rest by the clock, and an unsettled runtime, wait before they are named
- * again.
  * @param options What each step is given (`TickOptions`: the repository, the quota, the disk and the readiness it reads).
  * @param beforePass Run before each step; its failure ends the loop (the daemon's check that it still holds the store).
  * @param afterPass Run after each step, given what the step did (the daemon's write-down).
  */
 export const runController = <E>(
-  every: Duration.Input,
   options: TickOptions,
   beforePass: Effect.Effect<void, E>,
   afterPass: (pass: Pass) => Effect.Effect<void>,
@@ -193,13 +175,35 @@ export const runController = <E>(
         );
       if (settled) yield* Effect.forkScoped(Effect.forever(Effect.andThen(PubSub.take(settled), queue.add(STORE_KEY))));
       yield* Effect.forkScoped(Effect.forever(Effect.sleep(RUN_BACKSTOP).pipe(Effect.andThen(everyRun))));
+      const woken = (taskIds: readonly string[]) =>
+        Effect.andThen(queue.addAll([...evictedBy(taskIds, new Set(ws.runs.keys())), ENGINE_KEY]), Effect.void);
+      if (typeof e.ended === 'function')
+        yield* Effect.forkScoped(
+          Stream.runForEach(e.ended(), (taskId) => woken([taskId])).pipe(
+            Effect.catch((refused) =>
+              Effect.logWarning(
+                `a session's end is not heard on the runtime's stream, so the look at the live sessions every ${Duration.toSeconds(Duration.fromInputUnsafe(LOOK_EVERY))} s finds it: ${refused.message}`,
+              ),
+            ),
+          ),
+        );
+      if (typeof e.look === 'function')
+        yield* Effect.forkScoped(
+          Effect.repeat(
+            e.look().pipe(
+              Effect.flatMap((looked) => (looked.ended.length > 0 ? woken(looked.ended) : Effect.void)),
+              Effect.catch((err) => Effect.logWarning(`the look at the live sessions failed, and is made again: ${err.message}`)),
+            ),
+            Schedule.spaced(LOOK_EVERY),
+          ),
+        );
       const floor = Duration.toMillis(Duration.fromInputUnsafe(RUN_FLOOR));
       return yield* Effect.forever(
         Effect.gen(function* () {
           const keys = yield* takeAll;
           const began = yield* Clock.currentTimeMillis;
           yield* beforePass;
-          if (yield* keysStepped(queue, given, every, afterPass, keys)) return;
+          if (yield* keysStepped(queue, given, afterPass, keys)) return;
           const left = floor - ((yield* Clock.currentTimeMillis) - began);
           if (left > 0) yield* Effect.sleep(left);
         }),

@@ -59,6 +59,7 @@ import {
 } from '../service/index.ts';
 import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME, TOKEN_RENEWAL } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
 import { fixCommandOf, type FixAt } from './needs.ts';
 import { harnessOfNeed, harnessVersionWord, signInNeedOf, versionIn } from './harness.ts';
@@ -584,7 +585,8 @@ const VERSION_WORDS = {
  * its agents found along the places a run of it looks (`lookupRoots`: its tree, which a template's overlays render into, the factory's
  * repository, then the store's own), its steps filled by the factory's hires (`factoryFills`) — and each run's frozen steps while its needs
  * may hold it, a run of a folder that is no factory's among them. A folder that does not load names none: a start of it is refused, and
- * says why.
+ * says why. The runs are read from their open marks (`opened`), one by one: a run its needs may hold has not started, so its mark is
+ * open, and a finished run is never read.
  */
 const harnessesNamed = Effect.fnUntraced(function* (home: string, factories: readonly FactoryListing[]) {
   const named = new Set<string>();
@@ -592,8 +594,10 @@ const harnessesNamed = Effect.fnUntraced(function* (home: string, factories: rea
     if ('error' in f) continue;
     for (const w of factoryWorkflows([f])) for (const h of yield* workflowHarnesses(home, f, w)) named.add(h);
   }
-  for (const run of yield* (yield* RunDoor).runs.list()) {
-    if (!heldOnNeeds(run)) continue;
+  const door = (yield* RunDoor).runs;
+  for (const id of yield* door.opened()) {
+    const run = yield* door.find(RunId.read(id));
+    if (run === undefined || !heldOnNeeds(run)) continue;
     const steps = yield* stepsOf(run).pipe(Effect.orElseSucceed(() => []));
     for (const h of harnessesHolding(run, steps)) named.add(h);
   }

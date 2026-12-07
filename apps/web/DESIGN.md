@@ -338,7 +338,7 @@ a change adds, rose for what it removes. They are no meaning and no fifth
 hue of state. They are grounds, written beside the theme as the meanings are
 (`src/styles.css`, `--diff-*`), and the board draws them on a diff's lines,
 its counts (`+n −n`) and its bar, nowhere else, through the look's Diff part
-(`DiffLines`, `DiffCount`, `DiffBar`). A line's band is the ground, the
+(`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`: an object chip's five squares are the diff's bar). A line's band is the ground, the
 words that changed inside it take the stronger band, and the mark takes the
 third colour. Text on a band stays `on-surface`; only the mark is ink of a tint.
 The rose is kept off the failure red: a removed line did not fail. Ink on a

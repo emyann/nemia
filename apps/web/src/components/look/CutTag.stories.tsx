@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Tag } from '@/components/ui/ds';
+import { Label, Tag } from '@/components/ui/ds';
 import { atRest, tabTo } from '../../../.storybook/play';
 import { CutTag } from './CutTag';
 import { TextLink } from './TextLink';
@@ -41,6 +41,50 @@ export const Outlined: StoryObj<typeof CutTag> = {
       </CutTag>
     </div>
   ),
+};
+
+/**
+ * A tag with no ground, its edge dashed along the whole cut shape, the diagonal too, drawn beside the clipped shape so no clip cuts a
+ * dash at the corner.
+ */
+export const Dashed: StoryObj<typeof CutTag> = {
+  args: { edge: 'dashed' },
+  render: (args) => (
+    <div style={ON_CARD}>
+      <CutTag {...args}>
+        <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
+          Declined
+        </Label>
+      </CutTag>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const edge = canvasElement.querySelector('[data-cut-edge="dashed"]');
+    await expect(edge).not.toBeNull();
+    await expect(edge!.closest('[data-cut-shape]')).toBeNull();
+  },
+};
+
+/**
+ * The dashed cut close up, six times its size: the dashes run along the left, the bottom, the top up to the cut and the right from it,
+ * and along the diagonal, which meets the top and right runs at each corner.
+ */
+export const DashedCloseUp: StoryObj<typeof CutTag> = {
+  args: { edge: 'dashed' },
+  render: (args) => (
+    <div style={{ ...ON_CARD, width: 360, height: 220 }}>
+      <div style={{ transform: 'scale(6)', transformOrigin: 'top left', width: 'fit-content' }}>
+        <CutTag {...args}>
+          <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
+            Declined
+          </Label>
+        </CutTag>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-cut-edge="dashed"] svg line')).not.toBeNull();
+  },
 };
 
 /** A span drawn with a hairline ring, as a server's grey state was: the ring taken off, the tag's edge drawn in its place. */

@@ -462,12 +462,12 @@ test('nothing to decide, and no `git` asked, for a run still running, one still 
 
 test('at its gate, once a pass has read where the branches stand, the decision says each run in flight on the base its branch collides with, and in which files, in one trial merge for each', async () => {
   const own = aRepo();
-  const runOn = (id: string, file: string, text: string, done: boolean, workflow = GATED) => {
+  const runOn = (id: string, file: string, text: string, done: boolean, frozen = GATED) => {
     const branch = `wf/${id}/implement`;
     branchOff(own.repo, branch, file, text);
     (done ? signedOff : running)(`${id}-implement`, own.repo);
     const steps = { implement: { taskId: `${id}-implement`, branch } };
-    writeRun({ id, repo: own.repo, baseRef: own.base, workflow, steps });
+    writeRun({ id, repo: own.repo, baseRef: own.base, stepsFiles: keepSteps(root, frozen), steps });
   };
   runOn('r-gate', 'src/c.ts', 'export const c = 1;\n', true);
   runOn('r-flight', 'src/c.ts', 'export const c = 2;\n', false);

@@ -131,6 +131,7 @@ describe("a test plants a run's steps as the store keeps them", () => {
   const STEPS = [{ name: 'build', after: [], body: 'Build it.' }];
   const record = (id: string) => ({
     id,
+    place: { kind: 'folder' },
     workspace: ROOT,
     brief: 'b',
     createdAt: '2026-12-07T00:00:00.000Z',

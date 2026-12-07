@@ -410,6 +410,12 @@ test("her chat draws a proposal she links as the page's own part, in her frame",
   assert.match(html, /^<div data-chat-proposal="nemia-ab12c" data-factory="acme"/);
   assert.match(html, /data-proposal="nemia-ab12c"/);
   assert.match(html, /data-proposal-widens/);
+  assert.doesNotMatch(html, /data-proposal-diff/, 'her card draws no diff of its own');
+  assert.match(
+    html,
+    /<a [^>]*href="\/factories\/acme\/proposals\/nemia-ab12c"[^>]*>Read the whole diff</,
+    'it links the page that draws it whole',
+  );
 });
 
 test('her policy lists her rules over proposals: in force with a Drop, and proposed with a Confirm until it is in force', async () => {

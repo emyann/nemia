@@ -1,2 +1,0 @@
-apps/web/src/components/gate/ProposalTags.tsx#text-label-medium
-apps/web/src/components/gate/ProposalTags.tsx#text-label-small

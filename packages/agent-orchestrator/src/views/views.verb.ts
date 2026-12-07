@@ -707,7 +707,8 @@ export const parentRead = Effect.fn('parentOf')(function* (id: string) {
   const assessed = assess(read);
   const due = new Set([...assessed.due.retry, ...assessed.due.round].map((d) => d.step));
   const asking = honoursAsks(record) && [...assessed.stepWords].some(([name, w]) => holdsTheRun(w.status) && !due.has(name));
-  return { ...known, standing: waitStanding({ known: true, status: assessed.status, released }), asks: asking } satisfies ParentRun;
+  const standing = waitStanding({ known: true, status: assessed.status, released });
+  return { ...known, standing, ...(asking ? { asks: true } : {}) } satisfies ParentRun;
 });
 
 /** A run another waits on as `read` holds it, else read (`parentRead`) and kept in `read` for whoever asks next. */

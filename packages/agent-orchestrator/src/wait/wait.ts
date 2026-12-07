@@ -62,7 +62,7 @@ export const runReady = (run: Run, released: (runId: string) => boolean) => wait
  * A run another waits on, as the tick reads it on the pass that asks (`parentOf` in views.verb.ts): its record, when the store has one;
  * where a wait on it stands (`waitStanding`); why its workflow was not read, when it was not (`unread`): its wait is then unread, and
  * is asked again on the next pass; and whether the run itself asks something of a person on this pass (`asks`): a step of it holds it
- * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read.
+ * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read, and left out where it asks nobody.
  */
 export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean };
 

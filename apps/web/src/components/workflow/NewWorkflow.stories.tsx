@@ -9,7 +9,7 @@ const meta: Meta<typeof NewWorkflow> = {
   component: NewWorkflow,
   args: { folder: '/work/nemia/mine', onCreated: () => undefined },
   render: (args) => (
-    <div style={{ width: 640 }}>
+    <div style={{ width: 640, minHeight: 720 }}>
       <NewWorkflow {...args} />
     </div>
   ),

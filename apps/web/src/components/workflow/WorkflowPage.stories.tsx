@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { workflowQuery, workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
 import { listing } from '../../../.storybook/fixtures/factories';
@@ -134,6 +135,29 @@ export const Shaped: Story = {
     await expect(body.clientHeight, 'the whole body').toBe(body.scrollHeight);
     await expect(canvasElement.querySelector('[data-workflow-aside]'), 'the aside beside the table at this width').not.toBeNull();
     atRest();
+  },
+};
+
+/** A window 2560 pixels wide: the shape at M whole, the steps table with its aside beside it, the page not scrolling. */
+export const VeryWide: Story = {
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(2560, 1200);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  render: (args) => shaped(args, 2520),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Shape' });
+    await expect(canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!.dataset.size).toBe('m');
+    const table = canvasElement.querySelector<HTMLElement>('[data-step-row]')!.getBoundingClientRect();
+    const aside = canvasElement.querySelector<HTMLElement>('[data-workflow-aside]')!.getBoundingClientRect();
+    await expect(aside.left, 'the aside stands beside the table').toBeGreaterThanOrEqual(table.right - 1);
+    await columnsAlign(canvasElement);
+    await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
   },
 };
 

@@ -23,6 +23,7 @@ import { workflowKey } from '@/lib/inbox';
 import { gatesOf } from '@/lib/stepTags';
 import { startsOf } from '@/lib/triggers';
 import { useBar } from '@/lib/useBar';
+import { useFrameSize } from '@/lib/useFrameSize';
 import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
 import { DEFAULT_NAMESPACE } from 'objects';
@@ -287,16 +288,8 @@ const SHAPE_AT_M = 720;
 function Shape({ workflow, starts }: { workflow: WorkflowListing; starts: ReturnType<typeof startsOf> }) {
   const { open, toggle } = useBar();
   const room = useRef<HTMLElement>(null);
-  const [size, setSize] = useState<'s' | 'm'>('m');
-  useLayoutEffect(() => {
-    const el = room.current;
-    if (!el) return undefined;
-    const read = () => setSize(el.clientWidth < SHAPE_AT_M ? 's' : 'm');
-    read();
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
+  const { width } = useFrameSize(room, true);
+  const size = width > 0 && width < SHAPE_AT_M ? 's' : 'm';
   const named = new Map(
     workflow.steps.map((step) => {
       const agent = step.hired ?? step.spec.agent;

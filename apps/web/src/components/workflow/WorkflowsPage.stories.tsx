@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { storeQuery } from '@/lib/api/store';
 import { workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
@@ -142,6 +143,33 @@ export const ThreeToARow: Story = {
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('region', { name: 'Workflow quick' });
     await expect(await aligned(canvasElement), 'three to a row on a wide page').toBe(1);
+  },
+};
+
+/** A window 2560 pixels wide, the page filling it as the frame leaves it: still three to a row, the cards as the grid gives them. */
+export const VeryWide: Story = {
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(2560, 1200);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, []],
+        [storeQuery.queryKey, yourStore],
+        [workflowsQuery.queryKey, SMALL],
+      ])}
+    >
+      <Suspense>{column(2520, <WorkflowsPage {...args} />)}</Suspense>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Workflow quick' });
+    await expect(await aligned(canvasElement), 'one row of three on a very wide window').toBe(1);
+    await expect(canvasElement.querySelectorAll('[data-workflow-card]').length).toBe(3);
   },
 };
 

@@ -60,10 +60,11 @@ export const runReady = (run: Run, released: (runId: string) => boolean) => wait
 
 /**
  * A run another waits on, as the tick reads it on the pass that asks (`parentOf` in views.verb.ts): its record, when the store has one;
- * where a wait on it stands (`waitStanding`); and why its workflow was not read, when it was not (`unread`): its wait is then unread, and
- * is asked again on the next pass.
+ * where a wait on it stands (`waitStanding`); why its workflow was not read, when it was not (`unread`): its wait is then unread, and
+ * is asked again on the next pass; and whether the run itself asks something of a person on this pass (`asks`): a step of it holds it
+ * (`holdsTheRun`) with no try or round due, read only of a run whose workflow was read.
  */
-export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string };
+export type ParentRun = { record?: Run; standing: WaitStanding; unread?: string; asks?: boolean };
 
 /**
  * Where a wait on one run stands: released once it succeeded or a person released its waiters, yours where it never succeeds without a
@@ -81,13 +82,21 @@ export const waitStanding: WaitStandingOf = (run) => {
 };
 
 /**
- * Each run this one waits on that has not released it (`waitingOn`), and why it may never. Pure.
+ * Each run this one waits on that has not released it (`waitingOn`), and why it may never. Pure. A run that failed and itself asks
+ * something of a person (`ParentRun.asks`: a step of it at its gate, on a check that refused, on its question) is waited on as it stands,
+ * never as yours: its person acts on it there, once, and this run is filed when it succeeds. A run the store lacks, one called off, and one
+ * that failed with nothing of it asking stay yours: acting on this run is then the only way out. A hold reads `holdsOf`, which this leaves
+ * as it was.
  * @param run The run whose `after` is read.
- * @param parentOf How a run another waits on reads, by its id: its record and where a wait on it stands.
+ * @param parentOf How a run another waits on reads, by its id: its record, where a wait on it stands and whether it asks a person.
  */
 export function waitsOf(run: Run, parentOf: (runId: string) => ParentRun) {
-  return waitingOn(run, (id) => parentOf(id).standing.kind === 'released').map((id) => waitOf(id, parentOf(id))) satisfies Wait[];
+  return waitingOn(run, (id) => parentOf(id).standing.kind === 'released').map((id) => afterWaitOf(id, parentOf(id))) satisfies Wait[];
 }
+
+/** A run this one follows, as `waitsOf` names it: `waitOf`'s, but a failed run that asks its own person is waited on as it stands. */
+const afterWaitOf = (id: string, parent: ParentRun) =>
+  parent.asks && parent.standing.kind === 'yours' && parent.standing.why === 'failed' ? ({ run: id } satisfies Wait) : waitOf(id, parent);
 
 /** A run this one waits on, as `parent` reads it (`Wait`): why it may never succeed, else why it was not read. */
 function waitOf(id: string, { record, standing, unread }: ParentRun) {

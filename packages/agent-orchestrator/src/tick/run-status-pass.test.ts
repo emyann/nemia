@@ -23,7 +23,7 @@ import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
-import { runStatusesViewed } from '../run-status/run-status.verb.ts';
+import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
@@ -117,7 +117,7 @@ test('a run waiting at its gate, unchanged across passes, keeps its record at th
 });
 
 /** The runs list as the api reads it, plain or asked by state, through `memo`. */
-const listed = (fieldSelector?: string) => runWith(e(), Effect.andThen(runStatusesViewed(e()), runList({ fieldSelector })));
+const listed = (fieldSelector?: string) => runWith(e(), Effect.andThen(runStatusesPassed(e()), runList({ fieldSelector })));
 
 /** `answer` without what a read measures or stamps: the instant, the clocks, and each run's revision. */
 const unstamped = (answer: object) =>

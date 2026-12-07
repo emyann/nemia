@@ -24,7 +24,7 @@ import { ByteSize, Context, Effect, Layer } from 'effect';
 import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
-import { isWatchedKind, runStatusesViewed } from 'agent-orchestrator';
+import { isWatchedKind } from 'agent-orchestrator';
 import { Api, refusedIn } from 'objects';
 import { type ApiEnv, type ApiRuntime, served } from '../layer.ts';
 import { cardsHandlers } from './cards.ts';
@@ -245,7 +245,6 @@ export function mount(runtime: ApiRuntime) {
   const { handler } = objectsHandler(runtime);
   const handed: Listed = (c, request = c.req.raw) =>
     served(c, async (s) => inApiWords(c, await handler(request, Context.make(ServedNow, s))));
-  const viewed = (c: RequestContext<ApiEnv>) => served(c, (s) => s.inRequest(runStatusesViewed(s.e)));
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
   const answered = minimalAnswered(stamped);
   const watched = {
@@ -257,6 +256,6 @@ export function mount(runtime: ApiRuntime) {
     if (kind === undefined) return answered(c);
     if (kind === 'EventList') return watched[kind](c);
     const of = kind.replace(/List$/, '');
-    return isWatchedKind(of) ? watchable(stamped, { kind: of, ...(of === 'Run' ? { viewed } : {}) })(c) : watched.plain(c);
+    return isWatchedKind(of) ? watchable(stamped, { kind: of })(c) : watched.plain(c);
   }) satisfies (c: RequestContext<ApiEnv>) => Promise<Response>;
 }

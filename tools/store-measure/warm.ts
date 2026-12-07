@@ -28,7 +28,7 @@ import v8 from 'node:v8';
 import { Tracer } from 'effect';
 import { allocationOf, SAMPLING_INTERVAL, sitesOf, type Site } from './allocation.ts';
 import { barsOf, barsRendered, type BarRow } from './bars.ts';
-import { daemonRun, figuresOf, type DaemonReport } from './daemon.ts';
+import { daemonRun, figuresOf, readsIn, type DaemonReport } from './daemon.ts';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, type Fence } from './fence.ts';
 import { spreadOf, type Spread } from './loop.ts';
 import { commitHere, FINISHED, machineNow, rootAsWritten } from './report.ts';
@@ -293,6 +293,13 @@ const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
   ['resident peak, MB', (m) => (m.daemon ? one(m.daemon.resident.rssMb.peak) : '—')],
   ['used heap p50, peak, MB', (m) => (m.daemon ? `${one(m.daemon.resident.heapMb.p50)}, ${one(m.daemon.resident.heapMb.peak)}` : '—')],
   ['samples (blind ms)', (m) => (m.daemon ? `${m.daemon.samples.count} (${one(m.daemon.samples.blindMs)})` : '—')],
+  [
+    'status cache fill: ms, disk reads, heap added MB, resident peak MB',
+    (m) =>
+      m.daemon?.filled
+        ? `${one(m.daemon.filled.ms)}, ${readsIn(m.daemon.filled.reads)}, ${one(m.daemon.filled.heapMb)}, ${one(m.daemon.filled.maxRssMb)}`
+        : '—',
+  ],
   ['start: first answer, ms', (m) => (m.daemon?.firstAnswerMs == null ? '—' : one(m.daemon.firstAnswerMs))],
   [
     'sessions started (of wanted), ms',

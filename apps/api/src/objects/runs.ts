@@ -39,7 +39,7 @@ import {
   runIn,
   runLines,
   runList,
-  runStatusesViewed,
+  statusRevisionOf,
   runObject,
   runTable,
   runTimelineOf,
@@ -102,17 +102,13 @@ const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
     const listed = yield* answered((s) =>
       s.inRequest(
-        runStatusesViewed(s.e).pipe(
-          Effect.andThen(
-            runList({
-              namespace,
-              limit: query.limit === undefined ? null : Number(query.limit),
-              continue: query.continue,
-              labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
-              fieldSelector: query.fieldSelector,
-            }),
-          ),
-        ),
+        runList({
+          namespace,
+          limit: query.limit === undefined ? null : Number(query.limit),
+          continue: query.continue,
+          labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
+          fieldSelector: query.fieldSelector,
+        }),
       ),
     );
     return query.watch !== 'true' && (yield* wantsTable) ? runTable(listed) : listed;
@@ -125,7 +121,10 @@ const one = (name: string, namespace?: string) =>
       const run = await findRun(s.home, name);
       if (!run) return null;
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
-      return s.inRequest(informed(s, runObject(run, s)));
+      const object = await s.inRequest(informed(s, runObject(run, s)));
+      if ('unjudged' in object) return object;
+      const at = await s.inRequest(statusRevisionOf(run.id));
+      return at === undefined ? object : { ...object, metadata: { ...object.metadata, resourceVersion: String(at) } };
     }),
     (object) =>
       object === null

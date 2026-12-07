@@ -26,7 +26,6 @@ import { passStanding, standingReader, standingSnapshot } from '../standing/stan
 import { dropInformed, Informer, informedJudgements, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementOfRead, judgementsOf, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
 import { type Judged, runStatusesObserved } from '../run-status/run-status.verb.ts';
-import { statusCacheControlled } from '../run-status/status-cache.verb.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
 import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.verb.ts';
@@ -333,7 +332,6 @@ const finishing = Effect.fnUntraced(function* (
  * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
  */
 export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: WorkingSet, ids: readonly string[], verify: boolean) {
-  yield* statusCacheControlled();
   const informer = yield* Informer;
   const { batch, gone } = yield* loaded(ws, ids, (id) => {
     if (informer) dropInformed(informer, id);

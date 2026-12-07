@@ -64,9 +64,9 @@ export function setMeasuring(to: boolean) {
 /** Every line said to draft's session (SAYING), off its say file, in order: what the `say` page holds its words to. */
 export const heard: unknown[] = [];
 
-/** A pass's read of the runs' status, as the run controller judges and records it (`runStatusesViewed`): what the lists are served from. */
+/** A pass's read of the runs' status, as the run controller judges and records it (`runStatusesPassed`): what the lists are served from. */
 const STATUS_PASS =
-  "import { engine, runStatusesViewed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); await runWith(e, builtin(Effect.provide(runStatusesViewed(e), storeConfigLayer(process.env))));";
+  "import { engine, runStatusesPassed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); console.log(JSON.stringify(await runWith(e, builtin(Effect.provide(runStatusesPassed(e), storeConfigLayer(process.env))))));";
 
 /** A pass's read of where the store's branches stand, as the tick's pass reads it and writes it down (`passStanding`). */
 const PASS =
@@ -360,10 +360,9 @@ export function standingPass() {
 }
 
 /**
- * Each run's observed status judged now and written to the store, as the run controller writes it, in a process of the api's package on
- * the api's environment: the api ticks nothing in the e2e (`--no-tick`), and the board's lists are served from those records, so the
- * api serves a store that holds them and moves none by a read. After `standingPass`, whose reading a run's `to decide` is judged on.
- * Throws, with what the process printed, where the pass failed.
+ * Each run's observed status judged now and written to the store, as the run controller writes it, in a process of the api's package
+ * on the api's environment: the store the e2e serves holds each run's status before its api answers a list (`serveStore`). Throws, with
+ * what the process printed, where the pass failed.
  */
 export function statusPass() {
   passOver(STATUS_PASS, "did not record the runs' status");

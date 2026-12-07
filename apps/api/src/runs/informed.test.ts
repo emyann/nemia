@@ -145,7 +145,7 @@ const runList = async (on = app()) => {
 
 test('a cold app and a warm app answer the run object and the runs list alike', async () => {
   const warm = app();
-  const warmed = { object: await object(GATED, warm), list: await runList(warm) };
+  const warmed = { list: await runList(warm), object: await object(GATED, warm) };
   assert.ok(informer().runs.has(GATED), 'the warm app kept the run');
   const cold = appOver(standIn(), stand(), Layer.succeed(Informer)(informerMemo() satisfies InformerMemo));
   assert.deepEqual(await object(GATED, cold), warmed.object, 'the object');

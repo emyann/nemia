@@ -52,6 +52,12 @@ import {
 /** How long a server has to say where it listens. */
 const START_MS = 30_000;
 
+/**
+ * The api's entry as the e2e serves it (`served-api.ts`): the api's own `main.ts` with the run controller's pass taken before each list of
+ * runs, since the api ticks nothing here.
+ */
+const SERVING = path.join(import.meta.dirname, 'served-api.ts');
+
 /** How long a server told to stop has to go before it is killed. */
 const STOP_MS = 10_000;
 
@@ -370,13 +376,7 @@ export async function stopServers() {
  */
 export async function startServers(seat: Served, dist?: string) {
   const vite = fromNodeModules(path.join('vite', 'bin', 'vite.js'));
-  seat.apiPort = await startServer(
-    'the api',
-    [path.join(API, 'src', 'main.ts'), '--no-tick'],
-    API,
-    apiEnv,
-    /api listening on http:\/\/127\.0\.0\.1:(\d+)/,
-  );
+  seat.apiPort = await startServer('the api', [SERVING, '--no-tick'], API, apiEnv, /api listening on http:\/\/127\.0\.0\.1:(\d+)/);
   seat.base = await startServer(
     'vite preview',
     [vite, 'preview', '--port', '0', '--host', '127.0.0.1', ...(dist ? ['--outDir', dist] : [])],
@@ -416,7 +416,7 @@ export async function serveSeat(name: string, env: NodeJS.ProcessEnv = {}) {
   try {
     const apiPort = await startServer(
       `the ${name} api`,
-      [path.join(API, 'src', 'main.ts'), '--no-tick'],
+      [SERVING, '--no-tick'],
       API,
       { ...apiEnv, ...env },
       /api listening on http:\/\/127\.0\.0\.1:(\d+)/,

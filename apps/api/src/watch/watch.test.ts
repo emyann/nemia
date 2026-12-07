@@ -11,6 +11,7 @@
  * The beats are shortened (`Beats.feed`, `Beats.watch`), never waited out.
  */
 import { root } from '../../test/harness.ts';
+import { passed, passing } from '../../test/passed.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -37,7 +38,10 @@ import {
 /** Waits for `ok`, read every 20 ms, said as `what` if it never comes. */
 const waitFor = (t: Waiter, ok: () => boolean, what: string) => until(t, ok, what, { everyMs: 20 });
 
-const { app } = appOf(Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), watch: '50 millis', feed: '50 millis' })));
+const { app: served, runtime } = appOf(
+  Layer.merge(liveOf(), Layer.succeed(Beats)({ ...Beats.defaultValue(), watch: '50 millis', feed: '50 millis' })),
+);
+const app = passing(served, runtime);
 const WatchEvent = watchEventOf(WatchedObject);
 type WatchEvent = typeof WatchEvent.Type;
 
@@ -366,6 +370,7 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
     const other = 'r-watch-gated-later';
     const plantedAt = Date.now();
     gatedRun(t, other, new Date(plantedAt).toISOString());
+    await passed(runtime);
     await waitFor(t, () => changes(w.events, other).includes('ADDED'), `${other} ADDED once it waits`);
     const receivedAt = Date.now();
     const added = w.events.find((e) => named(e) === other);
@@ -380,6 +385,7 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
       body: '{}',
     });
     assert.equal(approved.status, 202, await approved.clone().text());
+    await passed(runtime);
     await waitFor(t, () => changes(w.events, id).includes('DELETED'), `${id} DELETED once it waits no more`);
     assert.deepEqual(changes(w.events, id), ['ADDED', 'DELETED'], 'its clock moving between the reads is no change of it');
     assert.deepEqual(changes(w.events, other), ['ADDED'], 'nor of the run still waiting');

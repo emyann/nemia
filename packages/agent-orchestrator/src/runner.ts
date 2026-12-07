@@ -596,8 +596,8 @@ export {
   informerRead,
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
-export { statusCacheLayer } from './run-status/status-cache.verb.ts';
-export { runStatusesViewed } from './run-status/run-status.verb.ts';
+export { statusCacheFilling, statusCacheLayer, statusHead, statusRevisionOf } from './run-status/status-cache.verb.ts';
+export { runStatusesPassed } from './run-status/run-status.verb.ts';
 export { stampIndexLayer } from './runs/stamps.store.ts';
 export { proposalPhasesLayer } from './proposal/proposal.store.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';

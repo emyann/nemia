@@ -20,7 +20,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { Effect } from 'effect';
 import { runList, type RunQuery } from '../run-list/run-list.verb.ts';
-import { runStatusesViewed } from '../run-status/run-status.verb.ts';
+import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import type { RunList } from 'objects';
 import { kindOf } from '../run-state/run-state.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
@@ -125,9 +125,9 @@ const cancelled = (id: string, at: number) => plantMarker(ROOT, id, 'cancelled',
 
 /**
  * The RunList `query` asks, from the status cache of a process that runs no controller: the runs it has no record of, or finds not
- * finished, are judged and recorded first (`runStatusesViewed`), as the lists of such a process are.
+ * finished, are judged and recorded first (`runStatusesPassed`), as the lists of such a process are.
  */
-const list = async (query: RunQuery = {}) => await runWith(e(), Effect.andThen(runStatusesViewed(e()), runList(query)));
+const list = async (query: RunQuery = {}) => await runWith(e(), Effect.andThen(runStatusesPassed(e()), runList(query)));
 
 const rowsOf = (answer: RunList) =>
   answer.items.map((item) => ({ ...item.status, id: item.metadata.name, createdAt: item.metadata.creationTimestamp }));

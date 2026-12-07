@@ -429,8 +429,11 @@ factory, `default` for none; another namespace's is a 404), the route of the run
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
 (`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
 which the floor reads the runs nobody decided beside those not finished), which counts them from the status cache (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
-newest first by their own `continue` token. The
-board reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+newest first by their own `continue` token. **Known limit:** a finished run's status record is rewritten only when something names
+that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
+sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
+by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
+reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
 read the same. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
 cancel, and a step's retry, approval and words — are endpoints of the same `Api` on the namespaced path alone, each handler calling the

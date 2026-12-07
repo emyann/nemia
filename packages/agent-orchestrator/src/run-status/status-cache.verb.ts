@@ -49,28 +49,24 @@ export type StatusCache = {
   head: number;
   floor: number;
   started: boolean;
-  /** Whether this process runs the run controller, which writes the records the cache follows (`statusCacheControlled`). */
-  controlled: boolean;
-  /** Where a process with no controller has read the keyspace to, by prefix naming a run to judge again (`runStatusesViewed`). */
-  readonly seen: Map<string, number>;
-  /** What the tick's last pass had read of where the branches stand when a process with no controller last looked (`runStatusesViewed`). */
-  standingSeen: string | undefined;
   readonly synced: Latch.Latch;
   readonly backstop: Duration.Input;
   /** The scope the cache's loop runs in: closed as the cache's layer is, which interrupts the loop. */
   readonly scope: Scope.Closeable;
 };
 
-const cacheOf = (backstop: Duration.Input) =>
+/**
+ * An empty cache that follows the keyspace at `backstop`.
+ * @param backstop How long the loop rests when no write wakes it.
+ * @public
+ */
+export const cacheOf = (backstop: Duration.Input) =>
   ({
     entries: new Map(),
     tombstones: new Map(),
     head: 0,
     floor: 0,
     started: false,
-    controlled: false,
-    seen: new Map(),
-    standingSeen: undefined,
     synced: Latch.makeUnsafe(false),
     backstop,
     scope: Scope.makeUnsafe(),
@@ -123,16 +119,28 @@ const entryFrom = Effect.fnUntraced(function* (id: string, value: string, revisi
     : ({ text: JSON.stringify(patched), row: statusRowOf(patched, revision, createRevision) } satisfies StatusEntry);
 });
 
-/** The cache filled whole: every record of the prefix listed at once, with the head they were read at. */
+/** How many records the fill reads at once: the cache holds the pages it has built, never one whole read of the prefix. */
+const FILL_PAGE = 500;
+
+/**
+ * The cache filled: the head noted first, the prefix's keys listed, and the records read a page at a time, each kept as its text. A write
+ * made while it reads is above the head noted, so the first pass of the loop that follows applies it (`caughtUp`), those already read
+ * being skipped by their revision.
+ */
 const filled = Effect.fnUntraced(function* (cache: StatusCache) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const { records, revision } = yield* keyspace.list(RUNSTATUS_PREFIX);
+  const revision = yield* keyspace.head;
+  const keys = yield* keyspace.keys(RUNSTATUS_PREFIX);
   const entries = new Map<string, StatusEntry>();
-  for (const { key, value, revision: at, createRevision } of records) {
-    const id = key.slice(RUNSTATUS_PREFIX.length);
-    const entry = yield* entryFrom(id, value, at, createRevision);
-    if (entry !== undefined) entries.set(id, entry);
+  for (let from = 0; from < keys.length; from += FILL_PAGE) {
+    const records = yield* Effect.forEach(keys.slice(from, from + FILL_PAGE), (key) => keyspace.get(key));
+    for (const record of records) {
+      if (record === undefined) continue;
+      const id = record.key.slice(RUNSTATUS_PREFIX.length);
+      const entry = yield* entryFrom(id, record.value, record.revision, record.createRevision);
+      if (entry !== undefined) entries.set(id, entry);
+    }
   }
   cache.entries.clear();
   for (const [id, entry] of entries) cache.entries.set(id, entry);
@@ -142,8 +150,14 @@ const filled = Effect.fnUntraced(function* (cache: StatusCache) {
   yield* cache.synced.open;
 });
 
-/** A delete remembered, the oldest forgotten once the cache holds more than `TOMBSTONES`, the floor above what was forgotten. */
-const tombstoned = (cache: StatusCache, id: string, tombstone: Tombstone) => {
+/**
+ * A delete remembered, the oldest forgotten once the cache holds more than `TOMBSTONES`, the floor above what was forgotten.
+ * @param cache The cache that remembers.
+ * @param id The run deleted.
+ * @param tombstone The delete: its revision, the revision its record was made at, and the text it held.
+ * @public
+ */
+export const tombstoned = (cache: StatusCache, id: string, tombstone: Tombstone) => {
   cache.tombstones.delete(id);
   cache.tombstones.set(id, tombstone);
   while (cache.tombstones.size > TOMBSTONES) {
@@ -183,22 +197,6 @@ export const caughtUp = Effect.fnUntraced(function* (cache: StatusCache) {
 });
 
 /**
- * Says that this process runs the run controller, whose records the cache follows: a list of it is then never judged on demand
- * (`runStatusesViewed`).
- */
-export const statusCacheControlled = Effect.fnUntraced(function* () {
-  const cache = yield* RunStatusCache;
-  if (cache !== undefined) cache.controlled = true;
-});
-
-/**
- * Whether this process runs the run controller (`statusCacheControlled`); false where it keeps no cache.
- */
-export const statusCacheIsControlled = Effect.fnUntraced(function* () {
-  return (yield* RunStatusCache)?.controlled === true;
-});
-
-/**
  * The cache's loop started where it is not yet: one fiber, which fills it and then follows the keyspace for as long as the process runs
  * (`paced`, woken by a write under the prefix, its backstop `cache.backstop`). A failed pass is said once and tried again at the backstop.
  * @param cache The process's cache.
@@ -214,6 +212,15 @@ const statusCacheStarted = Effect.fnUntraced(function* (cache: StatusCache) {
     }),
     cache.scope,
   );
+});
+
+/**
+ * The process's cache filled in the background, as the process starts serving: a read asked before the fill ends waits for it and
+ * answers whole. Nothing where the process keeps no cache.
+ */
+export const statusCacheFilling = Effect.fnUntraced(function* () {
+  const held = yield* RunStatusCache;
+  if (held !== undefined) yield* statusCacheStarted(held);
 });
 
 /**
@@ -241,7 +248,20 @@ export const statusSnapshot = Effect.fnUntraced(function* () {
   return { entries: cache.entries as ReadonlyMap<string, StatusEntry>, head: cache.head };
 });
 
-/** The revision the cache has read the keyspace to: where a list read from it stands, and what a watch of the runs holds to. */
+/**
+ * The revision of run `id`'s status record, as the cache holds it: what a list stamps the run with, so the run read alone is stamped the
+ * same. None where the run has no record yet.
+ * @param id The run's id.
+ */
+export const statusRevisionOf = Effect.fnUntraced(function* (id: string) {
+  return (yield* statusSnapshot()).entries.get(id)?.row.revision;
+});
+
+/**
+ * The revision the cache has read the keyspace to: where a list read from it stands, and what a watch of the runs holds to. A read of it
+ * waits for the fill, which the store measure times (`tools/store-measure/daemon.ts`).
+ * @public
+ */
 export const statusHead = Effect.fnUntraced(function* () {
   return (yield* readied()).head;
 });

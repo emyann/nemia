@@ -3,6 +3,7 @@
  * was asked through, so an app built over a layer of a test's own answers from that layer and the process's app is untouched.
  */
 import { seatPerson } from './harness.ts';
+import { passing } from './passed.ts';
 import { describe, onTestFinished, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -57,12 +58,10 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
       dropRecord(root, runKey(id));
       dropRecord(root, runStatusKey(id));
     });
-    const { app: own } = appOf(Layer.merge(liveOf(), Layer.succeed(Engine)(counted)));
+    const { app: served, runtime: ownRuntime } = appOf(Layer.merge(liveOf(), Layer.succeed(Engine)(counted)));
+    const own = passing(served, ownRuntime);
     assert.equal((await own.request(OPEN)).status, 200);
-    assert.ok(
-      lists > 0,
-      "the RunList by state judged the run through the layer's engine, a process with no controller judging what it lists",
-    );
+    assert.ok(lists > 0, "the pass before the list judged the run through the layer's engine");
     const before = lists;
     assert.equal((await app.request(OPEN)).status, 200);
     assert.equal(lists, before, "the process's app reads through an engine of its own");

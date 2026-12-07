@@ -270,9 +270,9 @@ of its kind, never from an older file that looks alike:
   list builds from it), the times measured to the read (a going run's `wallMs` and `clock`) left out of what is compared and anchored in
   the record to be laid to the read's instant (`clockNow`, proved by `contracts/run-clock.contract.ts`); a run it could not judge is
   recorded as left unjudged, with its words and its state. A pure function applies each change in revision order (`statusChangeApplied`,
-  proved by `contracts/status-cache.contract.ts`). A process that runs no controller (`nemia get runs` in process, a test's app) judges,
-  before a list, each run its cache has no record of, that is not finished or that a write named since it last looked, and records it
-  (`runStatusesViewed`); a finished run no write names is never judged there.
+  proved by `contracts/status-cache.contract.ts`). A list only reads: a process that runs no controller shows what the controller last wrote, so a
+  harness that plants runs takes one pass of it first (`runStatusesPassed`, which judges every run and answers the ids whose record moved). The cache's fill
+  starts as the process serves (`statusCacheFilling`), reads the keys of the prefix and then each record a page of `FILL_PAGE` at a time, and keeps each as its text.
 - **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
   `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
   first read or a refused watch reads the three prefixes whole. The proposals' phases are kept the same way (`ProposalPhases`,

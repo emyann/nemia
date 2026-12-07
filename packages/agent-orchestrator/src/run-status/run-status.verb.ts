@@ -4,8 +4,8 @@
  * pass's instant (`framedPartsOf`), made the run's observed status record (`observedRecordOf`) with its metadata, and handed to the
  * keyspace's writer (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not build, is
  * recorded as left unjudged, its words and its state, so the lists serve it from the record too. The record of a run the store no longer
- * has is deleted. This controller is the record's only writer, whatever the process: the runs' lists are served from the status cache
- * (`status-cache.verb.ts`) that follows what it writes. A program over the engine and the store's root.
+ * has is deleted. The controller is the record's only writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
+ * served from the status cache (`status-cache.verb.ts`) that follows what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -22,8 +22,7 @@ import { summaryOf } from '../summary/summary.verb.ts';
 import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
 import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
-import { caughtUp, RunStatusCache, statusCacheIsControlled, statusSnapshot, type StatusCache } from './status-cache.verb.ts';
-import { ASKS_PREFIX, RUNMARKS_PREFIX, RUNS_PREFIX, runOfKey } from '../runs/run-keys.ts';
+import { caughtUp, RunStatusCache, statusSnapshot } from './status-cache.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { judgementsOf } from '../summary/judgement.verb.ts';
@@ -95,79 +94,28 @@ export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   return finished;
 });
 
-/** The keys a write names a run by: its record, its markers and its asks. */
-const NAMING = [RUNS_PREFIX, RUNMARKS_PREFIX, ASKS_PREFIX];
-
 /**
- * The runs a write named since `seen`, the heads the process last read the keyspace to under each of `NAMING`, and the heads it has now:
- * none where the keyspace no longer holds what it asks (`refused`).
- * @param seen The heads the process last read to, by prefix.
- */
-const namedSince = Effect.fnUntraced(function* (seen: ReadonlyMap<string, number>) {
-  const home = yield* StoreRoot;
-  const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const named = new Set<string>();
-  const heads = new Map<string, number>();
-  for (const prefix of NAMING) {
-    const read = yield* keyspace.since(seen.get(prefix) ?? 0, prefix);
-    if ('refused' in read) return undefined;
-    heads.set(prefix, read.head);
-    for (const change of read.changes) {
-      const id = runOfKey(change.key);
-      if (id !== null) named.add(id);
-    }
-  }
-  return { named, heads };
-});
-
-/**
- * The runs a write named since the process last looked (`cache.seen`): those whose record, marker or ask moved; at its first look, or
- * where the keyspace no longer holds what it asks, the runs that hold an open mark, which a controller closes once it has judged them.
- * @param cache The process's status cache, none where it keeps none: every look is then a first.
- */
-const touchedRuns = Effect.fnUntraced(function* (cache: StatusCache | undefined) {
-  const since = cache === undefined || cache.seen.size === 0 ? undefined : yield* namedSince(cache.seen);
-  if (since !== undefined) {
-    for (const [prefix, head] of since.heads) cache?.seen.set(prefix, head);
-    return since.named;
-  }
-  const home = yield* StoreRoot;
-  const head = yield* (yield* keyspaceAt(keyspaceFile(home))).head;
-  if (cache !== undefined) for (const prefix of NAMING) cache.seen.set(prefix, head);
-  return new Set(yield* (yield* RunDoor).runs.opened());
-});
-
-/**
- * The statuses of a process that runs no run controller, brought to what a list of it should show: each run with no record, whose
- * record says it is not finished, or that a write named since the process last looked (`touchedRuns`), judged now as the controller
- * judges it (`judgementsOf`, which advances nothing) and recorded (`runStatusesObserved`), and the record of a run the store no
- * longer has deleted; then the cache is brought up to them. A finished run no write names is not judged again here, so a store of many
- * finished runs costs what its unfinished ones do, until a pass of the tick moves where the branches stand, which every run's `to decide`
- * reads: they are then all judged again. A process that runs the controller
- * (`statusCacheControlled`) does nothing: its controller writes the records, and the same judgement of the same run is the same record,
- * so a viewer beside a controller moves no revision the controller would not.
+ * One pass of the run controller over every run of the store, for a harness whose process runs none: each run judged now as the
+ * controller judges it (`judgementsOf`, which advances nothing) and its status recorded (`runStatusesObserved`), the record of a run the
+ * store no longer has deleted; then the process's own cache, where it keeps one, is brought up to them. A request never calls it: a list
+ * only reads, and a test or an e2e world that plants runs where no controller runs takes this pass before it serves them. Answers the
+ * ids of the runs whose status record moved: written, rewritten or deleted.
  * @param e The engine the runs are judged through.
+ * @public
  */
-export const runStatusesViewed = Effect.fn('runStatusesViewed')(function* (e: Engine) {
-  if (yield* statusCacheIsControlled()) return;
-  const held = yield* RunStatusCache;
-  if (held !== undefined) yield* caughtUp(held);
+export const runStatusesPassed = Effect.fn('runStatusesPassed')(function* (e: Engine) {
   const home = yield* StoreRoot;
   const door = (yield* RunDoor).runs;
-  const { entries } = yield* statusSnapshot();
   const ids = yield* door.ids();
   const live = new Set(ids);
-  const touched = yield* touchedRuns(held);
-  const standing = JSON.stringify([...(yield* standingSnapshot()).read]);
-  const moved = held !== undefined && held.standingSeen !== undefined && held.standingSeen !== standing;
-  if (held !== undefined) held.standingSeen = standing;
-  const due = ids.filter((id) => moved || entries.get(id)?.row.state !== 'finished' || touched.has(id));
-  const gone = new Set([...entries.keys()].filter((id) => !live.has(id)));
-  if (due.length === 0 && gone.size === 0) return;
-  const runs = (yield* Effect.forEach(due, (id) => door.find(RunId.read(id)))).filter((run) => run !== undefined);
+  const runs = (yield* Effect.forEach(ids, (id) => door.find(RunId.read(id)))).filter((run) => run !== undefined);
+  const was = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
+  const gone = new Set([...was.keys()].filter((id) => !live.has(id)));
   const git = standingReader(yield* standingSnapshot());
   const judged = yield* judgementsOf(e, home, runs, git, () => runs);
   yield* runStatusesObserved(e, runs, judged.runs, Date.now(), gone);
   const cache = yield* RunStatusCache;
   if (cache !== undefined) yield* caughtUp(cache);
+  const now = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
+  return [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id)).sort() satisfies string[];
 });

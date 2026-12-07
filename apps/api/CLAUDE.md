@@ -37,8 +37,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `acted` in `src/objects/runs.ts`). A new input `summaryOf` reads for a run goes into one of those, or a poll answers it stale. The informer keeps the run it
   judged and hands it to the store in place of a read of its record (`given`), so a warm read reads no record of a run at rest. **The runs' lists
   do not use it**: `GET /api/runs`, the list asked by a field and `?watch=true` answer from the app's status cache (`statusCacheLayer`, one per
-  app), the memory of the status records the run controller writes, and read nothing of the store; a process with no controller records
-  what it lists first (`runStatusesViewed`, in the list's and each watch beat's path), so `reads-write-nothing` does not hold of a list of runs there.
+  app), the memory of the status records the run controller writes, and read nothing of the store and write nothing: the run controller is the one writer of the records. An api that ticks nothing (`--no-tick`) has no controller, so a test or an e2e world that plants runs takes the controller's pass (`runStatusesPassed`) before the list it reads: `test/passed.ts` for the api's tests, `apps/web/test/e2e/served-api.ts` for the e2e.
   `WF_VERIFY_REST=1` (set by the harness) judges every kept answer afresh and is handed nothing from memory, so every record is read
   again; a test that counts reads turns that off for its request (`unverified`). Requests overlap
   and share the feed cursor: a request keeps nothing once another has read the feed past where it read to.
@@ -137,7 +136,7 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   `src/feed-objects/events-watch.ts`) and resume from a byte of it (a page's `metadata.resourceVersion`, the feed's end, or the last
   event's), a byte the feed cannot be read from 410. A write of a library definition names the `resourceVersion` it was read at, and the orchestrator's writer refuses it `Conflict` where
   the definition has moved (`definitionJudged`): the api judges nothing, but a builder's schemas, written before its folder, are judged first
-  (`write`, `workflows/builder.ts`). No GET writes the keyspace in any process, a `--no-tick` api included, but the list of runs and its watch where no controller runs (`runStatusesViewed`, above): a definition no sweep has
+  (`write`, `workflows/builder.ts`). No GET writes the keyspace in any process, a `--no-tick` api included: a definition no sweep has
   numbered is served at the next revision, worked out with no write (`kindRevisions`, `definitionsNumbered`), and a writer sweeps once it
   has written. Three edges of that number: a definition read before any sweep is served at the next revision, which a hand edit before the next sweep leaves the same, so a save at that read passes and writes over the edit (the tests number the index first, `definitionsIndexed`); a restore to exactly the
   record's text returns a definition to the record's own revision (no update is lost, the files being the same), and under a daemon, in the ~2 s before a sweep, a

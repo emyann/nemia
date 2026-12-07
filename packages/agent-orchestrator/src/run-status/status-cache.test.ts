@@ -18,7 +18,7 @@ import type { StatusDoc } from './run-status.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { Effect } from 'effect';
-import { statusCacheLayer, statusHead, statusReplay, statusSnapshot } from './status-cache.verb.ts';
+import { cacheOf, statusCacheLayer, statusHead, statusReplay, statusSnapshot, tombstoned } from './status-cache.verb.ts';
 
 /** A cache over a store of its own, as a process that serves has one: `woken` says whether the store's writes wake it (a hub). */
 const served = (backstop: '1 hour' | '100 millis', woken: boolean) => {
@@ -138,4 +138,27 @@ test('a record written before records held metadata, of a run the store no longe
   );
   assert.deepEqual(await s.ids(), ['aaaa'], 'the legacy record has no run to take its metadata from, so it is not served');
   await s.runtime.dispose();
+});
+
+test(
+  'reads asked together before the fill ends wait for it and each answers every run, over more records than one page of the fill',
+  WAITED,
+  async () => {
+    const s = served('1 hour', false);
+    const runs = Array.from({ length: 600 }, (_, n) => `r${String(n).padStart(4, '0')}`);
+    await s.write(...runs.map((id) => [id, s.doc(id, 'waiting')] as [string, StatusDoc]));
+    const [first, second] = await Promise.all([s.ids(), s.ids()]);
+    assert.deepEqual(first, runs);
+    assert.deepEqual(second, runs);
+    await s.runtime.dispose();
+  },
+);
+
+test('deletes are remembered up to a cap, and the floor rises past the oldest one forgotten, so a replay below it is refused', () => {
+  const cache = cacheOf('1 hour');
+  const cap = 4096;
+  for (let n = 1; n <= cap + 1; n++) tombstoned(cache, `r${n}`, { revision: n, createRevision: 1, was: '' });
+  assert.equal(cache.tombstones.size, cap, 'the oldest is forgotten');
+  assert.equal(cache.tombstones.has('r1'), false);
+  assert.equal(cache.floor, 1, 'the floor is at the revision of the delete forgotten');
 });

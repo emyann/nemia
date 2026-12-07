@@ -161,6 +161,7 @@ fs.writeFileSync(PUBLISHED, SKILL);
 /** A one-step workflow whose step names the agent and the skill, and says in its own words where each input is. */
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'critique.md'), `---\nplace: git\nagent: critic\nskills: code-review\n---\n${PARAGRAPH}\n`);
   return dir;
 };

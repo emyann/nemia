@@ -38,6 +38,7 @@ const aRepo = () => {
 /** The first task a run of a one-step workflow with these frontmatter lines files, and its config. */
 const filedWith = async (lines: string) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${lines}---\nimplement it\n`);
   const run = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir, isolate: false }));
   assert.deepEqual((await stage.runWith(stage.board().e, advanceRun(runRecord(ROOT, run.id)))).filed, ['implement']);

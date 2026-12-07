@@ -63,7 +63,7 @@ export const definitionsServed = (found: readonly DefinitionFound[], asked: Defi
 
 /** A factory's own definitions are its tree, changed by a proposal the person, or an agent its roles let, approves. */
 const FACTORYS_WAY =
-  "A factory's own definitions are its tree, and change the factory's way, never through this path: propose the objects with `nemia propose -f <file> -n <factory>`.";
+  "A factory's own definitions are its tree, and change the factory's way, never through this path: propose the objects with `nemia propose -f <file> -n <factory> --title '<one line>'`.";
 
 /** The person's definitions are written at the store's library, in no namespace. */
 const LIBRARYS_WAY =

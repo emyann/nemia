@@ -75,6 +75,7 @@ const ROOT = scratch('wf-store-');
 const WORKFLOW = path.join(ROOT, 'workflow');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 fs.mkdirSync(WORKFLOW, { recursive: true });
+fs.writeFileSync(path.join(WORKFLOW, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
 fs.writeFileSync(path.join(WORKFLOW, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
 
@@ -394,6 +395,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 /** A workflow folder: `implement`, with whatever frontmatter it is given, and `review` after it. */
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -558,6 +560,7 @@ const LOOPING = { ...FINDINGS, properties: { ...FINDINGS.properties, again: { ty
  */
 const looped = (reviewKeys = '', implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\ncheck: npm test\n${implementKeys}---\nimplement it\n`);
   fs.writeFileSync(
     path.join(dir, 'review.md'),
@@ -638,6 +641,7 @@ const ENOUGH = 'the finding is a case no shipped team has: follow-up work, not t
 /** The same loop, closed by a step with no gate: what waits on the loop runs the moment the loop is over, and nobody is asked. */
 const loopedThenDocs = () => {
   const dir = looped();
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'docs.md'), '---\nafter: review\nplace: git\n---\nwrite it up\n');
   return dir;
 };
@@ -771,6 +775,7 @@ test('REFUSED at read: an ask file whose message is not text, is empty, or rides
 /** A workflow of one step, `implement`: its branch is the run's result. */
 const oneStep = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 };
@@ -987,6 +992,7 @@ test('REFUSED at shipped defaults: a pass that read a run before it was cancelle
   const repo = aRepo();
   const b = board();
   const dir = oneStep();
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   const run = await runPlaced(startRun({ brief: 'cancelled and forgotten with a follower due', repo, workflowDir: dir }));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));

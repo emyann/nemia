@@ -52,6 +52,7 @@ const aPass = () => runWith(engineOf(engine().layer), passStanding(listRuns(ROOT
 /** A workflow folder of one step, `implement`, which works in a workspace of its own. */
 function oneStep() {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 }

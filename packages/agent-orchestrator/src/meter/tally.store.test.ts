@@ -103,6 +103,15 @@ const fake = ({
       sessionId: null,
       state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
     }),
+    list: async (ids: string[]) => ({
+      views: ids.map((id) => ({
+        id,
+        phase: 'pending',
+        sessionId: null,
+        state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
+      })),
+      unreadable: [],
+    }),
     file: async (spec: { id: string }) => spec.id,
     stop: async () => {},
     logs: async () => '(no output yet)',
@@ -135,6 +144,7 @@ const aRepo = () => {
 /** A workflow of one step, whose task the fake keeps pending for ever. */
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork\n');
   return dir;
 })();

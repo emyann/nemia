@@ -33,7 +33,7 @@ const frontDoorOf = (name: string) => {
   const folder = path.join(treeOf(name), 'workflows', 'front-door');
   const files = fs
     .readdirSync(folder)
-    .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md')
+    .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
     .map((leaf) => [leaf.slice(0, -'.md'.length), fs.readFileSync(path.join(folder, leaf), 'utf8')] as const);
   const readIn = (dir: string) => (file: string) => {
     const at = path.join(dir, file);

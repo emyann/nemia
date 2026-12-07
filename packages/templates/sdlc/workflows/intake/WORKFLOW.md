@@ -1,0 +1,9 @@
+**Takes:** an idea still loose: who it is for, what becomes true or what is in scope is not settled.
+
+**Refuses:** a settled change (build or quick), a question.
+
+**Runs:** a product engineer interviews the person, a round of questions at a time. The intent and its proposed route (build, quick or end) are approved together at one gate.
+
+**Costs:** rounds of a person's time; no code.
+
+**Hands on:** an intent, and a build or quick run started from it, or nothing (a plan, cards, a decision).

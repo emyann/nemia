@@ -139,6 +139,7 @@ const aRepo = () => {
 /** A workflow folder: `implement`, with whatever frontmatter it is given, and `review` after it. */
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -146,6 +147,7 @@ const folder = (implementKeys = '') => {
 /** A workflow of one step, `implement`: its branch is the run's result. */
 const oneStep = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 };
@@ -171,6 +173,7 @@ const FOUND = [{ file: 'src/flag.ts', line: 12, what: 'the flag is read before i
 /** implement, checked → review, looping back to it with `rounds:` at its default. */
 const looped = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'review.md'),
@@ -182,6 +185,7 @@ const looped = () => {
 /** implement ⇄ review as `looped()` builds it, and a gated ship after the loop. */
 const loopedThenShip = () => {
   const dir = looped();
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'ship.md'), '---\nafter: review\nplace: git\ngate: true\n---\nship it\n');
   return dir;
 };
@@ -233,6 +237,7 @@ const folderTeam = () => {
   fs.mkdirSync(path.join(root, 'agents'));
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(root, 'agents', 'writer.md'), '---\nrole: Writer\ndescription: Writes the note.\n---\nWrite the note.\n');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'write.md'), '---\nagent: writer\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n');
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
   return dir;
@@ -252,6 +257,7 @@ describe("each verb's program, given its services, answers what its plain face a
     const e = ticking(b);
     const repo = aRepo();
     const work = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(work, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(work, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
     const run = await runPlaced(startRun({ brief: 'one run', repo, workflowDir: work }));
     await runWith(e, tickRun({ repo: ROOT }));
@@ -673,6 +679,7 @@ describe("each verb's program, given its services, answers what its plain face a
   test("REFUSED as a typed failure at `nemia start`: each refusal is the start program's `Invalid`, its face's, exit 2, and nothing is written", async () => {
     const repo = aRepo();
     const fan = fs.mkdtempSync(path.join(ROOT, 'fan-'));
+    fs.writeFileSync(path.join(fan, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(fan, 'a.md'), '---\nplace: git\n---\nside a\n');
     fs.writeFileSync(path.join(fan, 'b.md'), '---\nplace: git\n---\nside b\n');
     const cases: Array<[string, Parameters<typeof startRun>[0]]> = [

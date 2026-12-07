@@ -96,6 +96,7 @@ export type DaemonLine =
       startReads: Totals;
       counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
     } & BoardsRead)
+  | { kind: 'filled'; ms: number; reads: Totals; heapMb: number; maxRssMb: number }
   | { kind: 'sessions'; ms: number | null; spawned: number; wanted: number; why?: string }
   | { kind: 'idle'; seconds: IdleSecond[] }
   | ({ kind: 'probe' } & ProbeMove)
@@ -114,6 +115,8 @@ export type DaemonReport = {
   heapLimitMb: number | null;
   firstAnswerMs: number | null;
   startReads: Totals | null;
+  /** The status cache's fill alone, before the first pass: its time, its reads, the used heap it added and the resident peak. */
+  filled: { ms: number; reads: Totals; heapMb: number; maxRssMb: number } | null;
   boards: BoardsRead | null;
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number } | null;
   peak: { heapMb: number; rssMb: number; rssAtMs: number | null };
@@ -219,10 +222,12 @@ function peakOf(samples: readonly Resident[]) {
 /** What the child's `started` and `answered` lines say of its start. */
 function startOf(lines: readonly DaemonLine[]) {
   const answered = of(lines, 'answered')[0];
+  const filled = of(lines, 'filled')[0];
   return {
     heapLimitMb: of(lines, 'started')[0]?.heapLimitMb ?? null,
     firstAnswerMs: answered?.ms ?? null,
     startReads: answered?.startReads ?? null,
+    filled: filled === undefined ? null : { ms: filled.ms, reads: filled.reads, heapMb: filled.heapMb, maxRssMb: filled.maxRssMb },
     boards: answered ? { reads: answered.reads as never, unanswered: answered.unanswered } : null,
     counts: answered?.counts ?? null,
   };
@@ -383,13 +388,43 @@ const timeOf = (text: string, kind: string) => {
   return Number.isFinite(at) ? at : null;
 };
 
-/** The runs of the child's store as the list says them: how many, finished and in flight, and the names of those in flight. */
+/**
+ * The runs of the child's store as the list says them: how many, finished and in flight, and the names of those in flight. The list
+ * shows the runs the daemon's controller has recorded, so it is asked again until it shows every run the store holds, the daemon's first
+ * pass recording the runs in flight.
+ */
 async function countedRuns(c: Child) {
-  const listed = (await quietly(c.fence, () => listedWithin(c.s))).listed;
+  const held = await quietly(c.fence, () => c.s.built.runtime.runPromise(Effect.flatMap(c.s.orch.RunDoor, (door) => door.runs.ids())));
+  const began = performance.now();
+  let listed = (await quietly(c.fence, () => listedWithin(c.s))).listed;
+  while (listed.items.length < held.length && performance.now() - began < SPAWN_WAIT_MS) {
+    await c.within(sleep(250));
+    listed = (await quietly(c.fence, () => listedWithin(c.s))).listed;
+  }
   const finished = listed.items.filter((r) => FINISHED.has(r.status.status));
   const open = listed.items.filter((r) => !FINISHED.has(r.status.status)).map((r) => r.metadata.name);
   const counts = { runs: listed.items.length, finishedRuns: finished.length, openRuns: open.length, tasks: tasksIn(c.root) };
   return { counts, open };
+}
+
+/**
+ * The fill phase: the status cache filled on its own, before the daemon's first pass, as the api's process fills it when it starts
+ * serving, and what it took said apart from the start: its time, the reads it made (counted by class), the used heap it added and the
+ * resident peak so far.
+ */
+async function fillPhase(c: Pick<Child, 'fence' | 's' | 'append'>) {
+  const heap = () => process.memoryUsage().heapUsed / 1e6;
+  const was = totalsOf(c.fence);
+  const before = heap();
+  const t0 = performance.now();
+  await c.s.built.runtime.runPromise(c.s.orch.statusHead());
+  c.append({
+    kind: 'filled',
+    ms: performance.now() - t0,
+    reads: totalsSince(totalsOf(c.fence), was),
+    heapMb: heap() - before,
+    maxRssMb: process.resourceUsage().maxRSS / 1024,
+  });
 }
 
 /** The start phase: until the runs list first answers, the boards reading meanwhile; what was read is counted by class. */
@@ -553,6 +588,7 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
     const s = await serving(root, fence, true);
     try {
       s.orch.awaitingFirstPass(s.informer);
+      await fillPhase({ fence, s, append });
       upExit = upRunning(s, root, control.signal);
       const failedEarly = upExit.then((exit) => {
         throw new Error(

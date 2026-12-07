@@ -45,6 +45,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 /** A run of one step, `work`, its frontmatter's lines `keys`, started in a repository of its own and advanced one pass. */
 const started = async (keys: string[]) => {
   const dir = scratch('wf-check-output-team-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), `---\nplace: git\n${keys.map((k) => `${k}\n`).join('')}---\nwork it\n`);
   const repo = scratch('wf-check-output-repo-');
   stand().world.repository(repo, {});

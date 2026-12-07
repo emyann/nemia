@@ -17,6 +17,10 @@ test('resultStepsOf: final where no after or route edge leaves the step, a loop 
         { from: 'implement', to: 'review', kind: 'after' },
         { from: 'review', to: 'implement', kind: 'loop', rounds: 3 },
       ],
+      nodes: [
+        { name: 'implement', kind: 'step' },
+        { name: 'review', kind: 'step' },
+      ],
     },
     steps: [step(), step({ name: 'review', ...coded('awaiting approval'), closeout: null })],
   });
@@ -57,7 +61,7 @@ test('what the box draws as given is exactly the final steps the run will run, i
 test('resultStepsOf: a done final step whose closeout said only its summary gave, so the box draws it', () => {
   const view = detail({
     holding: null,
-    graph: { roots: ['land'], edges: [] },
+    graph: { roots: ['land'], edges: [], nodes: [{ name: 'land', kind: 'step' }] },
     steps: [
       step({
         name: 'land',

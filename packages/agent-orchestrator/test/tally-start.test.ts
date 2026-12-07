@@ -23,6 +23,7 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RU
 function triage(name: string, tally: string) {
   const dir = path.join(ROOT, 'workflows', name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(
     path.join(dir, 'triage.md'),
     `---\nworkspace: folder\noutput: triage.schema.json\ntally: ${tally}\n---\nSort the issues.\n`,

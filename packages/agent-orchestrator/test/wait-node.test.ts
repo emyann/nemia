@@ -39,6 +39,7 @@ const STEPS: Readonly<Record<string, string>> = {
 const folder = () => {
   const dir = path.join(teamCopy('wf-wait-node-team-'), 'waits');
   fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [file, text] of Object.entries(STEPS)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 };

@@ -16,7 +16,7 @@ import path from 'node:path';
 import { LineCounter, parse, parseAllDocuments, stringify, type Document } from 'yaml';
 import type { Agent, SkillsFound } from '../agents/agents.ts';
 import { outsideRefusal, type Factory, workedOn } from '../factory/factory.ts';
-import { workflowDescription, workflowsIn } from '../folder/folder.store.ts';
+import { workflowBody, workflowDescription, workflowNeeds, workflowsIn } from '../folder/folder.store.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { readKeys } from '../former/former.ts';
@@ -306,7 +306,17 @@ function workflowSources(root: string, names: readonly string[], factory: string
     }
     const dir = path.join(root, name);
     const steps = stepFiles(entriesOf(dir)).flatMap((file) => stepSource(dir, file, refusals));
-    return [{ name, dir, description: workflowDescription(dir), steps, others: othersOf(dir, refusals) }];
+    return [
+      {
+        name,
+        dir,
+        description: workflowDescription(dir),
+        needs: workflowNeeds(dir),
+        body: workflowBody(dir),
+        steps,
+        others: othersOf(dir, refusals),
+      },
+    ];
   });
 }
 

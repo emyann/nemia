@@ -94,7 +94,7 @@ const chainOf = (steps: readonly RailStep[]) => {
   const names = steps.map((one) => one.name);
   const edges: Array<RunView['graph']['edges'][number]> = names.slice(1).map((to, i) => ({ from: names[i], to, kind: 'after' }));
   if (names.includes('review') && names.includes('implement')) edges.push({ from: 'review', to: 'implement', kind: 'loop', rounds: 3 });
-  return { roots: names.slice(0, 1), edges };
+  return { roots: names.slice(0, 1), edges, nodes: names.map((name) => ({ name, kind: 'step' as const })) };
 };
 
 /** A hold on a run until another lands. */
@@ -195,6 +195,13 @@ export const FORKED: GraphRunFixture = {
       { from: 'implement', to: 'review', kind: 'after' },
       { from: 'tokens', to: 'review', kind: 'after' },
       { from: 'review', to: 'land', kind: 'after' },
+    ],
+    nodes: [
+      { name: 'design', kind: 'step' },
+      { name: 'implement', kind: 'step' },
+      { name: 'tokens', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'land', kind: 'step' },
     ],
   },
 };

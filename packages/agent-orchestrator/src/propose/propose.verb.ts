@@ -17,7 +17,8 @@ import {
   RoleBindingSpec,
   RoleSpec,
   McpServerSpec,
-  ProposalSpec,
+  ProposalCreate,
+  type ProposalUndo,
   RESOURCE_PLURALS,
   SkillSpec,
   WorkflowSpec,
@@ -32,7 +33,7 @@ import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf } from './access.ts';
-import { readmeComposed } from '../folder/folder.ts';
+import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
@@ -109,18 +110,19 @@ function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, fa
 }
 
 /**
- * Why a Workflow's spec is not its files' form, or undefined where it is: one that still carries `needs` or `description` apart, which its
- * README's frontmatter and first paragraph say and the read serves under `status`, so that a proposal sending them loses none unsaid.
+ * Why a Workflow's spec is not one a folder can hold, or undefined where it is: a key a Workflow does not read, which the schema's decode
+ * drops and a proposal that sent it would apply with its change left out, unsaid (`readme` among them: a workflow's text is its
+ * `description`, `needs` and `body`); and a description given that says no line or runs over more than one (`workflowPageRefusal`).
  */
 function workflowSpecRefusal(object: ProposedObject, label: string) {
-  const spec = recordOf(object.spec);
-  const apart = ['needs', 'description'].filter((key) => spec !== undefined && key in spec);
-  if (apart.length === 0) return undefined;
-  return (
-    `${label}: its spec carries ${apart.join(' and ')}, which a Workflow's files say in its README (spec.readme, frontmatter and all) and ` +
-    `its read serves under status: read it as its files hold it (nemia get workflows ${object.metadata.name}) and propose that spec, ` +
-    "with the needs in the README's frontmatter."
-  );
+  const spec = recordOf(object.spec) ?? {};
+  const unread = Object.keys(spec).filter((key) => !Object.hasOwn(WorkflowSpec.fields, key));
+  if (unread.length > 0)
+    return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which a Workflow does not read: its keys are ${Object.keys(WorkflowSpec.fields).join(', ')} (nemia explain workflows.spec).`;
+  if (spec.description === undefined) return undefined;
+  const description = typeof spec.description === 'string' && spec.description.trim() !== '' ? spec.description : null;
+  const refused = workflowPageRefusal({ found: true, description });
+  return refused === undefined ? undefined : `${label}: ${workflowPageRefusalMessage(`workflows/${object.metadata.name}`, refused.reason)}`;
 }
 
 /**
@@ -137,7 +139,7 @@ function agentSpecRefusal(object: ProposedObject, label: string) {
 /**
  * Why `object`'s spec is not its kind's, or undefined where it is: the kind's schema, an Agent's key it does not read
  * (`agentSpecRefusal`), a Skill's file at a path out of its folder or given
- * twice (`skillFilesRefusal`), a Workflow's needs or description apart (`workflowSpecRefusal`), and a Hire named after its step.
+ * twice (`skillFilesRefusal`), a Workflow's unread key or description (`workflowSpecRefusal`), and a Hire named after its step.
  */
 function specRefusal(object: ProposedObject, label: string) {
   const broken = brokenBy(SPECS[object.kind], object.spec);
@@ -257,20 +259,21 @@ const recordOf = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 /**
- * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`), in `now`'s shape: its `readme` the
- * README the write writes (`readmeComposed`), as given where it opens with a frontmatter of its own, under `now`'s frontmatter where it
- * does not, `now`'s own where none is given.
+ * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs` and
+ * `body` as given, null or an empty list taking the part away, and each left out `now`'s own (`workflow-page-written`).
  */
 const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>> | undefined) => {
-  const was = typeof now?.readme === 'string' ? now.readme : undefined;
-  const body = typeof spec.readme === 'string' ? spec.readme : undefined;
-  const readme = readmeComposed(was ?? '', body) ?? was;
-  const { readme: _readme, ...rest } = spec;
-  return readme === undefined ? rest : { ...rest, readme };
+  const { description, needs, body, ...rest } = spec;
+  const kept = (given: unknown, was: unknown) => (given === undefined ? was : given);
+  const parts = { description: kept(description, now?.description), needs: kept(needs, now?.needs), body: kept(body, now?.body) };
+  const present = Object.entries(parts).filter(
+    ([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0),
+  );
+  return { ...rest, ...Object.fromEntries(present) };
 };
 
 /**
- * The spec an object will hold once written: a Factory's parts it names over what it holds; a Workflow's README as its apply
+ * The spec an object will hold once written: a Factory's parts it names over what it holds; a Workflow's page parts as its apply
  * writes them (`workflowAsWritten`); any other kind's spec whole.
  * @param object The object proposed.
  * @param now The spec the object holds now; undefined where nothing is there.
@@ -283,14 +286,14 @@ export const mergedSpec = (object: ProposedObject, now: unknown) => {
   return object.kind === 'Factory' && was !== undefined ? { ...was, ...spec } : object.spec;
 };
 
-/** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalSpec` decodes it. */
+/** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalCreate` decodes it. */
 const specRead = (body: unknown) => {
-  const read = Schema.decodeUnknownResult(ProposalSpec)(body);
+  const read = Schema.decodeUnknownResult(ProposalCreate)(body);
   return Result.isSuccess(read)
     ? Effect.succeed(read.success)
     : Effect.fail(
         new Invalid({
-          message: `the proposal ${brokenBy(ProposalSpec, body) ?? 'does not read'}: send { "objects": [...], "applyAt"?, "why"? }.`,
+          message: `the proposal ${brokenBy(ProposalCreate, body) ?? 'does not read'}: send { "objects": [...], "title": "<one line>", "body"?, "applyAt"? }.`,
         }),
       );
 };
@@ -342,15 +345,32 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
 });
 
 /**
+ * What a refused undo says of a proposal not applied, naming the command that declines it where it waits, else the one that reads it.
+ * @param factory The factory the proposal is in.
+ * @param name The proposal asked to be undone.
+ * @param phase The phase it stands in.
+ */
+const notAppliedMessage = (factory: string, name: string, phase: keyof typeof PROPOSAL_OFFERS) =>
+  PROPOSAL_OFFERS[phase].decline
+    ? `${name} has not applied, so there is nothing to undo: decline it, \`nemia proposals decline ${name} -n ${factory}\`.`
+    : `${name} is ${phase}, not applied, so there is nothing to undo: see it, \`nemia get proposal ${name} -n ${factory} -o yaml\`.`;
+
+/**
  * The undo of the proposal `name` of `factory`, proposed by `caller` as a new proposal: each object it changed put back as `before` holds
- * it, at the version it is served at now, and each object it made removed. Refused: a proposal not applied (`Conflict`), and as
- * `proposeProgram` refuses the undo.
+ * it, at the version it is served at now, and each object it made removed, titled `Undo <name>` where `asked` gives no title. Refused: a
+ * proposal not applied (`Conflict`, naming the command that declines or reads it), and as `proposeProgram` refuses the undo.
+ * @param caller Who proposes the undo.
+ * @param factory The factory whose proposal is undone.
+ * @param name The proposal undone.
+ * @param place Where the definitions are judged and applied.
+ * @param asked The title and the body of the new proposal, each optional.
  */
 export const undoProgram = Effect.fn('undoProgram')(function* (
   caller: ProposalCaller,
   factory: string,
   name: string,
   place: ProposalPlace,
+  asked: ProposalUndo = {},
 ) {
   const door = (yield* ProposalDoor).proposals;
   const applied = yield* door.read(factory, name);
@@ -359,9 +379,7 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
     );
   if (!PROPOSAL_OFFERS[applied.status.phase].undo || applied.status.before === undefined)
-    return yield* Effect.fail(
-      new Conflict({ message: `${name} is ${applied.status.phase}, not applied: only what was applied is undone.` }),
-    );
+    return yield* Effect.fail(new Conflict({ message: notAppliedMessage(factory, name, applied.status.phase) }));
   const before = applied.status.before;
   const objects: ProposedObject[] = [];
   for (const object of applied.spec.objects) {
@@ -372,5 +390,10 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       if (now.version !== null) objects.push({ kind: object.kind, metadata: meta, verb: 'delete' });
     } else objects.push({ kind: object.kind, metadata: meta, spec: was.spec, verb: now.version === null ? 'create' : 'update' });
   }
-  return yield* proposeProgram(caller, factory, { objects, why: `undo ${name}` }, place);
+  return yield* proposeProgram(
+    caller,
+    factory,
+    { objects, title: asked.title ?? `Undo ${name}`, ...(asked.body !== undefined && { body: asked.body }) },
+    place,
+  );
 });

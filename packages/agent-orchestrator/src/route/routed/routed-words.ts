@@ -10,7 +10,7 @@ import { satisfiesAfter, stepMeaningOf } from '../../step-meaning/step-meaning.t
 import type { RouteEval, StepSpec } from '../../step/step.ts';
 import { hasGate, standing, type SpendOf } from '../../status/status.ts';
 import { approvalOf } from '../../wait-point/wait-point.ts';
-import { conditionOf, nodeFate, nodeKind, tableRoute } from '../route.ts';
+import { conditionOf, isSendNode, nodeFate, tableRoute } from '../route.ts';
 
 /**
  * Whether a condition's route is settled for the run: a node after it has been filed, or sent its card. Until then a table's copy on the
@@ -117,7 +117,7 @@ function routedWord(
   wordOf: (step: string) => StepStatus,
 ) {
   const record = run.steps[step.name];
-  if (record?.sent) return nodeKind(step) === 'workflow' ? 'sent' : undefined;
+  if (record?.sent) return isSendNode(step) ? 'sent' : undefined;
   if (record?.taskId) return filedWord(step, run, closeoutOf, wordOf);
   if (offRoute(step, steps, run, closeoutOf, wordOf)) return 'skipped';
   if (step.route?.kind !== 'table' || stepMeaningOf(wordOf(step.name)).atWork !== 'unfiled') return undefined;

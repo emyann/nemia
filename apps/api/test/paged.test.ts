@@ -121,7 +121,7 @@ for (const name of PROPOSALS)
       apiVersion: 'nemia/v1',
       kind: 'Proposal',
       metadata: { name, namespace: FACTORY, creationTimestamp: '2026-11-02T06:00:00.000Z', resourceVersion: '1' },
-      spec: { objects: [] },
+      spec: { objects: [], title: 'A change' },
       status: { phase: 'waiting', proposedBy: {}, changes: [], widens: false },
     }),
   );

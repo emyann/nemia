@@ -12,6 +12,7 @@ import {
   CONTEXT_LINES,
   countedAgainst,
   fieldChanges,
+  fieldLines,
   listItems,
   objectLines,
   proposedOf,
@@ -30,7 +31,8 @@ const PARAGRAPH = Array.from({ length: 14 }, (_, i) => `New line ${i + 1} of the
 
 /** A workflow's spec, its `write` step on `model`, its `check` step's body `check`. */
 const deliver = (model: string, check: string) => ({
-  readme: '---\ndescription: deliver\n---\nDeliver it.',
+  description: 'deliver',
+  body: 'Deliver it.',
   steps: [
     { name: 'draft', keys: { agent: 'shipper' }, body: 'Draft it.' },
     { name: 'write', keys: { agent: 'implementer', model }, body: 'Write it.' },
@@ -102,7 +104,7 @@ test('a definition the proposal makes is all added, and one it removes all remov
 
 test('the proposed side is merged as apply merges it', () => {
   const before = deliver('opus', CHECK_BODY);
-  const { readme: _readme, ...partial } = deliver('opus', CHECK_BODY);
+  const { description: _description, body: _body, ...partial } = deliver('opus', CHECK_BODY);
   assert.deepEqual(fieldChanges('Workflow', 'deliver', before, proposedOf('Workflow', before, partial)), []);
   assert.deepEqual(proposedOf('Factory', { workflows: ['deliver'], hires: {} }, { hires: { 'deliver.draft': 'shipper' } }), {
     workflows: ['deliver'],
@@ -111,13 +113,13 @@ test('the proposed side is merged as apply merges it', () => {
   assert.equal(proposedOf('Workflow', before, undefined), undefined);
 });
 
-test('a README proposed without a frontmatter is written under the one it has, so only its instruction differs', () => {
+test('a body proposed alone changes only the body, the description kept', () => {
   const before = deliver('opus', CHECK_BODY);
-  const proposed = { ...before, readme: 'Deliver it, and say what shipped.' };
+  const proposed = { ...before, body: 'Deliver it, and say what shipped.' };
   const changes = fieldChanges('Workflow', 'deliver', before, proposedOf('Workflow', before, proposed));
   assert.deepEqual(
     changes.map((c) => c.path),
-    ['workflow deliver · README'],
+    ['workflow deliver · body'],
   );
   assert.deepEqual(changes[0]?.lines.filter((l) => l.kind !== 'context').map(shape), [
     { kind: 'removed', text: 'Deliver it.' },
@@ -228,4 +230,18 @@ test('a proposal counts against what its phase says: the objects before it appli
   assert.equal(countedAgainst({ phase: 'applied', beforeKept: true }), 'before');
   assert.equal(countedAgainst({ phase: 'applied', beforeKept: false }), 'none');
   for (const phase of ['waiting', 'approved', 'applying'] as const) assert.equal(countedAgainst({ phase, beforeKept: false }), 'now');
+});
+
+test('a field counts a set by what entered and left, and any other by its added and removed lines; an object sums its fields', () => {
+  const was = { steps: [{ name: 'a', keys: { disallowedTools: ['x', 'y'] }, body: 'one\ntwo' }] };
+  const now = { steps: [{ name: 'a', keys: { disallowedTools: ['y', 'z', 'w'] }, body: 'one\ntwo\nthree' }] };
+  const fields = fieldChanges('Workflow', 'w', was, now);
+  const counts = fields.map(fieldLines);
+  assert.ok(fields.some((field) => field.set !== undefined));
+  assert.deepEqual(
+    counts.reduce((sum, c) => ({ added: sum.added + c.added, removed: sum.removed + c.removed }), { added: 0, removed: 0 }),
+    objectLines('Workflow', 'w', 'update', was, now),
+  );
+  const set = fields.find((field) => field.set !== undefined);
+  assert.deepEqual(set && fieldLines(set), { added: 2, removed: 1 });
 });

@@ -48,8 +48,12 @@ export const schemaOf = (field: string) =>
   `${JSON.stringify({ type: 'object', properties: { [field]: { type: 'string' } }, required: [field], additionalProperties: false })}\n`;
 
 /** A workflow of one step, `build`, whose `output:` names the schema it carries beside a script, `check.ts`. */
+/** The page the drafts of these walks write unless they say none: one line of description. */
+const PAGE = '---\ndescription: A test workflow.\n---\n';
+
 export const carried = (field = 'pages') =>
   ({
+    page: PAGE,
     steps: [{ ...aStep('build'), output: { file: 'build.schema.json' } }],
     files: [
       { path: 'build.schema.json', text: schemaOf(field) },
@@ -73,6 +77,7 @@ const PICTURE = `${String.fromCharCode(0x89)}PNG${String.fromCharCode(0)}${Strin
 const wholeWrite = (side: Side, whole: boolean) => {
   const steps = [aStep('build')];
   const version = written(side, 'dev', {
+    page: PAGE,
     steps,
     files: [
       { path: 'a.ts', text: 'export const a = 1;\n' },
@@ -93,10 +98,10 @@ const agentOf = (steps: readonly { name: string; agent?: { name: string }; model
 export const aStep = (name: string, after: string[] = []) => ({ name, after, place: 'git', body: `Do ${name}.` }) satisfies StepDraft;
 
 /** A workflow drafted as the builder sends one: `plan`, then `build` waiting on it, unless other steps are given. */
-export const aWorkflow = (steps: StepDraft[] = [aStep('plan'), aStep('build', ['plan'])], readme?: string) =>
+export const aWorkflow = (steps: StepDraft[] = [aStep('plan'), aStep('build', ['plan'])], page: string | null = PAGE) =>
   ({
     steps,
-    ...(readme !== undefined && { readme }),
+    ...(page !== null && { page }),
   }) satisfies WorkflowDraft;
 
 /** The folder of yours `name` on a side: `<root>/workflows/<name>`. */
@@ -178,10 +183,12 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'a new workflow: every file written',
       walk: (side) => {
-        const { dir, written, kept, removed } = done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '# Dev\n')));
+        const { dir, written, kept, removed } = done(
+          side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n')),
+        );
         return { dir, written, kept, removed };
       },
-      says: { dir: '<root>/workflows/dev', written: ['README.md', 'build.md', 'plan.md'], kept: [], removed: [] },
+      says: { dir: '<root>/workflows/dev', written: ['WORKFLOW.md', 'build.md', 'plan.md'], kept: [], removed: [] },
     },
     {
       name: 'written again at its version: a step unchanged kept, a step gone removed',
@@ -194,7 +201,7 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         } = done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow([aStep('plan')]), version));
         return { written: files, kept, removed };
       },
-      says: { written: [], kept: ['plan.md'], removed: ['build.md'] },
+      says: { written: [], kept: ['WORKFLOW.md', 'plan.md'], removed: ['build.md'] },
     },
     {
       name: "a draft carrying a script and the schema its step's output names: both written, the step's output read from the draft's",
@@ -202,7 +209,7 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const { written: files, steps } = done(side.door.workflows.write(yoursOn(side, 'dev'), carried()));
         return { written: files, fields: steps.map((s) => s.output?.schema.required) };
       },
-      says: { written: ['build.md', 'build.schema.json', 'check.ts'], fields: [['pages']] },
+      says: { written: ['WORKFLOW.md', 'build.md', 'build.schema.json', 'check.ts'], fields: [['pages']] },
     },
     {
       name: 'a whole draft: a text file of the folder it does not carry removed and listed, a non-text one and markdown left',
@@ -221,10 +228,10 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const { written: files, steps } = done(side.door.workflows.write(yoursOn(side, 'dev'), scribed()));
         return { written: files, steps: agentOf(steps) };
       },
-      says: { written: ['build.md'], steps: [['build', 'scribe', 'sonnet']] },
+      says: { written: ['WORKFLOW.md', 'build.md'], steps: [['build', 'scribe', 'sonnet']] },
     },
     {
-      name: 'REFUSED: a carried file that is markdown, which the folder reads as a step or its README, is Invalid, nothing written',
+      name: 'REFUSED: a carried file that is markdown, which the folder reads as a step or its page, is Invalid, nothing written',
       walk: (side) => refusedWrite(side, withFile({ path: 'notes.md', text: '# Notes\n' })),
       says: { write: { refused: 'Invalid' }, there: 'none' },
     },
@@ -242,7 +249,7 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         const { written: files, steps } = done(side.door.workflows.write(yoursOn(side, 'dev'), draft, undefined, undefined, hired));
         return { written: files, steps: agentOf(steps) };
       },
-      says: { written: ['build.md'], steps: [['build', 'scribe', 'sonnet']] },
+      says: { written: ['WORKFLOW.md', 'build.md'], steps: [['build', 'scribe', 'sonnet']] },
     },
     {
       name: 'REFUSED: a step naming an agent no door holds is Invalid, nothing written',
@@ -299,11 +306,11 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'removed at its version, every file named, and gone',
       walk: (side) => {
-        const version = written(side, 'dev', aWorkflow(undefined, '# Dev\n'));
+        const version = written(side, 'dev', aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n'));
         const { dir, removed } = done(side.door.workflows.remove(yoursOn(side, 'dev'), version, []));
         return { dir, removed, there: done(side.door.workflows.there(yoursOn(side, 'dev'))).kind };
       },
-      says: { dir: '<root>/workflows/dev', removed: ['README.md', 'build.md', 'plan.md'], there: 'none' },
+      says: { dir: '<root>/workflows/dev', removed: ['WORKFLOW.md', 'build.md', 'plan.md'], there: 'none' },
     },
     {
       name: 'REFUSED: with no version is Invalid, at one it moved on from a Conflict',

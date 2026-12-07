@@ -25,7 +25,10 @@ export const aProposal = (name: string, factory = 'acme') =>
     apiVersion: 'nemia/v1',
     kind: 'Proposal',
     metadata: { name, namespace: factory, creationTimestamp: '2026-11-01T00:00:00.000Z', resourceVersion: '' },
-    spec: { objects: [{ kind: 'Workflow', metadata: { name: 'dev', resourceVersion: 'abc' }, spec: { steps: [] } }] },
+    spec: {
+      objects: [{ kind: 'Workflow', metadata: { name: 'dev', resourceVersion: 'abc' }, spec: { steps: [] } }],
+      title: 'Change the dev workflow',
+    },
     status: {
       phase: 'waiting',
       proposedBy: { agent: 'implementer' },
@@ -49,10 +52,13 @@ const PATHS: Readonly<Record<ProposalPhase, readonly ProposalEvent[]>> = {
   failed: ['approve', 'claim', 'fail'],
 };
 
-/** `proposal`'s status as it is to stand but for the phase and the claim, which the door writes. */
+/** Who declined, as a decline's status names them. */
+export const DECLINED_BY = { user: 'owner', at: '2026-11-02T00:00:00.000Z' } as const;
+
+/** `proposal`'s status as it is to stand but for the phase and the claim, which the door writes, naming who declined for a decline. */
 const kept = (proposal: Proposal) => {
   const { phase: _phase, applyingBy: _claim, ...status } = proposal.status;
-  return status;
+  return { ...status, declinedBy: DECLINED_BY };
 };
 
 /** What the walk of `phase` says, by the machine: each event refused, or the phase it moves to; it stops at the first it moves. */

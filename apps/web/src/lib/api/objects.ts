@@ -81,6 +81,7 @@ import {
   McpServer,
   McpServerList,
   Proposal,
+  ProposalList,
   type McpServerWrite,
   Run,
   RunApproved,
@@ -862,6 +863,9 @@ export const volumes = {
 /** What an approval or a decline may have done, and what to look at before sending it again. */
 const PROPOSAL_JUDGED = 'The proposal may be judged: read it again on its page before approving or declining it again.';
 
+/** What an undo may have done, and what to look at before proposing it again. */
+const PROPOSAL_UNDONE = 'The undo may be proposed: read the proposals again before proposing it again.';
+
 /** A factory's proposals, each a change to its definitions waiting on, or judged by, an approval. */
 export const proposals = {
   /**
@@ -880,6 +884,14 @@ export const proposals = {
       );
       return { metadata, columnDefinitions, items: rows };
     }),
+  /**
+   * Every proposal of the factory `namespace` as the JSON list serves it, every page: each without its objects' specs, with
+   * the lines its changes add and remove.
+   */
+  list: (namespace: string) =>
+    everyPage((asked) =>
+      call((c) => c.proposals.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ProposalList)),
+    ),
   get: (namespace: string, name: string) => call((c) => c.proposals.get({ params: { namespace, name } }), read(Proposal)),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>
@@ -892,6 +904,12 @@ export const proposals = {
     call(
       (c) => c.proposals.decline({ params: { namespace, name } }).pipe(Effect.flatMap(whole(Proposal))),
       write(Proposal, PROPOSAL_JUDGED),
+    ),
+  /** The undo of the applied proposal `name` proposed, the person's: answers the new proposal, waiting. */
+  undo: (namespace: string, name: string) =>
+    call(
+      (c) => c.proposals.undo({ params: { namespace, name }, payload: {} }).pipe(Effect.flatMap(whole(Proposal))),
+      write(Proposal, PROPOSAL_UNDONE),
     ),
 };
 

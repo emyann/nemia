@@ -30,7 +30,7 @@ import { factoryWriteOf } from '../workflows/workflows.verb.ts';
 import { AgentDoor, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { AgentName, SkillName } from '../agents/agents.model.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
-import { workflowDirAt, workflowSpecReadme } from '../folder/folder.store.ts';
+import { workflowDirAt, workflowPageOf } from '../folder/folder.store.ts';
 import { stepDraftOf } from '../propose/index.ts';
 import { definitionRevisionNow, definitionsSwept } from '../definition-index/definition-index.store.ts';
 import { FactoryDoor, filedFactory } from '../factory/door/factories.store.ts';
@@ -123,13 +123,13 @@ const agentsFoundIn = <A, E, R>(against: readonly Entry[] | undefined, program: 
       );
 
 /**
- * A Workflow of the factory's tree written or removed. Its README is written as the api's write writes it (`workflowSpecReadme`): its
- * `readme` as given where it opens with a frontmatter of its own, so a Workflow read as served and proposed back writes it byte for byte,
- * its instruction under the folder's frontmatter where it does not. A spec that gives `files` gives the whole set of the folder's other
+ * A Workflow of the factory's tree written or removed. Its page, WORKFLOW.md, is written as the api's write writes it
+ * (`workflowPageOf`): each of its
+ * `description`, `needs` and `body` as given and each left out kept, so a Workflow read as served and proposed back writes it byte
+ * for byte. A spec that gives `files` gives the whole set of the folder's other
  * text files, so one it leaves out is removed (`whole`); one that gives none leaves them as they are. Its steps are judged against the
  * agents and the hires of `against` where it is given (`agentsFoundIn`, the wiring its `factory.json` holds), the tree an
- * upgrade composes, else
- * against the factory's tree and its hires.
+ * upgrade composes, else against the factory's tree and its hires.
  */
 const workflowWritten = (place: ProposalPlace, factory: string, object: ProposedObject, against?: readonly Entry[]) =>
   Effect.gen(function* () {
@@ -147,14 +147,14 @@ const workflowWritten = (place: ProposalPlace, factory: string, object: Proposed
       return uncounted(object);
     }
     const spec = object.spec as WorkflowSpec;
-    const readme = workflowSpecReadme(dir, spec);
+    const page = workflowPageOf(dir, spec);
     yield* agentsFoundIn(
       against,
       door.write(
         dir,
         {
           steps: spec.steps.map(stepDraftOf),
-          ...(readme !== undefined && { readme }),
+          ...(page !== undefined && { page }),
           ...(spec.files !== undefined && { files: spec.files, whole: true }),
         },
         yield* digestNow(place, factory, object),

@@ -60,28 +60,34 @@ export const nodeFate: NodeFate = (when, answered, parents) => {
 export type { NodeKind };
 
 /**
- * What kind of node a step is: a condition (`routes:`), a route to a workflow (`workflow:`), a command (`run:`), or a step.
- * @param step The step read: its `routes`, its `workflow` and `card`, and its `run`.
+ * What kind of node a step is: a condition (`routes:`), a route to a workflow (`workflow:`), a card node (`card:`), a command
+ * (`run:`), a wait (`waitsFor:`), or a step.
+ * @param step The step read: its `routes`, its `workflow` and `card`, its `run` and its `waitsFor`.
  */
 export const nodeKind = (step: Pick<StepSpec, 'routes' | 'workflow' | 'card' | 'run' | 'waitsFor'>) => {
   const kind: NodeKind =
     step.routes !== undefined
       ? 'condition'
-      : isCardNode(step)
+      : step.workflow !== undefined
         ? 'workflow'
-        : step.run !== undefined
-          ? 'command'
-          : step.waitsFor !== undefined
-            ? 'wait'
-            : 'step';
+        : step.card !== undefined
+          ? 'card'
+          : step.run !== undefined
+            ? 'command'
+            : step.waitsFor !== undefined
+              ? 'wait'
+              : 'step';
   return kind;
 };
 
 /**
- * Whether a step is a node that files a card and runs nothing: a `workflow:` node, or a `card: backlog` node, which names no workflow.
- * @param step The step read: its `workflow` and its `card`.
+ * Whether a step is a node that sends and runs no session: a `workflow:` node or a `card:` node.
+ * @param step The step read: its `routes`, its `workflow` and `card`, its `run` and its `waitsFor`.
  */
-const isCardNode = (step: Pick<StepSpec, 'workflow' | 'card'>) => step.workflow !== undefined || step.card !== undefined;
+export const isSendNode = (step: Pick<StepSpec, 'routes' | 'workflow' | 'card' | 'run' | 'waitsFor'>) => {
+  const kind = nodeKind(step);
+  return kind === 'workflow' || kind === 'card';
+};
 
 /**
  * The one condition among a `when:` node's parents (load holds there is exactly one); undefined on a node with no `when:`.

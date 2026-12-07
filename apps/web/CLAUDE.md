@@ -58,7 +58,7 @@ root.
   `src/styles.css` from its npm package, under the exact family the package registers (`Michroma`, `Barlow`, `Chakra Petch`, `JetBrains Mono`),
   and given to the theme's hook (`--font-michroma`); the label face (`Archivo Variable`, `--font-label`) is the board's own.
   The symbols none of the five has are drawn from two faces served with them, declared under each family by
-  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✗`, which
+  `src/components/look/symbols.css`: Noto Sans Math for `← → ↗ ≥ ✓ ⧉`, and the symbols subset of Noto Sans Symbols 2 for `✕ ✗`, which
   Noto Sans Math lacks. Each rule's `unicode-range` is its face's characters alone, one rule per face `styles.css` loads, its
   descriptors exact: a character the board adds that its faces lack joins every rule of the symbol face that has it, so no reader's
   system font draws it.
@@ -94,7 +94,7 @@ what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` an
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
 `lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
-`DiffBar` for its bar. Each is shown in its stories beside it
+`DiffBar` for its bar and `DiffSquares` for its five squares (`squaresOf`, `lib/diffSquares.ts`, proved by `contracts/diff-squares.contract.ts`); `ObjectChip` for one object a proposal touches (its kind's glyph, name, counts and squares, NEW or REMOVED, WIDENS yellow while the proposal waits and grey after, NARROWS), `WidensMark` for that WIDENS mark on its own (the chip, the proposal's page and its chat draw this one), `OutcomeTag` for a proposal's phase as a cut tag (applied ✓ in sage, declined ✕ in a dashed outline, failed ! in the failure hue), `CutTag`'s `edge="dashed"` for a tag with no ground whose edge is dashes along its whole cut, `MeaningTag`'s `ink` form for ink with no ground, and the `step` glyph. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name
 here.
@@ -320,7 +320,7 @@ here.
   writes no named `@max-`); a window breakpoint stays only where `KEPT` says why (the bar, a portaled sheet), held by
   `test/page-room.test.ts`.
 - An approval is `useApprove` (`lib/useApprove.ts`) wherever a person approves, the card's and the gate's confirm alike. A run's wait on runs, or its hold, is drawn by `components/run/RunWait.tsx`, a proposal's
-  phase tag and Widens mark by `components/gate/ProposalTags.tsx`, and a graph's edges from `StepGraphFacts` (`stepEdges`).
+  phase tag by the look's `OutcomeTag` and its Widens mark by `WidensMark`, and a graph's edges from `StepGraphFacts` (`stepEdges`).
 - The steps at work by an agent in the runs not finished have one writer, `stepsAtWorkOf` (`lib/atWork.ts`), which a
   factory agent's page reads; what that page says an agent is doing is `activityOf`, proved by `contracts/agent-activity.contract.ts`, which
   assumes the sort (`lib/longestFirst.ts`) that tsverify does not read, held on real rows by `test/agent-page.test.ts`. The kit dialog's cut-frame
@@ -339,7 +339,7 @@ here.
   under plain ink. `lib/meaning.ts` holds the drawn forms, each class a whole literal, and a tag in one is the look's `MeaningTag`. A diff's
   two tints, green for what it adds and rose for what it removes (`--diff-*`, `bg-diff-added`), are no meaning: grounds under ink, written
   beside the meanings at `DESIGN.md`'s table (*A diff's two tints*), held by `test/meanings.test.ts` with contrast, and drawn only by the
-  look's `Diff` part (`DiffLines`, `DiffCount`, `DiffBar`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
+  look's `Diff` part (`DiffLines`, `DiffCount`, `DiffBar`, `DiffSquares`): `test/palette.test.ts` keeps each raw colour with its reason, refuses a third
   hue, and refuses a tint named in any other file.
 - A view, the page and each thing that opens over it, holds at most one filled action, the look's `CutPress` or `CutButton`; every
   other action is the kit's outlined button, and a text action is the look's `TextLink` (`DESIGN.md`, *Ink and the one action*). A
@@ -402,7 +402,7 @@ here.
   `AskedRow`. Which one is `broughtPart` (`lib/brought.ts`, proved by `contracts/brought.contract.ts`), off the run's page's own reads.
 - A proposal her message links to (`/factories/<factory>/proposals/<name>`, read by `proposalLinkOf` in `lib/proposalLink.ts`, held to
   the link `nemia.md` teaches by `tools/guards/test/proposal-link.test.ts`) is drawn under her words by `components/nemia/chat/ChatProposal.tsx`
-  from the proposal page's own part, `components/gate/ProposalCard.tsx`, never a copy; its Approve and Decline are objects' `PROPOSAL_OFFERS`. Her action ask, the chat event kind `proposal`, is `ChatActions`.
+  from the proposal page's own part, `components/gate/ProposalCard.tsx`, never a copy, in its `form` (`page`, or `chat` at 440 px: the title, each object folded, the decision and a link to the whole diff). The part lays out by its own width, `@container/proposal`: two columns from 960 px, else a stack in the order its `data-proposal-section` blocks name (head, text, changes, decision, diffs, facts). Its Status box is `statusBoxOf`'s (`lib/proposalStatus.ts`, proved by `contracts/proposal-status.contract.ts`); its Approve, Decline and Propose undo are objects' `PROPOSAL_OFFERS`, and what each object changes is read once by `useProposalFields`. Her action ask, the chat event kind `proposal`, is `ChatActions`.
 - A person's word for a step's state has one writer, `PERSON` in `lib/words.ts`, a total `Record<StepState, PersonWords>`: its rail word
   (on the chip, the rail and the card's tag), what it means on hover, and the words of its wait for a state that waits on a person. The
   run's own waits (`RUN_WAITS`) and how a run ended (`ENDED`) sit beside it. Where the board's word differs from the code's, it is

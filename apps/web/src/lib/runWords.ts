@@ -178,12 +178,16 @@ type NowRow = Omit<WaitingRow, 'steps'> & {
 };
 
 /**
- * The words of a step that waits on a run: the run it waits on, the first the store has, else a run that will not finish without a
- * person.
+ * The words of a wait on runs: `waits on` the run it names, the first the store has that will not finish without a person (failed or
+ * called off), else the first the store has, then how many more the store has (`+2`); a run that will not finish without a person
+ * where the store has none of them.
  */
 function runWaitWords(row: NowRow) {
-  const run = row.waiting?.runs.find((waited) => !waited.missing)?.run;
-  return run ? [NOW_WORDS.waitsOn, { run }] : [RUN_WAITS.after.tag({ step: null, done: 0 })];
+  const known = row.waiting?.runs.filter((waited) => !waited.missing) ?? [];
+  const named = known.find((waited) => waited.failed || waited.cancelledAt !== null) ?? known[0];
+  if (!named) return [RUN_WAITS.after.tag({ step: null, done: 0 })];
+  const said = [NOW_WORDS.waitsOn, { run: named.run }];
+  return known.length > 1 ? [...said, NOW_WORDS.more(known.length - 1)] : said;
 }
 
 /** A run a hold names, as the api serves it. */
@@ -225,14 +229,15 @@ function waitWords(row: NowRow, stands: NowStands, state: StepState, on: WaitOn 
 }
 
 /**
- * The words of a row that waits on a person: a hold's held words (`heldWords`), another wait's tag (`waitTag`), or the rail word of the
- * step it draws where the row names no wait.
+ * The words of a row that waits on a person: a hold's held words (`heldWords`), a wait on a run that will not finish without a person
+ * the run it names (`runWaitWords`), another wait's tag (`waitTag`), or the rail word of the step it draws where the row names no wait.
  * @param row The run's row.
  * @param wait What it waits on a person for (`waitOf`), null where its step alone waits on one.
  * @param drawn The step drawn now: its state and what it waits on.
  */
 function yoursWords(row: NowRow, wait: Wait | null, drawn: { state: StepState; on: WaitOn | null }) {
   if (wait?.kind === 'hold') return heldWords(row.holding);
+  if (wait?.kind === 'after') return runWaitWords(row);
   return [wait ? waitTag(row) : stateWordsOf(drawn.state, drawn.on, row.holding != null).rail];
 }
 
@@ -361,6 +366,28 @@ export function dateParts(at: Date, timeZone?: string) {
   if (unreadable(at)) return { year: '', month: '', day: '' };
   const zone = zoneOf(timeZone);
   return { year: format(at, 'y', zone), month: format(at, 'MMM', zone), day: format(at, 'd', zone) };
+}
+
+/**
+ * The local day of `at` as a key that sorts and compares (year, month and day, each two digits apart by a dash), in `timeZone`, theirs
+ * by default; empty for a date that does not parse.
+ * @param at The instant.
+ * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
+ */
+export const dayKey = (at: Date, timeZone?: string) => (unreadable(at) ? '' : format(at, 'yyyy-MM-dd', zoneOf(timeZone)));
+
+/**
+ * A day's heading in capitals (`SAT 5 DEC`), with the year after it in another year than `now`'s, and `TODAY · ` before it on the day of
+ * `now`. `UNREADABLE` where `at` or `now` does not parse.
+ * @param at The instant, which names the day.
+ * @param now The instant it is now, which sets whether the day is today and whether the year is said.
+ * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
+ */
+export function dayHeading(at: Date, now: Date, timeZone?: string) {
+  if (unreadable(at, now)) return UNREADABLE;
+  const zone = zoneOf(timeZone);
+  const words = format(at, isSameYear(at, now, zone) ? 'EEE d MMM' : 'EEE d MMM yyyy', zone).toUpperCase();
+  return isSameDay(at, now, zone) ? `TODAY · ${words}` : words;
 }
 
 /**

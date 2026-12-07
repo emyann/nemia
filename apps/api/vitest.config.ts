@@ -15,6 +15,6 @@ export default defineConfig({
     testTimeout: 120_000,
     hookTimeout: 120_000,
     silent: 'passed-only',
-    setupFiles: ['./test/harness.ts', '../../tools/test-kit/seat.ts'],
+    setupFiles: ['./test/harness.ts', './test/passed.ts', '../../tools/test-kit/seat.ts'],
   },
 });

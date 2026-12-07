@@ -1633,7 +1633,7 @@ Its arguments:
 ## propose
 
 ```text
-  nemia propose -f <file> -n <factory> [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1646,7 +1646,26 @@ Its arguments:
 - namespace: The factory's namespace.
 - objects: The objects the proposal applies, each as apply takes it.
 - applyAt: When the proposal applies; absent: at approval.
-- why: Why it is proposed, in the proposer's words.
+- title: The title: one line that says what the proposal changes.
+- body: What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.
+
+## propose_undo
+
+```text
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
+    propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
+```
+
+Proposes undoing a factory's applied proposal: a new proposal, from the caller read off the request's session token, that puts back each object as it stood before (status.before) at its version now and removes each object the proposal made. Refused 409 for a proposal that has not applied. Answers the new Proposal with a 201.
+
+Calls `POST /api/namespaces/:namespace/proposals/:name/undo`.
+
+Its arguments:
+
+- namespace: The factory's namespace.
+- name: The object's name in the namespace.
+- title: The title: one line that says what the proposal changes.
+- body: Why it is undone, as Markdown, in the proposer's words; absent where the title says it.
 
 ## explain
 

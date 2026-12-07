@@ -184,6 +184,7 @@ const aRepo = () => {
 /** A workflow of one step, `implement`. */
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 })();
@@ -191,8 +192,10 @@ const oneStep = (() => {
 /** A folder of steps written from their frontmatter and a one-line body. */
 const folderOf = (steps: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
-  for (const [name, front] of Object.entries(steps))
+  for (const [name, front] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\nplace: git\n${front}\n---\n${name} it\n`);
+  }
   return dir;
 };
 
@@ -248,6 +251,7 @@ const aRepoWith = (...workflows: string[]) => {
   const repo = aRepo();
   for (const name of workflows) {
     fs.mkdirSync(path.join(repo, 'workflows', name), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'workflows', name, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(repo, 'workflows', name, 'implement.md'), `---\nplace: git\n---\nimplement it, on ${name}\n`);
   }
   return repo;
@@ -582,6 +586,7 @@ describe('a run keeps its momentum: its first steps are filed with none, and eve
     "implement, its check, review looping back: round 2's implement, continued, its check, and a new session of review — each with 1",
     async () => {
       const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+      fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
       fs.writeFileSync(
         path.join(dir, 'review.md'),
@@ -761,6 +766,7 @@ describe('a card becomes a run: filed with its factory and its gate, queued, it 
     b = ticking();
     solo = aSoloFactory(['dev', 'one']);
     fs.mkdirSync(path.join(solo, 'workflows', 'one'));
+    fs.writeFileSync(path.join(solo, 'workflows', 'one', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(solo, 'workflows', 'one', 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
     return t.end;
   });
@@ -978,6 +984,7 @@ describe("the queue's failures: a card whose start is refused — its workflow g
       );
 
       fs.mkdirSync(path.join(repo, 'workflows', 'nope'));
+      fs.writeFileSync(path.join(repo, 'workflows', 'nope', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(repo, 'workflows', 'nope', 'implement.md'), '---\nplace: git\n---\nimplement it\n');
       await queuedBy('gone-a1b2', '--off');
       await queuedBy('gone-a1b2');

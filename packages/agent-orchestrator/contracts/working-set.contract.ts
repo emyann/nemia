@@ -5,8 +5,9 @@
  * store's setting) and its last words said on the feed. Its open mark is then closed, so a start reads it no more, and it comes back only
  * by a write that names it (`run-of-key.contract.ts`).
  *
- * Each "settled" fact is true where it is owed nothing: a status where this process keeps no informer and so writes none, stats where
- * the run's facts are not final, worktrees where the store keeps them (`WF_KEEP_WORKTREES`) or the run has none.
+ * Each "settled" fact is true where it is owed nothing: stats where the run's facts are not final, worktrees where the store keeps them
+ * (`WF_KEEP_WORKTREES`) or the run has none. A status is always owed: the run controller writes every run's observed status, whether or
+ * not its process serves, since the lists of every serving process answer from those records alone.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -14,7 +15,7 @@ import { type Implementation, spec } from '@emyann/tsverify';
 export type Leaving = {
   /** The run has ended: succeeded, failed or cancelled, with no task of it in flight and nothing due. */
   readonly finished: boolean;
-  /** Its observed status (`/registry/runstatus/<id>`) is written as finished, or this process writes none. */
+  /** Its observed status (`/registry/runstatus/<id>`) is written as finished. */
   readonly statusSettled: boolean;
   /** Its stats record is written, or none is owed. */
   readonly statsSettled: boolean;

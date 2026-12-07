@@ -298,6 +298,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
 
       const sandboxed = path.join(ROOT, 'workflows', 'sandboxed');
       fs.mkdirSync(sandboxed);
+      fs.writeFileSync(path.join(sandboxed, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(sandboxed, 'work.md'), '---\nplace: git\nharness: codex\nsandbox: read-only\n---\nWork it.\n');
       const codex = (await stage.main([
         'start',
@@ -314,6 +315,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
       await stage.runWith(b.e, tickRun({ repo: ROOT }));
       assert.deepEqual(sandbox(), ['read-only', false], 'at `nemia start` and after a pass');
 
+      fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dir, 'write.md'), '---\nplace: git\nagent: writer\ndisallowedTools: SendMessage\n---\n');
       fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'writer.md'), '---\nallowedTools: Edit(**)\n---\nWrite it.\n');
       const again = (await stage.main([

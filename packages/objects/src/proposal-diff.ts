@@ -52,9 +52,6 @@ type Leaf = { readonly words: readonly string[]; readonly text: string; readonly
 /** The segments of a spec's path a person never needs to read: a step's `keys`, a file's `text`. */
 const SILENT = new Set(['keys', 'text', 'spec']);
 
-/** A field's name as a person reads it. */
-const fieldWord = (key: string) => (key === 'readme' ? 'README' : key);
-
 /** What a list's item is called by the list's name: `steps` holds steps. */
 const singular = (key: string) => (key.endsWith('s') ? key.slice(0, -1) : key);
 
@@ -80,7 +77,7 @@ function flatten(value: unknown, words: readonly string[], key: string, opened: 
   if (value === undefined) return;
   const record = recordOf(value);
   if (record !== undefined && Object.keys(record).length > 0) {
-    for (const [k, v] of Object.entries(record)) flatten(v, SILENT.has(k) ? words : [...words, fieldWord(k)], `${key}.${k}`, opened, into);
+    for (const [k, v] of Object.entries(record)) flatten(v, SILENT.has(k) ? words : [...words, k], `${key}.${k}`, opened, into);
     return;
   }
   if (Array.isArray(value) && value.length > 0 && value.every((item) => itemName(item) !== undefined)) {
@@ -277,20 +274,10 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
   });
 }
 
-/** A README's frontmatter block at its head, as apply reads one. */
-const FRONTMATTER = /^---[ \t]*\n([\s\S]*?\n)?---[ \t]*(?:\n|$)/;
-
-/** `text` as apply reads it for a frontmatter: no byte order mark, each line ending a line feed. */
-const normal = (text: string) => text.replace(/^\u{feff}/u, '').replace(/\r\n/g, '\n');
-
-/** The README apply writes for `given` over `onDisk`: `given` whole where it opens with a frontmatter, else under `onDisk`'s. */
-const readmeOver = (onDisk: string, given: string) =>
-  FRONTMATTER.test(normal(given)) ? given : (FRONTMATTER.exec(normal(onDisk))?.[0] ?? '') + given;
-
 /**
  * The spec the definition `kind` will hold once a proposal's `spec` is applied over `before`, as apply merges it: a Factory's parts it
- * names over those it holds; a Workflow's README and other files, and an Agent's `overridable:`, kept where the proposal leaves them out,
- * and a Workflow's README given without a frontmatter written under the one it has; any other spec as proposed. Undefined where the
+ * names over those it holds; a Workflow's description, needs, body and other files, and an Agent's `overridable:`, kept where the
+ * proposal leaves them out; any other spec as proposed. Undefined where the
  * proposal removes the definition.
  * @param kind The definition's kind.
  * @param before Its spec as it stood; undefined where there was none.
@@ -301,13 +288,9 @@ export function proposedOf(kind: string, before: unknown, spec: unknown) {
   const was = recordOf(before);
   if (now === undefined || was === undefined) return spec;
   if (kind === 'Factory') return { ...was, ...now };
-  const keptOut = kind === 'Workflow' ? ['readme', 'files'] : kind === 'Agent' ? ['overridable'] : [];
+  const keptOut = kind === 'Workflow' ? ['description', 'needs', 'body', 'files'] : kind === 'Agent' ? ['overridable'] : [];
   const kept = Object.fromEntries(keptOut.filter((k) => now[k] === undefined && was[k] !== undefined).map((k) => [k, was[k]]));
-  const composed =
-    kind === 'Workflow' && typeof now.readme === 'string' && typeof was.readme === 'string'
-      ? { readme: readmeOver(was.readme, now.readme) }
-      : {};
-  return { ...now, ...kept, ...composed };
+  return { ...now, ...kept };
 }
 
 /** The lines an object's proposed spec adds and removes, as its page counts them. */
@@ -327,14 +310,25 @@ export function objectLines(kind: string, name: string, verb: ChangeVerb, before
   let added = 0;
   let removed = 0;
   for (const field of fieldChanges(kind, name, before, after)) {
-    if (field.set) {
-      added += field.set.entered.length;
-      removed += field.set.left.length;
-    } else
-      for (const line of field.lines) {
-        if (line.kind === 'added') added++;
-        else if (line.kind === 'removed') removed++;
-      }
+    const lines = fieldLines(field);
+    added += lines.added;
+    removed += lines.removed;
+  }
+  return { added, removed } satisfies ObjectLines;
+}
+
+/**
+ * How many lines one field of a diff adds and removes, as the page, its contents and the list count them: a list of tools, what entered
+ * and what left; any other field, its added and removed lines.
+ * @param field The field, as `fieldChanges` gives it.
+ */
+export function fieldLines(field: FieldChange) {
+  if (field.set) return { added: field.set.entered.length, removed: field.set.left.length } satisfies ObjectLines;
+  let added = 0;
+  let removed = 0;
+  for (const line of field.lines) {
+    if (line.kind === 'added') added++;
+    else if (line.kind === 'removed') removed++;
   }
   return { added, removed } satisfies ObjectLines;
 }

@@ -45,7 +45,7 @@ type StepOwn = { keys: StepKey[]; body: string };
 
 /**
  * A workflow as the board reads it, off its Workflow object: its name, where it is read from (`from`, the object's `status.origin`: the
- * factory's own tree, the repository's `workflows/`, or yours), its folder, its README's description, its steps, its graph and the schemas
+ * factory's own tree, the repository's `workflows/`, or yours), its folder, its description, its steps, its graph and the schemas
  * beside its steps; or, for a folder that does not read as a workflow, the loader's refusal and no steps.
  */
 export type WorkflowListing = {
@@ -53,8 +53,8 @@ export type WorkflowListing = {
   from: DefinitionOrigin;
   dir: string;
   description: string | null;
-  /** The folder's README in full, the workflow level's instruction; null for a folder with none. */
-  readme: string | null;
+  /** The markdown of its WORKFLOW.md below the frontmatter, written for a reader choosing a workflow; null for none. */
+  body: string | null;
   steps: ListedStep[];
   graph: RunGraph;
   /** The `.json` files beside the steps, which an `output:` may name. */
@@ -81,10 +81,10 @@ export type WorkflowListing = {
 type StepRow = Omit<ListedStep, 'body' | 'own' | 'layers'> & { own: Omit<StepOwn, 'body'> | null };
 
 /**
- * A workflow as a list carries it: a `WorkflowListing` without its files' content — its README and each step's body, own note and layers —
+ * A workflow as a list carries it: a `WorkflowListing` without its files' content — its body and each step's body, own note and layers —
  * which a read of the one workflow answers (`workflowQuery`).
  */
-export type WorkflowRow = Omit<WorkflowListing, 'readme' | 'steps'> & { steps: StepRow[] };
+export type WorkflowRow = Omit<WorkflowListing, 'body' | 'steps'> & { steps: StepRow[] };
 
 /** Whether `key` is a key a step may set. */
 const isStepKey = (key: string): key is StepKey => (StepKeySchema.literals as readonly string[]).includes(key);
@@ -131,7 +131,7 @@ const workflowRowOf = (workflow: WorkflowList['items'][number]) =>
     name: workflow.metadata.name,
     from: workflow.status.origin,
     dir: workflow.status.dir,
-    description: workflow.status.description,
+    description: workflow.spec.description ?? null,
     steps: workflow.status.steps.map(stepRowOf),
     graph: {
       roots: copied(workflow.status.graph.roots),
@@ -145,11 +145,11 @@ const workflowRowOf = (workflow: WorkflowList['items'][number]) =>
     unfilled: workflow.status.unfilled,
   }) satisfies WorkflowRow as WorkflowRow;
 
-/** A Workflow read alone, as its page and its builder read it (`WorkflowListing`): its row, its README and its steps whole. */
+/** A Workflow read alone, as its page and its builder read it (`WorkflowListing`): its row, its body and its steps whole. */
 const workflowViewOf = (workflow: Workflow) =>
   ({
     ...workflowRowOf(workflow),
-    readme: workflow.status.readmeBody,
+    body: workflow.spec.body ?? null,
     steps: workflow.status.steps.map(stepOf),
   }) satisfies WorkflowListing;
 
@@ -229,7 +229,7 @@ export type { WorkflowStepPage } from 'objects';
 export type PagePlace = { factory?: string; repo?: string };
 
 /**
- * One workflow, read whole for its page and its builder — its README, and each step's body, own note and layers, which no list carries —
+ * One workflow, read whole for its page and its builder — its body, and each step's body, own note and layers, which no list carries —
  * in `place`, from the origin the page's address names, as `stepQuery` reads it. Keyed under `['workflow']`, which a write reads again
  * with the lists (`rereadWorkflows`).
  * @param from The origin the page's address names.
@@ -352,24 +352,29 @@ const refused: Refuse = (words, status, answer) =>
   );
 
 /**
- * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its README when
- * it changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version` it was read at: answers the folder
+ * Put a folder of yours back from its steps, as their files write them (`writtenStepOf`), the schemas pasted for them and its
+ * description and body when they changed, as the builder saves it (`PUT /api/namespaces/default/workflows/<name>`), at the `version`
+ * it was read at: answers the folder
  * read back from disk. Rejects with a `BuildRefusal`: the package's sentence and the steps it names, a folder changed since it was read
  * (409), or the api's own about the request; and with an `UnreadAnswer` for an answer the board does not read, saying the folder may be
  * written.
  * @param name The folder's name, the workflow's.
- * @param save Its steps, the schemas pasted for them, its README where it changed, and the version it was read at.
+ * @param save Its steps, the schemas pasted for them, its description and body where they changed, and the version it was read at.
  */
 export const saveWorkflow = async (
   name: string,
-  save: { version: string; steps: readonly StepWritten[]; schemas: readonly SchemaFile[]; readme?: string },
+  save: { version: string; steps: readonly StepWritten[]; schemas: readonly SchemaFile[]; description?: string; body?: string },
 ) =>
   workflowViewOf(
     await served.replace(
       name,
       {
         metadata: { resourceVersion: save.version },
-        spec: { steps: save.steps.map(writtenStepOf), ...(save.readme === undefined ? {} : { readme: save.readme }) },
+        spec: {
+          steps: save.steps.map(writtenStepOf),
+          ...(save.description === undefined ? {} : { description: save.description }),
+          ...(save.body === undefined ? {} : { body: save.body }),
+        },
         ...(save.schemas.length ? { schemas: save.schemas } : {}),
       },
       refused,
@@ -381,9 +386,10 @@ export const saveWorkflow = async (
  * name taken, or a step the package refuses.
  * @param name The folder's name, the workflow's.
  * @param step Its first step, as the builder holds it.
+ * @param description What the workflow is for, in one line: its page's `description`.
  */
-export const createWorkflow = async (name: string, step: StepWritten) =>
-  workflowViewOf(await served.replace(name, { metadata: { name }, spec: { steps: [writtenStepOf(step)] } }, refused));
+export const createWorkflow = async (name: string, step: StepWritten, description: string) =>
+  workflowViewOf(await served.replace(name, { metadata: { name }, spec: { description, steps: [writtenStepOf(step)] } }, refused));
 
 /**
  * Remove a folder of yours whole, against the version it was read at (`DELETE /api/namespaces/default/workflows/<name>`): answers the

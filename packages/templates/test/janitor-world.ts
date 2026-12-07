@@ -12,7 +12,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { REPO } from 'test-kit/repo';
 import { storeEnv } from './template.ts';
-import { cardNames, cardText } from 'agent-orchestrator/testing';
+import { cardNames, cardText, runsNow } from 'agent-orchestrator/testing';
 
 /** The client's bin (`apps/cli`), the `nemia` a factory's steps type, and the api it asks (`apps/api`), from the repository's root. */
 const CLIENT = path.join(REPO, 'apps', 'cli', 'bin', 'nemia.ts');
@@ -144,6 +144,7 @@ export async function janitorRun(t: TestContext) {
   const { env, root } = await world(t);
   fs.mkdirSync(path.join(root, 'workflows', 'janitor'), { recursive: true });
   fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'WORKFLOW.md'), '---\ndescription: Read the stats.\n---\n');
   fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'argus.md'), '---\nplace: folder\n---\nRead the stats.\n');
   fs.writeFileSync(path.join(root, 'workflows', 'agents', 'scout.md'), '---\nharness: claude\n---\nYou are a scout.\n');
   attach(env, 'acme', ['janitor']);
@@ -158,8 +159,8 @@ export async function janitorRun(t: TestContext) {
     'acme',
   );
   nemia(env, ['start', 'Read the stats', '--workflows', 'janitor', '--factory', 'acme']);
-  const listed = typed(env, ['get', 'runs', '-A', '-o', 'name']);
-  const wf = listed.out.trim().replace(/^runs\//, '');
-  assert.match(wf, /^[\w-]+$/, `one run is started: ${listed.out}${listed.err}`);
+  const ids = runsNow(root).runs.ids();
+  const wf = ids[0] ?? '';
+  assert.equal(ids.length, 1, `one run is started: ${ids.join(' ')}`);
   return { env, root, wf };
 }

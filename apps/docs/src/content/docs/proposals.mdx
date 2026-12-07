@@ -8,7 +8,7 @@ the version it changes, and writes them all together once the change is approved
 of. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
 that write a factory's definitions) are out of its reach, so it proposes instead.
 
-**It owns** the objects it carries, who proposed them and why, when they apply, and what happened to them.
+**It owns** the objects it carries, who proposed them, their title and body, when they apply, and what happened to them. A declined proposal also records who declined it and when.
 
 **It never touches** your own factory settings: its repositories, volumes, harness settings, revisions, and template, or an
 agent's custom instructions. A proposal that includes one is rejected, with the command to change it yourself.
@@ -16,7 +16,7 @@ agent's custom instructions. A proposal that includes one is rejected, with the 
 **Its entry points** are `nemia propose` and `nemia proposals`, and the API's routes under `/api/namespaces/<factory>/proposals`. Each
 proposal is a file in your store, `~/.agent-workflows/factories/<factory>/proposals/<name>.json` (`WF_ROOT`), named after whoever
 proposed it. On the board, each factory has a Proposals page, at `/factories/<factory>/proposals`. Each proposal opens its own page,
-where you approve or decline it.
+where you approve or decline it, or, once it has applied, propose its undo.
 
 ## What a proposal can change
 
@@ -26,7 +26,7 @@ McpServer, a Role or a RoleBinding (who may do what, see below), and the Factory
 or deleted, in Kubernetes' terms. An object with a `resourceVersion` is an update at that version. One without is created. One marked
 `verb: delete` is removed.
 
-A Workflow's spec carries its steps, its README, and the folder's other text files (`spec.files`), so a proposal can change a script
+A Workflow's spec carries its description, needs and body (the three parts of its WORKFLOW.md), its steps, and the folder's other text files (`spec.files`), so a proposal can change a script
 next to the steps. When given, `spec.files` is the complete set, so any text file it leaves out is removed. A file that isn't text is
 never touched. The Workflow's `resourceVersion` covers every file in the folder, so if a script is edited after the proposal read it,
 the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An
@@ -47,8 +47,8 @@ You approve or decline. Nothing an agent proposes is applied until someone appro
 approve only where its roles grant it the approval and every change, and never its own proposal.
 
 ```bash
-nemia propose -f change.yaml -n pipao               # propose the objects of a file in the factory pipao
-nemia propose -f change.yaml -n pipao --at run-end  # applied only once the proposing run has succeeded
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer"               # propose the objects of a file in the factory pipao
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # applied only once the proposing run has succeeded
 nemia get proposals -n pipao                        # what waits, what applied
 nemia get proposal ada-k3x9q -n pipao -o yaml       # one proposal whole: its objects, its changes, who proposed it
 nemia proposals approve ada-k3x9q -n pipao
@@ -56,7 +56,7 @@ nemia proposals decline ada-k3x9q -n pipao
 ```
 
 `nemia propose` takes the objects from a file (`-f -` for standard input), or inline with `--objects`, as JSON or YAML, for a session
-that doesn't write files. `--why` gives the reason. If a file gives no `resourceVersion`, the client reads the object's current
+that doesn't write files. `--title` gives the proposal a one-line title of 120 characters at most, and it is required. `--body` adds a longer description in Markdown, and it is optional. If a file gives no `resourceVersion`, the client reads the object's current
 version and proposes against it. Each command prints the proposal's name and its phase.
 
 ## What becomes of a proposal
@@ -85,8 +85,10 @@ The tick acts on every approved proposal on each pass, so a proposal waiting on 
 ## Undo
 
 Whatever was applied stays. To reverse it, propose the objects as they were before. Nemia keeps them on the proposal
-(`status.before`), and the client builds that proposal for you: each object's earlier contents, proposed against its current
-version, and each object the proposal created, deleted. The undo is a proposal like any other, and waits for approval.
+(`status.before`), and Nemia builds that proposal for you (`POST /api/namespaces/<factory>/proposals/<name>/undo`, or the command
+below): each object's earlier contents, proposed against its current version, and each object the proposal created, deleted. It is
+titled `Undo <name>` unless you give `--title`, and it is a proposal like any other, and waits for approval. A proposal that has not
+applied is not undone: Nemia refuses, and says what to type instead.
 
 ```bash
 nemia propose --undo ada-k3x9q -n pipao

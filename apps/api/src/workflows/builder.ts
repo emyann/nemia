@@ -420,14 +420,14 @@ export type Writing = {
  * Given `files`, a Workflow's `spec.files`, they are the whole set of the folder's other text files: carried to the package with the
  * schemas pasted beside them, `whole`, so a text file neither names is removed, and a picture is left.
  * @param steps The steps to write, as the package's drafts.
- * @param readme The folder's README, or undefined to leave it.
+ * @param page The text of the folder's WORKFLOW.md, or undefined to leave it.
  * @param schemas The schemas pasted for it; none by default.
  * @param files The folder's other files, written whole with the schemas where given; undefined leaves them as they are.
  */
 export async function write(
   { e, placeService, config, trace, name, dir, repo, home, read, inRequest }: Writing,
   steps: readonly StepDraft[],
-  readme: string | undefined,
+  page: string | undefined,
   schemas: readonly SchemaFile[] = [],
   files?: readonly WorkflowFile[],
 ) {
@@ -471,7 +471,7 @@ export async function write(
       name,
       draft: [...steps],
       repo,
-      ...(readme !== undefined && { readme }),
+      ...(page !== undefined && { page }),
       ...(read !== undefined && { version: String(await inRequest(definitionRevisionNow('Workflow', undefined, name))) }),
       ...(files !== undefined && { files: [...files, ...writing.map(({ file, text }) => ({ path: file, text }))], whole: true }),
     };

@@ -38,6 +38,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const nodeFiled = async () => {
   const dir = path.join(teamCopy(), 'notes');
   fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
   fs.writeFileSync(path.join(dir, 'file-notes.md'), '---\nafter: implement\nplace: git\nagent: reviewer\nrun: node notes.ts file\n---\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));

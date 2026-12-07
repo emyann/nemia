@@ -31,6 +31,7 @@ const noEngine = () => engineOf(engine().layer);
 /** A folder workflow of one step. */
 const oneStep = () => {
   const dir = scratch('wf-pages-one-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 };
@@ -48,6 +49,7 @@ test("a step's file is read off the run the store lists, never off a path made o
   const started = await runPlaced(startRun({ brief: 'files', repo: aRepo(), workflowDir: oneStep() }));
   const dir = path.join(ROOT, 'runs', started.id, 'artifacts', 'implement');
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'notes.md'), 'notes');
   const asked = { step: 'implement', name: 'notes.md' };
   assert.equal((await runWith(noEngine(), STEP_FILE.handler({ runId: started.id, ...asked }))).file?.toString(), 'notes');

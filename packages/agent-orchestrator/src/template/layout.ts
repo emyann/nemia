@@ -127,7 +127,7 @@ const ROOT_FILES = ['nemia.yaml', 'NEMIA.md', 'RULES.md', 'nemia.lock.yaml'];
 /** The layout, said once for every refusal of a file outside it. */
 const LAYOUT =
   "A template holds nemia.yaml, NEMIA.md, RULES.md and nemia.lock.yaml at its root; workflows/<workflow>/workflow.yaml, its steps' <step>.md, " +
-  'README.md and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md and output.schema.json; ' +
+  'WORKFLOW.md (its body) and any file that is not .md or .yaml; agents/<agent>/agent.yaml, instructions.md and output.schema.json; ' +
   'skills/<skill>/SKILL.md and anything beside it; programs/<program>/program.yaml; roles/<role>/role.yaml, rolebindings/<binding>/rolebinding.yaml and clusterrolebindings/<binding>/clusterrolebinding.yaml, the access its factory is given; carried/ and any file in it, the files its workflows share; home/ and any file in it, the home its sessions start in; and a file a {path:} names';
 
 /**

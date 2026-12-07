@@ -31,7 +31,7 @@ import type { StepState } from '../src/lib/status.ts';
 
 const after = (from: string, to: string) => ({ from, to, kind: 'after' }) satisfies GraphEdge;
 const loop = (from: string, to: string, rounds = 3) => ({ from, to, kind: 'loop', rounds }) satisfies GraphEdge;
-const graphOf = (...edges: GraphEdge[]) => ({ roots: [], edges }) satisfies RunGraph;
+const graphOf = (...edges: GraphEdge[]) => ({ roots: [], edges, nodes: [] }) satisfies RunGraph;
 const step = (name: string, state: StepState, note: string | null = null, roundDue = false) =>
   ({ name, state, note, roundDue }) satisfies EdgeStep;
 

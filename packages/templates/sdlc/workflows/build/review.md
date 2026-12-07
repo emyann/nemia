@@ -77,7 +77,7 @@ A claim with no passage there stops the landing: sign off `blocked`, with `needs
 `nemia retry <run> review --message "<what the page says>"`.
 
 **A change to this factory's definitions that the work needs** — an allow or a deny on a step, a line of a step's overlay — you
-propose, never name in your closeout for someone to write by hand: `nemia propose -f <file> -n <factory> --at run-end`, `<factory>`
+propose, never name in your closeout for someone to write by hand: `nemia propose -f <file> -n <factory> --at run-end --title "<one line>"`, `<factory>`
 this factory's name and the objects in the file, or, where you write no file, the objects on the line as JSON: `nemia propose -n
-<factory> --at run-end --objects '<json>'`. It applies once it is approved and this run has succeeded; name the proposal in your
+<factory> --at run-end --title "<one line>" --objects '<json>'`. It applies once it is approved and this run has succeeded; name the proposal in your
 summary.

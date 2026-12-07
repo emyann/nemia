@@ -813,6 +813,7 @@ export const ROUTED = {
 
 /** ROUTED's workflow as its step files say it, each file's name and text: the run's steps, with `place: git` each, which load asks. */
 const ROUTED_FILES: ReadonlyArray<readonly [string, string]> = [
+  ['WORKFLOW.md', '---\ndescription: Routes a change to the surface it is on.\n---\n'],
   ['plan.md', '---\nplace: git\nharness: claude\noutput: plan.schema.json\n---\nSay which surface the change is on.\n'],
   [
     'plan.schema.json',
@@ -1267,16 +1268,16 @@ export function seedCheckout(repo: string, mcpServer: string) {
 }
 
 /**
- * The workflows the Workflows page lists. In the checkout's `workflows/`, `dev`: implement ⇄ review, described by its README,
+ * The workflows the Workflows page lists. In the checkout's `workflows/`, `dev`: implement ⇄ review, described by its WORKFLOW.md,
  * each step with what the page draws on its node — implement's harness and model given by its agent, `implementer`, in `workflows/agents/`,
  * whose name its node shows first; and `broken`, whose reviewer misspells `after`, which the loader refuses.
- * In the store's `workflows/`, yours: `mine`, one step and no README.
+ * In the store's `workflows/`, yours: `mine`, one step and a one-line page.
  */
 export const WORKFLOWS = {
   good: {
     name: 'dev',
     description: 'Implement what was asked, then a second engineer reviews it, three rounds at most.',
-    /** The README's paragraph past the description: on the workflow's page, which shows the README whole, and not on its card. */
+    /** The body below the description: on the workflow's page, which shows the body, and not on its card. */
     more: 'A second paragraph, which only its own page shows.',
     steps: ['implement', 'review'],
     runsOn: 'claude · opus',
@@ -1383,7 +1384,7 @@ export const AGENTS = {
 export function seedWorkflows(repo: string, root: string) {
   const { good, broken, yours } = WORKFLOWS;
   const dev = path.join(repo, 'workflows', good.name);
-  write(path.join(dev, 'README.md'), `# ${good.name}\n\n${good.description}\n\n${good.more}\n`);
+  write(path.join(dev, 'WORKFLOW.md'), `---\ndescription: ${good.description}\n---\n# ${good.name}\n\n${good.more}\n`);
   write(
     path.join(repo, 'workflows', 'agents', `${good.agent.name}.md`),
     `---\nrole: ${good.agent.role}\nskills: ${good.agent.skill.id}\nmcp: ${good.agent.mcp}\nharness: claude\nmodel: opus\n---\n${good.agent.body}`,
@@ -1406,9 +1407,10 @@ export function seedWorkflows(repo: string, root: string) {
     ),
   );
   const bad = path.join(repo, 'workflows', broken.name);
-  write(path.join(bad, 'README.md'), `# ${broken.name}\n\nA reviewer whose after is misspelt.\n`);
+  write(path.join(bad, 'WORKFLOW.md'), `---\ndescription: A reviewer whose after is misspelt.\n---\n`);
   write(path.join(bad, 'implement.md'), '---\nplace: git\n---\nImplement what was asked.\n');
   write(path.join(bad, 'review.md'), '---\nplace: git\nafer: implement\n---\nReview the change.\n');
+  write(path.join(root, 'workflows', yours.name, 'WORKFLOW.md'), '---\ndescription: Write PLAN.md.\n---\n');
   write(path.join(root, 'workflows', yours.name, 'plan.md'), '---\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n');
   const { seeded } = AGENTS;
   const keys = Object.entries(seeded.keys)
@@ -1483,6 +1485,7 @@ export function writeFolderSkills(root: string) {
     path.join(root, 'workflows', 'agents', `${agent}.md`),
     `---\ndescription: Sets a page.\nskills: ${folderSkill(agentSkill).written}\nharness: claude\nmodel: opus\n---\nYou set pages.\n`,
   );
+  write(path.join(root, 'workflows', workflow, 'WORKFLOW.md'), '---\ndescription: Composes a page.\n---\n');
   write(
     path.join(root, 'workflows', workflow, `${step}.md`),
     `---\nplace: git\nagent: ${agent}\nskills: ${folderSkill(stepSkill).written}\n---\nCompose the page.\n`,

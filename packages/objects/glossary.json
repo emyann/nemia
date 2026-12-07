@@ -74,7 +74,7 @@
     },
     {
       "term": "File content",
-      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body, a workflow's README and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
+      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body, a workflow's body and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
       "type": "LISTED_WITHOUT"
     },
     {
@@ -282,8 +282,12 @@
     },
     {
       "term": "Node kind",
-      "meaning": "what a node of a workflow's graph is: a `step`, a `condition` that routes, a `workflow` node that starts a run of another workflow, a `command` run with no session, or a `wait` node that runs nothing and passes when its conditions are True (`NODE_KINDS`, `packages/objects/src/words.ts`).",
+      "meaning": "what a node of a workflow's graph is: a `step`, a `condition` that routes, a `workflow` node that starts a run of another workflow, a `card` node that files the run's card back to the inbox, a `command` run with no session, or a `wait` node that runs nothing and passes when its conditions are True (`NODE_KINDS`, `packages/objects/src/words.ts`).",
       "type": "NodeKind"
+    },
+    {
+      "term": "Card node kind",
+      "meaning": "the kind a node is served with when it files the run's card back to the inbox and starts no run (`card: backlog`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`; `nodeKind`, `packages/agent-orchestrator/src/route/route.ts`)."
     },
     {
       "term": "Edge kind",

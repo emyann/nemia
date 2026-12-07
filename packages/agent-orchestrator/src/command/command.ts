@@ -120,8 +120,9 @@ export const amountIn = (args: Args, key: string) => {
  * that serves it: `nemia decide`, a read, which the client prints off the run's decision (`decisionRead`), served as data
  * (`runs.decision`); `nemia get`, `apply`, `delete`, `label` and `copy`, the client's own verbs over every kind discovery lists (each a
  * general verb, `general`: its tool finds the endpoint of the kind a call names, at call time, and links none of its own), `nemia
- * propose`, which asks the api to judge and file a proposal (`proposals.create`), and `nemia explain`, which reads discovery
- * (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads itself, with no handler here:
+ * propose`, which asks the api to judge and file a proposal (`proposals.create`) or asks for its undo (`proposals.undo`), and `nemia
+ * explain`, which reads discovery (`discovery.resources`); and the reads whose words the client holds and whose answer the api reads
+ * itself, with no handler here:
  * `nemia record`, the server's and the store's own reads (`SERVER_READ_WORDS`), `nemia factory commands`, `nemia factory
  * permissions`, `nemia factory server sign-in` and `nemia workflows keys`, each with its spec, by which her verbs skill spells each key at
  * a shell. Her fence, the MCP port and the roles read them beside the table. This CLI runs none of them, and answers each with its help.
@@ -176,10 +177,10 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   },
   {
     name: 'propose',
-    usage: '-f <file> -n <factory> [--undo <name>]',
+    usage: '-f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]',
     help: ['propose the objects a file holds to a factory, for a person to approve (nemia propose --help)'],
     class: 'act',
-    served: [{ endpoint: 'proposals.create' }],
+    served: [{ endpoint: 'proposals.create' }, { endpoint: 'proposals.undo', as: 'propose_undo' }],
   },
   {
     name: 'explain',

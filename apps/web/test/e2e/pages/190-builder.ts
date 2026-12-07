@@ -76,35 +76,39 @@ async function expectLayers(keys: Locator, agent: string) {
   await instructions.locator('summary').click();
 }
 
+/** The one line the e2e writes as the description of the workflow it makes. */
+const DESCRIBED = 'Plans, then builds.';
+
 /**
- * The README in the builder of the workflow `name`, made with none: a draft discarded goes back to none; one saved is written as
- * `README.md` beside the steps, and once the builder is closed, the page reads it as its README.
+ * The body in the builder of the workflow `name`, made with none: a draft discarded goes back to none; one saved is written below the
+ * frontmatter of `WORKFLOW.md` beside the steps, and once the builder is closed, the page reads it as its body.
  */
-async function writesReadme(page: Page, builder: Locator, name: string, put: (r: Response) => boolean) {
-  const readme = builder.getByRole('textbox', { name: /^README/ });
-  await expectVisible(readme, 'the builder has a box for the README');
-  await expectCount(page.getByRole('region', { name: 'README' }), 0, 'and the page shows it there alone, not again above the builder');
-  await readme.fill('A draft let go.');
-  await expectVisible(builder.locator('[data-readme-unsaved]'), 'a README typed is marked unsaved');
+async function writesBody(page: Page, builder: Locator, name: string, put: (r: Response) => boolean) {
+  const body = builder.getByRole('textbox', { name: 'Body', exact: true });
+  await expectVisible(body, 'the builder has a box for the body');
+  await expectCount(page.getByRole('region', { name: 'About' }), 0, 'and the page shows it there alone, not again above the builder');
+  await body.fill('A draft let go.');
+  await expectVisible(builder.locator('[data-page-unsaved]'), 'a body typed is marked unsaved');
   await builder.getByRole('button', { name: 'Discard changes' }).click();
-  if ((await readme.inputValue()) !== '') throw new Refused(`Discard puts the README back to none — it holds ${await readme.inputValue()}`);
+  if ((await body.inputValue()) !== '') throw new Refused(`Discard puts the body back to none — it holds ${await body.inputValue()}`);
   const text = `# ${name}\n\nPlan it, then build it.\n`;
-  await readme.fill(text);
+  await body.fill(text);
   const [saved] = await Promise.all([
     page.waitForResponse(put, { timeout: WAIT_MS }),
     builder.getByRole('button', { name: 'Save', exact: true }).click(),
   ]);
-  if (saved.status() !== 200) throw new Refused(`the api saves the README — it answered ${saved.status()}: ${await saved.text()}`);
-  await expectCount(builder.locator('[data-readme-unsaved]'), 0, 'once saved, the README is not unsaved');
-  const file = path.join(store!, 'workflows', name, 'README.md');
-  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text)
+  if (saved.status() !== 200) throw new Refused(`the api saves the body — it answered ${saved.status()}: ${await saved.text()}`);
+  await expectCount(builder.locator('[data-page-unsaved]'), 0, 'once saved, the body is not unsaved');
+  const file = path.join(store!, 'workflows', name, 'WORKFLOW.md');
+  const written = `---\ndescription: ${DESCRIBED}\n---\n${text}`;
+  if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== written)
     throw new Refused(
-      `the README is written beside the steps — ${file} holds ${fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'nothing'}`,
+      `the page is written beside the steps — ${file} holds ${fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 'nothing'}`,
     );
   await builder.getByRole('button', { name: 'Close', exact: true }).click();
   await expectVisible(
-    page.getByRole('region', { name: 'README' }).getByText('Plan it, then build it.', { exact: true }),
-    'closed, the page reads the README saved',
+    page.getByRole('region', { name: 'About' }).getByText('Plan it, then build it.', { exact: true }),
+    'closed, the page reads the body saved',
   );
 }
 
@@ -114,7 +118,7 @@ export default {
    * other, two keys set in the step's form, a schema pasted, saved, and the folder read back through the api and on disk, then taken back,
    * so every page after this one, in either theme, reads the store as seeded. Each in a page of its own: a cycle drawn and saved, with a
    * schema pasted beside it, refused, and nothing written; a save of the folder changed by hand since, refused; and a step with an agent,
-   * whose form shows what each agent picked gives it. The workflow made opens on its page, in its builder, where its README
+   * whose form shows what each agent picked gives it. The workflow made opens on its page, in its builder, where its body
    * is written.
    */
   name: 'builder',
@@ -300,6 +304,7 @@ export default {
       fs.writeFileSync(path.join(agentsDir, `${agent}.md`), '---\nharness: claude\nmodel: opus\neffort: high\n---\nYou write code.\n');
       fs.writeFileSync(path.join(agentsDir, `${other}.md`), '---\nmodel: sonnet\n---\nYou review code.\n');
       fs.mkdirSync(crewDir, { recursive: true });
+      fs.writeFileSync(path.join(crewDir, 'WORKFLOW.md'), '---\ndescription: A crew that builds.\n---\n');
       fs.writeFileSync(
         path.join(crewDir, 'build.md'),
         `---\nplace: git\nagent: ${agent}\ncheck: npm test\ndisallowedTools: Bash(rm:*)\n---\nMind the cache.\n`,
@@ -413,6 +418,7 @@ export default {
       await page.getByRole('button', { name: 'New workflow' }).click();
       const form = page.getByRole('form', { name: 'New workflow' });
       await form.getByRole('textbox', { name: 'Workflow name' }).fill(name);
+      await form.getByRole('textbox', { name: 'Description' }).fill(DESCRIBED);
       await form.getByRole('textbox', { name: 'First step' }).fill('plan');
       await form.getByRole('textbox', { name: 'What it is told' }).fill(plan);
       const make = form.getByRole('button', { name: 'Make it' });
@@ -426,7 +432,13 @@ export default {
       const [created] = await Promise.all([page.waitForResponse(puts(name), { timeout: WAIT_MS }), make.click()]);
       if (created.status() !== 200)
         throw new Refused(`the api makes the workflow — it answered ${created.status()}: ${await created.text()}`);
-      if (JSON.stringify(filesIn(made)) !== JSON.stringify([['plan.md', `---\nplace: git\n---\n${plan}\n`]]))
+      if (
+        JSON.stringify(filesIn(made)) !==
+        JSON.stringify([
+          ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
+          ['plan.md', `---\nplace: git\n---\n${plan}\n`],
+        ])
+      )
         throw new Refused(`the new folder is its first step — ${made} holds ${JSON.stringify(filesIn(made))}`);
 
       const builder = card(page, name).locator(`section[data-builder="${name}"]`);
@@ -505,6 +517,7 @@ export default {
           `GET /api/namespaces/default/workflows/${name} reads the folder as it was built, as a start would read it — it read ${JSON.stringify(read)}`,
         );
       const files = [
+        ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
         ['implement.md', `---\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\n---\n${implement}\n`],
         ['implement.schema.json', `${PASTED}\n`],
         ['plan.md', `---\nplace: git\n---\n${plan}\n`],
@@ -515,10 +528,10 @@ export default {
         new URL(`/api/namespaces/default/workflows/${name}/steps/implement?origin=user`, page.url()).href,
       );
       const { source } = (await stepPage.json()) as { source?: string };
-      if (source !== files[0][1]) throw new Refused(`the step's page reads implement.md as written — it read ${JSON.stringify(source)}`);
+      if (source !== files[1][1]) throw new Refused(`the step's page reads implement.md as written — it read ${JSON.stringify(source)}`);
       await settled(page);
       await photograph(page, path.join(OUT, `builder-saved-${await themeOf(page)}.png`), { fullPage: true });
-      await writesReadme(page, builder, name, puts(name));
+      await writesBody(page, builder, name, puts(name));
     } finally {
       fs.rmSync(made, { recursive: true, force: true });
     }

@@ -251,27 +251,28 @@ of its kind, never from an older file that looks alike:
 - **Every test file that ticks a store sets `WF_VERIFY_REST=1`**, and a new input of a finished run's pass goes into the run's stamp (`stampsOf`, `src/runs/records.store.ts`) (and
   into the informer's read of it, `informerRead` in `src/rest/informer.verb.ts`, whose `informedOf` decides): what the stamps miss is
   missed for good. The informer beside it (`src/rest/`) holds every
-  run's judgement for a daemon, filled by the pass and read by the api's run object, list and sub-resources, checked against the same
+  run's judgement for a daemon, filled by the pass and read by the api's run object and sub-resources, checked against the same
   inputs before it is served and rebuilt on a restart: a new input of a run's judgement goes into what it checks too. A judgement's
   views are those of its own run's tasks and its parents', each task's brief left out (`BRIEF_LEFT_OUT`, `src/summary/judgement.verb.ts`):
   read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads
   (`src/shared-text/shared-text.ts`). A read through the informer (`informerRead`) waits while the first pass of a process that ticks
   fills it (`firstPass`, closed by the api's `main.ts` before it listens, opened by `informerFilling`'s end and `up`'s), and the pass reads
   through `informerReadNow`, never the waiting door; the Run door's whole list where nothing is kept is read once for the callers that
-  overlap at one keyspace head (`readOnceAtHead`, `src/keyspace/at-head.store.ts`), holding nothing between reads. Beside a run's
-  judgement it keeps the RunList's object built on it (`keepObject`), served exactly while that judgement is (`keptObject`); the
-  object's parts no stamp watches — `onDisk`, a folder run's step files, the workflow folder's `warning` — are read on every pass
-  (`diskPartsOf`, `src/object/run.verb.ts`), each step's artifacts folder by the run's own read alone: a listed object reads none.
-  A new input of a run's object goes into what the informer checks, or into those parts. **The RunList is served from records**: the
-  pass writes each run's observed status to `/registry/runstatus/<id>` (`runStatusesObserved`, `src/run-status/`) only where it differs
-  from the record, the times measured to the read (a going run's `wallMs` and `clock`) left out of what is compared and anchored in the
-  record to be laid to the read's instant (`clockNow`, proved by `contracts/run-clock.contract.ts`); the disk parts are part of that
-  status. A run with no record (before its first pass, `--no-tick`) is judged on demand and writes nothing. A run finished when last observed
-  is written once and then left alone (`statusKept`, proved by `contracts/status-kept.contract.ts`): not built, read or compared while the
-  informer holds the judgement it was observed on (the mark `keepStatus` puts on its entry), its record stands at the revision the pass left,
-  and `STATUS_BACKSTOP` has not passed. A process holds an index of the records, not the records (`StatusIndex`, `statusIndexLayer`): each
-  one's fingerprint, state, outcome and finish time at its revision, so the writer compares fingerprints and a list asked by state counts off
-  the rows and decodes only its page's records.
+  overlap at one keyspace head (`readOnceAtHead`, `src/keyspace/at-head.store.ts`), holding nothing between reads. The informer
+  serves the run object and its sub-resources, never the runs' lists. **The runs' lists are served from the status cache**
+  (`RunStatusCache`, `src/run-status/status-cache.verb.ts`): the memory of each run's observed status record, finished runs included,
+  filled once by a list of `/registry/runstatus/` (the records and the keyspace head read together) and then followed by the keyspace's
+  changes since its head (`since`), woken by a write under the prefix and read again every backstop, whatever process wrote it. A list,
+  the list asked by a field, a watch's first state and a watch's replay read it and nothing of the store (`statusSnapshot`, `statusReplay`,
+  `statusHead`; `test/list-reads.test.ts` proves it counts no read of a record). The run controller is its only writer, in every
+  process that ticks: the pass writes each run's observed status to `/registry/runstatus/<id>` (`runStatusesObserved`) only where it
+  differs from the record (the record is the whole listed object but its `resourceVersion`, and now holds the run's `metadata`, so a
+  list builds from it), the times measured to the read (a going run's `wallMs` and `clock`) left out of what is compared and anchored in
+  the record to be laid to the read's instant (`clockNow`, proved by `contracts/run-clock.contract.ts`); a run it could not judge is
+  recorded as left unjudged, with its words and its state. A pure function applies each change in revision order (`statusChangeApplied`,
+  proved by `contracts/status-cache.contract.ts`). A list only reads: a process that runs no controller shows what the controller last wrote, so a
+  harness that plants runs takes one pass of it first (`runStatusesPassed`, which judges every run and answers the ids whose record moved). The cache's fill
+  starts as the process serves (`statusCacheFilling`), reads the keys of the prefix and then each record a page of `FILL_PAGE` at a time, and keeps each as its text.
 - **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
   `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
   first read or a refused watch reads the three prefixes whole. The proposals' phases are kept the same way (`ProposalPhases`,
@@ -282,7 +283,7 @@ of its kind, never from an older file that looks alike:
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's
-  `status.state` and `runs`) moves no revision yet. A Run is at the highest of its record, markers, asks and status record. A definition stays a file and is indexed (`/registry/definitions/<scope>/<kind>/<name>`,
+  `status.state` and `runs`) moves no revision yet. A Run is at the revision of its status record. A definition stays a file and is indexed (`/registry/definitions/<scope>/<kind>/<name>`,
   `src/definition-index/`, swept by the daemon every 2 s through `recordDue`): a new place definitions are read from goes into
   `definitionsFound`. A definition is numbered with no write (`definitionsNumbered`, `indexedRevision`, proved by
   `contracts/indexed-revision.contract.ts`): its record's revision where the record still holds the files, otherwise the next revision, the

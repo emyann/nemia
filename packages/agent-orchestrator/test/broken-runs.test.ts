@@ -53,13 +53,16 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 const PLACED = '---\nplace: git\nharness: codex\n---\nwork it\n';
 const FOLDER = path.join(ROOT, 'wf-placed');
 fs.mkdirSync(FOLDER);
+fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(FOLDER, 'work.md'), PLACED);
 const CHECKED = path.join(ROOT, 'wf-checked');
 fs.mkdirSync(CHECKED);
+fs.writeFileSync(path.join(CHECKED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(CHECKED, 'work.md'), '---\nplace: git\nharness: codex\ncheck: npm test\n---\nwork it\n');
 /** A folder whose one step says no `place:`, as the folders of the runs started before a workflow was frozen on the record say. */
 const UNPLACED = path.join(ROOT, 'wf-unplaced');
 fs.mkdirSync(UNPLACED);
+fs.writeFileSync(path.join(UNPLACED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(UNPLACED, 'work.md'), '---\nharness: codex\n---\nwork it\n');
 const REPO = path.join(ROOT, 'repo');
 fs.mkdirSync(REPO);
@@ -381,6 +384,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     assert.equal(all.filter((l) => l.includes(`left out: ${JOURNAL_OUT(runs.journal)}`)).length, 1, all.join('\n'));
   });
   s.test('mended, each run goes on at the next pass, with nothing remembered', async () => {
+    fs.writeFileSync(path.join(UNPLACED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(UNPLACED, 'work.md'), PLACED);
     spoiled.delete(runRecord(ROOT, runs.journal).steps.work.taskId!);
     const mended = await pass();

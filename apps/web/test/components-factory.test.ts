@@ -285,19 +285,30 @@ test("a factory's Proposals page lists its rows, what waits first; a read that f
   const drawn = (seed: (client: InstanceType<typeof QueryClient>) => void) => {
     const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     seed(client);
-    return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(FactoryProposals, { factory: 'acme' })));
+    return renderToStaticMarkup(
+      createElement(QueryClientProvider, { client }, createElement(FactoryProposals, { factory: 'acme', choice: {} })),
+    );
   };
-  const rows = await routedWith(createElement(FactoryProposals, { factory: 'acme' }), [
+  const listed = (name: string, phase: string, at: string, title: string) => ({
+    apiVersion: 'nemia/v1',
+    kind: 'Proposal',
+    metadata: { name, namespace: 'acme', creationTimestamp: at, resourceVersion: '1' },
+    spec: { title, objects: [{ kind: 'Hire', verb: 'create', metadata: { name: 'build.plan', namespace: 'acme' } }] },
+    status: { phase, proposedBy: {}, changes: [], widens: phase === 'waiting' },
+  });
+  const rows = await routedWith(createElement(FactoryProposals, { factory: 'acme', choice: {} }), [
     [
       proposalsQuery('acme').queryKey,
       [
-        { name: 'p-applied', phase: 'applied', widens: false, why: '', creationTimestamp: '2026-11-02T00:00:00Z' },
-        { name: 'p-waiting', phase: 'waiting', widens: true, why: 'Hire a reviewer.', creationTimestamp: '2026-11-01T00:00:00Z' },
+        listed('p-applied', 'applied', '2026-11-02T00:00:00Z', ''),
+        listed('p-waiting', 'waiting', '2026-11-01T00:00:00Z', 'Hire a reviewer.'),
       ],
     ],
   ]);
   const waitingAt = rows.indexOf('data-factory-proposal="p-waiting"');
-  assert.ok(waitingAt >= 0 && waitingAt < rows.indexOf('data-factory-proposal="p-applied"'));
+  assert.ok(waitingAt >= 0 && waitingAt > rows.indexOf('data-proposals-waiting'));
+  assert.ok(waitingAt < rows.indexOf('data-proposals-day='));
+  assert.ok(rows.indexOf('data-proposals-day=') < rows.indexOf('data-factory-proposal="p-applied"'));
   assert.match(rows, /Hire a reviewer\./);
   const failed = (error: Error) =>
     drawn((client) =>

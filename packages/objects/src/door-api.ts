@@ -21,7 +21,7 @@ export {
   DiscoveryGroup,
   RESOURCE_PLURALS,
 } from './api.ts';
-export { GraphEdge, GraphNode, ObjectGraph, TypedGraph } from './graph.ts';
+export { GraphEdge, GraphNode, ObjectGraph } from './graph.ts';
 export { Subscription, SubscriptionList, SubscriptionScope, SubscriptionSpec, SubscriptionStatus } from './subscription.ts';
 export { Event, EventInvolved, EventList, EventRequest } from './event.ts';
 export { AnyObjectList, BookmarkObject, WatchedObject, watchEventOf } from './watch.ts';

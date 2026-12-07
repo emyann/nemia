@@ -40,6 +40,7 @@ const REPO = fs.mkdtempSync(path.join(ROOT, 'repo-'));
 stand().world.repository(REPO, {});
 
 const FOLDER = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 
 const tasks = new Map<string, Event[]>();

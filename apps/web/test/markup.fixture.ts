@@ -81,7 +81,7 @@ export function runWith(note: string | null) {
     toDecide: null,
     gates: [],
     warning: null,
-    graph: { roots: ['review'], edges: [] },
+    graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' }] },
     steps: [
       {
         name: 'review',
@@ -470,7 +470,14 @@ export function endingRun(over: Partial<RunDetail> = {}) {
       waitingOnYouWords: ['approve ship'],
       toDecide: toShip,
       gates: [{ step: 'ship' }],
-      graph: { roots: ['implement'], edges: [{ from: 'implement', to: 'ship', kind: 'after' }] },
+      graph: {
+        roots: ['implement'],
+        edges: [{ from: 'implement', to: 'ship', kind: 'after' }],
+        nodes: [
+          { name: 'implement', kind: 'step' },
+          { name: 'ship', kind: 'step' },
+        ],
+      },
       steps: [implement, ship],
       ...over,
     };
@@ -626,7 +633,7 @@ export const proposalIn = (phase: import('objects').ProposalPhase, widens: boole
     apiVersion: 'nemia/v1',
     kind: 'Proposal',
     metadata: { name: 'nemia-ab12c', namespace: 'acme', resourceVersion: '3', creationTimestamp: '2026-11-06T10:00:00Z' },
-    spec: { objects: [], why: 'the planner reads more', ...(applyAt ? { applyAt } : {}) },
+    spec: { objects: [], title: 'the planner reads more', ...(applyAt ? { applyAt } : {}) },
     status: {
       phase,
       proposedBy: { agent: 'nemia' },
@@ -637,11 +644,8 @@ export const proposalIn = (phase: import('objects').ProposalPhase, widens: boole
   }) satisfies import('objects').Proposal;
 
 /** `element` rendered with the proposal `proposal` read already, as the page's loader leaves it. */
-export async function withProposal(proposal: import('objects').Proposal, element: Parameters<typeof renderToStaticMarkup>[0]) {
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const client = new QueryClient();
-  client.setQueryData(['proposal', 'acme', 'nemia-ab12c'], proposal);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, element));
+export async function withProposal(proposal: import('objects').Proposal, element: Parameters<typeof routedWith>[0]) {
+  return routedWith(element, [[['proposal', 'acme', 'nemia-ab12c'], proposal]]);
 }
 
 /**

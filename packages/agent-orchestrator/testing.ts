@@ -681,6 +681,7 @@ export const emptyRuns = (root: string) => {
   if (keyspace === undefined) return;
   for (const prefix of [
     RUNSTATS_PREFIX,
+    '/registry/runstatus/',
     '/registry/runs/',
     '/registry/claims/',
     '/registry/asks/',

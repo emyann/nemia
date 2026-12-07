@@ -22,19 +22,19 @@ const asListing = <T = Record<string, unknown>>(o: Obj) =>
   }) as T;
 
 /**
- * A Workflow as the listing the retired `GET /api/workflows` answered: the graph without the nodes the object adds, nor the edges an
- * `input:` draws, which `graphOf` never drew.
+ * A Workflow as the listing the retired `GET /api/workflows` answered: the graph without the edges an `input:` draws, which `graphOf`
+ * never drew.
  */
 export const asWorkflowListing = (o: Obj) => {
-  const s = o.status as Record<string, unknown> & { graph: { roots: unknown; edges: Array<{ kind?: string }> } };
+  const s = o.status as Record<string, unknown> & { graph: { roots: unknown; nodes: unknown; edges: Array<{ kind?: string }> } };
   return {
     name: o.metadata.name,
     from: s.origin,
     dir: s.dir,
-    description: s.description,
-    readme: s.readmeBody,
+    description: o.spec.description ?? null,
+    body: o.spec.body ?? null,
     steps: s.steps,
-    graph: { roots: s.graph.roots, edges: s.graph.edges.filter((e) => e.kind !== 'input') },
+    graph: { roots: s.graph.roots, nodes: s.graph.nodes, edges: s.graph.edges.filter((e) => e.kind !== 'input') },
     schemas: s.schemas,
     files: o.spec.files ?? [],
     folderTeam: s.folderTeam,

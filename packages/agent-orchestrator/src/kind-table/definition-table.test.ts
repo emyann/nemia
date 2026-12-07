@@ -21,6 +21,8 @@ const workflowOf = (name: string, status: Partial<WorkflowListed['status']> = {}
     kind: 'Workflow',
     metadata: meta(name),
     spec: {
+      description: 'Builds a card.\nIn three steps.',
+      needs: [],
       steps: [
         { name: 'design', keys: {} },
         { name: 'implement', keys: {} },
@@ -29,8 +31,6 @@ const workflowOf = (name: string, status: Partial<WorkflowListed['status']> = {}
     status: {
       origin: 'repo',
       dir: `/repo/workflows/${name}`,
-      description: 'Builds a card.\nIn three steps.',
-      needs: [],
       graph: { roots: [], nodes: [], edges: [] },
       steps: [],
       schemas: ['design.schema.json'],

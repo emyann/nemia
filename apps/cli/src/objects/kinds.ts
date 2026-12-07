@@ -481,7 +481,7 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     get: { in: (namespace, name) => (c) => c.proposals.get({ params: { namespace, name } }) },
     writes: writable(
       Schema.decodeUnknownSync(ProposalSpec),
-      { create: false, update: false, upsert: false, labels: false, madeBy: 'nemia propose -f <file>' },
+      { create: false, update: false, upsert: false, labels: false, madeBy: 'nemia propose -f <file> --title <line>' },
       () => ({}),
     ),
   },

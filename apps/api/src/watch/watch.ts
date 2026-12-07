@@ -11,8 +11,9 @@
  * BOOKMARK at the head read before them; with one, the objects changed after it (`kindReplay`), refused 410 past the compaction window
  * and 400 past the head. It reads the head on every beat and replays what was written since, so a change is lost to no beat. A DELETED
  * carries the object's name, namespace and the revision that removed it, and is sent only on a list asked whole (no namespace, no
- * selector). The runs lists are such a kind: a run is at the highest revision of its record, markers, asks and observed status (the
- * daemon's pass writes the last only where it moved, the time measured to the read left out). Any other list is read again on a feed line
+ * selector). The runs lists are such a kind, read off the status cache (`kindHead`, `kindReplay`) with no read of the store: a run
+ * is at the revision of its observed status record, which the run controller writes only where what a list shows of the run moved (the
+ * time measured to the read left out). Any other list is read again on a feed line
  * (`followFeed`, the app's `Beats.feed`) and on a resync every `Beats.watch` (`WATCH_RESYNC`), what changed between two reads being the
  * package's `watchChanges`. A BOOKMARK is sent every `BOOKMARK_EVERY`.
  *
@@ -31,7 +32,7 @@ import {
   feedCursorRefusal,
   feedSize,
   followFeed,
-  keyspaceHead,
+  kindHead,
   kindReplay,
   parseSelectors,
   selectsLabels,
@@ -323,12 +324,9 @@ const framesOfChanges = (
  */
 type WatchFilter = { readonly whole: boolean; readonly heldBefore: (change: KindChange) => string | null };
 
-/** A run as its record held it: its namespace, and no labels, which its record does not say. */
-const unlabelled = (held: { readonly namespace: string } | null) => (held === null ? null : { namespace: held.namespace, labels: {} });
-
 /**
  * The filter of the watch of `kind` on `url`: the namespace its path names, the label selectors of its query, and how an object of the kind
- * reads as of an earlier revision (a card by its record's text, `cardHeld`, a run by its record's, `runHeld`, its labels unknown; any
+ * reads as of an earlier revision (a card by its record's text, `cardHeld`, a run by its status record's, `runHeld`; any
  * other by the namespace its change names and no labels).
  * @param kind The kind watched.
  * @param url The list's URL, `watch` and `resourceVersion` taken out.
@@ -346,7 +344,7 @@ const watchFilterOf = (kind: WatchedKind, url: URL) => {
         kind === 'Card'
           ? cardHeld(change.name, change.was)
           : kind === 'Run'
-            ? unlabelled(runHeld(change.was))
+            ? runHeld(change.was)
             : { namespace: change.namespace, labels: {} };
       if (described === null || described.namespace === null) return null;
       if (inPath !== undefined && described.namespace !== inPath) return null;
@@ -399,7 +397,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
       at: replay.head,
     };
   } else {
-    const at = await c.var.runtime.runPromise(keyspaceHead());
+    const at = await c.var.runtime.runPromise(kindHead(kind));
     const read = await readNow();
     if (read instanceof Response) return read;
     for (const object of read.objects.values()) known.add(keyOf(object));
@@ -417,7 +415,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     const watched = Effect.gen(function* () {
       const beats = yield* Beats;
       const again = Effect.gen(function* () {
-        const head = yield* Effect.promise(() => c.var.runtime.runPromise(keyspaceHead()));
+        const head = yield* Effect.promise(() => c.var.runtime.runPromise(kindHead(kind)));
         if (head <= state.at) return;
         const replay = yield* Effect.promise(() => c.var.runtime.runPromise(kindReplay(kind, state.at)));
         if (!('changes' in replay)) return yield* new ListRefused({ status: replay.refused === 'gone' ? 410 : 400 });

@@ -45,7 +45,7 @@ function planted(name: string, repos: readonly string[]) {
     '---\ndescription: Use this when a change needs its notes written.\nmodel: sonnet\n---\nWrite the notes.\n',
   );
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['hired'], hires: { 'hired/noted': 'scribe' } }));
-  fs.writeFileSync(path.join(tree, 'workflows', 'hired', 'README.md'), '# hired\n\nNotes.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'hired', 'WORKFLOW.md'), '---\ndescription: Notes.\n---\n# hired\n\nNotes.\n');
   fs.writeFileSync(path.join(tree, 'workflows', 'hired', 'noted.md'), STEP);
   return path.join(tree, 'workflows', 'hired');
 }
@@ -77,6 +77,7 @@ async function writtenBack(files: ReturnType<typeof filesOf>) {
   const now = (await (await app.request(`/api/namespaces/${FACTORY}/workflows/hired`)).json()) as Workflow;
   const ns = `/api/namespaces/${FACTORY}`;
   const made = await post(`${ns}/proposals`, {
+    title: 'Hire the drafted workflow',
     objects: [
       {
         apiVersion: 'nemia/v1',

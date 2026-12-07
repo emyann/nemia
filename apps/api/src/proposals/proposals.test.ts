@@ -10,7 +10,7 @@
  * made from a template, its tree written by hand, and the run its session's token names planted as a record (`pr-run`, its one step
  * `design` running as the engine's task `TASK`).
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const app = eachTest(() => appOver(standIn(), stand()));
 /** The most characters of JSON the bounded app answers: less than one large proposal, more than a Table of several. */
-const BOUND = 6_000;
+const BOUND = 7_000;
 const bounded = eachTest(() => appOver(standIn(), stand(), Layer.succeed(AnswerBound)(BOUND)));
 
 const FACTORY = 'pmill';
@@ -46,13 +46,14 @@ const FENCED: Readonly<Record<string, string>> = {
     '---\nrole: Writer\ndescription: Writes the change.\nclaude:\n  fence:\n    permissionMode: auto\n    disallowedTools: Bash(git push:*), Bash(gh:*)\n---\nWrite it.\n',
   'workflows/agents/reader.md':
     '---\nrole: Reader\ndescription: Reads the change.\nclaude:\n  fence:\n    disallowedTools: Bash(git push:*), Bash(git commit:*)\n---\nRead it.\n',
-  'README.md': '# fenced\n\nWrite, then read.\n',
+  'WORKFLOW.md': '---\ndescription: Write, then read.\n---\n',
   'design.md': '---\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
   'review.md': '---\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
 };
 
 /** `dev`'s README: a frontmatter with a comment and a need, then the instruction. */
-const DEV_README = '---\n# what a run of it needs\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
+const DEV_PAGE =
+  '---\n# what a run of it needs\ndescription: Plan and ship.\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
 
 /** The factory `pmill`, made from a template: its tree one workflow `dev` with a step `plan`, attached. */
 const TREE = (() => {
@@ -67,7 +68,7 @@ const TREE = (() => {
   const tree = path.join(factories, FACTORY, 'tree');
   fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev', 'fenced'], hires: { 'fenced/review': 'reader' } }));
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'README.md'), DEV_README);
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), DEV_PAGE);
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
   const fenced = path.join(tree, 'workflows', 'fenced');
   const agents = path.join(tree, 'workflows', 'agents');
@@ -195,7 +196,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
   beforeAll(async () => {
     sessionRunning();
     was = planText();
-    created = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it twice.\n')] }, token);
+    created = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it twice.\n')] }, token);
     assert.equal(created.status, 201);
     proposal = (await created.json()) as Proposal;
   });
@@ -234,13 +235,16 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     assert.match(planText(), /Plan it twice\./);
   });
   test('a proposal of the person is proposed by no one, and declined by them', async () => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Again.\n')] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Again.\n')] });
     assert.equal(res.status, 201);
     const mine = (await res.json()) as Proposal;
     assert.deepEqual(mine.status.proposedBy, { user: 'owner' });
     const declined = await ask(`${ns}/proposals/${mine.metadata.name}/decline`, 'POST', {});
     assert.equal(declined.status, 200);
-    assert.equal(((await declined.json()) as Proposal).status.phase, 'declined');
+    const read = (await declined.json()) as Proposal;
+    assert.equal(read.status.phase, 'declined');
+    assert.equal(read.status.declinedBy?.user, 'owner', 'a decline records its caller');
+    assert.match(read.status.declinedBy?.at ?? '', /^\d{4}-\d\d-\d\dT/);
   });
   test('listed by phase: ?fieldSelector=status.phase keeps the proposals in it, or in every other by !=', async () => {
     const phases = async (selector: string) => {
@@ -289,7 +293,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     );
   });
   test("a listed waiting proposal's lines are counted against the definition as it stands now, as the page diffs it against the definition served", async () => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it thrice.\n')] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it thrice.\n')] });
     assert.equal(res.status, 201);
     const made = (await res.json()) as Proposal;
     const list = (await (await app().request(`${ns}/proposals?fieldSelector=status.phase%3Dwaiting`)).json()) as { items: Proposal[] };
@@ -308,7 +312,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
 
 describe("a Workflow proposed as the namespace serves it reports the access of its fence keys alone, its agents' denies and hire never read as a change", () => {
   const accessOf = async (change: (step: ServedStep) => ServedStep) => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await fencedChanged(change)] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await fencedChanged(change)] });
     assert.equal(res.status, 201);
     const proposal = (await res.json()) as Proposal;
     return { access: proposal.status.changes.map((c) => c.access), widens: proposal.status.widens };
@@ -365,13 +369,12 @@ describe('a Workflow is served as its files hold it, what the store works out un
       "the agent's denies after the step's own are read under status",
     );
   });
-  test("dev's README whole in spec, its description, needs and instruction under status, and no needs nor description in spec", async () => {
+  test("dev's page in spec: its description, needs and body, and no readme", async () => {
     const dev = await served('dev');
-    assert.equal(dev.spec.readme, DEV_README);
-    assert.equal('needs' in dev.spec || 'description' in dev.spec, false);
-    assert.deepEqual(dev.status.needs, [{ name: 'shell', message: 'a shell', check: 'true' }]);
-    assert.equal(dev.status.readmeBody, '# dev\n\nPlan.\n');
-    assert.equal(dev.status.description, 'Plan.');
+    assert.equal('readme' in dev.spec, false);
+    assert.deepEqual(dev.spec.needs, [{ name: 'shell', message: 'a shell', check: 'true' }]);
+    assert.equal(dev.spec.body, '# dev\n\nPlan.\n');
+    assert.equal(dev.spec.description, 'Plan and ship.');
   });
 });
 
@@ -385,7 +388,7 @@ describe('a Workflow proposed exactly as it reads changes nothing: every change 
         metadata: { name, resourceVersion: before.metadata.resourceVersion },
         spec: before.spec,
       };
-      const res = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+      const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
       assert.equal(res.status, 201, await res.clone().text());
       const proposal = (await res.json()) as Proposal;
       assert.deepEqual(
@@ -414,7 +417,7 @@ test("a skill the factory's home holds is served heldIn home, and a proposal at 
     const read = (await res.json()) as { metadata: { resourceVersion: string }; spec: object; status: { heldIn?: string } };
     assert.equal(read.status.heldIn, 'home');
     const object = { kind: 'Skill', metadata: { name: 'homeboard', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
-    const filed = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+    const filed = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(filed.status, 201);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -428,7 +431,7 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
   fs.writeFileSync(plan, `${was}Moved.\n`);
   try {
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
     assert.ok(((await res.json()) as { error: string }).error.includes('nemia get workflows dev'), 'the fix names the read');
   } finally {
@@ -483,7 +486,7 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
   const names: string[] = [];
   beforeAll(async () => {
     for (const body of ['a'.repeat(BOUND), 'b'.repeat(BOUND)]) {
-      const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged(body)], why: 'Plan at length.\nMore.' });
+      const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged(body)], title: 'Plan at length.', body: 'More.' });
       assert.equal(res.status, 201);
       names.push(((await res.json()) as Proposal).metadata.name);
     }
@@ -498,7 +501,7 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
     for (const row of table.rows) assert.equal(row.cells[at('Phase')], 'waiting');
     const mine = table.rows.filter((row) => names.includes(String(row.cells[at('Name')])));
     assert.equal(mine.length, names.length);
-    for (const row of mine) assert.equal(row.cells[at('Why')], 'Plan at length.');
+    for (const row of mine) assert.equal(row.cells[at('Title')], 'Plan at length.');
   });
   test('REGRESSION: proposals each past the bound are listed 200, each without its objects, and as a Table 200 with every row; a read of one whole is what passes the bound, 422', async () => {
     const listed = await bounded().request(`${ns}/proposals`);
@@ -525,5 +528,60 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
         'and, unbounded, carries its proposed objects whole',
       );
     }
+  });
+});
+
+describe('an applied proposal is undone by a new proposal of the caller, which waits for approval as any other', () => {
+  let applied!: Proposal;
+  let undone!: Proposal;
+  let after!: string;
+  beforeAll(async () => {
+    sessionRunning();
+    const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it twice.\n')] });
+    assert.equal(made.status, 201);
+    const name = ((await made.json()) as Proposal).metadata.name;
+    const approved = await ask(`${ns}/proposals/${name}/approve`, 'POST', {});
+    applied = (await approved.json()) as Proposal;
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    after = planText();
+    const res = await ask(`${ns}/proposals/${name}/undo`, 'POST', {}, token);
+    assert.equal(res.status, 201);
+    undone = (await res.json()) as Proposal;
+  });
+  test('waiting, titled for the proposal, proposed by the session, its object the one before at the version served now', async () => {
+    assert.equal(undone.status.phase, 'waiting');
+    assert.equal(undone.spec.title, `Undo ${applied.metadata.name}`);
+    assert.deepEqual(undone.status.proposedBy, { agent: 'implementer', run: RUN, step: 'design' });
+    assert.deepEqual(undone.spec.objects[0]?.spec, applied.status.before?.[0]?.spec);
+    const now = (await (await app().request(`${ns}/workflows/dev`)).json()) as { metadata: { resourceVersion?: string } };
+    assert.equal(undone.spec.objects[0]?.metadata.resourceVersion, now.metadata.resourceVersion);
+    assert.equal(planText(), after, 'nothing is written until it is approved');
+  });
+  test("a title and a body given are the new proposal's", async () => {
+    const res = await ask(`${ns}/proposals/${applied.metadata.name}/undo`, 'POST', { title: 'Put dev back', body: 'Why.' });
+    assert.equal(res.status, 201);
+    const made = (await res.json()) as Proposal;
+    assert.equal(made.spec.title, 'Put dev back');
+    assert.equal(made.spec.body, 'Why.');
+  });
+  test('REFUSED: an undo of a proposal that is waiting is 409', async () => {
+    const res = await ask(`${ns}/proposals/${undone.metadata.name}/undo`, 'POST', {});
+    assert.equal(res.status, 409);
+  });
+});
+
+describe('who may ask an undo is who may propose, no wider', () => {
+  test('REFUSED 403 ungranted: a user bound to view is refused create and undo alike; a user bound to edit passes both gates', async () => {
+    const view = userToken('proposals-view', 'proposals-view', 'view');
+    const edit = userToken('proposals-edit', 'proposals-edit', 'edit');
+    const create = { title: 'A change', objects: [await devChanged('Gated.\n')] };
+    const answers = async (bearer: string) => [
+      (await ask(`${ns}/proposals`, 'POST', create, bearer)).status,
+      (await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, bearer)).status,
+    ];
+    assert.deepEqual(await answers(view), [403, 403]);
+    assert.deepEqual(await answers(edit), [201, 404]);
+    const refused = await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, view);
+    assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
   });
 });

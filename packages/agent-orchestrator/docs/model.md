@@ -192,7 +192,6 @@ erDiagram
   Workflow {
     WorkflowDir dir PK
     WorkflowName name PK
-    string readme "optional"
   }
   WorkflowStep {
     StepName name PK
@@ -441,8 +440,9 @@ erDiagram
 
 A workflow is a machine of its own: its steps are the states, and `after`, a condition's routes, a loop and the ways a run ends are
 its moves. The graph every client draws (`graphOf`, `src/summary/graph.ts`) carries a `route` edge from a condition to each node that
-runs on one of its routes (`when:`), in place of the `after` edge between them, and, on a workflow with a condition or a workflow node,
-each node with its kind: `step`, `condition` (with the routes in its `ends:`) or `workflow` (with the workflow it starts a run of).
+runs on one of its routes (`when:`), in place of the `after` edge between them, and, on every workflow,
+each node with its kind: `step`, `condition` (with the routes in its `ends:`), `workflow` (with the workflow it starts a run of, and
+`forEach` where it starts one for each part), `card`, `command` or `wait`.
 Gates are a property of a node, not an edge. Below is the tests' `triage` workflow (`test/fixtures/team/triage`), printed by
 `routedDiagram`; `src/summary/graph.test.ts` holds the data it is drawn from equal to that folder. On `web`, `build-backend` is skipped
 and `notes` runs after `build-web` alone; on `docs`, every node after `triage` is skipped and the run ends there, and succeeds.

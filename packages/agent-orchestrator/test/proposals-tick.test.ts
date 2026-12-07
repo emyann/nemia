@@ -59,6 +59,7 @@ function factory(name: string) {
   const tree = path.join(factories, name, 'tree');
   fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), '---\nplace: folder\n---\nPlan the change.\n');
   return tree;
 }
@@ -66,6 +67,7 @@ function factory(name: string) {
 /** The run `started` of a workflow of one step, `plan`, in a repository of the stage's place, and its run-end proposal approved. */
 async function approvedAtRunEnd(factoryName: string) {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
@@ -79,7 +81,7 @@ async function approvedAtRunEnd(factoryName: string) {
     spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: factoryName, run: started.id, step: 'plan' } as const;
-  const p = await run(proposeProgram(caller, factoryName, { objects: [object], applyAt: 'run-end' }, PLACE));
+  const p = await run(proposeProgram(caller, factoryName, { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));
   await run(approveProgram(OWNER, factoryName, p.metadata.name, PLACE));
   return { run: started.id, proposal: p.metadata.name };
 }
@@ -111,6 +113,7 @@ describe('nemia tick applies an approved proposal whose run succeeded, as the da
 test('a run-end proposal applies on the tick after its run is judged succeeded, through the proposals pass the daemon gives the tick', async () => {
   const tree = factory('ticked');
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stage.place().world.repository(repo, {});
@@ -125,7 +128,7 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
     spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: 'ticked', run: started.id, step: 'plan' } as const;
-  const p = await run(proposeProgram(caller, 'ticked', { objects: [object], applyAt: 'run-end' }, PLACE));
+  const p = await run(proposeProgram(caller, 'ticked', { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));
   await run(approveProgram(OWNER, 'ticked', p.metadata.name, PLACE));
 
   await tick();

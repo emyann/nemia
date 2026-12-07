@@ -273,6 +273,21 @@ test('a workflow node on the route taken is due its card, then reads sent and sa
   assert.deepEqual(sent.a.ready, ['notes']);
 });
 
+test('a card node on the route taken is due its card like a workflow node, then reads sent', () => {
+  const routed = TRIAGE.map((s) => (s.name === 'build-backend' ? { ...s, card: 'backlog' as const } : s));
+  const due = passOf({ filed: { plan: 'succeeded', log: 'succeeded' }, surface: 'backend', steps: routed });
+  assert.deepEqual(due.a.send, ['build-backend']);
+  assert.deepEqual(due.a.ready, [], 'a card node is sent, never filed as a session');
+  const sent = passOf({
+    filed: { plan: 'succeeded', log: 'succeeded' },
+    surface: 'backend',
+    steps: routed,
+    records: { 'build-backend': { sent: { card: 'r-1-build-backend', at: '2026-01-01T00:00:00Z' } } },
+  });
+  assert.equal(sent.words['build-backend'], 'sent');
+  assert.deepEqual(sent.a.send, []);
+});
+
 test('a condition is tried only while none of its followers is filed; a skipped node never', () => {
   const judged = TRIAGE.map((s) => (s.name === 'triage' ? { ...s, route: { kind: 'judge' as const } } : s));
   const before = passOf({ filed: { plan: 'succeeded', triage: 'failed' }, steps: judged });

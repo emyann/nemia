@@ -12,6 +12,9 @@ import { OUT, dropStoredFactory, numberedDefinitions, store, storeFactory } from
 /** The factory the page writes, on the checkout, offering WORKFLOWS' workflow of yours. */
 const FACTORY = 'proposing-e2e';
 
+/** The title the proposal is made with, which its row's link says. */
+const PROPOSAL_TITLE = 'the plan needs its notes written';
+
 /** The hire the proposal changes: the seeded agent hired into `plan` of the workflow of yours. */
 const HIRE = `${WORKFLOWS.yours.name}.plan`;
 
@@ -203,7 +206,7 @@ async function proposed(page: Page) {
         spec: { workflow: WORKFLOWS.yours.name, step: 'plan', agent: AGENTS.seeded.name },
       },
     ],
-    why: 'the plan needs its notes written',
+    title: PROPOSAL_TITLE,
   });
   if (made.status !== 201) throw new Refused(`the api makes the proposal — it answered ${made.status}: ${JSON.stringify(made.answer)}`);
   const name = (made.answer as { metadata: { name: string } }).metadata.name;
@@ -255,6 +258,37 @@ async function proposalsLit(page: Page, where: string) {
 }
 
 /**
+ * The waiting proposal sits in the plate of what waits on you, its Review a link to its page; choosing its status in the rail writes
+ * `status=waiting` to the address and says what is shown, which survives a reload; Show all clears the address; an address that holds a
+ * choice no proposal holds shows the whole list with no bar.
+ */
+async function filterRoundTrip(page: Page, name: string) {
+  const row = page.locator(`[data-proposals-waiting] [data-factory-proposal="${name}"]`);
+  await expectVisible(row, 'the waiting proposal sits in the plate of what waits on you');
+  const review = row.getByRole('link', { name: 'Review' });
+  await expectVisible(review, 'with its Review');
+  if (!(await review.getAttribute('href'))?.endsWith(`/proposals/${name}`)) throw new Refused("its Review opens the proposal's page");
+  const choice = page.locator('[data-proposal-filters] [data-filter-choice="waiting"]');
+  await expectVisible(choice, 'the rail offers the status it holds');
+  await choice.click();
+  await page.waitForURL((url) => url.searchParams.get('status') === 'waiting', { timeout: WAIT_MS });
+  await expectVisible(page.locator('[data-proposals-filtered]'), 'a choice on, the bar says what is shown');
+  await page.reload({ waitUntil: 'load' });
+  await idle(page);
+  await expectVisible(
+    page.locator('[data-filter-choice="waiting"][data-filter-current]'),
+    'after a reload the choice is still the current one',
+  );
+  await page.locator('[data-proposals-filtered]').getByRole('button', { name: 'Show all' }).click();
+  await page.waitForURL((url) => !url.searchParams.has('status'), { timeout: WAIT_MS });
+  await expectCount(page.locator('[data-proposals-filtered]'), 0, 'Show all clears the choice and the bar');
+  await goto(page, `/factories/${FACTORY}/proposals?workflow=nowhere&status=mistyped`);
+  await expectVisible(row, 'a choice no proposal holds shows the whole list');
+  await expectCount(page.locator('[data-proposals-filtered]'), 0, 'with no bar');
+  await goto(page, `/factories/${FACTORY}/proposals`);
+}
+
+/**
  * Waiting, the proposal is listed on the factory's proposals page, and the sidebar's Proposals counts it as one that waits on you;
  * its own page shows the diff of what it changes (`diffShown`); the factory's Runs
  * draw no proposal and no template, and ask its cards once and no whole list of proposals (`runsReads`).
@@ -273,6 +307,7 @@ async function listedWaiting(page: Page, name: string) {
     "the sidebar's Proposals counts it as waiting on you",
   );
   await proposalsLit(page, 'on the proposals page');
+  await filterRoundTrip(page, name);
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-list-${await themeOf(page)}.png`));
   await goto(page, `/factories/${FACTORY}/proposals/${name}`);
@@ -290,12 +325,16 @@ async function listedOnPage(page: Page, name: string) {
   await goto(page, `/factories/${FACTORY}/proposals`);
   const row = page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="applied"]`);
   await expectVisible(row, 'the proposals page lists the proposal, applied');
+  await expectVisible(page.locator('[data-proposals-day]').filter({ has: row }), 'in the section of the day it was made');
+  const rail = await page.locator('[data-proposal-filters]').boundingBox();
+  const list = await row.boundingBox();
+  if (!rail || !list || rail.x + rail.width > list.x) throw new Refused('the filter rail sits left of the list in the wide frame');
   await expectCount(
     sidebarPlaceOf(page, 'Proposals').locator('[data-slot="badge"]'),
     0,
     "the sidebar's Proposals shows no count: none waits on you now",
   );
-  await row.getByRole('link', { name }).click();
+  await row.getByRole('link', { name: PROPOSAL_TITLE }).click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals/${name}`, { timeout: WAIT_MS });
   await expectVisible(page.locator(`[data-proposal-page] [data-proposal="${name}"][data-proposal-phase="applied"]`), 'its page draws it');
   await diffShown(page, name, 'applied');
@@ -305,6 +344,72 @@ async function listedOnPage(page: Page, name: string) {
   await trailLevel(page, 'Proposals').click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals`, { timeout: WAIT_MS });
   await expectVisible(row, "its trail's Proposals leads to the proposals page");
+}
+
+/** The sections of a proposal's page, by their names, from the top of the page down. */
+const SECTIONS = ['head', 'text', 'changes', 'decision', 'diffs', 'facts'];
+
+/**
+ * The applied proposal's page at 1000 px stacks its sections head, text, changes, decision, diffs and facts from the top down; at 1600
+ * px the decision stands right of the diffs, and its aside is sticky.
+ * @param page The page.
+ * @param name The proposal.
+ */
+async function stackedInOrder(page: Page, name: string) {
+  const was = page.viewportSize() ?? { width: 1280, height: 720 };
+  try {
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await goto(page, `/factories/${FACTORY}/proposals/${name}`);
+    const part = page.locator(`[data-proposal-page] [data-proposal="${name}"]`);
+    const sections = part.locator('[data-proposal-section]');
+    await expectCount(sections, SECTIONS.length, 'the page draws its six sections');
+    const down = async () =>
+      (
+        await sections.evaluateAll((els) =>
+          els.map((el) => ({ name: el.getAttribute('data-proposal-section'), top: el.getBoundingClientRect().top })),
+        )
+      )
+        .sort((a, b) => a.top - b.top)
+        .map((section) => section.name);
+    const order = await down();
+    if (order.join() !== SECTIONS.join())
+      throw new Refused(`at 1000 px the page stacks ${SECTIONS.join(', ')} from the top — it stacks ${order.join(', ')}`);
+    await page.setViewportSize({ width: 1600, height: 400 });
+    await settled(page);
+    const decision = await part.locator('[data-proposal-section="decision"]').boundingBox();
+    const diffs = await part.locator('[data-proposal-section="diffs"]').boundingBox();
+    if (decision === null || diffs === null || decision.x < diffs.x + diffs.width)
+      throw new Refused('at 1600 px the decision stands right of the diffs');
+    const position = await part.locator('aside').evaluate((el) => getComputedStyle(el).position);
+    if (position !== 'sticky')
+      throw new Refused(
+        `at 1600 px the aside is sticky, so the decision stays in view where the diffs are taller than it — it is ${position}`,
+      );
+  } finally {
+    await page.setViewportSize(was);
+  }
+}
+
+/**
+ * Propose undo, pressed on the applied proposal's page, opens the proposal it made: its page, waiting, titled Undo and the name. The
+ * proposal it made is taken back.
+ * @param page The page.
+ * @param name The applied proposal.
+ */
+async function undoneFromPage(page: Page, name: string) {
+  const own = `/factories/${FACTORY}/proposals/${name}`;
+  await goto(page, own);
+  await page.locator(`[data-proposal-page] [data-proposal="${name}"] [data-proposal-undo]`).click();
+  await page.waitForURL((url) => url.pathname.startsWith(`/factories/${FACTORY}/proposals/`) && url.pathname !== own, { timeout: WAIT_MS });
+  const made = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  try {
+    const part = page.locator(`[data-proposal-page] [data-proposal="${made}"][data-proposal-phase="waiting"]`);
+    await expectVisible(part, 'the undo is a new proposal, waiting on its own page');
+    await expectVisible(part.locator('[data-proposal-title]', { hasText: `Undo ${name}` }), 'titled Undo and the name of the proposal');
+  } finally {
+    await goto(page, `/factories/${FACTORY}/proposals`);
+    keyspaceWritten(made, made, () => undefined);
+  }
 }
 
 /**
@@ -395,9 +500,10 @@ export default {
    * store's keyspace), which her message links: her chat draws it under her words with its mark, and Approve applies it there, after
    * which it offers nothing. The factory's proposals page lists it, waiting, then applied, the pane's Proposals lit and counting what
    * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
-   * whose way back is the proposals page, each time with the diff of the hire it changes. On Nemia's
-   * settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
-   * its proposal, its folder and hires, and her chat, and her rules.
+   * whose way back is the proposals page, each time with the diff of the hire it changes. Applied, its page stacks its sections in the
+   * order the narrow form lists, stands the decision beside the diffs on a wide window, and Propose undo opens the proposal it made.
+   * On Nemia's settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back
+   * the factory, its proposal, its folder and hires, and her chat, and her rules.
    */
   name: 'proposal',
   route: '/runs',
@@ -418,6 +524,8 @@ export default {
       await listedWaiting(page, name);
       await approvedInChat(page, name);
       await listedOnPage(page, name);
+      await stackedInOrder(page, name);
+      await undoneFromPage(page, name);
       await ruledOverProposals(page);
     } finally {
       back();

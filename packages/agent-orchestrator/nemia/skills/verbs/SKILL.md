@@ -545,10 +545,10 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                copy a builtin item into the person's library, by its name (nemia copy --help)
                                each tool's words: tools.md#copy
                                on the port: copy
-  nemia propose -f <file> -n <factory> [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
                                propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
-                               each tool's words: tools.md#propose
-                               on the port: propose
+                               each tool's words: tools.md#propose, tools.md#propose_undo
+                               on the port: propose, propose_undo
 ```
 
 ## Prompts the person

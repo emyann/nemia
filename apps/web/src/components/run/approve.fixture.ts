@@ -29,15 +29,22 @@ const BLOCKED = {
   verdict: null,
 } as const;
 
+const WAITED = { phase: 'pending', reason: 'Waiting', on: 'run', via: null, message: 'waiting on runs', verdict: null } as const;
+const PENDING = { phase: 'pending', reason: 'Pending', on: null, via: null, message: 'pending', verdict: null } as const;
+
 /** A step of `RUN`, by its name and its codes, with nothing a person is asked. */
-const step = (name: string, codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED, i: number) => ({
+const step = (
+  name: string,
+  codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED | typeof WAITED | typeof PENDING,
+  i: number | null,
+) => ({
   name,
   ...codes,
   raise: null,
   timeline: [],
   filed: null,
   spec: null,
-  taskId: `t-${i}`,
+  taskId: i === null ? null : `t-${i}`,
   workspace: null,
   branch: null,
   files: [],
@@ -108,6 +115,12 @@ export const RUN: WaitingRun = {
       { from: 'review', to: 'land', kind: 'after' },
       { from: 'review', to: 'implement', kind: 'loop', rounds: 3 },
     ],
+    nodes: [
+      { name: 'design', kind: 'step' },
+      { name: 'implement', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'land', kind: 'step' },
+    ],
   },
   waitingOnYou: ['land'],
   waitingOnYouWords: ['approve land'],
@@ -130,6 +143,7 @@ export const LONG_APPROVAL: WaitingRun = {
   graph: {
     roots: ['design'],
     edges: [...RUN.graph.edges.filter((e) => e.to !== 'land'), { from: 'review', to: LONG_STEP, kind: 'after' }],
+    nodes: [...RUN.graph.nodes.filter((n) => n.name !== 'land'), { name: LONG_STEP, kind: 'step' }],
   },
   waitingOnYou: [LONG_STEP],
   waitingOnYouWords: [`approve ${LONG_STEP}`],
@@ -144,4 +158,34 @@ export const ANSWER: WaitingRun = {
   via: 'closeout',
   steps: [...RUN.steps.slice(0, 3), step('land', BLOCKED, 3)],
   waitingOnYouWords: ['answer land'],
+};
+
+/** The run whose landing failed, which the run of `WAITS_ON_RUNS` names. */
+export const FAILED_LANDING = 'factory-proposals-get-a-titl-f0k9';
+
+/**
+ * `RUN` before its first step, waiting on three runs, the second of which failed its landing, so it will not finish without a person:
+ * its card names that run and how many more it waits on.
+ */
+export const WAITS_ON_RUNS: WaitingRun = {
+  ...RUN,
+  gates: [],
+  status: 'waiting',
+  phase: 'pending',
+  reason: 'Waiting',
+  on: 'run',
+  steps: [step('design', WAITED, null), step('implement', PENDING, null), step('review', PENDING, null), step('land', PENDING, null)],
+  after: ['board-proposals-list-bpa6', FAILED_LANDING, 'board-proposals-page-7euy'],
+  waiting: {
+    runs: [
+      { run: 'board-proposals-list-bpa6', missing: false, cancelledAt: null, failed: false },
+      { run: FAILED_LANDING, missing: false, cancelledAt: null, failed: true },
+      { run: 'board-proposals-page-7euy', missing: false, cancelledAt: null, failed: false },
+    ],
+    word: 'waiting on runs',
+    advice: 'retry the failed run',
+    waitingOnYou: true,
+  },
+  waitingOnYou: [],
+  waitingOnYouWords: [],
 };

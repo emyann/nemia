@@ -73,7 +73,7 @@ how soon are the runtime's, which task runs is the controller's).
 
 **Each run's judgement is the orchestrator's, held in memory by the daemon that serves it — the informer** (`Informer`,
 `src/rest/informer.verb.ts`): a per-daemon cache of each run's judgement, filled by the tick's pass as it judges each run it reads, and
-read by the api's run object, its list and its sub-resources (tries, a try, a closeout, told), so a request and the tick never judge one
+read by the api's run object and its sub-resources (tries, a try, a closeout, told), so a request and the tick never judge one
 run twice in a pass. An entry is served while the inputs it was judged on still stand — the run's stamp, its tasks on the engine's
 feed, its branches' tips — and a write made through the api drops its run's entry, so the run is judged again at once. Nothing of it
 is on disk: a restarted daemon rebuilds it from its first pass, and a cold answer equals a warm one. Where no pass holds a run — a
@@ -324,8 +324,8 @@ goes through the doors of the kinds it changes (the Workflow, Agent, Skill and F
 `wiringRefusal` as a person's is; the person's settings of a factory — its repositories, volumes, harness settings, revisions,
 template, and an agent's custom instructions — no proposal carries. An agent's fence no longer reaches the commands that write a
 factory's definitions (`PROPOSED_INSTEAD` and `agentClassOf`, `src/admission/class.ts`): it proposes instead. The api's handlers serve
-the two groups over those programs, reading the caller off the request; the client's verbs are `nemia propose` (`-f <file>`, `--objects
-'<json>'`, `--undo <proposal>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/objects/propose.ts`). The board
+the two groups over those programs, reading the caller off the request, the undo among them (`proposals.undo` over `undoProgram`); the client's verbs are `nemia propose` (`-f <file>`, `--objects
+'<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/objects/propose.ts`). The board
 shows none of it yet: a person approves by the CLI or the api.
 
 **The caller is the session token's to say** (`src/token/`). The orchestrator mints a random token for each try it files, and one for
@@ -428,10 +428,12 @@ factory, `default` for none; another namespace's is a 404), the route of the run
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
 (`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
-which the floor reads the runs nobody decided beside those not finished), which judges every run of its namespace through the
-informer to count them (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
-newest first by their own `continue` token. The
-board reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
+which the floor reads the runs nobody decided beside those not finished), which counts them from the status cache (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
+newest first by their own `continue` token. **Known limit:** a finished run's status record is rewritten only when something names
+that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
+sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
+by hand or deleted outside Nemia, and a run's own page, which is judged when read, may say otherwise for that time. The board
+reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests
 read the same. The run's named actions — its start (`POST /api/namespaces/<factory>/runs`), removal, refresh, prune, labels, hold and
 cancel, and a step's retry, approval and words — are endpoints of the same `Api` on the namespaced path alone, each handler calling the
@@ -624,7 +626,7 @@ programs that yield it, and its handlers yield the `StoreRoot` their program is 
 the inbox (`reads: [inbox]`) is handed a view of the cards rendered into `runs/<id>/inbox` when it is filed (`cardsViewed`). The run
 store holds no inbox.
 
-**The Workflow door.** A workflow — its folder of markdown, its steps and its README — is read and written through `WorkflowDoor`
+**The Workflow door.** A workflow — its folder of markdown, its steps and its WORKFLOW.md page — is read and written through `WorkflowDoor`
 (`packages/agent-orchestrator/src/workflows/workflows.store.ts`), on the Factory door's pattern and rooted as it is. It is addressed
 by the folder, a branded `WorkflowDir` (`src/folder/folder.model.ts`) minted where a folder is resolved (`workflowFolder`, and the
 writers' `yoursWorkflowDir`) and read nominally from a run's record. Its two layers are built the one way (`workflowDoorOver`): the files

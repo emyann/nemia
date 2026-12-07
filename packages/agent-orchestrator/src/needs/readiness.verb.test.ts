@@ -32,6 +32,7 @@ import { needsMemo } from './needs.verb.ts';
 import { sweptFacts } from './sweep.verb.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 import type { Run } from '../record/record.ts';
+import { RunId } from '../record/record.model.ts';
 import { aRun } from '../../test/run-walks.ts';
 import { names } from '../../test/assessed.ts';
 import { nemiaDir, writeUntrusted } from '../nemia/nemia.store.ts';
@@ -281,7 +282,10 @@ test("a need of a factory whose places are not trusted is unknown, its check nev
   const repo = fs.mkdtempSync(path.join(ROOT, 'stray-'));
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'README.md'), '---\nneeds:\n  - name: stray-tool\n    message: the tool\n    check: touch ran\n---\n');
+  fs.writeFileSync(
+    path.join(dir, 'WORKFLOW.md'),
+    '---\ndescription: A test workflow.\nneeds:\n  - name: stray-tool\n    message: the tool\n    check: touch ran\n---\n',
+  );
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   createFactoryAt(ROOT, { name: 'stray', volumes: [{ path: repo, readOnly: false }], workflows: ['dev'], hires: {}, schedules: {} });
   const toolchain: Need = { name: 'toolchain', message: 'the toolchain', check: 'touch ran-here', scope: 'repository' };
@@ -440,6 +444,52 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
     assert.deepEqual((await readAt(home)).states, ['inactive', 'inactive'], 'a run that has filed a step is held on no need');
   },
 );
+
+test('the read finds the runs their needs may hold by their open marks: it lists no run and reads no finished one', async () => {
+  const home = scratch('wf-readiness-open-');
+  const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>
+    Effect.runPromise(Effect.provideService(Effect.flatMap(RunDoor, program), StoreRoot, home));
+  const frozen = { workflowFiles: 'ab', workflow: [{ name: 'implement', after: [], body: 'do it' }] };
+  const finished: Run = { ...aRun('r-finished'), ...frozen, steps: { implement: { taskId: 'r-finished-implement' } } };
+  const waiting: Run = { ...aRun('r-waiting'), ...frozen, steps: { implement: { taskId: null } } };
+  await runs((door) => door.runs.create(finished));
+  await runs((door) => door.runs.create(waiting));
+  await runs((door) =>
+    Effect.gen(function* () {
+      yield* door.runs.opened();
+      const stamp = yield* door.runs.stamp(RunId.read(finished.id));
+      assert.ok(stamp !== undefined && (yield* door.runs.close(RunId.read(finished.id), stamp)), 'the finished run is closed');
+    }),
+  );
+  const calls: { method: string; id: string | undefined }[] = [];
+  await runs((door) =>
+    readinessOf(facts({ PATH: '/usr/bin:/bin' })).pipe(
+      Effect.provide(PlaceService.layer({ ...testPlace().place, declared: { ...declared, needs: [] } })),
+      Effect.provideService(StoreRoot, home),
+      Effect.provideService(RunDoor, {
+        ...door,
+        runs: Object.fromEntries(
+          Object.entries(door.runs).map(([method, call]) => [
+            method,
+            (...args: unknown[]) => {
+              calls.push({ method, id: typeof args[0] === 'string' ? args[0] : undefined });
+              return (call as (...a: unknown[]) => unknown)(...args);
+            },
+          ]),
+        ) as typeof door.runs,
+      }),
+    ),
+  );
+  assert.deepEqual(
+    calls.filter((c) => c.id === finished.id || c.method === 'list').map((c) => c.method),
+    [],
+    'no run is listed whole, and the finished run is not read',
+  );
+  assert.ok(
+    calls.some((c) => c.id === waiting.id),
+    'the run its needs may hold is read',
+  );
+});
 
 test('every piece declares what it costs while missing: linger and the bind keep the server up or open, a harness and a need a run waits on; and the read says whether a run was ever started', async () => {
   const home = scratch('wf-readiness-ran-');
@@ -645,8 +695,16 @@ test("a workflow's need of scope repository is read in its factory's repository,
     ...scope,
   ];
   fs.writeFileSync(
-    path.join(dir, 'README.md'),
-    ['---', 'needs:', ...need('scoped-tool', '    scope: repository'), ...need('unscoped-tool'), '---', ''].join('\n'),
+    path.join(dir, 'WORKFLOW.md'),
+    [
+      '---',
+      'description: A test workflow.',
+      'needs:',
+      ...need('scoped-tool', '    scope: repository'),
+      ...need('unscoped-tool'),
+      '---',
+      '',
+    ].join('\n'),
   );
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   fs.writeFileSync(path.join(repo, 'only-here'), '');

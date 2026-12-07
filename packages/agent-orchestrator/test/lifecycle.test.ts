@@ -63,8 +63,10 @@ const aRepo = () => {
 /** A workflow folder of `steps`, each its file's frontmatter lines past `place: git`, and its body `<name> it`. */
 const folderOf = (steps: Record<string, string[]>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
-  for (const [name, lines] of Object.entries(steps))
+  for (const [name, lines] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+  }
   return dir;
 };
 /** The paths `checkout` holds uncommitted, a line each. */

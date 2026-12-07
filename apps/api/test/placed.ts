@@ -26,6 +26,7 @@ import type { TestEngine } from 'agent-runtime/testing';
 import type { TestPlace } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../src/app.ts';
 import { Engine } from '../src/store.ts';
+import { passing } from './passed.ts';
 
 /** A place as a test gives it: its layer, or what answers the layer of the test running now. */
 export type Given = Layer.Layer<PlaceService> | (() => Layer.Layer<PlaceService>);
@@ -49,8 +50,10 @@ export const engineFor = (engine: TestEngine) => engineOf(engine.layer) satisfie
  * The api over the stand-ins: the app's own layer (`liveOf`), its engine `engine` and its place `stand` given after it, so they are the
  * ones its handlers read. A new app, with nothing kept between requests of another.
  */
-export const appOver = (engine: TestEngine, stand: TestPlace, ...more: Layer.Layer<never>[]) =>
-  appOf(Layer.mergeAll(liveOf(), Engine.over(engine.layer), stand.layer, ...more)).app satisfies ReturnType<typeof appOf>['app'];
+export const appOver = (engine: TestEngine, stand: TestPlace, ...more: Layer.Layer<never>[]) => {
+  const { app, runtime } = appOf(Layer.mergeAll(liveOf(), Engine.over(engine.layer), stand.layer, ...more));
+  return passing(app, runtime) satisfies ReturnType<typeof appOf>['app'];
+};
 
 /** The makers `eachTest` was given in this file, in order, each with what it made for the test or `describe` running now. */
 const makers: { make: () => unknown; now?: { readonly made: unknown } }[] = [];

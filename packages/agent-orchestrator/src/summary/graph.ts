@@ -1,7 +1,5 @@
-import type { TypedGraphOf } from '../../contracts/workflow-graph.contract.ts';
 import {
   inputGraphOf,
-  nodeOf,
   type GraphEdge,
   type GraphNode,
   type GraphStep,
@@ -17,16 +15,6 @@ export {
   type ObjectGraph,
   type RunGraph,
 } from './input-graph/input-graph.ts';
-
-/**
- * A Workflow object's graph: the run's (`inputGraphOf`), with every node and its kind on every workflow, routed or not, so a client never
- * infers a node's kind from its step's keys. Its laws are `contracts/workflow-graph.contract.ts`'s.
- * @param steps The workflow's steps, in its order.
- */
-export const typedGraphOf: TypedGraphOf = (steps) => {
-  const run = inputGraphOf(steps);
-  return { roots: run.roots, edges: run.edges, nodes: steps.map(nodeOf) };
-};
 
 /**
  * `inputGraphOf` without its `input` edges: the graph the list and the run page draw. Pure.
@@ -82,18 +70,20 @@ const stateLabel = (node: GraphNode) =>
     ? `${node.name} (condition)`
     : node.kind === 'workflow'
       ? `${node.name} (workflow ${node.workflow ?? ''})`
-      : node.name;
+      : node.kind === 'card'
+        ? `${node.name} (card)`
+        : node.name;
 
 const edgeLine = (e: GraphEdge) => {
   const head = `  ${stateId(e.from)} --> ${stateId(e.to)}`;
   return e.kind === 'route' ? `${head}: ${e.route}` : e.kind === 'loop' ? `${head}: again (rounds ${e.rounds})` : head;
 };
 
-/** How a node ends the run: a condition on each route in its `ends:`, a workflow node once its card is filed, a leaf once it ran. */
+/** How a node ends the run: a condition on each route in `ends:`, a workflow or card node once its card is filed, a leaf once it ran. */
 const endLines = (node: GraphNode, edges: readonly GraphEdge[]) => {
   const id = stateId(node.name);
   const ends = (node.ends ?? []).map((route) => `  ${id} --> [*]: ${route} (ends)`);
-  if (node.kind === 'workflow') return [...ends, `  ${id} --> [*]: sent`];
+  if (node.kind === 'workflow' || node.kind === 'card') return [...ends, `  ${id} --> [*]: sent`];
   const leaf = !edges.some((e) => e.from === node.name && e.kind !== 'loop');
   return leaf && node.kind === 'step' ? [...ends, `  ${id} --> [*]`] : ends;
 };
@@ -104,9 +94,7 @@ const endLines = (node: GraphNode, edges: readonly GraphEdge[]) => {
  * @param graph The workflow's graph; left out, the tests' `triage` workflow's.
  */
 export const routedDiagram = (graph: RunGraph = graphOf(TRIAGE)) => {
-  const nodes =
-    graph.nodes ??
-    [...new Set(graph.edges.flatMap((e) => [e.from, e.to]).concat(graph.roots))].map((name) => ({ name, kind: 'step' as const }));
+  const { nodes } = graph;
   return [
     'stateDiagram-v2',
     ...graph.roots.map((root) => `  [*] --> ${stateId(root)}`),

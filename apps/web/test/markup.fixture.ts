@@ -81,7 +81,7 @@ export function runWith(note: string | null) {
     toDecide: null,
     gates: [],
     warning: null,
-    graph: { roots: ['review'], edges: [] },
+    graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' }] },
     steps: [
       {
         name: 'review',
@@ -470,7 +470,14 @@ export function endingRun(over: Partial<RunDetail> = {}) {
       waitingOnYouWords: ['approve ship'],
       toDecide: toShip,
       gates: [{ step: 'ship' }],
-      graph: { roots: ['implement'], edges: [{ from: 'implement', to: 'ship', kind: 'after' }] },
+      graph: {
+        roots: ['implement'],
+        edges: [{ from: 'implement', to: 'ship', kind: 'after' }],
+        nodes: [
+          { name: 'implement', kind: 'step' },
+          { name: 'ship', kind: 'step' },
+        ],
+      },
       steps: [implement, ship],
       ...over,
     };

@@ -12,7 +12,7 @@ const LISTING: WorkflowListing = {
   description: 'Build a card.',
   body: null,
   steps: [],
-  graph: { roots: [], edges: [] },
+  graph: { roots: [], edges: [], nodes: [] },
   schemas: [],
   folderTeam: false,
   version: '1',

@@ -677,7 +677,14 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         '---\nplace: git\ncheck: npm test\n---\nBuild it.\n',
         'an edge deleted takes its key, and a key the listing leaves out is unset',
       );
-      assert.deepEqual(after.workflow.graph, { roots: ['build', 'plan'], edges: [] });
+      assert.deepEqual(after.workflow.graph, {
+        roots: ['build', 'plan'],
+        edges: [],
+        nodes: [
+          { name: 'build', kind: 'step' },
+          { name: 'plan', kind: 'step' },
+        ],
+      });
       assert.deepEqual(after.workflow.schemas, ['build.schema.json'], 'the schema is left as it is');
     },
   );

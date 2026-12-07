@@ -115,6 +115,12 @@ export const RUN: WaitingRun = {
       { from: 'review', to: 'land', kind: 'after' },
       { from: 'review', to: 'implement', kind: 'loop', rounds: 3 },
     ],
+    nodes: [
+      { name: 'design', kind: 'step' },
+      { name: 'implement', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'land', kind: 'step' },
+    ],
   },
   waitingOnYou: ['land'],
   waitingOnYouWords: ['approve land'],
@@ -137,6 +143,7 @@ export const LONG_APPROVAL: WaitingRun = {
   graph: {
     roots: ['design'],
     edges: [...RUN.graph.edges.filter((e) => e.to !== 'land'), { from: 'review', to: LONG_STEP, kind: 'after' }],
+    nodes: [...RUN.graph.nodes.filter((n) => n.name !== 'land'), { name: LONG_STEP, kind: 'step' }],
   },
   waitingOnYou: [LONG_STEP],
   waitingOnYouWords: [`approve ${LONG_STEP}`],

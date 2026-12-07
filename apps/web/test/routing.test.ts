@@ -49,5 +49,5 @@ test("nodeKinds and routesOf: a graph's conditions and workflow nodes, a conditi
   };
   assert.deepEqual([...nodeKinds(graph).keys()], ['triage', 'handoff'], 'a plain step is none of them');
   assert.deepEqual(routesOf(graph, 'triage'), ['web', 'backend', 'docs']);
-  assert.deepEqual(routesOf({ roots: [], edges: [] }, 'triage'), [], 'a plain graph has no routes');
+  assert.deepEqual(routesOf({ roots: [], edges: [], nodes: [] }, 'triage'), [], 'a plain graph has no routes');
 });

@@ -55,7 +55,7 @@ async function oldRun(kept = false) {
   stage.place().world.repository(repo, {});
   const run = await stage.runPlaced(startRun({ brief: 'build', repo, workflowDir: dir, isolate: false }));
   const record = runRecord(root, run.id);
-  const hexes = { workflow: record.workflowFiles!, carried: record.carriedFiles!, agent: record.agentFiles!.build! };
+  const hexes = { workflow: record.workflowFiles!, carried: record.carriedFiles!, agent: record.agentFiles!.build };
   const own = path.join(root, 'runs', run.id);
   fs.cpSync(frozenDir(root, hexes.workflow), path.join(own, 'workflow', hexes.workflow), { recursive: true });
   fs.cpSync(frozenDir(root, hexes.carried), path.join(own, 'carried', hexes.carried), { recursive: true });

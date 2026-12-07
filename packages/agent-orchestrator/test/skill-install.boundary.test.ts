@@ -127,7 +127,7 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
       .filter((step) => step.name === 'implement')
       .map((step) => ({ ...step, agent: { ...step.agent!, skills: ['tidy'] } }));
     const found = { ...skillsFor(dev), at: new Map([['tidy', TIDY]]) };
-    const rendered = agentFilesOf(steps[0]!, found) ?? assert.fail('the step renders its agent');
+    const rendered = agentFilesOf(steps[0], found) ?? assert.fail('the step renders its agent');
     const plugin = `${pluginOf('implementer')}/skills/tidy`;
     const fileOf = (name: string) => rendered.find((f) => f.path === `${plugin}/${name}`) ?? assert.fail(`${name} is rendered`);
     assert.ok(fileOf('scripts/run.sh').mode & 0o100);

@@ -38,7 +38,7 @@ export const Wide: StoryObj<typeof FrameGrid> = {
 /** The reading span centres its measure, at most 48rem, in the grid. */
 export const Reading: StoryObj<typeof FrameGrid> = {
   args: { span: 'reading', children: TEXT },
-  render: (args) => column(<FrameGrid {...args} />),
+  render: (args) => column(<FrameGrid {...args} />, 1152),
   play: async ({ canvasElement }) => {
     const span = box(canvasElement, '[data-frame-span="reading"]');
     const grid = box(canvasElement, '[data-frame-grid]');

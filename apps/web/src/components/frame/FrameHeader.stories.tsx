@@ -2,11 +2,16 @@ import type { CSSProperties } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { page } from 'vitest/browser';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoriesQuery } from '@/lib/api/factories';
+import { nemiaQuery } from '@/lib/api/nemia';
+import { NemiaChatProvider } from '@/lib/useNemiaChat';
+import { nemiaStatus } from '../../../.storybook/fixtures/agents';
+import { quietChat } from '../../../.storybook/fixtures/frame';
 import { FACTORY, factoryView, seeded } from '../../../.storybook/fixtures/proposals';
 import { FrameHeader } from './FrameHeader';
-import { FrameSidebarProvider } from './HerSheet';
+import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 
 /** What a story of the head draws: the page at `path`. */
 type Args = { path: string; width?: number };
@@ -95,25 +100,27 @@ const longNamed = (args: Args) => (
 );
 
 /**
- * Reads the head's row: the factory's crumb, where the row has room for it, is cut (truncated) with its mark whole and clear of the
- * page's name, and below that room it is not drawn; the page's name stands clear of it, and the action stays whole inside the row's
- * right edge.
+ * Reads the head's row: the crumb is as `crumb` says (`cut`: drawn and truncated, its mark whole and clear of the page's name;
+ * `hidden`: not drawn, the row having no room for it), the page's name stands clear of it, and the action stays whole inside the row's
+ * right edge, which is the screen's.
  */
-async function rowHolds(canvasElement: HTMLElement) {
+async function rowHolds(canvasElement: HTMLElement, crumb: 'cut' | 'hidden') {
   const head = within(canvasElement);
   const start = await head.findByRole('button', { name: 'Start a run' });
   const row = canvasElement.querySelector('[data-frame-header]')!.getBoundingClientRect();
-  const crumb = canvasElement.querySelector('[data-head-factory]')!;
-  const shown = crumb.getClientRects().length > 0;
+  const link = canvasElement.querySelector('[data-head-factory]')!;
   const mark = canvasElement.querySelector('[data-factory-mark]')!.getBoundingClientRect();
   const name = canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect();
   const press = start.getBoundingClientRect();
+  await expect(link.getClientRects().length > 0).toBe(crumb === 'cut');
   await expect(press.right).toBeLessThanOrEqual(row.right + 1);
   await expect(name.right).toBeLessThanOrEqual(press.left + 1);
-  if (shown) {
+  if (crumb === 'cut') {
+    const label = link.querySelector('.truncate')!;
+    await expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
     await expect(mark.width).toBeGreaterThanOrEqual(20);
     await expect(mark.right).toBeLessThanOrEqual(name.left + 1);
-    await expect(crumb.getBoundingClientRect().right).toBeLessThanOrEqual(name.left + 1);
+    await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(name.left + 1);
   }
   await expect(start.scrollWidth).toBeLessThanOrEqual(start.clientWidth + 1);
   await expect(canvasElement.querySelector('[data-frame-header]')!.scrollWidth).toBeLessThanOrEqual(row.width + 1);
@@ -123,14 +130,53 @@ async function rowHolds(canvasElement: HTMLElement) {
 export const LongNameAt640: Story = {
   args: { path: `/factories/${LONG}/runs`, width: 640 },
   render: longNamed,
-  play: async ({ canvasElement }) => rowHolds(canvasElement),
+  play: async ({ canvasElement }) => rowHolds(canvasElement, 'cut'),
 };
 
-/** The same in a 360 px column, a phone's. */
+/** A 360 px column in a wide window: the crumb has no room and is not drawn; the name and the action are whole. */
 export const LongNameAt360: Story = {
   args: { path: `/factories/${LONG}/runs`, width: 360 },
   render: longNamed,
-  play: async ({ canvasElement }) => rowHolds(canvasElement),
+  play: async ({ canvasElement }) => rowHolds(canvasElement, 'hidden'),
+};
+
+/** The head as a phone draws it: the window itself 360 px wide, so the menu button leads and the row's edges are `px-3`. */
+const phone = (args: Args) => (
+  <QueryClientProvider
+    client={seeded([
+      [factoriesQuery.queryKey, [factoryView(DEFAULT_NAMESPACE, true), factoryView(FACTORY)]],
+      [nemiaQuery.queryKey, nemiaStatus('edit')],
+    ])}
+  >
+    <NemiaChatProvider>
+      <HerSheetProvider>{drawn(args)}</HerSheetProvider>
+    </NemiaChatProvider>
+  </QueryClientProvider>
+);
+
+/**
+ * At a real 360 px window (`useIsMobile` is true, which a narrow div in a wide window never makes it): the menu button leads, her face
+ * and the crumb are not drawn, and the page's name and Start a run both end inside the screen, clear of each other.
+ */
+export const OnAPhone: Story = {
+  tags: ['network'],
+  args: { path: `/factories/${FACTORY}/runs`, width: 360 },
+  parameters: { msw: quietChat },
+  render: phone,
+  beforeEach: async () => {
+    await page.viewport(360, 800);
+    return async () => {
+      await page.viewport(1280, 800);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(canvasElement.querySelector('[data-menu-button]')).not.toBeNull());
+    await rowHolds(canvasElement, 'hidden');
+    const press = within(canvasElement).getByRole('button', { name: 'Start a run' }).getBoundingClientRect();
+    await expect(press.right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(press.left).toBeGreaterThanOrEqual(0);
+    await expect(canvasElement.querySelector('[data-nemia-face]')?.getClientRects().length ?? 0).toBe(0);
+  },
 };
 
 /** An address no route has: the head names nothing. */

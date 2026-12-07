@@ -23,6 +23,8 @@ const areaOf = (page: Page) =>
     const span = rect('[data-frame-span]');
     const column = document.querySelector('main[data-frame-page]') as HTMLElement;
     const main = column.getBoundingClientRect();
+    const name = document.querySelector('[data-frame-header] [data-page-name-text]');
+    if (name === null) throw new Error('the head names no page: its [data-page-name-text] is not there');
     return {
       left: grid.left,
       right: grid.right,
@@ -33,7 +35,7 @@ const areaOf = (page: Page) =>
       mainLeft: main.left,
       mainRight: main.left + column.clientWidth,
       lane: column.offsetWidth - column.clientWidth,
-      nameLeft: document.querySelector('[data-frame-header] [data-page-name-text]')?.getBoundingClientRect().left ?? NaN,
+      nameLeft: name.getBoundingClientRect().left,
     };
   });
 

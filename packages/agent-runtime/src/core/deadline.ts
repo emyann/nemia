@@ -46,8 +46,9 @@ const laterOf = (from: Instant | undefined, to: Instant | undefined) =>
  * The moment the deadline of the task's current turn (`turnOf`) counts from: the latest of the turn's first attempt's start, any of its
  * attempts' release from a hold, and the start of an attempt that continues a parked one (`Attempt.parked`). None for a turn with no
  * attempt.
+ * @param state The task's fold.
  */
-const deadlineFrom = (state: State) => {
+export const deadlineFrom = (state: State) => {
   let from: Instant | undefined;
   let continues = true;
   for (const a of turnOf(state).attempts) {

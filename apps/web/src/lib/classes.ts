@@ -26,5 +26,11 @@ export const FLOOR_RULED = 'overflow-hidden border-y border-outline-variant';
 /** The frame's left and right edge, the same on every page: the grid's own and the strip of tabs'. */
 export const FRAME_EDGE = 'px-3 @lg/page:px-6';
 
+/**
+ * The frame's one content area: fluid between the edges up to `--frame-max`, centred in the page's column past it. The grid,
+ * the head's row and the tabs strip take it.
+ */
+export const FRAME_AREA = 'mx-auto w-full max-w-(--frame-max)';
+
 /** The kit dialog's shell for a cut frame: it draws no surface of its own, and keeps the scrim, the focus trap and Escape. */
 export const CUT_MODAL = 'max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100vw-2rem)] min-w-0 overflow-visible bg-transparent p-0 shadow-none';

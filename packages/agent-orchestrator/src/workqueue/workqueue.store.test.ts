@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { Effect, Fiber } from 'effect';
 import { until } from 'agent-runtime/testing';
 import { steeredClock } from '../../test/steered.ts';
-import { workQueueStep, EMPTY_QUEUE, type QueueMove, type QueueState } from './workqueue.ts';
+import { workQueueStep, delaysOf, nextWake, EMPTY_QUEUE, type QueueMove, type QueueState } from './workqueue.ts';
 import { makeWorkQueue } from './workqueue.store.ts';
 
 const run = <A>(program: Effect.Effect<A, never, import('effect').Scope.Scope>) => Effect.runPromise(Effect.scoped(program));
@@ -115,6 +115,51 @@ test('addRateLimited waits the base, then twice, then four times, and forget sta
       }).pipe(Effect.provide(clock.layer)),
     ),
   );
+});
+
+test('armAt adds the key at its delay and not before, a second arm replaces the first, and null takes the timer back', async (t) => {
+  const clock = steeredClock();
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const q = yield* makeWorkQueue();
+        yield* q.armAt('a', 5000);
+        yield* Effect.promise(() => until(t, () => clock.asked.includes(5000), 'the arm asked', { bell: clock.bell }));
+        assert.deepEqual(yield* q.armed, ['a']);
+        yield* Effect.promise(() => clock.adjust(4999));
+        assert.deepEqual(yield* q.waiting, [], 'not before its instant');
+        yield* Effect.promise(() => clock.adjust(1));
+        assert.deepEqual(yield* q.waiting, ['a'], 'at its instant');
+        assert.deepEqual(yield* q.armed, [], 'a timer that fired is no longer armed');
+        assert.equal(yield* q.take, 'a');
+        yield* q.done('a');
+
+        yield* q.armAt('b', 5000);
+        yield* Effect.promise(() => until(t, () => clock.asked.filter((ms) => ms === 5000).length > 1, 'b asked', { bell: clock.bell }));
+        yield* q.armAt('b', 10000);
+        yield* Effect.promise(() => clock.adjust(5000));
+        assert.deepEqual(yield* q.waiting, [], 'the replaced timer never fires');
+        yield* Effect.promise(() => clock.adjust(5000));
+        assert.deepEqual(yield* q.waiting, ['b'], 'the new one does');
+        yield* q.take;
+        yield* q.done('b');
+
+        yield* q.armAt('c', 1000);
+        yield* q.armAt('c', null);
+        assert.deepEqual(yield* q.armed, []);
+        yield* Effect.promise(() => clock.adjust(1000));
+        assert.deepEqual(yield* q.waiting, [], 'a timer taken back adds nothing');
+      }).pipe(Effect.provide(clock.layer)),
+    ),
+  );
+});
+
+test('nextWake names the delay to the earliest instant after the judgement, and none where none is', () => {
+  const wake = (instants: number[], judgedAt: number, now: number) => nextWake(delaysOf(instants, judgedAt, now));
+  assert.equal(wake([], 100, 100), null);
+  assert.equal(wake([100], 100, 100), null, 'an instant the step already acted on arms nothing');
+  assert.equal(wake([150, 400], 100, 120), 30);
+  assert.equal(wake([150], 100, 200), 0, 'an instant that fell between the judgement and the arming wakes at once');
 });
 
 const hold = (state: QueueState, moves: readonly QueueMove[]) => moves.reduce((s, m) => workQueueStep(s, m).state, state);

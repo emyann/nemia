@@ -1,11 +1,12 @@
 /**
- * The api's process: its arguments read (`argsOf`: none, a pass interval `[ms]`, or `--no-tick`), `PORT` read (`portOf`), the person's
+ * The api's process: its arguments read (`argsOf`: none, a lease beat `[ms]`, or `--no-tick`), `PORT` read (`portOf`), the person's
  * sign-in token file loaded into the environment its sessions inherit where `CLAUDE_CODE_OAUTH_TOKEN` is unset (`loadClaudeToken`) and
  * warned of once where it is near or past its year (`tokenWarningLine`), the app's runtime built from its live layer
  * (`runtime.context()`), and where it listens read off `NEMIA_BIND` and the store's settings (`hostOf`, port.ts: the loopback where
  * unset, another address only on a store marked exposed, `WF_EXPOSED=1`; and a wildcard or public one only acknowledged,
  * `NEMIA_BIND_PUBLIC=1`, `acknowledgedHost`) — each refusal printed and exited with its code. Without `--no-tick` it is the store's
- * daemon, ticking at the interval given or `DEFAULT_EVERY_MS`: it takes the store's lease first (`up`, as the api), so an api refused
+ * daemon, beating its lease at the interval given or `DEFAULT_EVERY_MS` (its passes follow the work, not that interval): it takes
+ * the store's lease first (`up`, as the api), so an api refused
  * by another daemon binds no port, then serves the app on that address, writes where it listens into the lease (`holdUrl`, the loopback
  * for a server on every interface: `leaseHostOf`) and ticks on the engine its layer built, under `runMain`: a signal closes the server
  * and lets the lease go, and a lease taken over or a pass that fails ends the process. Its passes are said as `nemia up` says them,

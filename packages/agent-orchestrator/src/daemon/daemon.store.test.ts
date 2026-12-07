@@ -153,8 +153,8 @@ const STOP = Object.assign(new Error('the test stops the daemon'), { exitCode: 9
 
 /** An engine whose tick counts the passes and runs `each` on each, which may throw to stop the daemon. */
 /**
- * A pass's report that did nothing, with what a test says of it. A task of the runtime is left at work, so that the controller ticks
- * the runtime again every interval, as the tests count passes by.
+ * A pass's report that did nothing, with what a test says of it. A task of the runtime is left at work, and the runtime says it moves again
+ * in ten milliseconds (`dueInMs`), so that the controller ticks it again after its floor, as the tests count passes by.
  */
 const pass = (said: Partial<TickReport> = {}) => ({
   tasks: 0,
@@ -166,6 +166,7 @@ const pass = (said: Partial<TickReport> = {}) => ({
   refused: [],
   unreadable: [],
   unobserved: [],
+  dueInMs: 10,
   ...said,
 });
 
@@ -179,7 +180,7 @@ const engineOf = (
     tick: async () => {
       state.passes++;
       each(state.passes);
-      return pass();
+      return pass() as TickReport;
     },
   };
   const e = promised({ tick: () => state.tick(), admit: async () => [] });

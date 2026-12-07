@@ -772,8 +772,10 @@ export const keysUnder = (root: string, prefix: string) => {
 export const plantRecord = (root: string, key: string, text: string) => planted(root, key, unsteppedRecord(key, text), pointsOf(key, text));
 
 /**
- * The key of the frozen steps a run's record planted at `key` names by `stepsFiles`, which it points to as the Run door writes it
- * (`pointing`), so the keyspace refuses to let go of steps a planted run names; none for any other key, or a record that names none.
+ * The keys of the frozen records a run's record planted at `key` names (its steps, and its workflow, carried files, dependencies, home
+ * and agents where it names them), which it points to as the Run door writes it (`pointing`), so the keyspace refuses to let go of
+ * kept content a planted run names (`planted` keeps the pointers to the keys it holds); none for any other key, or a record that names
+ * none.
  * @param key The key the text is planted at.
  * @param text The text planted.
  */
@@ -786,8 +788,28 @@ const pointsOf = (key: string, text: string) => {
       return null;
     }
   })();
-  if (typeof parsed !== 'object' || parsed === null || !('stepsFiles' in parsed) || typeof parsed.stepsFiles !== 'string') return undefined;
-  return pointing({}, { stepsFiles: parsed.stepsFiles }).points;
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const named = (field: string) => {
+    const value: unknown = (parsed as Record<string, unknown>)[field];
+    return typeof value === 'string' ? value : undefined;
+  };
+  const agents: unknown = (parsed as Record<string, unknown>).agentFiles;
+  const agentFiles =
+    typeof agents === 'object' && agents !== null
+      ? Object.fromEntries(Object.entries(agents).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+      : undefined;
+  const points = pointing(
+    {},
+    {
+      stepsFiles: named('stepsFiles'),
+      workflowFiles: named('workflowFiles'),
+      carriedFiles: named('carriedFiles'),
+      dependencyFiles: named('dependencyFiles'),
+      frozenHome: named('frozenHome'),
+      agentFiles,
+    },
+  ).points;
+  return points.length === 0 ? undefined : points;
 };
 
 /**
@@ -821,21 +843,26 @@ const unsteppedRecord = (key: string, text: string) => {
  */
 export const plantRawRecord = (root: string, key: string, text: string) => planted(root, key, text, undefined);
 
-/** Text written at a key of the store `root` with the frozen keys it points to, where it points to any, and its run's open mark. */
+/**
+ * Text written at a key of the store `root` with its run's open mark, pointing to each of `points` the keyspace holds: a digest a fixture
+ * names whose folder it wrote by hand, with no record of it kept, is no kept content and is left unpointed.
+ */
 const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
   Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
-        Effect.flatMap(tx.get(key), (there) =>
-          tx
-            .write(key, {
-              verb: there === undefined ? 'create' : 'update',
-              expected: null,
-              value: text,
-              ...(points === undefined ? {} : { points }),
-            })
-            .pipe(Effect.andThen(() => openedByHand(tx, key))),
-        ),
+        Effect.gen(function* () {
+          const there = yield* tx.get(key);
+          const held: string[] = [];
+          for (const point of points ?? []) if ((yield* tx.get(point)) !== undefined) held.push(point);
+          yield* tx.write(key, {
+            verb: there === undefined ? 'create' : 'update',
+            expected: null,
+            value: text,
+            ...(held.length === 0 ? {} : { points: held }),
+          });
+          yield* openedByHand(tx, key);
+        }),
       ),
     ),
   );

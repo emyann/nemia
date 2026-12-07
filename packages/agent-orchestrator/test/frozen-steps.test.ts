@@ -165,4 +165,17 @@ describe("a test plants a run's steps as the store keeps them", () => {
     const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
+
+  test("the keyspace refuses to let go of a planted record's kept agents, as of its steps, as the Run door points to every digest it names", async () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    const agents = keepSteps(root, [{ name: 'agents', after: [], body: 'Kept as an agent folder.' }]);
+    plantRecord(
+      root,
+      runKey('r-agents'),
+      JSON.stringify({ ...record('r-agents'), stepsFiles: keepSteps(root, STEPS), agentFiles: { build: agents } }),
+    );
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(agents), { verb: 'delete', expected: null, value: '' })));
+    assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
+  });
 });

@@ -18,8 +18,8 @@
  * declaration of its file, and one its file is clean without.
  *
  * Not followed: a path handed to a local function whose parameter reaches `fs`, a path built from `HOME` and `'runs'`, and the exported
- * path helpers of a run's own folders (`artifactsDir`, `inputsDir`, `agentFilesDir`) used with `fs` in another file: the run's
- * `artifacts`, `inputs`, `agents`, the decision's and the api's detail read those, each a later card's.
+ * path helpers of a run's own folders (`artifactsDir`, `inputsDir`) used with `fs` in another file: the run's
+ * `artifacts`, `inputs`, the decision's and the api's detail read those, each a later card's.
  *
  * The test reads the api's sources: `turbo.json` makes `apps/*\/src` an input of this package's tests.
  */
@@ -63,19 +63,17 @@ type Exception = { through: readonly string[]; why: string };
 
 /** Each file whose paths from the store's folders reach `fs` on purpose, through the declarations named, and why. */
 const EXCEPTIONS: Readonly<Record<string, Exception>> = {
-  'packages/agent-orchestrator/src/agents/agents.store.ts': {
-    through: ['agentFilesDir'],
-    why:
-      "a run's rendered agents, runs/<id>/agents/<step>, are written once at nemia start and read by the tick: neither its record, a " +
-      "person's file nor the inbox, which are the Run door's",
-  },
   'packages/agent-orchestrator/src/frozen/frozen.store.ts': {
-    through: ['workflowFilesDir', 'carriedFilesDir', 'homeFilesDir', 'dependenciesDir'],
+    through: ['homeFilesDir'],
     why:
-      "a run's copies of its workflow folder and of the carried folder beside it, runs/<id>/workflow/<hex> and runs/<id>/carried/<hex>, " +
-      'are written once per content at nemia start and where its pins move, and read by its checks and sessions as WF_WORKFLOW_FILES ' +
-      "and WF_CARRIED_FILES; and its copy of its factory's home, runs/<id>/home/<hex>, written at nemia start and read at each filing " +
-      "for its .mcp.json and its skills; and the skills its repository's dependencies ship, runs/<id>/dependencies, copied at nemia start and read at each filing: neither its record, a person's file nor the inbox",
+      "a run's copy of its factory's home, runs/<id>/home/<hex>, is written at nemia start and read at each filing for its .mcp.json and " +
+      "its skills (part `home` moves it to the frozen store): neither its record, a person's file nor the inbox",
+  },
+  'packages/agent-orchestrator/src/frozen/former.store.ts': {
+    through: ['runFolder'],
+    why:
+      "the layout of before the frozen store, runs/<id>/{workflow,carried,dependencies,agents}, is the conversion's input alone: its folders " +
+      "are read once, kept in the store and moved under imported/frozen/, never written: neither its record, a person's file nor the inbox",
   },
 };
 
@@ -384,13 +382,13 @@ test('REFUSED: each rule does work — its fixtures are refused with it, and pas
   }
 });
 
-const AGENTS = 'packages/agent-orchestrator/src/agents/agents.store.ts';
+const AGENTS = 'packages/agent-orchestrator/src/steps/files.store.ts';
 const AGENTS_TEXT =
-  `${HEAD}export const agentFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, 'agents', step);\n` +
-  'export function render(run: { id: string }, step: string) {\n  const dir = agentFilesDir(run, step);\n  fs.mkdirSync(dir);\n}\n';
+  `${HEAD}export const stepFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, 'steps', step);\n` +
+  'export function render(run: { id: string }, step: string) {\n  const dir = stepFilesDir(run, step);\n  fs.mkdirSync(dir);\n}\n';
 
 test('an exception lets its declarations through, and no other root of its file', () => {
-  const excepted = { [AGENTS]: { through: ['agentFilesDir'], why: 'its own' } };
+  const excepted = { [AGENTS]: { through: ['stepFilesDir'], why: 'its own' } };
   assert.equal(breaks(one(AGENTS_TEXT, AGENTS), {}).length, 1, 'refused without the exception');
   assert.deepEqual(breaks(one(AGENTS_TEXT, AGENTS), excepted), []);
   assert.deepEqual(breaks(one(`${AGENTS_TEXT}fs.readdirSync(runsDir());\n`, AGENTS), excepted), [
@@ -400,14 +398,14 @@ test('an exception lets its declarations through, and no other root of its file'
 
 test('REFUSED: an exception with no why, one through a name its file does not declare, one not needed, one for no file', () => {
   const texts = one(AGENTS_TEXT, AGENTS);
-  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['agentFilesDir'], why: ' ' } }), [
+  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['stepFilesDir'], why: ' ' } }), [
     `${AGENTS}'s exception says no why: say why its paths reach fs outside the Run door`,
   ]);
-  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['agentFilesDir', 'nowhere'], why: 'its own' } }), [
+  assert.deepEqual(breaks(texts, { [AGENTS]: { through: ['stepFilesDir', 'nowhere'], why: 'its own' } }), [
     `${AGENTS}'s exception goes through nowhere, which it does not declare: name a declaration`,
   ]);
-  const clean = `${HEAD}export const agentFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, step);\n`;
-  assert.deepEqual(breaks(one(clean, AGENTS), { [AGENTS]: { through: ['agentFilesDir'], why: 'its own' } }), [
+  const clean = `${HEAD}export const stepFilesDir = (run: { id: string }, step: string) => path.join(runsDir(), run.id, step);\n`;
+  assert.deepEqual(breaks(one(clean, AGENTS), { [AGENTS]: { through: ['stepFilesDir'], why: 'its own' } }), [
     `${AGENTS} hands fs no path of the store's: take its exception off`,
   ]);
   assert.deepEqual(breaks(new Map(), { [AGENTS]: { through: [], why: 'its own' } }), [

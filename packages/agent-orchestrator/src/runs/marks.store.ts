@@ -55,8 +55,13 @@ export const remove = { verb: 'delete', expected: null, value: '' } as const;
  * A keyspace's refusal of a write the door did not foresee, as a refusal naming its key.
  * @param err The keyspace's refusal.
  */
-export const raced = (err: { readonly key: string }) =>
-  new Conflict({ message: `${err.key} changed while it was written: run the command again.` }) satisfies Refusal as Refusal;
+export const raced = (err: { readonly key: string; readonly refusal?: string; readonly pointer?: string | null }) =>
+  new Conflict({
+    message:
+      err.refusal === 'dangling'
+        ? `${err.key} names frozen content that is not kept (${err.pointer ?? 'a frozen key'}): start or refresh the run again, which keeps it first.`
+        : `${err.key} changed while it was written: run the command again.`,
+  }) satisfies Refusal as Refusal;
 
 /** The keyspace a write writes, opened and its files imported. */
 export type Opened = Effect.Effect<Keyspace, Refusal>;

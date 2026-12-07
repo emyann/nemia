@@ -63,9 +63,9 @@ export const filedConfig = <Own extends object>(
     runArtifacts: string;
     inbox: string;
     inputs?: string;
-    /** The run's copy of its workflow folder (`workflowFilesDir`), absolute: absent where the record names none. */
+    /** The run's workflow folder kept in the store (`frozenDir`), shared and read-only, absolute: absent where the record names none. */
     workflowFiles?: string;
-    /** The run's copy of its carried files (`carriedFilesDir`), absolute: absent where the record names none. */
+    /** The run's carried files kept in the store (`frozenDir`), shared and read-only, absolute: absent where the record names none. */
     carriedFiles?: string;
     /**
      * The folders of each run this one is handed, its `context` then its `handedThrough`, as the pass found them on disk
@@ -394,14 +394,14 @@ function ownWith<Own extends object>(step: Pick<StepSpec, 'harness'>, frozen: Ru
 export const STEP_FILES = 'WF_STEP_FILES';
 
 /**
- * The variable a step's session, and its check, find the run's copy of its workflow folder in (`workflowFilesDir`): the folder's files
+ * The variable a step's session, and its check, find the run's workflow folder, kept in the store, in (`frozenDir`): the folder's files
  * at their paths from it, as the run took them at start or at its last move of pins, so a script a step's note runs is the one its run
  * took, whatever the folder holds now.
  */
 export const WORKFLOW_FILES = 'WF_WORKFLOW_FILES';
 
 /**
- * The variable a step's session, and its check, find the run's copy of its carried files in (`carriedFilesDir`): the `carried/` folder
+ * The variable a step's session, and its check, find the run's carried files, kept in the store, in (`frozenDir`): the `carried/` folder
  * beside its workflow's, the files the workflows of a template share, frozen with the workflow's copy, so a script one of them names is
  * the one its run took.
  */

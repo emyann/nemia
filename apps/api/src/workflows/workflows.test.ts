@@ -584,14 +584,13 @@ describe('a person starts runs from the board: the record as `nemia start` write
       assert.match(id, /^add-a-cache-keep-it-small-[a-z0-9]+$/);
       assert.equal(res.headers.get('location'), `/api/runs/${id}`);
 
-      assert.deepEqual(runFiles(), [runKey(id), id], "the record, and the run's own folder beside it");
+      assert.deepEqual(runFiles(), [runKey(id)], 'the record alone: the run froze its folders in the store, and made none of its own');
       const run = runsNow(root).runs.read(id);
-      assert.deepEqual(
-        fs.readdirSync(path.join(root, 'runs', id)),
-        ['agents', 'workflow'],
-        "the folder holds only the copy of the workflow folder the run took, and its steps' agents rendered: bench hires one into each",
+      assert.ok(
+        fs.existsSync(path.join(root, 'frozen', String(run.workflowFiles))),
+        'the workflow folder the run took is kept in the store',
       );
-      assert.deepEqual(fs.readdirSync(path.join(root, 'runs', id, 'workflow')), [run.workflowFiles]);
+      assert.ok(Object.keys(run.agentFiles ?? {}).length > 0, "its steps' agents are rendered there: bench hires one into each");
       assert.deepEqual(
         {
           repo: run.repo,

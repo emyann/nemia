@@ -271,6 +271,7 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
       assert.deepEqual(await gauges(registry, 'disk.unread'), {
         'part=worktrees': 0,
         'part=runs': 0,
+        'part=frozen': 0,
         'part=engine': 0,
         'part=sessions': 0,
         'part=checks': 0,
@@ -317,10 +318,9 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
       assert.deepEqual(
         { ...runs, pictures: undefined, inputs: undefined },
         {
-          'runs-other': alone('runs/a') + held('runs/a/work'),
+          'runs-other': alone('runs/a') + held('runs/a/work') + held('runs/a/agents'),
           pictures: undefined,
           handed: handed + held('runs/a/artifacts/implement/test-costs-x.json'),
-          agents: held('runs/a/agents'),
           inputs: undefined,
           records: held('runs/a.json'),
           marks: held('runs/a.asks'),

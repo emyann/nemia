@@ -5,7 +5,7 @@
  * skill named with its folder at a start, of any folder, is told in the story of `step-skills.test.ts`; the reader's rule beside its code
  * (`src/skills/read.store.test.ts`). Its store is its own at `ROOT`, given as `ENV`.
  */
-import { runRecord } from '../testing.ts';
+import { agentDirOf, runRecord } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,7 +16,6 @@ import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runGiven } from './placed.ts';
 import { startRun } from '../src/runner.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-skill-folders-');
@@ -33,7 +32,7 @@ const runsNow = () => (fs.existsSync(RUNS) ? fs.readdirSync(RUNS).sort() : []);
 const nested = (repo: string, folder: string, name: string) => path.join(repo, folder, '.claude', 'skills', name);
 /** The folder of skills the run froze for its step `step`, whose agent is `agent`. */
 const frozen = (run: { id: string }, step = 'implement', agent = 'implementer') =>
-  path.join(agentFilesDir(ROOT, run, step), `nemia-${agent}`, 'skills');
+  path.join(agentDirOf(ROOT, run.id, step), `nemia-${agent}`, 'skills');
 
 /** The files of `dir`, by name, each with its text. */
 const filesOf = (dir: string) =>
@@ -127,7 +126,7 @@ test('a skill named with its folder is given to each agent that adds it, and a s
       assert.deepEqual(filesOf(path.join(frozen(run, name, agent), bare)), filesOf(nested(repo, 'apps/x', bare)), `${name}: ${bare}`);
     }
     assert.ok(Object.keys(filesOf(path.join(frozen(run, name, agent), 'kit-spec'))).includes('reader.mjs'), `${name}: the reader's script`);
-    const prompt = fs.readFileSync(path.join(agentFilesDir(ROOT, run, name), 'prompt.md'), 'utf8');
+    const prompt = fs.readFileSync(path.join(agentDirOf(ROOT, run.id, name), 'prompt.md'), 'utf8');
     for (const bare of ['kit-build', 'kit-spec']) assert.ok(prompt.includes(`\`nemia-${agent}:${bare}\``), prompt);
     assert.ok(!prompt.includes('apps/x:kit-'), prompt);
   }

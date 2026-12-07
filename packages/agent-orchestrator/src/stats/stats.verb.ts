@@ -28,9 +28,10 @@ import { standingsOf, type BranchReader } from '../branches/branches.store.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { phaseOfView } from '../views/views-words.ts';
 import { tryMemoryOf } from '../out-of-memory/index.ts';
-import { agentFilesDir, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
+import { agentFilesAt, renderedSkillApplies, renderedSkillRules, renderedSkillVersions } from '../agents/agents.store.ts';
 import { pluginOf, skillTurnCost } from '../agents/agents.ts';
-import { dependenciesDir, homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
+import { homeFilesDir, homeSkillApplies } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
@@ -100,9 +101,10 @@ export const mergedRun = (run: Run, steps: readonly StepSpec[], git: BranchReade
  */
 export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: string) {
   const bare = bareSkillOf(skill);
+  const rendered = step.agent === undefined ? undefined : agentFilesAt(home, run, step.name);
   const under = [
-    ...(step.agent === undefined ? [] : [path.join(agentFilesDir(home, run, step.name), pluginOf(step.agent.name), 'skills')]),
-    path.join(dependenciesDir(home, run), 'skills'),
+    ...(step.agent === undefined || rendered === undefined ? [] : [path.join(rendered, pluginOf(step.agent.name), 'skills')]),
+    ...(run.dependencyFiles === undefined ? [] : [path.join(frozenDir(home, run.dependencyFiles), 'skills')]),
   ];
   const folders = [
     ...(run.homeFiles === undefined ? [] : [homeFilesDir(home, run, run.homeFiles)]),

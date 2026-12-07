@@ -49,6 +49,7 @@ import { RoleDoor } from './src/role/role.store.ts';
 import { bindingsNaming } from './src/role/role.verb.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import { agentFilesAt } from './src/agents/agents.store.ts';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
@@ -558,6 +559,16 @@ const keyspaceRead = (root: string) => {
  * @param id The run's id.
  */
 export const runRecord = (root: string, id: string) => runsNow(root).runs.read(id);
+
+/**
+ * The folder of the step's rendered agent as the run's record names it in the frozen store (`agentFilesAt`); a path nothing holds where
+ * the record names none, so a test asks whether it is there.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param step The step's name.
+ */
+export const agentDirOf = (root: string, id: string, step: string) =>
+  agentFilesAt(root, runRecord(root, id), step) ?? path.join(root, 'frozen', 'none', step);
 
 /**
  * Every run as the Run door lists it at the store `root`, at once.

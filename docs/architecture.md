@@ -726,6 +726,15 @@ written before the record and removed after it, and named by objects' `FilePoint
 go of a File through the keyspace, so one a live record points to is kept, and removes bytes no record names once they are a day old. A
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
 
+**Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
+once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a record
+at `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
+keys (`frozenKeysOf`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
+refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content until a sweep of what no run names
+lands. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
+content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark
+`/registry/conversions/frozen` says when none is left, so a later process lists no run folder.
+
 A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),

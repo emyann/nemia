@@ -19,7 +19,7 @@ import {
 import { definitionNowQuery } from '@/lib/api/proposals';
 
 /** Whether a change's definition is read, still being read, or could not be read. */
-export type FieldsRead = 'ready' | 'reading' | 'trouble';
+type FieldsRead = 'ready' | 'reading' | 'trouble';
 
 /** One change of a proposal, with what it does to each field of its object. */
 export type ProposalFields = {

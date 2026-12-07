@@ -14,6 +14,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { CutFrame, DiffCount, DiffLines, Reading, ReadingLines, WidensMark } from '@/components/look';
 import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
 import { markedRows } from '@/lib/diffRows';
+import { staleAtDiffs } from '@/lib/proposalStatus';
 import type { ProposalFields } from '@/lib/useProposalFields';
 
 /**
@@ -102,7 +103,7 @@ export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: P
             </Button>
           </span>
         </div>
-        {open && phase === 'stale' && (
+        {open && staleAtDiffs(phase) && (
           <Body
             size="small"
             colorRole="on-surface-variant"

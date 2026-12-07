@@ -19,23 +19,32 @@ export type StatusHue = 'yours' | 'failure' | 'none';
 /** The Status box: its heading, its hue, and whether it says the proposal applies when its run ends well, the run linked. */
 export type StatusBox = { head: StatusHead; hue: StatusHue; runEnd: boolean };
 
+/** The heading each phase's Status box carries: Waiting while it waits, Failed once it failed, Status in every other phase. */
+const HEAD_OF = {
+  waiting: 'waiting',
+  approved: 'status',
+  applying: 'status',
+  applied: 'status',
+  declined: 'status',
+  stale: 'status',
+  dropped: 'status',
+  failed: 'failed',
+} as const satisfies Record<ProposalPhase, StatusHead>;
+
+/** The hue each heading is framed and headed in. */
+const HUE_OF = { waiting: 'yours', failed: 'failure', status: 'none' } as const satisfies Record<StatusHead, StatusHue>;
+
 const statusBoxSpec = spec<(facts: StatusFacts) => StatusBox>({
   ensures: {
-    waitingWhileItWaits: {
-      description: 'The box is headed Waiting exactly while the proposal waits on the person',
-      condition: ({ input: [facts], output }) => (output.head === 'waiting') === (facts.phase === 'waiting'),
+    headedByPhase: {
+      description:
+        'The box is headed Waiting exactly while the proposal waits on the person, Failed exactly when it failed, and Status otherwise',
+      condition: ({ input: [facts], output }) => output.head === HEAD_OF[facts.phase],
     },
-    failedOnceItFailed: {
-      description: 'The box is headed Failed exactly when the proposal failed',
-      condition: ({ input: [facts], output }) => (output.head === 'failed') === (facts.phase === 'failed'),
-    },
-    yoursOnlyWhileItWaits: {
-      description: "The box is in the person's yellow exactly when it is headed Waiting: yellow says only what waits on them",
-      condition: ({ output }) => (output.hue === 'yours') === (output.head === 'waiting'),
-    },
-    failureHueOnlyWhenFailed: {
-      description: 'The box is in the failure hue exactly when it is headed Failed',
-      condition: ({ output }) => (output.hue === 'failure') === (output.head === 'failed'),
+    hueFollowsHead: {
+      description:
+        "The box is in the person's yellow exactly when it is headed Waiting, in the failure hue exactly when headed Failed, and has none otherwise: yellow says only what waits on them",
+      condition: ({ output }) => output.hue === HUE_OF[output.head],
     },
     runEndOnlyForRunEnd: {
       description:
@@ -49,15 +58,27 @@ export type StatusBoxOf = Implementation<typeof statusBoxSpec>;
 /** What an object's fold is read off: the proposal's phase, and what the object's change does to access. */
 export type FoldFacts = { phase: ProposalPhase; access: AccessChange };
 
+/** Whether each phase waits on the person, who judges what waits. */
+const WAITS_ON_PERSON = {
+  waiting: true,
+  approved: false,
+  applying: false,
+  applied: false,
+  declined: false,
+  stale: false,
+  dropped: false,
+  failed: false,
+} as const satisfies Record<ProposalPhase, boolean>;
+
 const foldedOpenSpec = spec<(facts: FoldFacts) => boolean>({
   ensures: {
     opensWhatWidensWhileItWaits: {
       description: 'An object whose change widens access stands open while the proposal waits on the person: it is what they judge',
-      condition: ({ input: [facts], output }) => !(facts.phase === 'waiting' && facts.access === 'widens') || output,
+      condition: ({ input: [facts], output }) => !(WAITS_ON_PERSON[facts.phase] && facts.access === 'widens') || output,
     },
     foldsEveryOther: {
       description: 'Every other object stands folded: one that does not widen access, and any object once the proposal no longer waits',
-      condition: ({ input: [facts], output }) => (facts.phase === 'waiting' && facts.access === 'widens' ? true : !output),
+      condition: ({ input: [facts], output }) => (WAITS_ON_PERSON[facts.phase] && facts.access === 'widens' ? true : !output),
     },
   },
 });

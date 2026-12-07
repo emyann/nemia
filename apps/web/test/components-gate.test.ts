@@ -1020,7 +1020,7 @@ test('a proposal shows its phase, its widens mark, its changes and the buttons i
     kind: 'Hire' as const,
     verb: 'update' as const,
     metadata: { name: 'build.plan', namespace: 'acme' },
-    spec: { workflow: 'build', step: 'plan', agent: 'seldon' },
+    spec: { workflow: 'build', step: 'plan', agent: 'reviewer' },
   };
   const waitingProposal = proposalIn('waiting', true);
   const waiting = await withProposal({ ...waitingProposal, spec: { ...waitingProposal.spec, objects: [hire] } }, card);

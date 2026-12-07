@@ -25,14 +25,14 @@ const drawn = (p: Proposal, form: 'contents' | 'folded', width: number) => (
  * A proposal's changes in short: the aside's contents, each object and field with its counts, and the folds of the narrow page and the
  * chat, one an object, the one that widens access open while the proposal waits.
  */
-const meta: Meta = { title: 'Factory/ProposalChanges' };
+const meta: Meta<{ name: string }> = { title: 'Factory/ProposalChanges', args: { name: 'person-dplyg' } };
 export default meta;
 
-type Story = StoryObj;
+type Story = StoryObj<{ name: string }>;
 
 /** The aside's contents of an applied proposal of three objects: each object's counts are the sum of its fields'. */
 export const Contents: Story = {
-  render: () => drawn(rulesMoved('person-dplyg'), 'contents', 300),
+  render: (args) => drawn(rulesMoved(args.name), 'contents', 300),
   play: async ({ canvasElement }) => {
     const objects = [...canvasElement.querySelectorAll('[data-proposal-contents] > li')];
     await expect(objects.length).toBe(3);
@@ -48,7 +48,8 @@ export const Contents: Story = {
 
 /** The folds of a waiting proposal that widens access in two objects: both stand open; a press folds one. */
 export const Folded: Story = {
-  render: () => drawn(implementWidened('person-w14y1'), 'folded', 440),
+  args: { name: 'person-w14y1' },
+  render: (args) => drawn(implementWidened(args.name), 'folded', 440),
   play: async ({ canvasElement }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'true']);
@@ -59,7 +60,7 @@ export const Folded: Story = {
 
 /** The folds of an applied proposal: each stands folded, since nothing of it waits on the person. */
 export const FoldedApplied: Story = {
-  render: () => drawn(rulesMoved('person-dplyg'), 'folded', 440),
+  render: (args) => drawn(rulesMoved(args.name), 'folded', 440),
   play: async ({ canvasElement }) => {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.every((t) => t.getAttribute('aria-expanded') === 'false')).toBe(true);

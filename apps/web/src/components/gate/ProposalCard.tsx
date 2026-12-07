@@ -34,7 +34,7 @@ import { ProposalDiff } from './ProposalDiff';
 type Judgement = 'approve' | 'decline' | 'undo';
 
 /** The form the part is drawn in: the proposal's page, or her chat's narrow card. */
-export type ProposalForm = 'page' | 'chat';
+type ProposalForm = 'page' | 'chat';
 
 /**
  * The proposal `name` of the factory `factory`, read live, in `form`, with Approve, Decline and Propose undo where its phase takes them.
@@ -63,9 +63,9 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
   if (!proposal) {
     if (readGone(error))
       return (
-        <p data-no-proposal={name} className="text-body-medium text-on-surface-variant">
+        <Body size="medium" colorRole="on-surface-variant" component="p" data-no-proposal={name}>
           {factory} has no proposal named {name}: it was never made, or its factory is gone.
-        </p>
+        </Body>
       );
     if (error)
       return (
@@ -76,12 +76,16 @@ export function ProposalCard({ factory, name, form = 'page' }: { factory: string
     return (
       <div data-proposal-reading={name}>
         <Reading label="Reading the proposal…" className="flex flex-col gap-3">
-          <Skeleton className="w-1/2 text-title-medium" />
+          <Title size="medium" component="div">
+            <Skeleton className="w-1/2" />
+          </Title>
           <div className="flex gap-2">
             <Skeleton shape="rectangle" className="h-6 w-20" />
             <Skeleton shape="rectangle" className="h-6 w-16" />
           </div>
-          <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} className="text-body-medium" />
+          <Body size="medium" component="div">
+            <ReadingLines widths={['w-full', 'w-5/6', 'w-2/3']} />
+          </Body>
           <div className="flex gap-2">
             <Skeleton shape="rectangle" className="h-10 w-28" />
             <Skeleton shape="rectangle" className="h-10 w-24" />
@@ -210,7 +214,7 @@ function StatusBox({
             size="small"
             component="p"
             data-proposal-message
-            className={phase === 'failed' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
+            className={box.head === 'failed' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
           >
             {message}
           </Body>

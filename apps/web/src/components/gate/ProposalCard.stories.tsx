@@ -85,7 +85,7 @@ export const Applied: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-undo]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-approve], [data-proposal-decline]')).toBeNull();
-    await expect(canvasElement.querySelector('[data-proposal-facts]')?.textContent).toContain('workflows/build@8');
+    await expect(canvasElement.querySelector('[data-proposal-facts]')?.textContent).toContain('build-8');
     const links = [...canvasElement.querySelectorAll('[data-proposal-contents] a')];
     await expect(links.length).toBeGreaterThan(3);
     for (const link of links) await expect(canvasElement.querySelector(link.getAttribute('href') ?? '#none')).not.toBeNull();

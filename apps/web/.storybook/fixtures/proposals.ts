@@ -17,6 +17,9 @@ export const FACTORY = 'nemia';
 /** The instant every fixture is dated to, so a story draws the same words whatever day it is drawn on. */
 const AT = '2026-11-15T18:00:00.000Z';
 
+/** The phases that follow a decline: the person's, named. */
+const DECLINING: readonly ProposalPhase[] = ['declined'];
+
 /**
  * A proposal of Nemia's that hires an agent into a step of `build`, in `phase`, widening access where `widens` says so; approved by the
  * person once its phase is past waiting.
@@ -42,8 +45,8 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
   status: {
     phase,
     proposedBy: { agent: 'nemia' },
-    ...(PROPOSAL_OFFERS[phase].approve || phase === 'declined' ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
-    ...(phase === 'declined' ? { declinedBy: { user: OWNER_USER, at: AT } } : {}),
+    ...(PROPOSAL_OFFERS[phase].approve || DECLINING.includes(phase) ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
+    ...(DECLINING.includes(phase) ? { declinedBy: { user: OWNER_USER, at: AT } } : {}),
     changes: [{ resource: 'hires', name: 'build.plan', verb: 'update', access: widens ? 'widens' : 'same' }],
     widens,
   },
@@ -423,7 +426,7 @@ export const rulesMoved = (name: string) =>
         { kind: 'Workflow' as const, metadata: { name: 'build', resourceVersion: 'build-7' }, spec: MOVED_NOW.build },
         { kind: 'Workflow' as const, metadata: { name: 'quick', resourceVersion: 'quick-2' }, spec: MOVED_NOW.quick },
       ],
-      revisions: ['factories/nemia@4', 'workflows/build@8', 'workflows/quick@3'],
+      revisions: ['nemia-4', 'build-8', 'quick-3'],
     },
   }) satisfies Proposal;
 

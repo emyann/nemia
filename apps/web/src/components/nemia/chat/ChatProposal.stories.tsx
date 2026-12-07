@@ -19,14 +19,18 @@ const drawn = (p: Proposal) => (
  * A proposal under her words, in the proposal page's own part at 440 px (`4-narrow-chat`): the title at most three lines, each object
  * folded, Approve and Decline or Propose undo, and a link to the whole diff, with no diff of its own.
  */
-const meta: Meta<typeof ChatProposal> = { title: 'Factory/ChatProposal', component: ChatProposal };
+const meta: Meta<typeof ChatProposal> = {
+  title: 'Factory/ChatProposal',
+  component: ChatProposal,
+  args: { factory: FACTORY, name: 'person-w14y1' },
+};
 export default meta;
 
 type Story = StoryObj<typeof ChatProposal>;
 
 /** Waiting and widening access: its widening objects open, Approve and Decline. */
 export const WaitingWidens: Story = {
-  render: () => drawn(implementWidened('person-w14y1')),
+  render: (args) => drawn(implementWidened(args.name)),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-diff]')).toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-widens]')).not.toBeNull();
@@ -41,7 +45,8 @@ export const WaitingWidens: Story = {
 
 /** Applied: Propose undo in place of a judgement. */
 export const Applied: Story = {
-  render: () => drawn(rulesMoved('person-dplyg')),
+  args: { name: 'person-dplyg' },
+  render: (args) => drawn(rulesMoved(args.name)),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-proposal-undo]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-approve], [data-proposal-decline]')).toBeNull();

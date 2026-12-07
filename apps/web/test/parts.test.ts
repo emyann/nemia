@@ -16,7 +16,7 @@ const { CutField } = await import('../src/components/look/CutField.tsx');
 const { CutTag } = await import('../src/components/look/CutTag.tsx');
 const { Pager } = await import('../src/components/look/Pager.tsx');
 const { PageName, Plate } = await import('../src/components/look/Plate.tsx');
-const { StepGraph } = await import('../src/components/look/StepGraph.tsx');
+const { GraphMark } = await import('../src/components/look/GraphMark.tsx');
 const { ScanLines } = await import('../src/components/look/ScanLines.tsx');
 const { Sticker } = await import('../src/components/look/Sticker.tsx');
 const { TextLink } = await import('../src/components/look/TextLink.tsx');
@@ -274,9 +274,9 @@ describe('the cut parts: CutTag, CutFrame, CutField and CutCue, the grain each w
   });
 });
 
-describe("StepGraph, Pager and TextLink: a run's steps as its graph, and the ways off a page", () => {
+describe("GraphMark, Pager and TextLink: a run's steps as its graph, and the ways off a page", () => {
   test("the step graph: one node a step by its mark, at work and waiting on you a size larger, read aloud as a group named, each node told in the kit's tooltip", async () => {
-    const html = await drawn(createElement(StepGraph, { run: graphRun(STEPS) }));
+    const html = await drawn(createElement(GraphMark, { size: 'xs', run: graphRun(STEPS) }));
     assert.match(tagWith(html, 'data-run-steps'), /role="group"/);
     assert.match(html, /aria-label="design verified, implement working, review retry, land waiting"/);
     assert.deepEqual(
@@ -289,7 +289,7 @@ describe("StepGraph, Pager and TextLink: a run's steps as its graph, and the way
       ],
     );
     assert.match(html, /role="img" aria-label="review · retry"[^>]*tabindex="0"/, 'each node a stop of the keyboard, told');
-    const sizeOf = (step: string) => Number(/d="M0,-([\d.]+) /.exec(html.slice(html.indexOf(`data-step="${step}"`)))![1]);
+    const sizeOf = (step: string) => Number(/scale\(([\d.]+)\)/.exec(html.slice(html.indexOf(`data-step="${step}"`)))![1]);
     assert.ok(sizeOf('implement') > sizeOf('design') && sizeOf('land') > sizeOf('design'), 'at work and yours a size larger');
     assert.equal(html.match(/data-step-pulse/g)?.length, 1, 'the step at work alone pulses');
     assert.match(html, /data-step="implement"[\s\S]*?data-step-pulse/, "the pulse is the step at work's");
@@ -302,7 +302,7 @@ describe("StepGraph, Pager and TextLink: a run's steps as its graph, and the way
   test('the step graph with a wrap: each node inside what the wrap gives, its step and state handed, and no tooltip of its own', async () => {
     const wrap = (node: unknown, step: { name: string; state: string }) =>
       createElement('button', { 'data-wrapped': `${step.name} ${step.state}` }, node as ReactElement);
-    const html = await drawn(createElement(StepGraph, { run: graphRun(STEPS), wrap }));
+    const html = await drawn(createElement(GraphMark, { size: 'xs', run: graphRun(STEPS), wrap }));
     assert.match(tagWith(html, 'data-run-steps'), /aria-label="design verified, implement working, review retry, land waiting"/);
     assert.deepEqual(
       [...html.matchAll(/data-step="([^"]+)"[^>]*><button data-wrapped="([^"]+)"/g)].map((m) => [m[1], m[2]]),
@@ -321,26 +321,29 @@ describe("StepGraph, Pager and TextLink: a run's steps as its graph, and the way
       { name: 'implement', ...coded('verified ✓'), note: null, roundDue: false },
       { name: 'review', ...coded('waiting'), note: null, roundDue: false },
     ];
-    const html = await drawn(createElement(StepGraph, { run: graphRun(steps) }));
+    const html = await drawn(createElement(GraphMark, { size: 'xs', run: graphRun(steps) }));
     const markOf = (markup: string, step: string) => /data-mark="([^"]+)"/.exec(tagWith(markup, `data-step="${step}"`))?.[1];
     assert.match(tagWith(html, 'data-step="design"'), /data-state="unverified"/, 'the state is still said as it is');
     assert.equal(markOf(html, 'design'), 'done');
     assert.equal(markOf(html, 'implement'), 'done');
     assert.equal(markOf(html, 'review'), 'todo', 'a step that only waits its turn is hollow');
     const waiting = await drawn(
-      createElement(StepGraph, { run: graphRun([{ name: 'land', ...coded('waiting on r-0'), note: null, roundDue: false }]) }),
+      createElement(GraphMark, {
+        size: 'xs',
+        run: graphRun([{ name: 'land', ...coded('waiting on r-0'), note: null, roundDue: false }]),
+      }),
     );
     assert.equal(markOf(waiting, 'land'), 'waits', 'a step that waits on a run is drawn by its corners');
     assert.match(waiting, /stroke-dasharray:3.2 3.871/);
-    const held = await drawn(createElement(StepGraph, { run: graphRun(steps, true) }));
+    const held = await drawn(createElement(GraphMark, { size: 'xs', run: graphRun(steps, true) }));
     assert.equal(markOf(held, 'review'), 'waits', "a held run's first step not started waits on the hold");
-    const gate = await drawn(createElement(StepGraph, { run: graphRun(STEPS, true) }));
+    const gate = await drawn(createElement(GraphMark, { size: 'xs', run: graphRun(STEPS, true) }));
     assert.match(tagWith(gate, 'data-step="land"'), /data-state="held"/, "a held run's gate is drawn held");
     assert.equal(markOf(gate, 'land'), 'waits', 'and as not started');
     assert.match(html, /aria-label="design done, implement verified, review pending"/, 'read aloud, a check is told from a word');
   });
   test('a run listed without its graph says what to do', async () => {
-    const html = await drawn(createElement(StepGraph, { run: { ...graphRun(STEPS), graph: undefined as never } }));
+    const html = await drawn(createElement(GraphMark, { size: 'xs', run: { ...graphRun(STEPS), graph: undefined as never } }));
     assert.match(html, /data-graph-error/);
     assert.match(html, /restart the api/);
   });
@@ -550,7 +553,7 @@ describe('Run: each size draws what its ladder says and no more, in its tone, an
       const xs = await drawn(createElement(Run, { run: one, size: 'xs', layout: 'card', asOf, among }));
       const mark = /data-mark="([^"]+)"/.exec(xs)?.[1];
       const step = nowOf(one)?.step ?? one.steps.at(-1)!.name;
-      const graph = await drawn(createElement(StepGraph, { run: one }));
+      const graph = await drawn(createElement(GraphMark, { size: 'xs', run: one }));
       const node = new RegExp(`data-step="${step}" data-state="[^"]+" data-mark="([^"]+)"`).exec(graph)?.[1];
       assert.ok(node, `${one.id}: its graph draws ${step}`);
       assert.equal(mark, node, `${one.id}: on ${step}`);
@@ -583,7 +586,7 @@ describe('Run: each size draws what its ladder says and no more, in its tone, an
   });
 });
 
-describe('CutFrame given a ground and no glow, and StepGraph naming its steps', () => {
+describe('CutFrame given a ground and no glow, and GraphMark naming its steps', () => {
   test('a ground replaces the card’s on its ground layer, and glow={false} leaves a yours frame unlit', async () => {
     // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` in the props; a .ts file has no JSX.
     const html = await drawn(createElement(CutFrame, { hue: 'yours', ground: 'bg-background', glow: false, children: 'x' }));
@@ -593,14 +596,14 @@ describe('CutFrame given a ground and no glow, and StepGraph naming its steps', 
   test('named: each step under its node, its agent and what is said of it; without, none', async () => {
     const run = graphRun(STEPS);
     const named = new Map(STEPS.map((step) => [step.name, { agent: `${step.name}-agent`, said: '4m · $1.00' }]));
-    const html = await drawn(createElement(StepGraph, { run, named, width: 600 }));
+    const html = await drawn(createElement(GraphMark, { size: 'm', run, named }));
     assert.deepEqual(
       [...html.matchAll(/data-named="([^"]+)"/g)].map((m) => m[1]),
       STEPS.map((step) => step.name),
     );
     assert.match(html, /design-agent/);
     assert.doesNotMatch(html, /data-fold/, 'no column folds');
-    assert.doesNotMatch(await drawn(createElement(StepGraph, { run })), /data-named/);
+    assert.doesNotMatch(await drawn(createElement(GraphMark, { size: 'xs', run })), /data-named/);
   });
   test('named, forked: two steps in one column, each a lane, are named in boxes of their own', async () => {
     const [design, implement, review, land] = STEPS;
@@ -627,13 +630,12 @@ describe('CutFrame given a ground and no glow, and StepGraph naming its steps', 
       },
     };
     const named = new Map(steps.map((step) => [step.name, { agent: `${step.name}-agent`, said: '' }]));
-    const html = await drawn(createElement(StepGraph, { run, named, width: 600 }));
-    const boxes = [...html.matchAll(/data-named="([^"]+)"[^>]*style="left:([\d.-]+)(?:px)?;top:([\d.-]+)(?:px)?"/g)].map((m) => ({
+    const html = await drawn(createElement(GraphMark, { size: 'm', run, named }));
+    const boxes = [...html.matchAll(/data-named="([^"]+)"[^>]*style="left:([\d.-]+)(?:px)?;top:([\d.-]+)(?:px)?[;"]/g)].map((m) => ({
       name: m[1],
       at: `${m[2]},${m[3]}`,
     }));
     assert.deepEqual(boxes.map((box) => box.name).sort(), steps.map((step) => step.name).sort(), 'each step is named once');
     assert.equal(new Set(boxes.map((box) => box.at)).size, boxes.length, `no two names share a box: ${JSON.stringify(boxes)}`);
-    assert.match(html, /data-named="land"(?:(?!data-named).)*>–<\/span>/s, 'a step with nothing read yet says – for its time and cost');
   });
 });

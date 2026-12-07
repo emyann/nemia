@@ -41,7 +41,7 @@ export { AssigneeLine } from './RunAssignee';
 export { RunMark } from './RunMarks';
 export { type PanelRead } from './RunPanel';
 export { runRecipe } from './run.recipe.ts';
-export { StepGraph } from './StepGraph';
+export { GraphMark } from './GraphMark';
 export { ScanLines } from './ScanLines';
 export { StatTile } from './StatTile';
 export { Sticker } from './Sticker';

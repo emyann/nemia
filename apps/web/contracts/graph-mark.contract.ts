@@ -10,8 +10,9 @@
  * A line says whether it has happened: a walked edge is solid, a choice not made yet dashed, a lane not taken dashed and faded, a loop
  * gone round solid violet. Without a run, every line is ink: solid where the next node always runs, dashed for a route or a loop.
  */
-import { type Implementation, spec } from '@emyann/tsverify';
+import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { NodeKind } from 'objects';
+import { columnsOf } from '../src/lib/markColumns.ts';
 import type { StepMark } from './step-mark.contract.ts';
 
 /** How large a graph is drawn: `xs` no names, `s` names in small caps, `m` names with what is said under each. */
@@ -35,8 +36,6 @@ export type MarkLine = { from: string; to: string; kind: 'after' | 'loop' | 'rou
 /** A graph laid out: every node, every line, the room they take, and the cycle that left it with no line, said; null for none. */
 export type MarkLayout = { points: MarkPoint[]; lines: MarkLine[]; width: number; height: number; cycle: string | null };
 
-const pointOf = (layout: MarkLayout, name: string) => layout.points.find((point) => point.name === name);
-
 const drawnEdge = (nodes: readonly MarkNode[], edge: MarkEdge) =>
   edge.kind !== 'input' && nodes.some((node) => node.name === edge.from) && nodes.some((node) => node.name === edge.to);
 
@@ -44,8 +43,58 @@ const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'rou
 
 const unordered = (edges: readonly MarkEdge[] | null, layout: MarkLayout) => edges === null || layout.cycle !== null;
 
+/**
+ * What `markLayout` leans on of the layering it calls (`columnsOf`, `lib/markColumns.ts`, which reads `lib/layout.ts`'s `layers` and a
+ * `catch` the verifier does not read), declared here and held on real graphs by `test/graph-mark.test.ts` (`brokenOn`): without edges
+ * there are no columns; with a cycle there are none and it is said; else each node stands in one column once, right of every node an
+ * `after` or `route` edge between two nodes comes from.
+ */
+export const columnsAssumed = assume<
+  [names: readonly string[], edges: readonly MarkEdge[] | null],
+  { columns: string[][] | null; cycle: string | null }
+>(columnsOf, {
+  pure: true,
+  ensures: {
+    noEdgesNoColumns: {
+      description: 'A graph listed without its edges has no columns and no cycle',
+      condition: ({ input: [, edges], output }) => edges !== null || (output.columns === null && output.cycle === null),
+    },
+    aCycleHasNoColumns: {
+      description: 'A cycle leaves no columns, and a graph with edges has columns exactly when it has none',
+      condition: ({ input: [, edges], output }) => edges === null || (output.columns === null) === (output.cycle !== null),
+    },
+    eachNodeInOneColumnOnce: {
+      description: 'Each node stands in one column, once',
+      condition: ({ input: [names], output }) =>
+        output.columns === null ||
+        (names.every((name) => output.columns?.some((column) => column.includes(name))) &&
+          output.columns.every((column, c) =>
+            column.every(
+              (name, i) =>
+                column.every((other, j) => i === j || other !== name) && output.columns?.every((one, d) => c === d || !one.includes(name)),
+            ),
+          )),
+    },
+    rightOfWhatItWaitsOn: {
+      description: 'A node stands right of every node an after or route edge between two nodes comes from',
+      condition: ({ input: [names, edges], output }) =>
+        output.columns === null ||
+        (edges ?? []).every(
+          (edge) =>
+            !ordering(edge) ||
+            !names.includes(edge.from) ||
+            !names.includes(edge.to) ||
+            output.columns?.every((to, i) =>
+              output.columns?.every((from, j) => !(to.includes(edge.to) && from.includes(edge.from)) || j < i),
+            ),
+        ),
+    },
+  },
+});
+
 const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize) => MarkLayout>({
-  requires: ({ input: [nodes] }) => nodes.every((node, i) => nodes.findIndex((other) => other.name === node.name) === i),
+  open: ['output.cycle'],
+  requires: ({ input: [nodes] }) => nodes.every((node, i) => nodes.every((other, j) => i === j || other.name !== node.name)),
   ensures: {
     everyNodeDrawnOnce: {
       description: 'Every node of the graph is drawn, once, by its kind: none is folded or left out',
@@ -55,8 +104,7 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
     },
     noTwoShareAPlace: {
       description: 'No two nodes stand at the same place',
-      condition: ({ output }) =>
-        output.points.every((p, i) => output.points.every((q, j) => i === j || p.x !== q.x || p.y !== q.y)),
+      condition: ({ output }) => output.points.every((p, i) => output.points.every((q, j) => i === j || p.x !== q.x || p.y !== q.y)),
     },
     insideItsBox: {
       description: 'Every node stands inside the room the graph takes: the graph is as wide and as tall as what it draws',
@@ -65,8 +113,7 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
     },
     aColumnIsOneUpright: {
       description: 'The nodes of one column share their x, and no two columns do',
-      condition: ({ output }) =>
-        output.points.every((p) => output.points.every((q) => (p.column === q.column) === (p.x === q.x))),
+      condition: ({ output }) => output.points.every((p) => output.points.every((q) => (p.column === q.column) === (p.x === q.x))),
     },
     rightOfWhatItWaitsOn: {
       description: 'Laid out by its edges, a node stands in a column right of every node its after and route edges come from',
@@ -76,7 +123,7 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
           (edge) =>
             !ordering(edge) ||
             !drawnEdge(nodes, edge) ||
-            (pointOf(output, edge.from)?.column ?? 0) < (pointOf(output, edge.to)?.column ?? 0),
+            output.points.every((p) => output.points.every((q) => p.name !== edge.from || q.name !== edge.to || p.column < q.column)),
         ),
     },
     everyEdgeButInputIsALine: {
@@ -101,7 +148,7 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
       condition: ({ input: [nodes, edges], output }) =>
         !unordered(edges, output) ||
         (output.lines.length === 0 &&
-          output.points.every((point) => point.row === 0 && point.column === nodes.findIndex((node) => node.name === point.name))),
+          output.points.every((point) => point.row === 0 && nodes.some((node, i) => node.name === point.name && point.column === i))),
     },
     aCycleOnlyOfEdges: {
       description: 'A graph listed without its edges is said to hold no cycle: what to do about it is the part’s to say',
@@ -120,7 +167,8 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
       condition: ({ input: [, , size], output }) => size === 's' || output.points.every((point) => point.label !== 'side'),
     },
     aSideNameOnlyForAnEnd: {
-      description: 'A node named at its side is an end of the graph: no after or route edge leaves it, and nothing stands right of it in its row',
+      description:
+        'A node named at its side is an end of the graph: no after or route edge leaves it, and nothing stands right of it in its row',
       condition: ({ input: [nodes, edges], output }) =>
         output.points.every(
           (point) =>
@@ -139,7 +187,13 @@ export type MarkLayoutOf = Implementation<typeof markLayoutSpec>;
  * A line as rule C reads it: its kind, the marks of the nodes at its ends (null for a workflow alone), whether it is a lane not taken,
  * and whether it is a loop gone round.
  */
-export type MarkLineFacts = { kind: 'after' | 'loop' | 'route'; from: StepMark | null; to: StepMark | null; untaken: boolean; goneRound: boolean };
+export type MarkLineFacts = {
+  kind: 'after' | 'loop' | 'route';
+  from: StepMark | null;
+  to: StepMark | null;
+  untaken: boolean;
+  goneRound: boolean;
+};
 
 /** The ink a line is drawn in: the walked line's, the quieter one of a line ahead, or the hue of work for a loop gone round. */
 export type LineInk = 'gone' | 'ahead' | 'alive';
@@ -148,8 +202,7 @@ export type LineInk = 'gone' | 'ahead' | 'alive';
 export type LineDrawn = { dashed: boolean; ink: LineInk; faded: boolean };
 
 /** The marks of a node the run has reached: done, at work, waiting on you, failed or stopped. */
-const started = (mark: StepMark | null) =>
-  mark === 'done' || mark === 'alive' || mark === 'yours' || mark === 'failure' || mark === 'rest';
+const started = (mark: StepMark | null) => mark === 'done' || mark === 'alive' || mark === 'yours' || mark === 'failure' || mark === 'rest';
 
 /** The run walked the edge: the node it leaves is done and the one it enters has started. */
 const walked = (line: MarkLineFacts) => line.from === 'done' && started(line.to);
@@ -178,17 +231,19 @@ const markLineSpec = spec<(line: MarkLineFacts) => LineDrawn>({
     aChoiceNotMadeIsDashed: {
       description: 'A route the run has not walked and its condition has not turned down is dashed, in the quieter ink, not faded',
       condition: ({ input: [line], output }) =>
-        !ofARun(line) || line.kind !== 'route' || line.untaken || walked(line) || (output.dashed && output.ink === 'ahead' && !output.faded),
+        !ofARun(line) ||
+        line.kind !== 'route' ||
+        line.untaken ||
+        walked(line) ||
+        (output.dashed && output.ink === 'ahead' && !output.faded),
     },
     aLaneNotTakenFades: {
       description: 'A lane its condition did not take stays dashed and fades',
-      condition: ({ input: [line], output }) =>
-        !ofARun(line) || !line.untaken || (output.dashed && output.faded && output.ink === 'ahead'),
+      condition: ({ input: [line], output }) => !ofARun(line) || !line.untaken || (output.dashed && output.faded && output.ink === 'ahead'),
     },
     aLoopGoneRoundIsSolidViolet: {
       description: 'A loop the run has gone round is solid, in the hue of work',
-      condition: ({ input: [line], output }) =>
-        !ofARun(line) || !line.goneRound || (!output.dashed && output.ink === 'alive'),
+      condition: ({ input: [line], output }) => !ofARun(line) || !line.goneRound || (!output.dashed && output.ink === 'alive'),
     },
     aLoopNotGoneRoundIsDashed: {
       description: 'A loop the run has not gone round is dashed, in the quieter ink',

@@ -40,6 +40,22 @@ export const ROW_HEIGHT = 150;
  * @param steps The run's steps, each with the steps it waits on.
  */
 export function layers(steps: readonly StepEdges[]) {
+  const { columns, stuck } = layering(steps);
+  if (stuck.length > 0) throw new Error(cycleSaid(stuck));
+  return columns;
+}
+
+/** What a cycle among `stuck` says: the steps have no order to be drawn in. */
+export const cycleSaid = (stuck: readonly string[]) =>
+  `The steps' \`after\` go round in a cycle among ${stuck.join(', ')}, so they have no order to be drawn in. ` +
+  'A start refuses a folder like that; look at what changed in the workflow folder since the run started.';
+
+/**
+ * `layers`' work without its throw: the columns, left first, and the steps a cycle left unplaced (none, where there is no cycle; the
+ * columns are then empty).
+ * @param steps The run's steps, each with the steps it waits on.
+ */
+export function layering(steps: readonly StepEdges[]) {
   const order = new Map<string, number>();
   const afterOf = new Map<string, readonly string[]>();
   for (const step of steps) {
@@ -50,40 +66,26 @@ export function layers(steps: readonly StepEdges[]) {
   const names = [...order.keys()];
 
   const parents = new Map(names.map((name) => [name, [...new Set(afterOf.get(name))].filter((p) => order.has(p))]));
-  const children = new Map(names.map((name) => [name, [] as string[]]));
-  for (const [name, ps] of parents) for (const p of ps) children.get(p)!.push(name);
 
-  const depthOf = new Map<string, number>();
-  const waiting = new Map(names.map((name) => [name, parents.get(name)!.length]));
-  const taken = names.filter((name) => waiting.get(name) === 0);
-  for (const name of taken) depthOf.set(name, 0);
-  for (let i = 0; i < taken.length; i++) {
-    const name = taken[i];
-    for (const child of children.get(name)!) {
-      depthOf.set(child, Math.max(depthOf.get(child) ?? 0, depthOf.get(name)! + 1));
-      waiting.set(child, waiting.get(child)! - 1);
-      if (waiting.get(child) === 0) taken.push(child);
-    }
-  }
-  if (taken.length < names.length) {
-    const stuck = names.filter((name) => waiting.get(name)! > 0);
-    throw new Error(
-      `The steps' \`after\` go round in a cycle among ${stuck.join(', ')}, so they have no order to be drawn in. ` +
-        'A start refuses a folder like that; look at what changed in the workflow folder since the run started.',
-    );
-  }
+  let depthOf = new Map(names.map((name) => [name, 0]));
+  for (let pass = 0; pass < 2 * names.length; pass++)
+    depthOf = new Map(names.map((name) => [name, Math.max(0, ...parents.get(name)!.map((p) => depthOf.get(p)! + 1))]));
+  const stuck = names.filter((name) => depthOf.get(name)! >= names.length);
+  if (stuck.length > 0) return { columns: [] as string[][], stuck };
 
-  const columns: string[][] = [];
-  for (const name of names) (columns[depthOf.get(name)!] ??= []).push(name);
+  const depths = names.map((name) => depthOf.get(name)!).sort((a, b) => b - a);
+  const deepest = depths[0] ?? -1;
+  const columns: string[][] = Array.from({ length: deepest + 1 }, (_, d) => names.filter((name) => depthOf.get(name) === d));
   const place = new Map<string, number>();
-  columns.forEach((column, c) => {
-    if (c > 0) {
-      const pull = (name: string) => mean(parents.get(name)!.map((p) => place.get(p)!));
-      column.sort((a, b) => pull(a) - pull(b) || order.get(a)! - order.get(b)!);
-    }
-    column.forEach((name, i) => place.set(name, i - (column.length - 1) / 2));
-  });
-  return columns;
+  const ordered: string[][] = [];
+  for (let c = 0; c < columns.length; c++) {
+    const column = columns[c];
+    const pull = (name: string) => mean(parents.get(name)!.map((p) => place.get(p)!));
+    const sorted = c > 0 ? [...column].sort((a, b) => pull(a) - pull(b) || order.get(a)! - order.get(b)!) : column;
+    for (let i = 0; i < sorted.length; i++) place.set(sorted[i], i - (sorted.length - 1) / 2);
+    ordered.push(sorted);
+  }
+  return { columns: ordered, stuck: [] as string[] };
 }
 
 /**

@@ -1,0 +1,529 @@
+import type { RunView } from '@/lib/api/judged';
+import type { GraphEdge, RunGraph } from '@/lib/api/graph';
+import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { edgesOf } from '@/lib/canvas';
+import { flowSteps, GEOMETRY, markLayout, markLine, UNGRAPHED, type GraphGate } from '@/lib/graphMark';
+import type { MarkNode, MarkSize } from '../../../contracts/graph-mark.contract';
+import type { Frozen } from '@/lib/frozen';
+import { paint } from '@/lib/meaning';
+import { railSaid, railStates } from '@/lib/runWords';
+import type { StepState } from '@/lib/status';
+import { markInHand, stepMark, waitsNow, type StepMark } from '@/lib/stepMark';
+import { EACH_WORD, NODE_WORDS, stateWordsOf } from '@/lib/words';
+import { Body, Focusable, Label, TooltipTrigger } from '@/components/ui/ds';
+import { HeldTooltip } from './HeldTooltip';
+import { cn, focusRing } from '@/components/ui/ds/utils';
+
+/** What a run's graph says under a step's node at M: its agent, and a line of its own, its time and cost. */
+type StepNamed = { agent: string | null; said: string };
+
+/** The ink of a step's name under its node: the step's own hue where it is at work, waits on you or failed, else quiet. */
+const NAME_INK: Partial<Record<StepMark, string>> = {
+  alive: 'text-alive',
+  yours: 'text-yours',
+  failure: 'text-failure',
+  off: 'text-outline',
+  rest: 'text-on-surface-variant',
+};
+
+/** A step of the run as the graph reads it: its name, its codes, its note and whether its next round is due. */
+type GraphStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'note' | 'roundDue'>;
+
+/** The run the graph draws: its steps, its graph, its gates, when it was called off, its hold and who has it in hand. */
+export type GraphRun = {
+  steps: readonly GraphStep[];
+  graph: Frozen<RunGraph>;
+  gates: readonly GraphGate[];
+  cancelledAt: string | null;
+} & {
+  holding?: RunView['holding'];
+  assignee?: RunView['assignee'];
+};
+
+/** A workflow drawn alone: its graph, every node with its kind, and its gates. */
+export type GraphWorkflow = { graph: Frozen<ObjectGraph>; gates: readonly GraphGate[] };
+
+/** A step as a wrap is handed it: its name, its state, and what it waits on. */
+type WrappedStep = { name: string; state: StepState; on: WaitOn | null };
+
+/** What wraps a run's node. */
+export type GraphWrap = (node: ReactNode, step: WrappedStep) => ReactNode;
+
+/** The line that has been walked: solid. */
+const GONE = 'var(--md-sys-color-outline)';
+/** The line still ahead, a loop not gone round, a route not taken: dashed, quieter. */
+const AHEAD = 'var(--md-sys-color-outline-variant)';
+/** A line the run has gone round: the hue of work, a little quieter. */
+const ROUND = `color-mix(in srgb, ${paint.alive} 70%, transparent)`;
+/** The ink of a graph with no run: the page's own. */
+const INK = 'var(--md-sys-color-on-surface-variant)';
+
+/** A diamond of half-width `s` about the origin, its path starting at its top corner. */
+const diamond = (s: number) => `M0,${-s} L${s},0 L0,${s} L${-s},0 Z`;
+
+/**
+ * How a node's mark is painted: done filled sage, alive and yours filled in their hue with a still glow, failure filled red; a step
+ * not started hollow, by its corners alone where it waits on something now; a route passed by dotted and small; the rest a quiet fill.
+ * A filled mark is edged in its own hue.
+ * @param mark The node's mark.
+ */
+export function markPaint(mark: StepMark) {
+  if (mark === 'done') return { fill: paint.sage, stroke: paint.sage };
+  if (mark === 'alive') return { fill: paint.alive, stroke: paint.alive, filter: `drop-shadow(0 0 4px ${paint.alive})` };
+  if (mark === 'yours') return { fill: paint.yours, stroke: paint.yours, filter: `drop-shadow(0 0 3px ${paint.yours})` };
+  if (mark === 'failure') return { fill: paint.failure, stroke: paint.failure };
+  if (mark === 'waits') return { fill: 'none', stroke: GONE, strokeDasharray: '3.2 3.871', strokeDashoffset: 1.6 };
+  if (mark === 'todo') return { fill: 'none', stroke: GONE };
+  if (mark === 'off') return { fill: 'none', stroke: AHEAD, strokeDasharray: '1.6 1.6' };
+  const grey = `color-mix(in srgb, ${paint.grey} 45%, transparent)`;
+  return { fill: grey, stroke: grey };
+}
+
+/** An outline with no inside (two chevrons) takes its mark's hue as a stroke of two pixels, and a hollow mark's line as it is. */
+const openPaint = (mark: StepMark) => {
+  const filled: CSSProperties = markPaint(mark);
+  return { ...filled, fill: 'none', strokeWidth: filled.fill === 'none' ? 1.6 : 2 };
+};
+
+/** A mark that is filled: its tray's inner line is drawn dark on it. */
+const isFilled = (mark: StepMark) => markPaint(mark).fill !== 'none';
+
+/** The shape of each kind of node about the origin, 16 wide at scale 1: a step a diamond, a condition a circle, and so on. */
+function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
+  const fill = mark === null ? { fill: 'var(--md-sys-color-surface-container)', stroke: 'currentColor' } : markPaint(mark);
+  const base = { 'data-node': '', 'data-kind': kind, strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke', style: fill } as const;
+  if (kind === 'condition') return <circle r={6.6} {...base} />;
+  if (kind === 'workflow')
+    return (
+      <path
+        d="M-7,-6 L-1,0 L-7,6 M0,-6 L6,0 L0,6"
+        {...base}
+        strokeLinejoin="miter"
+        strokeWidth={1.6}
+        style={mark === null ? { fill: 'none', stroke: 'currentColor' } : openPaint(mark)}
+      />
+    );
+  if (kind === 'card')
+    return (
+      <>
+        <path d="M-7,0.5 L-4.6,-5.5 H4.6 L7,0.5 V5.5 H-7 Z" {...base} strokeLinejoin="miter" />
+        <path
+          d="M-7,0.5 H-2.6 L-1.6,2.6 H1.6 L2.6,0.5 H7"
+          fill="none"
+          strokeWidth={1.4}
+          vectorEffect="non-scaling-stroke"
+          strokeLinejoin="miter"
+          style={{ stroke: mark !== null && isFilled(mark) ? 'var(--md-sys-color-surface-container)' : (fill.stroke ?? 'currentColor') }}
+        />
+      </>
+    );
+  if (kind === 'command') return <path d="M-6.2,-6.2 L3.2,-6.2 L6.2,-3.2 L6.2,6.2 L-6.2,6.2 Z" {...base} strokeLinejoin="miter" />;
+  if (kind === 'wait') return <path d="M-6.8,-7.2 L6.8,-7.2 L0,0 L6.8,7.2 L-6.8,7.2 L0,0 Z" {...base} strokeLinejoin="miter" />;
+  return <path d={diamond(8)} {...base} strokeLinejoin="miter" />;
+}
+
+/**
+ * One node's outline in a box 28 square about its centre, grown by its scale `k` (a node at work or waiting on you ×1.15, by a
+ * transform and never by the layout): stacked where it starts one run for each item, ringed where it is at work (`pulse.css`).
+ */
+function NodeShape({ kind, mark, k, each }: { kind: NodeKind; mark: StepMark | null; k: number; each: boolean }) {
+  const grown = mark === 'alive' || mark === 'yours' ? 1.15 : 1;
+  const ring = kind === 'step' ? diamond(7.4) : 'M-7.4,0 a7.4,7.4 0 1,0 14.8,0 a7.4,7.4 0 1,0 -14.8,0';
+  return (
+    <svg width="28" height="28" viewBox="-14 -14 28 28" aria-hidden="true" className="pointer-events-none overflow-visible">
+      <g data-grow style={{ transform: `scale(${k * grown})` }}>
+        {mark === 'alive' && (
+          <path data-step-pulse d={ring} fill="none" stroke={paint.alive} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+        )}
+        {each && (
+          <g data-each transform="translate(3.2 -3.2)" opacity={0.55}>
+            <Outline kind={kind} mark={mark} />
+          </g>
+        )}
+        <Outline kind={kind} mark={mark} />
+      </g>
+    </svg>
+  );
+}
+
+/**
+ * A step's mark alone, 12 pixels square: the diamond its node is drawn by (`markPaint`), for a run named by the step it is on.
+ * @param mark The step's mark.
+ */
+export function MarkDiamond({ mark }: { mark: StepMark }) {
+  return (
+    <svg data-mark={mark} width="12" height="12" viewBox="-6 -6 12 12" aria-hidden="true" className="shrink-0 overflow-visible">
+      <path d={diamond(4.2)} strokeWidth={1.3} strokeLinejoin="miter" style={markPaint(mark)} />
+    </svg>
+  );
+}
+
+/** A node not wrapped: a focusable mark whose words the kit's tooltip says, on hover and on focus. */
+function Told({ said, children }: { said: string; children: ReactNode }) {
+  return (
+    <TooltipTrigger delay={300}>
+      <Focusable>
+        <span
+          role="img"
+          aria-label={said}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard opens the step's tooltip by focusing it
+          tabIndex={0}
+          className={cn('grid size-full place-items-center outline-none', focusRing())}
+        >
+          {children}
+        </span>
+      </Focusable>
+      <HeldTooltip>{said}</HeldTooltip>
+    </TooltipTrigger>
+  );
+}
+
+/** The round a loop's label says a run is on, 1 before it has gone round. */
+const roundOf = (label: string | null) => Number(/^round (\d+)/.exec(label ?? '')?.[1] ?? 1);
+
+/** A step's rail word, as the rail says it. */
+const wordOf = (step: WrappedStep | undefined, held: boolean) => (step ? stateWordsOf(step.state, step.on, held).rail : '');
+
+/** What a workflow node says under its name at M: its agent is not served, so its kind's word. */
+const kindWord = (node: { kind: NodeKind; forEach?: string }) => (node.forEach !== undefined ? EACH_WORD : NODE_WORDS[node.kind]);
+
+/** The graph's edges a run draws or lays out: every kind but an input's, which no graph draws. */
+const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined) =>
+  Array.isArray((graph as { edges?: unknown } | undefined)?.edges)
+    ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'input') as GraphEdge[])
+    : null;
+
+/** A name written under its node, centred on `x`, or at its side; a workflow's word is mono and underlined, as a link is. */
+function Written({
+  node,
+  x,
+  y,
+  h,
+  size,
+  side,
+  pitch,
+  ink,
+  under,
+}: {
+  node: { name: string; word: string; kind: NodeKind };
+  x: number;
+  y: number;
+  h: number;
+  size: MarkSize;
+  side: boolean;
+  pitch: number;
+  ink?: string;
+  under: ReadonlyArray<{ text: string; quiet?: boolean }>;
+}) {
+  const link = node.kind === 'workflow';
+  const style: CSSProperties = side
+    ? { left: x + h + 6, top: y - (link ? 7 : 6) }
+    : { left: x - pitch / 2, top: y + h + 4, width: pitch, textAlign: 'center' };
+  return (
+    <span
+      data-named={node.name}
+      data-label={side ? 'side' : 'below'}
+      className={cn('absolute flex flex-col leading-tight', side ? 'whitespace-nowrap' : 'items-center')}
+      style={style}
+    >
+      {link ? (
+        <Body
+          size="small"
+          component="span"
+          title={node.word}
+          className={cn('truncate font-mono underline underline-offset-2', ink ?? 'text-on-surface', size === 'm' && 'text-body-medium')}
+        >
+          {node.word}
+        </Body>
+      ) : (
+        <Label size="small" component="span" title={node.word} className={cn('max-w-full truncate uppercase', ink ?? 'text-on-surface')}>
+          {node.word}
+        </Label>
+      )}
+      {under.map((line) => (
+        <Body
+          key={line.text}
+          size="small"
+          component="span"
+          colorRole="on-surface-variant"
+          title={line.text}
+          className={cn('max-w-full truncate', line.quiet && 'font-mono')}
+        >
+          {line.text}
+        </Body>
+      ))}
+    </span>
+  );
+}
+
+type GraphMarkProps = { size: MarkSize; className?: string } & (
+  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined }
+  | { workflow: GraphWorkflow; run?: undefined; wrap?: undefined; named?: undefined }
+);
+
+/** What a graph is drawn from: its layout, each run step's mark, and what its lines and labels read. */
+function factsOf({ size, run, workflow }: GraphMarkProps) {
+  const held = run?.holding != null;
+  const cancelled = run ? run.cancelledAt !== null : false;
+  const graph = run ? run.graph : workflow.graph;
+  const edges = drawnEdges(graph);
+  const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
+  const nodes: Array<MarkNode & { forEach?: string }> = Array.isArray(served)
+    ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
+    : (run?.steps ?? []).map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
+  const layout = markLayout(nodes, edges, size);
+  const drawn = run ? railStates(run.steps, cancelled, held) : [];
+  const at = new Map(
+    drawn.map((step, i) => [step.name, { step, mark: markInHand(stepMark(step.state, waitsNow(drawn, i, held)), run?.assignee != null) }]),
+  );
+  const canvas = new Map(
+    run && edges ? edgesOf({ ...run.graph, edges } as Frozen<RunGraph>, flowSteps(run)).map((edge) => [edge.id, edge]) : [],
+  );
+  const sentence = run
+    ? railSaid(run.steps, cancelled, held)
+    : `workflow: ${nodes.map((one) => `${one.name} (${one.kind === 'workflow' ? `hands off to ${one.word}` : one.kind})`).join(', ')}`;
+  return { held, edges, nodes, layout, at, canvas, sentence, error: edges === null ? UNGRAPHED : layout.cycle };
+}
+
+type Facts = ReturnType<typeof factsOf>;
+
+/** A node's mark: a run step's, hollow for a node the run lists no step of, and none for a workflow alone. */
+const markOf = (facts: Facts, run: boolean, name: string) => facts.at.get(name)?.mark ?? (run ? ('todo' as const) : null);
+
+/** One line of the graph, by what rule C says of it (`markLine`). */
+function Line({ facts, run, line }: { facts: Facts; run: boolean; line: Facts['layout']['lines'][number] }) {
+  const key = `${line.kind === 'loop' ? 'loop:' : ''}${line.from}->${line.to}`;
+  const edge = facts.canvas.get(key);
+  const how = markLine({
+    kind: line.kind,
+    from: run ? markOf(facts, run, line.from) : null,
+    to: run ? markOf(facts, run, line.to) : null,
+    untaken: line.kind === 'route' && edge?.untaken === true,
+    goneRound: line.kind === 'loop' && edge?.label != null,
+  });
+  const stroke = how.ink === 'alive' ? ROUND : how.ink === 'ahead' ? AHEAD : run ? GONE : INK;
+  return (
+    <g
+      data-arrow={key}
+      data-state={how.ink}
+      data-dashed={String(how.dashed)}
+      data-faded={how.faded ? '' : undefined}
+      data-loop-taken={line.kind === 'loop' ? String(edge?.label != null) : undefined}
+    >
+      <path
+        d={line.path}
+        fill="none"
+        stroke={stroke}
+        strokeWidth={1.2}
+        strokeDasharray={how.dashed ? '4 3' : undefined}
+        opacity={how.faded ? 0.35 : 1}
+      />
+    </g>
+  );
+}
+
+/** A gate's tick after its step, yellow where that step waits on you. */
+function Gate({ facts, run, step, k }: { facts: Facts; run: boolean; step: string; k: number }) {
+  const one = facts.layout.points.find((point) => point.name === step);
+  if (!one) return null;
+  const ink = markOf(facts, run, step) === 'yours' ? paint.yours : run ? GONE : INK;
+  return (
+    <line data-gate={step} x1={one.x + 11.5 * k} x2={one.x + 11.5 * k} y1={one.y - 6 * k} y2={one.y + 6 * k} strokeWidth={2} stroke={ink} />
+  );
+}
+
+/** The graph's lines, each once, and each gate's tick after its step. */
+function Lines({ facts, run, gates, k }: { facts: Facts; run: boolean; gates: readonly GraphGate[]; k: number }) {
+  const { layout } = facts;
+  const once = layout.lines.filter(
+    (line, i) => layout.lines.findIndex((other) => other.kind === line.kind && other.from === line.from && other.to === line.to) === i,
+  );
+  return (
+    <svg
+      width={layout.width}
+      height={layout.height}
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-0 overflow-visible"
+    >
+      {once.map((line) => (
+        <Line key={`${line.kind}:${line.from}->${line.to}`} facts={facts} run={run} line={line} />
+      ))}
+      {gates.map((gate) => (
+        <Gate key={gate.step} facts={facts} run={run} step={gate.step} k={k} />
+      ))}
+    </svg>
+  );
+}
+
+/** A node's holder, 28 square about its centre: its outline, inside `wrap` or the kit's tooltip where it is a step of a run. */
+function Node({ facts, name, props }: { facts: Facts; name: string; props: GraphMarkProps }) {
+  const one = facts.layout.points.find((point) => point.name === name)!;
+  const info = facts.nodes.find((node) => node.name === name);
+  const own = facts.at.get(name);
+  const shape = (
+    <NodeShape
+      kind={one.kind}
+      mark={markOf(facts, props.run !== undefined, name)}
+      k={GEOMETRY[props.size].k}
+      each={info?.forEach !== undefined}
+    />
+  );
+  const inside =
+    props.run && own ? (
+      props.wrap ? (
+        <Fragment>{props.wrap(shape, own.step)}</Fragment>
+      ) : (
+        <Told said={`${own.step.name} · ${wordOf(own.step, facts.held)}`}>{shape}</Told>
+      )
+    ) : (
+      shape
+    );
+  return (
+    <div
+      data-step={props.run ? name : undefined}
+      data-state={own?.step.state}
+      data-mark={own?.mark}
+      data-kind={one.kind}
+      className="absolute grid place-items-center"
+      style={{ left: one.x - 14, top: one.y - 14, width: 28, height: 28 }}
+    >
+      {inside}
+    </div>
+  );
+}
+
+/** What is under a node's name at M: a run's agent and state word, a workflow's kind word, and the line of its own. */
+function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | undefined) {
+  const info = facts.nodes.find((node) => node.name === name)!;
+  const sub = run ? [named?.agent, wordOf(facts.at.get(name)?.step, facts.held)].filter(Boolean).join(' · ') : kindWord(info);
+  const lines: Array<{ text: string; quiet?: boolean }> = [];
+  if (sub) lines.push({ text: sub });
+  if (named?.said) lines.push({ text: named.said, quiet: true });
+  return lines;
+}
+
+/** The loops' counts above the row, and at M the route words at the foot of each route's line. */
+function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
+  const { layout } = facts;
+  const g = GEOMETRY[props.size];
+  const at = (name: string) => layout.points.find((point) => point.name === name);
+  const loops = layout.lines.filter((line) => line.kind === 'loop');
+  const routes = new Map<string, string[]>();
+  for (const edge of facts.edges ?? [])
+    if (edge.kind === 'route') routes.set(`${edge.from}->${edge.to}`, [...(routes.get(`${edge.from}->${edge.to}`) ?? []), edge.route]);
+  const rounds = new Map<string, number>(
+    (facts.edges ?? []).flatMap((edge) =>
+      edge.kind === 'loop' ? [[`loop:${edge.from}->${edge.to}`, edge.rounds] as [string, number]] : [],
+    ),
+  );
+  const m = props.size === 'm';
+  return (
+    <>
+      {loops.map((line, i) => {
+        const [a, b] = [at(line.from), at(line.to)];
+        if (!a || !b) return null;
+        const key = `loop:${line.from}->${line.to}`;
+        const count = rounds.get(key) ?? 0;
+        return (
+          <Body
+            key={key}
+            size="small"
+            component="span"
+            colorRole="on-surface-variant"
+            data-loop-label={key}
+            className="absolute -translate-x-1/2 font-mono whitespace-nowrap leading-none"
+            style={{ left: (a.x + b.x) / 2, top: Math.min(a.y, b.y) - g.h - g.loopUp - (m ? 11 : 9) - 4 * i }}
+          >
+            {props.run ? `${roundOf(facts.canvas.get(key)?.label ?? null)}/${count}` : `×${count}`}
+          </Body>
+        );
+      })}
+      {m &&
+        [...routes].map(([key, words]) => {
+          const to = at(key.split('->')[1] ?? '');
+          if (!to) return null;
+          return (
+            <Body
+              key={key}
+              size="small"
+              component="span"
+              colorRole="on-surface-variant"
+              data-route-word={key}
+              className="absolute -translate-x-full font-mono whitespace-nowrap leading-none"
+              style={{ left: to.x - g.h - 6, top: to.y - 15 }}
+            >
+              {words.join(' · ')}
+            </Body>
+          );
+        })}
+    </>
+  );
+}
+
+/**
+ * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
+ * or `m` (names, what is under each, route words, rounds). Given a `workflow` alone it draws the shape in ink; given a `run` it paints
+ * each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its natural width:
+ * nothing is folded, and a graph wider than its room scrolls inside its box. Each kind has its outline (a step a diamond, a condition a
+ * circle, a workflow two chevrons named by the workflow it starts, a card a tray, a command a cut square, a wait an hourglass), a gate a
+ * tick, a node that runs once for each item stacked, a loop above the row with its count. A line is solid where walked, dashed for a
+ * choice not made, dashed and faded for a lane not taken, solid violet for a loop gone round (`markLine`). A run's graph is read aloud
+ * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
+ * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
+ * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
+ * `wrap` for what wraps its nodes and, at M, `named` for each step's agent and the line of its own) or `workflow` (a workflow alone).
+ */
+export function GraphMark(props: GraphMarkProps) {
+  const { size, className, run } = props;
+  const facts = factsOf(props);
+  const { layout } = facts;
+  const g = GEOMETRY[size];
+  return (
+    <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
+      <div className="-my-3 max-w-full overflow-x-auto py-3">
+        <div
+          role="group"
+          aria-label={facts.sentence}
+          data-run-steps={run ? '' : undefined}
+          data-workflow-steps={run ? undefined : ''}
+          data-graph-mark={run ? 'run' : 'workflow'}
+          data-size={size}
+          className="relative shrink-0 text-on-surface"
+          style={{ width: layout.width, height: layout.height }}
+        >
+          <Lines facts={facts} run={run !== undefined} gates={run ? run.gates : props.workflow.gates} k={g.k} />
+          {layout.points.map((one) => (
+            <Node key={one.name} facts={facts} name={one.name} props={props} />
+          ))}
+          {size !== 'xs' &&
+            layout.points.map((one) => {
+              const info = facts.nodes.find((node) => node.name === one.name);
+              if (!info) return null;
+              const own = facts.at.get(one.name);
+              return (
+                <Written
+                  key={one.name}
+                  node={info}
+                  x={one.x}
+                  y={one.y}
+                  h={g.h}
+                  size={size}
+                  side={one.label === 'side'}
+                  pitch={g.px - 4}
+                  ink={own ? NAME_INK[own.mark] : undefined}
+                  under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
+                />
+              );
+            })}
+          {size !== 'xs' && <Words facts={facts} props={props} />}
+        </div>
+      </div>
+      {facts.error && (
+        <Body size="small" data-graph-error title={facts.error} className="m-0 line-clamp-2 text-failure">
+          {facts.error}
+        </Body>
+      )}
+    </div>
+  );
+}

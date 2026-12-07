@@ -1,0 +1,468 @@
+import type { ReactNode } from 'react';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Button } from 'react-aria-components';
+import { expect } from 'storybook/test';
+import type { RunView } from '@/lib/api/judged';
+import { NODE_KINDS } from 'objects';
+import { atRest } from '../../../.storybook/play';
+import { cn, focusRing } from '@/components/ui/ds/utils';
+import { GraphMark, type GraphRun } from './GraphMark';
+import { CODES, ON_CARD } from './stories.fixture';
+
+/**
+ * GraphMark, the one small graph: a workflow alone drawn in ink, and a run of it painted by its marks, each at xs, s and m. One story
+ * a mode, size and state.
+ */
+const meta: Meta = { title: 'Look/GraphMark' };
+export default meta;
+
+type Story = StoryObj;
+
+type Shape = RunView['graph'];
+
+/** The five workflows' graphs, as the api serves them. */
+const GRAPHS: Record<string, Shape> = {
+  build: {
+    roots: ['design'],
+    nodes: [
+      { name: 'design', kind: 'step' },
+      { name: 'next', kind: 'condition' },
+      { name: 'implement', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'land', kind: 'wait' },
+      { name: 'start-parts', kind: 'workflow', workflow: 'build', forEach: 'next.parts' },
+    ],
+    edges: [
+      { from: 'design', to: 'next', kind: 'after' },
+      { from: 'next', to: 'implement', kind: 'route', route: 'spec' },
+      { from: 'implement', to: 'review', kind: 'after' },
+      { from: 'review', to: 'implement', kind: 'loop', rounds: 5 },
+      { from: 'review', to: 'land', kind: 'after' },
+      { from: 'next', to: 'start-parts', kind: 'route', route: 'cut' },
+    ],
+  },
+  quick: {
+    roots: ['implement'],
+    nodes: [
+      { name: 'implement', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'land', kind: 'wait' },
+    ],
+    edges: [
+      { from: 'implement', to: 'review', kind: 'after' },
+      { from: 'review', to: 'implement', kind: 'loop', rounds: 2 },
+      { from: 'review', to: 'land', kind: 'after' },
+    ],
+  },
+  intake: {
+    roots: ['intake'],
+    nodes: [
+      { name: 'intake', kind: 'step' },
+      { name: 'next', kind: 'condition' },
+      { name: 'to-build', kind: 'workflow', workflow: 'build' },
+      { name: 'to-quick', kind: 'workflow', workflow: 'quick' },
+    ],
+    edges: [
+      { from: 'intake', to: 'next', kind: 'after' },
+      { from: 'next', to: 'to-build', kind: 'route', route: 'build' },
+      { from: 'next', to: 'to-quick', kind: 'route', route: 'quick' },
+    ],
+  },
+  'front-door': {
+    roots: ['door'],
+    nodes: [
+      { name: 'door', kind: 'condition' },
+      { name: 'answer', kind: 'step' },
+      { name: 'backlog', kind: 'card' },
+      { name: 'to-build', kind: 'workflow', workflow: 'build' },
+      { name: 'to-intake', kind: 'workflow', workflow: 'intake' },
+      { name: 'to-quick', kind: 'workflow', workflow: 'quick' },
+    ],
+    edges: [
+      { from: 'door', to: 'answer', kind: 'route', route: 'answer' },
+      { from: 'door', to: 'backlog', kind: 'route', route: 'backlog' },
+      { from: 'door', to: 'to-build', kind: 'route', route: 'build' },
+      { from: 'door', to: 'to-intake', kind: 'route', route: 'intake' },
+      { from: 'door', to: 'to-quick', kind: 'route', route: 'quick' },
+    ],
+  },
+  janitor: {
+    roots: ['argus'],
+    nodes: [
+      { name: 'argus', kind: 'step' },
+      { name: 'clean-inbox', kind: 'command' },
+      { name: 'file-cards', kind: 'command' },
+    ],
+    edges: [
+      { from: 'argus', to: 'clean-inbox', kind: 'after' },
+      { from: 'argus', to: 'file-cards', kind: 'after' },
+    ],
+  },
+  alphabet: {
+    roots: ['a'],
+    nodes: [
+      { name: 'step', kind: 'step' },
+      { name: 'condition', kind: 'condition' },
+      { name: 'workflow', kind: 'workflow', workflow: 'quick' },
+      { name: 'card', kind: 'card' },
+      { name: 'command', kind: 'command' },
+      { name: 'wait', kind: 'wait' },
+      { name: 'once-each', kind: 'workflow', workflow: 'build', forEach: 'step.parts' },
+    ],
+    edges: [
+      { from: 'step', to: 'condition', kind: 'after' },
+      { from: 'condition', to: 'workflow', kind: 'route', route: 'a' },
+      { from: 'condition', to: 'card', kind: 'route', route: 'b' },
+      { from: 'card', to: 'command', kind: 'after' },
+      { from: 'command', to: 'wait', kind: 'after' },
+      { from: 'wait', to: 'once-each', kind: 'after' },
+      { from: 'command', to: 'step', kind: 'loop', rounds: 5 },
+      { from: 'wait', to: 'card', kind: 'loop', rounds: 3 },
+    ],
+  },
+};
+
+/** The gates of each workflow: the step whose approval follows it. */
+const GATES: Record<string, Array<{ step: string }>> = {
+  build: [{ step: 'design' }],
+  intake: [{ step: 'next' }],
+  janitor: [{ step: 'argus' }],
+  alphabet: [{ step: 'step' }],
+};
+
+/** A workflow alone as GraphMark takes it. */
+const workflowOf = (name: string) => ({ graph: GRAPHS[name]!, gates: GATES[name] ?? [] });
+
+type Mark = keyof typeof CODES;
+
+/**
+ * A run of `name`'s workflow with each step at the mark `marks` gives it (hollow by default); `cancelled` calls the run off, which
+ * draws every step at rest; `round` puts `implement` on a round of its loop.
+ */
+function runOf(name: string, marks: Record<string, Mark>, extra: { cancelled?: boolean; round?: number; held?: boolean } = {}) {
+  const graph = GRAPHS[name]!;
+  return {
+    steps: graph.nodes.map((node) => ({
+      name: node.name,
+      ...CODES[marks[node.name] ?? 'todo'],
+      note: extra.round && node.name === 'implement' ? `round ${extra.round} of 5` : null,
+    })),
+    graph,
+    gates: GATES[name] ?? [],
+    cancelledAt: extra.cancelled ? '2026-12-01T10:00:00.000Z' : null,
+    holding: extra.held ? { at: '2026-11-15T17:30:00.000Z', runs: [], word: 'held by you', advice: '', waitingOnYou: false } : null,
+  } as unknown as GraphRun;
+}
+
+/** What a story draws, on a card's ground. */
+const onCard = (node: ReactNode) => <div style={ON_CARD}>{node}</div>;
+
+const NODES = (root: HTMLElement) => [...root.querySelectorAll<SVGElement>('[data-node][data-kind]')];
+
+/** Build, drawn alone at xs: its shape in ink, no names. */
+export const BuildXs: Story = {
+  render: () => onCard(<GraphMark size="xs" workflow={workflowOf('build')} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-named]').length, 'xs names nothing').toBe(0);
+    await expect(canvasElement.querySelectorAll('[data-run-steps]').length, 'a workflow alone is no run').toBe(0);
+  },
+};
+
+/** Build alone at s: names in small caps, its end named at its side. */
+export const BuildS: Story = { render: () => onCard(<GraphMark size="s" workflow={workflowOf('build')} />) };
+
+/** Build alone at m: each node's name, what it does, the route words, its loop's count. */
+export const BuildM: Story = {
+  render: () => onCard(<GraphMark size="m" workflow={workflowOf('build')} />),
+  play: async ({ canvasElement }) => {
+    const text = canvasElement.textContent ?? '';
+    for (const word of ['spec', 'cut', 'routes', 'waits', 'hands off, once each', '×5']) await expect(text).toContain(word);
+    const link = canvasElement.querySelector('[data-named="start-parts"] .underline');
+    await expect(link?.textContent, 'a hand-off is named by the workflow it starts, underlined').toBe('build');
+  },
+};
+
+/** Front-door at s: five lanes, each end named at its side so the lanes pack tight. */
+export const FrontDoorS: Story = {
+  render: () => onCard(<GraphMark size="s" workflow={workflowOf('front-door')} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-label="side"]').length, "each lane's end at its side").toBe(5);
+  },
+};
+
+/** Front-door at m. */
+export const FrontDoorM: Story = { render: () => onCard(<GraphMark size="m" workflow={workflowOf('front-door')} />) };
+
+/** Intake at s: a gate's tick after the condition, two hand-offs. */
+export const IntakeS: Story = { render: () => onCard(<GraphMark size="s" workflow={workflowOf('intake')} />) };
+
+/** Quick at s: a chain with its loop. */
+export const QuickS: Story = { render: () => onCard(<GraphMark size="s" workflow={workflowOf('quick')} />) };
+
+/** Janitor at s: a step and two commands. */
+export const JanitorS: Story = { render: () => onCard(<GraphMark size="s" workflow={workflowOf('janitor')} />) };
+
+/** Every kind of node at m, a gate's tick, a node that runs once for each item stacked, and two loops above the row. */
+export const Alphabet: Story = {
+  render: () => onCard(<GraphMark size="m" workflow={workflowOf('alphabet')} />),
+  play: async ({ canvasElement }) => {
+    const kinds = new Set(NODES(canvasElement).map((node) => node.dataset.kind));
+    for (const kind of NODE_KINDS) await expect(kinds.has(kind), kind).toBe(true);
+    await expect(canvasElement.querySelector('[data-gate]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-each]'), 'stacked').not.toBeNull();
+    const label = canvasElement.querySelector<HTMLElement>('[data-loop-label]')!;
+    await expect(label.textContent).toMatch(/^×[35]$/);
+    const top = canvasElement.querySelector<SVGElement>('[data-node][data-kind="step"]')!.getBoundingClientRect().top;
+    await expect(label.getBoundingClientRect().top, 'the count stands above the row').toBeLessThan(top);
+  },
+};
+
+/** Each kind of node at each of the eight marks, a row a mark. */
+export const States: Story = {
+  render: () => {
+    const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
+    const all = { roots: ['step'], nodes: GRAPHS.alphabet!.nodes.slice(0, 6), edges: [] } satisfies Shape;
+    const rows = [...marks, 'rest'] as const;
+    return (
+      <div style={{ ...ON_CARD, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {rows.map((mark) => {
+          const run = {
+            steps: all.nodes.map((node) => ({ name: node.name, ...CODES[mark === 'rest' ? 'done' : mark], note: null })),
+            graph: {
+              ...all,
+              edges: all.nodes.slice(1).map((node, i) => ({ from: all.nodes[i]!.name, to: node.name, kind: 'after' as const })),
+            },
+            gates: [],
+            cancelledAt: mark === 'rest' ? '2026-12-01T10:00:00.000Z' : null,
+            holding: null,
+          } as unknown as GraphRun;
+          return <GraphMark key={mark} size="s" run={run} />;
+        })}
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length, 'only a node at work is ringed').toBe(6);
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(48);
+  },
+};
+
+/** Build, at its design gate: design waits on you, its tick yellow. */
+export const DesignWaitsOnYou: Story = {
+  render: () => onCard(<GraphMark size="s" run={runOf('build', { design: 'yours' })} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-step="design"]')?.getAttribute('data-mark')).toBe('yours');
+    await expect(canvasElement.querySelector('[data-gate="design"]')?.getAttribute('stroke')).toContain('yours');
+  },
+};
+
+/** Build, at work on implement: its node a size larger and ringed, the walked lines solid, the lane not taken dashed and faded. */
+export const ImplementAtWork: Story = {
+  render: () =>
+    onCard(<GraphMark size="s" run={runOf('build', { design: 'done', next: 'done', implement: 'alive', 'start-parts': 'off' })} />),
+  play: async ({ canvasElement }) => {
+    const style = canvasElement.querySelector('[data-step="implement"] [data-grow]')!.getAttribute('style') ?? '';
+    await expect(Number(/scale\(([\d.]+)\)/.exec(style)?.[1])).toBeCloseTo(0.95 * 1.15, 3);
+    await expect(canvasElement.querySelector('[data-arrow="design->next"]')?.getAttribute('data-dashed'), 'walked: solid').toBe('false');
+    const lane = canvasElement.querySelector('[data-arrow="next->start-parts"]')!;
+    await expect(lane.hasAttribute('data-faded'), 'a lane not taken fades').toBe(true);
+    await expect(lane.getAttribute('data-dashed')).toBe('true');
+    await expect(canvasElement.querySelectorAll('[data-step-pulse]').length).toBe(1);
+  },
+};
+
+/** Review waits for a run slot: drawn by its corners. */
+export const ReviewWaitsForASlot: Story = {
+  render: () => onCard(<GraphMark size="s" run={runOf('build', { design: 'done', next: 'done', implement: 'done', review: 'waits' })} />),
+};
+
+/** At work on implement's second round: the loop is solid violet and says 2/5. */
+export const RoundTwo: Story = {
+  render: () =>
+    onCard(<GraphMark size="m" run={runOf('build', { design: 'done', next: 'done', implement: 'alive', review: 'done' }, { round: 2 })} />),
+  play: async ({ canvasElement }) => {
+    const loop = canvasElement.querySelector('[data-arrow="loop:review->implement"]')!;
+    await expect(loop.getAttribute('data-dashed')).toBe('false');
+    await expect(loop.getAttribute('data-state')).toBe('alive');
+    await expect(canvasElement.querySelector('[data-loop-label]')?.textContent).toBe('2/5');
+  },
+};
+
+/** Land waits on CI: the wait node by its corners. */
+export const LandWaitsOnCi: Story = {
+  render: () =>
+    onCard(
+      <GraphMark
+        size="m"
+        run={runOf('build', { design: 'done', next: 'done', implement: 'done', review: 'done', land: 'waits', 'start-parts': 'off' })}
+      />,
+    ),
+};
+
+/** A finished run: every node filled. */
+export const Done: Story = {
+  render: () =>
+    onCard(
+      <GraphMark
+        size="s"
+        run={runOf('build', { design: 'done', next: 'done', implement: 'done', review: 'done', land: 'done', 'start-parts': 'off' })}
+      />,
+    ),
+};
+
+/** Implement failed: red, the rest hollow. */
+export const ImplementFailed: Story = {
+  render: () => onCard(<GraphMark size="s" run={runOf('quick', { implement: 'failure' })} />),
+};
+
+/** A run called off: every step at rest. */
+export const Cancelled: Story = {
+  render: () => onCard(<GraphMark size="s" run={runOf('quick', {}, { cancelled: true })} />),
+  play: async ({ canvasElement }) => {
+    await expect([...canvasElement.querySelectorAll('[data-step]')].every((node) => node.getAttribute('data-mark') === 'rest')).toBe(true);
+  },
+};
+
+/** Front-door routed to build: four lanes faded, one solid. */
+export const RoutedToBuild: Story = {
+  render: () =>
+    onCard(
+      <GraphMark
+        size="m"
+        run={runOf('front-door', {
+          door: 'done',
+          answer: 'off',
+          backlog: 'off',
+          'to-build': 'done',
+          'to-intake': 'off',
+          'to-quick': 'off',
+        })}
+      />,
+    ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-arrow][data-faded]').length).toBe(4);
+    await expect(canvasElement.querySelectorAll('[data-arrow]:not([data-faded])').length).toBe(1);
+  },
+};
+
+/** A held run: its first step not started by its corners. */
+export const Held: Story = {
+  render: () => onCard(<GraphMark size="s" run={runOf('build', {}, { held: true })} />),
+};
+
+/** At work, at xs: as a run's row draws it. */
+export const AtWorkXs: Story = {
+  render: () =>
+    onCard(<GraphMark size="xs" run={runOf('build', { design: 'done', next: 'done', implement: 'alive', 'start-parts': 'off' })} />),
+};
+
+/** At work, at m: the agent and the state word under each name. */
+export const AtWorkM: Story = {
+  render: () => {
+    const run = runOf('build', { design: 'done', next: 'done', implement: 'alive', 'start-parts': 'off' });
+    const named = new Map(
+      run.steps.map((step) => [
+        step.name,
+        { agent: step.name === 'implement' ? 'grace' : null, said: step.name === 'design' ? '12m · $1.20' : '' },
+      ]),
+    );
+    return onCard(<GraphMark size="m" run={run} named={named} />);
+  },
+};
+
+/** A graph whose nodes are buttons: a press on one is the wrap's. */
+export const Pressable: Story = {
+  render: () =>
+    onCard(
+      <GraphMark
+        size="s"
+        run={runOf('quick', { implement: 'done', review: 'alive' })}
+        wrap={(node, step) => (
+          <Button
+            aria-label={`${step.name}, ${step.state}`}
+            data-step-bar={step.name}
+            className={cn('grid size-full place-items-center outline-none', focusRing())}
+          >
+            {node}
+          </Button>
+        )}
+      />,
+    ),
+  play: async ({ userEvent }) => {
+    const stops: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      await userEvent.tab();
+      stops.push((document.activeElement as HTMLElement | null)?.dataset.stepBar ?? '');
+    }
+    await expect(stops).toEqual(['implement', 'review', 'land']);
+    atRest();
+  },
+};
+
+/** A run listed without its graph: its steps in a row, and what to do. */
+export const Ungraphed: Story = {
+  render: () => onCard(<GraphMark size="s" run={{ ...runOf('quick', { implement: 'done' }), graph: undefined as never }} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-graph-error]')).not.toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(3);
+    await expect(canvasElement.querySelectorAll('[data-arrow]').length).toBe(0);
+  },
+};
+
+/** A graph whose edges go round: every step drawn in order, no line, and what is wrong. */
+export const Cycle: Story = {
+  render: () => {
+    const run = runOf('quick', {});
+    const graph = {
+      ...run.graph,
+      edges: [
+        { from: 'implement', to: 'review', kind: 'after' },
+        { from: 'review', to: 'implement', kind: 'after' },
+      ],
+    } as unknown as Shape;
+    return onCard(<GraphMark size="s" run={{ ...run, graph }} />);
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-graph-error]')).not.toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(3);
+    await expect(canvasElement.querySelectorAll('[data-arrow]').length).toBe(0);
+  },
+};
+
+/** Nine steps in a chain at s: none folded. */
+export const LongChain: Story = {
+  render: () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+    const graph = {
+      roots: ['a'],
+      nodes: names.map((name) => ({ name, kind: 'step' as const })),
+      edges: names.slice(1).map((to, i) => ({ from: names[i]!, to, kind: 'after' as const })),
+    } as unknown as Shape;
+    const run = {
+      steps: names.map((name, i) => ({ name, ...CODES[i < 5 ? 'done' : i === 5 ? 'alive' : 'todo'], note: null })),
+      graph,
+      gates: [],
+      cancelledAt: null,
+      holding: null,
+    } as unknown as GraphRun;
+    return onCard(<GraphMark size="s" run={run} />);
+  },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-step]').length).toBe(9);
+  },
+};
+
+/** An M graph in a 360 pixel column: the page does not scroll sideways, the graph scrolls inside its own box. */
+export const WideAtNarrow: Story = {
+  render: () => (
+    <div data-column style={{ width: 360, background: 'var(--md-sys-color-surface-container-low)', padding: 16 }}>
+      <GraphMark size="m" run={runOf('build', { design: 'done', next: 'done', implement: 'alive', 'start-parts': 'off' })} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-run-steps]')!.parentElement!;
+    await expect(box.scrollWidth, 'wider than its room').toBeGreaterThan(box.clientWidth);
+    await expect(document.documentElement.scrollWidth, 'the page does not scroll sideways').toBeLessThanOrEqual(window.innerWidth);
+    await expect(canvasElement.querySelector('[data-column]')!.getBoundingClientRect().width).toBe(360);
+  },
+};

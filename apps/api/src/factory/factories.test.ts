@@ -40,6 +40,7 @@ import {
   runsNow,
   setSchedule,
   writeStatus,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { Effect } from 'effect';
 import { TABLE_ACCEPT, tableLines } from 'objects';
@@ -681,7 +682,7 @@ describe('a person schedules a workflow in a factory: listed with its next fire 
           brief: 'Read the stats',
           createdAt: '2026-10-05T13:00:02.000Z',
           workflowDir: path.join(repoR, 'workflows', 'alpha'),
-          workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+          stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
           steps: {},
           factory: 'solo',
           scheduled: { factory: 'solo', workflow: 'alpha', due: '2026-10-05T13:00:00.000Z' },

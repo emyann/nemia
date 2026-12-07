@@ -763,21 +763,21 @@ export const keysUnder = (root: string, prefix: string) => {
 
 /**
  * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
- * record with its open mark, as the Run door writes the two together.
+ * record with its open mark, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
+ * that holds them in `workflow` is refused.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRecord = (root: string, key: string, text: string) => plantRawRecord(root, key, steppedAsKept(root, key, text));
+export const plantRecord = (root: string, key: string, text: string) => plantRawRecord(root, key, unsteppedRecord(key, text));
 
 /**
- * A run's record with the steps it names in `workflow` (a list, as a record before steps were kept by digest held them) kept once in the
- * frozen store and the record naming them by `stepsFiles`, as the Run door writes it; any other text as it is.
- * @param root The store's root folder.
+ * The text planted, refused where it is a run's record that holds its steps in `workflow`: a record names its steps by `stepsFiles`,
+ * kept by `keepSteps`, and a record as an older version wrote it is planted by `plantRawRecord`.
  * @param key The key the text is planted at.
  * @param text The text planted.
  */
-const steppedAsKept = (root: string, key: string, text: string) => {
+const unsteppedRecord = (key: string, text: string) => {
   if (!key.startsWith(RUNS_PREFIX)) return text;
   const parsed: unknown = (() => {
     try {
@@ -786,10 +786,11 @@ const steppedAsKept = (root: string, key: string, text: string) => {
       return null;
     }
   })();
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !('workflow' in parsed) || !Array.isArray(parsed.workflow))
-    return text;
-  const { workflow, ...rest } = parsed;
-  return JSON.stringify({ ...rest, stepsFiles: keepSteps(root, workflow) });
+  if (typeof parsed === 'object' && parsed !== null && 'workflow' in parsed)
+    throw new Error(
+      `plantRecord: the record at ${key} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\`, or plant a record as an older version wrote it with plantRawRecord`,
+    );
+  return text;
 };
 
 /**

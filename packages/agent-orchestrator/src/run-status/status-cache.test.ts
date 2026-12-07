@@ -18,7 +18,7 @@ import type { StatusDoc } from './run-status.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { Effect } from 'effect';
-import { plantRecord, runKey } from '../../testing.ts';
+import { plantRecord, runKey, keepSteps } from '../../testing.ts';
 import { statusRowOf } from './status-cache.ts';
 import { cacheOf, statusCacheLayer, statusHead, statusReplay, statusSnapshot, tombstoned } from './status-cache.verb.ts';
 
@@ -215,7 +215,7 @@ test(
         brief: 'b',
         workflowDir: '/none',
         createdAt: '2026-11-04T06:00:00.000Z',
-        workflow: [],
+        stepsFiles: keepSteps(s.home, []),
         steps: {},
         from: { inbox: 'idea' },
       }),

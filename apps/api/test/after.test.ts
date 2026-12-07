@@ -41,7 +41,7 @@ import {
 import { Effect } from 'effect';
 import { listedRuns as runList, objectOf } from './run-reads.ts';
 import type { Run } from 'objects';
-import { plantRecord, runKey, runsNow, plantMarker } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
 const ENV: NodeJS.ProcessEnv = { ...process.env, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
@@ -114,7 +114,7 @@ const workflow = [{ name: 'implement', after: [], body: 'Implement it.', harness
  * Writes run `id`'s record, one `implement` step frozen on it; `cancelledAt` marks it cancelled as `nemia cancel` does, in a file of its
  * own beside the record.
  */
-function writeRun(id: string, fields: { after?: string[]; steps?: object; cancelledAt?: string; workflow?: object[] } = {}) {
+function writeRun(id: string, fields: { after?: string[]; steps?: object; cancelledAt?: string; stepsFiles?: string } = {}) {
   const { cancelledAt, ...rest } = fields;
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantRecord(
@@ -130,7 +130,7 @@ function writeRun(id: string, fields: { after?: string[]; steps?: object; cancel
       brief: `Run ${id}`,
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow,
+      stepsFiles: keepSteps(root, workflow),
       steps: { implement: { taskId: null } },
       ...rest,
     }),
@@ -164,7 +164,7 @@ journal('t-y', [
 ]);
 signedOff('t-y-plan');
 writeRun('y-failed-asks', {
-  workflow: [...workflow, { name: 'plan', after: [], body: 'Plan it.', harness: 'codex', gate: true }],
+  stepsFiles: keepSteps(root, [...workflow, { name: 'plan', after: [], body: 'Plan it.', harness: 'codex', gate: true }]),
   steps: {
     implement: { taskId: 't-y', workspace: repo, branch: 'wf/y-failed-asks/implement' },
     plan: { taskId: 't-y-plan', workspace: repo, branch: 'wf/y-failed-asks/plan' },

@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Logger, Option, References, Tracer } from 'effect';
-import { addFactory, attachWorkflow, plantCard, plantRecord, runKey } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, plantCard, plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../src/app.ts';
 import { tookOf } from '../src/request/request.ts';
 import { until, WAITED } from 'agent-runtime/testing';
@@ -195,7 +195,7 @@ function aFinishedRun(id: string) {
       brief: `The brief of ${id}`,
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }]),
       steps: { implement: { taskId, branch: `wf/${id}/implement` } },
     }),
   );

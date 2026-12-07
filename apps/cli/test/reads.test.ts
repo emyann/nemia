@@ -15,7 +15,7 @@
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
  * its end, or for the line it says, never for a length of time.
  */
-import { credentialKeptNow, freezeFolder, plantRecord, runKey, plantMarker } from 'agent-orchestrator/testing';
+import { credentialKeptNow, freezeFolder, plantRecord, runKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -85,10 +85,10 @@ plantRecord(
     brief: '# Hold the reads to the old path\n\nAnd say why.',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' },
       { name: 'review', after: ['build'], body: 'Review it.', workspace: 'folder', harness: 'codex' },
-    ],
+    ]),
     steps: {
       build: { taskId: 't-build-2', tries: [{ taskId: 't-build-1', cause: 'fresh' }] },
       review: { taskId: 't-review' },
@@ -111,7 +111,7 @@ const waitingRun = (id: string, more: object) =>
       brief: `The run ${id}`,
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(60),
-      workflow: [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }]),
       steps: { build: { taskId: null } },
       ...more,
     }),
@@ -158,7 +158,7 @@ const oneStepRun = (id: string, taskId: string, more: object = {}, step: object 
       brief: `The run ${id}`,
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(200),
-      workflow: [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }]),
       steps: { build: { taskId, ...step } },
       ...more,
     }),

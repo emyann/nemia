@@ -15,7 +15,7 @@ import { app, appOf, liveOf, runtime } from '../src/app.ts';
 import { ReadMemo } from '../src/layer.ts';
 import { Engine, StoreRoot } from '../src/store.ts';
 import { engine, Informer } from 'agent-orchestrator';
-import { dropRecord, plantRecord, runKey, runStatusKey } from 'agent-orchestrator/testing';
+import { dropRecord, plantRecord, runKey, runStatusKey, keepSteps } from 'agent-orchestrator/testing';
 import { root } from './harness.ts';
 
 /** The board's list of the runs not finished: the RunList asked by state, which reads the tasks. */
@@ -50,7 +50,7 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
         brief: 'Be listed',
         workflowDir: path.join(root, 'no-such-workflow'),
         createdAt: '2026-11-02T06:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
         steps: { implement: { taskId: `t-${id}` } },
       }),
     );

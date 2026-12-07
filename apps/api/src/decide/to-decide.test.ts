@@ -112,10 +112,7 @@ const GATED = [{ name: 'implement', after: [], body: 'Implement it.', harness: '
 /** A workflow that says nothing about what happens when the work is done: its branch is a person's. */
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 
-function writeRun({
-  workflow,
-  ...run
-}: { id: string; repo: string; baseRef: string; workflow?: readonly unknown[] } & Record<string, unknown>) {
+function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   plantRecord(
     root,
     runKey(run.id),
@@ -127,7 +124,6 @@ function writeRun({
         brief: 'Decide it',
         createdAt: at,
         workflowDir: path.join(root, 'no-such-workflow'),
-        ...(workflow === undefined ? {} : { stepsFiles: keepSteps(root, workflow) }),
         ...run,
       },
       null,
@@ -162,7 +158,7 @@ describe('a run at its gate: `to decide` says the approval on the list and the p
         id,
         repo,
         baseRef: base,
-        workflow: GATED,
+        stepsFiles: keepSteps(root, GATED),
         steps: { implement: { taskId: `${id}-implement`, branch: `wf/${id}/implement` } },
       });
 
@@ -274,7 +270,13 @@ describe("a finished run's `to decide`, level-triggered: its branch ahead of the
       const branch = `wf/${id}/implement`;
       branchOff(repo, branch, 'src/b.ts', 'export const b = 2;\n');
       signedOff(`${id}-implement`, repo);
-      writeRun({ id, repo, baseRef: base, workflow: PLAIN, steps: { implement: { taskId: `${id}-implement`, branch } } });
+      writeRun({
+        id,
+        repo,
+        baseRef: base,
+        stepsFiles: keepSteps(root, PLAIN),
+        steps: { implement: { taskId: `${id}-implement`, branch } },
+      });
 
       noPass();
       const unread = await detailOf(id);
@@ -345,7 +347,13 @@ describe("a finished run's `to decide`, level-triggered: its branch ahead of the
       const branch = `wf/${id}/implement`;
       branchOff(repo, branch, 'src/c.ts', 'export const c = 3;\n');
       signedOff(`${id}-implement`, repo);
-      writeRun({ id, repo, baseRef: base, workflow: GATED, steps: { implement: { taskId: `${id}-implement`, branch } } });
+      writeRun({
+        id,
+        repo,
+        baseRef: base,
+        stepsFiles: keepSteps(root, GATED),
+        steps: { implement: { taskId: `${id}-implement`, branch } },
+      });
       plantAsk(root, id, 'approve-implement-1', JSON.stringify({ step: 'implement', try: 1, at }));
       git(repo, 'merge', '-q', '--no-ff', '-m', `Merge ${id}`, branch);
       await aPass();
@@ -363,7 +371,7 @@ test("the list runs no `git`, however often it is polled: where a branch stands,
   const branch = `wf/${id}/implement`;
   branchOff(repo, branch, 'src/memo.ts', 'export const memo = 1;\n');
   signedOff(`${id}-implement`, repo);
-  writeRun({ id, repo, baseRef: base, workflow: PLAIN, steps: { implement: { taskId: `${id}-implement`, branch } } });
+  writeRun({ id, repo, baseRef: base, stepsFiles: keepSteps(root, PLAIN), steps: { implement: { taskId: `${id}-implement`, branch } } });
   git(repo, 'merge', '-q', '--no-ff', '-m', `Merge ${id}`, branch);
   await aPass();
 
@@ -396,7 +404,7 @@ test("the list runs no `git`, however often it is polled: where a branch stands,
     id: 'r-memo-ahead',
     repo,
     baseRef: base,
-    workflow: PLAIN,
+    stepsFiles: keepSteps(root, PLAIN),
     steps: { implement: { taskId: 'r-memo-ahead-implement', branch: ahead } },
   });
   assert.equal((await listedOf('r-memo-ahead')).toDecide, null, 'a run the last pass did not read decides nothing yet');
@@ -412,13 +420,19 @@ test('nothing to decide, and no `git` asked, for a run still running, one still 
   const branch = 'wf/r-running/implement';
   branchOff(repo, branch, 'src/d.ts', 'export const d = 4;\n');
   running('r-running-implement', repo);
-  writeRun({ id: 'r-running', repo, baseRef: base, workflow: PLAIN, steps: { implement: { taskId: 'r-running-implement', branch } } });
+  writeRun({
+    id: 'r-running',
+    repo,
+    baseRef: base,
+    stepsFiles: keepSteps(root, PLAIN),
+    steps: { implement: { taskId: 'r-running-implement', branch } },
+  });
 
   writeRun({
     id: 'r-off',
     repo,
     baseRef: base,
-    workflow: PLAIN,
+    stepsFiles: keepSteps(root, PLAIN),
     steps: { implement: { taskId: 'r-plain-implement', branch: 'wf/r-plain/implement' } },
   });
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
@@ -434,7 +448,13 @@ test('nothing to decide, and no `git` asked, for a run still running, one still 
   const ahead = 'wf/r-ahead/implement';
   branchOff(repo, ahead, 'src/e.ts', 'export const e = 5;\n');
   signedOff('r-ahead-implement', repo);
-  writeRun({ id: 'r-ahead', repo, baseRef: base, workflow: PLAIN, steps: { implement: { taskId: 'r-ahead-implement', branch: ahead } } });
+  writeRun({
+    id: 'r-ahead',
+    repo,
+    baseRef: base,
+    stepsFiles: keepSteps(root, PLAIN),
+    steps: { implement: { taskId: 'r-ahead-implement', branch: ahead } },
+  });
   await aPass();
   assert.equal((await detailOf('r-ahead')).status.toDecide?.kind, 'result');
   assert.ok(gitCount() > before, "a pass reads a finished run's branch out of git, through the same PATH: the count counts");

@@ -4,7 +4,7 @@ import type { Page } from 'playwright';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { attachedFiles, attachedRun, lines, worked, write } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredFactory, dropStoredRun, store, storeFactory, storeRecord } from '../world.ts';
+import { dropStoredFactory, dropStoredRun, store, storeFactory, storeRecord, keptSteps } from '../world.ts';
 
 /** The factory the page files, with its agent and its workflow in its own tree, on a repository that is not the checkout. */
 const FACTORY = 'sentinel-works';
@@ -45,7 +45,7 @@ function written() {
         workspace: work,
         brief: `${RUN.title}\n\nA run written by a page of npm run e2e, which takes it back.`,
         workflowDir: path.join(flow, WORKFLOW.name),
-        workflow: [
+        stepsFiles: keptSteps([
           {
             name: WORKFLOW.step,
             after: [],
@@ -55,7 +55,7 @@ function written() {
             permissionMode: 'dontAsk',
             agent: { name: AGENT.name, keys: [], body: AGENT.body, given: {} },
           },
-        ],
+        ]),
         factory: FACTORY,
         createdAt: ago(4),
         steps: { [WORKFLOW.step]: { taskId: task, workspace: path.join(work, WORKFLOW.step) } },

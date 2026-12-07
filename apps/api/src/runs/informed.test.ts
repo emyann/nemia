@@ -15,7 +15,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askNames, dropAsk, dropRecord, plantRecord, runKey, runStatusKey, runsNow, testPlace } from 'agent-orchestrator/testing';
+import {
+  askNames,
+  dropAsk,
+  dropRecord,
+  plantRecord,
+  runKey,
+  runStatusKey,
+  runsNow,
+  testPlace,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 import { Informer, informerMemo, passStanding, type InformerMemo } from 'agent-orchestrator';
 import type { Labelled, RunDecision, RunList } from 'objects';
 import type { Run as RunAnswer } from 'objects';
@@ -50,7 +60,7 @@ const record = (id: string, gates: string[] = []) => ({
   brief: 'Inform it',
   workflowDir: path.join(root, 'no-such-workflow'),
   createdAt: '2026-11-02T06:00:00.000Z',
-  workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+  stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
   gates,
   steps: { implement: { taskId: `t-${id}` } },
 });

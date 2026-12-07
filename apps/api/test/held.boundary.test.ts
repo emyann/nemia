@@ -21,7 +21,7 @@ import { listedOf, objectOf, triesOf } from './run-reads.ts';
 import { app } from '../src/app.ts';
 import { approveRun, engine, list } from 'agent-orchestrator';
 import { runWith } from './builtin-place.ts';
-import { plantRecord, recordText, runKey, runsNow } from 'agent-orchestrator/testing';
+import { plantRecord, recordText, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-09-24T01:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -60,10 +60,10 @@ function writeRun(id: string, gates?: string[]) {
       createdAt: at(0),
       workflowDir: path.join(root, 'no-such-workflow'),
       ...(gates ? { gates } : {}),
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'plan', after: [], body: 'Plan it.', harness: 'codex' },
         { name: 'implement', after: ['plan'], body: 'Implement it.', harness: 'codex' },
-      ],
+      ]),
       steps: { plan: { taskId: `${id}-plan`, branch: `wf/${id}/plan` }, implement: { taskId: null } },
     }),
   );

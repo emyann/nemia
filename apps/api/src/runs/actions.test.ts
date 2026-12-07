@@ -16,7 +16,7 @@ import { app } from '../app.ts';
 import { COMMANDS, engine, parseArgv, RM, TokenDoor, tokenDoorAt, triesDir } from 'agent-orchestrator';
 import { forgottenOf } from '../objects/forgotten.ts';
 import { runWith } from '../../test/builtin-place.ts';
-import { approvalKey, askNames, markerText, plantMarker, plantRecord, recordText, runKey } from 'agent-orchestrator/testing';
+import { approvalKey, askNames, markerText, plantMarker, plantRecord, recordText, runKey, keepSteps } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-10-02T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -57,7 +57,7 @@ const runRecord = (id: string, workflow: object[], steps: object, more: object =
       brief: 'Parse the --flag option',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
-      workflow,
+      stepsFiles: keepSteps(root, workflow),
       steps,
       ...more,
     }),

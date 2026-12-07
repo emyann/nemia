@@ -6,7 +6,7 @@ import { openFold, partOf, photograph, themeOf, widthPast } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES, WORKFLOWS, worked } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, dropStoredFactory, dropStoredRun, store, storeFactory, storeRecord, storedFactory } from '../world.ts';
+import { OUT, dropStoredFactory, dropStoredRun, store, storeFactory, storeRecord, storedFactory, keptSteps } from '../world.ts';
 
 /** The agent the page writes into the checkout's `workflows/agents/` for FACTORIES' `hiring` to hire into `dev`'s `review`. */
 const REVIEWER = 'reviewer-e2e';
@@ -85,10 +85,10 @@ function written(checkout: string) {
     isolate: true,
     brief: `${RECENT.title}\n\nA run written by the step-told page, in the factory ${FACTORIES.hiring.name}.`,
     workflowDir: path.join(checkout, 'workflows', WORKFLOWS.good.name),
-    workflow: [
+    stepsFiles: keptSteps([
       { name: 'implement', after: [], body: 'Implement what was asked.', harness: 'claude' },
       { name: 'review', after: ['implement'], body: 'Review it.', harness: 'claude' },
-    ],
+    ]),
     after: [DIAMOND.running.id],
     factory: FACTORIES.hiring.name,
     createdAt: new Date().toISOString(),

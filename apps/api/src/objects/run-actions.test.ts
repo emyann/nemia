@@ -21,7 +21,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askKeyOf, cardText, markerText, plantAsk, plantRecord, recordText, runKey, testPlace } from 'agent-orchestrator/testing';
+import {
+  askKeyOf,
+  cardText,
+  markerText,
+  plantAsk,
+  plantRecord,
+  recordText,
+  runKey,
+  testPlace,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 import { TABLE_ACCEPT } from 'objects';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -76,13 +86,16 @@ const record = (
       brief: 'Act on it',
       workflowDir: FLOW,
       createdAt: at(0),
-      workflow: Object.keys(steps).map((name) => ({
-        name,
-        after: [],
-        body: `${name} it.`,
-        ...(name === more.gated ? { gate: true } : {}),
-        ...(name === more.loop?.step ? { after: [more.loop.to], loop: more.loop.to } : {}),
-      })),
+      stepsFiles: keepSteps(
+        root,
+        Object.keys(steps).map((name) => ({
+          name,
+          after: [],
+          body: `${name} it.`,
+          ...(name === more.gated ? { gate: true } : {}),
+          ...(name === more.loop?.step ? { after: [more.loop.to], loop: more.loop.to } : {}),
+        })),
+      ),
       steps: Object.fromEntries(Object.entries(steps).map(([name, taskId]) => [name, { taskId }])),
       ...(more.factory ? { factory: more.factory } : {}),
       ...(more.card ? { from: { inbox: more.card } } : {}),

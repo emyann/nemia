@@ -47,6 +47,7 @@ import {
   runKey,
   runsNow,
   plantMarker,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 
 const repo = scratch('nemia-api-queue-repo-');
@@ -453,7 +454,7 @@ function writeRun(id: string, minute: number, fields: { after?: string[]; taskId
       brief: `Run ${id}`,
       createdAt: at(minute),
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }]),
       steps: { implement: fields.taskId ? { taskId: fields.taskId, workspace: repo, branch: `wf/${id}/implement` } : { taskId: null } },
       ...(fields.after ? { after: fields.after } : {}),
     }),

@@ -10,7 +10,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Missing } from '../refusal/refusal.ts';
 import { mergesOf } from './merges.verb.ts';
-import { atStore, plantRecord, runKey } from '../../testing.ts';
+import { atStore, plantRecord, runKey, keepSteps } from '../../testing.ts';
 import { builtinGitPlace } from '../place/builtin.store.ts';
 
 const ROOT = scratch('wf-merge-root-');
@@ -54,7 +54,7 @@ function runOn(id: string, repo: string) {
       brief: 'b',
       createdAt: '2026-10-05T00:00:00.000Z',
       workflowDir: path.join(repo, 'no-such-workflow'),
-      workflow: [{ name: 'implement', after: [], body: 'Do it.', harness: 'codex' }],
+      stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Do it.', harness: 'codex' }]),
       steps: {},
     }),
   );

@@ -7,7 +7,7 @@
  * leaves, are `following.test.ts`'s.
  */
 import { config, root } from '../../test/harness.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -111,11 +111,14 @@ plantRecord(
     brief: 'Talk it through',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: ['implement', 'held', 'closed', 'answered', 'resumed', 'broken', 'unread', 'lost', 'review'].map((name) => ({
-      name,
-      after: [],
-      body: `${name} it.`,
-    })),
+    stepsFiles: keepSteps(
+      root,
+      ['implement', 'held', 'closed', 'answered', 'resumed', 'broken', 'unread', 'lost', 'review'].map((name) => ({
+        name,
+        after: [],
+        body: `${name} it.`,
+      })),
+    ),
     steps: {
       implement: { taskId: 't-implement' },
       /** `held`, `closed` and `answered`: held open, their one turn signed, and waiting on a person's word, closed on it, and answered. */

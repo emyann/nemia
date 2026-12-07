@@ -22,7 +22,7 @@ import { engine } from 'agent-orchestrator';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { Engine } from '../src/store.ts';
 import type { PauseNowRead } from 'objects';
-import { askNames, dropAsk, dropRecord, plantRecord, runKey, runsNow } from 'agent-orchestrator/testing';
+import { askNames, dropAsk, dropRecord, plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
 
 const BOARD = { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' };
 
@@ -170,7 +170,7 @@ describe('the board pauses the store and lifts it, refused a second of each; the
           createdAt: '2026-10-04T12:00:00.000Z',
           workflowDir: path.join(root, 'no-such-workflow'),
           place: { kind: 'folder' },
-          workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+          stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
           steps: { implement: { taskId: 't-now' } },
         }),
       );

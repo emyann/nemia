@@ -6,7 +6,7 @@ import { fed, partOf, photograph, themeOf, stepBar, isRunAction } from '../board
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import type { PageSpec } from '../visit.ts';
 import { ASKED } from '../seed.ts';
-import { dropStoredRun, OUT, store, storedAsks, storeRecord } from '../world.ts';
+import { dropStoredRun, OUT, store, storedAsks, storeRecord, keptSteps } from '../world.ts';
 
 /**
  * A run of two steps that ask a person questions as data, written for this page's visit and taken back before it ends: `design` signed off
@@ -115,12 +115,14 @@ function writeRun(root: string) {
         isolate: true,
         brief: `${QUESTIONS.title}\n\nA run written by the questions page of npm run e2e, and taken back when it leaves.`,
         workflowDir: dir,
-        workflow: steps.map((step) => ({
-          ...step,
-          body: `Do ${step.name}.`,
-          harness: 'claude',
-          output: { file: 'open.schema.json', schema },
-        })),
+        stepsFiles: keptSteps(
+          steps.map((step) => ({
+            ...step,
+            body: `Do ${step.name}.`,
+            harness: 'claude',
+            output: { file: 'open.schema.json', schema },
+          })),
+        ),
         createdAt: ago(10),
         steps: Object.fromEntries(steps.map((step) => [step.name, { taskId: `${id}-${step.name}` }])),
       },

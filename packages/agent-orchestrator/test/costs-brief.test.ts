@@ -12,7 +12,7 @@
  * is read through `tapped`, which notes each task viewed and fails the view of a spoiled task as a journal that does not read fails it.
  * The test's store is its own, at `ROOT`, given as `ENV`.
  */
-import { plantRecord, runKey, runRecord } from '../testing.ts';
+import { plantRecord, runKey, runRecord, keepSteps } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -128,7 +128,7 @@ async function aRun(id: string, i: number, costUsd: number, more: { settled?: bo
       createdAt: hour(i),
       workflowDir: more.workflowDir ?? '/elsewhere/costed',
       ...(more.factory ? { factory: more.factory } : {}),
-      workflow: [{ name: 'design', after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] }],
+      stepsFiles: keepSteps(ROOT, [{ name: 'design', after: [], body: 'Design it.', harness: 'codex', reads: ['costs'] }]),
       steps: { design: { taskId } },
     }),
   );

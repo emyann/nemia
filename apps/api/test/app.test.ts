@@ -39,17 +39,24 @@ import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
 import type { RunList } from 'objects';
-import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, dropMarker, freezeFolder } from 'agent-orchestrator/testing';
+import {
+  plantAsk,
+  plantRecord,
+  recordText,
+  runKey,
+  runsNow,
+  plantMarker,
+  dropMarker,
+  freezeFolder,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
 
 /** A run planted as the store keeps it: its steps frozen where it names none, from the folder it started in while that reads. */
 const writeRun = (run: { id: string } & Record<string, unknown>) => {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  const frozen =
-    run.stepsFiles === undefined && run.workflow === undefined && typeof run.workflowDir === 'string'
-      ? freezeFolder(root, run.workflowDir)
-      : undefined;
+  const frozen = run.stepsFiles === undefined && typeof run.workflowDir === 'string' ? freezeFolder(root, run.workflowDir) : undefined;
   plantRecord(root, runKey(run.id), JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
 };
 
@@ -360,10 +367,10 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       isolate: true,
       brief: 'Do the thing',
       workflowDir: '/code/app/workflows',
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'implement', after: [], body: 'Implement it.' },
         { name: 'review', after: [], body: 'Review it.' },
-      ],
+      ]),
       createdAt: '2026-09-12T00:00:00.000Z',
       steps: { implement: { taskId: 't-1', branch: 'wf/r-1/implement' }, review: { taskId: null } },
     });
@@ -956,7 +963,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
         ...r2,
         id: 'r-40',
         workflowDir: newer,
-        workflow: frozenLoop,
+        stepsFiles: keepSteps(root, frozenLoop),
         steps: { implement: { taskId: null }, review: { taskId: null } },
       });
 
@@ -994,7 +1001,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
         ...r2,
         id: 'r-41',
         workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-        workflow: frozenLoop,
+        stepsFiles: keepSteps(root, frozenLoop),
         steps: { implement: { taskId: null }, review: { taskId: null } },
       });
       const goneObject = await objectOf(app, 'r-41');
@@ -1017,7 +1024,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
       ...r2,
       id: 'r-44',
       workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-      workflow: frozen,
+      stepsFiles: keepSteps(root, frozen),
       steps: { implement: { taskId: null }, review: { taskId: null } },
     });
     const run = await objectOf(app, 'r-44');
@@ -1039,7 +1046,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
       ...r2,
       id: 'r-42',
       workflowDir: edited,
-      workflow: frozenLoop,
+      stepsFiles: keepSteps(root, frozenLoop),
       steps: { implement: { taskId: null }, review: { taskId: null } },
     });
 
@@ -1079,7 +1086,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
         ...r2,
         id: 'r-43',
         workflowDir: grown,
-        workflow: frozenLoop,
+        stepsFiles: keepSteps(root, frozenLoop),
         steps: { implement: { taskId: null }, review: { taskId: null } },
       });
 
@@ -1389,7 +1396,7 @@ function seedChecks() {
   writeRun({
     ...r2,
     id: 'r-20',
-    workflow: r20Steps,
+    stepsFiles: keepSteps(root, r20Steps),
     /**
      * The folder as somebody left it after `nemia start`: the same steps, and every `check:` taken out. The run is judged by the workflow
      * it froze, so these change nothing.
@@ -1418,10 +1425,10 @@ function seedChecks() {
     ...r2,
     id: 'r-21',
     workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'build', after: [], body: 'Build it.', check: 'npm run build' },
       { name: 'docs', after: ['build'], body: 'Write it down.' },
-    ],
+    ]),
     steps: { build: { taskId: 't-21-build', check: { taskId: 'r-21-build-check' } }, docs: { taskId: 't-21-docs' } },
   });
 }
@@ -1462,7 +1469,7 @@ function seedLoop(id: string, round: number, again: boolean) {
   const replies = [{ finding: 'src/flag.ts:12', answer: 'fixed', why: 'parsed before it is read' }];
   settledTask(`t-${id}-implement-${round}`, round > 1 ? { ...done, replies } : done);
   settledTask(`t-${id}-review-${round}`, { ...done, again });
-  writeRun({ ...r2, id, workflowDir: path.join(NOWHERE, 'no-such-workflow'), workflow: looped, steps });
+  writeRun({ ...r2, id, workflowDir: path.join(NOWHERE, 'no-such-workflow'), stepsFiles: keepSteps(root, looped), steps });
 }
 
 /** A person's ask, as `nemia retry` and `nemia retry --round` leave one: a file of its own beside the run's record, named for its ask. */
@@ -1629,11 +1636,11 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
       ...r2,
       id: 'r-24',
       workflowDir: gone,
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'a', after: [], body: 'A.', check: 'npm test' },
         { name: 'b', after: [], body: 'B.' },
         { name: 'c', after: ['a', 'b'], body: 'C.' },
-      ],
+      ]),
       steps: { a: { taskId: 't-24-a', check: { taskId: 'r-24-a-check' } }, b: { taskId: 't-24-b' }, c: { taskId: null } },
     });
     const r24 = (await listed('r-24')).steps;
@@ -1659,12 +1666,12 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
       ...r2,
       id: 'r-25',
       workflowDir: gone,
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'a', after: [], body: 'A.' },
         { name: 'b', after: [], body: 'B.' },
         { name: 'c', after: ['b'], body: 'C.' },
         { name: 'd', after: ['a'], body: 'D.' },
-      ],
+      ]),
       steps: { a: { taskId: 't-25-a' }, b: { taskId: 't-25-b' }, c: { taskId: null }, d: { taskId: null } },
     });
 
@@ -1712,7 +1719,7 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
         ...r2,
         id: 'r-27',
         workflowDir: gone,
-        workflow: retried,
+        stepsFiles: keepSteps(root, retried),
         steps: { a: { taskId: 't-27-a', check: { taskId: 'r-27-a-check' } }, b: { taskId: null } },
       });
       settledTask('t-28-a', done);
@@ -1721,7 +1728,7 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
         ...r2,
         id: 'r-28',
         workflowDir: gone,
-        workflow: retried,
+        stepsFiles: keepSteps(root, retried),
         steps: { a: { taskId: 't-28-a', check: { taskId: 'r-28-a-check' } }, b: { taskId: null } },
       });
 
@@ -1838,10 +1845,10 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
         ...r2,
         id: 'r-33',
         workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'implement', after: [], body: 'Implement it.' },
           { name: 'review', after: ['implement'], body: 'Review it.' },
-        ],
+        ]),
         steps: { implement: { taskId: 't-33-implement' }, review: { taskId: null } },
       });
       askFor('r-33', 'retry-implement-2', { mode: 'continue' });
@@ -1937,7 +1944,10 @@ describe("a step's check read on the board: its command, and once it refused its
         ...r2,
         id: 'r-72',
         workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-        workflow: cases.map(([name]) => ({ name, after: [], body: 'Test it.', check: 'npm test' })),
+        stepsFiles: keepSteps(
+          root,
+          cases.map(([name]) => ({ name, after: [], body: 'Test it.', check: 'npm test' })),
+        ),
         steps: Object.fromEntries(cases.map(([name]) => [name, { taskId: `t-72-${name}`, check: { taskId: `r-72-${name}-check` } }])),
       });
 
@@ -1960,7 +1970,7 @@ describe("a step's check read on the board: its command, and once it refused its
       ...r2,
       id: 'r-73',
       workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 }]),
       steps: {
         implement: {
           taskId: 'r-73-implement-try2',
@@ -1983,7 +1993,7 @@ describe("a step's check read on the board: its command, and once it refused its
       ...r2,
       id: 'r-74',
       workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-      workflow: [{ name: 'e2e', after: [], body: 'Try it in a browser.', check: 'npm run e2e' }],
+      stepsFiles: keepSteps(root, [{ name: 'e2e', after: [], body: 'Try it in a browser.', check: 'npm run e2e' }]),
       steps: { e2e: { taskId: 't-74-e2e', check: { taskId: 'r-74-e2e-check' } } },
     });
 
@@ -1998,7 +2008,7 @@ describe("a step's check read on the board: its command, and once it refused its
       ...r2,
       id: 'r-22',
       workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-      workflow: [{ name: 'test', after: [], body: 'Test it.', check: 'npm test' }],
+      stepsFiles: keepSteps(root, [{ name: 'test', after: [], body: 'Test it.', check: 'npm test' }]),
       steps: { test: { taskId: 't-22-test', check: { taskId: 'r-22-test-check' } } },
     });
 
@@ -2030,7 +2040,7 @@ describe("a step's check read on the board: its command, and once it refused its
         ...r2,
         id: 'r-71',
         workflowDir: path.join(NOWHERE, 'no-such-workflow'),
-        workflow: [{ name: 'test', after: [], body: 'Test it.', check: 'npm test' }],
+        stepsFiles: keepSteps(root, [{ name: 'test', after: [], body: 'Test it.', check: 'npm test' }]),
         steps: { test: { taskId: 't-71-test', check: { taskId: 'r-71-test-check' } } },
       });
 
@@ -2099,7 +2109,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
         ...r2,
         id: 'r-50',
         workflowDir: gone,
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 },
           {
             name: 'review',
@@ -2109,7 +2119,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
             rounds: DEFAULT_ROUNDS,
             output: { file: 'review.json', schema: reviewOutput },
           },
-        ],
+        ]),
         /**
          * implement's check refused its first try, and `retries: 1` filed a second, which passed; review asked for another round, and the
          * loop filed implement's third try, which answered the findings and passed; review then asked for no more.
@@ -2298,7 +2308,7 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
         ...r2,
         id: 'r-51',
         workflowDir: gone,
-        workflow: [{ name: 'plan', after: [], body: 'Plan it.', output: { file: 'plan.json', schema } }],
+        stepsFiles: keepSteps(root, [{ name: 'plan', after: [], body: 'Plan it.', output: { file: 'plan.json', schema } }]),
         steps: { plan: { taskId: 'r-51-plan' } },
       });
       const closeout = (await closeoutOf(app, 'r-51', 'plan'))?.closeout;
@@ -2331,11 +2341,11 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
         ...r2,
         id: 'r-52',
         workflowDir: gone,
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'cut', after: [], body: 'Say it.' },
           { name: 'list', after: [], body: 'Say it.' },
           { name: 'fine', after: [], body: 'Say it.' },
-        ],
+        ]),
         steps: { cut: { taskId: 'r-52-cut' }, list: { taskId: 'r-52-list' }, fine: { taskId: 'r-52-fine' } },
       });
       const [c, l, f] = await Promise.all(['cut', 'list', 'fine'].map((step) => closeoutOf(app, 'r-52', step)));
@@ -2373,7 +2383,7 @@ describe("what a step runs with: the workflow's effort, context and tools, the m
         ...r2,
         id: 'r-51',
         workflowDir: gone,
-        workflow: [
+        stepsFiles: keepSteps(root, [
           {
             name: 'implement',
             after: [],
@@ -2384,7 +2394,7 @@ describe("what a step runs with: the workflow's effort, context and tools, the m
             tools: ['Read', 'Grep'],
           },
           { name: 'review', after: ['implement'], body: 'Review it.' },
-        ],
+        ]),
         steps: { implement: { taskId: 'r-51-implement' }, review: { taskId: null } },
       });
 
@@ -2454,7 +2464,7 @@ describe("what a step runs with: the workflow's effort, context and tools, the m
           ...r2,
           id,
           workflowDir: gone,
-          workflow: [{ name: 'implement', after: [], body: 'Implement it.', ...spec }],
+          stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', ...spec }]),
           steps: { implement: { taskId } },
         });
         const [implement] = (await objectOf(app, id)).status.steps;
@@ -2486,7 +2496,7 @@ describe("what a step runs with: the workflow's effort, context and tools, the m
           ...r2,
           id,
           workflowDir: gone,
-          workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+          stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
           steps: { implement: { taskId: 'r-55-implement-try2', tries } },
         });
         const { filed } = (await objectOf(app, id)).status.steps[0];
@@ -2551,7 +2561,7 @@ function seedFiles() {
     ...r2,
     id: 'r-52',
     workflowDir: gone,
-    workflow: [{ name: 'shoot', after: [], body: 'Shoot it.' }],
+    stepsFiles: keepSteps(root, [{ name: 'shoot', after: [], body: 'Shoot it.' }]),
     steps: { shoot: { taskId: 't-52-shoot' } },
   });
   return { dir, named };
@@ -2770,10 +2780,10 @@ describe("where a run's time and tokens went, on its list line and its page, and
         ...r2,
         id: 'r-60',
         workflowDir: gone,
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 },
           { name: 'review', after: ['implement'], body: 'Review it.' },
-        ],
+        ]),
         /** implement's check refused try 1, and try 2's check is still running. Each task's journal has its filing; the feed has none. */
         steps: {
           implement: {
@@ -2918,10 +2928,10 @@ describe("where a run's time and tokens went, on its list line and its page, and
         ...r2,
         id: 'r-61',
         workflowDir: gone,
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'plan', after: [], body: 'Plan it.', check: 'npm test' },
           { name: 'build', after: ['plan'], body: 'Build it.' },
-        ],
+        ]),
         steps: { plan: { taskId: 'r-61-plan', check: { taskId: 'r-61-plan-check' } }, build: { taskId: 'r-61-build' } },
       });
 

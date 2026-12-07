@@ -16,7 +16,7 @@ import type { Card } from 'objects';
 import { addToInbox, StoreRoot } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { cardText, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { cardText, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor } from './placed.ts';
 import { objectOf, toldOf } from './run-reads.ts';
 
@@ -127,7 +127,7 @@ describe("context without a wait: a run's concluded section read, a card's from:
         id: 'child-c3',
         after: ['waited-a1'],
         context: ['read-b2'],
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: 't-context' } },
       });
 

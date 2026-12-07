@@ -56,6 +56,7 @@ import {
   runFolderNames,
   runKey,
   runsNow,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
@@ -143,7 +144,7 @@ function writeRun(id: string, workflow: object[], steps: object, more: { after?:
       brief: `Run ${id}`,
       createdAt: at(0),
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow,
+      stepsFiles: keepSteps(root, workflow),
       steps,
       ...rest,
     }),

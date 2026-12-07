@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { recordOf, RunObject } from 'agent-orchestrator';
 import type { Run as RunAnswer } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
@@ -34,7 +34,7 @@ const record = (id: string) => ({
   brief: 'Show it',
   workflowDir: path.join(root, 'no-such-workflow'),
   createdAt: '2026-11-02T06:00:00.000Z',
-  workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+  stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
   steps: { implement: { taskId: `t-${id}` } },
 });
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });

@@ -20,7 +20,7 @@ import { ResolutionProposer, type ResolutionProposed } from './proposer.verb.ts'
 /** The objects of `factory` proposed as their specs, or their removal, in one proposal by `caller` at `place`, each at the version
  * it is at now: the proposal's name. */
 const proposedBy = (caller: ProposalCaller, place: ProposalPlace) =>
-  ((factory, owned, why) =>
+  ((factory, owned, title, body) =>
     Effect.gen(function* () {
       const objects: ProposedObject[] = [];
       for (const { kind, name, spec } of owned) {
@@ -33,7 +33,7 @@ const proposedBy = (caller: ProposalCaller, place: ProposalPlace) =>
           ...(spec === undefined ? {} : { spec }),
         });
       }
-      const proposal = yield* proposeProgram(caller, factory, { objects, why }, place);
+      const proposal = yield* proposeProgram(caller, factory, { objects, title, body }, place);
       return proposal.metadata.name;
     })) satisfies ResolutionProposed;
 
@@ -42,9 +42,10 @@ const proposedBy = (caller: ProposalCaller, place: ProposalPlace) =>
  * @param factory The factory's name.
  * @param owned Each object: its kind (a Workflow, an Agent, a Skill, a Hire or the Factory), its name, and its spec or undefined
  * for a removal.
- * @param why What the proposal says of itself, shown with it.
+ * @param title The proposal's one-line title.
+ * @param body What the proposal says of itself beyond its title, as Markdown.
  */
-const resolutionProposed: ResolutionProposed = (factory, owned, why) =>
+const resolutionProposed: ResolutionProposed = (factory, owned, title, body) =>
   Effect.gen(function* () {
     const place: ProposalPlace = { home: yield* StoreRoot };
     const caller = yield* sessionCaller(yield* setting('sessionToken'));
@@ -54,7 +55,7 @@ const resolutionProposed: ResolutionProposed = (factory, owned, why) =>
           message: `nemia factory resolve: the session token in WF_SESSION_TOKEN is refused (${caller.reason}): run it from the session its run filed, or from your own shell, where none is set. Nothing was proposed; your choice is kept.`,
         }),
       );
-    return yield* proposedBy(caller, place)(factory, owned, why);
+    return yield* proposedBy(caller, place)(factory, owned, title, body);
   });
 
 /**

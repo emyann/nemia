@@ -8,7 +8,7 @@ the version it changes, and writes them all together once the change is approved
 of. An agent never writes a definition itself: the commands that would (`nemia apply -f hire.yaml -n <factory>`, `nemia apply -f agent.yaml`, and the others
 that write a factory's definitions) are out of its reach, so it proposes instead.
 
-**It owns** the objects it carries, who proposed them and why, when they apply, and what happened to them.
+**It owns** the objects it carries, who proposed them, their title and body, when they apply, and what happened to them. A declined proposal also records who declined it and when.
 
 **It never touches** your own factory settings: its repositories, volumes, harness settings, revisions, and template, or an
 agent's custom instructions. A proposal that includes one is rejected, with the command to change it yourself.
@@ -47,8 +47,8 @@ You approve or decline. Nothing an agent proposes is applied until someone appro
 approve only where its roles grant it the approval and every change, and never its own proposal.
 
 ```bash
-nemia propose -f change.yaml -n pipao               # propose the objects of a file in the factory pipao
-nemia propose -f change.yaml -n pipao --at run-end  # applied only once the proposing run has succeeded
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer"               # propose the objects of a file in the factory pipao
+nemia propose -f change.yaml -n pipao --title "Hire a reviewer" --at run-end  # applied only once the proposing run has succeeded
 nemia get proposals -n pipao                        # what waits, what applied
 nemia get proposal ada-k3x9q -n pipao -o yaml       # one proposal whole: its objects, its changes, who proposed it
 nemia proposals approve ada-k3x9q -n pipao
@@ -56,7 +56,7 @@ nemia proposals decline ada-k3x9q -n pipao
 ```
 
 `nemia propose` takes the objects from a file (`-f -` for standard input), or inline with `--objects`, as JSON or YAML, for a session
-that doesn't write files. `--why` gives the reason. If a file gives no `resourceVersion`, the client reads the object's current
+that doesn't write files. `--title` gives the proposal a one-line title of 120 characters at most, and it is required. `--body` adds a longer description in Markdown, and it is optional. If a file gives no `resourceVersion`, the client reads the object's current
 version and proposes against it. Each command prints the proposal's name and its phase.
 
 ## What becomes of a proposal

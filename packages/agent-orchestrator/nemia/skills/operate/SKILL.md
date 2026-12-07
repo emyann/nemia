@@ -45,7 +45,7 @@ what it does, and why.
 
 **A factory's definitions you propose**, never write: its workflows, agents and skills, its hires, servers, attached workflows, rules and
 instruction. Read each object as it is (`nemia get <kind> <name> -n <factory> -o yaml`), change it, and propose the objects with `nemia
-propose -f <file> -n <factory>`, or on the line with `--objects '<json>'` (`--why` says why; `--at run-end` waits for a run to end well):
+propose -f <file> -n <factory>`, or on the line with `--objects '<json>'` (`--title "<one line>"` says what it is, `--body` says why; `--at run-end` waits for a run to end well):
 the client's own two verbs, at a shell alone, which the `verbs` skill does not list. The verbs that write them by hand are out of your
 reach. The person approves it, or, where you hold `admin`, an agent whose roles grant the approval and every change. Name the proposal in your message by its
 link, `[<name>](/factories/<factory>/proposals/<name>)`, which the board draws under your words with its Approve and Decline, with what it

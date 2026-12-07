@@ -74,7 +74,7 @@ export const ungrantedWords = (
     : factory === null
       ? `the person keeps this command, which no access mode lets through without a role`
       : `the factory ${factory} refuses what no role grants`;
-  const rule = `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at}\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
+  const rule = `Add the rule: write a Role with the rule (verbs ${request.verb}, resources ${resource}) and a RoleBinding to ${who.name} in a file, and send it with \`nemia propose -f <file> -n ${at} --title "<one line>"\`, or add it from the Roles page of the factory, /factories/${at}/roles, which offers it from the ungranted calls.`;
   const record =
     factory === null || outside
       ? ''

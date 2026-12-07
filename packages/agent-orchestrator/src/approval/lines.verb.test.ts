@@ -19,7 +19,7 @@ const applied = (name: string, revision: string, before: unknown, spec: unknown)
   return {
     ...p,
     metadata: { ...p.metadata, resourceVersion: revision },
-    spec: { objects: [object] },
+    spec: { objects: [object], title: 'A change' },
     status: { ...p.status, phase: 'applied' as const, before: [{ kind: 'Workflow', metadata: { name: 'dev' }, spec: before }] as never },
   };
 };

@@ -17,7 +17,7 @@ import {
   RoleBindingSpec,
   RoleSpec,
   McpServerSpec,
-  ProposalSpec,
+  ProposalCreate,
   RESOURCE_PLURALS,
   SkillSpec,
   WorkflowSpec,
@@ -285,14 +285,14 @@ export const mergedSpec = (object: ProposedObject, now: unknown) => {
   return object.kind === 'Factory' && was !== undefined ? { ...was, ...spec } : object.spec;
 };
 
-/** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalSpec` decodes it. */
+/** A spec read for a proposal, refused (`Invalid`) where it is no proposal's: the body as `ProposalCreate` decodes it. */
 const specRead = (body: unknown) => {
-  const read = Schema.decodeUnknownResult(ProposalSpec)(body);
+  const read = Schema.decodeUnknownResult(ProposalCreate)(body);
   return Result.isSuccess(read)
     ? Effect.succeed(read.success)
     : Effect.fail(
         new Invalid({
-          message: `the proposal ${brokenBy(ProposalSpec, body) ?? 'does not read'}: send { "objects": [...], "applyAt"?, "why"? }.`,
+          message: `the proposal ${brokenBy(ProposalCreate, body) ?? 'does not read'}: send { "objects": [...], "title": "<one line>", "body"?, "applyAt"? }.`,
         }),
       );
 };
@@ -374,5 +374,5 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       if (now.version !== null) objects.push({ kind: object.kind, metadata: meta, verb: 'delete' });
     } else objects.push({ kind: object.kind, metadata: meta, spec: was.spec, verb: now.version === null ? 'create' : 'update' });
   }
-  return yield* proposeProgram(caller, factory, { objects, why: `undo ${name}` }, place);
+  return yield* proposeProgram(caller, factory, { objects, title: `Undo ${name}` }, place);
 });

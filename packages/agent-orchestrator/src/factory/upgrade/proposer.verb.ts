@@ -17,12 +17,13 @@ import type { StoreConfig } from '../../config/config.store.ts';
 
 /**
  * An owner's resolution proposed: each of `objects`, of the factory `factory`, written as its `spec` or removed where it is none, in one
- * proposal, `why` its reason; the proposal's name.
+ * proposal with the one-line `title` and the Markdown `body` it says of itself; the proposal's name.
  */
 export type ResolutionProposed = (
   factory: string,
   objects: readonly { readonly kind: ResolutionKind; readonly name: string; readonly spec: unknown }[],
-  why: string,
+  title: string,
+  body: string,
 ) => Effect.Effect<string, Refusal, EngineService | PlaceService | StoreRoot | StoreConfig>;
 
 /** The proposer `nemia factory resolve` hands an owner's resolution to: refused where the program was composed without one. */

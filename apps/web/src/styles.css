@@ -195,6 +195,12 @@
   --color-on-rest: var(--meaning-on-rest);
   --color-sage: var(--meaning-sage);
   --color-on-sage: var(--meaning-on-sage);
+  --color-diff-added: var(--diff-added);
+  --color-diff-added-word: var(--diff-added-word);
+  --color-diff-added-mark: var(--diff-added-mark);
+  --color-diff-removed: var(--diff-removed);
+  --color-diff-removed-word: var(--diff-removed-word);
+  --color-diff-removed-mark: var(--diff-removed-mark);
   --radius-sticker: 14px;
   --radius-face: 0.875rem;
 }
@@ -203,7 +209,9 @@
  * The look's four meanings, a colour of the board's own beside the theme (DESIGN.md, *The four meanings*, the table that
  * `test/meanings.test.ts` holds them to): a colour says one thing on every page. Yours is what waits on a person, alive a session at
  * work, failure what failed and nothing else, Material's error; rest is the label's grey, and sage, filled, a step that is done. Each is
- * written in light here and in dark below. A cost is no meaning: it is drawn in ink. The four faces the theme names by a hook are
+ * written in light here and in dark below. A cost is no meaning: it is drawn in ink. A diff's two tints, green for what a diff adds and rose
+ * for what it removes, are no meaning either: grounds under ink for a line, its changed words and its mark, drawn on a diff alone (DESIGN.md,
+ * *A diff's two tints*, held by `test/meanings.test.ts` and `test/palette.test.ts`). The four faces the theme names by a hook are
  * given their loaded families here. The page says it is drawn in both schemes, so that what the browser draws itself (a list of choices, a scroll bar it
  * styles alone) follows the system as the theme does.
  * The theme's own scroll bar colour gives way to the look's bar, drawn in the base layer: in Chromium a `scrollbar-color` set on the
@@ -232,6 +240,12 @@
   --meaning-on-rest: #f2f0f1;
   --meaning-sage: #6b6e72;
   --meaning-on-sage: var(--md-sys-color-surface-container-lowest);
+  --diff-added: #e3f6e9;
+  --diff-added-word: #9fdcb3;
+  --diff-added-mark: #126135;
+  --diff-removed: #fbe6ea;
+  --diff-removed-word: #f2b8c4;
+  --diff-removed-mark: #a3264a;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -247,6 +261,12 @@
     --meaning-rest: #a9aaa8;
     --meaning-on-rest: #0d0d0d;
     --meaning-sage: #9aa3ad;
+    --diff-added: #0f2c1c;
+    --diff-added-word: #1f5c38;
+    --diff-added-mark: #74db9c;
+    --diff-removed: #36141c;
+    --diff-removed-word: #6d2537;
+    --diff-removed-mark: #f3a5b6;
   }
 }
 

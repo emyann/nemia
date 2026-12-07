@@ -296,9 +296,39 @@ export const rulesEdited = (name: string) =>
     },
   }) satisfies Proposal;
 
+/** An agent's spec as it stands: its tools, comma-joined. */
+const AGENT_NOW = { keys: { tools: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)' } };
+
+/**
+ * A proposal that changes the tools of the agent `implementer`: one in, three out, three kept, waiting.
+ * @param name The proposal's name.
+ */
+export const toolsChanged = (name: string) =>
+  ({
+    ...proposal(name, 'waiting'),
+    spec: {
+      objects: [
+        {
+          kind: 'Agent',
+          verb: 'update',
+          metadata: { name: 'implementer', resourceVersion: 'agent-1' },
+          spec: { keys: { tools: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch' } },
+        },
+      ],
+      why: 'it only reads and fetches',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'nemia' },
+      changes: [{ resource: 'agents', name: 'implementer', verb: 'update', access: 'same' }],
+      widens: false,
+    },
+  }) satisfies Proposal;
+
 /** The definitions the proposals here change, as they stand now, under the keys their diffs read them by (`definitionNowQuery`). */
 export const definitionsNow = [
   [definitionNowKey(FACTORY, 'Factory', FACTORY), FACTORY_NOW],
   [definitionNowKey(FACTORY, 'Hire', 'build.plan'), HIRE_NOW],
   [definitionNowKey(FACTORY, 'Workflow', 'build'), BUILD_NOW],
+  [definitionNowKey(FACTORY, 'Agent', 'implementer'), AGENT_NOW],
 ] as const;

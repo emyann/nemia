@@ -101,23 +101,6 @@ export function barOf(group: Pick<Group, 'added' | 'removed'>, most: number) {
  */
 export const mostLines = (groups: readonly Group[]) => Math.max(0, ...groups.map((g) => g.added + g.removed));
 
-export type DiffLine = 'meta' | 'hunk' | 'added' | 'removed' | 'context';
-
-/**
- * What a line of a unified diff is, for its colour: a file's header lines (`+++`, `---`, and every line no other kind claims, such as
- * `diff --git`, `index`, `new file mode`, `rename from`, `similarity index`, `Binary files … differ`), a hunk's header, an added line, a
- * removed one, or context.
- * @param line One line of the diff, without its line break.
- */
-export function diffLine(line: string) {
-  if (line.startsWith('@@')) return 'hunk';
-  if (line.startsWith('+++ ') || line.startsWith('--- ')) return 'meta';
-  if (line.startsWith('+')) return 'added';
-  if (line.startsWith('-')) return 'removed';
-  if (line.startsWith(' ') || line === '' || line.startsWith('\\')) return 'context';
-  return 'meta';
-}
-
 /**
  * A file's lines in the diff, off the branch's radius — both ends of a rename — when git counted it.
  * @param touched What the branch touched, or undefined where it is not known; a radius that could not be read gives undefined.

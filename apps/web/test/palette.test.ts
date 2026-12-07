@@ -145,6 +145,10 @@ const MEANING =
 const SAGE =
   "Rest's tint, sage, written beside the theme as the meanings are: DESIGN.md's Rest bullet, held to it and to contrast by meanings.test.ts; the theme's outline is a line, too light under white ink.";
 
+/** Why a diff's tint is written by hand in the stylesheet. */
+const DIFF =
+  "A diff's tint, green for what a diff adds and rose for what it removes, written beside the theme as the meanings are: DESIGN.md's table of the diff's two tints, held to it and to contrast by meanings.test.ts, drawn only by the look's Diff part.";
+
 /** The raw colours no role gives yet, each valid in its file alone. */
 export const KEPT: Kept[] = [
   { file: 'src/styles.css', colour: '#0c1416', why: MEANING },
@@ -166,7 +170,55 @@ export const KEPT: Kept[] = [
   { file: 'src/styles.css', colour: '#f5e61a', why: MEANING },
   { file: 'src/styles.css', colour: '#f5e61b', why: MEANING },
   { file: 'src/styles.css', colour: '#ffffff', why: MEANING },
+  { file: 'src/styles.css', colour: '#0f2c1c', why: DIFF },
+  { file: 'src/styles.css', colour: '#1f5c38', why: DIFF },
+  { file: 'src/styles.css', colour: '#74db9c', why: DIFF },
+  { file: 'src/styles.css', colour: '#36141c', why: DIFF },
+  { file: 'src/styles.css', colour: '#6d2537', why: DIFF },
+  { file: 'src/styles.css', colour: '#f3a5b6', why: DIFF },
+  { file: 'src/styles.css', colour: '#e3f6e9', why: DIFF },
+  { file: 'src/styles.css', colour: '#9fdcb3', why: DIFF },
+  { file: 'src/styles.css', colour: '#126135', why: DIFF },
+  { file: 'src/styles.css', colour: '#fbe6ea', why: DIFF },
+  { file: 'src/styles.css', colour: '#f2b8c4', why: DIFF },
+  { file: 'src/styles.css', colour: '#a3264a', why: DIFF },
 ];
+
+/** The two hues a diff's tints take, in degrees: green for what is added, rose for what is removed. */
+const DIFF_HUES = [
+  [120, 160],
+  [330, 360],
+] as const;
+
+/** A hex colour's hue, in degrees from 0 to 360; 0 for a grey. */
+export function hueOf(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as [number, number, number];
+  const top = Math.max(r, g, b);
+  const span = top - Math.min(r, g, b);
+  if (span === 0) return 0;
+  const sector = top === r ? ((g - b) / span) % 6 : top === g ? (b - r) / span + 2 : (r - g) / span + 4;
+  return (sector * 60 + 360) % 360;
+}
+
+/** The entries of `kept` that are a diff's tint and stand in neither of the two hues: a third hue, which a diff never takes. */
+export function thirdHue(kept: Kept[] = KEPT) {
+  return kept
+    .filter(({ why, colour }) => why === DIFF && !DIFF_HUES.some(([from, to]) => hueOf(colour) >= from && hueOf(colour) <= to))
+    .map(({ file, colour }) => `${file} (${colour}, ${Math.round(hueOf(colour))}°)`);
+}
+
+/** The files that may name a diff's tint: the stylesheet that writes it, and the look's Diff part that draws it. */
+const TINTED = ['src/styles.css', 'src/components/look/Diff.tsx'];
+
+/**
+ * Every file of `root`'s `src` outside the kit that names a diff's tint (`--diff-*`, or a class `*-diff-added*`, `*-diff-removed*`)
+ * and is no file of `TINTED`.
+ */
+export function tintsOutside(root: string) {
+  return sources(root).filter(
+    (file) => !TINTED.includes(file) && /--diff-|-diff-(?:added|removed)/.test(fs.readFileSync(path.join(root, file), 'utf8')),
+  );
+}
 
 /** Every raw colour in `root`'s `src` outside the kit that `kept` does not list for its file, as `file:line:column (colour)`. */
 export function rawIn(root: string, kept: Kept[] = KEPT) {
@@ -346,4 +398,27 @@ test("the board's source writes no raw colour: a role of the theme, or a colour 
     [],
     "give each a role of the theme (bg-surface-container-low, border-outline), a meaning's form of src/lib/meaning.ts, or paint for an SVG",
   );
+});
+
+test("REFUSED: a diff's tint of a third hue is named, the twelve of the board are green and rose", () => {
+  const blue = { file: 'src/styles.css', colour: '#1f3a8a', why: DIFF };
+  assert.deepEqual(thirdHue([blue]), ['src/styles.css (#1f3a8a, 225°)']);
+  assert.deepEqual(thirdHue([{ ...blue, why: MEANING }]), [], "a meaning's colour is the meanings test's, not a diff's");
+  assert.equal(KEPT.filter((k) => k.why === DIFF).length, 12);
+  assert.deepEqual(thirdHue(), []);
+});
+
+test("REFUSED: a diff's tint named outside the look's Diff part is named, the stylesheet and the part spared", () => {
+  const root = boardOf({
+    'src/styles.css': ':root { --diff-added: #0f2c1c; }\n',
+    'src/components/look/Diff.tsx': '<a className="bg-diff-added text-diff-removed-mark">\n',
+    'src/components/run/X.tsx': '<a className="bg-diff-added">\n',
+    'src/lib/y.ts': "export const a = 'var(--diff-removed)';\n",
+    'src/lib/clean.ts': "export const a = 'bg-card';\n",
+  });
+  assert.deepEqual(tintsOutside(root), ['src/components/run/X.tsx', 'src/lib/y.ts']);
+});
+
+test("a diff's tint is named in the stylesheet and the look's Diff part alone", () => {
+  assert.deepEqual(tintsOutside(WEB), [], "draw it through the look's DiffLines, DiffCount or DiffBar (src/components/look/Diff.tsx)");
 });

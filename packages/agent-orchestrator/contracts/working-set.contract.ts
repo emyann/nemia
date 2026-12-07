@@ -1,5 +1,5 @@
 /**
- * Whether a run leaves the run controller's working set after its reconcile (agent-orchestrator, src/tick/working-set.ts,
+ * Whether a run leaves the run controller's working set after its reconcile (agent-orchestrator, src/tick/working-set.verb.ts,
  * `leavesWorkingSet`): the runs the daemon holds in memory, reconciles on its backstop and hands the step across runs. A run leaves once
  * it is finished and nothing more is owed of it: its observed status written, its stats recorded, its worktrees freed (or kept by the
  * store's setting) and its last words said on the feed. Its open mark is then closed, so a start reads it no more, and it comes back only
@@ -54,5 +54,5 @@ const leavesWorkingSetSpec = spec<(run: Leaving) => boolean>({
   },
 });
 
-/** `leavesWorkingSet`'s type, which `src/tick/working-set.ts` takes. */
+/** `leavesWorkingSet`'s type, which `src/tick/working-set.verb.ts` takes. */
 export type LeavesWorkingSet = Implementation<typeof leavesWorkingSetSpec>;

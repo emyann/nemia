@@ -54,9 +54,8 @@ import { ProposalsAct } from '../apply/act.verb.ts';
 import type { RunState } from '../apply/apply.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { freeable } from '../forget/prune/prune.ts';
-import { leavesWorkingSet } from './working-set.ts';
 import { informedAndObserved, judged, judgingOf, kept } from './reconcile.verb.ts';
-import { openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
+import { leavesWorkingSet, openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';
 
 /** What a store step is handed from outside: where a queued card with no repository of its own starts, and what the feed says beside it. */

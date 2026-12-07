@@ -2,16 +2,23 @@
  * The run controller's working set: what the daemon holds in memory of the runs not finished — each run's record as last read, the
  * judgement of it that last reconcile made (`Advanced`), the stamp it was read at, the runs reconciled and the runs gone since the feed
  * last said them, where the engine's feed was last read to, and what the place read last of each result branch (`StandingMemo`). A
- * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `src/tick/working-set.ts`); it comes back only by a write
- * that names
- * it. A cache of what the store holds, never a source of truth: nothing is written for it, and a restarted daemon starts with none and
- * loads every run the store marks open. A verb: in process memory, reading no file.
+ * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `src/tick/working-set.verb.ts`); it comes back only by a write
+ * that names it. A cache of what the store holds, never a source of truth: nothing is written for it, and a restarted daemon starts with
+ * none and loads every run the store marks open. A verb: in process memory, reading no file.
  */
 import { Effect, PubSub } from 'effect';
 import type { Run } from '../record/record.ts';
 import { freshStandingMemo, type PassStanding, type StandingMemo } from '../standing/standing.verb.ts';
 import type { Engine, TaskView } from '../runtime-client.ts';
 import type { Advanced } from './advance.verb.ts';
+import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
+
+/**
+ * Whether a run leaves the working set after its reconcile: finished, and owed nothing more (`contracts/working-set.contract.ts`).
+ * @param run What the reconcile read of the run.
+ */
+export const leavesWorkingSet: LeavesWorkingSet = (run) =>
+  run.finished && run.statusSettled && run.statsSettled && run.worktreeSettled && run.feedSaid;
 
 /** Why a run was left unjudged: its journal did not read (`journal`), or its unfrozen workflow folder does not load (`folder`). */
 export type UnjudgedWhy = { why: string; by: 'journal' | 'folder' };

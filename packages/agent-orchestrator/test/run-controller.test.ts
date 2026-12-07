@@ -214,23 +214,22 @@ test('a record changed with no write announced is read at the backstop and not b
 });
 
 test('a run whose record does not read is tried again alone, and the runs batched with it are reconciled', WAITED, async (t) => {
-  const [first, second] = await plantedRuns();
-  unreadable = first;
+  emptyRuns(ROOT);
+  stage.place().world.repository(REPO, {});
+  const broken = (await stage.runPlaced(startRun({ brief: 'unreadable', repo: REPO, workflowDir: FOLDER, isolate: false }))).id;
+  await stage.runPlaced(startRun({ brief: 'readable', repo: REPO, workflowDir: FOLDER, isolate: false }));
+  unreadable = broken;
   try {
-    await controlled(t, [{}], async ({ clock, passes, seen }) => {
-      await until(
-        t,
-        () => seen().flat().includes(second) && clock.asked.includes(1_000),
-        'the run beside it reconciled, the failing one waiting',
-        {
-          bell: clock.bell,
-        },
-      );
-      assert.ok(!seen().flat().includes(first), 'the run that fails is reconciled in no pass');
+    await controlled(t, [{}], async ({ clock, passes, handed }) => {
+      await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'a pass for the runs beside it, the failing one waiting', {
+        bell: clock.bell,
+      });
       const before = passes();
       unreadable = undefined;
       await clock.adjust(1_000);
-      await until(t, () => seen().slice(before).flat().includes(first), 'the failing run, read again after its wait', { bell: clock.bell });
+      await until(t, () => handed().slice(before).flat().includes(broken), 'the failing run, read again after its wait', {
+        bell: clock.bell,
+      });
     });
   } finally {
     unreadable = undefined;

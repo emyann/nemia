@@ -85,8 +85,10 @@ The tick acts on every approved proposal on each pass, so a proposal waiting on 
 ## Undo
 
 Whatever was applied stays. To reverse it, propose the objects as they were before. Nemia keeps them on the proposal
-(`status.before`), and the client builds that proposal for you: each object's earlier contents, proposed against its current
-version, and each object the proposal created, deleted. The undo is a proposal like any other, and waits for approval.
+(`status.before`), and Nemia builds that proposal for you (`POST /api/namespaces/<factory>/proposals/<name>/undo`, or the command
+below): each object's earlier contents, proposed against its current version, and each object the proposal created, deleted. It is
+titled `Undo <name>` unless you give `--title`, and it is a proposal like any other, and waits for approval. A proposal that has not
+applied is not undone: Nemia refuses, and says what to type instead.
 
 ```bash
 nemia propose --undo ada-k3x9q -n pipao

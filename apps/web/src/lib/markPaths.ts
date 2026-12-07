@@ -3,6 +3,9 @@
  * where no node's name stands, and a loop runs above the row at a height of its own. Pure.
  */
 
+/** How far a line's vertical stands from the middle of a gutter: a route's before it, a loop's after it, so none shares a vertical. */
+const LANE = 6;
+
 /** What a path reads of a node: where it stands, and whether another node of its column stands above it. */
 type PathNode = { x: number; y: number; blocked: boolean };
 
@@ -37,7 +40,7 @@ export function orderPath(a: PathNode, b: PathNode, g: PathSize) {
   const x1 = a.x + g.h + 3;
   const x2 = b.x - g.h - 3;
   if (a.y === b.y) return `M${x1} ${a.y} H${x2}`;
-  return `M${x1} ${a.y} H${b.x - g.px / 2} V${b.y} H${x2}`;
+  return `M${x1} ${a.y} H${b.x - g.px / 2 - LANE} V${b.y} H${x2}`;
 }
 
 /**
@@ -49,7 +52,7 @@ export function orderPath(a: PathNode, b: PathNode, g: PathSize) {
  * @param g The size's pitch, half-size and room round the graph.
  */
 export function loopPath(a: PathNode, b: PathNode, y: number, g: PathSize) {
-  const leave = a.blocked ? `M${a.x + g.h + 3} ${a.y} H${a.x + g.px / 2} V${y}` : `M${a.x} ${a.y - g.h - 2} V${y}`;
-  const into = b.blocked ? ` H${Math.max(g.pad, b.x - g.px / 2)} V${b.y} H${b.x - g.h - 3}` : ` H${b.x} V${b.y - g.h - 2}`;
+  const leave = a.blocked ? `M${a.x + g.h + 3} ${a.y} H${a.x + g.px / 2 + LANE} V${y}` : `M${a.x} ${a.y - g.h - 2} V${y}`;
+  const into = b.blocked ? ` H${Math.max(g.pad, b.x - g.px / 2 + LANE)} V${b.y} H${b.x - g.h - 3}` : ` H${b.x} V${b.y - g.h - 2}`;
   return leave + into;
 }

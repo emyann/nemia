@@ -134,12 +134,18 @@ describe('markLayout on the graphs the board draws', () => {
           const word = graph.nodes.find((node) => node.name === point.name)!.word;
           return point.label === 'side'
             ? { name: point.name, x0: point.x + g.h + 6, x1: point.x + g.h + 6 + word.length * 7, y0: point.y - g.h, y1: point.y + g.h }
-            : { name: point.name, x0: point.x - g.px / 2 + 4, x1: point.x + g.px / 2 - 4, y0: point.y + g.h, y1: point.y + g.h + g.label };
+            : {
+                name: point.name,
+                x0: point.x - g.px / 2 + 10,
+                x1: point.x + g.px / 2 - 10,
+                y0: point.y + g.h,
+                y1: point.y + g.h + g.label,
+              };
         });
         const routes = size === 'm' ? graph.edges.filter((edge) => edge.kind === 'route') : [];
         for (const edge of routes) {
           const to = layout.points.find((point) => point.name === edge.to)!;
-          const wide = Math.min('a-route-word'.length * 8, g.px / 2 - g.h - 10);
+          const wide = Math.min('a-route-word'.length * 8, g.px / 2 - g.h - 16);
           boxes.push({
             name: 'the route word before ' + edge.to,
             x0: to.x - g.h - 6 - wide,
@@ -161,6 +167,20 @@ describe('markLayout on the graphs the board draws', () => {
             }
             const room = segment.horizontal ? layout.width : layout.height;
             assert.ok(lo >= 0 && hi <= room, size + ': ' + line.from + ' to ' + line.to + ' stays inside the room');
+          }
+        }
+        for (const loop of layout.lines.filter((line) => line.kind === 'loop')) {
+          for (const other of layout.lines.filter((line) => line !== loop)) {
+            for (const one of segmentsOf(loop.path).filter((s) => !s.horizontal)) {
+              for (const two of segmentsOf(other.path).filter((s) => !s.horizontal && s.fixed === one.fixed)) {
+                const shared =
+                  Math.min(one.from, one.to) < Math.max(two.from, two.to) && Math.min(two.from, two.to) < Math.max(one.from, one.to);
+                assert.ok(
+                  !shared,
+                  size + ': the loop ' + loop.from + ' to ' + loop.to + ' shares a vertical with ' + other.from + ' to ' + other.to,
+                );
+              }
+            }
           }
         }
         const heights = layout.lines

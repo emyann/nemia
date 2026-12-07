@@ -468,7 +468,7 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
               data-route-word={key}
               title={words.join(' · ')}
               className="absolute -translate-x-full truncate font-mono whitespace-nowrap leading-none"
-              style={{ left: to.x - g.h - 6, top: to.y - 15, maxWidth: g.px / 2 - g.h - 10 }}
+              style={{ left: to.x - g.h - 6, top: to.y - 15, maxWidth: g.px / 2 - g.h - 16 }}
             >
               {words.join(' · ')}
             </Body>

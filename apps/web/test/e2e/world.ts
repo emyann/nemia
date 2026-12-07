@@ -468,6 +468,7 @@ export function dropStoredRun(id: string) {
     'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRecord(root, t.runKey(input));',
     id,
   );
+  takeBackFrozen();
 }
 
 /**

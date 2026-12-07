@@ -166,6 +166,40 @@ export const TableNarrowerThanItsColumns: StoryObj = {
   render: () => <Framed name="narrow" rows={['the-tool-errors-panels-2e13', 'lay-the-diamond-top-e2e4']} width={390} />,
 };
 
+/**
+ * A framed table of rows that open something (the kit's interactive row), narrower than its columns so it scrolls sideways, the last
+ * row's last cell empty: the row at the frame's foot lit by the pointer, over a scroll bar's lane, which the look's browser test reads in
+ * pixels (`test/e2e/cuts.test.ts`).
+ */
+export const TableOfRowsThatOpen: StoryObj = {
+  render: () => (
+    <div data-ground="other" style={ON_OTHER}>
+      <div style={{ width: 700 }}>
+        <CutFrame size={24}>
+          <TableAtCut data-table-box>
+            <Table aria-label="A framed table of rows that open" density="dense" className={FRAMED_TABLE} style={{ minWidth: 900 }}>
+              <TableHeader>
+                <Column id="run" isRowHeader>
+                  Run
+                </Column>
+                <Column id="now">Now</Column>
+              </TableHeader>
+              <TableBody>
+                {['the-tool-errors-panels-2e13', 'lay-the-diamond-top-e2e4', 'a-table-in-a-cut-frame-liog'].map((id, at) => (
+                  <Row key={id} id={id} className={FRAMED_ROW} onAction={() => undefined}>
+                    <Cell>{id}</Cell>
+                    <Cell>{at === 2 ? '' : 'at work'}</Cell>
+                  </Row>
+                ))}
+              </TableBody>
+            </Table>
+          </TableAtCut>
+        </CutFrame>
+      </div>
+    </div>
+  ),
+};
+
 /** A frame in the hue of what failed: its edge in failure, and no glow. */
 export const Failure: StoryObj = {
   render: () => (

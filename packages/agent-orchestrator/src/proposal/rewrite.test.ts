@@ -4,6 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { Schema } from 'effect';
 import { proposalRewritten } from './rewrite.ts';
 
 const objects = [
@@ -55,4 +56,19 @@ test('a record that has a title is left alone, and so is a value that is no prop
   assert.equal(proposalRewritten(recordWith({ objects, title: 'Kept' })), undefined);
   assert.equal(proposalRewritten('nothing'), undefined);
   assert.equal(proposalRewritten({ spec: 3 }), undefined);
+});
+
+/** The spec of a proposal as the release before titles (v1.64.0) read it: `why` optional, no title and no body. */
+const OldSpec = Schema.Struct({
+  objects: Schema.Array(Schema.Struct({ kind: Schema.String, metadata: Schema.Struct({ name: Schema.String }) })),
+  applyAt: Schema.optionalKey(Schema.Literals(['approval', 'run-end'])),
+  why: Schema.optionalKey(Schema.String),
+});
+
+test('the release before titles still reads a rewritten record: its spec decodes with the old shape, so the store can be opened by it again', () => {
+  for (const why of ['The owner noticed X. The rules Y.', undefined, '   ']) {
+    const made = proposalRewritten(recordWith({ objects, applyAt: 'run-end', ...(why === undefined ? {} : { why }) }));
+    const read = Schema.decodeUnknownResult(OldSpec)(made?.spec);
+    assert.equal(read._tag, 'Success');
+  }
 });

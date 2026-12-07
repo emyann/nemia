@@ -93,7 +93,7 @@ lines of text; `Pending` for a wait still out drawn small, the kit's circular `P
 what an agent did, a line a step (`TraceLine`, with `TraceIcon`, `TraceTitle` and `TraceDescription`; `TraceCollapsible`, its
 `TraceCollapsibleTrigger` and `TraceCollapsibleContent`, for a step that opens), and `Marker` for a quiet line across a conversation, and `DiffLines` for a diff (green for what was added, rose for what was removed, the words that
 changed inside a line on a stronger band, the mark in a column of its own, both line numbers, lines that wrap; its rows are `DiffRow`s, from
-`lib/diffRows.ts` for a file's unified diff and `lib/proposalDiff.ts` for a proposal's fields), with `DiffCount` for its `+n −n` and
+`lib/diffRows.ts` for a file's unified diff and `fieldChanges` of `objects` for a proposal's fields), with `DiffCount` for its `+n −n` and
 `DiffBar` for its bar. Each is shown in its stories beside it
 (`<Part>.stories.tsx`): `npm run storybook`, from `apps/web`, serves them to a person on port 6007, and a step looks at them
 through `storybook dev` on a port of its own (*Build and e2e*). A new part of the look gets its stories in the same change, and its name

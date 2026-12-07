@@ -282,7 +282,9 @@ test('propose with no title is refused before any request; --why is no option', 
   const none = await sent(() => nemia(['propose', '-f', '-', '-n', 'f1'], { token: 'tok', stdin: HIRES_FILE }));
   assert.equal(none.said.code, 2);
   assert.equal(none.requests.length, 0);
-  const why = await sent(() => nemia(['propose', '-f', '-', '-n', 'f1', '--why', 'old'], { token: 'tok', stdin: HIRES_FILE }));
+  const why = await sent(() =>
+    nemia(['propose', '-f', '-', '-n', 'f1', '--title', 'x', '--why', 'old'], { token: 'tok', stdin: HIRES_FILE }),
+  );
   assert.equal(why.said.code, 2);
   assert.equal(why.requests.length, 0);
 });

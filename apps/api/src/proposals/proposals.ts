@@ -33,7 +33,7 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
     .handle('list', ({ params: { namespace }, query }) =>
       Effect.flatMap(wantsTable, (table) =>
         answeredWriteIn(namespace, async (s) => {
-          const read = await s.inRequest(proposalsListed(namespace, query.fieldSelector));
+          const read = await s.inRequest(proposalsListed(namespace, query.fieldSelector, placeOf(s)));
           const page = listed('Proposal', read.items, queryOf(query));
           const list = { ...page, metadata: { ...page.metadata, resourceVersion: read.resourceVersion } };
           return table ? proposalTable(list) : list;

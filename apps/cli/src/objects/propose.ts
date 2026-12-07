@@ -110,13 +110,14 @@ function parsed(args: readonly string[]) {
     throw new Refused(
       "nemia propose: name one of the file to propose, `nemia propose -f <file>` (`-f -` for stdin), the objects themselves, `nemia propose --objects '<json>'`, or the proposal to undo, `nemia propose --undo <proposal>`",
     );
-  if (asked.undo === undefined && asked.title === undefined)
+  const title = asked.title ?? (asked.undo !== undefined ? `Undo ${asked.undo}` : undefined);
+  if (title === undefined)
     throw new Refused(
       "nemia propose: a proposal needs a title: add --title '<one line that says what it changes>'; see `nemia propose --help`",
     );
   if (asked.undo !== undefined && asked.at !== undefined)
     throw new Refused('nemia propose: an undo applies once approved, and takes no --at: drop it, `nemia propose --undo <proposal>`');
-  return asked;
+  return { ...asked, title };
 }
 
 /**
@@ -179,7 +180,7 @@ function namespaceOf(objects: readonly unknown[], namespace: string | undefined)
   );
   if (named.size > 1)
     throw new Refused(
-      `nemia propose: the file names namespaces ${[...named].join(', ')}: a proposal is of one factory; propose each apart, \`nemia propose -f <file> -n <factory>\``,
+      `nemia propose: the file names namespaces ${[...named].join(', ')}: a proposal is of one factory; propose each apart, \`nemia propose -f <file> -n <factory> --title '<one line>'\``,
     );
   return [...named][0] ?? DEFAULT_NAMESPACE;
 }
@@ -190,7 +191,8 @@ function namespaceOf(objects: readonly unknown[], namespace: string | undefined)
  */
 async function fromText(text: string, file: string, namespace: string | undefined) {
   const objects = objectsOf(text, file, 'propose');
-  if (objects.length === 0) throw new Refused(`nemia propose: ${file} holds no object: name one, then \`nemia propose -f <file>\``);
+  if (objects.length === 0)
+    throw new Refused(`nemia propose: ${file} holds no object: name one, then \`nemia propose -f <file> --title '<one line>'\``);
   const where = namespaceOf(objects, namespace);
   const resources = await discovered('propose');
   const proposed: ProposedObject[] = [];
@@ -256,14 +258,12 @@ export async function propose(args: readonly string[]) {
   const said = parsed(args);
   let namespace: string;
   let objects: ProposedObject[];
-  let title = said.title;
   if (said.undo !== undefined) {
     const undone = said.undo;
     namespace = said.namespace ?? DEFAULT_NAMESPACE;
     const ns = namespace;
     const proposal = await asked('propose', (c) => c.proposals.get({ params: { namespace: ns, name: undone } }));
     objects = await undoOf(proposal, namespace);
-    title ??= `Undo ${undone}`;
   } else {
     const file = said.file ?? '--objects';
     const text = said.inline ?? textOf(file, 'propose');
@@ -272,7 +272,7 @@ export async function propose(args: readonly string[]) {
   const payload = {
     objects,
     ...(said.at !== undefined ? { applyAt: said.at } : {}),
-    title: title ?? '',
+    title: said.title,
     ...(said.body !== undefined ? { body: said.body } : {}),
   };
   return proposalMade('propose', namespace, payload);

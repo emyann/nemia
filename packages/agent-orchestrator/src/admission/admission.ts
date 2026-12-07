@@ -217,7 +217,7 @@ function proposedUnread(line: string, table: readonly Entry[]) {
   if (typed === undefined) return undefined;
   return {
     decision: 'deny',
-    message: `nemia ${typed.name} is typed here in words the shell may expand (a quote, a brace, a glob, a separator or a redirection), so it cannot be told from a write of a factory's rules or instruction, which you propose instead: nemia propose -f <file> -n <factory>. Type the command alone, with each flag spelled out.`,
+    message: `nemia ${typed.name} is typed here in words the shell may expand (a quote, a brace, a glob, a separator or a redirection), so it cannot be told from a write of a factory's rules or instruction, which you propose instead: nemia propose -f <file> -n <factory> --title "<one line>". Type the command alone, with each flag spelled out.`,
   } satisfies AdmissionAnswer | undefined;
 }
 

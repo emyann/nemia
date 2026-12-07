@@ -11,7 +11,7 @@
  */
 import { Schema, Struct } from 'effect';
 import type { ProposalTitleRefusal } from '../contracts/proposal-title.contract.ts';
-import { API_VERSION, ObjectMeta, describedOne, listOf } from './meta.ts';
+import { API_VERSION, ObjectMeta, describedNumber, describedOne, listOf } from './meta.ts';
 import { ACCESS_CHANGES, APPLY_AT, APPROVED_BY, CHANGE_VERBS, PROPOSABLE_KINDS, PROPOSAL_PHASES } from './words.ts';
 
 /**
@@ -171,7 +171,7 @@ export const ProposalStatus = Schema.Struct({
   message: Schema.optionalKey(Schema.String.annotate({ description: 'A sentence saying why the proposal stands where it does.' })),
 }).annotate({
   description:
-    "The machinery's account of the proposal: its phase, who proposed and approved it, its changes and whether it widens access, the objects as they stood before it applied, the revisions it made, and why it stands where it does.",
+    "The machinery's account of the proposal: its phase, who proposed, approved and declined it, its changes and whether it widens access, the objects as they stood before it applied, the revisions it made, and why it stands where it does.",
 });
 export type ProposalStatus = typeof ProposalStatus.Type;
 
@@ -190,6 +190,20 @@ export type Proposal = typeof Proposal.Type;
 /** An object of a proposal as a list serves it: which object it is and what is done to it, without its spec. */
 const ListedObject = ProposedObject.mapFields(Struct.omit(['spec']));
 
+/** A change of a listed proposal: the change, and the lines it adds and removes where the list counts them. */
+const ListedChange = ProposalChange.mapFields((fields) => ({
+  ...fields,
+  lines: Schema.optionalKey(
+    Schema.Struct({
+      added: describedNumber('The lines the change adds to the object, as its page diffs them.'),
+      removed: describedNumber('The lines the change removes from the object, as its page diffs them.'),
+    }).annotate({
+      description:
+        'The lines the change adds and removes, as its page counts them: against the objects as they stood before it applied for an applied proposal, against the definitions as they stand now for one still to apply; absent for a proposal put aside or failed, an applied one that kept no before, and a definition that could not be read.',
+    }),
+  ),
+}));
+
 /** A proposal as a list serves it: its object without its objects' specs, which a read of the proposal answers. */
 export const ProposalListed = Schema.Struct({
   ...Proposal.fields,
@@ -205,6 +219,9 @@ export const ProposalListed = Schema.Struct({
   }),
   status: ProposalStatus.mapFields((fields) => ({
     ...fields,
+    changes: Schema.Array(ListedChange).annotate({
+      description: 'Each change it makes, with what it does to access and the lines it adds and removes where the list counts them.',
+    }),
     before: Schema.optionalKey(
       Schema.Array(ListedObject).annotate({
         description:
@@ -213,7 +230,7 @@ export const ProposalListed = Schema.Struct({
     ),
   })).annotate({
     description:
-      "The machinery's account of the proposal, the objects before it applied without their specs: its phase, who proposed and approved it, its changes and whether it widens access, the revisions it made, and why it stands where it does.",
+      "The machinery's account of the proposal, the objects before it applied without their specs: its phase, who proposed, approved and declined it, its changes and whether it widens access, the revisions it made, and why it stands where it does.",
   }),
 }).annotate({ description: "A proposal as a list serves it, without its files' content (LISTED_WITHOUT)." });
 type ProposalListed = typeof ProposalListed.Type;

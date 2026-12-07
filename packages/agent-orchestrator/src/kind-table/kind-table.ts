@@ -245,11 +245,8 @@ export const PROPOSAL_COLUMNS: readonly TableColumnDefinition[] = [
   column('Changes', 'How many changes it makes.', 1, 'integer'),
 ];
 
-/** The first line of `title`, cut to `TITLE_CELL_MOST` characters with a `…` where cut. */
-const titleCell = (title: string) => {
-  const line = firstLine(title);
-  return line.length > TITLE_CELL_MOST ? `${line.slice(0, TITLE_CELL_MOST - 1)}…` : line;
-};
+/** `title` cut to `TITLE_CELL_MOST` characters with a `…` where cut. */
+const titleCell = (title: string) => (title.length > TITLE_CELL_MOST ? `${title.slice(0, TITLE_CELL_MOST - 1)}…` : title);
 
 /** Who proposed, as a cell: the user (`owner` where the record names none), or the agent, with `(run/step)` where it was a run's. */
 const proposedByCell = ({ status: { proposedBy } }: ProposalListed) => {

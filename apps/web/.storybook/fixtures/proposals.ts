@@ -465,4 +465,4 @@ export const LISTED = [
 ] satisfies readonly ProposalListed[];
 
 /** A list that holds the owner's list less its waiting proposal: what the picture of the rows draws. */
-export const LISTED_AT_REST = LISTED.filter((proposal) => proposal.status.phase !== 'waiting');
+export const LISTED_AT_REST = LISTED.filter((proposal) => !PROPOSAL_OFFERS[proposal.status.phase].approve);

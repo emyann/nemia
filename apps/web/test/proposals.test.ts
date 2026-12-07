@@ -81,7 +81,7 @@ const FOUR = [
   facts('applied', 'owner', ['build']),
   facts('applied', 'owner', ['build']),
   facts('declined', 'owner', [], ['reviewer']),
-  { ...facts('waiting', 'grace', ['build', 'quick'], [], true), proposerIsAgent: true },
+  { ...facts('waiting', 'implementer', ['build', 'quick'], [], true), proposerIsAgent: true },
 ];
 
 test('an address is read into its choices, and what a group does not take is dropped', () => {
@@ -106,7 +106,7 @@ test('each choice counts the proposals shown if it were picked, a group ignoring
   ]);
   assert.deepEqual(none.proposer, [
     { value: 'owner', count: 3, agent: false },
-    { value: 'grace', count: 1, agent: true },
+    { value: 'implementer', count: 1, agent: true },
   ]);
   const quick = filterCounts(FOUR, { workflow: 'quick' });
   assert.deepEqual(
@@ -160,8 +160,8 @@ const listed = (by: ProposalListed['status']['proposedBy'], objects: { kind: 'Wo
 
 test('the facts read who proposed and which objects a proposal changes, by kind', () => {
   assert.equal(proposalFactsOf(listed({}, [])).proposer, 'owner');
-  const agent = proposalFactsOf(listed({ agent: 'grace', run: 'r', step: 'implement' }, []));
-  assert.equal(agent.proposer, 'grace');
+  const agent = proposalFactsOf(listed({ agent: 'implementer', run: 'r', step: 'implement' }, []));
+  assert.equal(agent.proposer, 'implementer');
   assert.equal(agent.proposerIsAgent, true);
   const kinds = proposalFactsOf(
     listed({ user: 'sam' }, [

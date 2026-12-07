@@ -7,7 +7,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { brokenOn } from '@emyann/tsverify';
 import { columnsAssumed, type MarkEdge, type MarkNode, type MarkSize } from '../contracts/graph-mark.contract.ts';
-import { markLayout } from '../src/lib/graphMark.ts';
+import { GEOMETRY, markLayout } from '../src/lib/graphMark.ts';
 
 const nodes = (...names: Array<[string, MarkNode['kind']]>) => names.map(([name, kind]) => ({ name, kind, word: name }));
 
@@ -44,10 +44,57 @@ const FRONT_DOOR = {
   edges: ['a', 'b', 'c', 'd', 'e'].map((to) => ({ from: 'door', to, kind: 'route' as const })),
 };
 
+const ALPHABET = {
+  nodes: nodes(
+    ['step', 'step'],
+    ['condition', 'condition'],
+    ['workflow', 'workflow'],
+    ['card', 'card'],
+    ['command', 'command'],
+    ['wait', 'wait'],
+    ['once-each', 'workflow'],
+  ),
+  edges: [
+    { from: 'step', to: 'condition', kind: 'after' },
+    { from: 'condition', to: 'workflow', kind: 'route' },
+    { from: 'condition', to: 'card', kind: 'route' },
+    { from: 'card', to: 'command', kind: 'after' },
+    { from: 'command', to: 'wait', kind: 'after' },
+    { from: 'wait', to: 'once-each', kind: 'after' },
+    { from: 'command', to: 'step', kind: 'loop' },
+    { from: 'wait', to: 'card', kind: 'loop' },
+  ] satisfies MarkEdge[],
+};
+
 const SIZES: MarkSize[] = ['xs', 's', 'm'];
 
+type Segment = { horizontal: boolean; fixed: number; from: number; to: number };
+
+/** The straight pieces of a path of M, H and V. */
+const segmentsOf = (path: string) => {
+  const found: Segment[] = [];
+  let x = 0;
+  let y = 0;
+  for (const [, op, first, second] of path.matchAll(/([MHV])(-?[\d.]+)(?: (-?[\d.]+))?/g)) {
+    const n = Number(first);
+    if (op === 'M') {
+      x = n;
+      y = Number(second);
+    } else if (op === 'H') {
+      found.push({ horizontal: true, fixed: y, from: x, to: n });
+      x = n;
+    } else {
+      found.push({ horizontal: false, fixed: x, from: y, to: n });
+      y = n;
+    }
+  }
+  return found;
+};
+
+const GRAPHS = [BUILD, FRONT_DOOR, ALPHABET];
+
 describe('markLayout on the graphs the board draws', () => {
-  for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR })) {
+  for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR, ALPHABET })) {
     for (const size of SIZES) {
       test(`${name} at ${size}: every node drawn once, none folded, none on another, all inside the room`, () => {
         const layout = markLayout(graph.nodes, graph.edges, size);
@@ -78,6 +125,62 @@ describe('markLayout on the graphs the board draws', () => {
       });
     }
   }
+  test('no segment of a line meets the room a name takes, and loops that overlap run at different heights', () => {
+    for (const graph of GRAPHS) {
+      for (const size of SIZES.filter((one) => one !== 'xs')) {
+        const g = GEOMETRY[size];
+        const layout = markLayout(graph.nodes, graph.edges, size);
+        const boxes = layout.points.map((point) => {
+          const word = graph.nodes.find((node) => node.name === point.name)!.word;
+          return point.label === 'side'
+            ? { name: point.name, x0: point.x + g.h + 6, x1: point.x + g.h + 6 + word.length * 7, y0: point.y - g.h, y1: point.y + g.h }
+            : { name: point.name, x0: point.x - g.px / 2 + 4, x1: point.x + g.px / 2 - 4, y0: point.y + g.h, y1: point.y + g.h + g.label };
+        });
+        const routes = size === 'm' ? graph.edges.filter((edge) => edge.kind === 'route') : [];
+        for (const edge of routes) {
+          const to = layout.points.find((point) => point.name === edge.to)!;
+          const wide = Math.min('a-route-word'.length * 8, g.px / 2 - g.h - 10);
+          boxes.push({
+            name: 'the route word before ' + edge.to,
+            x0: to.x - g.h - 6 - wide,
+            x1: to.x - g.h - 6,
+            y0: to.y - 15,
+            y1: to.y - 4,
+          });
+        }
+        for (const line of layout.lines) {
+          for (const segment of segmentsOf(line.path)) {
+            const lo = Math.min(segment.from, segment.to);
+            const hi = Math.max(segment.from, segment.to);
+            for (const box of boxes) {
+              const [across0, across1, along0, along1] = segment.horizontal
+                ? [box.y0, box.y1, box.x0, box.x1]
+                : [box.x0, box.x1, box.y0, box.y1];
+              const meets = segment.fixed > across0 && segment.fixed < across1 && hi > along0 && lo < along1;
+              assert.ok(!meets, size + ': ' + line.from + ' to ' + line.to + ' runs through the name of ' + box.name);
+            }
+            const room = segment.horizontal ? layout.width : layout.height;
+            assert.ok(lo >= 0 && hi <= room, size + ': ' + line.from + ' to ' + line.to + ' stays inside the room');
+          }
+        }
+        const heights = layout.lines
+          .filter((line) => line.kind === 'loop')
+          .map(
+            (line) =>
+              segmentsOf(line.path)
+                .filter((s) => s.horizontal)
+                .sort((a, b) => a.fixed - b.fixed)[0]!,
+          );
+        for (const [i, one] of heights.entries()) {
+          for (const other of heights.slice(i + 1)) {
+            const overlap =
+              Math.min(one.from, one.to) < Math.max(other.from, other.to) && Math.min(other.from, other.to) < Math.max(one.from, one.to);
+            assert.ok(!(overlap && one.fixed === other.fixed), size + ': two loops share a height where their spans overlap');
+          }
+        }
+      }
+    }
+  });
   test('names: none at xs, one for each node at s and m, a side name only at s and only for an end', () => {
     assert.ok(markLayout(BUILD.nodes, BUILD.edges, 'xs').points.every((point) => point.label === 'none'));
     assert.ok(markLayout(BUILD.nodes, BUILD.edges, 'm').points.every((point) => point.label === 'below'));

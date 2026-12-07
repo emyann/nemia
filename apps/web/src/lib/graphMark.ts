@@ -9,6 +9,7 @@
 import type { MarkEdge, MarkLayout, MarkLayoutOf, MarkLineOf, MarkNode, MarkPoint, MarkSize } from '../../contracts/graph-mark.contract.ts';
 import type { RunView } from './api/judged.ts';
 import { columnsOf } from './markColumns.ts';
+import { loopLevels, loopPath, orderPath } from './markPaths.ts';
 import { stepState } from './status.ts';
 
 /** A gate of the run as the graph draws it: its step, whose approval is after it. */
@@ -36,13 +37,13 @@ export const flowSteps = (run: {
 /**
  * What each size draws by, in pixels: the column pitch `px`, the row pitch `py`, the node's scale `k` and its half-size in whole
  * pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its names
- * `label`, the room before the first column for its names `lead`, and the bend of a line between rows `bend`; `near` is the row pitch where
- * each row's names stand at its nodes' side.
+ * `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
+ * pitch where each row's names stand at its nodes' side.
  */
 export const GEOMETRY = {
-  xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, bend: 6, near: 14 },
-  s: { px: 60, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, bend: 12, near: 21 },
-  m: { px: 136, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, bend: 6, near: 40 },
+  xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, gap: 4, near: 14 },
+  s: { px: 60, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
+  m: { px: 152, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40 },
 } as const satisfies Record<MarkSize, object>;
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';
@@ -74,7 +75,17 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
     !placed.some((other) => other.row === one.row && other.column > one.column);
   const sides = placed.map(sideOf);
   const loops = drawn.filter((edge) => edge.kind === 'loop');
-  const top = g.pad + h + (loops.length > 0 ? g.loopUp + 4 * (loops.length - 1) : 0);
+  const blocked = (name: string) => {
+    const here = placed.find((one) => one.node.name === name);
+    return placed.some((up) => up.column === here?.column && up.row < (here?.row ?? 0));
+  };
+  const half = (name: string, toward: number) =>
+    2 * (placed.find((one) => one.node.name === name)?.column ?? 0) + (blocked(name) ? toward : 0);
+  const levels = loopLevels(
+    loops.map((edge) => [Math.min(half(edge.from, 1), half(edge.to, -1)), Math.max(half(edge.from, 1), half(edge.to, -1))]),
+  );
+  const deepest = levels.find((one) => levels.every((other) => other <= one)) ?? 0;
+  const top = g.pad + h + (loops.length > 0 ? g.loopUp + g.gap * deepest : 0);
   const tight =
     named &&
     placed.every(
@@ -107,13 +118,12 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
     const kind = edge.kind === 'loop' ? 'loop' : edge.kind === 'route' ? 'route' : 'after';
     if (!a || !b) return { from: edge.from, to: edge.to, kind, path: '' } as const;
     if (kind === 'loop') {
-      const nest = drawn.slice(0, i).filter((other) => other.kind === 'loop').length;
-      const y = Math.min(a.y, b.y) - h - g.loopUp + 3 - 4 * nest;
-      return { from: edge.from, to: edge.to, kind, path: `M${a.x} ${a.y - h - 2} V${y} H${b.x} V${b.y - h - 2}` } as const;
+      const nth = drawn.slice(0, i).filter((other) => other.kind === 'loop').length;
+      const y = top - h - g.loopUp + 3 - g.gap * (levels.at(nth) ?? 0);
+      const path = loopPath({ ...a, blocked: blocked(a.name) }, { ...b, blocked: blocked(b.name) }, y, g);
+      return { from: edge.from, to: edge.to, kind, path } as const;
     }
-    const x1 = a.x + h + 3;
-    const x2 = b.x - h - 3;
-    const path = a.y === b.y ? `M${x1} ${a.y} H${x2}` : `M${x1} ${a.y} H${x1 + g.bend} V${b.y} H${x2}`;
+    const path = orderPath({ ...a, blocked: false }, { ...b, blocked: false }, g);
     return { from: edge.from, to: edge.to, kind, path } as const;
   });
   const layout: MarkLayout = { points, lines: columns === null ? [] : lines, width: right, height, cycle };

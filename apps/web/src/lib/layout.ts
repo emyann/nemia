@@ -76,8 +76,7 @@ export function layering(steps: readonly StepEdges[]) {
   const stuck = names.filter((name) => depthOf.get(name)! >= names.length);
   if (stuck.length > 0) return { columns: [] as string[][], stuck };
 
-  const depths = names.map((name) => depthOf.get(name)!).sort((a, b) => b - a);
-  const deepest = depths[0] ?? -1;
+  const deepest = Math.max(-1, ...names.map((name) => depthOf.get(name)!));
   const columns: string[][] = Array.from({ length: deepest + 1 }, (_, d) => names.filter((name) => depthOf.get(name) === d));
   const place = new Map<string, number>();
   const ordered: string[][] = [];

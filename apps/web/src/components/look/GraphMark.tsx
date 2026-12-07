@@ -414,6 +414,13 @@ function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | un
   return lines;
 }
 
+/** Where a loop's count stands: above the left end of the height its path runs at, `top` the height itself. */
+const loopLabelAt = (path: string) => {
+  const found = /^M(-?[\d.]+) -?[\d.]+ (?:H(-?[\d.]+) )?V(-?[\d.]+) H(-?[\d.]+)/.exec(path);
+  const [first, second, top, across] = [Number(found?.[1]), Number(found?.[2] ?? found?.[1]), Number(found?.[3]), Number(found?.[4])];
+  return { left: Math.min(second, across, first) + 6, top };
+};
+
 /** The loops' counts above the row, and at M the route words at the foot of each route's line. */
 function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
   const { layout } = facts;
@@ -431,9 +438,7 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
   const m = props.size === 'm';
   return (
     <>
-      {loops.map((line, i) => {
-        const [a, b] = [at(line.from), at(line.to)];
-        if (!a || !b) return null;
+      {loops.map((line) => {
         const key = `loop:${line.from}->${line.to}`;
         const count = rounds.get(key) ?? 0;
         return (
@@ -443,8 +448,8 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
             component="span"
             colorRole="on-surface-variant"
             data-loop-label={key}
-            className="absolute -translate-x-1/2 font-mono whitespace-nowrap leading-none"
-            style={{ left: (a.x + b.x) / 2, top: Math.min(a.y, b.y) - g.h - g.loopUp - (m ? 11 : 9) - 4 * i }}
+            className="absolute font-mono whitespace-nowrap leading-none"
+            style={{ left: loopLabelAt(line.path).left, top: loopLabelAt(line.path).top - (m ? 12 : 11) }}
           >
             {props.run ? `${roundOf(facts.canvas.get(key)?.label ?? null)}/${count}` : `×${count}`}
           </Body>
@@ -461,8 +466,9 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
               component="span"
               colorRole="on-surface-variant"
               data-route-word={key}
-              className="absolute -translate-x-full font-mono whitespace-nowrap leading-none"
-              style={{ left: to.x - g.h - 6, top: to.y - 15 }}
+              title={words.join(' · ')}
+              className="absolute -translate-x-full truncate font-mono whitespace-nowrap leading-none"
+              style={{ left: to.x - g.h - 6, top: to.y - 15, maxWidth: g.px / 2 - g.h - 10 }}
             >
               {words.join(' · ')}
             </Body>

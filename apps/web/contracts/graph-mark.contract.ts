@@ -13,6 +13,7 @@
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import type { NodeKind } from 'objects';
 import { columnsOf } from '../src/lib/markColumns.ts';
+import { loopLevels, loopPath, orderPath } from '../src/lib/markPaths.ts';
 import type { StepMark } from './step-mark.contract.ts';
 
 /** How large a graph is drawn: `xs` no names, `s` names in small caps, `m` names with what is said under each. */
@@ -91,6 +92,30 @@ export const columnsAssumed = assume<
     },
   },
 });
+
+/** A node as a path reads it, and a size as a path reads it (`lib/markPaths.ts`). */
+type PathNode = { x: number; y: number; blocked: boolean };
+type PathSize = { px: number; h: number; pad: number };
+
+/**
+ * What `markLayout` leans on of the paths (`lib/markPaths.ts`), declared here and held on real graphs by `test/graph-mark.test.ts`: no
+ * segment of a line meets a node's name, and loops whose spans overlap stand at different heights. Each loop has one height.
+ */
+export const loopLevelsAssumed = assume<[spans: ReadonlyArray<readonly [number, number]>], number[]>(loopLevels, {
+  pure: true,
+  ensures: {
+    oneLevelEach: {
+      description: 'Each loop has a height of its own',
+      condition: ({ input: [spans], output }) => output.length === spans.length,
+    },
+  },
+});
+
+/** The path of a line that goes in order, as a string of the graph's pixels. */
+export const orderPathAssumed = assume<[a: PathNode, b: PathNode, g: PathSize], string>(orderPath, { pure: true });
+
+/** The path of a loop, as a string of the graph's pixels. */
+export const loopPathAssumed = assume<[a: PathNode, b: PathNode, y: number, g: PathSize], string>(loopPath, { pure: true });
 
 const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdge[] | null, size: MarkSize) => MarkLayout>({
   open: ['output.cycle'],

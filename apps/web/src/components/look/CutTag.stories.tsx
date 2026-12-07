@@ -65,6 +65,28 @@ export const Dashed: StoryObj<typeof CutTag> = {
   },
 };
 
+/**
+ * The dashed cut close up, six times its size: the dashes run along the left, the bottom, the top up to the cut and the right from it,
+ * and along the diagonal, which meets the top and right runs at each corner.
+ */
+export const DashedCloseUp: StoryObj<typeof CutTag> = {
+  args: { edge: 'dashed' },
+  render: (args) => (
+    <div style={{ ...ON_CARD, width: 360, height: 220 }}>
+      <div style={{ transform: 'scale(6)', transformOrigin: 'top left', width: 'fit-content' }}>
+        <CutTag {...args}>
+          <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
+            Declined
+          </Label>
+        </CutTag>
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-cut-edge="dashed"] svg line')).not.toBeNull();
+  },
+};
+
 /** A span drawn with a hairline ring, as a server's grey state was: the ring taken off, the tag's edge drawn in its place. */
 export const Hairline: StoryObj<typeof CutTag> = {
   args: { edge: true },

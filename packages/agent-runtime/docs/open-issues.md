@@ -675,7 +675,8 @@ and one of them on a pass:
 - **`ae feed` from the start** (`src/cli/main.ts`), as asked.
 - ~~**An engine's first pass folds every journal** (76 MB here)~~ — fixed 2026-12-07: the store keeps a settled mark of each settled
   task a pass skipped (`settled.jsonl`, `src/core/engine/settled-mark.ts`), and a fresh engine's first pass skips the tasks whose marks hold
-  (their journals unchanged in size) without opening them (`test/tick-memo.test.ts`). What is left: a stat per marked task, and the first
+  (their journals unchanged in size) without opening them (`test/tick-memo.test.ts`). On a seed of 1,000 runs (`tools/store-measure/start.ts`): the first pass 1.23 s to 0.68 s, the peak resident
+  memory 535 MB to 481 MB, and the journal class 20,000 reads to 5,000 stats, no open. What is left: a stat per marked task, and the first
   start after the upgrade, which holds no marks yet and folds everything once.
 
 Age is not a bound: a size alone bounds the disk and every read.

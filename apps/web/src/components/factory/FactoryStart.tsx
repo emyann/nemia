@@ -14,7 +14,6 @@ import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/w
 import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
 import { workflowKey } from '@/lib/inbox';
 import { useBar } from '@/lib/useBar';
-import { useMedia } from '@/lib/useMedia';
 import { BarPanel } from '../frame/BarPanel';
 import { CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
@@ -32,27 +31,23 @@ function startIn(factories: readonly Factory[] | undefined, name: string) {
 
 /**
  * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
- * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which. On a
- * phone's window (under 480 px) it is the play icon alone in the same button, named Start a run and titled so by the
- * browser's own tip (the kit's tooltip stays open on the focus a closed sheet gives back, and takes the next Escape from the sheet that is
- * open), so the row holds beside the menu button, her face and the page's name.
+ * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which. In a
+ * head under 30rem (a phone's) it is the play icon alone in the same button, so the row holds beside the menu button, her face and the
+ * page's name; the press is named Start a run either way (`aria-label`), and the icon's tip is the browser's own title, since the kit's
+ * tooltip stays open on the focus a closed sheet gives back and takes the next Escape from the sheet that is open.
  */
 export function RunsStart({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);
   const { open, show } = useBar();
   const factory = startIn(factories.data, name);
   const expanded = open?.kind === 'start' && open.factory === factory;
-  const phone = useMedia('(max-width: 479px)', false);
-  const press = (
-    <CutPress data-runs-start="" aria-label="Start a run" aria-expanded={expanded} onPress={() => show({ kind: 'start', factory })}>
-      {phone ? <PlayIcon aria-hidden="true" className="size-4.5" /> : 'Start a run'}
-    </CutPress>
-  );
-  if (!phone) return press;
   return (
-    <span title="Start a run" className="inline-flex">
-      {press}
-    </span>
+    <CutPress data-runs-start="" aria-label="Start a run" aria-expanded={expanded} onPress={() => show({ kind: 'start', factory })}>
+      <span title="Start a run" className="inline-flex @[30rem]/head:hidden">
+        <PlayIcon aria-hidden="true" className="size-4.5" />
+      </span>
+      <span className="hidden @[30rem]/head:inline">Start a run</span>
+    </CutPress>
   );
 }
 

@@ -1,7 +1,9 @@
 /**
  * What a run keeps of the frozen store (`contracts/frozen-keep.contract.ts` types each function here): the key of each frozen record a
- * run's record points to, whether a run is at work, and what the conversion does with a run written before the store. Pure.
+ * run's record points to, whether a run is at work, what the conversion does with a run written before the store, and what the sweep does
+ * with each thing it finds in it (`contracts/frozen-sweep.contract.ts`). Pure.
  */
+import type { FrozenLetGo } from '../../contracts/frozen-sweep.contract.ts';
 import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } from '../../contracts/frozen-keep.contract.ts';
 import type { Run } from '../record/record.ts';
 
@@ -67,4 +69,23 @@ export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
   return run.atWork ? 'wait' : 'aside';
+};
+
+/**
+ * How long content is kept after it was last kept, named by a run or not: a start writes its content before the run's record that
+ * points to it. A day, as the File door's.
+ */
+export const FROZEN_KEPT_FOR = 24 * 60 * 60 * 1000;
+
+/**
+ * What the sweep does with one thing it finds in the frozen store: a record past its grace is tried for deletion (the keyspace refuses
+ * while a run names it), a folder no record names is removed once past its grace, a folder moved aside at once.
+ * @param seen The thing found: a record and when it was last kept, a folder no record names and when it was written, or one moved aside.
+ * @param now The time now, in milliseconds.
+ * @param keptFor The grace, in milliseconds.
+ */
+export const frozenLetGo: FrozenLetGo = (seen, now, keptFor) => {
+  if (seen.kind === 'aside') return 'remove';
+  if (seen.kind === 'record') return now - seen.keptAt >= keptFor ? 'delete' : 'keep';
+  return now - seen.writtenAt >= keptFor ? 'remove' : 'keep';
 };

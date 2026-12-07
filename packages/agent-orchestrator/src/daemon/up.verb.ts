@@ -49,6 +49,7 @@ import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
 import { runningRelease } from '../release/version.verb.ts';
+import { frozenSweep } from '../frozen/sweep.verb.ts';
 import { retain } from '../retention/retention.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
@@ -378,7 +379,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * task, and hands each pass the latest reading as it does the quota: no pass walks the store, and a sweep that failed leaves the passes
  * none. On another, once the first pass has answered and every `RETAIN_EVERY` after, it removes the installed releases no one needs
  * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
- * first pass has answered, an archive install asks for the newest release every six hours (`releaseCheck`), unless
+ * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
+ * (`frozenSweep`). On another, once the first pass has answered, an archive install asks for the newest release every six hours (`releaseCheck`), unless
  * `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads what this one writes,
  * never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list of volumes
  * (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's credential in place (`credentialKept`), so the
@@ -480,6 +482,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(retain([leaseRelease(runningRelease())])), over(e)));
+    yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(frozenSweep()), over(e)));
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(releaseCheck(runningRelease()))));
     let ready: Readiness | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(readied(memo, (read) => void (ready = read))), over(e)));

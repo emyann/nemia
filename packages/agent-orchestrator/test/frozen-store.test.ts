@@ -5,6 +5,15 @@
  * new content under a new digest, leaves the old as it was, and moves the run's pointers to the new key.
  */
 import { describe, test } from 'vitest';
+import { Fiber, PubSub } from 'effect';
+import { until, WAITED } from 'agent-runtime/testing';
+import { steeredClock } from './steered.ts';
+import { StoreRoot } from '../src/config/root.store.ts';
+import { StoreWrites } from '../src/pace/pace.store.ts';
+import { FrozenDoor } from '../src/frozen/frozen.store.ts';
+import { FROZEN_KEPT_FOR } from '../src/frozen/frozen-keys.ts';
+import { frozenSweep } from '../src/frozen/sweep.verb.ts';
+import { FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,6 +77,20 @@ const deleting = async (key: string) => {
   const result = await Effect.runPromise(Effect.result(keyspace.write(key, { verb: 'delete', expected: null, value: '' })));
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
+
+/** The door's `pruned` at `now`, over the scratch store: the digests it removed. */
+const pruned = (now: number) =>
+  Effect.runPromise(
+    Effect.gen(function* () {
+      return yield* (yield* FrozenDoor).frozen.pruned(now);
+    }).pipe(Effect.provideService(StoreRoot, ROOT)),
+  );
+
+/** Deletes a run's record as the last step of `nemia delete runs` does, through the keyspace. */
+const deletedRun = async (id: string) => assert.equal(await deleting(runKey(id)), 'deleted');
+
+/** What the store's frozen folder holds now, by name. */
+const heldNames = () => fs.readdirSync(frozenDir(ROOT)).sort();
 
 /** Every file under `dir` with its bytes, by its path from it. */
 const filesOf = (dir: string) =>
@@ -150,5 +173,92 @@ describe('frozen content is kept once, and a run points to it', () => {
     assert.match(fs.readFileSync(path.join(agentDirOf(ROOT, run.id, 'build'), 'prompt.md'), 'utf8'), /You build it differently/);
     assert.equal(await deleting(frozenKey(now)), 'referenced', 'the record points to the new key');
     assert.equal(await deleting(frozenKey(was)), 'deleted', 'and no longer to the old');
+  });
+});
+
+describe('the sweep removes frozen content no run names', () => {
+  test('content two runs name survives deleting one of them, and goes after the second is deleted and the grace has passed', async () => {
+    const t = team();
+    const [first, second] = [await started(t.dir), await started(t.dir)];
+    const record = runRecord(ROOT, first.id);
+    const shared = [record.workflowFiles, record.carriedFiles, record.agentFiles?.build].map((hex) => hex ?? assert.fail('named'));
+    const later = Date.now() + FROZEN_KEPT_FOR + 1000;
+    await deletedRun(first.id);
+    await pruned(later);
+    for (const hex of shared) {
+      assert.ok(fs.existsSync(frozenDir(ROOT, hex)), 'a run still names it: the folder stays');
+      assert.equal(await deleting(frozenKey(hex)), 'referenced');
+    }
+    await deletedRun(second.id);
+    await pruned(Date.now());
+    for (const hex of shared) assert.ok(fs.existsSync(frozenDir(ROOT, hex)), 'no run names it, but its grace has not passed');
+    const gone = await pruned(later);
+    for (const hex of shared) {
+      assert.ok(gone.includes(hex));
+      assert.equal(fs.existsSync(frozenDir(ROOT, hex)), false, 'no run names it and its grace has passed: the folder goes');
+      assert.equal(await deleting(frozenKey(hex)), 'missing', 'and its record');
+    }
+    assert.deepEqual(
+      heldNames().filter((name) => name.startsWith('.gone-')),
+      [],
+      'nothing moved aside is left',
+    );
+  });
+  test('bytes no record names go once past their grace, and a half-written sibling with them', async () => {
+    const [stray, half] = ['a'.repeat(64), `.${'b'.repeat(12)}-abc123`].map((name) => path.join(frozenDir(ROOT), name));
+    for (const dir of [stray, half]) fs.mkdirSync(dir, { recursive: true });
+    const wrote = Math.floor(fs.statSync(stray).mtimeMs);
+    await pruned(wrote + 1000);
+    assert.ok(fs.existsSync(stray) && fs.existsSync(half), 'within the grace they stay');
+    await pruned(wrote + FROZEN_KEPT_FOR + 1000);
+    assert.equal(fs.existsSync(stray) || fs.existsSync(half), false, 'past it they go');
+  });
+  test('a keep and a sweep of the same content serialize: a content just kept stays, and one swept aside is written again', async () => {
+    const files = [{ path: 'a.txt', bytes: Buffer.from('kept one'), mode: 0o644 }];
+    const kept = async () =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          return yield* (yield* FrozenDoor).frozen.keep(files);
+        }).pipe(Effect.provideService(StoreRoot, ROOT)),
+      );
+    const hex = await kept();
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    assert.ok(old);
+    const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
+    await Effect.runPromise(
+      keyspace.write(frozenKey(hex), {
+        verb: 'update',
+        expected: old.revision,
+        value: JSON.stringify({ createdAt: stale, keptAt: stale }),
+      }),
+    );
+    assert.equal(await kept(), hex);
+    assert.deepEqual(await pruned(Date.now()), [], 'a keep stamped it: the sweep leaves it');
+    assert.ok(fs.existsSync(frozenDir(ROOT, hex)));
+    const aside = path.join(frozenDir(ROOT), `.gone-${hex}-x`);
+    const current = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    assert.ok(current);
+    await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: current.revision, value: '' }));
+    fs.renameSync(frozenDir(ROOT, hex), aside);
+    assert.equal(await kept(), hex);
+    assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'a.txt')), 'written again');
+    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record made');
+    await pruned(Date.now());
+    assert.equal(fs.existsSync(aside), false, 'what was moved aside is removed');
+  });
+  test('a run deleted wakes a pass before the backstop, a run written does not', WAITED, async (t) => {
+    const hub = Effect.runSync(PubSub.sliding<string>(16));
+    const clock = steeredClock();
+    const loop = Effect.runFork(
+      frozenSweep().pipe(Effect.provide(clock.layer), Effect.provideService(StoreRoot, ROOT), Effect.provideService(StoreWrites, hub)),
+    );
+    t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(loop)));
+    await until(t, () => clock.asked.length === 1, 'the first pass done', { bell: clock.bell });
+    Effect.runSync(PubSub.publish(hub, runKey('someone')));
+    Effect.runSync(PubSub.publish(hub, `${FORGETTING_PREFIX}someone`));
+    await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
+    await clock.adjust(1_000);
+    await until(t, () => clock.asked.filter((ms) => ms === 600_000).length === 2, 'a second pass done', { bell: clock.bell });
   });
 });

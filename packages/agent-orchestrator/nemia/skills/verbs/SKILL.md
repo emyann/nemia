@@ -622,6 +622,8 @@ Each asks the person at a prompt every time it runs: say what it does before you
                                a worktree held, on no branch, or with changes no commit has;
                                and a finished run not merged unless --unmerged, with --artifacts
                                as without: its files are what a person reads to decide it
+                               A pruned run keeps what it froze, which goes only once the run is
+                               deleted (nemia delete runs) and no other run names it.
                                each tool's words: tools.md#prune
                                on the port: prune
   nemia pause-timeout [<d>]

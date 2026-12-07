@@ -73,7 +73,7 @@ export function framedPartsOf(summary: Summarized, judgement: Judgement, now: nu
 export const framed = (object: RunObject, parts: FrameParts) => ({ ...object, status: { ...object.status, ...parts } });
 
 /**
- * The state of a run left unjudged (a task of it does not read, or its unfrozen folder does not load), as the whole list summarizes it
+ * The state of a run left unjudged (a task of it does not read, or its steps do not read), as the whole list summarizes it
  * off its record (`unjudgedFields`): `running` and moving, so in flight, but where nothing of it is judged.
  * @param run The run's record: its cancellation.
  */

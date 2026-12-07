@@ -20,7 +20,10 @@ import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
 export const leavesWorkingSet: LeavesWorkingSet = (run) =>
   run.finished && run.statusSettled && run.statsSettled && run.worktreeSettled && run.feedSaid;
 
-/** Why a run was left unjudged: its journal did not read (`journal`), or its unfrozen workflow folder does not load (`folder`). */
+/**
+ * Why a run was left unjudged: its journal did not read (`journal`), or its steps do not read, its unfrozen workflow folder or the steps
+ * it froze (`folder`).
+ */
 export type UnjudgedWhy = { why: string; by: 'journal' | 'folder' };
 
 /** What a daemon holds of the runs it works on. */

@@ -171,7 +171,8 @@ of its kind, never from an older file that looks alike:
   `test/workflow-walks.ts`); no file of `src` calls the folder's stores, which read the disk whatever door was given
   (`src/workflows/workflows.store.test.ts` refuses one). A
   run's steps are a program (`stepsOf`, `src/steps/steps.verb.ts`): a frozen record's need no door and no root, and an unfrozen one's
-  folder is read through the door at the program's `StoreRoot`, refused `UnloadedFolder` where it does not load. A
+  folder is read through the door at the program's `StoreRoot`, refused `UnloadedFolder` where it does not load, as a frozen record is
+  where the steps it names do not read (`unreadSteps`). A
   write's version is judged by `workflowVersionRefusal` (`src/folder/folder.ts`), whose contract a new rule of the version is a law of.
   The door's read and write find a workflow's agents and skills through the Agent and Skill doors, so a program given
   `agentDoorMemory()` and a store's root reads a files workflow's agents from the memory; `workflowDoorMemory(defs?)` takes the agent

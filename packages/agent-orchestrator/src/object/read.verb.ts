@@ -63,7 +63,7 @@ export type RunReading = StepsReading & { readonly clock: Timeline };
 
 /**
  * The run's steps read once (`StepsReading`): its judgement (`judgedOn`), the informer's where it serves one, else judged off the views of
- * its tasks over one look at the harnesses; or, when its unfrozen folder does not load or a task it reads does not, why it is not judged,
+ * its tasks over one look at the harnesses; or, when its steps do not read or a task it reads does not, why it is not judged,
  * in the words the list says it with (`{ unjudged }`). The folder, whose words a page shows, is read now, and a refused check's streams
  * through the engine's `output`, which observes nothing, on each read. No feed is read: a step's tries, closeout and told layers are
  * answered from this alone.

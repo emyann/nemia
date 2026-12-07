@@ -29,7 +29,8 @@ const STANDING_DEADLINE_MS = 15_000;
 /**
  * What was read of where repositories stand: each repository and base branch asked, when it was read (`at`, absent where nothing was: no
  * `standing.json` yet), the words a question nobody asked is unread with (`unasked`), and, by run id, why a run's own branches were not
- * asked: its unfrozen workflow folder does not load (`unloaded`, `UnloadedFolder`'s own words), so it names no branch. Read live alone:
+ * asked: its steps do not read, an unfrozen folder or the steps it froze (`unloaded`, `UnloadedFolder`'s own words), so it names no
+ * branch. Read live alone:
  * `standing.json` keeps the readings, and a snapshot says such a run's branches were not asked.
  */
 export type PassStanding = {
@@ -116,8 +117,9 @@ const remember = (memo: StandingMemo, asks: readonly Ask[], read: readonly Stood
 };
 
 /**
- * Each repository run's result branches by its id, read once (`stepsOrWhy`), and, by id, why a run whose unfrozen folder does not load
- * names none (`unloaded`): that run alone asks nothing, never the pass. Fails any other refusal of the steps' read.
+ * Each repository run's result branches by its id, read once (`stepsOrWhy`), and, by id, why a run whose steps do not read (an unfrozen
+ * folder, or the steps it froze) names none (`unloaded`): that run alone asks nothing, never the pass. Fails any other refusal of the
+ * steps' read.
  */
 const branchesAmong = (runs: readonly Run[]) =>
   Effect.map(
@@ -312,7 +314,7 @@ const repoHeads = (standing: PassStanding, repo: string) => {
 /**
  * The `BranchReader` that answers off what was read (`PassStanding`), with no process of its own. A question nobody asked — a run whose
  * repository, place and base were not read, a branch not asked of — and one on a reading that is unread are unread (`unread` says why):
- * not merged, never gone, ahead by none; a branch of a run whose folder does not load says that folder's words (`unloaded`). Whether git
+ * not merged, never gone, ahead by none; a branch of a run whose steps do not read says the refusal's words (`unloaded`). Whether git
  * has a branch is read off any answered reading of its repository.
  * @param standing What the pass read of where the branches stand.
  */

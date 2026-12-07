@@ -935,7 +935,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
 
       const unjudged = async (why: string) => {
         const said = (await unjudgedOf(app, 'r-3')) ?? '';
-        assert.ok(said.startsWith("r-3's workflow folder does not load, so the board does not judge the run"), why);
+        assert.ok(said.startsWith("r-3's steps do not read, so the board does not judge the run"), why);
         assert.ok(said.includes(`does not load: no workflow folder at ${gone}`), said);
         const byState = await runListOf(app, 'fieldSelector=status.state!%3Dfinished');
         assert.equal(byState.unjudged?.find((entry) => entry.name === 'r-3')?.state, 'inFlight', why);

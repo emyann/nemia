@@ -162,8 +162,8 @@ const forgetMissing = Effect.fn('forgetMissing')(function* (id: string, dir: str
 });
 
 /**
- * A run's frozen steps, or, for a record with no frozen workflow whose folder does not read, why (`unfrozen`): whatever reading it throws,
- * a plain `ENOENT` included, so the run is judged without its steps.
+ * A run's frozen steps, or, for a record whose steps do not read, an unfrozen folder or the steps it froze (`UnloadedFolder`), why
+ * (`unfrozen`): whatever other refusal reading them fails with too, so the run is judged without its steps.
  */
 const frozenSteps = (run: Run) =>
   stepsOf(run).pipe(

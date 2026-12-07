@@ -1,5 +1,6 @@
 /**
- * What one run gives the stats (`factsRead`, `stats.verb.ts`) where its unfrozen workflow folder does not load: nothing, and why, said
+ * What one run gives the stats (`factsRead`, `stats.verb.ts`) where its steps do not read, an unfrozen workflow folder or the steps it
+ * froze: nothing, and why, said
  * as a record that does not read is said. Over a store of its own at `ROOT`.
  */
 import { test } from 'vitest';
@@ -39,6 +40,17 @@ test("a run whose unfrozen folder does not load gives the stats nothing, and say
   assert.equal(said.length, 1, said.join('\n'));
   assert.ok(said[0]?.includes('r-unloaded'), said[0]);
   assert.ok(said[0]?.includes(why.unloaded), said[0]);
+});
+
+test('a run whose frozen steps do not read gives the stats nothing, and says its steps do not read, naming the digest', () => {
+  const hex = 'f'.repeat(64);
+  const run: Run = { ...aRun('r-lost'), stepsFiles: hex };
+  const rooted = <A, E>(program: Effect.Effect<A, E, StoreRootNeeded>) => Effect.runSync(Effect.provideService(program, StoreRoot, ROOT));
+  const said: string[] = [];
+  assert.equal(rooted(factsRead(engineOf(engine().layer), run, (line) => said.push(line))), null);
+  assert.equal(said.length, 1, said.join('\n'));
+  assert.ok(said[0]?.startsWith("left out: run r-lost's steps do not read: "), said[0]);
+  assert.ok(said[0]?.includes(hex), said[0]);
 });
 
 const reading = (over: Partial<BranchReader>) =>

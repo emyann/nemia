@@ -1,7 +1,8 @@
 /**
  * A run's steps as a program (`stepsOf`, `steps.verb.ts`): a frozen record's read from the frozen store at the root it is given; the folder
  * of a run that has filed nothing and froze none, read through the Workflow door the program is given, at the store's root it is given, its
- * agents found through the Agent door, and refused `UnloadedFolder` where it does not load, a defect of the read included; refused
+ * agents found through the Agent door, and refused `UnloadedFolder` where it does not load, a defect of the read included, as a frozen
+ * record whose steps do not read is; refused
  * `Invalid`, and not as a folder that does not load, where no root was given. `stepsOrNone` and `unloadedOf` read the refusal alone,
  * and `stepsOrWhy` keeps its reason, as `parentRecord` does for a run waited on.
  */
@@ -158,4 +159,18 @@ test('a run that has filed and names no frozen steps is refused, its folder neve
   assert.ok(refusal instanceof UnloadedFolder);
   assert.deepEqual(rooted(stepsOrNone(run)), []);
   assert.equal(rooted(unloadedOf(run)), refusal.message);
+});
+
+test('a run whose frozen steps do not read is refused UnloadedFolder naming their digest, and left out as a folder that does not load is', () => {
+  const root = scratch('wf-steps-lost-');
+  const hex = 'f'.repeat(64);
+  const run: Run = { ...aRun('r-lost'), stepsFiles: hex };
+  const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
+  const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
+  assert.ok(refusal instanceof UnloadedFolder);
+  assert.ok(refusal.message.includes('r-lost') && refusal.message.includes(hex), refusal.message);
+  assert.deepEqual(rooted(stepsOrNone(run)), []);
+  assert.equal(rooted(unloadedOf(run)), refusal.message);
+  const read = rooted(stepsOrWhy(run));
+  assert.ok('unloaded' in read && read.unloaded === refusal.why);
 });

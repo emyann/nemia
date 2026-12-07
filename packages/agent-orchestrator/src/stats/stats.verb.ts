@@ -228,8 +228,8 @@ export type StatsOptions = { verify?: boolean; series?: SeriesMemo };
 const sayOnStderr = (line: string) => process.stderr.write(`${line}\n`);
 
 /**
- * What `run` gives the stats (`RunRead`). Fails with what a read of it failed with but a journal that does not read. A run whose unfrozen
- * folder does not load gives nothing, and says why on `said`, as a record that does not read is said.
+ * What `run` gives the stats (`RunRead`). Fails with what a read of it failed with but a journal that does not read. A run whose steps do
+ * not read, an unfrozen folder or the steps it froze, gives nothing, and says why on `said`, as a record that does not read is said.
  */
 export const factsRead = Effect.fnUntraced(function* (
   e: Engine,
@@ -241,7 +241,7 @@ export const factsRead = Effect.fnUntraced(function* (
   const home = yield* StoreRoot;
   const frozenSteps = yield* stepsOrWhy(run);
   if ('unloaded' in frozenSteps) {
-    said(`left out: run ${run.id}'s workflow does not load: ${frozenSteps.unloaded}`);
+    said(`left out: run ${run.id}'s steps do not read: ${frozenSteps.unloaded}`);
     return null;
   }
   const { steps } = frozenSteps;

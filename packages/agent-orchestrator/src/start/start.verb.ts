@@ -664,7 +664,7 @@ function copyInputs(home: string, run: Run, inputs: readonly InputFile[], cards:
 
 /**
  * Renders the steps' agents (`agentFilesOf`), with the skills the Skill door `found` in the folder's places, reads the workflow folder
- * and the carried folder beside it where one is there, and the plugin of the dependencies' skills where it ships any, as the folders to
+ * and the carried folder beside it where one is there, and the plugin of the dependencies' skills where it holds any, as the folders to
  * keep, and copies the factory's home, where its tree (`tree`) holds one, into the run's own `home/<hex>/` (`freezeHomeFiles`). Throws with
  * exit 1 when one cannot be read or written. A link or a file of another kind in either folder is refused before the run has an id
  * (`workflowFilesOf`), so what fails here is a write.

@@ -519,6 +519,7 @@ The sweeps `up` forks, none of them a controller:
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
 | `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
+| `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (`/registry/forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
 | `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
 | `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
 | `definitionSweep` | reads the definitions' files again for the index | the timer alone: it reads files a person edits by hand | 2 s | `src/keyspace/compact.verb.ts` |
@@ -730,8 +731,10 @@ store's File records of before it are imported once, each hashed, and moved asid
 once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a record
 at `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
 keys (`frozenKeysOf`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
-refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content until a sweep of what no run names
-lands. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
+refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
+day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
+transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
+no folder; folders no record names go once a day old. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
 content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark
 `/registry/conversions/frozen` says when none is left, so a later process lists no run folder.
 

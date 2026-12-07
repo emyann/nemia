@@ -79,7 +79,7 @@ async function approvedAtRunEnd(factoryName: string) {
     spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: factoryName, run: started.id, step: 'plan' } as const;
-  const p = await run(proposeProgram(caller, factoryName, { objects: [object], applyAt: 'run-end' }, PLACE));
+  const p = await run(proposeProgram(caller, factoryName, { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));
   await run(approveProgram(OWNER, factoryName, p.metadata.name, PLACE));
   return { run: started.id, proposal: p.metadata.name };
 }
@@ -125,7 +125,7 @@ test('a run-end proposal applies on the tick after its run is judged succeeded, 
     spec: { ...spec, steps: spec.steps.map((s) => (s.name === 'plan' ? { ...s, body: 'At the end.\n' } : s)) },
   };
   const caller = { kind: 'agent', agent: 'implementer', factory: 'ticked', run: started.id, step: 'plan' } as const;
-  const p = await run(proposeProgram(caller, 'ticked', { objects: [object], applyAt: 'run-end' }, PLACE));
+  const p = await run(proposeProgram(caller, 'ticked', { title: 'A change', objects: [object], applyAt: 'run-end' }, PLACE));
   await run(approveProgram(OWNER, 'ticked', p.metadata.name, PLACE));
 
   await tick();

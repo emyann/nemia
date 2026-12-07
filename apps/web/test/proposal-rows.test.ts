@@ -11,7 +11,7 @@ import { proposalsQuery, waitingProposalsQuery } from '../src/lib/api/proposals.
 import { UnreadAnswer } from '../src/lib/api/read.ts';
 import { apiAnswers } from './network.ts';
 
-const COLUMNS = ['Name', 'Phase', 'Widens', 'Why', 'Proposed by', 'Changes'].map((name, i) => ({
+const COLUMNS = ['Name', 'Phase', 'Widens', 'Title', 'Proposed by', 'Changes'].map((name, i) => ({
   name,
   type: name === 'Widens' ? 'boolean' : name === 'Changes' ? 'integer' : 'string',
   format: name === 'Name' ? 'name' : '',
@@ -20,8 +20,8 @@ const COLUMNS = ['Name', 'Phase', 'Widens', 'Why', 'Proposed by', 'Changes'].map
 }));
 
 /** A row of the proposal `name` in `phase`, made at `at`. */
-const row = (name: string, phase: string, at: string, widens = false, why = '') => ({
-  cells: [name, phase, widens, why, 'person', 1],
+const row = (name: string, phase: string, at: string, widens = false, title = '') => ({
+  cells: [name, phase, widens, title, 'person', 1],
   object: { kind: 'PartialObjectMetadata', apiVersion: 'meta.k8s.io/v1', metadata: { name, namespace: 'acme', creationTimestamp: at } },
 });
 
@@ -50,8 +50,8 @@ test("a factory's proposals are read as their Table's rows, asked as a Table, ev
   });
   const rows = await new QueryClient().fetchQuery(proposalsQuery('acme'));
   assert.deepEqual(rows, [
-    { name: 'p1', phase: 'waiting', widens: true, why: 'Hire a reviewer.', creationTimestamp: '2026-11-01T00:00:00Z' },
-    { name: 'p2', phase: 'applied', widens: false, why: '', creationTimestamp: '2026-11-02T00:00:00Z' },
+    { name: 'p1', phase: 'waiting', widens: true, title: 'Hire a reviewer.', creationTimestamp: '2026-11-01T00:00:00Z' },
+    { name: 'p2', phase: 'applied', widens: false, title: '', creationTimestamp: '2026-11-02T00:00:00Z' },
   ]);
   assert.equal(asked.length, 2);
   for (const accept of accepts) assert.equal(accept, TABLE_ACCEPT);

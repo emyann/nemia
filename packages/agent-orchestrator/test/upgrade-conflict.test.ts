@@ -452,7 +452,7 @@ describe("a workflow's resolution declined: the status says to resolve again, an
     assert.deepEqual(await proposalsOf('refused'), [first]);
   });
   s.test('declined, the conflict carries its phase, and the status says to resolve it again', async () => {
-    await stage.runWith(stage.board().e, declineProgram('refused', first));
+    await stage.runWith(stage.board().e, declineProgram(OWNER, 'refused', first));
     const status = await reconciled(factory('refused'));
     assert.deepEqual(
       status.upgrade?.conflicts.map((c) => [c.at, c.proposal]),

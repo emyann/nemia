@@ -37,7 +37,7 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
         spec: { workflow: 'build', step: 'plan', agent: 'seldon' },
       },
     ],
-    why: 'the plan needs its notes written',
+    title: 'the plan needs its notes written',
   },
   status: {
     phase,
@@ -203,7 +203,7 @@ export const reviewGrown = (name: string, phase: ProposalPhase) => {
           spec: buildSpec('sonnet', `${REVIEW_BODY}\n\n${PARAGRAPH}`),
         },
       ],
-      why: 'the review passed a change whose pictures it never opened',
+      title: 'the review passed a change whose pictures it never opened',
     },
     status: {
       phase,
@@ -229,7 +229,7 @@ export const hireMade = (name: string) =>
       objects: [
         { kind: 'Hire', verb: 'create', metadata: { name: 'review.plan', namespace: FACTORY }, spec: { workflow: 'review', step: 'plan', agent: 'seldon' } },
       ],
-      why: 'review needs a plan before it reads',
+      title: 'review needs a plan before it reads',
     },
     status: {
       phase: 'waiting',
@@ -248,7 +248,7 @@ export const hireRemoved = (name: string) =>
     ...proposal(name, 'waiting'),
     spec: {
       objects: [{ kind: 'Hire', verb: 'delete', metadata: { name: 'build.plan', namespace: FACTORY, resourceVersion: 'hire-1' } }],
-      why: 'plan writes its own notes now',
+      title: 'plan writes its own notes now',
     },
     status: {
       phase: 'waiting',
@@ -286,7 +286,7 @@ export const rulesEdited = (name: string) =>
           spec: { rules: RULES_NOW.replace('- Never push.', '- Never push, and never merge.') },
         },
       ],
-      why: 'a step merged its own branch',
+      title: 'a step merged its own branch',
     },
     status: {
       phase: 'waiting',
@@ -315,7 +315,7 @@ export const toolsChanged = (name: string) =>
           spec: { keys: { tools: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch' } },
         },
       ],
-      why: 'it only reads and fetches',
+      title: 'it only reads and fetches',
     },
     status: {
       phase: 'waiting',

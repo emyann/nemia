@@ -1633,7 +1633,7 @@ Its arguments:
 ## propose
 
 ```text
-  nemia propose -f <file> -n <factory> [--undo <name>]
+  nemia propose -f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]
     propose the objects a file holds to a factory, for a person to approve (nemia propose --help)
 ```
 
@@ -1646,7 +1646,8 @@ Its arguments:
 - namespace: The factory's namespace.
 - objects: The objects the proposal applies, each as apply takes it.
 - applyAt: When the proposal applies; absent: at approval.
-- why: Why it is proposed, in the proposer's words.
+- title: The title: one line that says what the proposal changes.
+- body: What it is and why it is proposed, as Markdown, in the proposer's words; absent where the title says it.
 
 ## explain
 

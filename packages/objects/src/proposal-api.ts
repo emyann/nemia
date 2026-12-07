@@ -37,6 +37,11 @@ const ProposalObject = Proposal.annotate({ identifier: 'Proposal' });
 const ProposalListObject = ProposalList.annotate({ identifier: 'ProposalList' });
 /** What a write answers: the proposal whole, or as a list serves it where the request asks `Prefer: return=minimal`. */
 const ProposalListedObject = ProposalListed.annotate({ identifier: 'ProposalListed' });
+/** What a write that files a proposal answers, with a 201: shared, so the document holds one component of each. */
+const ProposalCreated = [
+  ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })),
+  ProposalListedObject.pipe(HttpApiSchema.status(201)),
+] as const;
 const ProposalWritten = [ProposalObject, ProposalListedObject] as const;
 /** A page of proposals, or the same page as a `Table` where the request asks for one, as the agents'. */
 const ProposalListOrTable = [ProposalListObject, Table] as const;
@@ -70,7 +75,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   HttpApiEndpoint.post('create', '/api/namespaces/:namespace/proposals', {
     params: namespaceParams,
     payload: ProposalCreate,
-    success: [ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })), ProposalListedObject.pipe(HttpApiSchema.status(201))],
+    success: ProposalCreated,
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,
@@ -79,7 +84,7 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   HttpApiEndpoint.post('undo', '/api/namespaces/:namespace/proposals/:name/undo', {
     params: cardParams,
     payload: ProposalUndo,
-    success: [ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })), ProposalListedObject.pipe(HttpApiSchema.status(201))],
+    success: ProposalCreated,
     error: proposalErrors,
   }).annotate(
     OpenApi.Description,

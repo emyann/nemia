@@ -533,15 +533,12 @@ const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], 
     const name = queue[i];
     if (name === undefined || seen.has(name)) continue;
     seen.add(name);
-    for (const id of cardWork(name, work)) {
-      if (read.has(id)) continue;
+    const own = cardWork(name, work);
+    for (const id of own.filter((card) => !read.has(card))) {
       const run = yield* door.find(RunId.read(id));
       if (run !== undefined) read.set(id, run);
     }
-    for (const id of cardWork(name, work)) {
-      const run = read.get(id);
-      if (run !== undefined) queue.push(...onwardCards(inInbox, run));
-    }
+    queue.push(...own.flatMap((id) => onwardCards(inInbox, read.get(id) ?? { id, steps: {} })));
   }
   return { runs: [...read.values()], started } satisfies { runs: readonly Run[]; started: ReadonlySet<string> };
 });

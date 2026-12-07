@@ -23,7 +23,7 @@ import { watchStart } from '../keyspace/index.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import type { KindChange } from '../list-watch/index.ts';
 import { runMetadataOf } from '../object/run.verb.ts';
-import { paced } from '../forget/prune/free.verb.ts';
+import { paced } from '../pace/paced.verb.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { recordIn } from './run-status.store.ts';

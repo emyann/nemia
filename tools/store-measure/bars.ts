@@ -24,7 +24,7 @@ export type Figures = {
   lists: { p95Ms: number | null } | null;
   /** What the start read of finished runs, whole: records, asks, marks and files. */
   startFinishedReads: number | null;
-  /** What the start read of finished runs that bar 7 counts apart, by name: settled tasks' journals, status records, keyspace rows read without their value. */
+  /** What bar 7 counts apart, by name: settled tasks' journals, status records, keyspace rows read without their value. */
   startApart: { journal: number; status: number; keys: number } | null;
 };
 

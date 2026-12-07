@@ -137,7 +137,7 @@ const tallied = (t: BoardsRead['reads'][keyof BoardsRead['reads']]) =>
 
 /** What a start read of one class, as a cell: its disk reads and its keyspace rows. */
 const classed = (m: StartMeasure, c: keyof Totals) => {
-  const t = m.startReads?.[c] as Totals[keyof Totals] | undefined;
+  const t: Totals[keyof Totals] | undefined = m.startReads?.[c];
   return t === undefined ? '—' : `${t.reads} reads, ${t.rows} rows`;
 };
 

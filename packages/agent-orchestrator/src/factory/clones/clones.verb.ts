@@ -8,7 +8,7 @@ import { Effect, type Duration } from 'effect';
 import { FactoryDoor } from '../door/factories.store.ts';
 import { PlaceService } from '../../place/place.store.ts';
 import { Invalid } from '../../refusal/refusal.ts';
-import { paced } from '../../forget/prune/free.verb.ts';
+import { paced } from '../../pace/paced.verb.ts';
 
 /** Why the clone of `url` into `into` was not made, in the place's words, or none where it is there now. */
 const cloneRefusal = Effect.fn('cloneRefusal')(function* (url: string, into: string) {

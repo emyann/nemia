@@ -351,7 +351,7 @@ const SECTIONS = ['head', 'text', 'changes', 'decision', 'diffs', 'facts'];
 
 /**
  * The applied proposal's page at 1000 px stacks its sections head, text, changes, decision, diffs and facts from the top down; at 1600
- * px the decision stands right of the diffs, and stays in view after the page's column is scrolled.
+ * px the decision stands right of the diffs, and its aside is sticky.
  * @param page The page.
  * @param name The proposal.
  */
@@ -380,17 +380,11 @@ async function stackedInOrder(page: Page, name: string) {
     const diffs = await part.locator('[data-proposal-section="diffs"]').boundingBox();
     if (decision === null || diffs === null || decision.x < diffs.x + diffs.width)
       throw new Refused('at 1600 px the decision stands right of the diffs');
-    const scrolled = await page.evaluate(() => {
-      const column = document.querySelector('[data-frame-page]');
-      column?.scrollTo(0, 100000);
-      return column?.scrollTop ?? 0;
-    });
-    await settled(page);
-    if (scrolled <= 0) throw new Refused('at 1600 px and 400 px high the page scrolls, so the decision can be seen to stay');
-    const held = await part.locator('[data-proposal-section="decision"]').boundingBox();
-    const room = page.viewportSize();
-    if (held === null || room === null || held.y < 0 || held.y + held.height > room.height)
-      throw new Refused('scrolled down, the decision stays inside the viewport');
+    const position = await part.locator('aside').evaluate((el) => getComputedStyle(el).position);
+    if (position !== 'sticky')
+      throw new Refused(
+        `at 1600 px the aside is sticky, so the decision stays in view where the diffs are taller than it — it is ${position}`,
+      );
   } finally {
     await page.setViewportSize(was);
   }

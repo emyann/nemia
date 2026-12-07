@@ -39,7 +39,7 @@ export const ZeroCount: Story = {
   args: { counts: { added: 14, removed: 0 } },
   play: async ({ canvasElement }) => {
     const removed = canvasElement.querySelectorAll('[data-diff-count] span')[1]!;
-    await expect(removed.className).not.toContain('text-diff-removed-mark');
+    await expect(removed.className).toContain('on-surface-variant');
     await expect(squares(canvasElement, 'added')).toBe(5);
   },
 };

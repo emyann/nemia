@@ -138,6 +138,7 @@ export const Counts: StoryObj<typeof Tally> = {
  * beside a large.
  */
 export const Squares: Story = {
+  args: { rows: [] },
   render: () => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16 }}>
       {[
@@ -148,7 +149,7 @@ export const Squares: Story = {
         [2, 2],
         [17, 9],
       ].map(([added, removed]) => (
-        <div key={`${added}/${removed}`} data-case={`${added}/${removed}`} className="flex items-center gap-2 text-label-small">
+        <div key={`${added}/${removed}`} data-case={`${added}/${removed}`} className="flex items-center gap-2">
           <DiffCount added={added!} removed={removed!} />
           <DiffSquares added={added!} removed={removed!} />
         </div>

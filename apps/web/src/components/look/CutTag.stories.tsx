@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { Tag } from '@/components/ui/ds';
+import { Label, Tag } from '@/components/ui/ds';
 import { atRest, tabTo } from '../../../.storybook/play';
 import { CutTag } from './CutTag';
 import { TextLink } from './TextLink';
@@ -52,7 +52,9 @@ export const Dashed: StoryObj<typeof CutTag> = {
   render: (args) => (
     <div style={ON_CARD}>
       <CutTag {...args}>
-        <span className="inline-flex h-6 items-center px-2 text-label-medium text-on-surface-variant">Declined</span>
+        <Label size="medium" component="span" className="inline-flex h-6 items-center px-2 text-on-surface-variant">
+          Declined
+        </Label>
       </CutTag>
     </div>
   ),

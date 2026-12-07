@@ -1,5 +1,6 @@
 import { ShieldAlert } from 'lucide-react';
 import type { AccessChange, ChangeVerb, ProposableKind, ProposalPhase } from 'objects';
+import { Body, Label } from '@/components/ui/ds';
 import { ink } from '@/lib/meaning';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
@@ -19,9 +20,6 @@ const KIND_GLYPH: Record<ProposableKind, GlyphName> = {
   Role: 'roles',
   RoleBinding: 'roles',
 };
-
-/** The small label type of a chip's marks. */
-const MARK = 'text-label-small font-semibold tracking-[0.1em] uppercase';
 
 /** The words a chip says for an object a proposal makes or removes, in place of counts. */
 const VERB_MARK: Partial<Record<ChangeVerb, string>> = { create: 'NEW', delete: 'REMOVED' };
@@ -63,26 +61,38 @@ export function ObjectChip({
           <Glyph name={KIND_GLYPH[kind]} size={15} />
           <span className="sr-only">{kind} </span>
         </span>
-        <span className="font-mono text-body-small">{name}</span>
-        {VERB_MARK[verb] && <span className={cn(MARK, 'text-on-surface-variant')}>{VERB_MARK[verb]}</span>}
+        <Body size="small" component="span" className="font-mono">
+          {name}
+        </Body>
+        {VERB_MARK[verb] && (
+          <Label size="small" component="span" className="text-on-surface-variant uppercase">
+            {VERB_MARK[verb]}
+          </Label>
+        )}
         {verb === 'update' && counts && (
-          <span className="inline-flex items-center gap-1.5 text-label-small">
+          <Body size="small" component="span" className="inline-flex items-center gap-1.5">
             <DiffCount added={counts.added} removed={counts.removed} />
             <DiffSquares added={counts.added} removed={counts.removed} />
-          </span>
+          </Body>
         )}
         {access === 'widens' && (
-          <span data-widens data-meaning={hue} className={cn(MARK, 'inline-flex items-center gap-1 pl-[7px] relative', ink[hue])}>
+          <Label
+            size="small"
+            component="span"
+            data-widens
+            data-meaning={hue}
+            className={cn('relative inline-flex items-center gap-1 pl-[7px] uppercase', ink[hue])}
+          >
             <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-outline-variant" />
             <ShieldAlert size={13} aria-hidden="true" />
             WIDENS
-          </span>
+          </Label>
         )}
         {access === 'narrows' && (
-          <span data-narrows className={cn(MARK, 'relative pl-[7px] text-on-surface-variant')}>
+          <Label size="small" component="span" data-narrows className="relative pl-[7px] text-on-surface-variant uppercase">
             <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-outline-variant" />
             NARROWS
-          </span>
+          </Label>
         )}
       </span>
     </CutTag>

@@ -45,7 +45,10 @@ export function layers(steps: readonly StepEdges[]) {
   return columns;
 }
 
-/** What a cycle among `stuck` says: the steps have no order to be drawn in. */
+/**
+ * What a cycle among `stuck` says: the steps have no order to be drawn in.
+ * @param stuck The steps a cycle left unplaced.
+ */
 export const cycleSaid = (stuck: readonly string[]) =>
   `The steps' \`after\` go round in a cycle among ${stuck.join(', ')}, so they have no order to be drawn in. ` +
   'A start refuses a folder like that; look at what changed in the workflow folder since the run started.';

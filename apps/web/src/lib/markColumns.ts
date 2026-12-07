@@ -2,7 +2,6 @@
  * The columns a small graph's nodes stand in (`markLayout`, `lib/graphMark.ts`): the layering of `lib/layout.ts` over the `after`
  * and `route` edges, left first, or why there is none. Pure.
  */
-import type { MarkEdge } from '../../contracts/graph-mark.contract.ts';
 import { cycleSaid, layering, stepsOf } from './layout.ts';
 
 /**
@@ -11,7 +10,7 @@ import { cycleSaid, layering, stepsOf } from './layout.ts';
  * @param names The graph's nodes by name, in its order.
  * @param edges The graph's edges, or null for a graph listed without them.
  */
-export function columnsOf(names: readonly string[], edges: readonly MarkEdge[] | null) {
+export function columnsOf(names: readonly string[], edges: ReadonlyArray<{ from: string; to: string; kind: string }> | null) {
   if (edges === null) return { columns: null, cycle: null };
   const { columns, stuck } = layering(stepsOf(names, edges));
   return stuck.length > 0 ? { columns: null, cycle: cycleSaid(stuck) } : { columns, cycle: null };

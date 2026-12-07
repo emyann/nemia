@@ -42,7 +42,7 @@ export type GraphRun = {
 };
 
 /** A workflow drawn alone: its graph, every node with its kind, and its gates. */
-export type GraphWorkflow = { graph: Frozen<ObjectGraph>; gates: readonly GraphGate[] };
+type GraphWorkflow = { graph: Frozen<ObjectGraph>; gates: readonly GraphGate[] };
 
 /** A step as a wrap is handed it: its name, its state, and what it waits on. */
 type WrappedStep = { name: string; state: StepState; on: WaitOn | null };
@@ -68,7 +68,7 @@ const diamond = (s: number) => `M0,${-s} L${s},0 L0,${s} L${-s},0 Z`;
  * A filled mark is edged in its own hue.
  * @param mark The node's mark.
  */
-export function markPaint(mark: StepMark) {
+function markPaint(mark: StepMark) {
   if (mark === 'done') return { fill: paint.sage, stroke: paint.sage };
   if (mark === 'alive') return { fill: paint.alive, stroke: paint.alive, filter: `drop-shadow(0 0 4px ${paint.alive})` };
   if (mark === 'yours') return { fill: paint.yours, stroke: paint.yours, filter: `drop-shadow(0 0 3px ${paint.yours})` };
@@ -155,7 +155,6 @@ function NodeShape({ kind, mark, k, each, tall }: { kind: NodeKind; mark: StepMa
 
 /**
  * A step's mark alone, 12 pixels square: the diamond its node is drawn by (`markPaint`), for a run named by the step it is on.
- * @param mark The step's mark.
  */
 export function MarkDiamond({ mark }: { mark: StepMark }) {
   return (
@@ -235,10 +234,10 @@ function Written({
     >
       {link ? (
         <Body
-          size="small"
+          size={size === 'm' ? 'medium' : 'small'}
           component="span"
           title={node.word}
-          className={cn('truncate font-mono underline underline-offset-2', ink ?? 'text-on-surface', size === 'm' && 'text-body-medium')}
+          className={cn('truncate font-mono underline underline-offset-2', ink ?? 'text-on-surface')}
         >
           {node.word}
         </Body>

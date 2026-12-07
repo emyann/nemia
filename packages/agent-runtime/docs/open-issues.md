@@ -517,7 +517,7 @@ the group is empty (review, round 2). What that leaves (`bin/ae-worker.ts`, `tes
 `tick()` (`src/core/engine/engine.ts`) listed every id in the journal and folded each on every pass, twice, so a store's runtime phase
 grew with every task ever filed: on this machine's store, 16 MB of journals over 1,167 tasks. **Fixed for an engine's passes
 after its first** (`src/core/engine/memo.ts`): an engine keeps a cursor into its own feed and the settled tasks it has folded, and a
-pass folds only the tasks not settled, the tasks the feed named since the last pass, and the ones this engine never folded.
+pass folds only the tasks not settled, the tasks the feed named since the last pass, and the ones this engine never folded and the store holds no mark of (`SettledMark`).
 A settled task it skips is still let go of its sessions off what the memo kept, and a `measured` that writes goes through
 the feed, so the next pass folds it again. `decide` of a settled task is nothing in every journal shape, whatever is appended
 after (`src/core/lifecycle.test.ts`), and a check mode in `test/engine.test.ts` folds each skipped task again and fails the pass
@@ -673,7 +673,10 @@ and one of them on a pass:
 - **`sweep` reads the whole feed for the bodies it names** (`feedNaming` in `core/engine/sweep.ts`), as it must before removing one:
   the feed the store keeps, so a body only a dropped line named is still named by its task's journal.
 - **`ae feed` from the start** (`src/cli/main.ts`), as asked.
-- **An engine's first pass folds every journal** (76 MB here): what the memo is made of, paid once per engine, and O(tasks).
+- ~~**An engine's first pass folds every journal** (76 MB here)~~ — fixed 2026-12-07: the store keeps a settled mark of each settled
+  task a pass skipped (`settled.jsonl`, `src/core/engine/settled-mark.ts`), and a fresh engine's first pass skips the tasks whose marks hold
+  (their journals unchanged in size) without opening them (`test/tick-memo.test.ts`). What is left: a stat per marked task, and the first
+  start after the upgrade, which holds no marks yet and folds everything once.
 
 Age is not a bound: a size alone bounds the disk and every read.
 

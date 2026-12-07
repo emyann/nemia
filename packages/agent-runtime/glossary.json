@@ -377,6 +377,11 @@
       "meaning": "the transient scope of systemd's user manager a local session's process tree runs in, wherever the host makes one, under its memory limit where it has one: every process its commands start sits in it, wherever started from, and is ended with it — SIGTERM, then `cgroup.kill` past the stop grace — the release refused while anything is left. Its folder is recorded on the session's run file (`cgroup`), and only a scope `scopeToEnd` allows is ended, never the cgroup the runtime runs in. An unlimited session whose scope is refused runs bare and says why (`unscoped`) (`packages/agent-runtime/src/harness/cgroup.ts`, `packages/agent-runtime/src/harness/scope.ts`)."
     },
     {
+      "term": "Settled mark",
+      "meaning": "what a store keeps of a settled task the engine's passes no longer read (its id and attempt count), which a fresh engine's first pass skips the task on, so its journal is not opened; honoured only while nothing was appended to the task since.",
+      "type": "SettledMark"
+    },
+    {
       "term": "Skill listing budget",
       "meaning": "what a harness declares of its skill listing (`HarnessDeclaration.skillListing`): the share of the context window the listing may fill before descriptions are cut, and the cap on one skill's description.",
       "type": "HarnessDeclaration"

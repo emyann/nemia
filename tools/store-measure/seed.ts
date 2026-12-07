@@ -347,6 +347,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         await getJson(served.built.app, '/api/stats', served.token);
         progress(`finished ${to} of ${asked.finished}`);
       }
+      if (asked.finished > 0) await marked(pass, progress);
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
@@ -376,6 +377,18 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
   } finally {
     fence.uninstall();
   }
+}
+
+/**
+ * Two more passes after the last finished batch, so the store holds what a daemon that ran on leaves: its settled tasks, folded
+ * again once the feed names their settling, then skipped and marked (`SettledMark`), the last batch's among them.
+ * @param pass One pass of the daemon's engine over the store.
+ * @param progress Where a line of progress goes.
+ */
+async function marked(pass: () => Promise<unknown>, progress: (line: string) => void) {
+  await pass();
+  await pass();
+  progress('settled marks written');
 }
 
 /**

@@ -284,6 +284,37 @@ test('ae feed 0 on a store whose feed dropped its oldest lines prints, first, th
   assert.ok(out.length > 2, 'the kept lines follow');
 });
 
+describe('a forgotten task leaves no settled mark behind, and the id filed again is read by a fresh engine', () => {
+  test("forget drops the task's line of settled.jsonl, and the same id filed again is folded, not skipped", async () => {
+    const { root, cwd, engine, ids } = await settledStore(3);
+    await Effect.runPromise(engine.tick());
+    await Effect.runPromise(engine.tick());
+    const marks = () => fs.readFileSync(path.join(root, 'settled.jsonl'), 'utf8').split('\n').filter(Boolean);
+    assert.equal(marks().length, 3, 'a line for each settled task');
+    const [gone, kept] = ids as [string, string, string];
+    await Effect.runPromise(engine.forget([gone], { yes: true }));
+    assert.deepEqual(
+      marks()
+        .map((line) => (JSON.parse(line) as { taskId: string }).taskId)
+        .sort(),
+      ids.filter((id) => id !== gone).sort(),
+      'the forgotten task has no line, and the file holds one line to a task',
+    );
+    await Effect.runPromise(engine.file({ id: gone, brief: 'filed again', cwd, harness: 'fake' }));
+    const opened = vi.spyOn(fs, 'openSync');
+    try {
+      const fresh = builtEngine(Engine.layer({ root, harnesses: { fake: fakeHarness(freshWorld()) }, defaultHarness: 'fake' }));
+      await Effect.runPromise(fresh.tick());
+      const read = opened.mock.calls.flatMap(([f]) =>
+        typeof f === 'string' && f.endsWith('.jsonl') && f.includes('tasks') ? path.basename(f, '.jsonl') : [],
+      );
+      assert.deepEqual(read, [gone], `the task filed again is read, and ${kept} is skipped on its mark`);
+    } finally {
+      opened.mockRestore();
+    }
+  });
+});
+
 describe('REFUSED: forget refuses, before anything is removed, and `ae forget` and `ae sweep` refuse an argument with exit code 2', () => {
   test('an id the store does not list, before anything of the listed one is removed', async () => {
     const { root, engine, ids } = await settledStore(1);

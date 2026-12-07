@@ -65,7 +65,8 @@ const markDivergenceSpec = spec<(mark: SettledMark, fresh: MarkedFold) => string
       condition: ({ input: [, fresh], output }) => (!fresh.decidesNothing ? output !== undefined : true),
     },
     divergesOnAnotherAttemptCount: {
-      description: 'A task skipped on its mark whose journal holds another number of attempts is a divergence: its sessions go by other names',
+      description:
+        'A task skipped on its mark whose journal holds another number of attempts is a divergence: its sessions go by other names',
       condition: ({ input: [mark, fresh], output }) => (fresh.attempts !== mark.attempts ? output !== undefined : true),
     },
     agreesOtherwise: {

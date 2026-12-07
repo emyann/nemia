@@ -333,7 +333,10 @@ const { entries, cursor } = await Effect.runPromise(
 Bring your own store — a `StoreOps`, each method an Effect, `list` an Effect value, and `subscribe(onChange)`, optional, to wake
 `watch`. Each event is handed to `append` as JSON holds it (no key holds `undefined`), and `read` and `feed` must give back what JSON
 can hold: an entry with a key holding `undefined` is refused, as one no runtime wrote is. `warm(taskIds)`, optional, is told after each pass which
-tasks are still open: a store may keep their journals in memory and should keep no other, as the files store does.
+tasks are still open: a store may keep their journals in memory and should keep no other, as the files store does. `marked` and `mark(marks)`, optional, are the store's settled marks: after a pass skips a settled task the store has no mark of,
+it is asked to keep one (the task's id and its attempt count), and a fresh engine's first pass reads `marked` and skips those tasks without opening their
+journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
+task's mark in `forget`; a store that omits both has every task folded on a first pass.
 
 ```ts
 import { JournalError } from 'agent-runtime'
@@ -2268,7 +2271,8 @@ of pure code sits beside it.
 | `src/core/engine/bodies.ts` | a journal's long texts kept once, as bodies named by the sha256 of their text (`BodyOps`, `<root>/bodies/<ref>`): an entry cut into its stored shape (`split`), read back whole and checked against its name (`resolver`), and the references an entry holds (`refsOf`); the texts it reads back are kept in one cache of `BODY_CACHE_BYTES`, least-recently-used, by content, never by task |
 | `src/core/engine/sweep.ts` | removing a body nothing names, the one way a body goes (`sweep`, `removeBody`): every journal and the feed read for its references, a day's grace for a put whose line is on its way |
 | `src/core/engine/kept.ts` | what the store keeps of each task, measured (`journalsKept`): its journal and the bodies it is first to name, in bytes on disk (`diskBytesOf`), and the sessions its journal names, read off the stored entries so no body is read |
-| `src/core/engine/memo.ts` | the settled tasks an engine's passes may skip until the feed names them, and the cursor into the feed: a cache of `fold`, rebuilt by a fresh engine, never written down |
+| `src/core/engine/memo.ts` | the settled tasks an engine's passes may skip until the feed names them, and the cursor into the feed: a cache of `fold`, started by a fresh engine from the store's settled marks, folding every task it holds none of |
+| `src/core/engine/settled-mark.ts` | the settled marks: what a store keeps of a settled task so a fresh engine's first pass skips it (`markOf`, `markDivergence`, the files store's `settled.jsonl`; `forget` rewrites it without the forgotten tasks) |
 | `src/core/engine/now.ts` | now on both clocks (`instantNow`): `Date.now()`, and `process.hrtime` under the boot's id read from `/proc/sys/kernel/random/boot_id`, with no monotonic reading where there is none |
 | `src/core/engine/tally.ts` | what the runtime's own reads and spawns have cost the process, as running totals (`Engine.io()`): a thin wrapper around its readers and `sh`, not a syscall tracer |
 | `src/core/engine/index.ts` | the face of `core/engine/`: the engine's verbs, journal, memo and tally, as the face takes them |

@@ -31,7 +31,21 @@ import { Runner, type Observation, type RunnerOps } from '../../harness/seam.ts'
 import { TASK_LABEL } from '../labels.ts';
 import { transition, type Move, type Refusal } from '../lifecycle.ts';
 import { dropInFlight, expectedOf, keepInFlight, lookAt, ALL_READ } from './look.ts';
-import { divergence, keptIn, keptLooked, releasableOf, TickMemo, TickMemoDiverged, type Releasable, type TickMemoState } from './memo.ts';
+import {
+  divergence,
+  dropUnlistedMarks,
+  forgetMarks,
+  keptIn,
+  keptLooked,
+  releasableOf,
+  seedMarks,
+  TickMemo,
+  TickMemoDiverged,
+  toMark,
+  type Releasable,
+  type TickMemoState,
+} from './memo.ts';
+import { markDivergence, sightedOf, type SettledMark } from './settled-mark.ts';
 import { CEILING_INSTEAD } from './filing.ts';
 import { ReconcileRefused, reconcileRefusalOf, settleRefusalOf } from './reconcile-refusal.ts';
 
@@ -625,19 +639,82 @@ const forgetNamed = Effect.fn('forgetNamed')(function* (memo: TickMemoState) {
   if (memo.cursor === undefined) {
     const { cursor } = yield* journal.feed(Number.MAX_SAFE_INTEGER);
     memo.cursor = cursor >= Number.MAX_SAFE_INTEGER ? 0 : cursor;
+    if (journal.marked) seedMarks(memo, yield* journal.marked.pipe(Effect.catchTag('JournalError', (e) => marksUnread(e.message))));
     return [];
   }
   const { entries, cursor, refused = [], expired } = yield* journal.feed(memo.cursor);
   if (expired !== undefined) {
     memo.settled.clear();
     memo.listed.clear();
+    memo.unfolded.clear();
+    memo.marked.clear();
   }
+  forgetMarks(memo, [...entries.map((e) => e.taskId), ...refused.flatMap((r) => r.taskId ?? [])]);
   for (const taskId of [...entries.map((e) => e.taskId), ...refused.flatMap((r) => r.taskId ?? [])]) {
     memo.settled.delete(taskId);
     memo.listed.delete(taskId);
   }
   memo.cursor = cursor;
   return refused.map((r) => r.why);
+});
+
+/** The store's marks could not be read: logged, and every task is folded, as with no marks. */
+const marksUnread = (message: string) =>
+  Effect.as(
+    Effect.logWarning(`the store's settled marks were not read, so every task is folded on this pass: ${message}`),
+    [] as readonly SettledMark[],
+  );
+
+/**
+ * The tasks the memo skips on the store's marks, unfolded and not looked for: each is folded here where a harness lists a session of
+ * it, and set among `folded`, to be taken as any task not kept is. In `verify` each is folded all the same, and a mark that
+ * diverges from its journal fails the pass (`TickMemoDiverged`).
+ * @param memo The engine's memo, or undefined for a pass without one.
+ * @param observed What the harnesses listed.
+ * @param world What the pass knows of the harnesses and the engine.
+ * @param folded The folds of the pass, which a task a harness lists is added to.
+ */
+const openMarked = Effect.fnUntraced(function* (
+  memo: TickMemoState | undefined,
+  observed: ReadonlyMap<string, Sighting>,
+  world: World,
+  folded: Map<string, State>,
+) {
+  for (const [id, mark] of memo?.unfolded ?? []) {
+    const sighted = sightedOf(mark, observed);
+    if (!sighted && !memo?.verify) continue;
+    const fresh = fold(id, yield* (yield* Journal).read(TaskId.read(id)));
+    if (sighted) {
+      memo?.unfolded.delete(id);
+      folded.set(id, fresh);
+      continue;
+    }
+    const decided = decide(fresh, endedOnStatement(fresh, observed), nowFor(world, fresh), yield* Lifecycle);
+    const why = markDivergence(mark, {
+      settled: settledQuiet(fresh),
+      attempts: fresh.attempts.length,
+      decidesNothing: decided.do === 'nothing',
+    });
+    if (why) return yield* Effect.fail(new TickMemoDiverged({ taskId: id, message: `the pass skipped \`${id}\`: ${why}` }));
+  }
+});
+
+/**
+ * Ask the store to mark the tasks the pass skipped as settled that it holds no mark of (`toMark`). A refused write is logged and the
+ * tasks are marked by the next pass: a mark is a cache, and no pass fails for want of one.
+ * @param journal The store the pass read through.
+ * @param memo The engine's memo.
+ * @param skipped The tasks the pass skipped through `memo.settled`.
+ */
+const markSkipped = Effect.fnUntraced(function* (journal: JournalShape, memo: TickMemoState, skipped: readonly string[]) {
+  const marks = journal.mark ? toMark(memo, skipped) : [];
+  if (!journal.mark || !marks.length) return;
+  yield* journal.mark(marks).pipe(
+    Effect.tap(() => Effect.sync(() => marks.forEach((m) => memo.marked.add(m.taskId)))),
+    Effect.catchTag('JournalError', (e) =>
+      Effect.logWarning(`the settled marks were not written; the next pass writes them again: ${e.message}`),
+    ),
+  );
 });
 
 /**
@@ -740,7 +817,8 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  *
  * With a memo (`TickMemo`, which `Engine.layer` gives each engine), a settled task already folded is not read again until
  * the feed names it: the pass reads the feed on from where the last one stopped, and folds only the tasks not settled, the
- * tasks it names, and those the memo has never folded — which, on an engine's first pass, is every task. Its finished
+ * tasks it names, and those the memo has never folded — which, on an engine's first pass, is every task the store holds no mark of
+ * (`SettledMark`): a settled task the store vouches nothing was appended to since is skipped unfolded, its journal unopened. Its finished
  * sessions are still let go off what the memo kept (`releaseFinished`). Without one, every task is folded on every pass.
  *
  * The pass, in this order:
@@ -749,18 +827,21 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  *    the same, since an untyped caller may still pass a ceiling.
  * 2. It reads the feed on from the memo's cursor (`forgetNamed`), before anything else of the store is read: whatever is
  *    appended while the pass reads is past the cursor, and named on the next. A task the feed names is folded again, and
- *    each is forgotten before any is folded, so a pass that fails part way leaves nothing kept that the feed has since named.
- * 3. It folds every task the memo does not keep, before the harnesses are looked at, so the look can be told what to look
+ *    each is forgotten before any is folded, so a pass that fails part way leaves nothing kept that the feed has since named. An
+ *    engine's first pass then takes the store's marks (`marked`), after the cursor, so an append since is past it.
+ * 3. It folds every task the memo does not keep or hold a mark of, before the harnesses are looked at, so the look can be told what to look
  *    for (`expectedOf`).
  * 4. It looks at the harnesses once. What a harness could not read is said (`unread`), and neither decided on nor let go of
  *    as gone. A runner that cannot be told what to look for lists everything, and fails the pass when it cannot.
- * 5. It takes each task in turn: a kept one is verified (`verify`) and let go off what the memo kept; any other is settled
+ * 5. It takes each task in turn: one held by a mark is skipped, unless a harness lists a session of it, when it is folded and taken
+ *    as any other (`openUnfolded`); a kept one is verified (`verify`) and let go off what the memo kept; any other is settled
  *    (`settleOn`), then released against its journal as this pass left it — read again only when the pass wrote to it, so an
  *    end written now is let go now — and read again when the release wrote down what an attempt consumed, so the view the
  *    pass reports is what `view` reads after it.
  *    A task left unsettled with its last attempt open is kept in the memo's `inFlight`, for the look (`look`).
  * 6. It drops from the memo every task the store no longer lists, and from `inFlight` each that settled.
- * 7. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory and keeps no other.
+ * 7. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory and keeps no other, and asks it to
+ *    mark the settled tasks it skipped that are not yet marked (`markSkipped`).
  * 8. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
  *
  * Its span says how many tasks the store listed (`tasks`) and how many the memo kept (`kept`): a kept task makes no span of its own.
@@ -777,7 +858,7 @@ export const tick = Effect.fn('tick')(function* () {
   const folded = new Map<string, State>();
   const left: State[] = [];
   for (const id of ids) {
-    if (memo?.settled.has(id)) continue;
+    if (memo?.settled.has(id) || memo?.unfolded.has(id)) continue;
     const read = yield* journal.read(id).pipe(
       Effect.map((events) => ({ events })),
       Effect.catchTag('JournalError', (e) => Effect.succeed({ why: e.message })),
@@ -788,17 +869,24 @@ export const tick = Effect.fn('tick')(function* () {
   const lookedFor = [...folded.values(), ...keptLooked(memo)];
   const { seen: observed, unread, unobserved, unreadWhy } = yield* lookAt(runner, expectedOf(lookedFor));
   const world: World = { unread, drained: (yield* SessionsDrained)() };
+  yield* openMarked(memo, observed, world, folded);
 
   const taken: Action[] = [];
   const views: TaskView[] = [];
   const running: Record<string, number> = {};
   const stalled: RefusedMove[] = [];
   const clocks: RunningClock[] = [];
+  const skipped: string[] = [];
   let keptCount = 0;
   for (const id of ids) {
+    if (memo?.unfolded.has(id)) {
+      keptCount++;
+      continue;
+    }
     const held = keptIn(memo, id);
     if (held) {
       keptCount++;
+      skipped.push(id);
       if (held.memo.verify) yield* verifyKept(held.kept, observed, world);
       const { listed } = yield* releaseFinished(held.kept, observed, unread);
       if (listed) held.memo.listed.add(id);
@@ -827,12 +915,7 @@ export const tick = Effect.fn('tick')(function* () {
     if (atWork(after, observed)) running[after.harness ?? 'default'] = (running[after.harness ?? 'default'] ?? 0) + 1;
   }
 
-  if (memo) {
-    const listed = new Set(ids);
-    for (const id of memo.settled.keys()) if (!listed.has(TaskId.read(id))) memo.settled.delete(id);
-    for (const id of memo.listed) if (!memo.settled.has(id)) memo.listed.delete(id);
-    dropInFlight(memo, listed);
-  }
+  yield* tidyMemo(journal, memo, ids, skipped);
 
   yield* namedOpen(journal, left);
   yield* Effect.annotateCurrentSpan({ tasks: ids.length, kept: keptCount });
@@ -846,6 +929,29 @@ export const tick = Effect.fn('tick')(function* () {
     unobserved,
     ...dueReport(clocks),
   };
+});
+
+/**
+ * What a pass does with its memo once it has taken every task: drops what the store no longer lists, and has the store mark the
+ * tasks the pass skipped as settled. Nothing without a memo.
+ * @param journal The store the pass read through.
+ * @param memo The engine's memo, or undefined for a pass without one.
+ * @param ids Every task the store listed.
+ * @param skipped The tasks the pass skipped through `memo.settled`.
+ */
+const tidyMemo = Effect.fnUntraced(function* (
+  journal: JournalShape,
+  memo: TickMemoState | undefined,
+  ids: readonly string[],
+  skipped: readonly string[],
+) {
+  if (!memo) return;
+  const listed = new Set(ids);
+  for (const id of memo.settled.keys()) if (!listed.has(TaskId.read(id))) memo.settled.delete(id);
+  for (const id of memo.listed) if (!memo.settled.has(id)) memo.listed.delete(id);
+  dropUnlistedMarks(memo, listed);
+  dropInFlight(memo, listed);
+  yield* markSkipped(journal, memo, skipped);
 });
 
 /**

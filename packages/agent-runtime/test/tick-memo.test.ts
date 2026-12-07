@@ -8,12 +8,13 @@
  * the only bytes a pass reads are the journal's: a detached harness would read its run files through the same meter.
  */
 import { Effect } from 'effect';
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Engine, Journal, TaskId } from '../src/index.ts';
+import { nameFor } from '../src/core/name.ts';
 import { scratch } from 'test-kit/scratch';
 import { asyncOps, type AsyncRunner } from './promise-runner.ts';
 import { builtEngine } from './engine.ts';
@@ -42,8 +43,8 @@ const measuredInto = (root: string, id: string) =>
   );
 
 /**
- * A store of `N` tasks that settled on the first pass, and an engine whose second pass has folded each once more: the feed names each
- * settling.
+ * A store of `N` tasks that settled on the first pass, and an engine whose second pass has folded each once more (the feed names each
+ * settling) and whose third has skipped each, and so marked it: the store holds a mark of every task.
  */
 const settledStore = async () => {
   const root = scratch('ae-memo-root-');
@@ -54,12 +55,11 @@ const settledStore = async () => {
   const first = await Effect.runPromise(engine.tick());
   assert.equal(first.views.length, 0, 'every task settled on the first pass');
   await Effect.runPromise(engine.tick());
+  await Effect.runPromise(engine.tick());
   return { root, cwd, engine, ids };
 };
 
 const sizeOf = (file: string) => fs.statSync(file).size;
-const journalsOf = (root: string) =>
-  fs.readdirSync(path.join(root, 'tasks')).reduce((sum, f) => sum + sizeOf(path.join(root, 'tasks', f)), 0);
 
 describe("a quiet board costs nothing per pass, and one append costs the feed's new bytes and the one journal it names, read whole", () => {
   let root!: string;
@@ -121,30 +121,82 @@ describe("a quiet board costs nothing per pass, and one append costs the feed's 
   });
 });
 
+/** The tasks whose journals `opened` was asked to open, by id. */
+const journalsOpened = (opened: { mock: { calls: unknown[][] } }) =>
+  opened.mock.calls.flatMap(([file]) =>
+    typeof file === 'string' && file.includes(`${path.sep}tasks${path.sep}`) ? path.basename(file, '.jsonl') : [],
+  );
+
+const freshEngine = (root: string, runner: AsyncRunner = refusing) =>
+  builtEngine(Engine.layer({ root, harnesses: { refusing: asyncOps(runner) } }));
+
 describe('a fresh engine on a settled store: what its first passes read, with a feed beside the journals and with none', () => {
-  test('a fresh engine on the same store folds every task on its first pass, and reads none of the feed: its memo has nothing to forget', async () => {
-    const { root } = await settledStore();
-    const engine = builtEngine(Engine.layer({ root, harnesses: { refusing: asyncOps(refusing) } }));
-    const before = Effect.runSync(engine.io());
-    await Effect.runPromise(engine.tick());
-    const first = Effect.runSync(engine.io()).bytesRead - before.bytesRead;
-    const journals = journalsOf(root);
-    assert.ok(sizeOf(path.join(root, 'feed.jsonl')) > 0, 'the feed names every filing and settling');
-    assert.equal(first, journals, `read ${first}: each journal once (${journals} bytes), and no byte of the feed`);
-    const second = Effect.runSync(engine.io());
-    await Effect.runPromise(engine.tick());
-    assert.equal(
-      Effect.runSync(engine.io()).bytesRead - second.bytesRead,
-      0,
-      'its second pass reads nothing: every task settled before this engine was made, so its first pass wrote nothing for the feed to name',
-    );
+  test("a fresh engine's first pass opens no settled journal: it reads the store's marks once, and the journal of the one task filed since", async () => {
+    const { root, cwd, engine: earlier } = await settledStore();
+    const late = await Effect.runPromise(earlier.file({ brief: 'filed after', cwd }));
+    const engine = freshEngine(root);
+    const opened = vi.spyOn(fs, 'openSync');
+    try {
+      const before = Effect.runSync(engine.io());
+      await Effect.runPromise(engine.tick());
+      const first = Effect.runSync(engine.io());
+      assert.deepEqual(journalsOpened(opened), [late], 'only the task the store holds no mark of is opened');
+      const marks = sizeOf(path.join(root, 'settled.jsonl'));
+      assert.equal(
+        first.bytesRead - before.bytesRead,
+        marks + sizeOf(path.join(root, 'tasks', `${late}.jsonl`)),
+        'the marks file once, and that journal',
+      );
+      assert.equal(first.reads - before.reads, 2, 'two reads: the marks, and the journal');
+      opened.mockClear();
+      await Effect.runPromise(engine.tick());
+      assert.deepEqual(journalsOpened(opened), [late], 'its second pass folds the one task its own first pass wrote to, and no other');
+    } finally {
+      opened.mockRestore();
+    }
   });
-  test('a fresh engine on a store whose journals have no feed beside them reads the feed from its start once one is written: a settled task appended to is folded again', async () => {
+  test('a settled task appended to since its mark is folded by a fresh engine, once, and marked again: the pass after reads none', async () => {
+    const { root, ids } = await settledStore();
+    await measuredInto(root, ids[7]);
+    const opened = vi.spyOn(fs, 'openSync');
+    try {
+      const engine = freshEngine(root);
+      await Effect.runPromise(engine.tick());
+      assert.deepEqual(journalsOpened(opened), [ids[7]], 'only the task whose journal is not the size its mark says is opened');
+      opened.mockClear();
+      await Effect.runPromise(engine.tick());
+      assert.deepEqual(journalsOpened(opened), [], 'folded, it is skipped again');
+      await Effect.runPromise(freshEngine(root).tick());
+      assert.deepEqual(journalsOpened(opened), [], 'and marked again: the next fresh engine opens no journal');
+    } finally {
+      opened.mockRestore();
+    }
+  });
+  test("a harness that lists a marked task's session has that task folded and its session let go of, once", async () => {
+    const { root, ids } = await settledStore();
+    const released: string[] = [];
+    const listing: AsyncRunner = {
+      ...refusing,
+      observe: async () => new Map([[nameFor(ids[2], 1), { sessionId: 'listed', state: 'completed' as const }]]),
+      release: async (session) => {
+        released.push(session.sessionId);
+      },
+    };
+    const opened = vi.spyOn(fs, 'openSync');
+    try {
+      await Effect.runPromise(freshEngine(root, listing).tick());
+      assert.deepEqual(journalsOpened(opened), [ids[2]], 'only the task whose session the harness lists is opened');
+      assert.deepEqual(released, ['listed'], 'and its session is let go of');
+    } finally {
+      opened.mockRestore();
+    }
+  });
+  test('a fresh engine on a store whose journals have no feed beside them reads the feed from its start once one is written: a marked task appended to is folded again', async () => {
     const { root, ids } = await settledStore();
     fs.rmSync(path.join(root, 'feed.jsonl'));
     const engine = builtEngine(Engine.layer({ root, harnesses: { refusing: asyncOps(refusing) } }));
     await Effect.runPromise(engine.tick());
-    assert.equal(fs.existsSync(path.join(root, 'feed.jsonl')), false, 'its first pass folded every task and wrote no feed');
+    assert.equal(fs.existsSync(path.join(root, 'feed.jsonl')), false, 'its first pass wrote no feed');
     const journal = path.join(root, 'tasks', `${ids[5]}.jsonl`);
     await measuredInto(root, ids[5]);
     const before = Effect.runSync(engine.io());

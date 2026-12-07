@@ -259,7 +259,7 @@ function namedWords(step: string, files: HandedFiles | undefined) {
  */
 export const mountsLine = (
   step: Pick<StepSpec, 'harness' | 'writable'> & Fenced,
-  run: Pick<Run, 'mounts' | 'volumes'> & Partial<Pick<Run, 'homeFiles'>>,
+  run: Pick<Run, 'mounts' | 'volumes'> & Partial<Pick<Run, 'frozenHome' | 'homeFiles'>>,
   folders: FiledFolders = { handed: [], store: [], inputs: [] },
   workspace?: string,
 ) => {
@@ -272,8 +272,8 @@ export const mountsLine = (
  * What a brief says of where a session starts that starts in its factory's home (`startOf`): that the home is its project, read-only,
  * and that the folder it works on, where its checks run, is its workspace, named to it as `WF_WORKSPACE`. Nothing for any other.
  */
-const homeLines = (step: Pick<StepSpec, 'harness'>, run: Partial<Pick<Run, 'homeFiles'>>, workspace: string | undefined) =>
-  run.homeFiles !== undefined &&
+const homeLines = (step: Pick<StepSpec, 'harness'>, run: Partial<Pick<Run, 'frozenHome' | 'homeFiles'>>, workspace: string | undefined) =>
+  (run.frozenHome !== undefined || run.homeFiles !== undefined) &&
   !isRemoteHarness(step.harness) &&
   declarationOf(step.harness ?? DEFAULT_HARNESS)?.can.includes('writableMount') === true
     ? [

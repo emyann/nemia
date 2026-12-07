@@ -4,7 +4,14 @@
  * with each thing it finds in it (`contracts/frozen-sweep.contract.ts`). Pure.
  */
 import type { FrozenLetGo } from '../../contracts/frozen-sweep.contract.ts';
-import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } from '../../contracts/frozen-keep.contract.ts';
+import type {
+  ConversionOf,
+  FrozenKeysOf,
+  FrozenNamed,
+  HomeConversionOf,
+  RunAtWork,
+  TaskSeen,
+} from '../../contracts/frozen-keep.contract.ts';
 import type { Run } from '../record/record.ts';
 
 /** Where every frozen record is: a record's key is the hex of its content beneath it. */
@@ -12,6 +19,10 @@ const FROZEN_PREFIX = '/registry/frozen/';
 
 /** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
 export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
+
+/** The key whose value says every run's own copy of its factory's home was kept in the frozen store: written once by the tick,
+ * read once per process. */
+export const HOME_CONVERTED_KEY = '/registry/conversions/home';
 
 /**
  * The key of the frozen record of the content under `hex`.
@@ -24,11 +35,12 @@ export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
  * mark of a record kept in the frozen store.
  * @param run The run, or the fields of it that name frozen content.
  */
-const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
+const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'frozenHome' | 'agentFiles'>) =>
   ({
     workflow: run.workflowFiles,
     carried: run.carriedFiles,
     dependencies: run.dependencyFiles,
+    home: run.frozenHome,
     agents: run.agentFiles === undefined ? undefined : Object.values(run.agentFiles),
   }) satisfies FrozenNamed;
 
@@ -42,7 +54,7 @@ const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'depend
 export const frozenKeysOf: FrozenKeysOf = (named) => {
   if (named.agents === undefined) return [];
   const agents = named.agents ?? [];
-  const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
+  const fixed = [named.workflow, named.carried, named.dependencies, named.home].flatMap((hex) => (hex === undefined ? [] : [hex]));
   return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
 };
 
@@ -69,6 +81,18 @@ export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
   return run.atWork ? 'wait' : 'aside';
+};
+
+/**
+ * What the home's conversion does with a run on this pass.
+ * @param run Whether the run's record names its own copy of its home, whether that folder is left, whether the run is over, and
+ * whether it is at work, and whether its record is converted to the store.
+ */
+export const homeConversionOf: HomeConversionOf = (run) => {
+  if (!run.ownCopy && !run.copyLeft) return 'none';
+  if (!run.over || run.atWork) return 'wait';
+  if (run.ownCopy) return run.storeConverted ? 'convert' : 'wait';
+  return 'aside';
 };
 
 /**

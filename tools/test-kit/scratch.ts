@@ -27,6 +27,24 @@ import os from 'node:os';
 import path from 'node:path';
 
 const roots: string[] = [];
+
+/**
+ * Gives write back to every directory of a store's frozen content under `root` (one with a `frozen` folder above it), which a store
+ * keeps read-only, so its entries can be removed. A folder a test locked on purpose elsewhere stays as the test left it.
+ * @param root The folder whose frozen content is given write back.
+ */
+export const unlocked = (root: string) => {
+  const inFrozen = (dir: string) => `${dir}${path.sep}`.includes(`${path.sep}frozen${path.sep}`) && !dir.endsWith(`${path.sep}frozen`);
+  try {
+    for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+      const dir = path.join(entry.parentPath, entry.name);
+      if (entry.isDirectory() && inFrozen(dir)) fs.chmodSync(dir, 0o755);
+    }
+    if (inFrozen(root)) fs.chmodSync(root, 0o755);
+  } catch {
+    return;
+  }
+};
 /** The number of roots made before each test still running began: a test reaps the roots past its own mark. */
 const marks: number[] = [];
 
@@ -166,6 +184,7 @@ afterAll(async () => {
   const kept: string[] = [];
   for (const root of roots) {
     try {
+      unlocked(root);
       fs.rmSync(root, { recursive: true, force: true, maxRetries: 3 });
     } catch {
       kept.push(root);

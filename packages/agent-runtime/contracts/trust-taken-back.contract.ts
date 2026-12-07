@@ -1,10 +1,10 @@
 /**
  * Which of Claude Code's per-folder records (`projects["<path>"]` in its `.claude.json`) go with a folder Nemia made and is removing
  * (agent-runtime, src/harness/claude/trust.ts, `claudeKeyUnder`): the folder's own record, and the record of every folder inside it, and
- * no other. A run's frozen home (`runs/<id>/home/<hex>/`) is trusted before its first session, and Claude Code keeps a record of its own
- * for every folder a session starts in; when the run is forgotten, every such record under its `runs/<id>/home` is taken back, so the
- * file does not grow with every run. A record of another run whose id begins alike (`r-1` beside `r-10`), or of a folder beside the home
- * whose name begins alike (`home` beside `homes`), is a person's or another run's, and is never taken.
+ * no other. A run's home (`frozen/<hex>/`, shared) is trusted before its first session, and Claude Code keeps a record of its own
+ * for every folder a session starts in; when the sweep removes the home, every such record under it is taken back, so the file does
+ * not grow with every home. A record of another folder whose name begins alike (`<hex>` beside `<hex>2`, `home` beside `homes`), is a
+ * person's or another home's, and is never taken.
  *
  * Pure: the caller hands it each key of the file's `projects` as written and the folder resolved, and removes what it answers true for.
  */

@@ -26,6 +26,7 @@ import { daemonRun, figuresOf, type DaemonReport, type Totals } from './daemon.t
 import { AE_LEFT_OUT, copyStore, destinationRefusal, type Fence } from './fence.ts';
 import type { BoardsRead } from './board.ts';
 import { commitHere, machineNow, rootAsWritten } from './report.ts';
+import { removedStore } from './clean.ts';
 import { tabled } from './sample.ts';
 
 /** What the start measure was asked. */
@@ -223,7 +224,7 @@ export async function main(args: readonly string[]) {
     }
     return 0;
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removedStore(root);
   }
 }
 

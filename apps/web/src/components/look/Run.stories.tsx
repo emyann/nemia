@@ -230,6 +230,47 @@ export const Action: Story = {
   },
 };
 
+/** Where the graph, the actions and the foot of `card` stand, as the browser lays them out, in whole pixels. */
+const actionsOf = (card: Element) => {
+  const box = (part: string) => card.querySelector(part)!.getBoundingClientRect();
+  const [graph, actions, foot] = [box('[data-run-steps]'), box('[data-run-says="action"]'), box('[data-foot]')];
+  return { below: Math.round(actions.top) >= Math.round(graph.bottom), fromRight: Math.round(foot.right - actions.right) };
+};
+
+/**
+ * A waiting card at lg with `verb` as its action, in a column `width` across: its action and Open the run stand on a row of their own
+ * under the graph and the cost, at the card's right edge, whatever the graph's width. One card a story, a view holding one filled action.
+ * @param four The target run's id's last four characters.
+ * @param verb What its action says.
+ * @param width How wide its column is, in pixels.
+ */
+const actionRow = (four: keyof typeof TARGET_RUNS, verb: string, width: number) =>
+  ({
+    render: () => (
+      <Headed name={`lg · ${four} · ${width}`} width={width}>
+        <div data-action-row>
+          <Run run={RUN(four)} size="lg" asOf={AS_OF} among={AMONG} action={<CutPress>{verb}</CutPress>} />
+        </div>
+      </Headed>
+    ),
+    play: async ({ canvasElement }) => {
+      const card = canvasElement.querySelector('[data-action-row]')!;
+      await expect(actionsOf(card), "the actions stand under the graph, at the card's right").toEqual({ below: true, fromRight: 0 });
+    },
+  }) satisfies Story;
+
+/** A quick run's short graph, its Approve under it, in a narrow column. */
+export const ActionRowShortNarrow: Story = actionRow('vqvd', 'Approve', 360);
+
+/** A quick run's short graph, its Approve under it at the right, in a wide column. */
+export const ActionRowShortWide: Story = actionRow('vqvd', 'Approve', 720);
+
+/** A build's long graph, its Answer under it, in a narrow column. */
+export const ActionRowLongNarrow: Story = actionRow('72wy', 'Answer', 360);
+
+/** A build's long graph, its Answer under it at the right, in a wide column. */
+export const ActionRowLongWide: Story = actionRow('72wy', 'Answer', 720);
+
 /** The held run of the targets, as another run held as `holding` says, its id ending in `four`. */
 const heldAs = (four: string, holding: Partial<NonNullable<RunObject['status']['holding']>>) => {
   const held = TARGET_RUNS.c7un;

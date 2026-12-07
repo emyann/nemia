@@ -11,9 +11,9 @@ import { CopyId, CutButton, CutFrame, CutTag, Run, TextLink } from '../look';
 
 /**
  * A run that waits on a person, as a card: the run part at lg (`Run`) — its meta line, its title, its step now and how long it has waited
- * on a person this time, its steps as its workflow's graph, each node a button that opens its step's sheet, its cost and Open run, the card
- * glowing yellow, and, at an approval's gate or a step that waits on an answer, Approve or Answer beside it, which opens the step's part
- * in a modal; how many of `among`,
+ * on a person this time, its steps as its workflow's graph, each node a button that opens its step's sheet, and its cost; under them, on a
+ * row of their own at the card's right, Approve or Answer at an approval's gate or a step that waits on an answer, which opens the step's
+ * part in a modal, then Open run; the card glowing yellow; how many of `among`,
  * the page's runs, wait on it, and each run its words name by its mark. It decides nothing and shows
  * no command: the run's page does. A run the list could not judge is a card of its own (`UnjudgedCard`).
  */

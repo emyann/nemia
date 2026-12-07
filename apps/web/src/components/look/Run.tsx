@@ -490,7 +490,10 @@ function RunCard({
   );
 }
 
-/** The run as a card at lg or a panel at xl: its meta line, its title, its step now, then its graph and Open run, or the panel's parts. */
+/**
+ * The run as a card at lg or a panel at xl: its meta line, its title, its step now, then its graph and its cost, and under them its action
+ * and Open run on a row of their own at its right; or the panel's parts.
+ */
 function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
   const { run, size, asOf, among, wrap, titleEnd, action, ringed, still, children, className, look } = props;
   const { s, now } = look;
@@ -526,7 +529,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
             <GraphMark size="s" run={run} wrap={wrap} className={still} />
           </span>
           <CostSaid run={run} size="small" />
-          <span {...saying('action')} className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+          <span {...saying('action')} className="flex basis-full flex-wrap items-center justify-end gap-2">
             {action}
             <CutButton to="/runs/$runId" params={{ runId: run.id }} quiet beside={action !== undefined} className={still}>
               {OPENS}

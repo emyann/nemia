@@ -27,7 +27,7 @@ import { paced } from '../forget/prune/free.verb.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { recordIn } from './run-status.store.ts';
-import type { StatusDoc } from './run-status.ts';
+import type { StatusDoc, UnjudgedRecord } from './run-status.ts';
 import { statusChangeApplied, statusRowOf, type StatusRow } from './status-cache.ts';
 
 /** How many deletes the memory remembers, to say a run was deleted to a watch that resumes from before it. */
@@ -108,11 +108,27 @@ const legacyRead = Effect.fnUntraced(function* (id: string, doc: StatusDoc) {
   return { ...doc, metadata: { name, namespace, creationTimestamp, labels } } satisfies StatusDoc;
 });
 
+/**
+ * `doc`, a run left unjudged by a record written before it kept the run's card links, with them read from its run now, its phase left
+ * out; undefined where the run is gone. A finished run's record is never written again, so the links are read once, here, at the fill.
+ */
+const linksRead = Effect.fnUntraced(function* (id: string, doc: UnjudgedRecord) {
+  const run = yield* Effect.flatMap(RunDoor, (door) => door.runs.find(RunId.read(id)));
+  if (run === undefined) return undefined;
+  return { ...doc, from: run.from ?? null, startedBy: run.startedBy ?? null } satisfies StatusDoc;
+});
+
 /** The entry of `id`'s record `value` at `revision`: a record with no metadata (`legacyRead`) has the run's read now; none if unread. */
 const entryFrom = Effect.fnUntraced(function* (id: string, value: string, revision: number, createRevision: number) {
   const doc = recordIn(value);
   if (doc === null) return undefined;
-  if ('metadata' in doc && doc.metadata !== undefined) return entryOf(value, revision, createRevision, doc);
+  if ('metadata' in doc && doc.metadata !== undefined) {
+    if (!('unjudged' in doc) || 'from' in doc) return entryOf(value, revision, createRevision, doc);
+    const linked = yield* linksRead(id, doc);
+    return linked === undefined
+      ? undefined
+      : ({ text: JSON.stringify(linked), row: statusRowOf(linked, revision, createRevision) } satisfies StatusEntry);
+  }
   const patched = yield* legacyRead(id, doc);
   return patched === undefined
     ? undefined

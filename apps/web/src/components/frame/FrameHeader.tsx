@@ -10,14 +10,14 @@ import { NewCard } from '../inbox/NewCardSheet';
 
 /**
  * The factory a page of the head sits in, before the page's name: its mark and its name, a link to its Runs, then a slash.
- * Drawn from a 28rem column, where the row has room for it beside the name and the action.
- * As tall as the page's name with its rule beneath (`pb-4.5`, `PageName`), so the name and the factory's line
- * stand centred on one line of text.
+ * Drawn from a 36rem head (`@container/head`: the head stands above the page's column), where the row has room for it
+ * beside the name and the action. As tall as the page's name with its rule beneath (`pb-4.5`, `PageName`), so the name and the
+ * factory's line stand centred on one line of text.
  */
 function FactoryCrumb({ factory }: { factory: string }) {
   const among = useListedFactories(factory).map((one) => one.name);
   return (
-    <span className="hidden min-w-0 shrink items-center gap-2.5 pb-4.5 @md/page:flex">
+    <span className="hidden min-w-0 shrink items-center gap-2.5 pb-4.5 @xl/head:flex">
       <Link
         href={placeHref('runs', factory)}
         color="inherit"
@@ -54,7 +54,7 @@ export function FrameHeader({ path }: { path: string }) {
   const inbox = inboxListOf(path);
   const runs = runsListOf(path);
   return (
-    <header data-frame-header className="z-20 h-(--frame-top) shrink-0 bg-background px-6 max-md:px-3">
+    <header data-frame-header className="z-20 @container/head h-(--frame-top) shrink-0 bg-background px-6 max-md:px-3">
       <div className={`${FRAME_AREA} flex h-full items-center gap-3`}>
         {narrow && <MenuButton />}
         {narrow && <HerFace path={path} />}

@@ -14,7 +14,7 @@ type Args = { path: string; width?: number };
 /** The page's head at `path`, as wide as a page's column (`width`, 720 by default), under the frame's own state. */
 const drawn = ({ path, width = 720 }: Args) => (
   <FrameSidebarProvider>
-    <div className="@container/page" style={{ width, '--frame-top': '4rem' } as CSSProperties}>
+    <div style={{ width, '--frame-top': '4rem' } as CSSProperties}>
       <FrameHeader path={path} />
     </div>
   </FrameSidebarProvider>

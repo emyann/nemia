@@ -21,7 +21,8 @@ const areaOf = (page: Page) =>
     const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
     const grid = rect('[data-frame-grid]');
     const span = rect('[data-frame-span]');
-    const main = rect('main[data-frame-page]');
+    const column = document.querySelector('main[data-frame-page]') as HTMLElement;
+    const main = column.getBoundingClientRect();
     return {
       left: grid.left,
       right: grid.right,
@@ -30,7 +31,8 @@ const areaOf = (page: Page) =>
       spanRight: span.right,
       spanWidth: span.width,
       mainLeft: main.left,
-      mainRight: main.right,
+      mainRight: main.left + column.clientWidth,
+      lane: column.offsetWidth - column.clientWidth,
       nameLeft: document.querySelector('[data-frame-header] [data-page-name-text]')?.getBoundingClientRect().left ?? NaN,
     };
   });
@@ -114,7 +116,7 @@ async function frameFits(from: Page) {
       throw new Refused(`the content is ${narrow} wide at 1280 and ${area.width} at 2560: it stops at 2048, --frame-max`);
     if (Math.abs(area.left - area.mainLeft - (area.mainRight - area.right)) > 1)
       throw new Refused(`the content is not centred in the column at 2560 — ${JSON.stringify(area)}`);
-    if (Math.abs(area.nameLeft - area.left) > 1)
+    if (Math.abs(area.nameLeft - area.left) > area.lane / 2 + 1)
       throw new Refused(`the page's name starts at ${area.nameLeft}, the content at ${area.left}`);
     if (photographing) await photograph(page, path.join(OUT, `frame-grid-inbox-2560-${await themeOf(page)}.png`));
 
@@ -134,11 +136,12 @@ async function frameFits(from: Page) {
       .getByRole('button', { name: /^Start a run/ })
       .first()
       .evaluate((el) => el.getBoundingClientRect().right);
+    const runsArea = await areaOf(page);
     const runs = await page
       .locator('[data-frame-grid]')
       .first()
       .evaluate((el) => el.getBoundingClientRect().right);
-    if (Math.abs(start - runs) > 1) throw new Refused(`Start a run ends at ${start}, the Runs page's grid at ${runs}`);
+    if (Math.abs(start - runs) > runsArea.lane / 2 + 1) throw new Refused(`Start a run ends at ${start}, the Runs page's grid at ${runs}`);
     if (photographing) await photograph(page, path.join(OUT, `frame-grid-runs-2560-${await themeOf(page)}.png`));
 
     await page.goto(new URL('/nemia', from.url()).href, { waitUntil: 'load' });

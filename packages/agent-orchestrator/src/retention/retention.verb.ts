@@ -6,7 +6,7 @@
  * removes what a crashed upgrade left (`sweptLeftovers`, by `leftovers`' rule): a dead build's folder, a dead pointer link, an old
  * build log.
  */
-import { paced } from '../pace/paced.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, type Duration } from 'effect';

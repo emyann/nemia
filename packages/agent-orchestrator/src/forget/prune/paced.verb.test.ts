@@ -9,8 +9,8 @@ import { describe, test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect, Exit, Fiber, Logger, PubSub } from 'effect';
 import { until } from 'agent-runtime/testing';
-import { steeredClock } from '../../test/steered.ts';
-import { paced, type Pace } from './paced.verb.ts';
+import { steeredClock } from '../../../test/steered.ts';
+import { paced, type Pace } from './free.verb.ts';
 
 /** The loop's wakes, on a hub of the test's own. */
 const wakes = (hub: PubSub.PubSub<string>) => ({ hub, under: ['/registry/'], except: ['/registry/runstatus/'] });

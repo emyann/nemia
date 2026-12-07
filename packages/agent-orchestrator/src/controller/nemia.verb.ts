@@ -10,7 +10,7 @@ import { Cause, Duration, Effect } from 'effect';
 import { CHAT_WRITTEN } from '../chat/chat.verb.ts';
 import { BINDINGS_PREFIXES } from '../role/role.store.ts';
 import { KEEP_DEFAULTS, keepBeat, type KeepOptions } from '../nemia/keep.verb.ts';
-import { paced } from '../pace/paced.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import { SUBSCRIPTIONS_PREFIX } from '../subscription/subscription.store.ts';
 
 /**

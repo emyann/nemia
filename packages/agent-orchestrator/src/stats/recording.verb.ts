@@ -6,7 +6,7 @@
  * which stamp it tried each run at, to ask nothing twice, and a restart asks each again, level-triggered.
  */
 import { Effect, PubSub } from 'effect';
-import { paced } from '../pace/paced.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
 import type { Answered } from '../forget/prune/prune.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';

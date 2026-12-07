@@ -1180,7 +1180,7 @@
     },
     {
       "term": "Sweep loop",
-      "meaning": "a daemon's sweep for as long as it runs, on the pace helper (`paced`, `packages/agent-orchestrator/src/pace/paced.verb.ts`): one sweep, then a wait for a wake or its backstop, for ever; a sweep that fails is a warning said once while its reason stands. What frees finished runs' worktrees, the clones' keeper, the retention and the disk measure each run on it; all but `free`, which wakes after each run pass, on the timer alone. A sweep owns no kind's status: a loop that does is a controller.",
+      "meaning": "a daemon's sweep for as long as it runs, on the pace helper (`paced`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): one sweep, then a wait for a wake or its backstop, for ever; a sweep that fails is a warning said once while its reason stands. What frees finished runs' worktrees, the clones' keeper, the retention and the disk measure each run on it; all but `free`, which wakes after each run pass, on the timer alone. A sweep owns no kind's status: a loop that does is a controller.",
       "retired": [
         {
           "spelling": "sweepLoop",
@@ -1190,7 +1190,7 @@
     },
     {
       "term": "Pace",
-      "meaning": "when a loop's next pass runs (`paced`, `packages/agent-orchestrator/src/pace/paced.verb.ts`): it waits for the first of a name under its wakes and its backstop, rests the floor between two passes, passes once for a burst of names, and passes again at once where its last pass moved something. A name decides when, never what: the pass reads the store afresh."
+      "meaning": "when a loop's next pass runs (`paced`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it waits for the first of a name under its wakes and its backstop, rests the floor between two passes, passes once for a burst of names, and passes again at once where its last pass moved something. A name decides when, never what: the pass reads the store afresh."
     },
     {
       "term": "Store's writes",
@@ -1198,7 +1198,7 @@
     },
     {
       "term": "Backstop",
-      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/pace/paced.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand — is read by the next."
+      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand — is read by the next."
     },
     {
       "term": "Store config",

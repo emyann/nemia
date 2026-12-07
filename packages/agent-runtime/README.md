@@ -332,7 +332,8 @@ const { entries, cursor } = await Effect.runPromise(
 
 Bring your own store — a `StoreOps`, each method an Effect, `list` an Effect value, and `subscribe(onChange)`, optional, to wake
 `watch`. Each event is handed to `append` as JSON holds it (no key holds `undefined`), and `read` and `feed` must give back what JSON
-can hold: an entry with a key holding `undefined` is refused, as one no runtime wrote is.
+can hold: an entry with a key holding `undefined` is refused, as one no runtime wrote is. `warm(taskIds)`, optional, is told after each pass which
+tasks are still open: a store may keep their journals in memory and should keep no other, as the files store does.
 
 ```ts
 import { JournalError } from 'agent-runtime'

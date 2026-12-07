@@ -25,7 +25,7 @@ import {
 } from '../domain.ts';
 import { phaseOf } from '../phase.ts';
 import { atWorkState, WAITS_ON_A_PERSON_IN, type SessionState, type TaskPhase } from '../session.ts';
-import { Journal } from './journal.ts';
+import { Journal, type JournalShape } from './journal.ts';
 import { configForTurn } from '../../harness/args.ts';
 import { Runner, type Observation, type RunnerOps } from '../../harness/seam.ts';
 import { TASK_LABEL } from '../labels.ts';
@@ -753,6 +753,8 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  * 6. It drops from the memo every task the store no longer lists, and from `inFlight` each that settled.
  * 7. It admits the queued tasks the ceiling has room for (`admitWaiting`), which the next pass starts.
  *
+ * 8. It names to the store the tasks it left unsettled (`warm`), which a store may keep in memory and keeps no other.
+ *
  * Its span says how many tasks the store listed (`tasks`) and how many the memo kept (`kept`): a kept task makes no span of its own.
  */
 export const tick = Effect.fn('tick')(function* () {
@@ -765,6 +767,7 @@ export const tick = Effect.fn('tick')(function* () {
   const unreadable = memo ? yield* forgetNamed(memo) : [];
   const ids = yield* journal.list;
   const folded = new Map<string, State>();
+  const left: State[] = [];
   for (const id of ids) {
     if (memo?.settled.has(id)) continue;
     const read = yield* journal.read(id).pipe(
@@ -809,6 +812,7 @@ export const tick = Effect.fn('tick')(function* () {
       else memo.listed.delete(id);
     }
     keepInFlight(memo, id, after);
+    left.push(after);
     if (after.settled) continue;
     clocks.push(...clocksOf(after, observed, world, instantNow(), GRACE_MS));
     views.push(viewOfState(after, observed, unreadWhy, runner.bridgeAsked));
@@ -822,6 +826,7 @@ export const tick = Effect.fn('tick')(function* () {
     dropInFlight(memo, listed);
   }
 
+  yield* namedOpen(journal, left);
   yield* Effect.annotateCurrentSpan({ tasks: ids.length, kept: keptCount });
   return {
     tasks: ids.length,
@@ -834,6 +839,14 @@ export const tick = Effect.fn('tick')(function* () {
     ...dueReport(clocks),
   };
 });
+
+/**
+ * Names to the store (`warm`) the tasks among `left` that are not settled and quiet, which the next pass reads again.
+ * @param journal The store the pass read through.
+ * @param left Each task the pass folded, as it left it.
+ */
+const namedOpen = (journal: JournalShape, left: readonly State[]) =>
+  Effect.sync(() => journal.warm?.(left.filter((s) => !settledQuiet(s)).map((s) => s.taskId)));
 
 /**
  * What a pass reports of the engine's next move by its own clock: `dueInMs`, absent where no clock counts.

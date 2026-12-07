@@ -26,7 +26,7 @@ export const NothingChosen: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-filter-group]')).toHaveLength(5);
     await expect(canvasElement.querySelector('[data-filter-choice="applied"]')?.getAttribute('href')).toContain('status=applied');
-    await expect(canvasElement.querySelector('[aria-current="true"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-filter-current]')).toBeNull();
   },
 };
 
@@ -34,7 +34,7 @@ export const NothingChosen: Story = {
 export const StatusChosen: Story = {
   args: { choice: { status: 'applied' }, counts: filterCounts(FACTS, { status: 'applied' }) },
   play: async ({ canvasElement }) => {
-    const current = canvasElement.querySelector('[aria-current="true"]');
+    const current = canvasElement.querySelector('[data-filter-current]');
     await expect(current?.getAttribute('data-filter-choice')).toBe('applied');
     await expect(current?.getAttribute('href')).not.toContain('status=');
   },

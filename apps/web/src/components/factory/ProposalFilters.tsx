@@ -83,9 +83,10 @@ export function ProposalFilters({
                       search={{ ...choice, [group]: current ? undefined : one.value }}
                       replace
                       aria-current={current ? 'true' : undefined}
+                      data-filter-current={current || undefined}
                       data-filter-choice={one.value}
                       className={cn(
-                        'block rounded-sm px-2 py-1',
+                        'block px-2 py-1',
                         current ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
                         one.count === 0 && !current && 'text-on-surface-variant',
                       )}

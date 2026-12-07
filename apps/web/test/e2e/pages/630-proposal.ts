@@ -273,7 +273,7 @@ async function filterRoundTrip(page: Page, name: string) {
   await page.reload({ waitUntil: 'load' });
   await idle(page);
   await expectVisible(
-    page.locator('[data-filter-choice="waiting"][aria-current="true"]'),
+    page.locator('[data-filter-choice="waiting"][data-filter-current]'),
     'after a reload the choice is still the current one',
   );
   await page.locator('[data-proposals-filtered]').getByRole('button', { name: 'Show all' }).click();

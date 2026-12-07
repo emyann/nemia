@@ -491,6 +491,11 @@
         "is": "not-a-lifecycle",
         "why": "what a harness reports, kept nowhere"
       }
+    },
+    {
+      "term": "Warm task",
+      "meaning": "a task the engine's last pass left unsettled, whose journal it reads again on every pass. The pass names them to its store (`warm`), which may keep their journals in memory and keeps no other.",
+      "type": "PlainJournalOps"
     }
   ]
 }

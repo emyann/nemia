@@ -133,6 +133,11 @@ export type PlainJournalOps = {
    * Missing a signal costs latency and nothing else.
    */
   readonly subscribe?: (onChange: () => void) => () => void;
+  /**
+   * Optional: the tasks the engine's last pass left unsettled, which it reads again on every pass. A store may keep their journals in
+   * memory, and keeps no other. Given whole after each pass, so a call missed is corrected by the next.
+   */
+  readonly warm?: (taskIds: readonly string[]) => void;
   readonly bodies?: undefined;
 };
 
@@ -441,9 +446,10 @@ const span = (file: string, from: number, to: number) => {
 type Kept = { dev: number; ino: number; offset: number; mtimeMs: number; entries: readonly unknown[] };
 
 /**
- * A reader of journal files that reads each only for what was appended since it last read it: it keeps, per file, the file's
- * identity (`dev`, `ino`), the byte offset of the end of its last complete line, its `mtimeMs` there and the entries up to it,
- * for as long as the reader lives. One `stat` per read decides:
+ * A reader of journal files that reads each warm file only for what was appended since it last read it: it keeps, per warm file, the
+ * file's identity (`dev`, `ino`), the byte offset of the end of its last complete line, its `mtimeMs` there and the entries up to it,
+ * until the file is no longer named warm. A file not warm is read whole and nothing of it is kept, and before the first `warm` none is.
+ * One `stat` per read decides:
  *
  * - the same file, of the size and time kept: the kept entries, nothing read;
  * - the same file grown: only the bytes past the offset;
@@ -453,10 +459,13 @@ type Kept = { dev: number; ino: number; offset: number; mtimeMs: number; entries
  * A last line with no newline yet — a write cut short — is returned as its text and not kept: the offset never passes it. A journal
  * is appended to, never edited: one edited in place to a longer length is read from the old offset, so a hand edit replaces the file
  * by rename.
+ *
+ * Exported only for the tests that import it.
  */
-const journalReader = () => {
+export const journalReader = () => {
   const kept = new Map<string, Kept>();
-  return (file: string) => {
+  let warm: ReadonlySet<string> = new Set();
+  const read = (file: string) => {
     const stat = fs.statSync(file, { throwIfNoEntry: false });
     if (!stat) {
       kept.delete(file);
@@ -470,9 +479,19 @@ const journalReader = () => {
     const end = buf.lastIndexOf(0x0a) + 1;
     const lines = buf.subarray(0, end).toString('utf8').split('\n').filter(Boolean).map(parsed);
     const entries = from > 0 && was ? [...was.entries, ...lines] : lines;
-    kept.set(file, { dev: stat.dev, ino: stat.ino, offset: from + end, mtimeMs: stat.mtimeMs, entries });
+    if (warm.has(file)) kept.set(file, { dev: stat.dev, ino: stat.ino, offset: from + end, mtimeMs: stat.mtimeMs, entries });
     const partial = buf.subarray(end).toString('utf8');
     return partial ? [...entries, parsed(partial)] : [...entries];
+  };
+  return {
+    read,
+    /** Names the files whose entries are kept from now on, and drops the entries of every other. */
+    warm: (files: readonly string[]) => {
+      warm = new Set(files);
+      for (const file of kept.keys()) if (!warm.has(file)) kept.delete(file);
+    },
+    /** How many files' entries are kept. */
+    held: () => kept.size,
   };
 };
 
@@ -605,6 +624,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
       Journal.of({
         list: ops.list.pipe(Effect.map((ids) => ids.map(TaskId.read))),
         ...(ops.subscribe ? { subscribe: ops.subscribe } : {}),
+        ...(ops.warm ? { warm: ops.warm } : {}),
         ...(ops.forget ? { forget: ops.forget } : {}),
         ...(ops.feedLines ? { feedLines: ops.feedLines } : {}),
         append: appendSaid((taskId, given, briefParts) => {
@@ -647,7 +667,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
   /**
    * The same implementation as a plain value, for a caller that needs its optional `subscribe`. A line is read as its JSON,
    * or as its text where it is none — a write cut short — for the decoder to refuse by place. A task's journal is read through
-   * one `journalReader` for the value's life, so a read costs a `stat` and the bytes appended since this value last read it.
+   * one `journalReader`, which keeps only the journals the engine's pass names warm (`warm`): a read of one costs a `stat` and the bytes
+   * appended since this value last read it, and a read of any other costs the whole file.
    *
    * `lockWaitMs` is how long a write waits for the feed's lock before it refuses naming its holder, by default the shipped
    * `FEED_LOCK_WAIT_MS`: a parameter so that a test of what a held lock does can shorten it rather than wait the shipped one out.
@@ -697,7 +718,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
           },
           catch: (cause) => (cause instanceof JournalError ? cause : fail(taskId)(cause)),
         }).pipe(Effect.andThen(rotatedBySize(root, lockWaitMs, fileBytes))),
-      read: (taskId) => Effect.try({ try: () => journals(file(taskId)), catch: fail(taskId) }),
+      read: (taskId) => Effect.try({ try: () => journals.read(file(taskId)), catch: fail(taskId) }),
+      warm: (taskIds) => journals.warm(taskIds.map(file)),
       list: Effect.try({
         try: () =>
           fs.existsSync(dir)

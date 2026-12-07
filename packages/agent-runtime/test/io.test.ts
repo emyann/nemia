@@ -276,7 +276,7 @@ describe('the api lists some tasks: each journal read once, one look at the harn
       assert.equal(counts.observe - observes, 1, 'one look at the harness for the two in flight');
       const again = reads(cold);
       await Effect.runPromise(cold.list(asked));
-      assert.equal(reads(cold) - again, 0, 'and once read, a journal nothing has written to since is not read again');
+      assert.equal(reads(cold) - again, 4, 'and with no pass yet naming the open tasks, nothing is kept, so each journal is read again');
     },
   );
   s.test(
@@ -291,7 +291,7 @@ describe('the api lists some tasks: each journal read once, one look at the harn
       assert.equal(reads(cold) - settled0, 1, 'a settled task, read off its record, is one read');
       const again = reads(cold);
       await Effect.runPromise(cold.view(settled[1]));
-      assert.equal(reads(cold) - again, 0, 'and once read, a journal nothing has written to since is not read again');
+      assert.equal(reads(cold) - again, 1, 'and a settled task is read again from its file: nothing keeps a settled journal');
     },
   );
   s.test('the views of tasks none of which is in flight observe nothing, and of no tasks are nothing', async () => {

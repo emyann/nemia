@@ -1439,7 +1439,7 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
     const live = j.readsOf('live');
     for (let pass = 0; pass < 3; pass++) await b.run(tick());
     assert.equal(j.readsOf('done'), done, 'the settled task was not read again');
-    assert.equal(j.readsOf('live'), live + 3 * 2, 'the task at work is folded on every pass, and read again by its step');
+    assert.equal(j.readsOf('live'), live + 3, 'the task at work is folded on every pass, and its step judges that fold');
   });
   test('an entry appended to a settled task, through the feed, has the next pass fold it again — and the pass after skip it', async () => {
     const j = countedJournal();
@@ -1453,11 +1453,11 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
     await b.run(tick());
     assert.equal(
       j.readsOf('done'),
-      before + 2,
-      'folded again, and stepped: its decision is nothing (counted after the append, which the Task door reads once to check)',
+      before + 1,
+      'folded again, and stepped on that fold: its decision is nothing (counted after the append, which the Task door reads once to check)',
     );
     await b.run(tick());
-    assert.equal(j.readsOf('done'), before + 2 + 1, 'in check mode, a skip is folded once more, to prove it');
+    assert.equal(j.readsOf('done'), before + 1 + 1, 'in check mode, a skip is folded once more, to prove it');
   });
   test('REFUSED in check mode: a pass that would skip a settled task whose journal changed past the feed fails, naming it', async () => {
     const j = countedJournal();
@@ -1483,14 +1483,14 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
     const before = j.readsOf('done');
     j.expireNext();
     await b.run(tick());
-    assert.equal(j.readsOf('done'), before + 2, 'folded again, and stepped, though no line of it was on the feed');
+    assert.equal(j.readsOf('done'), before + 1, 'folded again, and stepped, though no line of it was on the feed');
   });
   test('a pass with no memo — the Effect door, on layers of its own — folds every task on every pass', async () => {
     const j = countedJournal();
     const b = await settledBeside(j, false);
     const before = j.readsOf('done');
     await b.run(tick());
-    assert.equal(j.readsOf('done'), before + 2, 'folded, and read again by its step');
+    assert.equal(j.readsOf('done'), before + 1, 'folded, and its step judges that fold');
   });
 });
 

@@ -32,6 +32,12 @@ describe("barOf, barValue and barSearch: a bar's address, read and written", () 
     assert.deepEqual(barOf('start:hiring'), HIRING);
     assert.deepEqual(barOf('start:a:b'), { kind: 'start', factory: 'a:b' });
   });
+  test('a start names the workflow picked after the factory, and reads back whole', () => {
+    assert.deepEqual(barOf('start:nemia/factory:build'), { kind: 'start', factory: 'nemia', workflow: 'factory:build' });
+    assert.equal(barValue({ kind: 'start', factory: 'nemia', workflow: 'factory:build' }), 'start:nemia/factory:build');
+    assert.deepEqual(barOf('start:nemia'), { kind: 'start', factory: 'nemia' });
+    assert.equal(barOf('start:nemia/'), undefined);
+  });
   test('the bare word start opens the start of a run in no factory yet, which asks for one, and no other kind is a bare word', () => {
     const ASKING: Bar = { kind: 'start', factory: null };
     assert.deepEqual(barOf('start'), ASKING);

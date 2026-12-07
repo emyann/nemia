@@ -132,6 +132,17 @@ export function runsListOf(path: string) {
   return found === null ? undefined : { factory: decodeURIComponent(found[1] ?? '') };
 }
 
+/**
+ * Whether the page at `path` is a Workflows list, the library's or a factory's, and the factory it is of: the page that makes a workflow
+ * from its head. None for a workflow's page and every other page.
+ * @param path The address of the page.
+ */
+export function workflowsListOf(path: string) {
+  const found = /^\/(?:factories\/([^/]+)\/)?workflows\/?$/.exec(path);
+  if (!found) return undefined;
+  return found[1] === undefined ? {} : { factory: decodeURIComponent(found[1]) };
+}
+
 /** A line of the store's level, as the sidebar draws it: its key, its name, where it leads and its glyph. */
 type StoreLine = {
   readonly id: Exclude<StorePlace, 'account' | 'nemia'>;

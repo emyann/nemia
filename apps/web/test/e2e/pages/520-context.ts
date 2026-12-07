@@ -133,7 +133,7 @@ async function quotedOf(page: Page, id: string) {
 
 /** The start form's Reads list: a run picked shows what it would hand, badged where it has not landed. */
 async function onTheStartForm(page: Page, what: string) {
-  const form = page.locator(`article[aria-label="Workflow ${WORKFLOWS.good.name}"] [data-context-picker]`);
+  const form = page.locator('[data-context-picker]');
   for (const id of [DIAMOND.running.id, DIAMOND.landed.id]) {
     const box = form.locator(`li[data-run="${id}"] input[type="checkbox"]`);
     if (!(await box.isChecked())) await form.locator(`li[data-run="${id}"] label`).click();
@@ -229,7 +229,8 @@ export default {
     try {
       const starts = hiringStarts(store!);
       try {
-        await goto(page, `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORIES.hiring.name}`);
+        const bar = encodeURIComponent(`start:${FACTORIES.hiring.name}/repo:${WORKFLOWS.good.name}`);
+        await goto(page, `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORIES.hiring.name}&bar=${bar}`);
         await wideThenPhone(page, (what) => onTheStartForm(page, what));
       } finally {
         starts();

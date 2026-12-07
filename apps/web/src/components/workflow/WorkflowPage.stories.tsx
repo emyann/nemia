@@ -1,12 +1,23 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
-import { factoriesQuery } from '@/lib/api/factories';
-import { workflowQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
-import { UNSET } from '@/lib/builder';
+import { page } from 'vitest/browser';
+import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
+import { workflowQuery, workflowsInQuery, workflowsQuery, type WorkflowListing } from '@/lib/api/workflows';
 import { listing } from '../../../.storybook/fixtures/factories';
-import { seeded } from '../../../.storybook/fixtures/proposals';
+import { atRest } from '../../../.storybook/play';
+import { offering } from '../../../.storybook/fixtures/factories';
+import { FACTORY, seeded } from '../../../.storybook/fixtures/proposals';
+import { BUILD, TRIGGERS } from '../../../.storybook/fixtures/workflows';
 import { WorkflowPage } from './WorkflowPage';
+
+/** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
+const column = (width: number, children: ReactNode) => (
+  <div className="@container/page" style={{ width }}>
+    {children}
+  </div>
+);
 
 /** A workflow of the person's own, with no step yet. */
 const TRIAGE: WorkflowListing = { ...listing('triage'), from: 'user', dir: '/work/nemia/mine/triage' };
@@ -24,9 +35,7 @@ const meta: Meta<typeof WorkflowPage> = {
         [workflowQuery('user', 'triage').queryKey, TRIAGE],
       ])}
     >
-      <div style={{ width: 880 }}>
-        <WorkflowPage {...args} />
-      </div>
+      {column(1100, <WorkflowPage {...args} />)}
     </QueryClientProvider>
   ),
 };
@@ -50,59 +59,151 @@ export const NotListed: Story = {
   },
 };
 
-/** A step of a workflow, its keys unset but what it follows. */
-const step = (name: string, after: string[]) => ({
-  name,
-  spec: { ...UNSET, after },
-  body: '',
-  own: null,
-  hired: null,
-  layers: null,
-  mcp: [],
-});
+/** Build as one of yours: its mark, its steps and its aside, drawn whole. */
+const SHAPED: WorkflowListing = { ...BUILD, from: 'user', dir: '/store/library/build' };
 
-/** A workflow of yours with two steps, drawn as its canvas and its rows. */
-const WITH_STEPS: WorkflowListing = {
-  ...TRIAGE,
-  steps: [step('read', []), step('answer', ['read'])],
-  graph: {
-    roots: ['read'],
-    edges: [{ from: 'read', to: 'answer', kind: 'after' }],
-    nodes: [
-      { name: 'read', kind: 'step' },
-      { name: 'answer', kind: 'step' },
-    ],
+/** The page of `SHAPED` at `width` pixels, read with no factory, or in the factory `in` where it is given. */
+const shaped = (args: Parameters<NonNullable<Story['render']>>[0], width: number, factory?: string) => {
+  const place = { factory: FACTORY, repo: '/work/nemia' };
+  return (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, factory ? [offering()] : []],
+        [workflowsQuery.queryKey, [SHAPED]],
+        [workflowQuery('user', 'build').queryKey, SHAPED],
+        ...(factory
+          ? ([
+              [workflowsInQuery(place).queryKey, [SHAPED]],
+              [workflowQuery('user', 'build', place).queryKey, SHAPED],
+              [
+                factoryTriggersQuery(FACTORY).queryKey,
+                TRIGGERS.map((one) => ({ ...one, spec: { ...one.spec, target: { ...one.spec.target, name: 'build' } } })),
+              ],
+            ] as Array<[readonly unknown[], unknown]>)
+          : []),
+      ])}
+    >
+      {column(width, <WorkflowPage {...args} name="build" address={factory ? { factory } : {}} />)}
+    </QueryClientProvider>
+  );
+};
+
+/** The columns of the steps table: every row's agent and budget start where the others' do. */
+const columnsAlign = async (root: HTMLElement) => {
+  for (const cell of ['[data-agent-cell]', '[data-budget-cell]'])
+    await expect(new Set([...root.querySelectorAll(cell)].map((one) => Math.round(one.getBoundingClientRect().left))).size, cell).toBe(1);
+  for (const row of root.querySelectorAll('[data-step-row]')) {
+    const name = row.querySelector<HTMLElement>('[data-step-cell] a')!.getBoundingClientRect();
+    const budget = row.querySelector<HTMLElement>('[data-budget-cell]')!.getBoundingClientRect();
+    await expect(Math.abs(name.bottom - budget.bottom), "a row's first lines share one baseline").toBeLessThanOrEqual(6);
+  }
+};
+
+/** The folded body shows whole lines only, and its Read more starts at the body's left edge: no line is cut at the fold. */
+const foldedWhole = async (root: HTMLElement) => {
+  const body = root.querySelector<HTMLElement>('[data-body]')!;
+  const edge = body.getBoundingClientRect();
+  const range = document.createRange();
+  const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+    range.selectNodeContents(text);
+    for (const line of range.getClientRects())
+      if (line.height > 0)
+        await expect(line.top >= edge.bottom - 1 || line.bottom <= edge.bottom + 1, 'no line is cut by the fold').toBe(true);
+  }
+  const button = within(root).getByRole('button', { name: 'Read more' });
+  const word = document.createRange();
+  word.selectNodeContents(document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!);
+  await expect(Math.abs(word.getBoundingClientRect().left - edge.left), 'Read more starts at the text edge').toBeLessThanOrEqual(1);
+};
+
+/** Wide: the description, the body folded to three lines with Read more, the shape whole, the steps table with its aside beside it. */
+export const Shaped: Story = {
+  render: (args) => shaped(args, 1100),
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement);
+    await page.findByRole('region', { name: 'Shape' });
+    await expect(page.queryByRole('region', { name: 'Runs' }), 'no runs list').toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-step-row]').length).toBe(6);
+    await columnsAlign(canvasElement);
+    const more = await page.findByRole('button', { name: 'Read more' });
+    const body = canvasElement.querySelector<HTMLElement>('[data-body]')!;
+    await expect(body.clientHeight, 'folded').toBeLessThan(body.scrollHeight);
+    await foldedWhole(canvasElement);
+    await userEvent.click(more);
+    await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
+    await expect(body.clientHeight, 'the whole body').toBe(body.scrollHeight);
+    await expect(canvasElement.querySelector('[data-workflow-aside]'), 'the aside beside the table at this width').not.toBeNull();
+    atRest();
   },
 };
 
-/**
- * Two steps: React Flow's node wrapper holds the focus and the step's box takes the kit's ring (an outline); a row's name link, which
- * holds its own focus, rings too.
- */
-export const WithSteps: Story = {
-  render: (args) => (
-    <QueryClientProvider
-      client={seeded([
-        [factoriesQuery.queryKey, []],
-        [workflowsQuery.queryKey, [WITH_STEPS]],
-        [workflowQuery('user', 'triage').queryKey, WITH_STEPS],
-      ])}
-    >
-      <div style={{ width: 880 }}>
-        <WorkflowPage {...args} />
-      </div>
-    </QueryClientProvider>
-  ),
+/** A window 2560 pixels wide: the shape at M whole, the steps table with its aside beside it, the page not scrolling. */
+export const VeryWide: Story = {
+  beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
+    await page.viewport(2560, 1200);
+    return async () => {
+      await page.viewport(innerWidth, innerHeight);
+    };
+  },
+  render: (args) => shaped(args, 2520),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Shape' });
+    await expect(canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!.dataset.size).toBe('m');
+    const table = canvasElement.querySelector<HTMLElement>('[data-step-row]')!.getBoundingClientRect();
+    const aside = canvasElement.querySelector<HTMLElement>('[data-workflow-aside]')!.getBoundingClientRect();
+    await expect(aside.left, 'the aside stands beside the table').toBeGreaterThanOrEqual(table.right - 1);
+    await columnsAlign(canvasElement);
+    await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+  },
+};
+
+/** A press on a node of the shape opens the step in the side sheet: the address gains `bar=spec:…`. */
+export const NodePress: Story = {
+  render: (args) => shaped(args, 1100),
   play: async ({ canvasElement, userEvent }) => {
-    await waitFor(() => expect(canvasElement.querySelector('[data-spec]')).not.toBeNull());
-    for (let i = 0; i < 40 && !document.activeElement?.matches('.react-flow__node'); i += 1) await userEvent.tab();
-    const box = document.activeElement!.querySelector<HTMLElement>('[data-spec]')!;
-    await expect(getComputedStyle(box).outlineStyle, 'node box').toBe('solid');
-    const link = within(canvasElement).getAllByRole('link', { name: 'read' }).at(-1)!;
-    link.focus();
-    await userEvent.tab({ shift: true });
-    await userEvent.tab();
-    await expect(document.activeElement).toBe(link);
-    await expect(getComputedStyle(link).outlineStyle, 'row link').toBe('solid');
+    await userEvent.click(await within(canvasElement).findByRole('button', { name: 'Inspect step design' }));
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-story-ground]')?.dataset.at).toContain('spec'));
+  },
+};
+
+/** In a factory: Start run is the one filled press, and a press opens the side sheet's start with this workflow picked. */
+export const InAFactory: Story = {
+  render: (args) => shaped(args, 1100, FACTORY),
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement);
+    const start = await page.findByRole('button', { name: 'Start run' });
+    await expect(canvasElement.querySelectorAll('[data-cut-button]:not([data-quiet])').length, 'one filled action').toBe(1);
+    await expect(canvasElement.querySelector('[data-workflow-aside]')?.textContent).toContain('sdlc/stage=sprint');
+    await userEvent.click(start);
+    await waitFor(() => expect(document.querySelector<HTMLElement>('[data-story-ground]')?.dataset.at).toContain('start'));
+  },
+};
+
+/** At 360 pixels: the head, the table's rows and the aside stack, the shape scrolls inside its own box and the page does not. */
+export const Narrow: Story = {
+  render: (args) => shaped(args, 360, FACTORY),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Shape' });
+    await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+    const mark = canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!;
+    await expect(mark.dataset.size, 'the shape is drawn at S on a narrow page').toBe('s');
+    const box = mark.parentElement!;
+    await expect(box.scrollWidth, 'the shape is wider than the column and scrolls in its box').toBeGreaterThan(box.clientWidth);
+    await expect(getComputedStyle(box).maskImage, 'its edge fades where it scrolls').toContain('linear-gradient');
+    await expect(box.getBoundingClientRect().height - mark.getBoundingClientRect().height, 'no empty band under it').toBeLessThanOrEqual(
+      30,
+    );
+    await foldedWhole(canvasElement);
+    const dashes = [...canvasElement.querySelectorAll<HTMLElement>('[data-step-row] [aria-hidden="true"]')].filter(
+      (one) => one.textContent?.trim() === '—' && one.offsetParent !== null,
+    );
+    await expect(dashes.length, 'a stacked row draws no dash').toBe(0);
+    await expect(canvasElement.querySelector('[data-workflow-aside]')).not.toBeNull();
   },
 };

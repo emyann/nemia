@@ -8,6 +8,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** The workflows, read on the repository its search names (`?repo=`). */
 export const Route = createFileRoute('/workflows')({
+  staticData: { frame: 'wide' },
   validateSearch: (search: Record<string, unknown>) => ({ ...pagePlaceOf(search), ...filterOf(search) }),
   loaderDeps: ({ search }) => ({ repo: search.repo }),
   loader: ({ context, deps }) =>

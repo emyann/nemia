@@ -53,10 +53,10 @@ const PICKABLE: WorkflowStepPage['hiring'] = {
 };
 
 /** The hire of `read`'s step, drawn from a query client that holds `read` as the step's read. */
-const drawn = (read: WorkflowStepPage, where: 'page' | 'row' = 'page') => (
+const drawn = (read: WorkflowStepPage) => (
   <QueryClientProvider client={seeded([[stepQuery(read.from, read.workflow, read.step, PLACE).queryKey, read]])}>
     <div style={{ width: 560 }}>
-      <StepHire from={read.from} workflow={read.workflow} step={read.step} place={PLACE} where={where} />
+      <StepHire from={read.from} workflow={read.workflow} step={read.step} place={PLACE} />
     </div>
   </QueryClientProvider>
 );
@@ -68,7 +68,7 @@ const drawn = (read: WorkflowStepPage, where: 'page' | 'row' = 'page') => (
 const meta: Meta<typeof StepHire> = {
   title: 'Run/StepHire',
   component: StepHire,
-  args: { from: 'user', workflow: 'release', step: 'review', place: PLACE, where: 'page' },
+  args: { from: 'user', workflow: 'release', step: 'review', place: PLACE },
 };
 export default meta;
 
@@ -76,8 +76,7 @@ type Story = StoryObj<typeof StepHire>;
 
 /** No agent hired: the kit's Select of the agents beside it, and Hire, which waits for one picked; then New agent. */
 export const Picks: Story = {
-  args: { where: 'page' },
-  render: (args) => drawn(page({ hiring: PICKABLE }), args.where),
+  render: () => drawn(page({ hiring: PICKABLE })),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-hire-picker] [data-slot="select-trigger"]')).not.toBeNull();
     await expect(within(canvasElement).getByRole('button', { name: 'Hire' })).toBeDisabled();
@@ -86,8 +85,7 @@ export const Picks: Story = {
 
 /** The picker opened: each agent by its name, its description under it. */
 export const PickerOpen: Story = {
-  args: { where: 'row' },
-  render: (args) => drawn(page({ hiring: PICKABLE }), args.where),
+  render: () => drawn(page({ hiring: PICKABLE })),
   play: async ({ canvasElement }) => {
     const trigger = canvasElement.querySelector<HTMLElement>('[data-hire-picker] [data-slot="select-trigger"]');
     await userEvent.click(trigger!);
@@ -98,8 +96,7 @@ export const PickerOpen: Story = {
 
 /** An agent hired: who, linked, and Fire. */
 export const Hired: Story = {
-  args: { where: 'page' },
-  render: (args) => drawn(page({ hired: 'reviewer', hiring: PICKABLE }), args.where),
+  render: () => drawn(page({ hired: 'reviewer', hiring: PICKABLE })),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-fire="reviewer"]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-hire-picker]')).toBeNull();
@@ -108,8 +105,7 @@ export const Hired: Story = {
 
 /** No agent beside the workflow reads: none to hire, and New agent writes the first. */
 export const NoneToHire: Story = {
-  args: { where: 'page' },
-  render: (args) => drawn(page(), args.where),
+  render: () => drawn(page()),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-hire-none]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-new-agent]')).not.toBeNull();
@@ -118,11 +114,9 @@ export const NoneToHire: Story = {
 
 /** The package refuses a hire into the step: its words, in place, and no control. */
 export const Refused: Story = {
-  args: { where: 'page' },
-  render: (args) =>
+  render: () =>
     drawn(
       page({ hiring: { refused: "The step's own file names its agent, `agent: shipper`, which fills it in every factory.", agents: [] } }),
-      args.where,
     ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-hire-refused]')).not.toBeNull();

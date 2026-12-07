@@ -33,6 +33,8 @@ export const LIGHT_CANARIES: readonly string[] = [
   'look-graphmark--build-m',
   'look-graphmark--states',
   'look-graphmark--at-work-m',
+  'pages-workflows--in-a-factory',
+  'pages-workflow--shaped',
 ];
 
 /**

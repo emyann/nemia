@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cancelledAt, nextVisit, photograph, themeOf, isRunStart, trailLevel } from '../board.ts';
-import { expectCount, expectInside, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
+import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { checkoutIn, DIAMOND, DIAMOND_RUNS, FACTORIES, FAKE, REVIEWER, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, runsHeld, store, storeFactory, storedFactory } from '../world.ts';
@@ -16,14 +16,15 @@ const AT = `/factories/${hiring.name}`;
 export default {
   /**
    * A workflow's page, the checkout's `dev`, read in FACTORIES' `hiring`, the factory on the checkout, made to offer it with no hire: its
-   * README whole, the workflow level's instruction; its graph; its steps a row each, in the order a run runs them — its own words, its
-   * agent linked, its skills, a link to its page — and a start. The start form enables Start once there is a brief — `hiring` hiring for it
-   * the agents that let `dev` start, taken back after — and offers to wait on every run on its repository, each by where it stands: a run
-   * waiting on a run called off has filed nothing, and never will without you, so it is not finished. Start is not pressed here, as a run
-   * started would be on every page visited after this one; in a page of its own, whose one refusal is the point, a start that waits on a
-   * run called off is refused in `afterRefusal`'s words beside the form, and nothing is written. Each step's page opens from its row, and
-   * from a double click on its block on the graph. The repository's has no Build nor Remove, and says why; a folder the loader refuses
-   * shows its refusal and its README, with no graph and no start; and one of yours has Build and Remove.
+   * description and its body, folded to three lines; its shape drawn whole by GraphMark, behind an (i) that opens the legend; its steps a
+   * row each in the order a run runs them — the step linked to its page, its agent linked — and no list of runs. Start run opens the
+   * side sheet's start with the workflow picked: it enables Start once there is a brief — `hiring` hiring for it the agents that let
+   * `dev` start, taken back after — and offers to wait on every run on its repository, each by where it stands: a run waiting on a run
+   * called off has filed nothing, and never will without you, so it is not finished. Start is not pressed here, as a run started would be
+   * on every page visited after this one; in a page of its own, whose one refusal is the point, a start that waits on a run called off
+   * is refused in `afterRefusal`'s words beside the form, and nothing is written. Each step's page opens from its row. The repository's
+   * has no Build nor Remove; a folder the loader refuses shows its refusal and its description, with no shape and no start; and one of
+   * yours has Build and Remove.
    */
   name: 'workflow',
   route: `/workflows/repo/${WORKFLOWS.good.name}${IN}`,
@@ -37,95 +38,30 @@ export default {
       await page.reload({ waitUntil: 'load' });
       await idle(page);
       await expectVisible(page.locator('h1', { hasText: new RegExp(`^${good.name}$`) }), `the page is ${good.name}'s`);
-      await expectVisible(
-        page.getByText("the factory's", { exact: true }),
-        `${good.name} is marked as the factory's, read on its repository`,
-      );
-      await expectCount(
-        page.getByText('this repository', { exact: true }),
-        0,
-        "and not as this repository's, the default factory having none",
-      );
-      const about = page.getByRole('region', { name: 'About' });
       await expectVisible(page.getByText(good.description, { exact: true }), 'the description');
-      await expectVisible(about.getByText(good.more, { exact: true }), 'and the body');
-      await expectVisible(
-        page.locator('[data-no-builder]', { hasText: "No builder: the board writes only yours, and nothing into a factory's folder." }),
-        "the repository's says why it has no builder",
-      );
-      await expectCount(page.getByRole('button', { name: /^(Build|Remove…)$/ }), 0, 'and has neither Build nor Remove');
+      await expectVisible(page.locator('[data-body]').getByText(good.more, { exact: true }), 'and the body');
+      await expectCount(page.getByRole('region', { name: 'Runs' }), 0, 'with no list of runs: they are on the Runs page');
+      await expectCount(page.getByRole('button', { name: /^(Build|Remove…)$/ }), 0, 'the repository’s has neither Build nor Remove');
 
+      const dev = page.locator(`article[aria-label="Workflow ${good.name}"]`);
       const rows = page.getByRole('list', { name: `Steps of ${good.name}` });
       const row = (step: string) => rows.locator(`[data-step-row="${step}"]`);
-      await expectTexts(rows.locator('[data-step-row] > div > a'), good.steps, 'a row per step, in the order they run');
+      await expectTexts(rows.locator('[data-step-cell] a'), good.steps, 'a row per step, in the order they run');
       for (const step of good.steps) {
         const href = await row(step).getByRole('link', { name: step, exact: true }).getAttribute('href');
         if (href !== `${AT}/workflows/repo/${good.name}/${step}`)
           throw new Refused(`${step}'s row links its page, ${AT}/workflows/repo/${good.name}/${step} — it goes to ${href}`);
       }
       await expectVisible(row('implement').locator(`a[data-agent-link="${good.agent.name}"]`), "implement's row links its agent");
-      await expectVisible(row('implement').getByText('Implement what was asked.', { exact: true }), 'and says its own words');
-      await expectVisible(row('implement').locator(`[data-skill="${good.agent.skill.id}"]`), "and its agent's skill");
-      await expectVisible(row('review').getByText('No agent', { exact: false }), 'review, with no agent, says so');
-      await expectVisible(row('review').getByRole('heading', { name: good.review.heading }), 'and its words are drawn as markdown');
-
-      const dev = page.locator(`article[aria-label="Workflow ${good.name}"]`);
-      const graph = dev.locator('.react-flow');
-      const node = (name: string) => graph.locator(`.react-flow__node[data-id="${name}"]`);
+      await expectVisible(row('review').locator('[data-agent-cell]', { hasText: '—' }), 'review, with no agent, says a dash');
+      const shape = dev.getByRole('region', { name: 'Shape' });
       await expectCount(
-        graph.locator('.react-flow__node'),
+        shape.locator('[data-graph-mark="workflow"] [data-node]'),
         good.steps.length,
-        `${good.name}'s graph has a node per step (${good.steps.join(', ')})`,
+        `the shape has a node per step (${good.steps.join(', ')})`,
       );
-      await expectVisible(
-        node('implement').getByText(good.agent.runsOn, { exact: true }),
-        `implement's node names its agent first, then what it runs on (${good.agent.runsOn})`,
-      );
-      await expectVisible(
-        node('review').getByText(good.runsOn, { exact: true }),
-        `review's node, with no agent, says what it runs on (${good.runsOn})`,
-      );
-      await expectVisible(node('implement').getByText(good.check, { exact: true }), `implement's node shows its check (${good.check})`);
-      const tools = good.tools.split(', ').length;
-      await expectVisible(
-        node('review').locator(`dd[title="${good.tools}"]`, { hasText: new RegExp(`^${tools}$`) }),
-        `review's node counts its ${tools} tools and names them on hover (${good.tools})`,
-      );
-      await expectVisible(
-        node('review').getByText(good.loop, { exact: true }),
-        `review's node shows its loop and its rounds (${good.loop})`,
-      );
-      await expectVisible(
-        node('review').locator('dd', { hasText: new RegExp(`^${good.effort}$`) }),
-        `review's node says the effort it runs at (${good.effort})`,
-      );
-      await expectVisible(
-        node('review').locator('dd', { hasText: new RegExp(`^${good.context}$`) }),
-        `review's node says its context window (${good.context})`,
-      );
-      await expectCount(
-        node('implement').locator('dt', { hasText: /^context$/ }),
-        0,
-        'implement sets no window: its node has no line for one',
-      );
-      await expectCount(
-        node('implement').getByText("harness's own", { exact: true }),
-        2,
-        "implement sets neither effort nor tools: its node says both are its harness's own",
-      );
-      await expectCount(
-        graph.locator('.react-flow__node [data-state]'),
-        0,
-        "a step no run has started has no status chip, counted inside the nodes: an edge's path carries data-state too",
-      );
-      await expectCount(graph.getByText(/no session yet|^#\d/), 0, 'nor a session');
-      await expectCount(graph.locator('.react-flow__edge'), 2, "the graph's two edges: implement → review, and the edge back");
-      await expectVisible(
-        graph.locator('.react-flow__edge[data-id="loop:review->implement"] .react-flow__edge-path'),
-        "the edge back that review's loop makes",
-      );
-      await settled(page);
-      await expectInside(graph.locator('.react-flow__node'), graph, "every step is inside the page's graph");
+      await expectCount(dev.locator('.react-flow'), 0, 'and is no React Flow canvas');
+      await expectVisible(shape.getByRole('button', { name: 'How to read the marks' }), 'the legend is behind its (i)');
 
       fs.writeFileSync(reviewerFile, '---\ndescription: Use this when a change needs reviewing.\n---\nYou review the change.\n');
       storeFactory(
@@ -134,22 +70,26 @@ export default {
       );
       await page.reload({ waitUntil: 'load' });
       await idle(page);
-      const brief = dev.getByRole('textbox', { name: 'Start a run' });
-      const start = dev.getByRole('button', { name: 'Start' });
+      await page.getByRole('button', { name: 'Start run' }).click();
+      await page.waitForURL((url) => url.searchParams.get('bar')?.startsWith(`start:${hiring.name}/repo:${good.name}`) === true, {
+        timeout: WAIT_MS,
+      });
+      const brief = page.getByRole('textbox', { name: 'Start a run' });
+      const start = page.getByRole('button', { name: 'Start', exact: true });
       await expectVisible(brief, `${good.name} has a box for the brief`);
       await expectVisible(start, `${good.name} has a Start button`);
       if (await start.isEnabled()) throw new Refused('Start is disabled while there is no brief — it was enabled with none');
       await brief.fill('Give the board a legend');
       if (!(await start.isEnabled())) throw new Refused('Start is enabled once a brief is written — it stayed disabled');
 
-      const offered = dev.locator('ul[aria-label="Runs to wait on"] li');
+      const offered = page.locator('ul[aria-label="Runs to wait on"] li');
       for (const run of DIAMOND_RUNS)
         await expectVisible(
           offered.filter({ hasText: run.title }).locator(`input[type="checkbox"][value="${run.id}"]`),
           `${run.id} is offered, by its title`,
         );
       await expectVisible(
-        dev.locator(`ul[aria-label="Runs to wait on"] [data-run="${FAKE.id}"]`),
+        page.locator(`ul[aria-label="Runs to wait on"] [data-run="${FAKE.id}"]`),
         `${FAKE.id}, on another repository, is offered too: any run may be waited on`,
       );
       for (const [run, standing] of [
@@ -171,7 +111,7 @@ export default {
         const { problems } = watch(refused);
         await refused.goto(page.url(), { waitUntil: 'load' });
         await idle(refused);
-        const form = refused.locator('article');
+        const form = refused.locator('body');
         await form.getByRole('textbox', { name: 'Start a run' }).fill('Wait on a run that was called off');
         const pick = form.locator(`ul[aria-label="Runs to wait on"] input[type="checkbox"][value="${DIAMOND.cancelled.id}"]`);
         await expectVisible(pick, `${DIAMOND.cancelled.id} is offered to wait on`);
@@ -179,7 +119,7 @@ export default {
         if (!(await pick.isChecked())) throw new Refused(`${DIAMOND.cancelled.id} is ticked once its row is pressed — it was not`);
         const [answered] = await Promise.all([
           refused.waitForResponse((r) => r.request().method() === 'POST' && isRunStart(new URL(r.url()).pathname), { timeout: WAIT_MS }),
-          form.getByRole('button', { name: 'Start' }).click(),
+          form.getByRole('button', { name: 'Start', exact: true }).click(),
         ]);
         const { error } = (await answered.json()) as { error?: string };
         const sentence = `--after ${DIAMOND.cancelled.id}: ${DIAMOND.cancelled.id} was cancelled at ${cancelledAt()}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${DIAMOND.cancelled.id}.`;
@@ -223,17 +163,6 @@ export default {
         await trailLevel(again, good.name).click();
         await again.waitForURL((url) => url.pathname === `${AT}/workflows/repo/${good.name}`, { timeout: WAIT_MS });
         await idle(again);
-        const block = again.locator('.react-flow__node[data-id="implement"]');
-        await expectVisible(block, "the step's trail leads up to its workflow's page, and its graph");
-        await block.dblclick();
-        await again.waitForURL(`**${AT}/workflows/repo/${good.name}/implement`, { timeout: WAIT_MS });
-        await expectVisible(
-          again.locator('h1', { hasText: /^implement$/ }),
-          "a double click on a block on the graph opens its step's page",
-        );
-        await again.goBack({ waitUntil: 'load' });
-        await again.waitForURL((url) => url.pathname === `${AT}/workflows/repo/${good.name}`, { timeout: WAIT_MS });
-        await idle(again);
       });
 
       await nextVisit(page, async (again) => {
@@ -243,7 +172,8 @@ export default {
         await expectVisible(again.getByText('A reviewer whose after is misspelt.'), 'and its description');
         const bad = again.locator(`article[aria-label="Workflow ${broken.name}"]`);
         await expectCount(bad.getByRole('button', { name: 'Start', exact: true }), 0, 'it cannot start');
-        await expectCount(bad.locator('textarea, .react-flow'), 0, 'and has no brief box and no graph');
+        await expectCount(bad.locator('textarea, [data-graph-mark]'), 0, 'and has no brief box and no shape');
+        await expectCount(bad.getByRole('button', { name: 'Start run' }), 0, 'and no Start run');
         await photograph(again, path.join(OUT, `workflow-refused-${await themeOf(again)}.png`), { fullPage: true });
 
         await again.goto(new URL(`/workflows/user/${yours.name}`, again.url()).href, { waitUntil: 'load' });
@@ -252,13 +182,12 @@ export default {
           again.locator('article').getByText('the user library', { exact: true }),
           `${yours.name}, under workflows/ in the store, is marked as the user library's`,
         );
-        await expectCount(again.getByRole('region', { name: 'About' }), 0, 'one with no body shows no About');
-        await expectCount(again.locator('.react-flow__node'), yours.steps.length, `${yours.name}'s graph has its one step`);
+        await expectCount(again.locator('[data-body]'), 0, 'one with no body shows none');
+        await expectCount(again.locator('[data-graph-mark] [data-node]'), yours.steps.length, `${yours.name}'s shape has its one step`);
         await expectVisible(again.getByRole('button', { name: 'Build' }), 'one of yours has Build');
         await expectVisible(again.getByRole('button', { name: 'Remove…' }), 'and Remove');
-        await expectCount(again.locator('[data-no-builder]'), 0, 'and no word of having no builder');
         await expectCount(
-          again.getByRole('button', { name: 'Start', exact: true }),
+          again.getByRole('button', { name: 'Start run' }),
           0,
           'with no factory there is no start: the default factory reads no repository, and the api refuses one there',
         );

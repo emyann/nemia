@@ -68,8 +68,8 @@ async function onPhone(page: Page) {
 
 export default {
   /**
-   * Hiring into a step on the board. In a factory the page writes, offering `mine`, its workflow page's row of `plan` offers the agents
-   * of yours to hire, and New agent; on the step's page, `scribe` is picked and hired, then fired; New agent opens the creator saying it
+   * Hiring into a step on the board. In a factory the page writes, offering `mine`, the workflow page's table offers no hire; on the
+   * step's page, `scribe` is picked and hired, then fired; New agent opens the creator saying it
    * hires what it makes into `mine/plan`, and once made, the page is back on the step, the new agent hired. With no factory picked the
    * step says nothing of a hire; in the default factory, picked, it says why none is hired, with no picker; `pipao`, which does not
    * offer `dev`, says so on `dev`'s page; and the repository's `dev` says, in the factory written, how a new agent is added to it. The
@@ -91,11 +91,7 @@ export default {
       await photograph(page, path.join(OUT, `step-hire-default-${theme}.png`));
 
       await goto(page, `/workflows/user/${yours.name}?factory=${FACTORY}`);
-      const row = page.locator('[data-step-hire="plan"]');
-      await expectVisible(row.locator('[data-hire-picker]'), "the workflow page's row of plan offers a picker");
-      await expectVisible(row.locator('[data-new-agent]'), 'and New agent');
-      await settled(page);
-      await photograph(page, path.join(OUT, `step-hire-workflow-${theme}.png`));
+      await expectCount(page.locator('[data-step-hire]'), 0, "the workflow page's table offers no hire: the step's page does");
 
       await goto(page, `${step}?factory=${FACTORY}`);
       await hire(page, AGENTS.seeded.name);
@@ -127,7 +123,7 @@ export default {
 
       await goto(page, `/workflows/repo/${good.name}?factory=${FACTORIES.bare}`);
       await expectVisible(page.locator(`[data-not-offered="${FACTORIES.bare}"]`), `${FACTORIES.bare} does not offer ${good.name}, said`);
-      await expectCount(page.locator('[data-step-hire]'), 0, 'and its rows offer no hire');
+      await expectCount(page.locator('[data-step-hire]'), 0, 'and its table offers no hire');
       await goto(page, `/workflows/repo/${good.name}/review?factory=${FACTORY}`);
       await expectVisible(page.locator('[data-new-agent-repo]'), "the repository's step says how a new agent is added to it");
       await expectCount(page.locator('[data-new-agent]'), 0, 'and offers no New agent');

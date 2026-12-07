@@ -1,15 +1,14 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { FactoryTags } from '../factory/FactoryTag';
 import { Markdown } from '../markdown/Markdown';
 import { RemoveWorkflow } from './RemoveWorkflow';
-import { StartRun } from '../run/StartRun';
-import { StepRows } from '../step/StepRows';
 import { WorkflowBuilder } from './WorkflowBuilder';
-import { WorkflowCanvas } from './WorkflowCanvas';
+import { WorkflowAside, WorkflowSteps } from './WorkflowSteps';
 import { FromBadge, NoBuilder, Unplaced } from './WorkflowParts';
-import { factoriesQuery, type Factory } from '@/lib/api/factories';
+import { CutPress, Glyph, GraphMark, MarkLegend, pressStep } from '@/components/look';
+import { factoriesQuery, factoryTriggersQuery, type Factory } from '@/lib/api/factories';
 import {
   fromMatches,
   workflowQuery,
@@ -20,8 +19,14 @@ import {
   type WorkflowListing,
 } from '@/lib/api/workflows';
 import { specStep, barOf } from '@/lib/bar';
+import { workflowKey } from '@/lib/inbox';
+import { gatesOf } from '@/lib/stepTags';
+import { startsOf } from '@/lib/triggers';
+import { useBar } from '@/lib/useBar';
+import { useFrameSize } from '@/lib/useFrameSize';
 import { listPlace, whyNotStarted, workflowFactories } from '@/lib/factories';
 import { workflowLink, workflowsLink } from '@/lib/factoryAddress';
+import { DEFAULT_NAMESPACE } from 'objects';
 import { Button } from '@/components/ui/ds';
 import { factoryLevel, Trail } from '../nav/Trail';
 
@@ -87,10 +92,9 @@ function EverywhereWhole({ from, name, address, building, factories }: Asked & {
       address={address}
       building={building}
       tags={tags}
-      start={<StartsInFactory name={name} factories={tags} />}
-    >
-      <StepRows workflow={workflow} place={address} />
-    </Workflow>
+      note={<StartsInFactory name={name} factories={tags} />}
+      starts={[]}
+    />
   );
 }
 
@@ -128,6 +132,7 @@ function InFactory({ from, name, address, place, building, factory }: Asked & { 
 function InFactoryWhole({ from, name, address, place, building }: Asked & { place: Place }) {
   const { data: workflow } = useSuspenseQuery(workflowQuery(from, name, place));
   const { data: plain } = useQuery({ ...workflowQuery(from, name), enabled: from === 'user' });
+  const { data: triggers } = useQuery(factoryTriggersQuery(place.factory));
   const why = whyNotStarted(workflow);
   return (
     <Workflow
@@ -137,27 +142,59 @@ function InFactoryWhole({ from, name, address, place, building }: Asked & { plac
       building={building}
       tags={[place.factory]}
       factory={place.factory}
-      start={
-        why === null ? (
-          <StartRun workflow={workflow} repo={place.repo} place={place} />
-        ) : (
+      starts={startsOf(name, triggers ?? [])}
+      press={why === null ? <StartPress factory={place.factory} workflow={workflow} /> : undefined}
+      note={
+        why === null ? undefined : (
           <p data-why-not className="text-body-medium whitespace-pre-wrap break-words text-yours">
             {why}
           </p>
         )
       }
-    >
-      <StepRows workflow={workflow} place={address} hiring />
-    </Workflow>
+    />
   );
 }
 
 /**
- * The page of `workflow`: what it is, the factories in `tags`, its body — what it takes and refuses, for a reader choosing a
- * workflow — then, for one that reads, its graph, `children`, its steps a row each, and `start`; for one that does not, the loader's
- * refusal in their place. `own` is the folder as the list read with no factory has it, which the board writes: where it is one of
- * yours that reads, it is built here, its builder in place of the body, the graph, the rows and the start while `building` — the body
- * is edited there — and removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named
+ * The navigation that opens a workflow's builder on the page it is on: the builder asked for, and the side sheet closed where it shows a
+ * step of this workflow.
+ * @param workflow The workflow whose builder opens.
+ */
+const buildSearch = (workflow: Pick<WorkflowListing, 'from' | 'name'>) =>
+  ({
+    to: '.',
+    search: (search: { bar?: string }) => ({
+      ...search,
+      build: true as const,
+      bar: specStep(barOf(search.bar), workflow.from, workflow.name) === null ? search.bar : undefined,
+    }),
+  }) as const;
+
+/**
+ * The Start run of a workflow in the factory `factory`: the page's one filled press, which opens the frame's side sheet on the start of a
+ * run there with this workflow already picked, the form Runs' Start a run opens.
+ */
+function StartPress({ factory, workflow }: { factory: string; workflow: WorkflowListing }) {
+  const { open, show } = useBar();
+  const key = workflowKey(workflow);
+  return (
+    <CutPress
+      data-start-run=""
+      aria-expanded={open?.kind === 'start' && open.factory === factory && open.workflow === key}
+      onPress={() => show({ kind: 'start', factory, workflow: key })}
+    >
+      Start run
+    </CutPress>
+  );
+}
+
+/**
+ * The page of `workflow`: its head (its name, `press` its Start run where it can start, Build and Remove… for one of yours), what it is
+ * (its description, then its body folded to three lines), `note` where it cannot start or says where it starts; then, for one that reads,
+ * its shape drawn whole by GraphMark at M, its steps in a table, and an aside of what starts it (`starts`), what it needs and where its
+ * files are; for one that does not read, the loader's refusal in their place. `own` is the folder as the list read with no factory has
+ * it, which the board writes: where it is one of yours that reads, it is built here, its builder in place of the body, the shape and the
+ * steps while `building`, and removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named
  * factory it is read in, none with none.
  */
 function Workflow({
@@ -167,8 +204,9 @@ function Workflow({
   building,
   tags,
   factory,
-  start,
-  children,
+  press,
+  note,
+  starts,
 }: {
   workflow: WorkflowListing;
   own: WorkflowListing | undefined;
@@ -176,8 +214,9 @@ function Workflow({
   building: boolean;
   tags: readonly string[];
   factory?: string;
-  start: ReactNode;
-  children: ReactNode;
+  press?: ReactNode;
+  note?: ReactNode;
+  starts: ReturnType<typeof startsOf>;
 }) {
   const navigate = useNavigate();
   const buildable = own !== undefined && own.from === 'user' && !own.error;
@@ -190,23 +229,13 @@ function Workflow({
         workflow={workflow}
         tags={tags}
         factory={factory}
-        onBuild={
-          buildable && !open
-            ? () =>
-                void navigate({
-                  to: '.',
-                  search: (search) => ({
-                    ...search,
-                    build: true as const,
-                    bar: specStep(barOf(search.bar), workflow.from, workflow.name) === null ? search.bar : undefined,
-                  }),
-                })
-            : undefined
-        }
+        press={workflow.error ? undefined : press}
+        onBuild={buildable && !open ? () => void navigate(buildSearch(workflow)) : undefined}
         onRemoved={() => navigate(workflowsLink(address))}
         removable={own !== undefined && own.from === 'user' && !open ? own : undefined}
       />
       {!open && <Body text={workflow.body} />}
+      {!open && note}
       {workflow.error ? (
         <Refused error={workflow.error} />
       ) : open ? (
@@ -215,28 +244,88 @@ function Workflow({
           onClose={() => void navigate({ to: '.', search: (search) => ({ ...search, build: undefined }), replace: true })}
         />
       ) : (
-        <>
-          <WorkflowCanvas workflow={workflow} place={address} />
-          <section className="space-y-2">
-            <h2 className="text-label-medium text-on-surface-variant uppercase">Steps</h2>
-            {children}
-          </section>
-          {start}
-        </>
+        <Read workflow={workflow} starts={starts} address={address} factory={factory} />
       )}
     </article>
   );
 }
 
+/** A workflow that reads: its shape, then its steps table with the aside beside it where the page has room, under it where it has not. */
+function Read({
+  workflow,
+  starts,
+  address,
+  factory,
+}: {
+  workflow: WorkflowListing;
+  starts: ReturnType<typeof startsOf>;
+  address: PagePlace;
+  factory: string | undefined;
+}) {
+  return (
+    <>
+      <Shape workflow={workflow} starts={starts} />
+      <div className="grid min-w-0 gap-6 @5xl/page:grid-cols-[minmax(0,1fr)_16rem]">
+        <WorkflowSteps workflow={workflow} place={address} />
+        <WorkflowAside
+          workflow={workflow}
+          starts={starts}
+          factory={factory !== undefined && factory !== DEFAULT_NAMESPACE ? factory : undefined}
+        />
+      </div>
+    </>
+  );
+}
+
+/** The room the shape needs to be drawn at M, in pixels: on a page narrower than this it is drawn at S. */
+const SHAPE_AT_M = 720;
+
 /**
- * The workflow's head: its name, where it is read from, in `factory` when it is read in a named
- * one, the factories in `tags`, each linked to its Runs, its step count and its folder, as the api names it; Build where `onBuild` is
- * given, Remove for `removable`, the folder the board removes, and why it has no builder.
+ * A workflow's shape, whole, at M (at S on a page narrower than `SHAPE_AT_M`) with each step's agent under its name at M and what
+ * starts it at its left, in a box of its own that scrolls sideways, its edge fading, where the page is narrower than the shape. A press
+ * on a step opens it in the side sheet.
+ */
+function Shape({ workflow, starts }: { workflow: WorkflowListing; starts: ReturnType<typeof startsOf> }) {
+  const { open, toggle } = useBar();
+  const room = useRef<HTMLElement>(null);
+  const { width } = useFrameSize(room, true);
+  const size = width > 0 && width < SHAPE_AT_M ? 's' : 'm';
+  const named = new Map(
+    workflow.steps.map((step) => {
+      const agent = step.hired ?? step.spec.agent;
+      return [step.name, { agent: agent ? [agent, step.spec.model].filter(Boolean).join(' · ') : null, said: '' }] as const;
+    }),
+  );
+  return (
+    <section ref={room} aria-label="Shape" className="min-w-0 space-y-2">
+      <div className="flex items-center gap-1">
+        <h2 className="text-label-medium text-on-surface-variant uppercase">Shape</h2>
+        <MarkLegend />
+      </div>
+      <GraphMark
+        size={size}
+        workflow={{ graph: workflow.graph, gates: gatesOf(workflow.steps) }}
+        starts={[...new Set(starts.map((one) => one.kind))]}
+        named={named}
+        wrap={pressStep(
+          (step) => toggle({ kind: 'spec', from: workflow.from, workflow: workflow.name, step }),
+          specStep(open, workflow.from, workflow.name),
+        )}
+      />
+    </section>
+  );
+}
+
+/**
+ * The workflow's head: its glyph and name, where it is read from, in `factory` when it is read in a named
+ * one, the factories in `tags`, each linked to its Runs; at the right its Start run, `press`, Build where `onBuild` is given, and
+ * Remove for `removable`, the folder the board removes; then its description.
  */
 function WorkflowHeader({
   workflow,
   tags,
   factory,
+  press,
   onBuild,
   onRemoved,
   removable,
@@ -244,23 +333,21 @@ function WorkflowHeader({
   workflow: WorkflowListing;
   tags: readonly string[];
   factory: string | undefined;
+  press: ReactNode;
   onBuild: (() => void) | undefined;
   onRemoved: () => Promise<void>;
   removable: WorkflowListing | undefined;
 }) {
-  const { name, from, dir, steps, error } = workflow;
+  const { name, from, description } = workflow;
   return (
-    <header className="space-y-1">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="font-mono text-body-large font-semibold">{name}</h1>
+    <header className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Glyph name="workflows" className="size-5 shrink-0 text-on-surface-variant" />
+        <h1 className="min-w-0 break-all font-mono text-body-large font-semibold">{name}</h1>
         <FromBadge from={from} factory={factory} />
         <FactoryTags names={tags} linked />
-        {!error && (
-          <span className="text-body-small text-on-surface-variant">
-            {steps.length} {steps.length === 1 ? 'step' : 'steps'}
-          </span>
-        )}
-        {(onBuild || removable) && <span aria-hidden className="ml-auto" />}
+        {(press || onBuild || removable) && <span aria-hidden className="ml-auto" />}
+        {press}
         {onBuild && (
           <Button variant="outlined" size="xsmall" onPress={onBuild}>
             Build
@@ -268,10 +355,7 @@ function WorkflowHeader({
         )}
         {removable && <RemoveWorkflow workflow={removable} onRemoved={onRemoved} />}
       </div>
-      {workflow.description && <p className="text-body-medium">{workflow.description}</p>}
-      <p data-folder className="font-mono text-body-small break-all text-on-surface-variant">
-        {dir}
-      </p>
+      {description && <p className="text-body-medium">{description}</p>}
       <NoBuilder workflow={workflow} factory={factory} />
     </header>
   );
@@ -312,13 +396,77 @@ function NotOffered({
   );
 }
 
-/** The body whole, as the markdown it is written in; nothing where the workflow has none. */
+/** How many lines of the body show while it is folded. */
+const FOLDED_LINES = 3;
+
+/**
+ * How far down the box `el` the `lines`th line of its text ends, in pixels: the line boxes of its text, those that overlap one line, the
+ * bottom of the last of the first `lines`. None where the text is shorter.
+ */
+const endOfLine = (el: HTMLElement, lines: number) => {
+  const range = document.createRange();
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const top = el.getBoundingClientRect().top;
+  const boxes: DOMRect[] = [];
+  for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+    range.selectNodeContents(text);
+    boxes.push(...range.getClientRects());
+  }
+  boxes.sort((a, b) => a.top - b.top);
+  const rows: Array<{ top: number; bottom: number }> = [];
+  for (const box of boxes) {
+    const last = rows.at(-1);
+    if (last && box.top < last.bottom - 2) last.bottom = Math.max(last.bottom, box.bottom);
+    else rows.push({ top: box.top, bottom: box.bottom });
+  }
+  const row = rows.at(lines - 1);
+  return row === undefined ? null : row.bottom - top;
+};
+
+/**
+ * The body as the markdown it is written in, folded to whole lines (three) with Read more, which shows the whole and turns to Show less;
+ * the press is there only where the body is longer than that. Nothing where the workflow has none.
+ */
 function Body({ text }: { text: string | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [unfolded, setUnfolded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    let width = -1;
+    const fold = () => {
+      el.style.maxHeight = '';
+      if (unfolded) return;
+      const end = endOfLine(el, FOLDED_LINES);
+      const cut = end !== null && el.scrollHeight > end + 1;
+      if (cut) el.style.maxHeight = `${Math.ceil(end)}px`;
+      setOverflows(cut);
+    };
+    fold();
+    let height = -1;
+    const watch = new ResizeObserver(() => {
+      const inner = el.firstElementChild?.getBoundingClientRect().height ?? 0;
+      if (el.clientWidth === width && inner === height) return;
+      width = el.clientWidth;
+      height = inner;
+      fold();
+    });
+    watch.observe(el);
+    if (el.firstElementChild) watch.observe(el.firstElementChild);
+    return () => watch.disconnect();
+  }, [text, unfolded]);
   if (!text?.trim()) return null;
   return (
-    <section aria-label="About" className="space-y-2 border border-outline-variant bg-surface-container-low p-4">
-      <h2 className="text-label-medium text-on-surface-variant uppercase">About</h2>
-      <Markdown className="text-body-medium">{text}</Markdown>
+    <section aria-label="About" className="space-y-1">
+      <div ref={box} data-body className="overflow-hidden">
+        <Markdown className="text-body-medium">{text}</Markdown>
+      </div>
+      {(overflows || unfolded) && (
+        <Button variant="text" size="xsmall" className="-ml-3" aria-expanded={unfolded} onPress={() => setUnfolded(!unfolded)}>
+          {unfolded ? 'Show less' : 'Read more'}
+        </Button>
+      )}
     </section>
   );
 }

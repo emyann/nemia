@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { cardText as heldText, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { cardText as heldText, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { Informer, informerMemo } from 'agent-orchestrator';
 import type { CardList } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -44,7 +44,7 @@ plantRecord(
     brief: 'Cache the views between passes.',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-04T06:00:00.000Z',
-    workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+    stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
     steps: { implement: { taskId: `t-${RUN}` } },
     from: { inbox: CARD },
   }),

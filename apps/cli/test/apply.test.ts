@@ -4,7 +4,7 @@
  * changed Run, which the api writes no way (`nemia explain`), an `apiVersion` other than `nemia/v1`, and a list's objects, which lack
  * their files (`nemia get <resource> <name> -o yaml`).
  */
-import { cardText, plantRecord, runKey } from 'agent-orchestrator/testing';
+import { cardText, plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const store = await servedStore('nemia-cli-apply-', (root) => {
       brief: 'A run to hand on',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-09-12T00:10:00.000Z',
-      workflow: [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' }]),
       steps: { build: { taskId: null } },
     }),
   );

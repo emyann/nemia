@@ -19,7 +19,7 @@ import path from 'node:path';
 import { listedOf, objectOf, triesOf } from './run-reads.ts';
 import { list } from 'agent-orchestrator';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, recordText, runKey, runsNow, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, recordText, runKey, runsNow, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -55,10 +55,10 @@ function writeRun(id: string, gates?: string[]) {
       createdAt: at(0),
       workflowDir: path.join(root, 'no-such-workflow'),
       ...(gates ? { gates } : {}),
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'plan', after: [], body: 'Plan it.', harness: 'codex' },
         { name: 'implement', after: ['plan'], body: 'Implement it.', harness: 'codex' },
-      ],
+      ]),
       steps: { plan: { taskId: `${id}-plan`, branch: `wf/${id}/plan` }, implement: { taskId: null } },
     }),
   );

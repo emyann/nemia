@@ -5,7 +5,7 @@ import { fed, openFold, partOf, photograph, themeOf, stepBar } from '../board.ts
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storeRecord } from '../world.ts';
+import { dropStoredRun, OUT, store, storeRecord, keptSteps } from '../world.ts';
 
 /**
  * A run of seven steps, each ending another way, written for this page's visit and taken back before it ends: every page shares the
@@ -217,7 +217,7 @@ function writeRun(root: string) {
         isolate: true,
         brief: `${OUTCOME.title}\n\nA run written by the outcome page of npm run e2e, and taken back when it leaves: each step ends another way.`,
         workflowDir: dir,
-        workflow: steps.map((step) => ({ after: [], body: `Do ${step.name}.`, harness: 'claude', ...step })),
+        stepsFiles: keptSteps(steps.map((step) => ({ after: [], body: `Do ${step.name}.`, harness: 'claude', ...step }))),
         createdAt: ago(10),
         steps: {
           ...Object.fromEntries(steps.map((step) => [step.name, { taskId: `${id}-${step.name}` }])),

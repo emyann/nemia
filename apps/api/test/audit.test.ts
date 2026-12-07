@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import type { AuditEvent, AuditEventList } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
@@ -40,7 +40,7 @@ plantRecord(
     brief: 'Be recorded',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-09-14T06:00:00.000Z',
-    workflow: [{ name: 'implement', after: [], body: 'implement it.' }],
+    stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'implement it.' }]),
     steps: { implement: { taskId: 't-audit' } },
   }),
 );

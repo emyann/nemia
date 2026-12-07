@@ -154,7 +154,7 @@ function readOf(id: string, steps: readonly StepSpec[], tries: Record<string, Tr
     const last = ids.at(-1)!;
     record[name] = { taskId: last.taskId, ...(last.check ? { check: last.check } : {}), tries: ids.slice(0, -1) };
   }
-  const run = { id, workflowDir: '/r/workflows/dev', repo: '/r', workflow: [...steps], steps: record, ...more } as unknown as Run;
+  const run = { id, workflowDir: '/r/workflows/dev', repo: '/r', steps: record, ...more } as Run;
   return {
     run,
     steps,

@@ -26,7 +26,7 @@ import { typed } from './typed.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import type { Env } from '../src/config/config.store.ts';
-import { dropRecord, plantRecord, runKey } from '../testing.ts';
+import { dropRecord, plantRecord, runKey, keepSteps } from '../testing.ts';
 import { createHash } from 'node:crypto';
 import { frozenDir } from '../src/record/places.store.ts';
 
@@ -128,7 +128,7 @@ function writeRun(id: string, workflow: object[], steps: Record<string, object>,
       brief: `The brief of ${id}`,
       createdAt: at(0),
       workflowDir: '/repos/one/workflows/dev',
-      workflow,
+      stepsFiles: keepSteps(ROOT, workflow),
       steps,
       agentFiles: Object.fromEntries(
         (workflow as { name: string; agent?: object }[]).filter((s) => s.agent).map((s) => [s.name, renderedHex(id, s.name)]),

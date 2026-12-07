@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { definitionsIndexed, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { definitionsIndexed, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
@@ -92,7 +92,7 @@ plantRecord(
     brief: 'Plan it',
     workflowDir: path.join(TREE, 'workflows', 'dev'),
     createdAt: '2026-11-05T06:00:00.000Z',
-    workflow: [{ name: 'design', after: [], body: 'Design it.' }],
+    stepsFiles: keepSteps(root, [{ name: 'design', after: [], body: 'Design it.' }]),
     steps: { design: { taskId: TASK } },
     factory: FACTORY,
   }),

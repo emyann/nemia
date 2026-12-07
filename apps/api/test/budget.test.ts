@@ -33,6 +33,7 @@ import {
   testPlace,
   plantMarker,
   dropMarker,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -112,7 +113,7 @@ plantRecord(
     brief: 'What it cost',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'implement', after: [], body: 'Implement it.', harness: 'claude', budget: 2 },
       {
         name: 'review',
@@ -124,7 +125,7 @@ plantRecord(
         output: { file: 'review.json', schema: again },
       },
       { name: 'tokens', after: [], body: 'Pick the tokens.', harness: 'claude', budget: 3, check: 'npm test' },
-    ],
+    ]),
     steps: {
       implement: { taskId: 't-implement-2', tries: [{ taskId: 't-implement-1', cause: 'round' }] },
       review: { taskId: 't-review-2', tries: [{ taskId: 't-review-1', cause: 'round' }] },
@@ -174,7 +175,7 @@ plantRecord(
     brief: 'Nobody priced it',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [{ name: 'plan', after: [], body: 'Plan it.', harness: 'codex', budget: 5 }],
+    stepsFiles: keepSteps(root, [{ name: 'plan', after: [], body: 'Plan it.', harness: 'codex', budget: 5 }]),
     steps: { plan: { taskId: 't-plan' } },
   }),
 );
@@ -201,10 +202,10 @@ plantRecord(
     brief: 'Past a budget on its own work',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'palette', after: [], body: 'Pick a palette.', harness: 'claude', budget: 1 },
       { name: 'lint', after: [], body: 'Lint it.', harness: 'claude', budget: 1, check: 'npm test' },
-    ],
+    ]),
     steps: { palette: { taskId: 't-palette' }, lint: { taskId: 't-lint', check: { taskId: 't-lint-check' } } },
   }),
 );

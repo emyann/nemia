@@ -1,5 +1,5 @@
 import './harness.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -525,7 +525,7 @@ function signedOffRun(root: string) {
       brief: 'Write a note.',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }],
+      stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }]),
       steps: { write: { taskId: 'r-hub-write', workspace: work } },
     }),
   );

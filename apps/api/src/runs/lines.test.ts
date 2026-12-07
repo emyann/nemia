@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { runLines } from 'agent-orchestrator';
 import type { RunLines as RunLinesAnswer } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
@@ -37,10 +37,10 @@ const record = (id: string, card?: string) => ({
   brief: 'Line it',
   workflowDir: path.join(root, 'no-such-workflow'),
   createdAt: '2026-11-02T06:00:00.000Z',
-  workflow: [
+  stepsFiles: keepSteps(root, [
     { name: 'a', after: [], body: 'Do it.', harness: 'claude' },
     { name: 'b', after: ['a'], body: 'Read it.', harness: 'claude' },
-  ],
+  ]),
   steps: { a: { taskId: `t-${id}` }, b: { taskId: null } },
   ...(card ? { from: { inbox: card } } : {}),
 });

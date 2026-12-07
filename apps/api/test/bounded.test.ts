@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { addFactory } from 'agent-orchestrator/testing';
 import { Api, type ApiGetName, READS } from 'objects';
 import { AnswerBound } from '../src/layer.ts';
@@ -39,7 +39,7 @@ plantRecord(
     brief: 'Bound it',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
-    workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+    stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
     steps: { implement: { taskId: `t-${RUN}` } },
   }),
 );

@@ -38,7 +38,6 @@ const plantRun = (id: string, taskId: string | null, tries: { taskId: string; ca
     createdAt: '2026-10-07T12:00:00.000Z',
     workflowDir: path.join(ROOT, 'no-such-workflow'),
     place: { kind: 'folder' },
-    workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
     steps: { implement: { taskId, ...(tries.length ? { tries } : {}) } },
   } as Run;
   return Effect.runPromise(

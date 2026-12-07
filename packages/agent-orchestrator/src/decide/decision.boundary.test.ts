@@ -5,7 +5,7 @@
  *
  * Walked through the real engine over journals this file writes, and the git place. Its store is at `root`, given as `ENV`.
  */
-import { plantFactory, plantRecord, runKey, runsNow, plantMarker } from '../../testing.ts';
+import { plantFactory, plantRecord, runKey, runsNow, plantMarker, keepSteps } from '../../testing.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -143,7 +143,7 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
       brief: 'Decide it',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow,
+      stepsFiles: keepSteps(root, workflow),
       ...run,
     }),
   );
@@ -395,7 +395,7 @@ describe("a finished run's decision: what its branch touched, the lesson, the di
       id: 'r-dr',
       repo,
       baseRef: base,
-      workflow: [{ ...workflow[0], context: 1_000_000 }, workflow[1]],
+      stepsFiles: keepSteps(root, [{ ...workflow[0], context: 1_000_000 }, workflow[1]]),
       steps: { implement: { taskId: 't-dr-implement', branch }, review: { taskId: 't-dr-review', branch } },
     });
     const body = await decidable('r-dr');
@@ -427,7 +427,13 @@ describe("a run in flight is `running` and runs not one `git`: still running, an
         'no git call for a running run, on a branch git can read: a route that asked would have had an answer',
       );
       journal('t-d8-implement', [filed('t-d8-implement'), { kind: 'starting', at, attempt: 1 }, { kind: 'spawned', at, attempt: 1 }]);
-      writeRun({ id: 'r-d8', repo, baseRef: base, workflow: [workflow[0]], steps: { implement: { taskId: 't-d8-implement', branch } } });
+      writeRun({
+        id: 'r-d8',
+        repo,
+        baseRef: base,
+        stepsFiles: keepSteps(root, [workflow[0]]),
+        steps: { implement: { taskId: 't-d8-implement', branch } },
+      });
       assert.deepEqual(await decisionOf('r-d8'), { running: true });
       assert.equal(
         gitCount(),
@@ -483,7 +489,7 @@ describe('the commands a decision offers are bare `nemia` lines, by the state th
       id: 'r-d9',
       repo,
       baseRef: base,
-      workflow: looping,
+      stepsFiles: keepSteps(root, looping),
       steps: {
         implement: { taskId: 't-d9-implement-2', branch, tries: tries('implement') },
         review: { taskId: 't-d9-review-2', branch, tries: tries('review') },
@@ -536,7 +542,7 @@ describe('the commands a decision offers are bare `nemia` lines, by the state th
       id: 'r-d11',
       repo,
       baseRef: base,
-      workflow: denying,
+      stepsFiles: keepSteps(root, denying),
       steps: { implement: { taskId: 't-d11-implement', branch }, review: { taskId: null } },
     });
 
@@ -700,10 +706,10 @@ test('a run whose terminal steps both wait is decided on: each result branch rea
      * The same steps frozen on the record fan out: implement blocked with tokens still spawned is `failed` to `assess`, so the decision
      * is `nemia decide`'s own, its result branches both roots'.
      */
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'implement', after: [], body: 'Implement it.' },
       { name: 'tokens', after: [], body: 'Pick the colour tokens.' },
-    ],
+    ]),
     steps: {
       implement: { taskId: 't-d6-implement', branch: 'wf/r-d6/implement' },
       tokens: { taskId: 't-d6-tokens', branch: 'wf/r-d6/tokens' },

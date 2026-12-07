@@ -12,7 +12,7 @@
  * runner, a read of the templates or the library costing a few seconds a page.
  */
 import { root } from './harness.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -53,7 +53,7 @@ for (const id of RUNS)
       brief: `Page ${id}`,
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-02T06:00:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
       steps: { implement: { taskId: null } },
     }),
   );

@@ -5,7 +5,7 @@
  * afresh on every request. A boundary test: the run file and the capture are the job's own files, which the test engine has no model of.
  */
 import { root } from './harness.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -59,7 +59,10 @@ plantRecord(
     brief: 'Build it',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(-10),
-    workflow: ['build', 'review'].map((name) => ({ name, after: [], body: 'Build it.', workspace: 'folder' })),
+    stepsFiles: keepSteps(
+      root,
+      ['build', 'review'].map((name) => ({ name, after: [], body: 'Build it.', workspace: 'folder' })),
+    ),
     steps: { build: { taskId: 't-build' }, review: { taskId: 't-review' } },
   }),
 );

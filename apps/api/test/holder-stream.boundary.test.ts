@@ -26,7 +26,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { Layer, Logger } from 'effect';
 import { appOf, liveOf } from '../src/app.ts';
 import { bell, until, WAITED } from './waits.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 
 const HOLDER = path.join(import.meta.dirname, 'fixtures', 'holder-api.ts');
 const RUN = 'r-holder';
@@ -61,7 +61,7 @@ function writeRun(taskId: string) {
       brief: 'Follow the holder',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-10-20T12:00:00.000Z',
-      workflow: [{ name: STEP, after: [], body: 'do it.' }],
+      stepsFiles: keepSteps(root, [{ name: STEP, after: [], body: 'do it.' }]),
       steps: { [STEP]: { taskId } },
     }),
   );

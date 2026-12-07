@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { keysUnder, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
@@ -40,7 +40,7 @@ plantRecord(
     brief: 'Be judged',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-09-14T06:00:00.000Z',
-    workflow: [{ name: 'implement', after: [], body: 'implement it.' }],
+    stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'implement it.' }]),
     steps: { implement: { taskId: 't-implement' } },
   }),
 );

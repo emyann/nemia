@@ -21,6 +21,7 @@ import {
   runKey,
   runRecord,
   stepsOfRecord,
+  keepSteps,
 } from '../../testing.ts';
 
 const ROOT = scratch('wf-record-read-');
@@ -30,8 +31,14 @@ const { UnreadableRecord, acceptanceIn, approvalIn, askIn, roundAskIn, runsDir }
 
 fs.mkdirSync(runsDir(ROOT), { recursive: true });
 
-/** A repository run's record as the tick writes one today, frozen steps and all. */
-const aRecord = (id: string) =>
+/** The steps a record here freezes unless it is given its own: an implement, then a review. */
+const twoSteps = () => [
+  { name: 'implement', after: [], body: 'do it', harness: 'claude' },
+  { name: 'review', after: ['implement'], body: 'read it', harness: 'claude' },
+];
+
+/** A repository run's record as the tick writes one today, its `steps` kept in the frozen store and named by their digest. */
+const aRecord = (id: string, steps: readonly unknown[] = twoSteps()) =>
   ({
     id,
     repo: '/repo',
@@ -41,10 +48,7 @@ const aRecord = (id: string) =>
     isolate: true,
     brief: 'add a flag',
     workflowDir: '/repo/workflows/dev',
-    workflow: [
-      { name: 'implement', after: [], body: 'do it', harness: 'claude' },
-      { name: 'review', after: ['implement'], body: 'read it', harness: 'claude' },
-    ],
+    stepsFiles: keepSteps(ROOT, steps),
     steps: { implement: { taskId: `${id}-implement`, workspace: '/w/implement', branch: `wf/${id}/implement` }, review: { taskId: null } },
     createdAt: '2026-09-01T00:00:00.000Z',
   }) satisfies Record<string, unknown>;
@@ -66,25 +70,24 @@ const refusalOf = (id: string) => {
 
 const FIX = 'Only the tick writes a record: if a person or another program edited it, put it back as the tick wrote it';
 
-/** A frozen step with the agent it names, as the parser resolves one: what each refusal below breaks one field of. */
-const withAgent = (id: string) => {
-  const record = aRecord(id);
-  (record.workflow as Array<Record<string, unknown>>)[1] = {
-    name: 'review',
-    after: ['implement'],
-    body: 'read it',
-    harness: 'claude',
-    tools: ['Read'],
-    retries: 2,
-    gate: true,
-    output: {
-      file: 'review.json',
-      schema: { type: 'object', properties: { verdict: { type: 'string' } }, required: ['verdict'], additionalProperties: false },
-    },
-    agent: { name: 'reviewer', keys: ['gate'], body: 'You review.', given: { gate: 'true' }, skills: ['look'], harnessPrompt: 'keep' },
-  };
-  return record satisfies Record<string, unknown>;
+/** A frozen step with the agent it names, as the parser resolves one. */
+const agentStep = {
+  name: 'review',
+  after: ['implement'],
+  body: 'read it',
+  harness: 'claude',
+  tools: ['Read'],
+  retries: 2,
+  gate: true,
+  output: {
+    file: 'review.json',
+    schema: { type: 'object', properties: { verdict: { type: 'string' } }, required: ['verdict'], additionalProperties: false },
+  },
+  agent: { name: 'reviewer', keys: ['gate'], body: 'You review.', given: { gate: 'true' }, skills: ['look'], harnessPrompt: 'keep' },
 };
+
+/** A record whose review is `agentStep`. */
+const withAgent = (id: string) => aRecord(id, [twoSteps()[0] ?? {}, agentStep]);
 
 /** A record with one try on `implement` whose cause is `cause`, or none. */
 const withTry = (id: string, cause?: string) => {
@@ -136,16 +139,14 @@ describe("a record the tick did not write is refused by `runRecord` at its field
   });
   test('the step with every key right reads as it was frozen; a record with no `factory` is in the default one', () => {
     put('r-agent', withAgent('r-agent'));
-    assert.deepEqual(stepsOfRecord(ROOT, 'r-agent')[1], (withAgent('r-agent').workflow as unknown[])[1], 'read as it was frozen');
+    assert.deepEqual(stepsOfRecord(ROOT, 'r-agent')[1], agentStep, 'read as it was frozen');
     put('r-nofactory', aRecord('r-nofactory'));
     assert.equal('factory' in runRecord(ROOT, 'r-nofactory'), false);
     put('r-other', { ...aRecord('r-other'), factory: 'acme' });
     assert.equal(runRecord(ROOT, 'r-other').factory, 'acme');
   });
   test('a run frozen with a step that worked in the repository checkout (`workspace: base`, retired) still reads', () => {
-    const record = aRecord('r-retired');
-    (record.workflow as Array<Record<string, unknown>>)[0].workspace = 'base';
-    put('r-retired', record);
+    put('r-retired', aRecord('r-retired', [{ ...twoSteps()[0], workspace: 'base' }, ...twoSteps().slice(1)]));
     assert.equal(runRecord(ROOT, 'r-retired').id, 'r-retired');
     dropRecord(ROOT, runKey('r-retired'));
   });
@@ -191,9 +192,7 @@ test('`listRuns` lists the run `kept` answers for an id as given, its record nev
 });
 
 test("what the tick does not name survives a read and a rewrite: a key on the record and on a frozen step, and a git record's `placeSkill`", () => {
-  const record: Record<string, unknown> = { ...aRecord('r-newer'), fromANewerWf: { kept: true } };
-  (record.workflow as Array<Record<string, unknown>>)[0].aNewStepKey = 3;
-  put('r-newer', record);
+  put('r-newer', { ...aRecord('r-newer', [{ ...twoSteps()[0], aNewStepKey: 3 }, ...twoSteps().slice(1)]), fromANewerWf: { kept: true } });
   assert.ok(rewriteRun(ROOT, runRecord(ROOT, 'r-newer')));
   const written = JSON.parse(recordText(ROOT, runKey('r-newer')) ?? '') as Record<string, unknown>;
   assert.deepEqual(written.fromANewerWf, { kept: true });

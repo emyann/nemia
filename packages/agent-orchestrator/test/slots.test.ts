@@ -8,7 +8,7 @@
  *
  * The store is the file's own at `ROOT`, given as `ENV`; each test names its `WF_MAX_RUNS` on a copy of it, and no pass has written a cap.
  */
-import { plantRecord, runKey, runRecord, runsNow } from '../testing.ts';
+import { plantRecord, runKey, runRecord, runsNow, keepSteps } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { settingsOf, type Env } from '../src/config/config.store.ts';
 import { describe, test } from 'vitest';
@@ -111,7 +111,7 @@ function writeRun(id: string, minute: number, steps: Record<string, object>) {
       createdAt: at(minute),
       workflowDir: path.join(ROOT, 'no-such-workflow'),
       place: { kind: 'folder' },
-      workflow: WORKFLOW,
+      stepsFiles: keepSteps(ROOT, WORKFLOW),
       steps,
     }),
   );

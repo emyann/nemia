@@ -189,12 +189,32 @@ export function keptSteps(steps: readonly unknown[]) {
 }
 
 /**
+ * `steps` kept in the frozen store of the store at `root`, as `keptSteps` keeps them: what the seed writes before the api serves it.
+ * @param root The store's root folder.
+ * @param steps The steps to keep.
+ */
+export function keptStepsAt(root: string, steps: readonly unknown[]) {
+  return inApi('return t.keepSteps(input.root, input.steps);', { root, steps });
+}
+
+/**
  * The record of the run `id` in the seeded store written as `text`, over the one there or none: what a page plants or changes.
  * @param id The run's id.
  * @param text The record's text.
  */
 export function storeRecord(id: string, text: string) {
   inApi('t.plantRecord(root, t.runKey(input.id), input.text);', { id, text });
+}
+
+/**
+ * The record of the run `id` planted in the store at `root` as `text`, as `storeRecord` plants it: what the seed writes before the api
+ * serves it.
+ * @param root The store's root folder.
+ * @param id The run's id.
+ * @param text The record's text.
+ */
+export function storeRunAt(root: string, id: string, text: string) {
+  inApi('t.plantRecord(input.root, t.runKey(input.id), input.text);', { root, id, text });
 }
 
 /**

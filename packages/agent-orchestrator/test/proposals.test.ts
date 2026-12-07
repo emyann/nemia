@@ -30,7 +30,7 @@ import { ProposalDoor, proposalKeyspace } from '../src/proposal/proposal.store.t
 import { currentOf } from '../src/propose/current.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import { clusterRoleBindingPut, roleBindingGet, roleBindingPut, roleBindingRemove, roleGet, rolePut } from '../src/role/role.verb.ts';
-import { plantFactory, writeStatus } from '../testing.ts';
+import { keepSteps, plantFactory, writeStatus } from '../testing.ts';
 import { confirmedFile, writeProposed } from '../src/auto/auto.store.ts';
 import { POLICY_CONFIRM, policyListOf } from '../src/auto/auto.verb.ts';
 import { ruleWords } from '../src/auto/auto.ts';
@@ -96,7 +96,7 @@ const plantRun = (id: string, factoryName: string) =>
         createdAt: '2026-11-01T08:00:00.000Z',
         workflowDir: path.join(ROOT, 'no-such-workflow'),
         place: { kind: 'folder' },
-        workflow: [{ name: 'design', after: [], body: 'Design it.' }],
+        stepsFiles: keepSteps(ROOT, [{ name: 'design', after: [], body: 'Design it.' }]),
         steps: {},
         factory: factoryName,
       } as never),

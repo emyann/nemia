@@ -9,7 +9,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { plantRawRecord, runRecord, stepsOfRecord } from '../testing.ts';
+import { keepSteps, plantRawRecord, plantRecord, recordText, runRecord, stepsOfRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
@@ -124,5 +124,58 @@ describe('a store kept before steps were named by digest is converted when it is
     const head = await Effect.runPromise(keyspace.head);
     runRecord(other, OLD);
     assert.equal(await Effect.runPromise(keyspace.head), head);
+  });
+});
+
+describe("a test plants a run's steps as the store keeps them", () => {
+  const STEPS = [{ name: 'build', after: [], body: 'Build it.' }];
+  const record = (id: string) => ({
+    id,
+    place: { kind: 'folder' },
+    workspace: ROOT,
+    brief: 'b',
+    createdAt: '2026-12-07T00:00:00.000Z',
+    workflowDir: team(),
+    steps: {},
+  });
+
+  test('plantRecord refuses a record that holds its steps in `workflow`, and writes nothing', () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    assert.throws(
+      () => plantRecord(root, runKey('r-inline'), JSON.stringify({ ...record('r-inline'), workflow: STEPS })),
+      (err) => err instanceof Error,
+    );
+    assert.equal(recordText(root, runKey('r-inline')), undefined, 'no record was planted');
+  });
+
+  test('a record whose steps keepSteps kept reads them from the frozen store', () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    plantRecord(root, runKey('r-kept'), JSON.stringify({ ...record('r-kept'), stepsFiles: keepSteps(root, STEPS) }));
+    assert.deepEqual(
+      stepsOfRecord(root, 'r-kept').map((step) => step.name),
+      ['build'],
+    );
+  });
+
+  test('the keyspace refuses to let go of the steps a planted record names, as it refuses for a record the Run door wrote', async () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    const hex = keepSteps(root, STEPS);
+    plantRecord(root, runKey('r-pointing'), JSON.stringify({ ...record('r-pointing'), stepsFiles: hex }));
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
+    assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
+  });
+
+  test("the keyspace refuses to let go of a planted record's kept agents, as of its steps, as the Run door points to every digest it names", async () => {
+    const root = scratch('wf-frozen-steps-planted-');
+    const agents = keepSteps(root, [{ name: 'agents', after: [], body: 'Kept as an agent folder.' }]);
+    plantRecord(
+      root,
+      runKey('r-agents'),
+      JSON.stringify({ ...record('r-agents'), stepsFiles: keepSteps(root, STEPS), agentFiles: { build: agents } }),
+    );
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(agents), { verb: 'delete', expected: null, value: '' })));
+    assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
 });

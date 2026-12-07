@@ -5,7 +5,7 @@ import { openFold, partOf, photograph, themeOf, widthPast } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FACTORIES, FOLDER } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storeRecord } from '../world.ts';
+import { dropStoredRun, OUT, store, storeRecord, keptSteps } from '../world.ts';
 
 /** The run the page writes, its steps not filed, and the words each layer of `write` was frozen with. */
 const LAYERED = {
@@ -92,7 +92,7 @@ function written(id: string = LAYERED.id, rules: string | null = null) {
     workspace: work,
     brief: LAYERED.brief,
     workflowDir: path.join(store!, FOLDER.workflow),
-    workflow: [write, review],
+    stepsFiles: keptSteps([write, review]),
     createdAt: new Date().toISOString(),
     steps: { write: { taskId: null }, review: { taskId: null } },
   };

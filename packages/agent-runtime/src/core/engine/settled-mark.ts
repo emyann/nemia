@@ -116,7 +116,10 @@ export const filesMarks = (root: string, journalFile: (taskId: string) => string
   return {
     /** The marks of tasks whose journal is the size it was when the mark was written; the file read once, a stat for each task. */
     marked: () => [...lastLines(textOf(file)).values()].flatMap((line) => markOf(line, sizeOf(journalFile(line.taskId))) ?? []),
-    /** One line for each of `marks` whose journal exists, with its size now, appended in one write; each journal is stat'd under the feed's lock, where `forget` cannot run between. */
+    /**
+     * One line for each of `marks` whose journal exists, with its size now, appended in one write; each journal is stat'd under
+     * the feed's lock, where `forget` cannot run between.
+     */
     mark: (marks: readonly SettledMark[]) => {
       withFeedLock(
         root,

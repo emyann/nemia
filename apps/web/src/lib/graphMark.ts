@@ -40,9 +40,9 @@ export const flowSteps = (run: {
 
 /**
  * What each size draws by, in pixels: the column pitch `px` (at S it holds a step's name of nine letters, `implement`, and the gap of eight
- * pixels between two names: `namesApart` in `contracts/graph-mark.contract.ts`), the row pitch `py`, the node's scale `k` and its half-size in whole
- * pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its names
- * `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
+ * pixels between two names: `namesApart` in `contracts/graph-mark.contract.ts`), the row pitch `py`, the node's scale `k` and its
+ * half-size in whole pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its
+ * names `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
  * pitch where each row's names stand at its nodes' side.
  */
 export const GEOMETRY = {

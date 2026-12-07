@@ -218,7 +218,8 @@ async function cardSays(page: Page, run: WaitingRun) {
   if (!now) throw new Refused(`${run.id}, which waits on you, has a step it is on now`);
   await expectCount(card.locator('[data-now-word]'), 0, `the card of ${run.id} names its step in its graph, with no chip`);
   await expectCount(card.locator(`[data-run-steps] [data-step="${now.step}"]`), 1, `the graph of ${run.id} draws its step now`);
-  if ((await card.getAttribute('data-tone')) !== 'yours') throw new Refused(`the card of ${run.id} is drawn in yellow, the tone of a run that waits on you`);
+  if ((await card.getAttribute('data-tone')) !== 'yours')
+    throw new Refused(`the card of ${run.id} is drawn in yellow, the tone of a run that waits on you`);
   const actions = await card.locator('[data-approve], [data-answer]').count();
   if (actions > 0)
     await expectCount(card.locator('[data-now-words]'), 0, `the card of ${run.id} leaves what is asked to its Approve or Answer`);
@@ -1143,13 +1144,17 @@ async function rowsAlign(page: Page) {
   for (const edge of ['title', 'graph'] as const) {
     const at = rows.map((row) => row[edge]);
     if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
-      throw new Refused(`every ${edge} of a row in flight stands at one left edge — ${rows.map((row) => `${row.id} ${row[edge]}`).join(', ')}`);
+      throw new Refused(
+        `every ${edge} of a row in flight stands at one left edge — ${rows.map((row) => `${row.id} ${row[edge]}`).join(', ')}`,
+      );
   }
   for (const row of rows) {
     if (row.marksLeft !== null && row.marksLeft < row.graphRight - 1)
       throw new Refused(`the marks of ${row.id} stand beside its graph, not over it — ${row.marksLeft} against ${row.graphRight}`);
     if (row.marksRight !== null && row.marksRight > row.room + 1)
-      throw new Refused(`the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`);
+      throw new Refused(
+        `the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`,
+      );
   }
   const ends = rows.map((row) => Math.max(row.graphRight, row.marksRight ?? 0));
   const widest = Math.max(...ends);
@@ -1163,8 +1168,7 @@ async function rowsAlign(page: Page) {
     if (row.under) {
       if (Math.abs(note.left - (row.title ?? 0)) > 1 || note.top < row.titleBottom - 1)
         throw new Refused(`under 36rem the note of ${row.id} stands under its title — note ${note.left}, title ${row.title}`);
-    } else if (note.left <= (row.title ?? 0))
-      throw new Refused(`the note of ${row.id} stands beside its title, right of it`);
+    } else if (note.left <= (row.title ?? 0)) throw new Refused(`the note of ${row.id} stands beside its title, right of it`);
   }
   const cut = rows.filter((row) => row.scrolls).map((row) => row.id);
   if (cut.length) throw new Refused(`no graph scrolls inside its box — ${cut.join(', ')}`);

@@ -106,18 +106,20 @@ function Where({
  * where `workflowPage` is given, linked as `WorkflowLink` links it (`workflowTarget`); then, past a thin divider and a tag mark, its
  * own labels, quiet (`QuietLabels`). A run with no labels of its own draws neither the divider nor the mark. `whole`, the run's panel's
  * head: its whole id, and its labels on a line of their own, each `key=value`. `labels` false leaves the labels out, as a card at md
- * does.
+ * does. `wrap` lets its groups fall onto a second line where the room is narrow, as a row's first cell has it.
  */
 export function RunMeta({
   run,
   workflowPage,
   whole = false,
   labels = true,
+  wrap = false,
 }: {
   run: { id: string; factory: string | null; workflowDir: string; labels: Readonly<Record<string, string>> };
   workflowPage?: WorkflowPageAddress | null;
   whole?: boolean;
   labels?: boolean;
+  wrap?: boolean;
 }) {
   const labelled = labels && Object.keys(run.labels).some((key) => !CLOSED_LABEL_KEYS.includes(key));
   const where = <Where factory={namespaceOf(run.factory)} workflowDir={run.workflowDir} workflowPage={workflowPage} />;
@@ -148,7 +150,7 @@ export function RunMeta({
       component="span"
       colorRole="on-surface-variant"
       data-run-meta
-      className="flex min-w-0 items-center gap-3.5 font-medium whitespace-nowrap"
+      className={cn('flex min-w-0 items-center gap-3.5 font-medium whitespace-nowrap', wrap && 'flex-wrap gap-y-1')}
     >
       <CopyId id={run.id} short />
       {where}

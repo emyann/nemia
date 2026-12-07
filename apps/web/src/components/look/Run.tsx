@@ -263,11 +263,7 @@ const marksWidthOf = (run: PartRun, among: readonly PartRun[]) => {
  */
 export function nowColumnWidth(runs: readonly PartRun[], among: readonly PartRun[] = runs) {
   const marks = runs.map((run) => marksWidthOf(run, among)).reduce((most, one) => (one > most ? one : most), 0);
-  return (
-    graphColumn(runs.map((run) => markWidthOf(run, 's'))) +
-    (marks > 0 ? MARKS_GAP + marks : 0) +
-    CELL_SIDES
-  );
+  return graphColumn(runs.map((run) => markWidthOf(run, 's'))) + (marks > 0 ? MARKS_GAP + marks : 0) + CELL_SIDES;
 }
 
 /**
@@ -306,7 +302,7 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
               </span>
             )}
             <span {...saying('id', 'where', 'labels')} className="flex min-w-0 @xl:col-start-1">
-              <RunMeta run={run} />
+              <RunMeta run={run} wrap />
             </span>
             <span className="flex min-w-0 items-center gap-3.5 @xl:col-start-1">
               <span data-clock className="inline-flex items-center gap-1.5 whitespace-nowrap">

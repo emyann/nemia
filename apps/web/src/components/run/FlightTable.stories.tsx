@@ -65,12 +65,12 @@ export const InFlight: Story = {
 };
 
 /**
- * The same list at 720 wide, the width of a tablet's column: the table keeps its least width and scrolls sideways inside its frame, never
+ * The same list at 560 wide, a phone held sideways: the table keeps its least width and scrolls sideways inside its frame, never
  * the page; and where the first cell is under 36rem, each row's note stands under its title, not beside it.
  */
 export const Narrow: Story = {
   render: (args) => (
-    <div style={{ width: 720 }}>
+    <div style={{ width: 560 }}>
       <FlightTable {...args} />
     </div>
   ),

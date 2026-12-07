@@ -11,8 +11,8 @@
  *
  * The tests share the store, in order: a test that adds to it comes after those that only read it.
  *
- * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` judges in full every run a pass
- * answers from its memo of runs at rest; each pass here is handed a fresh memo, so none is.
+ * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against
+ * the records; each pass here is handed a fresh memo, so none is.
  */
 import {
   acceptKey,
@@ -236,7 +236,7 @@ const store = async () => {
 let built: ReturnType<typeof store> | undefined;
 const theStore = () => (built ??= store());
 
-/** One pass of the tick over the store, metered, a fresh memo of runs at rest given so every run is judged in full. */
+/** One pass of the tick over the store, metered, a fresh working set given so every run is judged in full. */
 const onePass = async (b: ReturnType<typeof board>) => {
   b.reads.clear();
   b.writes.clear();

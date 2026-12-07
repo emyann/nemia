@@ -23,7 +23,6 @@ const recent = (k: number, ms: number, runs: number) => ({
   at: new Date(Date.UTC(2026, 9, 5, 10, 0, k)).toISOString(),
   ms,
   records: runs,
-  rested: 0,
   reads: 2,
   runs,
   tasks: 1,

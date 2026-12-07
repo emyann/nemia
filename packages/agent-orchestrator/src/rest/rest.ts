@@ -17,7 +17,6 @@ import { asksPrefix, runKey, runMarkKey, saidPrefix } from '../runs/run-keys.ts'
 import type { Assessment } from '../tick/assess.ts';
 import type { Informed } from '../../contracts/informed.contract.ts';
 import type { HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
-import type { LeavesWorkingSet } from '../../contracts/working-set.contract.ts';
 
 /**
  * What one pass of a run read and did, as `advance` knows it once it has decided — every fact that says the next pass, with the same
@@ -182,11 +181,3 @@ export const STAMPED_KEYS: Readonly<Record<InputsWatchedBy<'stamp'>, string>> = 
   released: runMarkKey('<id>', 'released'),
   asks: asksPrefix('<id>'),
 };
-
-/**
- * Whether a run leaves the run controller's working set after its reconcile: finished, and owed nothing more
- * (`contracts/working-set.contract.ts`).
- * @param run What the reconcile read of the run.
- */
-export const leavesWorkingSet: LeavesWorkingSet = (run) =>
-  run.finished && run.statusSettled && run.statsSettled && run.worktreeSettled && run.feedSaid;

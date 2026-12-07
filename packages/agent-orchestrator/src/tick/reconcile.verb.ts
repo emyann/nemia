@@ -110,7 +110,6 @@ export const kept = (ws: WorkingSet, judging: Judging) => {
     ws.reconciled.set(id, advanced);
     ws.reported.set(id, advanced);
     ws.unjudged.delete(id);
-    ws.filed += advanced.filed.length;
   }
   for (const [id, why] of judging.unjudged) {
     ws.unjudged.set(id, why);

@@ -2,7 +2,8 @@
  * The run controller's working set: what the daemon holds in memory of the runs not finished — each run's record as last read, the
  * judgement of it that last reconcile made (`Advanced`), the stamp it was read at, the runs reconciled and the runs gone since the feed
  * last said them, where the engine's feed was last read to, and what the place read last of each result branch (`StandingMemo`). A
- * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `src/rest/rest.ts`); it comes back only by a write that names
+ * finished run leaves once nothing more is owed of it (`leavesWorkingSet`, `src/tick/working-set.ts`); it comes back only by a write
+ * that names
  * it. A cache of what the store holds, never a source of truth: nothing is written for it, and a restarted daemon starts with none and
  * loads every run the store marks open. A verb: in process memory, reading no file.
  */
@@ -39,8 +40,6 @@ export type WorkingSet = {
   readonly cardRuns: Map<string, Run>;
   /** Where the engine's feed was last read to; undefined until it is first read. */
   cursor: number | undefined;
-  /** How many tasks the reconciles filed since the engine last ticked. */
-  filed: number;
   /** What the place read last of each result branch. */
   readonly standing: StandingMemo;
   /** Where the branches stood as the reconcile of this step read them, which the store step of the same step takes as its own. */
@@ -70,7 +69,6 @@ export const freshWorkingSet = (hubs: { finished?: PubSub.PubSub<string>; settle
     finishing: new Set(),
     cardRuns: new Map(),
     cursor: undefined,
-    filed: 0,
     standing: freshStandingMemo(),
     stood: undefined,
     statsTried: new Map(),

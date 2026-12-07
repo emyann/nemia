@@ -64,6 +64,8 @@ const plantedRuns = async () => {
  * @param reports What each engine pass reports beside the quiet one, one each pass, the last repeating.
  * @param drive What the test does while the controller runs.
  */
+let unreadable: string | undefined;
+
 const controlled = (
   t: Parameters<typeof until>[0],
   reports: readonly Partial<typeof QUIET>[],
@@ -105,7 +107,12 @@ const controlled = (
               Effect.sync(() => void read.push(String(args[0]))),
             ),
           find: (...args: Parameters<typeof real.runs.find>) =>
-            Effect.tap(real.runs.find(...args), (run) => Effect.sync(() => void (run !== undefined && found.push(run.brief)))),
+            Effect.tap(
+              String(args[0]) === unreadable
+                ? Effect.fail(new Invalid({ message: 'the record does not read: nemia doctor' }))
+                : real.runs.find(...args),
+              (run) => Effect.sync(() => void (run !== undefined && found.push(run.brief))),
+            ),
         },
       };
       yield* Effect.forkChild(
@@ -156,6 +163,7 @@ test('a write that names no run brings the step across runs alone, reconciling n
 });
 
 test('a write of the status the controller alone writes wakes nothing', WAITED, async (t) => {
+  emptyRuns(ROOT);
   await controlled(t, [{}], async ({ clock, passes, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     publish('/registry/runstatus/a');
@@ -205,7 +213,32 @@ test('a record changed with no write announced is read at the backstop and not b
   });
 });
 
+test('a run whose record does not read is tried again alone, and the runs batched with it are reconciled', WAITED, async (t) => {
+  const [first, second] = await plantedRuns();
+  unreadable = first;
+  try {
+    await controlled(t, [{}], async ({ clock, passes, seen }) => {
+      await until(
+        t,
+        () => seen().flat().includes(second) && clock.asked.includes(1_000),
+        'the run beside it reconciled, the failing one waiting',
+        {
+          bell: clock.bell,
+        },
+      );
+      assert.ok(!seen().flat().includes(first), 'the run that fails is reconciled in no pass');
+      const before = passes();
+      unreadable = undefined;
+      await clock.adjust(1_000);
+      await until(t, () => seen().slice(before).flat().includes(first), 'the failing run, read again after its wait', { bell: clock.bell });
+    });
+  } finally {
+    unreadable = undefined;
+  }
+});
+
 test('with no run and nothing unsettled, the loop reads nothing between backstops', WAITED, async (t) => {
+  emptyRuns(ROOT);
   await controlled(t, [{}], async ({ clock, passes }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     await clock.adjust(29_999);

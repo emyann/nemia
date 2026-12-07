@@ -657,7 +657,7 @@ export type RunStore = {
     readonly settle: (run: Run, spent: Spent) => boolean;
     /**
      * Each run's stamp: a text that changes whenever anything a pass reads of the run changes — its record, a person's file, an ask — and
-     * that the memo of runs at rest compares. Taken before the pass reads the records, so a change between the two is never missed; a pass
+     * that the open mark is closed against. Taken before the pass reads the records, so a change between the two is never missed; a pass
      * reads no record whose stamp holds.
      */
     readonly stamps: () => Map<string, string>;

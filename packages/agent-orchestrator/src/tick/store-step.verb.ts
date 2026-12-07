@@ -54,7 +54,7 @@ import { ProposalsAct } from '../apply/act.verb.ts';
 import type { RunState } from '../apply/apply.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { freeable } from '../forget/prune/prune.ts';
-import { leavesWorkingSet } from '../rest/index.ts';
+import { leavesWorkingSet } from './working-set.ts';
 import { informedAndObserved, judged, judgingOf, kept } from './reconcile.verb.ts';
 import { openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';

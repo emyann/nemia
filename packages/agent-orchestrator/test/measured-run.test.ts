@@ -83,7 +83,7 @@ const MEASURED = {
   'ship.md': '---\nafter: review\nplace: git\ngate: true\ncheck: npm test\n---\nSay what the run changed, and sign off with its message.\n',
 };
 
-/** A daemon's life: its memo of runs at rest, and the spans its passes leave, kept by a tracer of the test's own. */
+/** A daemon's life: its working set, and the spans its passes leave, kept by a tracer of the test's own. */
 const daemon = () => {
   const spans: Tracer.NativeSpan[] = [];
   const tracer = Tracer.make({

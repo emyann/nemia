@@ -8,9 +8,11 @@
  * not at all.
  *
  * It is the one writer of each run's status record (`/registry/runstatus/<id>`) and of a proposal's phase. A step that fails with a refusal
- * is said in the log and its keys are added again after a wait that doubles on each failure (`addRateLimited`) until one succeeds
- * (`forget`); anything else it dies of ends the loop. The runs a person's hold, an assignee or a wait keeps from rest come back after the
- * daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`), since nothing writes when only the clock moves them. A step that moved the
+ * is said in the log and tried again key by key (each run alone, the step across runs and the engine's tick together), so a run that
+ * cannot be read does not hold the others; each key that fails is added again after a wait that doubles on each failure
+ * (`addRateLimited`) until one succeeds (`forget`); anything else it dies of ends the loop. The runs a person's hold, an assignee or a
+ * wait keeps from rest come back after the daemon's interval (`nemia up [ms]`, `DEFAULT_EVERY_MS`), since nothing writes when only the
+ * clock moves them. A step that moved the
  * runtime — it filed, admitted or acted (`passMoved`) — ticks it again at once, after the floor, so the hand-off of a filed task (filed,
  * admitted, started, a step each) takes the floor between steps, not the backstop; and while any task of the runtime is not settled it
  * ticks every interval, which names the runs whose tasks moved.
@@ -25,7 +27,7 @@ import { EngineService } from '../runtime-client.ts';
 import { StoreWrites } from '../pace/pace.store.ts';
 import { AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS_BUILT, RUNSTATUS_PREFIX, runOfKey } from '../runs/run-keys.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { tickStep, type Pass, type TickOptions } from '../tick/tick.verb.ts';
+import { tickStep, type Pass, type TickOptions, type TickPlan } from '../tick/tick.verb.ts';
 import { workingSetOf } from '../tick/working-set.verb.ts';
 import { withProposalsPass } from '../apply/pass.verb.ts';
 import { makeWorkQueue } from '../workqueue/workqueue.store.ts';
@@ -71,6 +73,58 @@ const startsFailed = (pass: Pass) =>
 
 /** The prefixes whose writes wake nothing: what this controller writes itself, and what no decision reads. */
 const QUIET = [RUNSTATUS_PREFIX, AUDITEVENTS_PREFIX, OPENRUNS_PREFIX, OPEN_MARKS_BUILT];
+
+/** The run controller's work queue: what `makeWorkQueue` makes. */
+type Queue = Effect.Success<ReturnType<typeof makeWorkQueue>>;
+
+/**
+ * The keys taken, stepped together once and, where that fails, each run alone and the step across runs and the engine's tick together,
+ * so a run that cannot be read waits on its own and the runs batched with it are reconciled. Each key stepped is forgotten and done, each
+ * key that failed is added again after the wait its failures call for, and each step that went through is reported (`afterPass`).
+ * @param queue The queue the keys were taken from.
+ * @param given What each step is given.
+ * @param every The daemon's interval.
+ * @param afterPass Run after each step, given what the step did.
+ * @param keys The keys taken together.
+ */
+const keysStepped = Effect.fnUntraced(function* (
+  queue: Queue,
+  given: TickOptions,
+  every: Duration.Input,
+  afterPass: (pass: Pass) => Effect.Effect<void>,
+  keys: readonly string[],
+) {
+  const isRun = (k: string) => k !== STORE_KEY && k !== ENGINE_KEY;
+  const stepOf = (these: readonly string[]) => {
+    const plan = { ids: these.filter(isRun), engine: these.includes(ENGINE_KEY), store: these.includes(STORE_KEY) } satisfies TickPlan;
+    return Effect.map(Effect.result(withProposalsPass(tickStep(given, plan))), (stepped) => ({ plan, stepped }));
+  };
+  const done = (these: readonly string[], plan: TickPlan, success: Effect.Success<ReturnType<typeof tickStep>>) =>
+    Effect.gen(function* () {
+      const { pass, again, unsettled } = success;
+      for (const key of these) yield* Effect.andThen(queue.forget(key), queue.done(key));
+      yield* afterPass(pass);
+      for (const id of again) yield* queue.addAfter(id, every);
+      if (startsFailed(pass)) yield* queue.addAfter(STORE_KEY, every);
+      if (passMoved(movesOf(pass))) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
+      else if (plan.engine && unsettled) yield* queue.addAfter(ENGINE_KEY, every);
+    });
+  const refused = (these: readonly string[], message: string) =>
+    Effect.gen(function* () {
+      yield* Effect.logWarning(`the run controller's step failed, and its ${these.length} key(s) are tried again after a wait: ${message}`);
+      for (const key of these) yield* Effect.andThen(queue.addRateLimited(key), queue.done(key));
+    });
+  const whole = yield* stepOf(keys);
+  if (whole.stepped._tag === 'Success') return yield* done(keys, whole.plan, whole.stepped.success);
+  const others = keys.filter((k) => !isRun(k));
+  const parts = [...keys.filter(isRun).map((k) => [k]), ...(others.length > 0 ? [others] : [])];
+  if (parts.length === 1) return yield* refused(keys, whole.stepped.failure.message);
+  for (const part of parts) {
+    const alone = yield* stepOf(part);
+    if (alone.stepped._tag === 'Success') yield* done(part, alone.plan, alone.stepped.success);
+    else yield* refused(part, alone.stepped.failure.message);
+  }
+});
 
 /**
  * The run controller, for as long as it runs: `beforePass`, a step over the keys taken, `afterPass` on what it did, then the next keys.
@@ -133,26 +187,7 @@ export const runController = <E>(
           const keys = yield* takeAll;
           const began = yield* Clock.currentTimeMillis;
           yield* beforePass;
-          const plan = {
-            ids: keys.filter((k) => k !== STORE_KEY && k !== ENGINE_KEY),
-            engine: keys.includes(ENGINE_KEY),
-            store: keys.includes(STORE_KEY),
-          };
-          const stepped = yield* Effect.result(withProposalsPass(tickStep(given, plan)));
-          if (stepped._tag === 'Failure') {
-            yield* Effect.logWarning(
-              `the run controller's step failed, and its ${keys.length} key(s) are tried again after a wait: ${stepped.failure.message}`,
-            );
-            for (const key of keys) yield* Effect.andThen(queue.addRateLimited(key), queue.done(key));
-            return;
-          }
-          const { pass, again, unsettled } = stepped.success;
-          for (const key of keys) yield* Effect.andThen(queue.forget(key), queue.done(key));
-          yield* afterPass(pass);
-          for (const id of again) yield* queue.addAfter(id, every);
-          if (startsFailed(pass)) yield* queue.addAfter(STORE_KEY, every);
-          if (passMoved(movesOf(pass))) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
-          else if (plan.engine && unsettled) yield* queue.addAfter(ENGINE_KEY, every);
+          yield* keysStepped(queue, given, every, afterPass, keys);
           const left = floor - ((yield* Clock.currentTimeMillis) - began);
           if (left > 0) yield* Effect.sleep(left);
         }),

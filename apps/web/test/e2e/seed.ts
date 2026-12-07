@@ -1643,7 +1643,6 @@ const PASS = {
     bytes: 812_000,
     spawned: 1,
     overheadMs: 0.4,
-    rested: 0,
     runs: 12,
     tasks: 3,
     queued: 1,

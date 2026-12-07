@@ -1,8 +1,8 @@
 /**
  * Pools by subscription, at shipped defaults, through the client's `engine(ENV)`, which files every task `queued` and hands the
  * runtime its ceiling and pools, and `tick()`, whose engine pass admits. `WF_MAX_CONCURRENT` is unset, so the ceiling is 2 on every pass.
- * The store is the test's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` judges in full every run a pass answers from
- * its memo of runs at rest, and a difference throws (`verifyRest` in tick.verb.ts).
+ * The store is the test's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against
+ * the records, and a difference throws (`verifyRest` in tick.verb.ts).
  *
  * A fake `claude` (`gatedJob`, the job's Claude Code) and `codex` first on PATH run until the test opens their gate — a file named for
  * the task's id, which is its brief — and `claude agents` prints a registry and counts itself. The tasks are filed straight through the

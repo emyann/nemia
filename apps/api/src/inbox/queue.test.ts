@@ -494,7 +494,6 @@ const PASS = {
   bytes: 812_000,
   spawned: 1,
   overheadMs: 0.4,
-  rested: 0,
   phases: Object.fromEntries(
     PHASES.map((p, k) => [p, { ms: k * 10, calls: 1, bytes: p === 'journals' ? 812_000 : 0, reads: 1, spawned: p === 'observe' ? 1 : 0 }]),
   ),

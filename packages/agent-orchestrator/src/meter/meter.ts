@@ -51,8 +51,7 @@ export type HarnessCost = { calls: number; ms: number; listed: number; spawned: 
 /**
  * What one pass cost. `ms` is its time, measured apart from the phases, which add up to it less the counting done inside the pass.
  * `records` is the run records it read, `bytes` and `spawned` its totals, and `overheadMs` what measuring took — the counting inside the
- * pass, and composing this after it and writing it down — so that the meter's own cost is measured too. `rested` is the runs the pass
- * answered from its memo of runs at rest (`rest.ts`), reading neither their tasks nor git for them. Beside the time, what the pass saw
+ * pass, and composing this after it and writing it down — so that the meter's own cost is measured too. Beside the time, what the pass saw
  * (`Seen`): the runs the store listed to it, the tasks the runtime reported on its pass, and the sessions of those queued and admitted.
  * `unobserved` is why the runtime could not read a harness on the pass (`Pass.unobserved`), written only when it could not.
  */
@@ -65,7 +64,6 @@ export type PassCost = Seen & {
   bytes: number;
   spawned: number;
   overheadMs: number;
-  rested: number;
   unobserved?: readonly string[];
 };
 
@@ -246,8 +244,7 @@ export const breakdownLines = (c: PassCostRead) => {
     );
   return [
     `the last pass, at ${c.at}: ${msWord(c.ms)} ms, ${plural(c.records, 'run record')} read, ${bytesWord(c.bytes)} read, ${plural(c.spawned, 'process', 'processes')} started` +
-      (c.rested ? `, ${plural(c.rested, 'run')} at rest answered from memory` : ''),
-    line(head),
+      line(head),
     ...rows.map(line),
     ...seenLines(c),
     ...(harnesses.length ? ['observed, by harness (at once, so their times overlap):', ...harnesses] : ['no harness was observed']),
@@ -266,7 +263,6 @@ export type RecentPass = Omit<Seen, 'waitMs' | 'load'> &
     at: string;
     ms: number;
     records: number;
-    rested: number;
     reads: number;
     phases: Record<Phase, number>;
     quota?: Reading;
@@ -298,7 +294,6 @@ export const recentOf = (c: PassCost, also: AlsoKept = {}) => ({
   waitMs: c.waitMs,
   load: c.load,
   records: c.records,
-  rested: c.rested,
   reads: c.phases.journals.reads,
   phases: Object.fromEntries(PHASES.map((p) => [p, c.phases[p].ms])) as Record<Phase, number>,
   ...(also.quota && Object.keys(also.quota).length ? { quota: also.quota } : {}),

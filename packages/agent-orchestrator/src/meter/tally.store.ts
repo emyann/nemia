@@ -30,13 +30,12 @@ type Kind = Phase;
 type Tally = PhaseCost;
 
 /**
- * A pass's counts: each kind's, the run records read, the runs at rest answered from the tick's memo (`rested`), what the pass saw beside
+ * A pass's counts: each kind's, the run records read, what the pass saw beside
  * its time (`seen`, `noteSeen`), the checks it filed (`checks`, `noteFiledCheck`), and the time the counting itself took (`overheadMs`).
  */
 export type Tallies = {
   kinds: Record<Kind, Tally>;
   records: number;
-  rested: number;
   seen: Seen;
   checks: CheckLabels[];
   overheadMs: number;
@@ -225,7 +224,6 @@ export const metering = () => open() !== undefined;
 const opened = (t0: number) => ({
   kinds: Object.fromEntries(PHASES.map((k) => [k, empty()])) as Record<Kind, Tally>,
   records: 0,
-  rested: 0,
   seen: NOTHING_SEEN,
   checks: [],
   overheadMs: 0,
@@ -239,7 +237,7 @@ const counted = (m: Meter, t0: number) => {
   charge(m, end);
   return {
     ms: end - t0,
-    tallies: { kinds: m.kinds, records: m.records, rested: m.rested, seen: m.seen, checks: m.checks, overheadMs: m.overheadMs },
+    tallies: { kinds: m.kinds, records: m.records, seen: m.seen, checks: m.checks, overheadMs: m.overheadMs },
   };
 };
 

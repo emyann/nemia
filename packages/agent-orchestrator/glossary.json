@@ -1188,7 +1188,7 @@
     },
     {
       "term": "Backstop",
-      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand, a task the runtime settled — is read by the next."
+      "meaning": "the timer a loop keeps beside its wakes (`every` of `Pace`, `packages/agent-orchestrator/src/forget/prune/free.verb.ts`): it passes whatever came, so a write no wake reaches — another process's, a file edited by hand — is read by the next."
     },
     {
       "term": "Store config",

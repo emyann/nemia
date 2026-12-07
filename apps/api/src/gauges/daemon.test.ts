@@ -64,7 +64,6 @@ const passAt = (at: string, unobserved?: string[]) => ({
   bytes: 0,
   spawned: 1,
   overheadMs: 0.4,
-  rested: 0,
   phases: Object.fromEntries(PHASES.map((p) => [p, { ms: 10, calls: 1, bytes: 0, reads: 1, spawned: 0 }])) as PassCostRead['phases'],
   harnesses: { claude: { calls: 1, ms: 30, listed: 3, spawned: 1, unread: 1 } },
   ...(unobserved ? { unobserved } : {}),

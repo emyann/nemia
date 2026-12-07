@@ -33,13 +33,15 @@ const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'depend
 /**
  * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the
  * keyspace), and none while its record is not converted.
+ * Written with a local `agents` read through `?? []`, which tsverify models, where a spread of the narrowed field it does not.
  * @param named The digests the record names (`frozenNamedOf`).
  * @public
  */
 export const frozenKeysOf: FrozenKeysOf = (named) => {
   if (named.agents === undefined) return [];
+  const agents = named.agents ?? [];
   const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
-  return [...fixed, ...named.agents].map((hex) => FROZEN_PREFIX + hex);
+  return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
 };
 
 /**

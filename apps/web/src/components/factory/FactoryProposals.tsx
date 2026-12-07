@@ -1,58 +1,156 @@
 /**
- * The factory's proposals, on their own page of the factory (`/factories/$factory/proposals`): each a row linking to its page, with its
- * phase in the person's words and a *Widens access* mark where it widens, what waits on the person first and the newer of each kind first
- * (`proposalsInOrder`), each read as its list's row (`ProposalRow`), so the page opens however many proposals there are and however large.
- * A factory with none says so in one line; one whose list does not read says why, as every page does (`ReadTrouble`); the route's loader
- * reads the list before the page is drawn.
+ * The factory's proposals, on their own page of the factory (`/factories/$factory/proposals`): a line of how many there are, how
+ * many wait and how many widen access; the filter rail (`ProposalFilters`) beside the list; what waits on the person first, each
+ * in a yellow cut frame with its Review (`WaitingProposal`); then every other proposal in the days it was made, newest first
+ * (`ProposalListRow`). The choices of the rail are the page's address (`proposalsSearch`), and where one is on a bar above the
+ * list says what is shown, with Show all. A factory with none says so in one line; one whose list does not read says why, as
+ * every page does (`ReadTrouble`); the route's loader reads the list before the page is drawn.
  */
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { PROPOSAL_OFFERS } from 'objects';
-import { RouteLink } from '@/components/agent/AgentParts';
-import { TEXT_LINK } from '@/components/look';
-import { proposalsQuery } from '@/lib/api/proposals';
-import { proposalsInOrder } from '@/lib/proposals';
-import { cn } from '@/lib/utils';
-import { ProposalTags } from '@/components/gate/ProposalTags';
+import { CutFrame, Plate } from '@/components/look';
+import { Body, Button, Label } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
+import { proposalsQuery } from '@/lib/api/proposals';
+import {
+  choiceHeld,
+  filterCounts,
+  proposalDays,
+  proposalFactsOf,
+  proposalsInOrder,
+  proposalShown,
+  type ProposalDay,
+  type ProposalListed,
+} from '@/lib/proposals';
+import { useNow } from '@/lib/useNow';
+import type { ProposalFilterChoice } from '../../../contracts/proposal-filter.contract.ts';
+import { ProposalFilters } from './ProposalFilters';
+import { ProposalListRow, WaitingProposal } from './ProposalListRow';
 
-/** The proposals of the factory `factory`, listed whole; a line that it has none, or why they do not read. */
-export function FactoryProposals({ factory }: { factory: string }) {
+/** `count` of `one`, as a person says it: `1 proposal`, `2 proposals`. */
+const counted = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
+
+/**
+ * What waits on the person: the plate, and each proposal in its yellow frame, the first one's Review the filled button; nothing where
+ * none waits.
+ * @param props.factory The factory's name.
+ * @param props.waiting The proposals that wait, newest first.
+ * @param props.timeZone An IANA time zone the times are said in, or undefined for the browser's own.
+ */
+function WaitingOnYou({ factory, waiting, timeZone }: { factory: string; waiting: readonly ProposalListed[]; timeZone?: string }) {
+  if (waiting.length === 0) return null;
+  return (
+    <section data-proposals-waiting aria-label="Waiting on you" className="flex flex-col gap-3">
+      <div>
+        <Plate count={waiting.length} title="Waiting on you" />
+      </div>
+      <ul className="flex flex-col gap-4">
+        {waiting.map((proposal, at) => (
+          <WaitingProposal key={proposal.metadata.name} factory={factory} proposal={proposal} filled={at === 0} timeZone={timeZone} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * The days the other proposals were made on, newest first, each with its heading and its rows in one cut frame.
+ * @param props.factory The factory's name.
+ * @param props.days The days, as `proposalDays` groups them.
+ * @param props.timeZone An IANA time zone the times are said in, or undefined for the browser's own.
+ */
+function Days({ factory, days, timeZone }: { factory: string; days: readonly ProposalDay<ProposalListed>[]; timeZone?: string }) {
+  return days.map((day) => (
+    <section key={day.key} data-proposals-day={day.key} aria-label={day.label} className="flex flex-col gap-2">
+      <Label size="medium" component="h2" className="text-on-surface-variant uppercase">
+        {day.label} <span className="font-mono">{day.proposals.length}</span>
+      </Label>
+      <CutFrame>
+        <ul>
+          {day.proposals.map((proposal) => (
+            <ProposalListRow key={proposal.metadata.name} factory={factory} proposal={proposal} timeZone={timeZone} />
+          ))}
+        </ul>
+      </CutFrame>
+    </section>
+  ));
+}
+
+/** Show all: the kit's outlined button, which writes an address with no choice (`replace`). */
+function ShowAll() {
+  const navigate = useNavigate();
+  return (
+    <Button variant="outlined" size="xsmall" onPress={() => void navigate({ to: '.', search: {}, replace: true })}>
+      Show all
+    </Button>
+  );
+}
+
+/**
+ * The proposals of the factory `factory` that the choices `choice` keep, listed whole; a line that it has none, or why they do not read.
+ * @param props.factory The factory's name.
+ * @param props.choice The choices the page's address holds.
+ * @param props.now The instant that says which day is today, the clock's by default.
+ * @param props.timeZone An IANA time zone the days and times are said in, or undefined for the browser's own.
+ */
+export function FactoryProposals({
+  factory,
+  choice,
+  now,
+  timeZone,
+}: {
+  factory: string;
+  choice: ProposalFilterChoice;
+  now?: Date;
+  timeZone?: string;
+}) {
   const { data, error } = useQuery(proposalsQuery(factory));
+  const clock = useNow(60_000);
   if (error) return <ReadTrouble what={`the proposals of ${factory}`} error={error} />;
   if (!data) return null;
   if (data.length === 0)
     return (
-      <p data-no-proposals={factory} className="text-body-medium text-on-surface-variant">
+      <Body size="medium" component="p" data-no-proposals={factory} className="text-on-surface-variant">
         {factory} has no proposals: an agent's proposal to change its definitions is listed here.
-      </p>
+      </Body>
     );
-  const waiting = data.filter((p) => PROPOSAL_OFFERS[p.phase].approve).length;
+  const facts = data.map((proposal) => ({ proposal, facts: proposalFactsOf(proposal) }));
+  const held = choiceHeld(
+    facts.map((f) => f.facts),
+    choice,
+  );
+  const filtered = Object.keys(held).length > 0;
+  const shown = facts.filter((f) => proposalShown(f.facts, held)).map((f) => f.proposal);
+  const waiting = proposalsInOrder(shown).filter((p) => PROPOSAL_OFFERS[p.status.phase].approve);
+  const days = proposalDays(shown, now ?? new Date(clock), timeZone);
+  const counts = filterCounts(
+    facts.map((f) => f.facts),
+    held,
+  );
+  const waitingAll = facts.filter((f) => PROPOSAL_OFFERS[f.facts.phase].approve).length;
+  const widensAll = facts.filter((f) => f.facts.widens).length;
   return (
-    <section aria-label="Proposals" data-factory-proposals={factory} className="flex flex-col gap-2">
-      {waiting > 0 ? <p className="text-body-medium text-on-surface-variant">{waiting} wait on you</p> : null}
-      <ul className="flex flex-col gap-1">
-        {proposalsInOrder(data).map((proposal) => {
-          const { name } = proposal;
-          return (
-            <li
-              key={name}
-              data-factory-proposal={name}
-              data-proposal-phase={proposal.phase}
-              className="flex flex-wrap items-center gap-2 text-body-medium"
-            >
-              <RouteLink
-                to="/factories/$factory/proposals/$name"
-                params={{ factory, name }}
-                className={cn(TEXT_LINK, 'font-mono break-all')}
-              >
-                {name}
-              </RouteLink>
-              <ProposalTags phase={proposal.phase} widens={proposal.widens} size="small" />
-              <span className="truncate text-body-small text-on-surface-variant">{proposal.title}</span>
-            </li>
-          );
-        })}
-      </ul>
+    <section aria-label="Proposals" data-factory-proposals={factory} className="flex flex-col gap-5">
+      <Body size="medium" component="p" data-proposals-summary className="text-on-surface-variant">
+        {counted(data.length, 'proposal')} to change {factory}'s definitions · {waitingAll} {waitingAll === 1 ? 'waits' : 'wait'} on you ·{' '}
+        {widensAll} widened access
+      </Body>
+      <div className="grid grid-cols-[220px_minmax(0,1fr)] items-start gap-8">
+        <ProposalFilters factory={factory} counts={counts} choice={held} />
+        <div className="flex min-w-0 flex-col gap-6">
+          {filtered && (
+            <Body size="medium" component="div" data-proposals-filtered className="flex items-center justify-between gap-4">
+              <p>
+                {shown.length === 0 ? 'No proposal matches' : `Showing ${counted(shown.length, 'proposal')}`} of {data.length}
+              </p>
+              <ShowAll />
+            </Body>
+          )}
+          <WaitingOnYou factory={factory} waiting={waiting} timeZone={timeZone} />
+          <Days factory={factory} days={days} timeZone={timeZone} />
+        </div>
+      </div>
     </section>
   );
 }

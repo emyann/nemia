@@ -4558,7 +4558,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `runs/<id>/inputs/` | files given with `wf start --input` | `wf start` | removed |
 | `runs/<id>/work/<step>/given/` | a folder step's copy of the run's inputs and of the folders it waits on | the tick, as it makes the folder | removed with the run |
 | `runs/<id>/artifacts/<step>/` | a step's files | the step; the tick collects into it | removed |
-| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept**: deleting a run leaves it until a sweep of what no run names |
+| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |
@@ -4569,12 +4569,18 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `engine/` | the engine's board: tasks, journal, feed | the engine | each task of the run forgotten through the runtime's `forget`, once settled |
 | `wf/<id>/run`, in the repository (`wf/<id>/<step>` for a fork) | the run's line of work, or a fork's | the tick | kept; `--delete-branches` |
 
+**What it leaves for the daemon.** What a run froze (its workflow, its carried files, its agents) is kept once and shared by every run
+that froze the same content, so deleting a run does not remove it with its folder. It goes when the last run naming it is deleted and a
+day has passed since it was last kept: the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`) tries to delete its record, which
+the keyspace refuses while any run, in flight or finished, names it, and removes the folder once the record is gone. `wf rm` wakes it; its
+timer is the backstop.
+
 ## Freeing the space: `wf prune`
 
 A worktree is most of what a run leaves on disk — its `node_modules` alone was 1.1 GB — and it is the one
 thing of a finished run nobody reads again. `wf prune [<runId> ...]` removes the worktrees of runs that are
 over, and nothing else of them: the record, its asks, closeouts and cost, its branches, its files under
-`runs/<id>/` (artifacts and inputs), its check logs and the engine's tasks are all kept. The run stays on
+`runs/<id>/` (artifacts and inputs), its check logs and the engine's tasks are all kept; so is what the run froze, which the record still names and which goes only once the run is deleted (`wf rm`) and no other run names it. The run stays on
 `wf get runs` and the board as it ended. What `wf rm` would forget of the engine's tasks is said under each run,
 counted by one dry `forget` over the tasks of every run listed (`runsForgetting`), which removes nothing:
 each run read as `wf rm` reads it, with what a pass filed and never wrote down; a run that does not read
@@ -4873,7 +4879,7 @@ holding a concurrency slot forever.
 | `src/following/following.ts` | one step's session followed live, pure: the moments a follower is handed (`StepMoment`), and where a following goes each time the step is read again — another attempt, a wait on the feed, or its end (`nextOf`) |
 | `src/following/following.verb.ts` | one step's session followed live across a person's answer, the next turn and a try, waking on the step's lines of the feed between them (`followStep`) |
 | `src/meter/tally.store.ts` | a pass counted as it runs: the time in each phase (`within`, `metered`), the run records read, and the bytes and processes counted by its thin wrappers (`countRead`, `execCounted`); at the bottom of the store's tree, open only during a pass |
-| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`) |
+| `src/frozen/frozen.store.ts`, `src/frozen/files.store.ts`, `src/frozen/converted.verb.ts`, `src/frozen/sweep.verb.ts` | what a run froze, kept once in `frozen/<hex>/` by the digest of its content (`FrozenDoor`, `workflowFilesOf`), and the tick's conversion of runs written before it (`frozenConverted`, old copies moved aside under `imported/frozen/<id>/`), and the sweep of what no run names (`frozenSweep`) |
 | `src/record/places.store.ts` | where a folder run's steps work (`place: folder`): a step's directory under `runs/<id>/work`, made before it is filed with what its brief names copied in (`folderPlace.make`), and nothing to hand off but the files where the step left them; at the bottom of the store's tree beside `skills/read.store.ts`, and reads no git |
 | `src/workspace/worktree.store.ts` | git and a repository run's worktrees: the `git` helpers, a step's worktree cut and merged (`workspaceFor`), what `.worktreeinclude` copies into it, its `node_modules` (`provisionDeps`), and the hand-off commit |
 | `src/branches/branches.store.ts` | where a run's result branches stand, read off a `BranchReader` over the place's `standing`: whether each is merged and where it stands (`standingsOf`, `branchStandings`, `resultBranches`), and a parent run as its record and the standing say it (`parentRecord`) |
@@ -4943,7 +4949,7 @@ for the same reason, and so does the `wf` command.
 | `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia delete runs`'s at `/registry/forgetting/<id>`; the factories, their levels, servers and status are records under `/registry/` too |
 | `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
-| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its record is `/registry/frozen/<hex>`, which the records of the runs that name it point to. Deleting a run leaves it until a sweep of what no run names |
+| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its record is `/registry/frozen/<hex>`, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. `/registry/conversions/frozen` says the conversion is done |
 | `inbox/` | cards before they are started, one `<name>.md` each (`wf get cards`); a card started leaves it |
 | `queue/` | a queued card's last start that did not happen, `<name>.json`, the tick's to write: the card's text, the repository tried, why, and whether it was a refusal |

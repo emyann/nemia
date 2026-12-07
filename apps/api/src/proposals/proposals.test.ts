@@ -46,7 +46,7 @@ const FENCED: Readonly<Record<string, string>> = {
     '---\nrole: Writer\ndescription: Writes the change.\nclaude:\n  fence:\n    permissionMode: auto\n    disallowedTools: Bash(git push:*), Bash(gh:*)\n---\nWrite it.\n',
   'workflows/agents/reader.md':
     '---\nrole: Reader\ndescription: Reads the change.\nclaude:\n  fence:\n    disallowedTools: Bash(git push:*), Bash(git commit:*)\n---\nRead it.\n',
-  'README.md': '# fenced\n\nWrite, then read.\n',
+  'WORKFLOW.md': '---\ndescription: Write, then read.\n---\n',
   'design.md': '---\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
   'review.md': '---\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
 };

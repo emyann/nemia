@@ -956,6 +956,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   beforeAll(async () => {
     const t = teardowns();
     dir = path.join(root, 'workflows', 'scripted');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Plan it.\n---\n');
     write(path.join(dir, 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
     write(path.join(dir, 'route.schema.json'), '{"type":"object"}\n');
     write(path.join(dir, 'check.ts'), 'process.exit(0);\n');
@@ -991,7 +992,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     });
     assert.equal(res.status, 400);
     assert.equal(fs.readFileSync(path.join(dir, 'route.schema.json'), 'utf8'), '{"type":"object"}\n');
-    assert.deepEqual(files(), ['README.MD', 'check.ts', 'logo.png', 'old.sh', 'plan.md', 'route.schema.json']);
+    assert.deepEqual(files(), ['README.MD', 'WORKFLOW.md', 'check.ts', 'logo.png', 'old.sh', 'plan.md', 'route.schema.json']);
   });
   test('REFUSED: a spec.files entry whose path is a number is a 400 at that field', async () => {
     const res = await put({
@@ -1000,7 +1001,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     });
     assert.equal(res.status, 400);
     assert.match(String(((await res.json()) as { field?: unknown }).field), /spec\.files.*0.*path/);
-    assert.deepEqual(files(), ['README.MD', 'check.ts', 'logo.png', 'old.sh', 'plan.md', 'route.schema.json']);
+    assert.deepEqual(files(), ['README.MD', 'WORKFLOW.md', 'check.ts', 'logo.png', 'old.sh', 'plan.md', 'route.schema.json']);
   });
   test('PUT with spec.files writes them, removes a text file it leaves out, and leaves the picture', async () => {
     const res = await put({
@@ -1016,7 +1017,7 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
     assert.equal(res.status, 200, await res.clone().text());
     assert.deepEqual(
       files(),
-      ['README.MD', 'check.ts', 'logo.png', 'plan.md', 'route.schema.json'],
+      ['README.MD', 'WORKFLOW.md', 'check.ts', 'logo.png', 'plan.md', 'route.schema.json'],
       'a README in capitals is markdown, never removed',
     );
     assert.equal(fs.readFileSync(path.join(dir, 'check.ts'), 'utf8'), 'process.exit(1);\n');
@@ -1104,6 +1105,7 @@ describe("a step's named checks are served as the text a step's key takes, and a
   beforeAll(async () => {
     const t = teardowns();
     dir = path.join(root, 'workflows', 'checked');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: Build it.\n---\n');
     write(path.join(dir, 'implement.md'), STEP);
     t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
     read = await got();

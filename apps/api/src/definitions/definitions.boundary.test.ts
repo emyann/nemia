@@ -192,7 +192,7 @@ test("a builder's save round-trips its spec, the step files keep only their own 
 test('a workflow of yours made with its first step (200), then removed at the version read', async () => {
   const made = await send('PUT', `${L}/fresh`, {
     metadata: { name: 'fresh' },
-    spec: { steps: [{ name: 'only', keys: { place: 'git' }, body: 'Do it.' }] },
+    spec: { description: 'Does it.', steps: [{ name: 'only', keys: { place: 'git' }, body: 'Do it.' }] },
   });
   assert.equal(made.status, 200, JSON.stringify(made.body));
   assert.equal(made.body.status.origin, 'user');

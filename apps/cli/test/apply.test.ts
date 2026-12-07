@@ -32,7 +32,7 @@ afterAll(() => store.stop());
 
 /** A Workflow of one step working in folders, whose step's note is `body`. */
 const workflow = (body: string) =>
-  `apiVersion: nemia/v1\nkind: Workflow\nmetadata:\n  name: tidy\nspec:\n  steps:\n    - name: build\n      keys:\n        place: folder\n      body: ${body}\n`;
+  `apiVersion: nemia/v1\nkind: Workflow\nmetadata:\n  name: tidy\nspec:\n  description: Tidy it.\n  steps:\n    - name: build\n      keys:\n        place: folder\n      body: ${body}\n`;
 
 test('a Workflow of yours, in default: created, then unchanged, then configured after an edit', async () => {
   const file = path.join(store.home, 'tidy.yaml');

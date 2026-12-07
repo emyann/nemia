@@ -12,6 +12,7 @@
  * where their branches stand (`passStanding`), which the list reads off `standing.json`.
  */
 import { root, SEATED } from './harness.ts';
+import { passing } from './passed.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -59,7 +60,8 @@ import {
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
 const ENV: NodeJS.ProcessEnv = { ...process.env, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
-const { app } = appOf(liveOf(ENV));
+const { app: served, runtime } = appOf(liveOf(ENV));
+const app = passing(served, runtime);
 /** `program` run over the engine `e`, given the package's git place and the store and settings `ENV` names. */
 const runWith = <A, E>(
   e: Parameters<typeof runEngine>[0],

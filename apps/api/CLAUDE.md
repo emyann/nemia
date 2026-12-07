@@ -31,13 +31,13 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
 - **A body read off a response is `unknown`**: name the api's own answer type (`(await res.json()) as RunAnswer`).
 - **An encoded `..` never reaches a route in a test**: `app.request` resolves `%2E%2E` before the router sees it. Send `..%2F…` to reach
   a name refusal.
-- **The run object, its sub-resources and the list answer from the app's informer** (`Informer`, one per app from `liveOf`; the
+- **The run object and its sub-resources answer from the app's informer** (`Informer`, one per app from `liveOf`; the
   package's `informerRead` in `rest/informer.verb.ts`): a run at rest while its record, its stamps, the feed for its tasks and its
   branch tips stand, and a moving run within the pass that judged it. A write through the api drops its run (`dropInformed`, by
   `acted` in `src/objects/runs.ts`). A new input `summaryOf` reads for a run goes into one of those, or a poll answers it stale. The informer keeps the run it
-  judged and hands it to the store in place of a read of its record (`given`), so a warm list reads no record of a run at rest. The
-  RunList serves each run's listed object kept beside its judgement, its disk parts read per request (`diskPartsOf`) but each step's
-  artifacts folder, which a list leaves out: the run's read carries it.
+  judged and hands it to the store in place of a read of its record (`given`), so a warm read reads no record of a run at rest. **The runs' lists
+  do not use it**: `GET /api/runs`, the list asked by a field and `?watch=true` answer from the app's status cache (`statusCacheLayer`, one per
+  app), the memory of the status records the run controller writes, and read nothing of the store and write nothing: the run controller is the one writer of the records. An api that ticks nothing (`--no-tick`) has no controller, so a test or an e2e world that plants runs takes the controller's pass (`runStatusesPassed`) before the list it reads: `test/passed.ts` for the api's tests, `apps/web/test/e2e/served-api.ts` for the e2e.
   `WF_VERIFY_REST=1` (set by the harness) judges every kept answer afresh and is handed nothing from memory, so every record is read
   again; a test that counts reads turns that off for its request (`unverified`). Requests overlap
   and share the feed cursor: a request keeps nothing once another has read the feed past where it read to.
@@ -127,8 +127,8 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   where compaction removed the revision (the daemon keeps the last 5 minutes at least), 400 past the head or for no version
   (`watchStartOf`, proved by `contracts/watch-start.contract.ts`). Where a kind's status is judged by the informer from other records
   (a card's `status.state` and `runs`, from its run), it moves without a revision until the run's observed status is a record of the
-  keyspace: the runs' lists are now such a kind, each run served from its status record (`/registry/runstatus/<id>`, written by the daemon's
-  pass where it moved, its `metadata.resourceVersion` the highest revision among the run's record, markers, asks and status record), so a
+  keyspace: the runs' lists are now such a kind, each run served from its status record (`/registry/runstatus/<id>`, written by the run controller
+  where it moved, its `metadata.resourceVersion` that record's revision, the list's the status cache's head), so a
   watch of them resumes from a revision like any other; the card's own run-derived `status.state` and `runs` still move without one (the
   card `store: a run's observed status is a record of the keyspace` made the Run's part). A run with no record yet (before its first pass,
   or an api served `--no-tick`) is judged on demand and may change without a revision. `WATCH_RESYNC` stays for the plain lists, which are

@@ -210,7 +210,13 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       const summary = (await listedOf(app(), R)).status;
       assert.equal(summary.steps.find((s) => s.name === 'implement')!.note, 'said to 1×', 'and on the list');
       const { said: _now, ...stored } = written();
-      assert.deepEqual(stored, records, "the runs' records untouched, and no file of the api's");
+      const recorded = (key: string) => key.startsWith('/registry/runstatus/') || key === '/registry/openrunsbuilt';
+      const unrecorded = { ...stored, records: Object.fromEntries(Object.entries(stored.records).filter(([key]) => !recorded(key))) };
+      assert.deepEqual(
+        unrecorded,
+        records,
+        "the runs' records untouched, and no file of the api's: the list recorded each run's status, as a process with no controller does",
+      );
     },
   );
 });

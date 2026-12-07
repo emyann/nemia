@@ -456,7 +456,8 @@ export {
 export { continueToken, continuedAfter, listPage, pageOf, type PageAsked, type Paged } from './object/page.ts';
 export { watchChanges, type Versioned } from './list-watch/index.ts';
 export { isWatchedKind, type KindChange, type WatchedKind } from './list-watch/index.ts';
-export { keyspaceHead, kindReplay } from './list-watch/kind-watch.store.ts';
+export { keyspaceHead } from './list-watch/kind-watch.store.ts';
+export { kindHead, kindReplay } from './list-watch/kind-watch.verb.ts';
 export { kindRevisions } from './list-watch/kind-revisions.verb.ts';
 export { cardHeld } from './cards/cards.store.ts';
 export { definitionJudged, definitionRevisionNow, definitionRevisionsNow } from './definition-index/definition-index.store.ts';
@@ -595,7 +596,8 @@ export {
   informerRead,
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
-export { statusIndexLayer } from './run-status/run-status.store.ts';
+export { statusCacheFilling, statusCacheLayer, statusHead, statusRevisionOf } from './run-status/status-cache.verb.ts';
+export { runStatusesPassed } from './run-status/run-status.verb.ts';
 export { stampIndexLayer } from './runs/stamps.store.ts';
 export { proposalPhasesLayer } from './proposal/proposal.store.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';

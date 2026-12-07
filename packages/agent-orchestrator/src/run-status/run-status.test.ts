@@ -15,6 +15,7 @@ const recordOf = (state: string, at: number, growing = 'sessionsMs', extra: obje
   const going = state !== 'finished';
   const read = recordIn(
     JSON.stringify({
+      metadata: { name: 'r', namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: {} },
       spec: { steps: [] },
       status: {
         phase: 'running',
@@ -30,7 +31,7 @@ const recordOf = (state: string, at: number, growing = 'sessionsMs', extra: obje
       ...(going ? { anchor: { at, growing } } : {}),
     }),
   );
-  assert.ok(read !== null);
+  assert.ok(read !== null && 'status' in read);
   return read satisfies StatusRecord;
 };
 

@@ -1,11 +1,11 @@
 /**
- * What the daemon's pass records of the runs it judged: each run's listed object built as the list builds it (`objectsOf`, the informer's
- * kept core with its disk parts read now), the frame's parts laid on its status at the pass's instant (`framedPartsOf`), made the run's
- * observed status record (`observedRecordOf`) and handed to the keyspace's writer (`runStatusesWritten`), which writes only what moved. A
- * run that was finished when last observed is left as recorded (`statusKept`) while the informer holds the judgement it was observed on,
- * its record stands at the revision the pass left it at and the backstop has not passed: nothing of it is built, read or compared. A
- * run the pass left unjudged, or whose object does not build, is observed as none: its record is deleted and the lists judge it on demand.
- * A program over the engine, the informer and the store's root.
+ * What the run controller records of the runs it reconciled: each run's listed object built as the list builds it (`objectOf`, off the
+ * judgement the controller made of the run from its own reads, with its disk parts read now), the frame's parts laid on its status at the
+ * pass's instant (`framedPartsOf`), made the run's observed status record (`observedRecordOf`) with its metadata, and handed to the
+ * keyspace's writer (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not build, is
+ * recorded as left unjudged, its words and its state, so the lists serve it from the record too. The record of a run the store no longer
+ * has is deleted. The controller is the record's only writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
+ * served from the status cache (`status-cache.verb.ts`) that follows what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -13,95 +13,109 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { runStatusKey } from '../runs/run-keys.ts';
 import type { Run } from '../run.ts';
 import type { Engine } from '../runtime-client.ts';
-import { objectsOf } from '../run-list/run-list.verb.ts';
-import { framed, framedPartsOf } from '../runlist/runlist.verb.ts';
-import { keepStatus, keptStatus, type InformerMemo } from '../rest/informer.verb.ts';
+import { diskPartsOf, runMetadataOf, runObjectCore, withDiskParts } from '../object/run.verb.ts';
+import { runReadingOf, stepsReadingOf } from '../object/read.verb.ts';
+import { framed, framedPartsOf, unjudgedStateOf } from '../runlist/runlist.verb.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
+import { folderReader } from '../summary/reads.verb.ts';
 import { summaryOf } from '../summary/summary.verb.ts';
-import type { Judgement, JudgedOrWhy } from '../summary/judgement.verb.ts';
-import { observedRecordOf, STATUS_BACKSTOP, stateOfRecord, statusKept, type StatusRecord } from './run-status.ts';
+import type { Judgement, UnjudgedStep } from '../summary/judgement.verb.ts';
+import { observedRecordOf, stateOfRecord, type RecordMetadata, type StatusDoc } from './run-status.ts';
 import { runStatusesWritten } from './run-status.store.ts';
+import { caughtUp, RunStatusCache, statusSnapshot } from './status-cache.verb.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
+import { judgementsOf } from '../summary/judgement.verb.ts';
 
 /** Where the last line a session said is kept: a listed object reads none, so it holds nothing. */
 const SAID = new Map<string, { cursor: string; line: string | null }>();
 
+/** What the controller made of a run: its judgement, or why it has none and each step's word. */
+export type Judged = { readonly judgement: Judgement } | { readonly unjudged: string; readonly steps: readonly UnjudgedStep[] };
+
 /**
- * Marks in the informer each observed status the write left at a revision, with the judgement it was built from.
- * @param informer The informer the marks are kept in.
- * @param observed The status observed of each run, by the run's id.
- * @param judgements The judgement each status was built from.
- * @param revisions The revision each written status is at.
- * @param now The instant the marks are made at, in epoch ms.
+ * The metadata a record keeps of `run`.
+ * @param run The run's record.
  */
-const keptAfterWrite = (
-  informer: InformerMemo,
-  observed: ReadonlyMap<string, StatusRecord>,
-  judgements: ReadonlyMap<string, Judgement>,
-  revisions: ReadonlyMap<string, number>,
-  now: number,
-) => {
-  for (const [id, record] of observed) {
-    const revision = revisions.get(id);
-    const judgement = judgements.get(id);
-    if (revision !== undefined && judgement !== undefined)
-      keepStatus(informer, id, judgement, { revision, at: now, finished: stateOfRecord(record) === 'finished' });
-  }
+const metadataOf = (run: Run) => {
+  const { name, namespace, creationTimestamp, labels } = runMetadataOf(run);
+  return { name, namespace, creationTimestamp, labels } satisfies RecordMetadata;
 };
 
 /**
  * Every run of `runs` observed as the lists serve it, measured at `now`, and its status written where it differs from the record: only
- * these runs' records are read, and the record of a run `gone` names, or of a run of `runs` that is observed as none, is deleted.
+ * these runs' records are read, and the record of a run `gone` names is deleted.
  * @param e The engine the runs are judged through.
- * @param informer The informer the pass keeps each run's judgement and listed object in.
- * @param runs The runs reconciled, which the pass judged.
- * @param judged What the pass's informer holds of each of them: its judgement, or why it has none.
+ * @param runs The runs reconciled, which the controller judged.
+ * @param judged What the controller made of each of them: its judgement, or why it has none.
  * @param now The instant the frame is measured at, in epoch ms.
  * @param gone The runs the store no longer has, whose records are deleted.
  */
 export const runStatusesObserved = Effect.fn('runStatusesObserved')(function* (
   e: Engine,
-  informer: InformerMemo,
   runs: readonly Run[],
-  judged: ReadonlyMap<string, JudgedOrWhy>,
+  judged: ReadonlyMap<string, Judged>,
   now: number,
   gone: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
-  const objectOf = objectsOf(e, { home, memo: informer, verify: false }, { memo: { said: SAID } }, false, git);
+  const folders = folderReader(home);
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const read = new Map(
     yield* Effect.forEach(runs, (run) =>
       Effect.map(keyspace.get(runStatusKey(run.id)), (record) => [runStatusKey(run.id), record] as const),
     ),
   );
-  const revisions = new Map([...read].flatMap(([key, r]) => (r === undefined ? [] : [[key, r.revision] as const])));
-  const observed = new Map<string, StatusRecord>();
-  const judgements = new Map<string, Judgement>();
-  const kept = new Set<string>();
+  const observed = new Map<string, StatusDoc>();
+  const finished = new Set<string>();
   for (const run of runs) {
     const one = judged.get(run.id);
-    if (one === undefined || 'unjudged' in one) continue;
-    const mark = keptStatus(informer, run.id, one.judgement);
-    const verdict = statusKept({
-      finished: mark?.finished ?? false,
-      sameJudgement: mark !== undefined,
-      revisionHeld: mark !== undefined && revisions.get(runStatusKey(run.id)) === mark.revision,
-      withinBackstop: mark !== undefined && now - mark.at < STATUS_BACKSTOP,
-    });
-    if (verdict === 'keep') {
-      kept.add(run.id);
+    if (one === undefined) continue;
+    const left = (error: string, steps: readonly UnjudgedStep[]) =>
+      observed.set(run.id, { metadata: metadataOf(run), unjudged: { error, steps: [...steps], state: unjudgedStateOf(run) } });
+    if ('unjudged' in one) {
+      left(one.unjudged, one.steps);
       continue;
     }
-    const answer = yield* objectOf(run, one.judgement);
-    if ('unjudged' in answer) continue;
+    const steps = yield* stepsReadingOf(e, home, run, one, yield* folders(run), git);
+    if ('unjudged' in steps) {
+      left(steps.unjudged, steps.steps);
+      continue;
+    }
+    const core = yield* runObjectCore(run, runReadingOf(steps), { said: SAID, listed: true });
+    const answer = withDiskParts(core, diskPartsOf(run, home, yield* folders(run), true));
     const { parts, growing } = framedPartsOf(summaryOf(one.judgement, home), one.judgement, now);
-    observed.set(run.id, observedRecordOf(framed(answer, parts), now, growing));
-    judgements.set(run.id, one.judgement);
+    const record = observedRecordOf(framed(answer, parts), now, growing);
+    observed.set(run.id, record);
+    if (stateOfRecord(record) === 'finished') finished.add(run.id);
   }
-  const dropped = new Set(gone);
-  for (const run of runs) if (!observed.has(run.id) && !kept.has(run.id)) dropped.add(run.id);
-  const written = yield* runStatusesWritten(observed, kept, dropped, read);
-  keptAfterWrite(informer, observed, judgements, written.revisions, now);
-  return written.written;
+  yield* runStatusesWritten(observed, gone, read);
+  return finished;
+});
+
+/**
+ * One pass of the run controller over every run of the store, for a harness whose process runs none: each run judged now as the
+ * controller judges it (`judgementsOf`, which advances nothing) and its status recorded (`runStatusesObserved`), the record of a run the
+ * store no longer has deleted; then the process's own cache, where it keeps one, is brought up to them. A request never calls it: a list
+ * only reads, and a test or an e2e world that plants runs where no controller runs takes this pass before it serves them. Answers the
+ * ids of the runs whose status record moved: written, rewritten or deleted.
+ * @param e The engine the runs are judged through.
+ * @public
+ */
+export const runStatusesPassed = Effect.fn('runStatusesPassed')(function* (e: Engine) {
+  const home = yield* StoreRoot;
+  const door = (yield* RunDoor).runs;
+  const ids = yield* door.ids();
+  const live = new Set(ids);
+  const runs = (yield* Effect.forEach(ids, (id) => door.find(RunId.read(id)))).filter((run) => run !== undefined);
+  const was = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
+  const gone = new Set([...was.keys()].filter((id) => !live.has(id)));
+  const git = standingReader(yield* standingSnapshot());
+  const judged = yield* judgementsOf(e, home, runs, git, () => runs);
+  yield* runStatusesObserved(e, runs, judged.runs, Date.now(), gone);
+  const cache = yield* RunStatusCache;
+  if (cache !== undefined) yield* caughtUp(cache);
+  const now = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.revision]));
+  return [...new Set([...was.keys(), ...now.keys()])].filter((id) => was.get(id) !== now.get(id)).sort() satisfies string[];
 });

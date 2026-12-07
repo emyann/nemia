@@ -38,6 +38,7 @@
       // person runs; and the look's door, which the design system's bundle reads whole by its path (`tools/design-system`).
       "entry": [
         "test/e2e/worker.ts",
+        "test/e2e/served-api.ts",
         "test/e2e/pages/*.ts",
         "test/e2e/stories/*.ts",
         "test/e2e/broken-page.ts",

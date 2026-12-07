@@ -229,11 +229,13 @@ describe("a request's trace shows its programs: the package's spans are children
       assert.equal(spans.filter((s) => s.name === 'factoriesListed').length, 1, `${url}: ${JSON.stringify(countsOf(spans))}`);
     }
   });
-  test('the spans GET /api/runs and GET /api/cards export are bounded whatever the number of runs, but one judge per run judged', async () => {
+  test('the spans GET /api/runs, once the runs are recorded, and GET /api/cards export are bounded whatever the number of runs, but one judge per run judged', async () => {
     planted(0, 5);
+    await spansOf('/api/runs');
     const runsFew = await spansOf('/api/runs');
     const cardsFew = await spansOf('/api/cards');
     planted(5, 50);
+    await spansOf('/api/runs');
     const runsMany = await spansOf('/api/runs');
     const cardsMany = await spansOf('/api/cards');
     console.log(`GET /api/runs: ${runsFew.length} spans over 5 runs, ${runsMany.length} over 50: ${JSON.stringify(countsOf(runsMany))}`);

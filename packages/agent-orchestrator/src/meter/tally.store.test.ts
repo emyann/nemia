@@ -103,6 +103,15 @@ const fake = ({
       sessionId: null,
       state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
     }),
+    list: async (ids: string[]) => ({
+      views: ids.map((id) => ({
+        id,
+        phase: 'pending',
+        sessionId: null,
+        state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
+      })),
+      unreadable: [],
+    }),
     file: async (spec: { id: string }) => spec.id,
     stop: async () => {},
     logs: async () => '(no output yet)',

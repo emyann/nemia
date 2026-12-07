@@ -11,6 +11,8 @@ import { EMPTY_QUEUE, RETRY_BASE_MS, RETRY_MAX_MS, retryDelay, workQueueStep, ty
 type WorkQueue = {
   /** Marks a key as needing a reconcile; a key already marked is not queued twice, and one a worker holds waits for its `done`. */
   add: (key: string) => Effect.Effect<void>;
+  /** Marks each key as needing a reconcile, all before a waiting take is woken: what is added together is taken together. */
+  addAll: (keys: readonly string[]) => Effect.Effect<void>;
   /** The key that has waited longest, held by the caller until it calls `done`; waits for one; undefined once the queue is shut down. */
   take: Effect.Effect<string | undefined>;
   /** Says that the worker is done with a key it took: a key added while it was held is queued again. */
@@ -53,6 +55,12 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
         return stepped.taken;
       });
     const add = (key: string) => Effect.suspend(() => (down ? Effect.void : Effect.andThen(move({ kind: 'add', key }), wake)));
+    const addAll = (keys: readonly string[]) =>
+      Effect.suspend(() => {
+        if (down) return Effect.void;
+        for (const key of keys) state = workQueueStep(state, { kind: 'add', key }).state;
+        return wake;
+      });
     const take: Effect.Effect<string | undefined> = Effect.suspend(() => {
       if (down) return Effect.succeed(undefined);
       if (state.queued.length === 0) {
@@ -72,6 +80,7 @@ export const makeWorkQueue = (base: number = RETRY_BASE_MS, max: number = RETRY_
     );
     return {
       add,
+      addAll,
       take,
       done: (key) => Effect.andThen(move({ kind: 'done', key }), wake),
       addAfter,

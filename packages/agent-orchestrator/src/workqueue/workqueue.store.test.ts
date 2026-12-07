@@ -26,6 +26,19 @@ test('a key added twice is taken once', async () => {
   assert.deepEqual(taken, { first: 'a', second: 'b', left: [] });
 });
 
+test('keys added together are all queued before a waiting take is answered', async () => {
+  const seen = await run(
+    Effect.gen(function* () {
+      const q = yield* makeWorkQueue();
+      const waiting = yield* Effect.forkChild(q.take);
+      yield* q.addAll(['a', 'b', 'c', 'a']);
+      const first = yield* Fiber.join(waiting);
+      return { first, left: yield* q.waiting };
+    }),
+  );
+  assert.deepEqual(seen, { first: 'a', left: ['b', 'c'] });
+});
+
 test('a key added while it is held is not taken until done, then is taken again', async () => {
   const seen = await run(
     Effect.gen(function* () {

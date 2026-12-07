@@ -165,7 +165,7 @@ test('a write of the status the controller alone writes wakes nothing', WAITED, 
 });
 
 test(
-  'with nothing written, no pass is made for twenty-nine seconds, and the backstop at thirty hands every open run to a pass',
+  'with nothing written, no pass is made for twenty-nine seconds, and the backstop at thirty hands every open run to one pass',
   WAITED,
   async (t) => {
     const planted = await plantedRuns();
@@ -175,14 +175,17 @@ test(
       await clock.adjust(29_000);
       assert.equal(passes(), before, 'nothing written, nothing unsettled: no pass before the backstop');
       await clock.adjust(1_000);
-      const handedSince = () => new Set(handed().slice(before).flat());
       await until(
         t,
-        () => planted.every((id) => handedSince().has(id)),
-        () => `the backstop hands both runs: ${JSON.stringify(handed().slice(before))}`,
-        {
-          bell: clock.bell,
-        },
+        () => passes() > before,
+        () => `the backstop makes a pass: ${JSON.stringify(handed().slice(before))}`,
+        { bell: clock.bell },
+      );
+      assert.equal(passes(), before + 1, 'the backstop is one pass');
+      const ids = handed()[before] ?? [];
+      assert.ok(
+        planted.every((id) => ids.includes(id)),
+        'that one pass is handed both open runs',
       );
     });
   },

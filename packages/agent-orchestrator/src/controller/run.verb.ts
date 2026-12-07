@@ -99,9 +99,7 @@ export const runController = <E>(
       const settledHub = ws.settled;
       const settled = settledHub === undefined ? undefined : yield* PubSub.subscribe(settledHub);
       const everyRun = Effect.gen(function* () {
-        for (const id of new Set([...(yield* door.opened()), ...ws.runs.keys()])) yield* queue.add(id);
-        yield* queue.add(STORE_KEY);
-        yield* queue.add(ENGINE_KEY);
+        yield* queue.addAll([...new Set([...(yield* door.opened()), ...ws.runs.keys()]), STORE_KEY, ENGINE_KEY]);
       });
       const takeAll = Effect.gen(function* () {
         const first = yield* queue.take;

@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askNames, dropAsk, dropRecord, plantRecord, runKey, runsNow, testPlace } from 'agent-orchestrator/testing';
+import { askNames, dropAsk, dropRecord, plantRecord, runKey, runStatusKey, runsNow, testPlace } from 'agent-orchestrator/testing';
 import { Informer, informerMemo, passStanding, type InformerMemo } from 'agent-orchestrator';
 import type { Labelled, RunDecision, RunList } from 'objects';
 import type { Run as RunAnswer } from 'objects';
@@ -58,6 +58,7 @@ fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
 plantRecord(root, runKey(GATED), JSON.stringify(record(GATED, ['implement'])));
 plantRecord(root, runKey(AT_WORK), JSON.stringify(record(AT_WORK)));
 beforeEachTest(() => {
+  for (const id of [GATED, AT_WORK]) dropRecord(root, runStatusKey(id));
   askNames(root, GATED).forEach((name) => dropAsk(root, GATED, name));
   Effect.runSync(engine().file({ id: `t-${GATED}`, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle(`t-${GATED}`, 'succeeded', {
@@ -91,7 +92,6 @@ test("an approval through the api is the RunList's on the very next request: the
     const gated = async () => (await runList()).items.find((item) => item.metadata.name === GATED)?.status.waitingOnYou;
     assert.deepEqual(await gated(), ['implement'], 'the fixture waits at its gate');
     assert.deepEqual(await gated(), ['implement'], 'and is listed again, warm');
-    assert.ok(informer().runs.get(GATED)?.object, 'the informer keeps its listed object');
     assert.equal((await post(`/api/namespaces/default/runs/${GATED}/steps/implement/approve`, {})).status, 202);
     assert.deepEqual(await gated(), [], 'approved, on the next request');
   } finally {

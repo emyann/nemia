@@ -54,6 +54,9 @@ const WATCH_SETTLE: Duration.Input = '500 millis';
 const WATCH_RESYNC: Duration.Input = '5 seconds';
 
 /** A list's route: it answers the request given, the context's own where none is. */
+/** What brings a kind's records up to date before the watch looks at its head, in a process that runs no controller. */
+export type Viewed = (c: RequestContext<ApiEnv>) => Promise<void>;
+
 export type Listed = (c: RequestContext<ApiEnv>, request?: Request) => Response | Promise<Response>;
 
 /** One event of a watch, encoded by the package's Schema. */
@@ -376,7 +379,7 @@ const startRefused = (c: RequestContext<ApiEnv>, refused: 'gone' | 'ahead', revi
  * replays the revisions written since, so what the keyspace holds loses no change however many a beat holds; a revision compacted away
  * under a watch ends the stream and the reader asks again. Nothing is kept between connections.
  */
-async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: WatchedKind) {
+async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: WatchedKind, viewed: Viewed | undefined) {
   const resourceVersion = c.req.query('resourceVersion');
   const start = watchStartOf(resourceVersion, false, versionAsked(resourceVersion));
   if (start.kind === 'refused') return c.json({ error: startRefusal(resourceVersion ?? '') }, 400);
@@ -386,6 +389,8 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
   const page = await c.var.runtime.runPromise(WatchPage);
   const readNow = () => readAll(list, c, url, page, 0);
   const known = new Set<string>();
+  const view = () => (viewed === undefined ? Promise.resolve() : viewed(c));
+  await view();
   let first: { frames: string[]; at: number };
   if (start.kind === 'since') {
     const replay = await c.var.runtime.runPromise(kindReplay(kind, start.revision));
@@ -415,6 +420,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     const watched = Effect.gen(function* () {
       const beats = yield* Beats;
       const again = Effect.gen(function* () {
+        yield* Effect.promise(view);
         const head = yield* Effect.promise(() => c.var.runtime.runPromise(kindHead(kind)));
         if (head <= state.at) return;
         const replay = yield* Effect.promise(() => c.var.runtime.runPromise(kindReplay(kind, state.at)));
@@ -528,14 +534,16 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
  * opened (at once where none was), as the initial state's BOOKMARK ends what a reader was sent of what was there already: a reader
  * that resumes counts what it missed by it.
  * @param list The list's handler, which answers a request that is no watch and gives each read of one.
+ * @param options The `follow` of a list that follows the feed; the `kind` the keyspace watches; and `viewed`, run before each look at the
+ * kind's head, for a kind whose records a process with no controller brings up to date.
  */
 export const watchable =
-  (list: Listed, { follow, kind }: { readonly follow?: Follow; readonly kind?: WatchedKind } = {}) =>
+  (list: Listed, { follow, kind, viewed }: { readonly follow?: Follow; readonly kind?: WatchedKind; readonly viewed?: Viewed } = {}) =>
   async (c: RequestContext<ApiEnv>) => {
     const asked = c.req.query('watch');
     if (asked === undefined || asked === 'false') return list(c);
     const refused = refusalOf(c);
     if (refused !== null) return c.json({ error: refused.error }, refused.status);
-    if (kind !== undefined) return revisionWatch(c, list, kind);
+    if (kind !== undefined) return revisionWatch(c, list, kind, viewed);
     return readAgainWatch(c, list, follow);
   };

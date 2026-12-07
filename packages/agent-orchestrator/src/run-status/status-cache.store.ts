@@ -51,6 +51,10 @@ export type StatusCache = {
   started: boolean;
   /** Whether this process runs the run controller, which writes the records the cache follows (`statusCacheControlled`). */
   controlled: boolean;
+  /** Where a process with no controller has read the keyspace to under each prefix that names a run it must judge again (`runStatusesViewed`). */
+  readonly seen: Map<string, number>;
+  /** What the tick's last pass had read of where the branches stand when a process with no controller last looked (`runStatusesViewed`). */
+  standingSeen: string | undefined;
   readonly synced: Latch.Latch;
   readonly backstop: Duration.Input;
   /** The scope the cache's loop runs in: closed as the cache's layer is, which interrupts the loop. */
@@ -65,6 +69,8 @@ const cacheOf = (backstop: Duration.Input) =>
     floor: 0,
     started: false,
     controlled: false,
+    seen: new Map(),
+    standingSeen: undefined,
     synced: Latch.makeUnsafe(false),
     backstop,
     scope: Scope.makeUnsafe(),
@@ -106,6 +112,17 @@ const legacyRead = Effect.fnUntraced(function* (id: string, doc: StatusDoc) {
   return { ...doc, metadata: { name, namespace, creationTimestamp, labels } } satisfies StatusDoc;
 });
 
+/** The entry of the run `id`'s record `value` at `revision`: a record without metadata (`legacyRead`) has the run's read now; none where it reads as no record. */
+const entryFrom = Effect.fnUntraced(function* (id: string, value: string, revision: number, createRevision: number) {
+  const doc = recordIn(value);
+  if (doc === null) return undefined;
+  if ('metadata' in doc && doc.metadata !== undefined) return entryOf(value, revision, createRevision, doc);
+  const patched = yield* legacyRead(id, doc);
+  return patched === undefined
+    ? undefined
+    : ({ text: JSON.stringify(patched), row: statusRowOf(patched, revision, createRevision) } satisfies StatusEntry);
+});
+
 /** The cache filled whole: every record of the prefix listed at once, with the head they were read at. */
 const filled = Effect.fnUntraced(function* (cache: StatusCache) {
   const home = yield* StoreRoot;
@@ -114,16 +131,8 @@ const filled = Effect.fnUntraced(function* (cache: StatusCache) {
   const entries = new Map<string, StatusEntry>();
   for (const { key, value, revision: at, createRevision } of records) {
     const id = key.slice(RUNSTATUS_PREFIX.length);
-    const doc = recordIn(value);
-    if (doc === null) continue;
-    if ('metadata' in doc && doc.metadata !== undefined) {
-      const entry = entryOf(value, at, createRevision, doc);
-      if (entry !== undefined) entries.set(id, entry);
-      continue;
-    }
-    const patched = yield* legacyRead(id, doc);
-    if (patched === undefined) continue;
-    entries.set(id, { text: JSON.stringify(patched), row: statusRowOf(patched, at, createRevision) });
+    const entry = yield* entryFrom(id, value, at, createRevision);
+    if (entry !== undefined) entries.set(id, entry);
   }
   cache.entries.clear();
   for (const [id, entry] of entries) cache.entries.set(id, entry);
@@ -165,7 +174,7 @@ export const caughtUp = Effect.fnUntraced(function* (cache: StatusCache) {
       tombstoned(cache, id, { revision: change.revision, createRevision: change.createRevision, was: was?.text ?? '' });
       continue;
     }
-    const entry = entryOf(change.value, change.revision, change.createRevision, recordIn(change.value));
+    const entry = yield* entryFrom(id, change.value, change.revision, change.createRevision);
     if (entry === undefined) continue;
     cache.tombstones.delete(id);
     cache.entries.set(id, entry);

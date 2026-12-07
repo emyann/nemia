@@ -71,12 +71,16 @@ const AS_SESSION = { ...BOARD, authorization: `Bearer ${session}` };
 const request = (url: string, headers: Record<string, string>, init: RequestInit = {}) => app().request(url, { headers, ...init });
 const recorded = () => keysUnder(root, '/registry/ungranted/').length;
 
-/** The status and body of an answer, whole. */
-const whole = async (res: Response) => ({ status: res.status, body: await res.text() });
+/** The status and body of an answer, whole, but for the revision the list was read at: the store moves between two calls (the one recorded). */
+const whole = async (res: Response) => ({
+  status: res.status,
+  body: (await res.text()).replace(/("remainingItemCount":\d+,"resourceVersion":")\d+/, '$1_'),
+});
 
 describe('a session’s call that no role grants is answered as today and recorded once; a granted call, a person’s and a refused one leave none', () => {
   const s = story(test);
   s.test('an ungranted GET is answered exactly as the person’s is, and recorded once; a repeat records nothing', async () => {
+    await request('/api/runs', BOARD);
     const asPerson = await whole(await request('/api/runs', BOARD));
     const asSession = await whole(await request('/api/runs', AS_SESSION));
     assert.deepEqual(asSession, asPerson);

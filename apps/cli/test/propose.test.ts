@@ -71,7 +71,7 @@ const proposal = (name: string, phase: string, spec: unknown, extra: Record<stri
 const APPLIED = proposal(
   'implementer-old01',
   'applied',
-  { objects: [] },
+  { objects: [], title: 'Tidy up' },
   {
     changes: [
       { resource: 'hires', name: 'tidy.build', verb: 'update', access: 'same' },
@@ -127,7 +127,10 @@ function answer(method: string, url: string, body: unknown, authorization: strin
   const judged = /^\/api\/namespaces\/f1\/proposals\/([^/]+)\/(approve|decline)$/.exec(url);
   if (method === 'POST' && judged) {
     if (judged[1] === 'implementer-nope1') return [403, { error: 'refused', reason: 'escalates' }] satisfies [number, unknown];
-    return [200, proposal(judged[1] ?? '', judged[2] === 'approve' ? 'applied' : 'declined', { objects: [] })] satisfies [number, unknown];
+    return [200, proposal(judged[1] ?? '', judged[2] === 'approve' ? 'applied' : 'declined', { objects: [], title: 'Tidy up' })] satisfies [
+      number,
+      unknown,
+    ];
   }
   const roled = /^\/api\/namespaces\/f1\/roles\/([^/]+)$/.exec(url);
   if (roled) {
@@ -339,7 +342,7 @@ test('REFUSED: a 403 Forbidden and a 401 Unauthorized each exit 2, as every refu
 });
 
 test('REFUSED: propose of a kind no proposal changes (a Card) exits 2 naming `nemia apply`; no file and no undo exits 2', async () => {
-  const card = await nemia(['propose', '-f', '-', '-n', 'f1'], {
+  const card = await nemia(['propose', '-f', '-', '-n', 'f1', '--title', 'A card'], {
     stdin: 'apiVersion: nemia/v1\nkind: Card\nmetadata:\n  name: c\nspec:\n  body: x\n',
   });
   assert.equal(card.code, 2, card.err);
@@ -365,7 +368,7 @@ test('apply of a Role: created by its PUT where none is, then configured, and un
 test('REFUSED: apply of a Proposal exits 2 naming `nemia propose`, and writes nothing', async () => {
   const { said, requests } = await sent(() =>
     nemia(['apply', '-f', '-'], {
-      stdin: 'apiVersion: nemia/v1\nkind: Proposal\nmetadata:\n  name: mine\n  namespace: f1\nspec:\n  objects: []\n',
+      stdin: 'apiVersion: nemia/v1\nkind: Proposal\nmetadata:\n  name: mine\n  namespace: f1\nspec:\n  title: mine\n  objects: []\n',
     }),
   );
   assert.equal(said.code, 2, said.err);

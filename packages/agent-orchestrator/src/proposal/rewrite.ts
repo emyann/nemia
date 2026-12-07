@@ -46,7 +46,7 @@ export const whyTitled: WhyTitledOf = (why) => {
 };
 
 /** What a verb is called in a title. */
-const VERB_WORD = { create: 'Add', update: 'Change', delete: 'Remove' } as const;
+const VERB_WORD = { create: 'add', update: 'change', delete: 'remove' } as const;
 
 /** A record's object read as far as a title needs: its kind, name, verb and version. */
 type Carried = {
@@ -87,7 +87,6 @@ export function proposalRewritten(raw: unknown) {
     typeof why === 'string' && why.trim() !== ''
       ? whyTitled(why)
       : { title: titleOfObjects('objects' in rest ? rest.objects : undefined), body: undefined };
-  const first = made.title.charAt(0).toUpperCase() + made.title.slice(1);
-  const title = typeof why === 'string' && why.trim() !== '' ? made.title : first;
+  const title = typeof why === 'string' && why.trim() !== '' ? made.title : made.title.charAt(0).toUpperCase() + made.title.slice(1);
   return { ...raw, spec: { ...rest, title, ...(made.body === undefined ? {} : { body: made.body }) } };
 }

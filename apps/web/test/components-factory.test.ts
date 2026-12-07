@@ -291,8 +291,8 @@ test("a factory's Proposals page lists its rows, what waits first; a read that f
     [
       proposalsQuery('acme').queryKey,
       [
-        { name: 'p-applied', phase: 'applied', widens: false, why: '', creationTimestamp: '2026-11-02T00:00:00Z' },
-        { name: 'p-waiting', phase: 'waiting', widens: true, why: 'Hire a reviewer.', creationTimestamp: '2026-11-01T00:00:00Z' },
+        { name: 'p-applied', phase: 'applied', widens: false, title: '', creationTimestamp: '2026-11-02T00:00:00Z' },
+        { name: 'p-waiting', phase: 'waiting', widens: true, title: 'Hire a reviewer.', creationTimestamp: '2026-11-01T00:00:00Z' },
       ],
     ],
   ]);

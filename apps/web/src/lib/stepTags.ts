@@ -1,0 +1,25 @@
+/** What a workflow's steps table says of a step, decided from its own keys alone (`contracts/step-tags.contract.ts`). */
+import type { StepTagKeys, StepTagsOf } from '../../contracts/step-tags.contract';
+
+/** Whether a list key is set: given, and naming at least one. */
+const listed = (list: readonly string[] | null): list is readonly string[] => list !== null && list.length > 0;
+
+/**
+ * The tags of a step, each said once and in reading order: gate, routes, only, loop, waits and each.
+ * @param keys The keys of the step the table reads.
+ */
+export const stepTags: StepTagsOf = (keys: StepTagKeys) => [
+  ...(keys.gate === true ? [{ kind: 'gate' as const }] : []),
+  ...(listed(keys.routes) ? [{ kind: 'routes' as const, routes: keys.routes }] : []),
+  ...(listed(keys.when) ? [{ kind: 'only' as const, routes: keys.when }] : []),
+  ...(keys.loop !== null ? [{ kind: 'loop' as const, to: keys.loop, rounds: keys.rounds }] : []),
+  ...(listed(keys.waitsFor) ? [{ kind: 'waits' as const, on: keys.waitsFor }] : []),
+  ...(keys.forEach !== null ? [{ kind: 'each' as const, of: keys.forEach }] : []),
+];
+
+/**
+ * The steps of a workflow that wait for a person's approval, as the mark draws a gate after each: those whose file sets `gate`.
+ * @param steps The workflow's steps, each with its keys.
+ */
+export const gatesOf = (steps: ReadonlyArray<{ name: string; spec: { gate: true | null } }>) =>
+  steps.filter((step) => step.spec.gate === true).map((step) => ({ step: step.name }));

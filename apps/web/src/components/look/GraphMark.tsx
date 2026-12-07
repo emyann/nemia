@@ -2,6 +2,8 @@ import type { RunView } from '@/lib/api/judged';
 import type { GraphEdge, RunGraph } from '@/lib/api/graph';
 import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Button as AriaButton } from 'react-aria-components';
+import { Clock, Zap } from 'lucide-react';
 import { edgesOf } from '@/lib/canvas';
 import { flowSteps, GEOMETRY, markLayout, markLine, UNGRAPHED, type GraphGate } from '@/lib/graphMark';
 import type { MarkNode, MarkSize } from '../../../contracts/graph-mark.contract';
@@ -49,6 +51,32 @@ type WrappedStep = { name: string; state: StepState; on: WaitOn | null };
 
 /** What wraps a run's node. */
 export type GraphWrap = (node: ReactNode, step: WrappedStep) => ReactNode;
+
+/** What wraps a workflow's node: given the node and the step's name, as a press that opens the step. */
+export type WorkflowWrap = (node: ReactNode, step: { name: string }) => ReactNode;
+
+/**
+ * What wraps each node of a workflow's mark where a press opens its step: a button, `data-tile` its step, pressed while it is the step
+ * `selected`, that hands its step to `onStep`.
+ * @param onStep What a press does with the step's name.
+ * @param selected The step the side sheet shows, or none.
+ */
+export const pressStep =
+  (onStep: (step: string) => void, selected: string | null = null) =>
+  (node: ReactNode, step: { name: string }) => (
+    <AriaButton
+      data-tile={step.name}
+      aria-label={`Inspect step ${step.name}`}
+      aria-pressed={selected === step.name}
+      onPress={() => onStep(step.name)}
+      className={cn('grid size-full cursor-pointer place-items-center aria-pressed:bg-surface-container-highest', focusRing())}
+    >
+      {node}
+    </AriaButton>
+  );
+
+/** What starts a workflow by itself, drawn at the mark's left: a bolt for cards a trigger selects, a clock for a schedule. */
+export type MarkStart = 'cards' | 'time';
 
 /** The line that has been walked: solid. */
 const GONE = 'var(--md-sys-color-outline)';
@@ -263,8 +291,14 @@ function Written({
 }
 
 type GraphMarkProps = { size: MarkSize; className?: string } & (
-  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined }
-  | { workflow: GraphWorkflow; run?: undefined; wrap?: undefined; named?: undefined }
+  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined; starts?: undefined }
+  | {
+      workflow: GraphWorkflow;
+      run?: undefined;
+      wrap?: WorkflowWrap;
+      named?: ReadonlyMap<string, StepNamed>;
+      starts?: readonly MarkStart[];
+    }
 );
 
 /** What a graph is drawn from: its layout, each run step's mark, and what its lines and labels read. */
@@ -385,6 +419,8 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
       ) : (
         <Told said={`${own.step.name} · ${wordOf(own.step, facts.held)}`}>{shape}</Told>
       )
+    ) : props.workflow && props.wrap ? (
+      <Fragment>{props.wrap(shape, { name })}</Fragment>
     ) : (
       shape
     );
@@ -405,7 +441,9 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
 /** What is under a node's name at M: a run's agent and state word, a workflow's kind word, and the line of its own. */
 function underOf(facts: Facts, run: boolean, name: string, named: StepNamed | undefined) {
   const info = facts.nodes.find((node) => node.name === name)!;
-  const sub = run ? [named?.agent, wordOf(facts.at.get(name)?.step, facts.held)].filter(Boolean).join(' · ') : kindWord(info);
+  const sub = run
+    ? [named?.agent, wordOf(facts.at.get(name)?.step, facts.held)].filter(Boolean).join(' · ')
+    : (named?.agent ?? kindWord(info));
   const lines: Array<{ text: string; quiet?: boolean }> = [];
   if (sub) lines.push({ text: sub });
   if (named?.said) lines.push({ text: named.said, quiet: true });
@@ -477,6 +515,64 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
 }
 
 /**
+ * A node's outline alone, 28 pixels square, as the graph draws it in ink: the legend's rows and the steps table's lines use it, so
+ * they cannot drift from the mark. A `gate` adds the tick after it; `each` stacks it, as a node that runs once for each item.
+ * @param props `kind` the node's kind, `gate` whether its step waits for approval, `each` whether it runs once for each item.
+ */
+export function MarkOutline({ kind, gate = false, each = false }: { kind: NodeKind; gate?: boolean; each?: boolean }) {
+  return (
+    <span data-mark-outline={kind} className="relative inline-grid size-7 shrink-0 place-items-center text-on-surface-variant">
+      <NodeShape kind={kind} mark={null} k={1} each={each} tall={28} />
+      {gate && (
+        <svg
+          width="28"
+          height="28"
+          viewBox="-14 -14 28 28"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-visible"
+        >
+          <line x1={11.5} x2={11.5} y1={-6} y2={6} strokeWidth={2} stroke="currentColor" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+/** Room at the mark's left for what starts a workflow, in pixels: a glyph, and the dotted line that leads from it to the first node. */
+const START_ROOM = 44;
+
+/**
+ * What starts a workflow by itself, at the left of its mark: a glyph for each of `starts` (a bolt, a clock) stacked about the height of
+ * its first node, and a dotted line leading to it; at M each is named under it, TRIGGER or SCHEDULE.
+ */
+function Starts({ starts, y, size }: { starts: readonly MarkStart[]; y: number; size: MarkSize }) {
+  const each = size === 'm' ? 36 : 22;
+  const top = y - ((starts.length - 1) * each) / 2;
+  return (
+    <div data-starts={starts.join(' ')} aria-hidden="false" className="relative shrink-0" style={{ width: START_ROOM }}>
+      <span data-start-lead className="absolute right-0 border-t border-dotted border-outline" style={{ top: y, width: 14 }} />
+      {starts.map((start, i) => (
+        <span
+          key={start}
+          data-start={start}
+          role="img"
+          aria-label={start === 'cards' ? 'Started by a trigger' : 'Started on a schedule'}
+          className="absolute left-0 flex w-7 flex-col items-center text-on-surface-variant"
+          style={{ top: top + i * each - 9 }}
+        >
+          {start === 'cards' ? <Zap size={18} strokeWidth={1.6} /> : <Clock size={18} strokeWidth={1.6} />}
+          {size === 'm' && (
+            <Label size="small" component="span" className="mt-0.5 -mx-4 uppercase">
+              {start === 'cards' ? 'Trigger' : 'Schedule'}
+            </Label>
+          )}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
  * or `m` (names, what is under each, route words, rounds). Given a `workflow` alone it draws the shape in ink; given a `run` it paints
  * each node by its mark (`stepMark`, `markPaint`) on the same layout (`markLayout`, `lib/graphMark.ts`), whole and at its natural width:
@@ -487,16 +583,21 @@ function Words({ facts, props }: { facts: Facts; props: GraphMarkProps }) {
  * as one group (`railSaid`). With `wrap`, each run node is put inside what it gives (a button that opens the step); without, each says
  * its name and word in the kit's tooltip. A run listed without its graph says what to do (`UNGRAPHED`).
  * @param props `size` how large it is drawn and `className` the box's class (`nodrag` on a canvas); then either `run` (a run to paint, with
- * `wrap` for what wraps its nodes and, at M, `named` for each step's agent and the line of its own) or `workflow` (a workflow alone).
+ * `wrap` for what wraps its nodes and, at M, `named` for each step's agent and the line of its own) or `workflow` (a workflow alone,
+ * which may take `starts`, a glyph at its left for a trigger or a schedule that starts it; `named`, each step's agent under its name at
+ * M; and `wrap`, what a node is put inside, a press that opens the step).
  */
 export function GraphMark(props: GraphMarkProps) {
   const { size, className, run } = props;
   const facts = factsOf(props);
   const { layout } = facts;
   const g = GEOMETRY[size];
+  const root = props.workflow?.graph.roots[0];
+  const rootY = layout.points.find((point) => point.name === root)?.y ?? layout.height / 2;
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
-      <div className="-my-3 max-w-full overflow-x-auto py-3">
+      <div className="-my-3 flex max-w-full overflow-x-auto py-3">
+        {props.starts && props.starts.length > 0 && size !== 'xs' && <Starts starts={props.starts} y={rootY} size={size} />}
         <div
           role="group"
           aria-label={facts.sentence}

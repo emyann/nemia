@@ -279,14 +279,13 @@ export const runsOn = (spec: { agent?: string | null; harness: string | null; mo
 /**
  * A step of a workflow no run has started: `index` is its place in the workflow's order, `spec` what its frontmatter sets. `build` while
  * the builder has it (`WorkflowBuilder`): whether it has changes not saved, whether the last save was refused for it, and whether it is the
- * one its form shows. `inspected` while the frame's bar shows it, on the workflow's canvas (`WorkflowCanvas`); never in the builder.
+ * one its form shows.
  */
 type SpecNodeData = {
   name: string;
   index: number;
   spec: WorkflowStepSpec;
   build?: { unsaved: boolean; refused: boolean; selected: boolean };
-  inspected?: boolean;
   /** Its node in the graph where it is no plain step, and a condition's routes (`routesOf`). */
   node?: Frozen<GraphNode> | null;
   routes?: string[];
@@ -329,11 +328,11 @@ export function specLines(spec: WorkflowStepSpec) {
  * The step node in its spec mode, for a workflow before any run of it: the frame, the head and the handles a run's step has, in
  * the order `StepNode` has them, so an edge meets a step here where it meets it on a run; and where a run's step has its status and
  * its attempt, what the step is set to do (`specLines`), each value wrapped to three lines, since a check is a command a person reads
- * whole, then whole on hover. No status and no attempt: nothing has happened to it. Ringed and marked `data-inspected` while the frame's
- * bar shows it, ringed on keyboard focus too. While the builder has it, it is a `BuildingNode`, which takes no mark of the bar's.
+ * whole, then whole on hover. No status and no attempt: nothing has happened to it. Ringed on keyboard focus. While the builder has it,
+ * it is a `BuildingNode`.
  */
 export function SpecNode({
-  data: { name, index, spec, build, inspected, node = null, routes = [] },
+  data: { name, index, spec, build, node = null, routes = [] },
   sourcePosition = Position.Right,
   targetPosition = Position.Left,
 }: NodeProps<SpecFlowNode>) {
@@ -355,10 +354,9 @@ export function SpecNode({
     <div
       data-spec
       data-node-kind={node?.kind}
-      data-inspected={inspected || undefined}
       className={cn(
         'w-56 cursor-pointer overflow-hidden border border-outline bg-surface-container-low text-on-surface shadow-sm',
-        focusRing({ className: inspected ? 'outline-solid' : 'hover:border-on-surface-variant in-focus-visible:outline-solid' }),
+        focusRing({ className: 'hover:border-on-surface-variant in-focus-visible:outline-solid' }),
       )}
     >
       <Handle type="target" position={targetPosition} isConnectable={false} className="opacity-0" />

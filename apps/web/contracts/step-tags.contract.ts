@@ -27,11 +27,12 @@ export type StepTag =
   | { readonly kind: 'waits'; readonly on: readonly string[] }
   | { readonly kind: 'each'; readonly of: string };
 
-/** The order the tags are read in. */
-const ORDER = ['gate', 'routes', 'only', 'loop', 'waits', 'each'] as const;
+/** Where a kind of tag stands in the order they are read in: gate, routes, only, loop, waits, each. */
+const rank = (kind: StepTag['kind']) =>
+  kind === 'gate' ? 0 : kind === 'routes' ? 1 : kind === 'only' ? 2 : kind === 'loop' ? 3 : kind === 'waits' ? 4 : 5;
 
 /** Whether two lists of names hold the same names in the same order. */
-const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b[i]);
+const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((name, i) => name === b.at(i));
 
 /** Whether a list key is set: given, and naming at least one. */
 const listed = (list: readonly string[] | null) => list !== null && list.length > 0;
@@ -61,7 +62,9 @@ const stepTagsSpec = spec<(keys: StepTagKeys) => readonly StepTag[]>({
       condition: ({ input: [keys], output }) => {
         const tag = output.find((one) => one.kind === 'loop');
         return keys.loop !== null
-          ? tag?.kind === 'loop' && tag.to === keys.loop && tag.rounds === keys.rounds
+          ? tag?.kind === 'loop' &&
+              tag.to === keys.loop &&
+              (tag.rounds === keys.rounds || (Number.isNaN(tag.rounds) && Number.isNaN(keys.rounds)))
           : tag === undefined;
       },
     },
@@ -81,7 +84,7 @@ const stepTagsSpec = spec<(keys: StepTagKeys) => readonly StepTag[]>({
     },
     eachKindOnceInReadingOrder: {
       description: 'Each tag is said once, gate first, then routes, only, loop, waits and each',
-      condition: ({ output }) => output.every((tag, i) => i === 0 || ORDER.indexOf(output[i - 1]?.kind ?? 'gate') < ORDER.indexOf(tag.kind)),
+      condition: ({ output }) => output.every((tag, i) => i === 0 || rank(output.at(i - 1)?.kind ?? 'gate') < rank(tag.kind)),
     },
   },
 });

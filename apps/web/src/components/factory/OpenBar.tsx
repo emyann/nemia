@@ -34,7 +34,7 @@ export function OpenBar({ feed }: { feed: FeedStatus }) {
 function Chosen({ open, feed }: { open: NonNullable<ReturnType<typeof useBar>['open']>; feed: FeedStatus }) {
   switch (open.kind) {
     case 'start':
-      return <StartBar key={barValue(open)} factory={open.factory} />;
+      return <StartBar key={barValue(open)} factory={open.factory} workflow={open.workflow} />;
     case 'step':
       return <StepBar key={`step:${open.run}`} run={open.run} step={open.step} />;
     case 'run':

@@ -512,3 +512,75 @@ export const WideAtNarrow: Story = {
     await expect(canvasElement.querySelector('[data-column]')!.getBoundingClientRect().width).toBe(360);
   },
 };
+
+/** Quick at s, started by a trigger: a bolt at the left, a dotted line to its first node, nothing named under it. */
+export const QuickStartedByTriggerS: Story = {
+  args: { size: 's' },
+  render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('quick')} starts={['cards']} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-start="cards"]')).not.toBeNull();
+    await expect(canvasElement.textContent, 'unlabelled at s').not.toContain('Trigger');
+  },
+};
+
+/** Intake at s, started by a schedule: a clock at the left. */
+export const IntakeScheduledS: Story = {
+  args: { size: 's' },
+  render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('intake')} starts={['time']} />),
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-start="time"]')).not.toBeNull();
+  },
+};
+
+/** Build at m with agents named under its steps, started by a trigger and a schedule, each said under its glyph. */
+export const BuildMStarted: Story = {
+  args: { size: 'm' },
+  render: ({ size }) =>
+    onCard(
+      <GraphMark
+        size={size}
+        workflow={workflowOf('build')}
+        starts={['cards', 'time']}
+        named={
+          new Map([
+            ['design', { agent: 'seldon · opus', said: '' }],
+            ['implement', { agent: 'grace · sonnet', said: '' }],
+          ])
+        }
+      />,
+    ),
+  play: async ({ canvasElement }) => {
+    const text = canvasElement.textContent ?? '';
+    for (const word of ['Trigger', 'Schedule', 'seldon · opus', 'grace · sonnet']) await expect(text).toContain(word);
+  },
+};
+
+/** A workflow's nodes as buttons, as its page wraps them: Tab reaches each step in turn. */
+export const PressableWorkflow: Story = {
+  args: { size: 'm' },
+  render: ({ size }) =>
+    onCard(
+      <GraphMark
+        size={size}
+        workflow={workflowOf('quick')}
+        wrap={(node, step) => (
+          <Button
+            aria-label={step.name}
+            data-step-bar={step.name}
+            className={cn('grid size-full place-items-center outline-none', focusRing())}
+          >
+            {node}
+          </Button>
+        )}
+      />,
+    ),
+  play: async ({ userEvent }) => {
+    const stops: string[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      await userEvent.tab();
+      stops.push((document.activeElement as HTMLElement | null)?.dataset.stepBar ?? '');
+    }
+    await expect(stops).toEqual(['implement', 'review', 'land']);
+    atRest();
+  },
+};

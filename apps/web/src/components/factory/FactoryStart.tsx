@@ -49,13 +49,13 @@ export function RunsStart({ name }: { name: string }) {
  * factory the api lists by no such name, or the default one, starts no run from here and says so. With no factory yet, it asks which
  * (`FactoryChoice`).
  */
-export function StartBar({ factory: name }: { factory: string | null }) {
+export function StartBar({ factory: name, workflow }: { factory: string | null; workflow?: string }) {
   if (name === null) return <AskFactory />;
-  return <StartIn name={name} />;
+  return <StartIn name={name} workflow={workflow} />;
 }
 
 /** The bar on the start of a run in the factory `name`. */
-function StartIn({ name }: { name: string }) {
+function StartIn({ name, workflow }: { name: string; workflow?: string }) {
   const factories = useQuery(factoriesQuery);
   const factory = factories.data?.find((f) => f.name === name);
   const place = factory ? startPlace(factory) : null;
@@ -77,7 +77,7 @@ function StartIn({ name }: { name: string }) {
           {place.why}
         </p>
       ) : (
-        <OnRepo place={place} />
+        <OnRepo place={place} workflow={workflow} />
       )}
     </BarPanel>
   );
@@ -169,7 +169,7 @@ export function FactoryChoice({ factories }: { factories: readonly Factory[] }) 
  * workflow is picked first, by name among those the factory offers, and the repository is the one its wiring gives it (`startRepo`),
  * said and never picked, or why it gives none, naming the attach (`data-unwired`): the api places the run there whatever it is sent.
  */
-function OnRepo({ place }: { place: { factory: string; repos: string[]; repo: string | null } }) {
+function OnRepo({ place, workflow }: { place: { factory: string; repos: string[]; repo: string | null }; workflow?: string }) {
   const factory = useQuery(factoriesQuery).data?.find((f) => f.name === place.factory);
   if (place.repo !== null)
     return (
@@ -177,15 +177,15 @@ function OnRepo({ place }: { place: { factory: string; repos: string[]; repo: st
         <p data-repo className="text-body-medium">
           On {path(place.repo)}
         </p>
-        <Workflows key={place.repo} place={{ factory: place.factory, repo: place.repo }} />
+        <Workflows key={place.repo} place={{ factory: place.factory, repo: place.repo }} initial={workflow} />
       </>
     );
-  return factory === undefined ? null : <Unfixed factory={factory} repos={place.repos.length} />;
+  return factory === undefined ? null : <Unfixed factory={factory} repos={place.repos.length} initial={workflow} />;
 }
 
 /** The start in `factory`, of `repos` repositories: the workflow picked by name, then the repository its wiring gives it. */
-function Unfixed({ factory, repos }: { factory: Factory; repos: number }) {
-  const [picked, setPicked] = useState<string | null>(null);
+function Unfixed({ factory, repos, initial }: { factory: Factory; repos: number; initial?: string }) {
+  const [picked, setPicked] = useState<string | null>(initial?.slice(initial.indexOf(':') + 1) ?? null);
   const offered = factory.workflows ?? [];
   const on = picked === null ? null : startRepo(factory, picked);
   return (
@@ -238,12 +238,12 @@ function Unfixed({ factory, repos }: { factory: Factory; repos: number }) {
  * package's words (`whyNotStarted`), and cannot be picked. Then `StartRun` in the factory for the one picked. Where it offers none there,
  * the line that attaches one, as the api answers it on the factory (`commands.attach`). With `only`, the workflow of that name alone.
  */
-function Workflows({ place, only }: { place: Place; only?: string }) {
+function Workflows({ place, only, initial }: { place: Place; only?: string; initial?: string }) {
   const read = useQuery(factoryWorkflowsQuery(place));
   const workflows = { ...read, data: only === undefined ? read.data : read.data?.filter((w) => w.name === only) };
   const { data: factories } = useQuery(factoriesQuery);
   const attach = factories?.find((f) => f.name === place.factory)?.commands.attach;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(initial ?? null);
   const legend = useId();
   const workflow = workflows.data?.find((w) => whyNotStarted(w) === null && workflowKey(w) === picked) ?? null;
 

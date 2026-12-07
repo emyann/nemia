@@ -37,7 +37,7 @@ export function WorkflowStepPage({ from, workflow, step, place }: { from: string
         </div>
         <StepAgent page={page} place={place} />
         <Skills skills={page.agentSkills} className="pl-3" />
-        <StepHire from={from} workflow={workflow} step={step} place={place} where="page" />
+        <StepHire from={from} workflow={workflow} step={step} place={place} />
       </header>
 
       <StepTold page={page} place={place} />

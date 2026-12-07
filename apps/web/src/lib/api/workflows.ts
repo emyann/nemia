@@ -53,6 +53,10 @@ export type WorkflowListing = {
   from: DefinitionOrigin;
   dir: string;
   description: string | null;
+  /** The machine needs its WORKFLOW.md declares, by name and what each is, none for a workflow that declares none. */
+  needs?: Array<{ name: string; message: string }>;
+  /** The folder's other text files, by their path in it. */
+  files?: string[];
   /** The markdown of its WORKFLOW.md below the frontmatter, written for a reader choosing a workflow; null for none. */
   body: string | null;
   steps: ListedStep[];
@@ -132,6 +136,8 @@ const workflowRowOf = (workflow: WorkflowList['items'][number]) =>
     from: workflow.status.origin,
     dir: workflow.status.dir,
     description: workflow.spec.description ?? null,
+    needs: (workflow.spec.needs ?? []).map(({ name, message }) => ({ name, message })),
+    files: (workflow.spec.files ?? []).map(({ path }) => path),
     steps: workflow.status.steps.map(stepRowOf),
     graph: {
       roots: copied(workflow.status.graph.roots),

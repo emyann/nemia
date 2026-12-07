@@ -24,7 +24,6 @@ const RINGED = [
   'components/step/CheckOutput.tsx',
   'components/run/WaitingBar.tsx',
   'components/step/StepHire.tsx',
-  'components/step/StepRows.tsx',
   'components/workflow/WorkflowsPage.tsx',
   'components/step/StepNode.tsx',
   'components/agent/AgentCard.tsx',

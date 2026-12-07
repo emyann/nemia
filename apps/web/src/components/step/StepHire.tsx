@@ -22,30 +22,17 @@ type Ask = { kind: 'hire'; agent: string } | { kind: 'fire' };
 
 /**
  * Hiring into the step `step` of `workflow`, read from `from`, in `place`: drawn once the step's read is there, and nothing before it,
- * nor with no factory picked, where a hire is no one's — the default factory's refusal is said only in it, picked. `where` is the step's
- * own page, which also says how a new agent is added to one of the repository's workflows, or a row of its workflow's page, which says
- * no more than its controls.
+ * nor with no factory picked, where a hire is no one's — the default factory's refusal is said only in it, picked. It also says how a
+ * new agent is added to one of the repository's workflows.
  */
-export function StepHire({
-  from,
-  workflow,
-  step,
-  place,
-  where,
-}: {
-  from: string;
-  workflow: string;
-  step: string;
-  place: PagePlace;
-  where: 'page' | 'row';
-}) {
+export function StepHire({ from, workflow, step, place }: { from: string; workflow: string; step: string; place: PagePlace }) {
   const { data: page } = useQuery(stepQuery(from, workflow, step, place));
   if (!page || place.factory === undefined) return null;
-  return <Hiring page={page} where={where} place={place} />;
+  return <Hiring page={page} place={place} />;
 }
 
 /** The step's hire as `page` reads it, with the writes that change it, and a write's refusal in place. */
-function Hiring({ page, where, place }: { page: WorkflowStepPage; where: 'page' | 'row'; place: PagePlace }) {
+function Hiring({ page, place }: { page: WorkflowStepPage; place: PagePlace }) {
   const queryClient = useQueryClient();
   const { factory, hired, hiring } = page;
   const into = `${page.workflow}/${page.step}`;
@@ -82,7 +69,7 @@ function Hiring({ page, where, place }: { page: WorkflowStepPage; where: 'page' 
       ) : (
         <Picker page={page} pending={write.isPending} onHire={(agent) => send({ kind: 'hire', agent })} />
       )}
-      {hiring.refused === null && !hired && <NewAgent page={page} where={where} />}
+      {hiring.refused === null && !hired && <NewAgent page={page} />}
       {write.error && (
         <p role="alert" data-hire-write-refused className="text-body-small text-failure">
           {write.variables?.kind === 'fire' ? 'Not fired' : 'Not hired'}: {write.error.message}
@@ -148,7 +135,7 @@ function Picker({ page, pending, onHire }: { page: WorkflowStepPage; pending: bo
  * Where a new agent for the step comes from: on a workflow of yours, New agent, which writes one and hires it here; on one of the
  * repository's, said on its page alone: through a card, or by copying the workflow into yours.
  */
-function NewAgent({ page, where }: { page: WorkflowStepPage; where: 'page' | 'row' }) {
+function NewAgent({ page }: { page: WorkflowStepPage }) {
   if (page.from === 'user')
     return (
       <RouteLink
@@ -160,7 +147,6 @@ function NewAgent({ page, where }: { page: WorkflowStepPage; where: 'page' | 'ro
         New agent, hired into this step
       </RouteLink>
     );
-  if (where === 'row') return null;
   return (
     <p data-new-agent-repo className="text-body-small text-on-surface-variant">
       A new agent for {whose(page)} workflow is added through a card on the{' '}

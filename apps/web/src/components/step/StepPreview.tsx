@@ -56,7 +56,7 @@ function Bar({ run, step, asOf, children }: { run: RailRun; step: RailStep; asOf
 }
 
 /**
- * What wraps each node of `run`'s graph (`StepGraph`'s `wrap`): a button that shows its step's glance and opens its step in the side
+ * What wraps each node of `run`'s graph (`GraphMark`'s `wrap`): a button that shows its step's glance and opens its step in the side
  * sheet, its times said at `asOf`.
  *
  * @param run the run whose rail it is

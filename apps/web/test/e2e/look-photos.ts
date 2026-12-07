@@ -185,7 +185,7 @@ async function closeUps(browser: Browser, theme: 'light' | 'dark') {
   await onStory(browser, 'look-cutbutton--disabled-press', theme, (page) =>
     enlarged(page, CARD_GROUND, 6, `parts-cut-press-disabled-${theme}.png`),
   );
-  await onStory(browser, 'look-stepgraph--at-work', theme, (page) =>
+  await onStory(browser, 'look-graphmark--implement-at-work', theme, (page) =>
     enlarged(page, '[data-run-steps]', 4, `parts-graph-at-work-${theme}.png`),
   );
   await onStory(browser, 'look-plate--name-of-a-page', theme, (page) =>

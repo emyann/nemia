@@ -12,7 +12,7 @@ import { NOW_WORDS } from '@/lib/words';
 import { HeldTooltip } from './HeldTooltip';
 import { CutTag } from './CutTag';
 import { MeaningTag } from './MeaningTag';
-import { MarkDiamond } from './StepGraph';
+import { MarkDiamond } from './GraphMark';
 import { TextLink } from './TextLink';
 
 /** A run another names, as the mark finds it among the surface's runs: what its mark and its title are read from. */

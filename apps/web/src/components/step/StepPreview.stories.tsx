@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor } from 'storybook/test';
-import { StepGraph } from '@/components/look';
+import { GraphMark } from '@/components/look';
 import { previewBar } from './StepPreview';
 import { Unread } from '../../../.storybook/unread';
 import { AS_OF, RUN } from '../run/approve.fixture';
@@ -13,7 +13,7 @@ const meta: Meta<{ step: string }> = {
   render: () => (
     <Unread>
       <div style={{ width: 240, height: 120 }}>
-        <StepGraph run={RUN} wrap={previewBar(RUN, AS_OF)} />
+        <GraphMark size="xs" run={RUN} wrap={previewBar(RUN, AS_OF)} />
       </div>
     </Unread>
   ),

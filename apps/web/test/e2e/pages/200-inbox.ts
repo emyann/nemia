@@ -72,11 +72,16 @@ async function stated(page: Page) {
     .filter({ hasText: /^\s*state:/ })
     .filter({ hasNotText: /\b0 cards$/ });
   await expectVisible(offered.first(), 'state: offers the phases that hold cards');
-  const word = ((await offered.first().textContent()) ?? '')
+  const word = (
+    await offered.first().evaluate((option) => {
+      const said = option.textContent ?? '';
+      if (option instanceof HTMLElement) option.click();
+      return said;
+    })
+  )
     .replace(/^state:\s*/, '')
     .replace(/\s*\d+ cards?$/, '')
     .trim();
-  await offered.first().click();
   await page.waitForURL((url) => url.searchParams.has('phase'), { timeout: WAIT_MS });
   await idle(page);
   const selected = page.locator('[aria-label="State"] [role="radio"][aria-checked="true"]');

@@ -28,7 +28,7 @@ import { fingerprint, leftOver } from './print.ts';
 import type { PageTiming } from './timing.ts';
 import { exitOn, launch, visitAll, type PageSpec } from './visit.ts';
 import { cleanUp, serveStore, stopOnTheWayOut, tails } from './served.ts';
-import { OUT } from './world.ts';
+import { frozenHeld, OUT, takeBackFrozenSince } from './world.ts';
 
 /** What a worker writes to its `--result` file, for run.ts. */
 export type WorkerResult = {
@@ -110,6 +110,7 @@ async function main(seat: WorkerResult, rest: readonly string[]) {
   const { base } = await serveStore(root, seat);
   console.log(`e2e: api on :${seat.apiPort}, the built app on ${seat.base}, store ${root}`);
   const before = fingerprint(root);
+  const frozen = frozenHeld();
   seat.setupMs = performance.now() - started;
   const browser = await launch();
   const visited: string[] = [];
@@ -125,6 +126,7 @@ async function main(seat: WorkerResult, rest: readonly string[]) {
       });
       seat.timings.push(...timings);
       seat.shots.push(...shots);
+      takeBackFrozenSince(frozen);
     }
   } finally {
     await browser.close();

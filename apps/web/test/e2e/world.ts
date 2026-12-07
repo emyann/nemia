@@ -540,6 +540,26 @@ function takeBackFrozen(named: readonly string[]) {
   for (const hex of named) if (!kept.includes(hex)) fs.rmSync(path.join(store!, 'frozen', hex), { recursive: true, force: true });
 }
 
+/** The frozen content a store holds: each digest of a record under `/registry/frozen/` and of a folder under `frozen/`. */
+export function frozenHeld() {
+  const frozenDir = path.join(store!, 'frozen');
+  const keys = JSON.parse(
+    inApi("return JSON.stringify(t.keysUnder(root, '/registry/frozen/').map((key) => key.slice('/registry/frozen/'.length)));"),
+  ) as string[];
+  return new Set([...keys, ...(fs.existsSync(frozenDir) ? fs.readdirSync(frozenDir) : [])]);
+}
+
+/**
+ * The frozen content a page added since `before` (`frozenHeld`) that no run names now taken back: a run a page started froze its steps,
+ * its agents and its files, which the daemon's sweep removes only once a day has passed since they were last kept. What the seed froze
+ * stays, whichever run a page changed and put back.
+ * @param before What `frozenHeld` read before the page.
+ */
+export function takeBackFrozenSince(before: ReadonlySet<string>) {
+  const added = [...frozenHeld()].filter((hex) => !before.has(hex));
+  if (added.length) takeBackFrozen(added);
+}
+
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */
 const WRITTEN = ['pairings', 'links'] as const;
 

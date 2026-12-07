@@ -310,7 +310,7 @@ async function startMarkup(folderTeam: boolean, repo?: string) {
     description: null,
     body: null,
     steps: [],
-    graph: { roots: [], edges: [] },
+    graph: { roots: [], edges: [], nodes: [] },
     schemas: [],
     folderTeam,
     version: '0',
@@ -643,7 +643,7 @@ test("the result: until the graph's final steps have given, where the run stands
 test('the result of a run called off, or ended, before its final steps gave says its end, never what is to come', async () => {
   const { RunResult } = await import('../src/components/run/RunResult.tsx');
   const toCome = {
-    graph: { roots: ['review'], edges: [] },
+    graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' as const }] },
     holding: null,
     steps: [step({ name: 'review', ...coded('waiting'), closeout: null })],
   };
@@ -730,7 +730,12 @@ test('the result of a run that ended with its final steps done and nothing given
     ...coded('verified ✓'),
     closeout: { ...step().closeout!, summary: '', output: {}, artifacts: [], values: [] },
   });
-  const run = detailOf({ status: 'succeeded', holding: null, graph: { roots: ['review'], edges: [] }, steps: [done] });
+  const run = detailOf({
+    status: 'succeeded',
+    holding: null,
+    graph: { roots: ['review'], edges: [], nodes: [{ name: 'review', kind: 'step' as const }] },
+    steps: [done],
+  });
   const html = await routedWith(createElement(RunResult, { run }));
   assert.match(html, /<p [^>]*data-result-ended="ended"/);
   assert.ok(

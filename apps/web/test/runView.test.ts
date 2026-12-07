@@ -128,6 +128,10 @@ const object = () =>
           { from: 'implement', to: 'review', kind: 'after' },
           { from: 'implement', to: 'review', kind: 'input' },
         ],
+        nodes: [
+          { name: 'implement', kind: 'step' },
+          { name: 'review', kind: 'step' },
+        ],
       },
       steps: [
         stepStatus('implement', {

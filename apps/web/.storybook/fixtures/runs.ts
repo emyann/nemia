@@ -65,6 +65,7 @@ type Shape = {
 /** The graph build's workflow freezes on a run of `names`: a chain in their order, review looping back to implement for three rounds. */
 const chainOf = (names: readonly string[]) => ({
   roots: names.slice(0, 1),
+  nodes: names.map((name) => ({ name, kind: 'step' as const })),
   edges: [
     ...names.slice(1).map((to, i) => ({ from: names[i], to, kind: 'after' as const })),
     ...(names.includes('review') && names.includes('implement') ? [{ from: 'review', to: 'implement', kind: 'loop' as const, rounds: 3 }] : []),

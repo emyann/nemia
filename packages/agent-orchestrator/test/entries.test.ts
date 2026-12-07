@@ -312,7 +312,7 @@ const PINNED: Record<string, string[]> = {
     'consumption',
     'copySkill',
     'graphOf',
-    'typedGraphOf',
+    'inputGraphOf',
     'judge',
     'judgedNow',
     'judgedSteps',

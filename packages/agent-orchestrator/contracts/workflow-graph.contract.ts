@@ -1,74 +1,86 @@
 /**
- * A Workflow object's typed graph (agent-orchestrator, src/summary/graph.ts, `typedGraphOf`): the graph a run of the workflow would draw,
- * its `input` edges included (`inputGraphOf`), with every node named and its kind on it — a step, a condition or a workflow node — on
- * every workflow, routed or not, so a client never infers a node's kind from the keys of its step (decision 12 of resource-objects).
+ * A node of a workflow's graph (agent-orchestrator, src/summary/input-graph/input-graph.ts, `nodeOf`): what each step of a workflow is
+ * served as, on a Run's graph and on a Workflow's alike, its kind worked out once from the keys of its step so a client never infers it
+ * from a field that is missing (decision 12 of resource-objects). That every step is one node, in the workflow's order, on every graph,
+ * is the served shape's (`ObjectGraph`'s `nodes`, a required key of `objects`' graph.ts) and `inputGraphOf`'s `steps.map(nodeOf)`.
  */
-import { type Implementation, assume, spec } from '@emyann/tsverify';
-import { type ObjectGraph, inputGraphOf } from '../src/summary/input-graph/input-graph.ts';
+import { type Implementation, spec } from '@emyann/tsverify';
+import type { GraphNode } from 'objects';
+import type { StepSpec } from '../src/step/step.ts';
 
-/** A step as the graph reads it: the keys `inputGraphOf` takes. */
-type GraphStep = Parameters<typeof inputGraphOf>[0][number];
+/** A step as the graph reads it: the keys its edges and its node are worked out from. */
+export type GraphStep = Pick<
+  StepSpec,
+  'name' | 'after' | 'input' | 'loop' | 'rounds' | 'routes' | 'when' | 'ends' | 'workflow' | 'card' | 'run' | 'waitsFor' | 'forEach'
+>;
 
-/** A Workflow's graph: the run's graph with its nodes always there. */
-export type TypedGraph = Omit<ObjectGraph, 'nodes'> & { nodes: NonNullable<ObjectGraph['nodes']> };
+/** Whether two lists hold the same words in the same order. */
+const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => b.at(i) === x);
 
-/** Whether no two of `steps` share a name, as the loader holds of every workflow it reads. */
-const distinct = (steps: readonly GraphStep[]) => steps.every((s, i) => !steps.slice(0, i).some((t) => t.name === s.name));
+/** Whether a step routes: it names the routes it answers. */
+const routes = (step: GraphStep) => step.routes !== undefined;
 
-/** The run's graph of the same steps: the verifier takes it as a pure function, read the same by the laws and the code. */
-export const runsGraph = assume(inputGraphOf, { pure: true });
+/** Whether a step that does not route starts a run of another workflow. */
+const startsARun = (step: GraphStep) => !routes(step) && step.workflow !== undefined;
 
-/** An edge of the graph, as both the run's and the typed graph draw them. */
-type Edge = TypedGraph['edges'][number];
+/** Whether a step that neither routes nor starts a run files the run's card back to the inbox. */
+const filesTheCard = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card !== undefined;
 
-/** Whether two numbers are the same number, NaN the same as NaN, as a copy of one is. */
-const sameNumber = (a: number, b: number) => a === b || (a !== a && b !== b);
+/** Whether a step that neither routes, starts a run nor files the card runs a command with no session. */
+const runsACommand = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card === undefined && step.run !== undefined;
 
-/** Whether two edges are the same: their ends, their kind, and a loop's rounds or a route's route. */
-const sameEdge = (a: Edge, b: Edge | undefined) =>
-  b !== undefined &&
-  a.from === b.from &&
-  a.to === b.to &&
-  a.kind === b.kind &&
-  (a.kind !== 'loop' || (b.kind === 'loop' && sameNumber(a.rounds, b.rounds))) &&
-  (a.kind !== 'route' || (b.kind === 'route' && a.route === b.route));
+/** Whether a step that is none of the above waits on conditions and runs nothing. */
+const waitsOnConditions = (step: GraphStep) =>
+  !routes(step) && step.workflow === undefined && step.card === undefined && step.run === undefined && step.waitsFor !== undefined;
 
-const typedGraphOfSpec = spec<(steps: readonly GraphStep[]) => TypedGraph>({
-  requires: ({ input: [steps] }) => distinct(steps),
+const nodeOfSpec = spec<(step: GraphStep) => GraphNode>({
   ensures: {
-    everyStepANode: {
-      description: "Every step of the workflow is one node of its graph, in the workflow's order",
-      condition: ({ input: [steps], output }) =>
-        output.nodes.length === steps.length && output.nodes.every((n, i) => n.name === steps[i]?.name),
+    namedByItsStep: {
+      description: "A node is named by its step's name",
+      condition: ({ input: [step], output }) => output.name === step.name,
     },
     conditionByItsRoutes: {
       description: 'A node is a condition exactly when its step names routes',
-      condition: ({ input: [steps], output }) =>
-        output.nodes.every((n, i) => (n.kind === 'condition') === (steps[i]?.routes !== undefined)),
+      condition: ({ input: [step], output }) => (output.kind === 'condition') === routes(step),
     },
     workflowNodeByItsWorkflow: {
-      description: 'A node that is no condition is a workflow node exactly when its step names a workflow, and names it',
-      condition: ({ input: [steps], output }) =>
-        output.nodes.every((n, i) => {
-          const step = steps[i];
-          if (step === undefined || step.routes !== undefined) return true;
-          return (n.kind === 'workflow') === (step.workflow !== undefined) && (n.kind !== 'workflow' || n.workflow === step.workflow);
-        }),
+      description: 'A node that is no condition is a workflow node exactly when its step names a workflow to start a run of',
+      condition: ({ input: [step], output }) => routes(step) || (output.kind === 'workflow') === startsARun(step),
     },
-    theRunsEdges: {
-      description: "The graph's roots and edges are those a run of the same steps draws, its input edges among them",
-      condition: ({ input: [steps], output }) => {
-        const run = inputGraphOf(steps);
-        return (
-          run.roots.length === output.roots.length &&
-          run.roots.every((r, i) => output.roots.at(i) === r) &&
-          run.edges.length === output.edges.length &&
-          run.edges.every((e, i) => sameEdge(e, output.edges.at(i)))
-        );
-      },
+    cardNodeByItsCard: {
+      description: 'A node that neither routes nor starts a run is a card node exactly when its step files a card',
+      condition: ({ input: [step], output }) => routes(step) || startsARun(step) || (output.kind === 'card') === filesTheCard(step),
+    },
+    commandByItsRun: {
+      description: 'A node that neither routes, starts a run nor files a card is a command exactly when its step names a line to run',
+      condition: ({ input: [step], output }) =>
+        routes(step) || startsARun(step) || filesTheCard(step) || (output.kind === 'command') === runsACommand(step),
+    },
+    waitByItsConditions: {
+      description:
+        'A node that is no condition, workflow node, card node or command is a wait node exactly when its step waits for conditions',
+      condition: ({ input: [step], output }) =>
+        routes(step) ||
+        startsARun(step) ||
+        filesTheCard(step) ||
+        runsACommand(step) ||
+        (output.kind === 'wait') === waitsOnConditions(step),
+    },
+    namesItsWorkflow: {
+      description: 'A node names the workflow its step starts a run of, and names none where its step names none',
+      condition: ({ input: [step], output }) => output.workflow === step.workflow,
+    },
+    onceForEachPart: {
+      description: 'A node runs once per part exactly when its step names the list to run for each item of, and names that list',
+      condition: ({ input: [step], output }) => output.forEach === step.forEach,
+    },
+    endsOfItsStep: {
+      description: 'A node ends the run on the routes its step ends on, and says none where its step ends on none',
+      condition: ({ input: [step], output }) =>
+        sameList(output.ends ?? [], step.ends ?? []) && (output.ends === undefined || output.ends.length > 0),
     },
   },
 });
 
-/** `typedGraphOf`'s type, which `src/summary/graph.ts` takes. */
-export type TypedGraphOf = Implementation<typeof typedGraphOfSpec>;
+/** `nodeOf`'s type, which `src/summary/input-graph/input-graph.ts` takes. */
+export type NodeOf = Implementation<typeof nodeOfSpec>;

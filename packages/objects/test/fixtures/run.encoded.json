@@ -122,6 +122,16 @@
           "kind": "loop",
           "rounds": 3
         }
+      ],
+      "nodes": [
+        {
+          "name": "build",
+          "kind": "step"
+        },
+        {
+          "name": "review",
+          "kind": "step"
+        }
       ]
     },
     "steps": [

@@ -6,7 +6,7 @@
  * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed` (served.ts), and
  * only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires), into the object
  * (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works out of it — the
- * steps resolved in graph order, the typed graph (`typedGraphOf`), and
+ * steps resolved in graph order, the typed graph (`inputGraphOf`), and
  * its revision, which a run started on it pins.
  *
  * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that attach
@@ -28,7 +28,7 @@ import {
   factoryDraftIn,
   foldersIn,
   libraryUsers,
-  typedGraphOf,
+  inputGraphOf,
   unattachedRefusal,
   WORKFLOWS_REMOVE,
   workflowDraftOfFiles,
@@ -209,7 +209,7 @@ const workflowObject = (
       origin,
       ...(shadowedBy !== null && { shadowedBy }),
       dir: listing.dir,
-      graph: typedGraphOf('error' in loaded ? [] : loaded.steps),
+      graph: inputGraphOf('error' in loaded ? [] : loaded.steps),
       steps: listing.steps.map((step) => ({ ...step, spec: keysOf(step.spec) })),
       schemas: listing.schemas,
       folderTeam: listing.folderTeam,

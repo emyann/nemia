@@ -1,5 +1,5 @@
 /**
- * What the canvases draw of a routed workflow: which node is a condition or a workflow node (the graph's `nodes`), and on a run, the route
+ * What the canvases draw of a routed workflow: which node is no plain step (the graph's `nodes`), and on a run, the route
  * each condition took. The run object carries no route of its own, so it is read off the step's sentence, in the words the orchestrator's
  * listing writes them (`routedRows`): `routed: <route>` on a condition, `skipped (<condition>: <route>)` on a node off the route, and
  * `· proposes <route>` after a gated condition's word. What a workflow node sent is the step's own `sent`, never read from a sentence.
@@ -33,11 +33,11 @@ export function routedOf(message: string) {
 }
 
 /**
- * Each node of the graph that is no plain step, by name: none for a workflow with no condition and no workflow node.
+ * Each node of the graph that is no plain step, by name: none for a workflow of steps alone.
  * @param graph The run's graph.
  */
 export function nodeKinds(graph: Frozen<RunGraph>) {
-  return new Map((graph.nodes ?? []).filter((n) => n.kind !== 'step').map((n) => [n.name, n]));
+  return new Map(graph.nodes.filter((n) => n.kind !== 'step').map((n) => [n.name, n]));
 }
 
 /**

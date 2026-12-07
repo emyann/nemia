@@ -175,7 +175,11 @@ export const workflow = (extra: Partial<WorkflowListing> = {}) =>
         mcp: [],
       },
     ],
-    graph: { roots: ['ship'], edges: [{ from: 'review', to: 'ship', kind: 'after' }] },
+    graph: {
+      roots: ['ship'],
+      edges: [{ from: 'review', to: 'ship', kind: 'after' }],
+      nodes: [{ name: 'ship', kind: 'step' }],
+    },
     schemas: ['ship.schema.json'],
     folderTeam: false,
     version: 'v-3',
@@ -253,7 +257,7 @@ export const workflowObject = (listing: WorkflowListing = workflow(), namespace 
     status: {
       origin: listing.from,
       dir: listing.dir,
-      graph: { ...listing.graph, nodes: listing.graph.nodes ?? listing.steps.map((step) => ({ name: step.name, kind: 'step' as const })) },
+      graph: listing.graph,
       steps: listing.steps,
       schemas: listing.schemas,
       folderTeam: listing.folderTeam,

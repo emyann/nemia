@@ -49,6 +49,10 @@ const object = (own: Partial<StepView>, namespace?: string) => {
       { from: 'plan', to: 'land', kind: 'after' as const },
       { from: 'plan', to: 'land', kind: 'input' as const },
     ],
+    nodes: [
+      { name: 'plan', kind: 'step' as const },
+      { name: 'land', kind: 'step' as const },
+    ],
   };
   const run = runObject(view, { graph }, namespace);
   const [plan, land] = run.spec.steps;

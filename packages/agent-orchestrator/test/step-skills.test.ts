@@ -12,7 +12,7 @@
  * by name, with no run left. The link rule itself is held beside its code (`src/skills/read.store.test.ts`), the shipped build
  * folder's kit skills in `skill-folders.test.ts`. Its store is its own at `ROOT`, given as `ENV`.
  */
-import { keysUnder, runFolderNames, runRecord } from '../testing.ts';
+import { agentDirOf, keysUnder, runFolderNames, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -37,7 +37,7 @@ import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { workflowVersion } from '../src/folder/version.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { skillsFor, skillVersion } from '../src/skills/read.store.ts';
-import { agentFilesDir, renderedSkillVersions, writeAgentFiles } from '../src/agents/agents.store.ts';
+import { agentFilesOf, renderedSkillVersions } from '../src/agents/agents.store.ts';
 import { toldOf } from '../src/tick/told.verb.ts';
 import { SkillDoor } from '../src/skills/skill-door.store.ts';
 import { MEMORY_ROOT, skillDoorMemory } from '../src/skills/skill-memory.store.ts';
@@ -93,7 +93,7 @@ function implementerGiving(line: string) {
 const implementAdding = (line: string) => `---\nplace: git\nagent: implementer\nskills: ${line}\n---\n`;
 
 /** The folder of skills the run froze for its step `step`, whose agent is `agent`. */
-const frozen = (run: { id: string }, step: string, agent: string) => path.join(agentFilesDir(ROOT, run, step), pluginOf(agent), 'skills');
+const frozen = (run: { id: string }, step: string, agent: string) => path.join(agentDirOf(ROOT, run.id, step), pluginOf(agent), 'skills');
 
 /** Every entry under `dir`, by its path in it, as what it is: `link`, `folder` or a file's text. */
 const entriesOf = (dir: string) =>
@@ -159,14 +159,14 @@ describe('a step given skills from four places: frozen as files under bare names
     assert.deepEqual(entriesOf(path.join(at, 'y')), { 'SKILL.md': skill('y', 'The nested one.'), 'notes.md': 'Nested notes.\n' });
     assert.equal(fs.lstatSync(path.join(at, 'x')).isDirectory(), true, 'the linked skill is a folder of its own');
     for (const step of ['implement', 'review', 'ship']) {
-      const all = entriesOf(agentFilesDir(ROOT, run, step));
+      const all = entriesOf(agentDirOf(ROOT, run.id, step));
       assert.deepEqual(
         Object.keys(all).filter((entry) => all[entry] === 'link'),
         [],
         `${step}: no link is frozen`,
       );
     }
-    files = entriesOf(agentFilesDir(ROOT, run, 'implement'));
+    files = entriesOf(agentDirOf(ROOT, run.id, 'implement'));
   });
   s.test('the record says each skill as its line writes it, at the version of the folder it was read from', () => {
     record = runRecord(ROOT, run.id).workflow ?? [];
@@ -174,7 +174,7 @@ describe('a step given skills from four places: frozen as files under bare names
     assert.deepEqual(implement.skills, ['review-a-change', 'app:y', 'x']);
     assert.deepEqual(implement.agent?.skills, ['implement-a-change', 'apps/web:z', 'review-a-change', 'app:y', 'x']);
     assert.deepEqual(implement.agent?.addedSkills, ['review-a-change', 'app:y', 'x']);
-    const versions = renderedSkillVersions(ROOT, run, implement);
+    const versions = renderedSkillVersions(ROOT, runRecord(ROOT, run.id), implement);
     assert.equal(versions.get('app:y'), skillVersion(nested(repo, 'app', 'y')));
     assert.equal(versions.get('apps/web:z'), skillVersion(nested(repo, 'apps/web', 'z')));
     assert.equal(versions.get('x'), skillVersion(nested(repo, '.', 'x')));
@@ -185,7 +185,7 @@ describe('a step given skills from four places: frozen as files under bare names
       const step = stepNamed(record, name);
       const agent = step.agent!;
       const plugin = pluginOf(agent.name);
-      const prompt = fs.readFileSync(path.join(agentFilesDir(ROOT, run, name), 'prompt.md'), 'utf8');
+      const prompt = fs.readFileSync(path.join(agentDirOf(ROOT, run.id, name), 'prompt.md'), 'utf8');
       assert.ok(prompt.startsWith(headedLayers([['instructions', agent.instructions!]])), `${name}: the instructions first`);
       const loaded = agent.skills!.map((given) => given.slice(given.lastIndexOf(':') + 1)).filter((bare) => bare !== PRELOADED);
       const listed = `${loaded.map((bare) => `\`${plugin}:${bare}\``).join(', ')}.`;
@@ -226,7 +226,7 @@ describe('a step given skills from four places: frozen as files under bare names
     const found = skillsFor(dev, { repo });
     const gone = { ...runRecord(ROOT, run.id), id: 'told-gone-files' };
     for (const step of record.filter((s) => s.agent?.skills?.length)) {
-      assert.equal(fs.existsSync(agentFilesDir(ROOT, gone, step.name)), false, `${step.name}: its rendered folder is not there`);
+      assert.equal(fs.existsSync(agentDirOf(ROOT, gone.id, step.name)), false, `${step.name}: its rendered folder is not there`);
       const told = Effect.runSync(toldOf(gone, step).pipe(Effect.provideService(StoreRoot, ROOT)));
       const brief = briefBody(told.step);
       assert.ok(brief.startsWith(headedLayers([['instructions', step.agent!.instructions!]])), `${step.name}: the instructions first`);
@@ -244,7 +244,7 @@ describe('a step given skills from four places: frozen as files under bare names
     const implement = stepNamed(record, 'implement');
     const step = { ...implement, agent: { ...implement.agent!, skills: ['tidy-notes'] } };
     const gone = { ...runRecord(ROOT, run.id), id: 'told-gone', workflowDir: `${MEMORY_ROOT}/workflows/dev` };
-    assert.equal(fs.existsSync(agentFilesDir(ROOT, gone, 'implement')), false, 'its rendered folder is not there');
+    assert.equal(fs.existsSync(agentDirOf(ROOT, gone.id, 'implement')), false, 'its rendered folder is not there');
     const told = Effect.runSync(
       Effect.gen(function* () {
         const door = yield* SkillDoor;
@@ -271,7 +271,7 @@ describe('a step given skills from four places: frozen as files under bare names
   s.test('a later edit of the step and of its skills changes nothing the run froze', () => {
     fs.writeFileSync(path.join(dev, 'implement.md'), '---\nplace: git\nagent: implementer\n---\n');
     assert.deepEqual(runRecord(ROOT, run.id).workflow, record);
-    assert.deepEqual(entriesOf(agentFilesDir(ROOT, run, 'implement')), files);
+    assert.deepEqual(entriesOf(agentDirOf(ROOT, run.id, 'implement')), files);
   });
 });
 
@@ -538,14 +538,10 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
       step.name === 'implement' ? { ...step, agent: { ...step.agent!, skills: ['x'] } } : step,
     );
     const found = { ...skillsFor(dev, { repo }), at: new Map([['x', nested(repo, '.', 'x')]]) };
-    const run = { id: 'step-skills-freeze' };
     names(
-      refusal(() => writeAgentFiles(ROOT, run, steps, found)),
+      refusal(() => steps.map((step) => agentFilesOf(step, found))),
       'x is a link',
     );
-    const left = (fs.readdirSync(agentFilesDir(ROOT, run, 'implement'), { recursive: true }) as string[]).filter(
-      (entry) => path.basename(entry) === 'SKILL.md',
-    );
-    assert.deepEqual(left, []);
+    assert.equal(fs.existsSync(path.join(ROOT, 'frozen')) && fs.readdirSync(path.join(ROOT, 'frozen')).some((n) => n.startsWith('.')), false);
   });
 });

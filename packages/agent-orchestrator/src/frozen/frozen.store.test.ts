@@ -1,5 +1,6 @@
 /**
- * A run's copy of its factory's home (`freezeHomeFiles`): the tree's `home/` copied whole under `runs/<id>/home/<hex>/`, none for a
+ * Content kept once in the store (`FrozenDoor`): its bytes under `frozen/<hex>/` and its record, kept again where it is held; and a run's copy of
+ * its factory's home (`freezeHomeFiles`): the tree's `home/` copied whole under `runs/<id>/home/<hex>/`, none for a
  * factory with no tree or no home, a link refused before anything is written; and what a filing finds of it (`startFoundAt`): its
  * `.mcp.json` and the skills of the home and of each folder a session in it may be added.
  */
@@ -8,9 +9,23 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
-import { dependenciesDir, freezeHomeFiles, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
+import { Effect } from 'effect';
+import {
+  freezeHomeFiles,
+  frozenDir,
+  FrozenDoor,
+  homeFilesDir,
+  homeFilesOf,
+  homeSkillApplies,
+  startFoundAt,
+  workflowFilesOf,
+  type WorkflowFile,
+} from './frozen.store.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { frozenKey } from './frozen-keys.ts';
 import { dependencySkillsOf } from '../skills/read.store.ts';
-import { freezeDependencySkills } from '../agents/agents.store.ts';
+import { dependencyFilesOf } from '../agents/agents.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 
 /** A factory's tree holding `home/`, with the files given, by their paths from it. */
@@ -22,6 +37,29 @@ const treeWith = (files: Record<string, string>) => {
   }
   return tree;
 };
+
+/** The files kept through the Frozen door of the store `store`; the hex. */
+const kept = (store: string, files: readonly WorkflowFile[]) =>
+  Effect.runPromise(Effect.flatMap(FrozenDoor, (door) => door.frozen.keep(files)).pipe(Effect.provide(StoreRoot.layer(store))));
+
+describe('FrozenDoor: content kept once under the digest of its files, its record made after its bytes', () => {
+  test('the same files kept twice are one folder, read-only and not written again, and one record', async () => {
+    const store = scratch('wf-frozen-door-');
+    const files = [{ path: 'a/b.txt', mode: 0o644, bytes: Buffer.from('b') }];
+    const hex = await kept(store, files);
+    const at = path.join(frozenDir(store, hex), 'a', 'b.txt');
+    assert.equal(fs.readFileSync(at, 'utf8'), 'b');
+    assert.equal(fs.statSync(at).mode & 0o222, 0, 'no write bit');
+    const was = fs.statSync(frozenDir(store, hex)).mtimeMs;
+    assert.equal(await kept(store, files), hex);
+    assert.equal(fs.statSync(frozenDir(store, hex)).mtimeMs, was, 'a content held is not written again');
+    assert.deepEqual(workflowFilesOf(frozenDir(store, hex)).map((f) => f.path), ['a/b.txt']);
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(store)));
+    const record = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    assert.ok(record !== undefined, 'its record is there');
+    assert.deepEqual(fs.readdirSync(frozenDir(store)), [hex], 'no sibling folder is left');
+  });
+});
 
 describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing finds of it", () => {
   test("the tree's home is copied whole under runs/<id>/home/<hex>, read-only, and found again for the run's filings", () => {
@@ -51,7 +89,7 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
       'no home: the workspace still answers',
     );
   });
-  test("a run's dependency skills are copied into a plugin of its own, a refused one left out, and found again by every run's filing", () => {
+  test("a run's dependency skills are kept as a plugin once, a refused one left out, and found again by every run's filing", async () => {
     const store = scratch('wf-dep-store-');
     const volume = scratch('wf-dep-volume-');
     for (const skill of ['one', 'two']) {
@@ -63,10 +101,10 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     }
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
     fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
-    const run = { id: 'r-5' };
-    const names = freezeDependencySkills(dependenciesDir(store, run), dependencySkillsOf(volume, 'v', ['deps/*/skills/*']));
-    assert.deepEqual(names, ['one'], 'two is held by two dependencies, so refused and left out');
-    const plugin = dependenciesDir(store, run);
+    const files = dependencyFilesOf(dependencySkillsOf(volume, 'v', ['deps/*/skills/*'])) ?? assert.fail('a skill is found');
+    assert.deepEqual(files.map((f) => f.path), ['.claude-plugin/plugin.json', 'skills/one/SKILL.md'], 'two is held by two dependencies, so refused and left out');
+    const dependencyFiles = await kept(store, files);
+    const plugin = frozenDir(store, dependencyFiles);
     assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');
     assert.equal(
       fs.readFileSync(path.join(plugin, 'skills', 'one', 'SKILL.md'), 'utf8'),
@@ -78,8 +116,8 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
       /allowed-tools/,
       'the source is untouched',
     );
-    assert.deepEqual(startFoundAt(store, run, '/wt').start.dependencies, { plugin, names: ['one'] });
-    assert.equal(freezeDependencySkills(dependenciesDir(store, { id: 'r-6' }), new Map()), undefined, 'none found, no plugin');
+    assert.deepEqual(startFoundAt(store, { id: 'r-5', dependencyFiles }, '/wt').start.dependencies, { plugin, names: ['one'] });
+    assert.equal(dependencyFilesOf(new Map()), undefined, 'none found, no plugin');
     assert.equal(startFoundAt(store, { id: 'r-6' }, '/wt').start.dependencies, undefined);
   });
   test("a home skill's applies: is read off the run's frozen copy, a skill declaring none left out, and a run with no home has none", () => {

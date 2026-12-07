@@ -6,8 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { OriginRoot } from '../../contracts/skills-loaded.contract.ts';
-import { agentFilesDir } from '../agents/agents.store.ts';
-import { dependenciesDir, homeFilesDir } from '../frozen/frozen.store.ts';
+import { agentFilesAt } from '../agents/agents.store.ts';
+import { frozenDir, homeFilesDir } from '../frozen/frozen.store.ts';
 import { skillFolderOf } from '../stats/stats.verb.ts';
 import type { Run } from '../record/record.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -26,7 +26,7 @@ export function originRootsOf(home: string, run: Run) {
   const library = libraryRootOf({ home });
   const roots: OriginRoot[] = [
     ...(run.homeFiles === undefined ? [] : [{ path: homeFilesDir(home, run, run.homeFiles), heldIn: 'home' as const }]),
-    { path: dependenciesDir(home, run), heldIn: 'dependency' as const },
+    ...(run.dependencyFiles === undefined ? [] : [{ path: frozenDir(home, run.dependencyFiles), heldIn: 'dependency' as const }]),
     ...Object.values(run.steps).flatMap((s) => (s.workspace ? [{ path: s.workspace, heldIn: 'repository' as const }] : [])),
     ...(run.repo === undefined ? [] : [{ path: run.repo, heldIn: 'repository' as const }]),
     ...(run.mounts ?? []).map((m) => ({ path: m.path, heldIn: 'repository' as const })),
@@ -60,7 +60,8 @@ type Loaded = { skill: string; by: 'tool' | 'path'; file: string | null };
  */
 export function loadedSkillsOf(home: string, run: Run, step: StepSpec, tries: ReadonlyArray<readonly Loaded[] | null>) {
   const roots = originRootsOf(home, run);
-  const own = step.agent === undefined ? undefined : `${agentFilesDir(home, run, step.name)}/`;
+  const ownDir = step.agent === undefined ? undefined : agentFilesAt(home, run, step.name);
+  const own = ownDir === undefined ? undefined : `${ownDir}/`;
   const sourceOf = (skill: string) =>
     [...roots]
       .sort((a, b) => FOUND_FIRST.indexOf(a.heldIn) - FOUND_FIRST.indexOf(b.heldIn))

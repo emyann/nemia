@@ -23,8 +23,8 @@ import { AGENTS_FOLDER, type StepSpec } from '../step/step.ts';
 import { stepSetRefusal, unallowedRefusal } from '../workflow/index.ts';
 import { lookupRoots, type Places } from '../skills/read.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
-import { writeAgentFiles } from '../agents/agents.store.ts';
-import { freezeCarriedFiles, freezeWorkflowFiles } from '../frozen/frozen.store.ts';
+import { agentFilesOf } from '../agents/agents.store.ts';
+import { carriedFilesOf, FrozenDoor, workflowFilesOf } from '../frozen/frozen.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -405,29 +405,42 @@ export const behindNow = Effect.fn('behindNow')(function* (run: Run, succeeded: 
 });
 
 /**
- * Render the steps' agent files again (`writeAgentFiles`), so a pin the run took reaches the prompt its next filing is given; and copy the
- * workflow folder again (`freezeWorkflowFiles`), setting `run.workflowFiles` to the copy, so a check line the run took and the scripts it
- * runs are the one revision: a refresh can no longer give a run a check whose scripts are not where its line reads them. The copy is
- * taken first and the record's field set last, so a write that throws leaves the run the copy it had. The carried folder beside it is
- * copied again with it (`freezeCarriedFiles`), and `run.carriedFiles` set to what is there now: none where the folder is gone. A folder
- * that is no directory on the disk — a workflow read through another door — keeps the copies the run had.
+ * Render the steps' agent files again (`agentFilesOf`), so a pin the run took reaches the prompt its next filing is given; and read the
+ * workflow folder again, setting `run.workflowFiles` to its digest, so a check line the run took and the scripts it runs are the one
+ * revision: a refresh can no longer give a run a check whose scripts are not where its line reads them. Each is kept in the frozen store
+ * (`FrozenDoor`) under the digest of its content, new content under a new digest, and never written over: a step at work keeps the folder it
+ * was filed with. The record's fields are set last, so a write that throws leaves the run the copies it had. The carried folder beside the
+ * workflow is kept again with it, and `run.carriedFiles` set to what is there now: none where the folder is gone. A folder that is no
+ * directory on the disk — a workflow read through another door — keeps the copies the run had.
  */
 const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonly StepSpec[], given?: PassRevisions) {
   const home = yield* StoreRoot;
   const found = yield* (yield* readOr(given)).skills(run);
-  const copies = yield* Effect.try({
+  const door = yield* FrozenDoor;
+  const folders = yield* Effect.try({
     try: () =>
-      within('act', () =>
-        isDirectory(run.workflowDir)
-          ? { hex: freezeWorkflowFiles(home, run, run.workflowDir), carried: freezeCarriedFiles(home, run, run.workflowDir) }
-          : { hex: run.workflowFiles, carried: run.carriedFiles },
-      ),
+      within('act', () => ({
+        workflow: isDirectory(run.workflowDir) ? workflowFilesOf(run.workflowDir) : undefined,
+        carried: isDirectory(run.workflowDir) ? carriedFilesOf(run.workflowDir) : undefined,
+        agents: steps.flatMap((step) => {
+          const files = agentFilesOf(step, found);
+          return files === undefined ? [] : [[step.name, files] as const];
+        }),
+      })),
     catch: (err) => err,
   });
-  yield* Effect.try({ try: () => within('act', () => writeAgentFiles(home, run, steps, found)), catch: (err) => err });
-  if (copies.hex !== undefined) run.workflowFiles = copies.hex;
-  if (copies.carried !== undefined) run.carriedFiles = copies.carried;
+  const workflowFiles = folders.workflow === undefined ? run.workflowFiles : yield* door.frozen.keep(folders.workflow);
+  const carriedFiles = !isDirectory(run.workflowDir)
+    ? run.carriedFiles
+    : folders.carried === undefined
+      ? undefined
+      : yield* door.frozen.keep(folders.carried);
+  const agentFiles: Record<string, string> = {};
+  for (const [name, files] of folders.agents) agentFiles[name] = yield* door.frozen.keep(files);
+  if (workflowFiles !== undefined) run.workflowFiles = workflowFiles;
+  if (carriedFiles !== undefined) run.carriedFiles = carriedFiles;
   else delete run.carriedFiles;
+  run.agentFiles = agentFiles;
 });
 
 /** What one pass did about the run's revisions: whether it changed the record, what to say, and whether a refresh ask is spent. */
@@ -470,7 +483,7 @@ export const pinPass = Effect.fn('pinPass')(function* (run: Run, given?: PassRev
 });
 
 /**
- * What the pass says where resolving the world threw — a skill folder a person renamed or deleted between passes, which `writeAgentFiles`
+ * What the pass says where resolving the world threw — a skill folder a person renamed or deleted between passes, which `agentFilesOf`
  * refuses, a digest of a file that has stopped reading, an index the store could not read — and the run keeps the revisions and the
  * workflow it had: a kind that stopped reading stops this run's resolve, never the pass, which judges every other run.
  *

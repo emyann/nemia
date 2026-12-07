@@ -9,11 +9,11 @@
 import type { DiskWalked } from '../../contracts/disk-walked.contract.ts';
 
 /**
- * The parts a reading is said by: the runs' worktrees, their records and files, the folder handed to the runtime, `sessions`, the
+ * The parts a reading is said by: the runs' worktrees, their records and files, the content they froze and share (`frozen/`), the folder handed to the runtime, `sessions`, the
  * records the runtime's tasks left outside the store, which the runtime alone finds and measures, the checks' output, the series, and
  * `other` for every other name of the store's root and the root itself.
  */
-export const DISK_PARTS = ['worktrees', 'runs', 'engine', 'sessions', 'checks', 'series', 'other'] as const;
+export const DISK_PARTS = ['worktrees', 'runs', 'frozen', 'engine', 'sessions', 'checks', 'series', 'other'] as const;
 export type DiskPart = (typeof DISK_PARTS)[number];
 
 /** The parts whose names each belong to a run, and through it to a factory. */
@@ -26,6 +26,7 @@ export const DISK_RUNS_NAMED = 10;
 const PART_OF: Readonly<Record<string, DiskPart>> = {
   worktrees: 'worktrees',
   runs: 'runs',
+  frozen: 'frozen',
   engine: 'engine',
   checks: 'checks',
   metrics: 'series',
@@ -41,16 +42,18 @@ export const partOf = (name: string) => (Object.hasOwn(PART_OF, name) ? PART_OF[
  * The kinds of each part, each kind inside one part, so a part's kinds add up to the part:
  *
  * - `worktrees`: a run's `checkout`, and its `dependencies`, everything under a name `node_modules`;
- * - `runs`: a step's handed files, `pictures` by their image type and the rest `handed`; the `agents` and `inputs` frozen for a run;
+ * - `runs`: a step's handed files, `pictures` by their image type and the rest `handed`; the `inputs` frozen for a run;
  *   its `records`; a person's words and `marks` beside them (`<id>.asks`, `.pruned`, `.cancelled`); and `runs-other`, any other name;
  * - `engine`, as the runtime says what each file is: a session's output (`session-output`) and a check's (`check-output`), the rest
  *   a session keeps (`session-files`), the `journals`, the `bodies`, and `engine-other`, what no task names;
  * - `sessions`: the harness's own records of the sessions (`harness-records`);
+ * - `frozen`: the content runs share, one kind (`frozen`), which no run owns;
  * - `checks`, `series` and `other`: one kind each, of the part's name.
  */
 export const DISK_KINDS = {
   worktrees: ['checkout', 'dependencies'],
-  runs: ['pictures', 'handed', 'agents', 'inputs', 'records', 'marks', 'runs-other'],
+  runs: ['pictures', 'handed', 'inputs', 'records', 'marks', 'runs-other'],
+  frozen: ['frozen'],
   engine: ['session-output', 'check-output', 'session-files', 'journals', 'bodies', 'engine-other'],
   sessions: ['harness-records'],
   checks: ['checks'],
@@ -62,8 +65,8 @@ export type DiskKind = (typeof DISK_KINDS)[DiskPart][number];
 /** Every kind, in the parts' order. */
 export const ALL_KINDS: readonly DiskKind[] = DISK_PARTS.flatMap((part) => DISK_KINDS[part]);
 
-/** The kind a folder of a run's names its handed files, its frozen agents and its frozen inputs by. */
-const RUN_FOLDERS: Readonly<Record<string, DiskKind>> = { artifacts: 'handed', agents: 'agents', inputs: 'inputs' };
+/** The kind a folder of a run's names its handed files and its frozen inputs by. */
+const RUN_FOLDERS: Readonly<Record<string, DiskKind>> = { artifacts: 'handed', inputs: 'inputs' };
 
 /** The ends of a name that is a picture, by its image type, in lower case. */
 const PICTURE_ENDS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif', '.bmp', '.svg'];
@@ -93,7 +96,7 @@ export function kindAt(part: DiskPart, name?: string) {
 }
 
 /**
- * The kind of the name `name` inside a folder of kind `kind`: under `runs-other`, a run's folder, `artifacts`, `agents` and `inputs`
+ * The kind of the name `name` inside a folder of kind `kind`: under `runs-other`, a run's folder, `artifacts` and `inputs`
  * are their kinds; under the handed files a picture by its end is `pictures` and any other name `handed`; under a checkout a name
  * `node_modules` is `dependencies`, and everything under it; any other name keeps its folder's kind.
  * @param kind The kind of the folder the name is in.

@@ -16,7 +16,7 @@ import type { StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { carriedFilesDir, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../frozen/frozen.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';
@@ -73,8 +73,8 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
         workspace,
         files,
         closeout: closeout && writeCheckCloseout(home, taskId, closeout),
-        ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
-        ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
+        ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
+        ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
       }),
       ...(parent === undefined ? {} : { WF_PARENT_ARTIFACTS: path.resolve(artifactsDir(home, run, parent)) }),
       WF_ANSWER: answer,

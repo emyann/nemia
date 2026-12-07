@@ -66,13 +66,13 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) =>
         output.every((key) => key.startsWith(FROZEN_PREFIX) && namesHex(named, key.slice(FROZEN_PREFIX.length))),
     },
-    eachKeyOnce: {
-      description: 'A key is pointed to once, however many steps share its content',
-      condition: ({ output }) => output.every((key, i) => output.indexOf(key) === i),
-    },
   },
 });
 
+/**
+ * A key may be named twice where steps share content: the keyspace points to a key once however often a write names it
+ * (`keyspaceWrite` reads `new Set(points)`), so no law asks the list to hold each once.
+ */
 /** `frozenKeysOf`'s type, which `src/frozen/frozen-keys.ts` takes. */
 export type FrozenKeysOf = Implementation<typeof frozenKeysSpec>;
 

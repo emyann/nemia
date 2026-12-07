@@ -41,16 +41,8 @@ import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
-import { freezeDependencySkills, writeAgentFiles } from '../agents/agents.store.ts';
-import {
-  carriedFilesOf,
-  freezeCarriedFiles,
-  freezeHomeFiles,
-  freezeWorkflowFiles,
-  homeFilesOf,
-  workflowFilesOf,
-  dependenciesDir,
-} from '../frozen/frozen.store.ts';
+import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
+import { carriedFilesOf, freezeHomeFiles, FrozenDoor, homeFilesOf, workflowFilesOf } from '../frozen/frozen.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
@@ -670,31 +662,28 @@ function copyInputs(home: string, run: Run, inputs: readonly InputFile[], cards:
 }
 
 /**
- * Renders the steps' agents into the run's `agents/` (`writeAgentFiles`), with the skills the Skill door `found` in the folder's places,
- * then copies the workflow folder into the run's own `workflow/<hex>/` (`freezeWorkflowFiles`) and the carried folder beside it, where
- * one is there, into `carried/<hex>/` (`freezeCarriedFiles`), and the factory's home, where its tree (`tree`) holds one, into
- * `home/<hex>/` (`freezeHomeFiles`), and answers each copy's hex; throws with exit 1 when one cannot be written,
- * the run's directory removed. A link or a file of another kind in either folder is refused before the run has an id
+ * Renders the steps' agents (`agentFilesOf`), with the skills the Skill door `found` in the folder's places, reads the workflow folder
+ * and the carried folder beside it where one is there, and the plugin of the dependencies' skills where it ships any, as the folders to
+ * keep, and copies the factory's home, where its tree (`tree`) holds one, into the run's own `home/<hex>/` (`freezeHomeFiles`). Throws with
+ * exit 1 when one cannot be read or written. A link or a file of another kind in either folder is refused before the run has an id
  * (`workflowFilesOf`), so what fails here is a write.
  */
-function renderAgents(home: string, run: Run, steps: readonly StepSpec[], found: SkillsFound, factory: Factory | undefined) {
-  const tree = factory?.tree;
-  let what = `the steps' agents could not be rendered into ${path.join(runsDir(home), run.id, 'agents')}`;
+function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], found: SkillsFound, factory: Factory | undefined) {
+  let what = "the steps' agents could not be rendered";
   try {
-    writeAgentFiles(home, run, steps, found);
-    what = `the workflow's files could not be copied into ${path.join(runsDir(home), run.id, 'workflow')}`;
-    const workflowFiles = freezeWorkflowFiles(home, run, run.workflowDir);
-    what = `the carried files could not be copied into ${path.join(runsDir(home), run.id, 'carried')}`;
-    const carriedFiles = freezeCarriedFiles(home, run, run.workflowDir);
+    const agents = steps.flatMap((step) => {
+      const files = agentFilesOf(step, found);
+      return files === undefined ? [] : [[step.name, files] as const];
+    });
+    what = "the workflow's files could not be read";
+    const workflow = workflowFilesOf(run.workflowDir);
+    what = 'the carried files could not be read';
+    const carried = carriedFilesOf(run.workflowDir);
+    what = 'the skills the repository\'s dependencies ship could not be read';
+    const dependencies = dependencyFilesOf(dependencySkillsOfRun(factory, run));
     what = `the factory's home could not be copied into ${path.join(runsDir(home), run.id, 'home')}`;
-    const homeFiles = freezeHomeFiles(home, run, tree);
-    what = `the skills the repository's dependencies ship could not be copied into ${path.join(runsDir(home), run.id, 'dependencies')}`;
-    freezeDependencySkills(dependenciesDir(home, run), dependencySkillsOfRun(factory, run));
-    return {
-      workflowFiles,
-      ...(carriedFiles === undefined ? {} : { carriedFiles }),
-      ...(homeFiles === undefined ? {} : { homeFiles }),
-    };
+    const homeFiles = freezeHomeFiles(home, run, factory?.tree);
+    return { agents, workflow, carried, dependencies, homeFiles };
   } catch (err) {
     throw Object.assign(
       new Error(`${what} — ${(err as Error).message}. Nothing was started: start it again once that directory can be written.`),
@@ -702,6 +691,34 @@ function renderAgents(home: string, run: Run, steps: readonly StepSpec[], found:
     );
   }
 }
+
+/**
+ * Keeps the folders of a start (`renderedFolders`) once in the frozen store (`FrozenDoor`), each under the digest of its content, before
+ * the run's record that names them is written, and answers the fields the record takes: `workflowFiles`, `carriedFiles`, `homeFiles`,
+ * `dependencyFiles` and `agentFiles` (`{}` where no step renders an agent: the mark of a record kept in the store).
+ */
+const renderAgents = Effect.fn('renderAgents')(function* (
+  home: string,
+  run: Run,
+  steps: readonly StepSpec[],
+  found: SkillsFound,
+  factory: Factory | undefined,
+) {
+  const folders = yield* tried(() => renderedFolders(home, run, steps, found, factory));
+  const door = yield* FrozenDoor;
+  const agentFiles: Record<string, string> = {};
+  for (const [name, files] of folders.agents) agentFiles[name] = yield* door.frozen.keep(files);
+  const workflowFiles = yield* door.frozen.keep(folders.workflow);
+  const carriedFiles = folders.carried === undefined ? undefined : yield* door.frozen.keep(folders.carried);
+  const dependencyFiles = folders.dependencies === undefined ? undefined : yield* door.frozen.keep(folders.dependencies);
+  return {
+    workflowFiles,
+    agentFiles,
+    ...(carriedFiles === undefined ? {} : { carriedFiles }),
+    ...(folders.homeFiles === undefined ? {} : { homeFiles: folders.homeFiles }),
+    ...(dependencyFiles === undefined ? {} : { dependencyFiles }),
+  };
+});
 
 /**
  * The skills the dependencies of the volume `run` works on in `factory` ship under the paths it declares (`dependencySkills`), by name;
@@ -805,13 +822,14 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
  * run's own directory in the store is its workspace, each step's folder made beneath it when the step is filed (`folderPlace`).
  *
  * The record's steps are keyed in the order the steps run, as `loadWorkflows` gives them: the order `nemia get runs`, `nemia decide` and
- * the board list them in. The inputs are copied and the steps' agents rendered (`writeAgentFiles`) before the record is written, so a
- * record never names a file that is not there: a copy or a render that fails removes the run's directory, and is an `Error` with exit 1.
+ * the board list them in. The inputs are copied and the steps' agents rendered (`agentFilesOf`) and kept in the frozen store before the
+ * record is written, so a record never names a file that is not there: a copy or a render that fails removes the run's directory, and is an
+ * `Error` with exit 1.
  *
- * The workflow folder is copied whole into the run's own `workflow/<hex>/` (`freezeWorkflowFiles`), its digest frozen on the record as
+ * The workflow folder is kept whole in the store's `frozen/<hex>/` (`FrozenDoor`), its digest frozen on the record as
  * `workflowFiles`, so each check and session reads the folder's files as they were now (`WF_WORKFLOW_FILES`), whatever repository the
- * run is on and whatever the folder holds later; the carried folder beside it (`carried/`), where one is there, is copied the same way
- * into `carried/<hex>/`, frozen as `carriedFiles` and told as `WF_CARRIED_FILES`. A link or a file of another kind in either folder is
+ * run is on and whatever the folder holds later; the carried folder beside it (`carried/`), where one is there, is kept the same way,
+ * frozen as `carriedFiles` and told as `WF_CARRIED_FILES`. A link or a file of another kind in either folder is
  * refused (`Invalid`) before anything is written (`workflowFilesOf`).
  *
  * `factory` names the factory the run is started in (`nemia start --factory`): its hires fill the workflow's steps (`stepsToStart`), read
@@ -912,7 +930,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const forgotten = <A>(effect: Effect.Effect<A, Refusal>) =>
     Effect.onError(effect, () => Effect.ignore(door.runs.forget(RunId.read(run.id))));
   yield* forgotten(tried(() => copyInputs(home, run, inputs, cards)));
-  Object.assign(run, yield* forgotten(tried(() => renderAgents(home, run, steps, found, factory))));
+  Object.assign(run, yield* forgotten(renderAgents(home, run, steps, found, factory)));
   Object.assign(run, workedSwitches(factory, run));
   const pinned = yield* pinsOf(run, steps);
   if (pinned.length) run.pinned = pinned;

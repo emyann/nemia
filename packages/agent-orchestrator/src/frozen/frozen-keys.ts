@@ -1,0 +1,69 @@
+/**
+ * What a run keeps of the frozen store (`contracts/frozen-keep.contract.ts` types each function here): the key of each frozen record a
+ * run's record points to, whether a run is at work, and what the conversion does with a run written before the store. Pure.
+ */
+import type {
+  Conversion,
+  ConversionOf,
+  FrozenKeysOf,
+  FrozenNamed,
+  RunAtWork,
+  RunKept,
+  TaskSeen,
+} from '../../contracts/frozen-keep.contract.ts';
+import type { Run } from '../record/record.ts';
+
+/** Where every frozen record is: a record's key is the hex of its content beneath it. */
+export const FROZEN_PREFIX = '/registry/frozen/';
+
+/** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
+export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
+
+/**
+ * The key of the frozen record of the content under `hex`.
+ * @param hex The hex of the content's digest.
+ */
+export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
+
+/**
+ * The digests a run's record names, as `frozenKeysOf` reads them: none of its agents where it does not hold `agentFiles`, which is the
+ * mark of a record kept in the frozen store.
+ * @param run The run, or the fields of it that name frozen content.
+ */
+export const frozenNamedOf = (
+  run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>,
+) =>
+  ({
+    workflow: run.workflowFiles,
+    carried: run.carriedFiles,
+    dependencies: run.dependencyFiles,
+    agents: run.agentFiles === undefined ? undefined : Object.values(run.agentFiles),
+  }) satisfies FrozenNamed;
+
+/**
+ * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the keyspace), and none while its record is not converted.
+ * @param named The digests the record names (`frozenNamedOf`).
+ */
+export const frozenKeysOf: FrozenKeysOf = (named) => {
+  if (named.agents === undefined) return [];
+  const agents = named.agents ?? [];
+  const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
+  return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
+};
+
+/**
+ * Whether a run is at work: any task of it — a step's session or a check, its id the run's then a dash — has not settled.
+ * @param run The run's id.
+ * @param tasks The tasks the tick read on this pass.
+ */
+export const runAtWork: RunAtWork = (run, tasks) => tasks.some((t: TaskSeen) => t.id.startsWith(run + '-') && !t.settled);
+
+/**
+ * What the conversion does with a run on this pass.
+ * @param run Whether the run's record is converted, whether its own copies of before are left, and whether it is at work.
+ */
+export const conversionOf: ConversionOf = (run: RunKept): Conversion => {
+  if (!run.converted) return 'convert';
+  if (!run.copiesLeft) return 'none';
+  return run.atWork ? 'wait' : 'aside';
+};

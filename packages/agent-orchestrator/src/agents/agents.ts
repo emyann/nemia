@@ -3,7 +3,7 @@
  * (`AGENT_KEYS`), read by `parseAgent` and written back by `renderAgent`, the skills it names and what they cost a turn, and the card it is
  * published with (`agentCard`). And the agent rendered for Claude Code: what `nemia start` writes for a step whose agent has instructions,
  * skills or a harness prompt other than `keep` (`harnessPrompt:`), and what the tick hands Claude Code to read it. Pure: the layout, the
- * prompt's text and the flags; `writeAgentFiles` in agents.store.ts writes it.
+ * prompt's text and the flags; `agentFilesOf` in agents.store.ts renders it.
  *
  * Under `runs/<id>/agents/<step>/`, frozen with the run as its workflow is:
  *
@@ -828,11 +828,11 @@ export const enabledSkillsOf = (step: StepSpec) => {
  * (`sessionSettings`): the style chosen (`no-coding`).
  * Undefined for a step not rendered (`rendersAgent`), which is filed with none.
  * @param step The step, from its frozen record.
- * @param dir Its rendered folder (`agentFilesDir`).
+ * @param dir Its rendered folder (`agentFilesAt`), undefined where the record holds none.
  */
-export function renderedFlags(step: StepSpec, dir: string) {
+export function renderedFlags(step: StepSpec, dir: string | undefined) {
   const agent = step.agent;
-  if (!rendersAgent(step) || agent === undefined)
+  if (!rendersAgent(step) || agent === undefined || dir === undefined)
     return undefined satisfies
       | { appendSystemPromptFile?: string; systemPromptFile?: string; pluginDir?: string[]; settings?: string }
       | undefined as { appendSystemPromptFile?: string; systemPromptFile?: string; pluginDir?: string[]; settings?: string } | undefined;

@@ -12,7 +12,7 @@
  * pure `storeRootRefusal` (`src/start/store-root.test.ts`); an ending after a step starting under a root every rule carries is the
  * start of `mounts.test.ts`'s story.
  */
-import { keysUnder, plantFactory, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
+import { agentDirOf, keysUnder, plantFactory, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -29,7 +29,6 @@ import { StoreRoot } from '../src/config/root.store.ts';
 import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory } from '../src/agents/agent-memory.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { anAgent } from './agent-walks.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { configRefusal, engineOf } from '../src/runtime-client.ts';
@@ -355,7 +354,7 @@ describe("REFUSED at nemia start: a store whose path holds a `(`, which no permi
       }).pipe(Effect.provide(Layer.mergeAll(stage.place().layer, agentDoorMemory())), Effect.provideService(StoreRoot, ROOT)),
     );
     assert.equal(fs.existsSync(path.join(at.dir, 'scribe.md')), false, 'the agent is on no disk');
-    const prompt = fs.readFileSync(path.join(agentFilesDir(ROOT, run, 'implement'), 'prompt.md'), 'utf8');
+    const prompt = fs.readFileSync(path.join(agentDirOf(ROOT, run.id, 'implement'), 'prompt.md'), 'utf8');
     assert.ok(prompt.includes('Write the notes, scribe.'), 'its instructions are rendered from the memory');
     assert.deepEqual(run.pinned?.find((p) => p.kind === 'agent')?.hash, version, "its pin carries the Agent door's version of it");
   });

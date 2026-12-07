@@ -13,7 +13,7 @@
  * The place is the stand-in (`testPlace`): the subject is the pin, not git, and the steps work in the checkout itself. Each
  * team is given a folder, an agent and a skill named for itself, so no test's edit of a kind moves another's number.
  */
-import { askKeyOf, askNames, plantRecord, recordText, rewriteRun, runKey, runRecord, markerText } from '../testing.ts';
+import { agentDirOf, askKeyOf, askNames, plantRecord, recordText, rewriteRun, runKey, runRecord, markerText } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -33,7 +33,6 @@ import { main } from '../src/cli/main.ts';
 
 import { stepTaskId } from '../src/record/record.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { definitionRevisionsNow } from '../src/definition-index/definition-index.store.ts';
 import type { StepSpec } from '../src/step/step.ts';
 import { budgetOf } from '../src/budget/budget.ts';
@@ -115,7 +114,7 @@ const aRepo = () => {
 };
 
 /** The step's rendered prompt, as the session is given it. */
-const promptOf = (id: string, step: string) => fs.readFileSync(path.join(agentFilesDir(ROOT, { id }, step), 'prompt.md'), 'utf8');
+const promptOf = (id: string, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, id, step), 'prompt.md'), 'utf8');
 
 /** The pin of one kind and name on a record. */
 const pinOf = (pinned: readonly Pin[] | undefined, kind: Pin['kind'], name: string) =>

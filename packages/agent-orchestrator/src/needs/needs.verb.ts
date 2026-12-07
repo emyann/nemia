@@ -17,7 +17,7 @@ import { pathLedByTools, toolsDir } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { workflowNeedsRead } from '../folder/folder.store.ts';
-import { carriedDirOf, carriedFilesDir, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { carriedDirOf, frozenDir } from '../frozen/frozen.store.ts';
 import { untrustedPlaces } from '../trust/untrusted.verb.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
@@ -412,7 +412,7 @@ export const runNeedNames = (
   run: Run,
   steps: readonly StepSpec[],
 ) => {
-  const own = run.workflowFiles === undefined ? [] : workflowNeedsRead(workflowFilesDir(home, run, run.workflowFiles)).needs;
+  const own = run.workflowFiles === undefined ? [] : workflowNeedsRead(frozenDir(home, run.workflowFiles)).needs;
   const placed = isRepositoryRun(run) ? needs.placeNeeds : [];
   return needsOfRun(own, placed, harnessNeedsOfRun(needs.harnessNeeds, steps)).map((need) => need.name);
 };
@@ -430,8 +430,8 @@ export const runNeedNames = (
  */
 export const runNeeds = Effect.fnUntraced(function* (memo: NeedsMemo | undefined, run: Run, steps: readonly StepSpec[] = []) {
   if (memo === undefined || run.workflowFiles === undefined || !heldOnNeeds(run)) return [] as NeedHeld[];
-  const workflowFiles = workflowFilesDir(memo.home, run, run.workflowFiles);
-  const carriedFiles = run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(memo.home, run, run.carriedFiles) };
+  const workflowFiles = frozenDir(memo.home, run.workflowFiles);
+  const carriedFiles = run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(memo.home, run.carriedFiles) };
   const factory = run.factory === undefined ? {} : { factory: run.factory };
   const own = workflowNeedsRead(workflowFiles).needs;
   const repository = isRepositoryRun(run) ? run.repo : undefined;

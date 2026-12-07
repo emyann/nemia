@@ -14,7 +14,7 @@ import { WorkflowDir } from '../folder/folder.model.ts';
 import { requestReleased, startFromInbox } from '../inbox/inbox.verb.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { cardsDir, inputsDir } from '../record/record.store.ts';
-import { carriedFilesDir, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../frozen/frozen.store.ts';
 import { frozenStepsOf } from '../steps/steps.ts';
 import { gatesOf } from '../status/status.ts';
 import { leftOutMounts, leftOutVolumes, startRun, type StartedRun } from './start.verb.ts';
@@ -116,8 +116,8 @@ export function startedFacts({ run, home }: Pick<Started, 'run' | 'home'>) {
     workspace: run.workspace ?? '',
     ...(run.inputs?.length ? { inputs: { names: [...run.inputs], dir: inputsDir(home, run) } } : {}),
     ...(run.cards?.length ? { cards: { names: [...run.cards], dir: cardsDir(home, run) } } : {}),
-    ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
-    ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
+    ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
+    ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
     ...some('after', run.after),
     branch: run.branch ?? '',
     ...some('context', run.context),

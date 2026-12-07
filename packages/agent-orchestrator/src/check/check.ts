@@ -119,12 +119,12 @@ export type CheckEnv = {
   /** The judged step's closeout, flat, as a JSON file: absent where the step signed off none. */
   WF_CLOSEOUT?: string;
   /**
-   * The run's own copy of its workflow folder (`workflowFilesDir`), its files at their paths from the folder, as the run took them at
+   * The run's workflow folder, kept once in the store (`frozenDir`), its files at their paths from the folder, as the run took them at
    * start or at its last move of pins: absent only where the record names no copy, a run started before the copy was taken.
    */
   WF_WORKFLOW_FILES?: string;
   /**
-   * The run's own copy of the carried folder beside its workflow's (`carriedFilesDir`), the files its workflows share, taken with the
+   * The carried folder beside its workflow's, kept once in the store (`frozenDir`), the files its workflows share, taken with the
    * workflow's copy: absent where the record names none, no `carried/` having stood beside the workflow's folder.
    */
   WF_CARRIED_FILES?: string;

@@ -1,12 +1,14 @@
 /**
- * A run's own copy of its workflow folder: every file of `run.workflowDir`, as the run took it, under `runs/<id>/workflow/<hex>/`
- * (`workflowFilesDir`), `<hex>` the digest of what it holds. Its checks and sessions are told the folder as `WF_WORKFLOW_FILES`, so a
- * script a check line runs is the one the run took at `nemia start`, or at the pass that last moved its pins (`renderAgain`), whatever
- * the folder holds now and whatever repository the run is on.
+ * What a run freezes, kept once in the store under the digest of its content: the workflow folder (`WF_WORKFLOW_FILES`), the carried folder
+ * (`WF_CARRIED_FILES`), the dependencies' plugin and each step's rendered agent folder are each `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
+ * `<hex>` the digest of what it holds, shared by every run that froze the same content, with a record of its own at
+ * `/registry/frozen/<hex>` (`FrozenDoor`); a run's record names each by its hex and points to each record (`frozenKeysOf`), so the keyspace
+ * refuses to delete content a live run names. Its checks and sessions are told the folders, so a script a check line runs is the one the run
+ * took at `nemia start`, or at the pass that last moved its pins (`renderAgain`), whatever the folder holds now.
  *
  * Written once per content and never again: into a sibling folder first, then renamed into place, so a reader never sees half a copy;
- * a content the run already holds is not written twice. Every file's write bits are cleared, and the folders' kept, so `nemia delete runs`
- * removes the copy with the run.
+ * content the store holds is not written twice. Every file's write bits are cleared. Deleting a run leaves its frozen content behind until
+ * the sweep of what no run names lands: it is about 10 MB of distinct content. The factory's home stays a copy of each run (`homeFilesDir`).
  */
 import { createHash } from 'node:crypto';
 import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
@@ -15,28 +17,24 @@ import path from 'node:path';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
 import { appliesOf } from '../skills/index.ts';
+import { Context, Effect } from 'effect';
+import { fromThrow, rootedDoor } from '../door/door.store.ts';
+import { raced } from '../runs/marks.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { runsDir } from '../record/record.store.ts';
-import { carriedFilesRoot, dependenciesRoot, homeFilesRoot, workflowFilesRoot } from '../record/places.store.ts';
+import { homeFilesRoot } from '../record/places.store.ts';
+import { frozenKey } from './frozen-keys.ts';
+import type { Refusal } from '../refusal/refusal.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
- * The run's own copies of its workflow folder, `runs/<id>/workflow`, and with `hex` the one copy under that digest (`Run.workflowFiles`):
- * what a check and a session are told as `WF_WORKFLOW_FILES`. Beside the run's record, and removed with it (`nemia delete runs`).
+ * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
+ * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
  * @param home The store's home folder.
- * @param run The run, by its id.
- * @param hex The digest of one copy, or undefined for the folder of every copy.
+ * @param hex The digest of one content, or undefined for the folder of every one.
  */
-export const workflowFilesDir = (home: string, run: Pick<Run, 'id'>, hex?: string) => workflowFilesRoot(runsDir(home), run.id, hex);
-
-/**
- * The run's own copies of the carried folder, `runs/<id>/carried`, and with `hex` the one copy under that digest (`Run.carriedFiles`):
- * what a check and a session are told as `WF_CARRIED_FILES`. Beside the run's record, and removed with it (`nemia delete runs`).
- * @param home The store's home folder.
- * @param run The run, by its id.
- * @param hex The digest of one copy, or undefined for the folder of every copy.
- */
-export const carriedFilesDir = (home: string, run: Pick<Run, 'id'>, hex?: string) => carriedFilesRoot(runsDir(home), run.id, hex);
+export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
 
 /**
  * The run's own copies of its factory's home, `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the folder
@@ -75,7 +73,7 @@ export const homeFilesOf = (tree: string | undefined) => {
 };
 
 /**
- * Copies the factory's home (`homeFilesOf`) into the run's own `home/<hex>/` (`homeFilesDir`), as `freezeWorkflowFiles` copies the
+ * Copies the factory's home (`homeFilesOf`) into the run's own `home/<hex>/` (`homeFilesDir`), as `FrozenDoor` keeps the
  * workflow's, and answers the hex; undefined where the factory has none.
  * @param home The store's home folder.
  * @param run The run, by its id.
@@ -83,7 +81,7 @@ export const homeFilesOf = (tree: string | undefined) => {
  */
 export function freezeHomeFiles(home: string, run: Pick<Run, 'id'>, tree: string | undefined) {
   const files = homeFilesOf(tree);
-  return files === undefined ? undefined : freezeInto(home, files, run, 'home');
+  return files === undefined ? undefined : freezeAt(homeFilesDir(home, run), files);
 }
 
 /**
@@ -137,30 +135,6 @@ export function workflowFilesDigest(files: readonly WorkflowFile[]) {
 }
 
 /**
- * Copies the workflow folder `dir` into the run's own `workflow/<hex>/` (`workflowFilesDir`), and answers the hex. The files are read
- * and refused as `workflowFilesOf` reads and refuses them; a copy of that content already there is kept as it is and not written again.
- * Written into a sibling folder and renamed into place, each file with its write bits cleared; the sibling is removed where a write fails,
- * and the error thrown.
- * @param home The store's home folder.
- * @param run The run, by its id.
- * @param dir The workflow folder to copy.
- */
-export const freezeWorkflowFiles = (home: string, run: Pick<Run, 'id'>, dir: string) =>
-  freezeInto(home, workflowFilesOf(dir), run, 'workflow');
-
-/**
- * Copies the carried folder beside the workflow at `workflowDir` (`carriedDirOf`) into the run's own `carried/<hex>/`
- * (`carriedFilesDir`), as `freezeWorkflowFiles` copies the workflow's, and answers the hex; undefined where no such folder is there.
- * @param home The store's home folder.
- * @param run The run, by its id.
- * @param workflowDir The workflow's folder, beside which the carried folder lies.
- */
-export function freezeCarriedFiles(home: string, run: Pick<Run, 'id'>, workflowDir: string) {
-  const files = carriedFilesOf(workflowDir);
-  return files === undefined ? undefined : freezeInto(home, files, run, 'carried');
-}
-
-/**
  * Every file of the carried folder beside the workflow at `workflowDir`, read and refused as `workflowFilesOf` reads and refuses them;
  * undefined where no such folder is there.
  * @param workflowDir The workflow's folder, beside which the carried folder lies.
@@ -171,13 +145,14 @@ export const carriedFilesOf = (workflowDir: string) => {
 };
 
 /**
- * Copies `files`, a folder as read, into the run's copies of its workflow folder, of its carried files or of its home (`which`), under its
- * digest, as `freezeWorkflowFiles` says; answers the hex.
+ * Copies `files`, a folder as read, under its digest into `parent`, and answers the hex. A content already there is kept as it is and not
+ * written again. Written into a sibling folder and renamed into place, each file with its write bits cleared; the sibling is removed where a
+ * write fails, and the error thrown.
+ * @param parent The folder the content's own folder is made in.
+ * @param files The folder's files, sorted by path (`workflowFilesOf`).
  */
-function freezeInto(home: string, files: readonly WorkflowFile[], run: Pick<Run, 'id'>, which: 'workflow' | 'carried' | 'home') {
+function freezeAt(parent: string, files: readonly WorkflowFile[]) {
   const hex = workflowFilesDigest(files);
-  const parent =
-    which === 'workflow' ? workflowFilesDir(home, run) : which === 'carried' ? carriedFilesDir(home, run) : homeFilesDir(home, run);
   const target = path.join(parent, hex);
   if (fs.existsSync(target)) return hex;
   fs.mkdirSync(parent, { recursive: true });
@@ -199,13 +174,39 @@ function freezeInto(home: string, files: readonly WorkflowFile[], run: Pick<Run,
   return hex;
 }
 
+/** The Frozen door's shape: content kept once, its bytes and then its record. */
+export type FrozenDoorShape = {
+  readonly frozen: {
+    readonly keep: (files: readonly WorkflowFile[]) => Effect.Effect<string, Refusal>;
+  };
+};
+
 /**
- * The run's plugin of the skills its repository's dependencies ship, `runs/<id>/dependencies` (`freezeDependencySkills`): where no
- * harness lists a skill that sits in `node_modules`, so a run copies them at start.
- * @param home The store's root.
- * @param run The run, by its id.
+ * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` writes the folder under its digest first
+ * (`freezeAt`), then creates the record `/registry/frozen/<hex>` where it is absent, so a record that points to it never dangles.
+ * @param open Opens the keyspace the records are held in.
+ * @param home The store's root, whose `frozen/` holds the bytes.
  */
-export const dependenciesDir = (home: string, run: Pick<Run, 'id'>) => dependenciesRoot(runsDir(home), run.id);
+export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
+  return {
+    frozen: {
+      keep: (files) =>
+        Effect.gen(function* () {
+          const hex = yield* fromThrow(() => freezeAt(frozenDir(home), files));
+          const keyspace = yield* open;
+          yield* keyspace
+            .write(frozenKey(hex), { verb: 'create', expected: null, value: JSON.stringify({ createdAt: new Date().toISOString() }) })
+            .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(raced(err)))));
+          return hex;
+        }),
+    },
+  } satisfies FrozenDoorShape;
+}
+
+/** The Frozen door, as the service a program yields: rooted, refused `Invalid` where the program was given no store root. */
+export const FrozenDoor = Context.Reference<FrozenDoorShape>('agent-orchestrator/FrozenDoor', {
+  defaultValue: () => rootedDoor((root) => frozenRecords(keyspaceAt(keyspaceFile(root)), root), 'Frozen door'),
+});
 
 /**
  * What a filing finds on disk of where a step's session starts (`StartFound`), for every run: the copy of the home's path and whether it
@@ -216,17 +217,17 @@ export const dependenciesDir = (home: string, run: Pick<Run, 'id'>) => dependenc
  * @param run The run: its frozen home and its volumes.
  * @param workspace The step's workspace.
  */
-export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | 'volumes'>, workspace: string) => {
+export const startFoundAt = (home: string, run: Pick<Run, 'id' | 'homeFiles' | 'volumes' | 'dependencyFiles'>, workspace: string) => {
   const at = run.homeFiles === undefined ? undefined : homeFilesDir(home, run, run.homeFiles);
-  const plugin = dependenciesDir(home, run);
-  const names = fs.existsSync(plugin) ? fs.readdirSync(path.join(plugin, 'skills')).sort() : [];
+  const plugin = run.dependencyFiles === undefined ? undefined : frozenDir(home, run.dependencyFiles);
+  const names = plugin !== undefined && fs.existsSync(plugin) ? fs.readdirSync(path.join(plugin, 'skills')).sort() : [];
   const folders = [...(at === undefined ? [] : [at]), workspace, ...(run.volumes ?? []).map((m) => m.path)];
   return {
     start: {
       ...(at === undefined ? {} : { home: at }),
       mcp: at !== undefined && fs.statSync(path.join(at, '.mcp.json'), { throwIfNoEntry: false })?.isFile() === true,
       skills: Object.fromEntries(folders.map((folder) => [folder, projectSkillsIn(folder)])),
-      ...(names.length ? { dependencies: { plugin, names } } : {}),
+      ...(plugin !== undefined && names.length ? { dependencies: { plugin, names } } : {}),
     },
   };
 };

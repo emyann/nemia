@@ -20,7 +20,7 @@ import { runWith as runEngine, gitPlaceLayer, SKILLS_INSTALL, SKILLS_UPDATE } fr
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
-import { agentFilesDir, writeAgentFiles } from '../src/agents/agents.store.ts';
+import { agentFilesOf } from '../src/agents/agents.store.ts';
 import { pluginOf } from '../src/agents/agents.ts';
 import { skillsFor } from '../src/skills/read.store.ts';
 import { installedSkills } from '../src/library/library.store.ts';
@@ -127,11 +127,11 @@ describe('a skill installed from a repository: whole, pinned, given to a step wi
       .filter((step) => step.name === 'implement')
       .map((step) => ({ ...step, agent: { ...step.agent!, skills: ['tidy'] } }));
     const found = { ...skillsFor(dev), at: new Map([['tidy', TIDY]]) };
-    const run = { id: 'skill-install-run' };
-    writeAgentFiles(ROOT, run, steps, found);
-    const plugin = path.join(agentFilesDir(ROOT, run, 'implement'), pluginOf('implementer'), 'skills', 'tidy');
-    assert.ok(fs.statSync(path.join(plugin, 'scripts', 'run.sh')).mode & 0o100);
-    const text = fs.readFileSync(path.join(plugin, 'SKILL.md'), 'utf8');
+    const rendered = agentFilesOf(steps[0]!, found) ?? assert.fail('the step renders its agent');
+    const plugin = `${pluginOf('implementer')}/skills/tidy`;
+    const fileOf = (name: string) => rendered.find((f) => f.path === `${plugin}/${name}`) ?? assert.fail(`${name} is rendered`);
+    assert.ok(fileOf('scripts/run.sh').mode & 0o100);
+    const text = Buffer.from(fileOf('SKILL.md').bytes).toString('utf8');
     assert.ok(!text.includes('allowed-tools'), 'the session is granted no tool by a skill');
     assert.ok(text.includes('license: MIT') && text.includes('Run scripts/run.sh.'));
     assert.ok(

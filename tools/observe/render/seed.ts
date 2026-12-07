@@ -277,7 +277,7 @@ const DAEMON: ServiceSeed = {
         [{ part: 'worktrees', kind: 'dependencies', factory: 'nemia' }, 1_000_000_000],
         [{ part: 'runs', kind: 'pictures', factory: 'nemia' }, 7_400_000_000],
         [{ part: 'runs', kind: 'handed', factory: 'nemia' }, 1_400_000_000],
-        [{ part: 'runs', kind: 'agents', factory: 'nemia' }, 180_000_000],
+        [{ part: 'frozen', kind: 'frozen' }, 12_000_000],
         [{ part: 'runs', kind: 'inputs', factory: 'nemia' }, 16_000_000],
         [{ part: 'runs', kind: 'records', factory: 'nemia' }, 22_000_000],
         [{ part: 'runs', kind: 'marks', factory: 'nemia' }, 9_000_000],

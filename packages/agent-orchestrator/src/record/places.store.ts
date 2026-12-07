@@ -41,35 +41,6 @@ export const workRoot = (runs: string, id: string) => path.join(runs, id, 'work'
 export const inputsRoot = (runs: string, id: string) => path.join(runs, id, 'inputs');
 
 /**
- * Where a run keeps its own copies of its workflow folder: `runs/<id>/workflow`, and with `hex` the one copy under that digest
- * (`Run.workflowFiles`), written once by `freezeWorkflowFiles` (frozen.store.ts) and never again, so a check or a session told it as
- * `WF_WORKFLOW_FILES` reads the files as the run took them, whatever the folder holds now. Beside the run's record, removed with it.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- * @param hex The digest of the one copy; absent for the folder of every copy.
- */
-export const workflowFilesRoot = (runs: string, id: string, hex?: string) =>
-  hex === undefined ? path.join(runs, id, 'workflow') : path.join(runs, id, 'workflow', hex);
-
-/**
- * Where a run keeps its own copies of the carried folder beside its workflow's: `runs/<id>/carried`, and with `hex` the one copy under
- * that digest (`Run.carriedFiles`), written by `freezeCarriedFiles` (frozen.store.ts) as the workflow's copy is, beside it rather than in
- * it so the workflow's digest stays its own folder's. Told as `WF_CARRIED_FILES`; beside the run's record, removed with it.
- * @param runs The store's `runs/` folder.
- * @param id The run's id.
- * @param hex The digest of the one copy; absent for the folder of every copy.
- */
-export const carriedFilesRoot = (runs: string, id: string, hex?: string) =>
-  hex === undefined ? path.join(runs, id, 'carried') : path.join(runs, id, 'carried', hex);
-
-/**
- * The run's folder of the skills its repository's dependencies ship, `runs/<id>/dependencies`, a plugin the run copies at start.
- * @param runs The runs folder.
- * @param id The run's id.
- */
-export const dependenciesRoot = (runs: string, id: string) => path.join(runs, id, 'dependencies');
-
-/**
  * The run's own copies of its factory's home, `<runs>/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`).
  * @param runs The store's runs folder.
  * @param id The run's id.

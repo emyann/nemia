@@ -17,7 +17,7 @@ import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { carriedFilesDir, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../frozen/frozen.store.ts';
 import { attemptIn, isScript, scriptRead } from './script.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 
@@ -116,7 +116,7 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
     fs.rmSync(answer, { force: true });
     const parent = [...step.after].sort()[0];
     const workspace = (parent === undefined ? undefined : run.steps[parent]?.workspace) ?? run.workspace;
-    const workflowFiles = workflowFilesDir(home, run, run.workflowFiles);
+    const workflowFiles = frozenDir(home, run.workflowFiles);
     const command = ['node', path.join(workflowFiles, script)];
     const env = {
       ...checkEnvOf(run, step, {
@@ -124,7 +124,7 @@ const fileScript = Effect.fnUntraced(function* (f: ScriptFiling, step: StepSpec 
         files,
         closeout: undefined,
         workflowFiles,
-        ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
+        ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
       }),
       WF_REQUEST: request,
       WF_ANSWER: answer,

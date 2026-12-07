@@ -315,7 +315,7 @@ export const toolsChanged = (name: string) =>
           spec: { keys: { tools: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch' } },
         },
       ],
-      why: 'it only reads and fetches',
+      title: 'it only reads and fetches',
     },
     status: {
       phase: 'waiting',

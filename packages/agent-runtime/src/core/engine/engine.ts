@@ -823,7 +823,6 @@ export const tick = Effect.fn('tick')(function* () {
   }
 
   yield* Effect.annotateCurrentSpan({ tasks: ids.length, kept: keptCount });
-  const dueInMs = dueIn(clocks);
   return {
     tasks: ids.length,
     actions: taken.filter((a) => a.do !== 'nothing').length,
@@ -832,9 +831,18 @@ export const tick = Effect.fn('tick')(function* () {
     refused: stalled,
     unreadable,
     unobserved,
-    ...(dueInMs === null ? {} : { dueInMs }),
+    ...dueReport(clocks),
   };
 });
+
+/**
+ * What a pass reports of the engine's next move by its own clock: `dueInMs`, absent where no clock counts.
+ * @param clocks The clocks of the tasks the pass left unsettled.
+ */
+const dueReport = (clocks: readonly RunningClock[]) => {
+  const due = dueIn(clocks);
+  return due === null ? {} : { dueInMs: due };
+};
 
 /** What a person wants to see. Derived, never stored. Over a full listing (`observe`), which says no session's `unreadWhy`. */
 export const view = Effect.fn('view')(function* (taskId: string, observed: ReadonlyMap<string, Sighting>) {

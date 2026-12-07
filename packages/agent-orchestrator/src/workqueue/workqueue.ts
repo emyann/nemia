@@ -93,7 +93,7 @@ export const nextWake: NextWake = (instants, judgedAt, now) => {
   let earliest = -1;
   for (const at of instants) {
     invariant(() => earliest === -1 || earliest > judgedAt);
-    invariant((i) => (earliest < 0) === !instants.slice(0, i).some((a) => a > judgedAt));
+    invariant((i) => earliest < 0 === !instants.slice(0, i).some((a) => a > judgedAt));
     invariant((i) => earliest < 0 || instants.slice(0, i).every((a) => a <= judgedAt || earliest <= a));
     invariant((i) => earliest < 0 || instants.slice(0, i).some((a) => a > judgedAt && earliest === a));
     if (at > judgedAt && (earliest < 0 || at < earliest)) earliest = at;

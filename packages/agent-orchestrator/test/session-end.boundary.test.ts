@@ -1,9 +1,10 @@
 /**
  * A session's end is acted on soon, with a real detached worker under the run controller: a run's one step is a script condition, which
  * the runtime's command harness runs as a detached worker, and which runs two seconds so that nothing else is moving the controller when
- * it ends (a step that left the runtime moving ticks it again after the floor, and would find an end by luck). The run's record names the step's route within a second of the script's last
- * line, since the end reaches the controller on the runtime's stream, and — with the message dropped, as it is where another process
- * holds the store's socket — within five seconds, since the look at the live sessions finds it. Each time is read off the clock, from the
+ * it ends (a step that left the runtime moving ticks it again after the floor, and would find an end by luck). The run's record names
+ * the step's route within a second of the script's last line, since the end reaches the controller on the runtime's stream, and — with
+ * the message dropped, as it is where another process holds the store's socket — within five seconds, since the look at the live sessions
+ * finds it. Each time is read off the clock, from the
  * script's own stamp to the poll that sees the route written.
  *
  * The store is the file's own, at `ROOT`, given as `ENV`; the runtime's socket is `<ROOT>/engine/wake.sock`.

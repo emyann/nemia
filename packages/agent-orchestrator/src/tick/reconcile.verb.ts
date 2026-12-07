@@ -170,7 +170,10 @@ export const informedAndObserved = Effect.fn('informedAndObserved')(function* (
   return informed;
 });
 
-/** What a reconcile of a batch of runs tells the controller: when each run judged next changes by the clock alone, which runs another's status frees, and whether the store step is due. */
+/**
+ * What a reconcile of a batch of runs tells the controller: when each run judged next changes by the clock alone, which runs another's
+ * status frees, and whether the store step is due.
+ */
 export type Reconciled = {
   /**
    * Each run judged, by id, and the first moment only the clock changes its judgement (`Advanced.wakeAt`), null where none stands: the
@@ -218,7 +221,8 @@ const loaded = Effect.fnUntraced(function* (ws: WorkingSet, ids: readonly string
 });
 
 /**
- * Each of `started` judged and kept: whether anything moved that the store step reads, when each run next changes by the clock alone, and the runs another run's status frees.
+ * Each of `started` judged and kept: whether anything moved that the store step reads, when each run next changes by the clock alone, and
+ * the runs another run's status frees.
  * @param e The engine the runs are judged through.
  * @param ws The working set the runs are kept in.
  * @param judging What the pass keeps of each judgement.
@@ -290,7 +294,10 @@ export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: Work
   });
   const started = batch.filter((run) => hasStarted(run) || run.cancelledAt !== undefined);
   const judging = judgingOf(informer);
-  const moved = started.length > 0 ? yield* judgedEach(e, ws, judging, started) : { signal: false, wakes: new Map<string, number | null>(), waiters: [] };
+  const moved =
+    started.length > 0
+      ? yield* judgedEach(e, ws, judging, started)
+      : { signal: false, wakes: new Map<string, number | null>(), waiters: [] };
   if (informer && (started.length > 0 || gone.size > 0)) {
     const informed = yield* informedAndObserved(e, informer, ws, started, judging, verify, gone);
     yield* finishing(ws, judging, started, (run) => {
@@ -299,5 +306,9 @@ export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: Work
     });
   } else if (!informer) yield* finishing(ws, judging, started, () => true);
   for (const id of gone) moved.wakes.set(id, null);
-  return { wakes: moved.wakes, waiters: moved.waiters, signal: moved.signal || batch.length > started.length || gone.size > 0 } satisfies Reconciled;
+  return {
+    wakes: moved.wakes,
+    waiters: moved.waiters,
+    signal: moved.signal || batch.length > started.length || gone.size > 0,
+  } satisfies Reconciled;
 });

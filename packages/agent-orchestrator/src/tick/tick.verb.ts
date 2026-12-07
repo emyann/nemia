@@ -288,26 +288,77 @@ const stepped = (engine: Engine, ws: WorkingSet, given: StepGiven, plan: TickPla
     return informer ? informerFilling(informer, step) : step;
   });
 
+/**
+ * The pass with what the runtime did over all of the step's ticks: the actions it took in each, and the tasks the last reported admitted.
+ * @param base The pass as the last tick's report and the runs judged make it.
+ * @param acted The actions the step's ticks took, together.
+ */
+const ranOver = (base: ReturnType<typeof passOf>, acted: number) =>
+  base.runtime === undefined && acted === 0 ? base : { ...base, runtime: { actions: acted, admitted: base.runtime?.admitted ?? 0 } };
+
+/**
+ * The instants at which only the clock changes what each key judged decides, by key: each run's, the step across runs' where it ran, and
+ * the runtime's where it ticked, each empty where none stands.
+ * @param runs Each run judged, and the instant its judgement next changes, or null.
+ * @param store What the step across runs answered, where it ran.
+ * @param engine What the last tick of the runtime answered, where it ticked.
+ */
+const wakesOf = (runs: ReadonlyMap<string, number | null>, store: { at?: number } | undefined, engine: { at?: number } | undefined) => {
+  const wakes = new Map<string, readonly number[]>();
+  for (const [id, at] of runs) wakes.set(id, at === null ? [] : [at]);
+  if (store) wakes.set(STORE_KEY, store.at === undefined ? [] : [store.at]);
+  if (engine) wakes.set(ENGINE_KEY, engine.at === undefined ? [] : [engine.at]);
+  return wakes;
+};
+
+/**
+ * One tick of the runtime as a step makes it: the drain put as the pause stands, the tick, the sessions it saw noted, the views kept in the
+ * working set, and the moment it ended.
+ * @param engine The engine to tick.
+ * @param ws The working set, whose views the tick reports into.
+ */
+const tickedOnce = Effect.fnUntraced(function* (engine: Engine, ws: WorkingSet) {
+  yield* drainFromPause(engine);
+  const ticked = yield* asked('tick', engine.tick());
+  noteSeen({ ...sessionsOf(ticked, Date.now()), load: loadNow() });
+  ws.views = ticked.views ?? [];
+  return { ticked, at: yield* Clock.currentTimeMillis };
+});
+
+/**
+ * The runtime ticked again while the step moved it, at most `ENGINE_AGAIN` times (`passMoved`): what a filed task's hand-off needs, one
+ * tick admitting it and the next starting it. The runs the feed names after each tick are gathered, for the controller to reconcile.
+ * @param engine The engine to tick.
+ * @param ws The working set, whose feed cursor and views the ticks move.
+ * @param before What the step's ticks so far left: the last report, the instant the runtime's next move falls at, the actions taken.
+ * @param paused Whether the store was paused.
+ */
+const handedOff = Effect.fnUntraced(function* (
+  engine: Engine,
+  ws: WorkingSet,
+  before: { report: TickReport | undefined; engineDue: number | undefined; acted: number; moved: boolean },
+  paused: boolean,
+) {
+  const door = (yield* RunDoor).runs;
+  const named = new Set<string>();
+  let { report, engineDue, acted, moved } = before;
+  for (let again = 0; moved && again < ENGINE_AGAIN; again++) {
+    const next = yield* tickedOnce(engine, ws);
+    report = next.ticked;
+    acted += report.actions;
+    engineDue = report.dueInMs === undefined ? undefined : next.at + report.dueInMs;
+    const known = new Set([...(yield* door.opened()), ...ws.runs.keys()]);
+    for (const id of yield* followedEngine(reportedEngine(engine, ws.views), ws, known)) named.add(id);
+    moved = passMoved(movesOf(passOf(report, [], ws).runtime, 0, paused));
+  }
+  return { report, engineDue, acted, moved, named: [...named] };
+});
+
 const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet, given: StepGiven, plan: TickPlan) {
   const informer = yield* Informer;
   if (informer) passStarted(informer);
   const judgedAt = yield* Clock.currentTimeMillis;
-  const tickEngine = Effect.gen(function* () {
-    yield* drainFromPause(engine);
-    const ticked = yield* asked('tick', engine.tick());
-    noteSeen({ ...sessionsOf(ticked, Date.now()), load: loadNow() });
-    ws.views = ticked.views ?? [];
-    return { ticked, at: yield* Clock.currentTimeMillis };
-  });
-  let report: TickReport | undefined;
-  let engineDue: number | undefined;
-  let acted = 0;
-  if (plan.engine) {
-    const first = yield* tickEngine;
-    report = first.ticked;
-    acted += report.actions;
-    if (report.dueInMs !== undefined) engineDue = first.at + report.dueInMs;
-  }
+  const first = plan.engine ? yield* tickedOnce(engine, ws) : undefined;
   const e = reportedEngine(engine, ws.views);
   const door = (yield* RunDoor).runs;
   const open = plan.ids === 'open' || plan.engine ? new Set([...(yield* door.opened()), ...ws.runs.keys()]) : new Set<string>();
@@ -318,28 +369,27 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   ws.stood = undefined;
   const filed = [...ws.reported.values()].reduce((n, r) => n + r.filed.length, 0);
   const paused = store.pause !== undefined;
-  const named = new Set<string>();
-  let moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed, paused));
-  for (let again = 0; moved && again < ENGINE_AGAIN; again++) {
-    const next = yield* tickEngine;
-    report = next.ticked;
-    acted += report.actions;
-    engineDue = report.dueInMs === undefined ? undefined : next.at + report.dueInMs;
-    const known = new Set([...(yield* door.opened()), ...ws.runs.keys()]);
-    for (const id of yield* followedEngine(reportedEngine(engine, ws.views), ws, known)) named.add(id);
-    moved = passMoved(movesOf(passOf(report, [], ws).runtime, 0, paused));
-  }
+  const report = first?.ticked;
+  const moved = passMoved(movesOf(report ? passOf(report, [], ws).runtime : undefined, filed, paused));
+  const start = { report, engineDue: dueAt(first), acted: report?.actions ?? 0, moved };
+  const handed = yield* handedOff(engine, ws, start, paused);
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));
   ws.reported.clear();
-  const base = passOf(report, runs, ws);
-  const runtime = base.runtime === undefined && acted === 0 ? {} : { runtime: { actions: acted, admitted: base.runtime?.admitted ?? 0 } };
-  const pass = { ...base, ...runtime, ...store } satisfies Pass;
-  const wakes = new Map<string, readonly number[]>();
-  for (const [id, at] of reconcile.wakes) wakes.set(id, at === null ? [] : [at]);
-  if (plan.store || reconcile.signal) wakes.set(STORE_KEY, store.wakeAt === undefined ? [] : [store.wakeAt]);
-  if (report !== undefined) wakes.set(ENGINE_KEY, engineDue === undefined ? [] : [engineDue]);
-  return { pass, judgedAt, wakes, waiters: reconcile.waiters, named: [...named], moved } satisfies Stepped;
+  const pass = { ...ranOver(passOf(handed.report, runs, ws), handed.acted), ...store } satisfies Pass;
+  const wakes = wakesOf(
+    reconcile.wakes,
+    plan.store || reconcile.signal ? { at: store.wakeAt } : undefined,
+    handed.report ? { at: handed.engineDue } : undefined,
+  );
+  return { pass, judgedAt, wakes, waiters: reconcile.waiters, named: handed.named, moved: handed.moved } satisfies Stepped;
 });
+
+/**
+ * The instant the runtime's next move by its own clock falls at, off a tick's report and the moment it ended; none where it owes none.
+ * @param ticked The tick as `tickedOnce` answers it, where the step made one.
+ */
+const dueAt = (ticked: { ticked: TickReport; at: number } | undefined) =>
+  ticked?.ticked.dueInMs === undefined ? undefined : ticked.at + ticked.ticked.dueInMs;
 
 /**
  * The runs of the working set a task of which appended to the engine's feed since the last step read it (`evictedBy`): every run, where

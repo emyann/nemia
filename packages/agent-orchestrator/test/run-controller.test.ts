@@ -38,7 +38,15 @@ fs.mkdirSync(REPO, { recursive: true });
 const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 
 /** What the engine's own pass reports when nothing is moved. */
-const QUIET: { dueInMs?: number } & Record<string, unknown> = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
+const QUIET: { dueInMs?: number } & Record<string, unknown> = {
+  tasks: 0,
+  actions: 0,
+  running: {},
+  views: [] as unknown[],
+  refused: [] as unknown[],
+  unreadable: [],
+  unobserved: [],
+};
 
 /** A task the engine's pass reports admitted and not yet started: the move that holds the loop at its floor. */
 const ADMITTED = { id: 'task-1', admission: 'admitted' };
@@ -261,22 +269,26 @@ test('a task filed, admitted and started is one step: the step ticks the runtime
   });
 });
 
-test('a runtime still moving after the step’s ticks is ticked again after the floor, and one whose start was refused is not', WAITED, async (t) => {
-  await controlled(t, [{ actions: 1 }], async ({ clock, passes, ticks }) => {
-    await until(t, () => passes() === 1 && clock.asked.includes(250), 'the floor asked after a step that left the runtime moving', {
-      bell: clock.bell,
+test(
+  'a runtime still moving after the step’s ticks is ticked again after the floor, and one whose start was refused is not',
+  WAITED,
+  async (t) => {
+    await controlled(t, [{ actions: 1 }], async ({ clock, passes, ticks }) => {
+      await until(t, () => passes() === 1 && clock.asked.includes(250), 'the floor asked after a step that left the runtime moving', {
+        bell: clock.bell,
+      });
+      assert.equal(ticks(), 3, 'the step ticked the runtime no more than its bound');
+      await clock.adjust(250);
+      await until(t, () => passes() === 2, 'the second step at the floor', { bell: clock.bell });
     });
-    assert.equal(ticks(), 3, 'the step ticked the runtime no more than its bound');
-    await clock.adjust(250);
-    await until(t, () => passes() === 2, 'the second step at the floor', { bell: clock.bell });
-  });
-  await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes, ticks }) => {
-    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
-    await clock.adjust(3_999);
-    assert.equal(passes(), 1, 'a refused start holds nothing at the floor');
-    assert.equal(ticks(), 1, 'and is no reason to tick again');
-  });
-});
+    await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes, ticks }) => {
+      await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
+      await clock.adjust(3_999);
+      assert.equal(passes(), 1, 'a refused start holds nothing at the floor');
+      assert.equal(ticks(), 1, 'and is no reason to tick again');
+    });
+  },
+);
 
 test('a run held by another is reconciled as soon as that run’s status changes, not at the backstop', WAITED, async (t) => {
   const [first, second] = await plantedRuns();
@@ -290,27 +302,36 @@ test('a run held by another is reconciled as soon as that run’s status changes
     await until(t, () => passes() > before, 'the step that reads the run called off', { bell: clock.bell });
     await until(t, () => clock.asked.filter((ms) => ms === 250).length >= 2, 'the floor asked again', { bell: clock.bell });
     await clock.adjust(250);
-    await until(t, () => handed().slice(before).flat().includes(first), () => `the held run read after the run it waits on changed: ${JSON.stringify({ first, second, passes: passes(), handed: handed() })}`, {
-      bell: clock.bell,
-    });
+    await until(
+      t,
+      () => handed().slice(before).flat().includes(first),
+      () => `the held run read after the run it waits on changed: ${JSON.stringify({ first, second, passes: passes(), handed: handed() })}`,
+      {
+        bell: clock.bell,
+      },
+    );
     assert.ok(passes() > before);
   });
 });
 
-test('the runtime’s own next move arms the engine’s timer: it is ticked at that instant on the clock, and not before', WAITED, async (t) => {
-  emptyRuns(ROOT);
-  await controlled(t, [{ dueInMs: 5_000 }, {}], async ({ clock, passes, ticks }) => {
-    await until(t, () => passes() === 1 && clock.asked.includes(250), 'the first step done, the timer armed', {
-      bell: clock.bell,
+test(
+  'the runtime’s own next move arms the engine’s timer: it is ticked at that instant on the clock, and not before',
+  WAITED,
+  async (t) => {
+    emptyRuns(ROOT);
+    await controlled(t, [{ dueInMs: 5_000 }, {}], async ({ clock, passes, ticks }) => {
+      await until(t, () => passes() === 1 && clock.asked.includes(250), 'the first step done, the timer armed', {
+        bell: clock.bell,
+      });
+      assert.equal(ticks(), 1);
+      await clock.adjust(4_999);
+      assert.equal(passes(), 1, 'a millisecond before its instant, no step');
+      await clock.adjust(1);
+      await until(t, () => passes() === 2, 'the step at its instant', { bell: clock.bell });
+      assert.equal(ticks(), 2, 'which ticked the runtime');
     });
-    assert.equal(ticks(), 1);
-    await clock.adjust(4_999);
-    assert.equal(passes(), 1, 'a millisecond before its instant, no step');
-    await clock.adjust(1);
-    await until(t, () => passes() === 2, 'the step at its instant', { bell: clock.bell });
-    assert.equal(ticks(), 2, 'which ticked the runtime');
-  });
-});
+  },
+);
 
 test(
   'a step that fails with a refusal is tried again after a wait that doubles, the keys held until then, and no pass is reported',

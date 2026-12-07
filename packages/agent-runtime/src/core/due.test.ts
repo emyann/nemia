@@ -16,20 +16,18 @@ const GRACE = 30_000;
 const none = new Map<string, Sighting>();
 
 const filed = (extra: object = {}) => ({ kind: 'filed', at: at(0), brief: 'b', cwd: '/r', ...extra }) as Event;
-const running = (extra: object = {}): Event[] => [
-  filed(extra),
-  { kind: 'starting', at: at(0), attempt: 1 },
-  { kind: 'spawned', at: at(0), attempt: 1 },
-];
-const ended = (ms: number): Event => ({
-  kind: 'ended',
-  at: at(ms),
-  attempt: 1,
-  sessionId: 's0',
-  observed: 'failed',
-  reason: 'harness',
-  nativeId: 'n1',
-});
+const running = (extra: object = {}) =>
+  [filed(extra), { kind: 'starting', at: at(0), attempt: 1 }, { kind: 'spawned', at: at(0), attempt: 1 }] satisfies Event[];
+const ended = (ms: number) =>
+  ({
+    kind: 'ended',
+    at: at(ms),
+    attempt: 1,
+    sessionId: 's0',
+    observed: 'failed',
+    reason: 'harness',
+    nativeId: 'n1',
+  }) satisfies Event;
 
 describe('clocksOf: what each duration of observe reads, as a clock', () => {
   test('an attempt in flight with a deadline counts it, the moment past it being the one observe acts at', () => {
@@ -58,12 +56,11 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
   });
 
   test('a session its harness is respawning has the respawn gap as a clock', () => {
-    const state = fold(TASK, [
-      ...running({ restartPolicy: 'Always' }),
-      { kind: 'gap', at: at(1_000), attempt: 1 } as Event,
-    ]);
+    const state = fold(TASK, [...running({ restartPolicy: 'Always' }), { kind: 'gap', at: at(1_000), attempt: 1 } as Event]);
     const seen = new Map<string, Sighting>([[NAME, { sessionId: 's0', state: 'working', held: false }]]);
-    assert.deepEqual(clocksOf(state, seen, world(), { at: T0 + 11_000 }, GRACE), [{ elapsedMs: 10_000, spanMs: RESPAWN_GAP_MS, counts: true }]);
+    assert.deepEqual(clocksOf(state, seen, world(), { at: T0 + 11_000 }, GRACE), [
+      { elapsedMs: 10_000, spanMs: RESPAWN_GAP_MS, counts: true },
+    ]);
   });
 
   test('a long-lived task whose attempt ended has its restart backoff as a clock, and a job or a settled task has none', () => {
@@ -71,7 +68,11 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
     assert.deepEqual(clocksOf(long, none, world(), { at: T0 + 4_000 }, GRACE), [{ elapsedMs: 3_000, spanMs: 10_000, counts: true }]);
     const job = fold(TASK, [...running(), ended(1_000)]);
     assert.deepEqual(clocksOf(job, none, world(), { at: T0 + 4_000 }, GRACE), [], 'a job restarts nothing');
-    const settled = fold(TASK, [...running({ restartPolicy: 'Always' }), ended(1_000), { kind: 'settled', at: at(2_000), outcome: 'failed' } as Event]);
+    const settled = fold(TASK, [
+      ...running({ restartPolicy: 'Always' }),
+      ended(1_000),
+      { kind: 'settled', at: at(2_000), outcome: 'failed' } as Event,
+    ]);
     assert.deepEqual(clocksOf(settled, none, world(), { at: T0 + 4_000 }, GRACE), [], 'settled');
   });
 });

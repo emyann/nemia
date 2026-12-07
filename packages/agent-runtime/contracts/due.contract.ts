@@ -38,8 +38,7 @@ const dueInSpec = spec<(clocks: readonly RunningClock[]) => number | null>({
     },
     noneMissed: {
       description: 'The moment named comes no later than any clock that counts runs out',
-      condition: ({ input: [clocks], output }) =>
-        output === null || clocks.every((c) => !owes(c) || output <= c.spanMs - c.elapsedMs),
+      condition: ({ input: [clocks], output }) => output === null || clocks.every((c) => !owes(c) || output <= c.spanMs - c.elapsedMs),
     },
     onAClock: {
       description: 'The moment named is the one a counting clock runs out at: a stopped clock moves nothing, so wakes nothing',

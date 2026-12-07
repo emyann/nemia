@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, recordText, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, recordText, runKey, testPlace, keepSteps, stepsRecorded } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 import { objectOf, stepOf, timelineOf } from '../../test/run-reads.ts';
 
@@ -99,11 +99,11 @@ plantRecord(
     brief: 'What it read',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'implement', after: [], body: 'Implement it.', harness: 'claude', context: 200_000, maxAttempts: 2 },
       { name: 'review', after: ['implement'], body: 'Review it.', harness: 'claude' },
       { name: 'plan', after: [], body: 'Plan it.', harness: 'codex' },
-    ],
+    ]),
     steps: { implement: { taskId: 't-implement' }, review: { taskId: 't-review' }, plan: { taskId: 't-plan' } },
   }),
 );
@@ -171,7 +171,7 @@ describe("a run's object says what its sessions read: each step's classes, peak 
         JSON.stringify({
           ...record,
           id: R2,
-          workflow: record.workflow.slice(0, 2),
+          stepsFiles: keepSteps(root, stepsRecorded(root, record).slice(0, 2)),
           steps: { implement: { taskId: 't-implement' }, review: { taskId: 't-review' } },
         }),
       );
@@ -217,10 +217,10 @@ describe("a run's object says what its sessions read: each step's classes, peak 
             brief: 'What it read',
             workflowDir: path.join(root, 'no-such-workflow'),
             createdAt: at(0),
-            workflow: [
+            stepsFiles: keepSteps(root, [
               { name: 'implement', after: [], body: 'Implement it.', harness: 'claude', context: 200_000 },
               { name: 'review', after: ['implement'], body: 'Review it.', harness: 'claude' },
-            ],
+            ]),
             steps: { implement: { taskId: `${id}-implement` }, review: { taskId: `${id}-review` } },
           }),
         );

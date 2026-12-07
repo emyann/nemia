@@ -22,7 +22,7 @@ import type { Env } from '../src/config/config.store.ts';
 const ROOT = scratch('wf-frozen-steps-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };
 const stage = staged({ runWith: runEngine, main, engineOf, env: ENV });
-const { runWith, runPlaced } = stage;
+const { runPlaced } = stage;
 
 const SENTENCE = 'A sentence only this step body holds, never to be copied into a record.';
 

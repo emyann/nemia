@@ -11,7 +11,7 @@
  * `src/factory/applied/render.test.ts`; the system's own tar, `template-tar.boundary.test.ts`. Its store is its own at `ROOT`, given as
  * `ENV`, and `CLAUDE_CONFIG_DIR` is set before any test runs.
  */
-import { runRecord } from '../testing.ts';
+import { runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -298,7 +298,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     const started = (await stage.main(['start', 'Cache the views', '--factory', 'trip', '--workflows', 'dev'])) as StartedAnswer;
     const run = runRecord(ROOT, started.id);
     assert.equal(run.workflowDir, path.join(treeDir(ROOT, 'trip'), 'workflows', 'dev'));
-    assert.equal(run.workflow?.find((step) => step.name === 'review')?.budget, 9);
+    assert.equal(stepsOfRecord(ROOT, run.id).find((step) => step.name === 'review')?.budget, 9);
     assert.equal(run.factory, 'trip');
   });
   s.test("a due schedule starts the tree's workflow, as a person's start does, never the repository's", async (t) => {
@@ -307,7 +307,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     assert.ok(started && 'run' in started, `the due schedule started a run: ${JSON.stringify(started)}`);
     const run = runRecord(ROOT, started.run);
     assert.equal(run.workflowDir, path.join(treeDir(ROOT, 'trip'), 'workflows', 'dev'));
-    assert.equal(run.workflow?.find((step) => step.name === 'review')?.budget, 9);
+    assert.equal(stepsOfRecord(ROOT, run.id).find((step) => step.name === 'review')?.budget, 9);
   });
   s.test('a new version packed onto the archive is drift, left as it is, and nemia factory upgrade --dry-run previews it', async (t) => {
     const before = readStatus(ROOT, 'trip')!;

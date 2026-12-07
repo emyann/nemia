@@ -31,6 +31,7 @@ import {
   runKey,
   runsNow,
   testPlace,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -84,7 +85,7 @@ plantRecord(
     brief: 'Ask and answer',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'implement', after: [], body: 'Implement it.' },
       { name: 'theme', after: [], body: 'Theme it.', check: 'npm test' },
       { name: 'tokens', after: [], body: 'Pick the tokens.' },
@@ -93,7 +94,7 @@ plantRecord(
       { name: 'silent', after: [], body: 'Say nothing.' },
       { name: 'working', after: [], body: 'Work on.' },
       { name: 'review', after: ['implement'], body: 'Review it.' },
-    ],
+    ]),
     steps: {
       /** Signed off blocked with a question: waiting on you. */
       implement: { taskId: 't-implement', branch: `wf/${R}/implement` },
@@ -439,10 +440,10 @@ describe('a person answers a blocked step, rechecks a refused check and continue
           brief: 'Answered',
           workflowDir: path.join(root, 'no-such-workflow'),
           createdAt: at(0),
-          workflow: [
+          stepsFiles: keepSteps(root, [
             { name: 'implement', after: [], body: 'Implement it.' },
             { name: 'plan', after: [], body: 'Plan it.' },
-          ],
+          ]),
           steps: {
             /** Signed off blocked, answered with a nudge, and signed off done on the try that answer filed. */
             implement: { taskId: 't-a-implement-try2', tries: [{ taskId: 't-a-implement', cause: 'continue' }] },

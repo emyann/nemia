@@ -3,7 +3,7 @@
  * (`models`) and on the step it names, which the tick files on it, while the run's other steps and every other run keep their agents'; a
  * revision the run takes keeps it; and a model the step cannot run on is refused before a run is written.
  */
-import { keysUnder, runRecord } from '../testing.ts';
+import { keysUnder, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -81,7 +81,7 @@ const card = (name: string, workflowDir: string, model: string, repo: string) =>
 const SIGNED = { outcome: 'done', summary: 'the plan', artifacts: [], needs: null };
 
 /** The model each step is frozen on in the run `id`'s record, by name. */
-const frozenModels = (id: string) => Object.fromEntries((runRecord(ROOT, id).workflow ?? []).map((s) => [s.name, s.model]));
+const frozenModels = (id: string) => Object.fromEntries(stepsOfRecord(ROOT, id).map((s) => [s.name, s.model]));
 
 /** What `nemia start` answered, with the facts the client words, over an engine of its own that is asked nothing. */
 const startedBy = async (argv: string[]) => {

@@ -9,7 +9,8 @@
  * converts it (`conversionOf`): its record first, its content copied into the store where the store has none of it, its new fields set
  * and its pointers written; then, once no task of it is at work (`runAtWork`), its own copies moved aside. A record says it is converted
  * by holding `agentFiles` (none rendered is `{}`): a record that does not names no frozen key of its folders, since the keys of their
- * digests may not be live yet; its steps (`stepsFiles`) are kept before any record names them, so every record points to them. The laws speak of the verdict, never of how the store is read.
+ * digests may not be live yet; its steps (`stepsFiles`) are kept before any record names them, so every record points to them. The laws
+ * speak of the verdict, never of how the store is read.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -67,7 +68,8 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
         named.agents !== undefined && named.dependencies !== undefined ? output.includes(FROZEN_PREFIX + named.dependencies) : true,
     },
     theStepsArePointedTo: {
-      description: "A record points to its frozen steps' content, converted or not, so the keyspace keeps the steps every reader reads by it",
+      description:
+        "A record points to its frozen steps' content, converted or not, so the keyspace keeps the steps every reader reads by it",
       condition: ({ input: [named], output }) => (named.steps !== undefined ? output.includes(FROZEN_PREFIX + named.steps) : true),
     },
     everyAgentIsPointedTo: {

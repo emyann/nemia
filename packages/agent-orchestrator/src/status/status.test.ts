@@ -195,7 +195,7 @@ const GROWN: StepSpec[] = [{ ...step('implement'), output: { file: 'implement.sc
 const FILED: StepSpec[] = [{ ...step('implement'), output: { file: 'implement.schema.json', schema: schemaOf('goal') } }];
 /** A run on `GROWN` whose `implement` try's record says `record` of its filing, as `runRecord` reads it (`keptDeclared`). */
 const filedAs = (record: { declared?: string[]; closeoutHash?: string }) =>
-  keptDeclared(run({ implement: 'i1' }, { steps: { implement: { taskId: 'i1', ...record } }, workflow: GROWN })) satisfies Run;
+  keptDeclared(run({ implement: 'i1' }, { steps: { implement: { taskId: 'i1', ...record } } }), GROWN) satisfies Run;
 
 /** A looping review and its target, the loop on round `n` with review unfiled. */
 const LOOPING: OutputSchema = {

@@ -2,7 +2,7 @@
  * The collisions an ending's decision reads live (`collisionsAt`): no other run's steps are read unless ours has a branch ahead of its
  * base, so a run beside ours whose folder no longer loads does not fail a decision that asks nothing.
  */
-import { writeRun } from '../../testing.ts';
+import { writeRun, keepSteps } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -36,7 +36,7 @@ const aRun = (id: string, more: Partial<RepositoryRun> = {}) => ({
 });
 
 const ours = aRun(`ours-${process.pid}`, {
-  workflow: [{ name: 'implement', after: [], body: 'Build it.' }],
+  stepsFiles: keepSteps(STORE, [{ name: 'implement', after: [], body: 'Build it.' }]),
 });
 /** In flight beside ours, froze no steps, and its folder is gone: its steps fail `UnloadedFolder` when read. */
 const theirs = aRun(`theirs-${process.pid}`);

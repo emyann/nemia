@@ -16,7 +16,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { askNames, plantRecord, recordText, retryAskKey, runKey, testPlace } from 'agent-orchestrator/testing';
+import { askNames, plantRecord, recordText, retryAskKey, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
 import { closeoutOf, objectOf, stepOf } from '../../test/run-reads.ts';
@@ -85,13 +85,13 @@ plantRecord(
     brief: 'Ask by choices',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: at(0),
-    workflow: [
+    stepsFiles: keepSteps(root, [
       declaring('design', QUESTIONS),
       declaring('spec', QUESTIONS),
       declaring('broken', QUESTIONS),
       declaring('plain', { type: 'array', items: { type: 'string' } }),
       declaring('twice', QUESTIONS, { later: QUESTIONS }),
-    ],
+    ]),
     steps: {
       design: { taskId: 't-a-design' },
       spec: { taskId: 't-a-spec' },

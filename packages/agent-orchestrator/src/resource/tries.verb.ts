@@ -409,18 +409,20 @@ export function attemptsIn(taskId: string | null, views: Views, releases: string
 
 /**
  * How the folder has moved away from the steps the run started with, or null if it has not.
- * @param run The run's record, its steps and the workflow it froze.
+ * @param run The run's record, its steps and whether it froze them.
  * @param workflows The workflow's steps as the folder holds them now.
  */
 export function driftOf(run: Run, workflows: readonly StepSpec[]) {
   const inFolder = new Set(workflows.map((s) => s.name));
   const removed = Object.keys(run.steps).filter((name) => !inFolder.has(name));
   const added = workflows.map((s) => s.name).filter((name) => !Object.hasOwn(run.steps, name));
-  const shown = run.workflow ? 'shown as the run froze it' : 'shown from the run record without spec or prose';
+  const shown = run.stepsFiles !== undefined ? 'shown as the run froze it' : 'shown from the run record without spec or prose';
   const said = [
     ...(removed.length ? [`it no longer has ${removed.join(', ')}, ${shown}`] : []),
     ...(added.length
-      ? [`it has ${added.join(', ')}, which the run did not start with${run.workflow ? ' and will never file, so it is not shown' : ''}`]
+      ? [
+          `it has ${added.join(', ')}, which the run did not start with${run.stepsFiles !== undefined ? ' and will never file, so it is not shown' : ''}`,
+        ]
       : []),
   ];
   return said.length ? `The workflow folder ${run.workflowDir} has changed since this run started: ${said.join('; ')}.` : null;

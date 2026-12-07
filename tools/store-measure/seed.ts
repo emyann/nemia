@@ -95,12 +95,13 @@ export function seedArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
 const AGENT = '---\ndescription: Use this when a measure needs a node that runs a command.\n---\nYou run the command.\n';
 
 /**
- * About 48 KB of node text. A real finished build run's record is 196 KB at the median (read off the live store), nearly all of
- * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much.
+ * About 48 KB of node text. A real finished build run's steps are 196 KB at the median (read off the live store), nearly all of
+ * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much. The runs share one copy, as
+ * the frozen store keeps them by digest.
  */
 const NODE_TEXT = 'The node says what the step is for, what it reads, what it writes and when it is done. '.repeat(550);
 
-/** The step of the finished run's workflow, as a record holds it. */
+/** The step of the finished run's workflow, as the frozen store holds it. */
 const sessionStep = (name: string, after: string[], retries?: number) => ({
   name,
   after,
@@ -112,6 +113,15 @@ const sessionStep = (name: string, after: string[], retries?: number) => ({
 });
 
 const STEPS = ['plan', 'make', 'check', 'finish'] as const;
+
+/** The steps every finished run froze, and the one command node every run in flight froze. */
+export const FINISHED_STEPS = [
+  sessionStep('plan', []),
+  sessionStep('make', ['plan'], 1),
+  sessionStep('check', ['make']),
+  sessionStep('finish', ['check']),
+];
+export const OPEN_STEPS = [{ name: 'hold', after: [], body: 'Hold for an hour.', run: 'sleep 3600', workspace: 'folder' }];
 
 /** The volume's workflows and agent, written under `volume`. */
 function volumeWritten(volume: string) {
@@ -137,8 +147,8 @@ function volumeWritten(volume: string) {
 /** About 4 KB of closeout text. */
 const BODY = 'The change is made as briefed and its checks are read. '.repeat(75);
 
-/** The record of the finished run `id`, made `at` ms. */
-function finishedRecord(id: string, at: number, wf: string, volume: string) {
+/** The record of the finished run `id`, made `at` ms, naming its frozen steps by `stepsFiles`. */
+function finishedRecord(id: string, at: number, wf: string, volume: string, stepsFiles: string) {
   const work = path.join(wf, 'runs', id, 'work');
   const dir = path.join(volume, 'workflows', SEED_WORKFLOW);
   const ago = (ms: number) => new Date(at + ms).toISOString();
@@ -148,7 +158,7 @@ function finishedRecord(id: string, at: number, wf: string, volume: string) {
     workspace: work,
     brief: `Seeded run ${id}\n\nA finished run written by the store's measure.`,
     workflowDir: dir,
-    workflow: [sessionStep('plan', []), sessionStep('make', ['plan'], 1), sessionStep('check', ['make']), sessionStep('finish', ['check'])],
+    stepsFiles,
     factory: SEEDED_FACTORY,
     createdAt: ago(0),
     steps: {
@@ -161,14 +171,14 @@ function finishedRecord(id: string, at: number, wf: string, volume: string) {
 }
 
 /** The record of the run in flight `id`: one command node, nothing filed yet. */
-function openRecord(id: string, at: number, wf: string, volume: string) {
+function openRecord(id: string, at: number, volume: string, stepsFiles: string) {
   return {
     id,
     place: { kind: 'folder' },
     workspace: os.tmpdir(),
     brief: `Seeded run ${id}\n\nA run in flight written by the store's measure.`,
     workflowDir: path.join(volume, 'workflows', SEED_WORKFLOW),
-    workflow: [{ name: 'hold', after: [], body: 'Hold for an hour.', run: 'sleep 3600', workspace: 'folder' }],
+    stepsFiles,
     factory: SEEDED_FACTORY,
     createdAt: new Date(at).toISOString(),
     steps: {},
@@ -261,6 +271,24 @@ async function closed(orch: typeof import('agent-orchestrator'), rootLayer: Retu
 }
 
 /**
+ * Appends the journal of each step's tasks of the run `id`, the make step's first try failed.
+ * @param journal The runtime's journal.
+ * @param wf The store's root.
+ * @param id The run.
+ * @param at When the run began, in ms.
+ */
+async function tasksJournaled(journal: { append: (task: string, event: never) => unknown }, wf: string, id: string, at: number) {
+  for (const [i, step] of STEPS.entries()) {
+    const cwd = path.join(wf, 'runs', id, 'work', step);
+    const tries =
+      step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
+    for (const [j, [task, failed]] of tries.entries())
+      for (const event of taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd))
+        await Effect.runPromise(journal.append(task, event as never) as Effect.Effect<unknown>);
+  }
+}
+
+/**
  * Write the seed asked: the volume, the factory, the runs and their journals, a pass after each batch, and `seed.json`.
  * @param asked What the seed was asked.
  * @param progress Where a line of progress goes, one per batch.
@@ -279,6 +307,9 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
     const served = await serving(root, fence);
     try {
       const rootLayer = orch.storeRootLayer(env);
+      const { keepSteps } = await import('agent-orchestrator/testing');
+      const finishedFiles = keepSteps(wf, FINISHED_STEPS);
+      const openFiles = keepSteps(wf, OPEN_STEPS);
       const ae = path.join(wf, 'engine');
       fs.mkdirSync(path.join(root, 'ae'), { recursive: true });
       await factoryMade(orch, wf, volume);
@@ -291,22 +322,13 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
             Effect.provide(rootLayer),
           ) as Effect.Effect<unknown>,
         );
-      const tasks = async (id: string, at: number) => {
-        for (const [i, step] of STEPS.entries()) {
-          const cwd = path.join(wf, 'runs', id, 'work', step);
-          const tries =
-            step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
-          for (const [j, [task, failed]] of tries.entries())
-            for (const event of taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd))
-              await Effect.runPromise(journal.append(task, event as never) as Effect.Effect<unknown>);
-        }
-      };
+      const tasks = (id: string, at: number) => tasksJournaled(journal, wf, id, at);
       for (let from = 1; from <= asked.finished; from += asked.batch) {
         const to = Math.min(asked.finished, from + asked.batch - 1);
         for (let n = from; n <= to; n++) {
           const id = finishedId(n);
           const at = now - (asked.finished - n + 1) * 600_000;
-          await create(finishedRecord(id, at, wf, volume));
+          await create(finishedRecord(id, at, wf, volume, finishedFiles));
           await tasks(id, at);
         }
         try {
@@ -320,7 +342,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
-        await create(openRecord(openId(n), now - (asked.open - n) * 1000, wf, volume));
+        await create(openRecord(openId(n), now - (asked.open - n) * 1000, volume, openFiles));
       }
       progress(`open ${asked.open}`);
       const engine = bytesUnder(ae);
@@ -334,7 +356,8 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         open,
         seconds: (performance.now() - started) / 1000,
         bytes: sizes,
-        perFinishedRun: asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume)),
+        perFinishedRun:
+          asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume, finishedFiles)),
       };
       fs.writeFileSync(path.join(root, 'seed.json'), `${JSON.stringify(record, null, 2)}\n`);
       return record;

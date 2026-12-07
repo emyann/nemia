@@ -571,17 +571,7 @@ export type { ListedStanding, RunsListed, Unjudged } from './list/list.ts';
 export { standingLine } from './list/list.ts';
 export { listedStanding } from './standing/standing.store.ts';
 export { graphOf, runGraph, inputGraphOf, type GraphEdge, type RunGraph } from './summary/graph.ts';
-export {
-  bare,
-  judgedSteps,
-  judgedUnlessUnreadable,
-  seenBy,
-  stepNames,
-  tryOf,
-  viewsFor,
-  viewsOf,
-  workflowsOf,
-} from './summary/reads.verb.ts';
+export { bare, judgedSteps, judgedUnlessUnreadable, seenBy, stepNamesOf, tryOf, viewsFor, viewsOf } from './summary/reads.verb.ts';
 export type { TaskView, Unreadable, Views } from './summary/reads.verb.ts';
 export { judge, needsOf, spentOf, stepSaid, wordOf } from './summary/judged.verb.ts';
 export { atHarness } from './summary/judged.verb.ts';

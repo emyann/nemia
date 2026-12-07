@@ -22,6 +22,7 @@ import {
   runRecord,
   runsNow,
   markCancelled,
+  freezeFolder,
 } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -123,7 +124,8 @@ const aRun = (id: string, steps: Run['steps']) =>
   }) satisfies Run;
 
 /** What the daemon does to the run's json, and the only thing it does to it. */
-const writeRun = (run: Run) => plantRecord(ROOT, runKey(run.id), JSON.stringify(run, null, 2));
+const writeRun = (run: Run) =>
+  plantRecord(ROOT, runKey(run.id), JSON.stringify({ ...run, stepsFiles: run.stepsFiles ?? freezeFolder(ROOT, run.workflowDir) }, null, 2));
 
 /**
  * Just enough engine: what each task is doing, how it signed off if it did, and a `file` the test

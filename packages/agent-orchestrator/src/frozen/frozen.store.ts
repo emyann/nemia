@@ -1,6 +1,7 @@
 /**
  * What a run freezes, kept once in the store under the digest of its content: the workflow folder (`WF_WORKFLOW_FILES`), the carried folder
- * (`WF_CARRIED_FILES`), the dependencies' plugin and each step's rendered agent folder are each `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
+ * (`WF_CARRIED_FILES`), the dependencies' plugin, the parsed steps (`steps.json`) and each step's rendered agent folder are each
+ * `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
  * `<hex>` the digest of what it holds, shared by every run that froze the same content, with a record of its own at
  * `/registry/frozen/<hex>` (`FrozenDoor`); a run's record names each by its hex and points to each record (`frozenKeysOf`), so the keyspace
  * refuses to delete content a live run names. Its checks and sessions are told the folders, so a script a check line runs is the
@@ -132,23 +133,30 @@ export type FrozenDoorShape = {
 };
 
 /**
- * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` writes the folder under its digest first
- * (`freezeAt`), then creates the record `/registry/frozen/<hex>` where it is absent, so a record that points to it never dangles.
+ * Keeps `files` once under their digest in `home`'s `frozen/` (`freezeAt`) and creates the record `/registry/frozen/<hex>` in `keyspace`
+ * where it is absent, so a record that points to it never dangles; answers the hex. For a caller that already holds the keyspace open.
+ * @param keyspace The keyspace the records are held in.
+ * @param home The store's root, whose `frozen/` holds the bytes.
+ * @param files The folder's files, sorted by path.
+ */
+export const keptIn = (keyspace: Keyspace, home: string, files: readonly WorkflowFile[]) =>
+  Effect.gen(function* () {
+    const hex = yield* fromThrow(() => freezeAt(frozenDir(home), files));
+    yield* keyspace
+      .write(frozenKey(hex), { verb: 'create', expected: null, value: JSON.stringify({ createdAt: new Date().toISOString() }) })
+      .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(raced(err)))));
+    return hex;
+  });
+
+/**
+ * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` keeps the folder (`keptIn`).
  * @param open Opens the keyspace the records are held in.
  * @param home The store's root, whose `frozen/` holds the bytes.
  */
 function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
   return {
     frozen: {
-      keep: (files) =>
-        Effect.gen(function* () {
-          const hex = yield* fromThrow(() => freezeAt(frozenDir(home), files));
-          const keyspace = yield* open;
-          yield* keyspace
-            .write(frozenKey(hex), { verb: 'create', expected: null, value: JSON.stringify({ createdAt: new Date().toISOString() }) })
-            .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(raced(err)))));
-          return hex;
-        }),
+      keep: (files) => Effect.flatMap(open, (keyspace) => keptIn(keyspace, home, files)),
     },
   } satisfies FrozenDoorShape;
 }

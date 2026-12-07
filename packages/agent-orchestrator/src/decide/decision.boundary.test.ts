@@ -685,45 +685,13 @@ test("a diff is cut a file at a time: named by its header, a rename as both ends
   assert.equal(files[2].lines.at(-1), long[DIFF_LINES - 6]);
 });
 
-test("a run `assess` calls running while a step waits on a person is decided on: its terminal steps' branches read, and no command yet", async () => {
-  const folder = fs.mkdtempSync(path.join(root, 'workflow-'));
-  fs.writeFileSync(path.join(folder, 'tokens.md'), '---\nplace: git\nharness: codex\n---\nPick the colour tokens.\n');
+test('a run whose terminal steps both wait is decided on: each result branch read, and the commands a person may use offered', async () => {
   branchOff(repo, 'wf/r-d6/implement', () =>
     write(repo, 'package.json', `${JSON.stringify({ name: 'app', workspaces: ['packages/*'] })}\n`),
   );
   branchOff(repo, 'wf/r-d6/tokens', () => write(repo, 'packages/x/docs/notes.md', 'what is left\n'));
   settledTask('t-d6-implement', blocked);
   journal('t-d6-tokens', [filed('t-d6-tokens'), { kind: 'starting', at, attempt: 1 }, { kind: 'spawned', at, attempt: 1 }]);
-  writeRun({
-    id: 'r-d6',
-    repo,
-    baseRef: base,
-    workflowDir: folder,
-    /**
-     * A record with no frozen workflow, whose folder has no implement: the tick judges the folder, whose tokens still runs, and implement,
-     * on the record and signed off blocked, waits on you all the same.
-     */
-    workflow: undefined,
-    steps: {
-      implement: { taskId: 't-d6-implement', branch: 'wf/r-d6/implement' },
-      tokens: { taskId: 't-d6-tokens', branch: 'wf/r-d6/tokens' },
-    },
-  });
-  const body = await decidable('r-d6');
-  assert.ok(!('running' in body), 'waiting on you is decidable, whatever `assess` calls the run');
-  assert.deepEqual(
-    body.touched.map((t: { branch: string }) => t.branch),
-    ['wf/r-d6/tokens'],
-    "the branch of the terminal step the tick judges, as `nemia decide` reads a run once it stops, not implement's",
-  );
-  const [tokens] = body.touched;
-  assert.ok(tokens && !('error' in tokens.radius), JSON.stringify(tokens));
-  assert.deepEqual(tokens.radius.groups, [{ name: 'packages/x', files: 1, added: 1, removed: 0, binary: 0 }]);
-  assert.deepEqual(body.lesson, { said: 'packages/x/docs/notes.md +1 −0', state: 'written' });
-  assert.deepEqual(body.sensitive, [{ branch: 'wf/r-d6/tokens', files: [], error: null }]);
-  assert.deepEqual(body.commands, [], '`decision` is still `running`: no land, drop or once more is offered while its steps move');
-  assert.equal(body.awaiting, null, 'still running: not yet a run nobody decided');
-
   writeRun({
     id: 'r-d7',
     repo,

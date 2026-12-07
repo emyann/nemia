@@ -56,7 +56,6 @@ import {
   answersIn,
   askIn,
   asksCounted,
-  asksDir,
   roundAskIn,
   approvalIn,
   approvalsIn,
@@ -66,7 +65,6 @@ import {
   readAs,
   recordIn,
   recordValue,
-  runFile,
   lstatOf,
   runsDir,
   sayOnce,
@@ -99,6 +97,10 @@ import {
 } from './run-keys.ts';
 import { openedRuns, withOpenMarks } from './open-marks.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';
+import { frozenStepsAt } from '../frozen/steps.store.ts';
+import { stepsConverted } from '../frozen/steps-converted.store.ts';
+import { runFilesOf, startedDir, type Planted } from './run-files.store.ts';
+import { keptDeclared } from '../pinned/pinned.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -297,6 +299,22 @@ function givenOf(given: Set<Run>, run: Run | undefined) {
 const sharedRecordTexts = sharedTexts(SHARED_TEXT_CHARS);
 
 /**
+ * `run` with each step's record that was written before `declared` was kept given it, where its closeout schema has not moved since
+ * (`keptDeclared`), judged against the steps the run froze. A run whose frozen steps do not read is left as it is: the reader that
+ * needs its steps says so.
+ * @param home The store's root folder, whose `frozen/` holds the steps.
+ * @param run The run as its record reads.
+ */
+const keptSteps = (home: string, run: Run) => {
+  if (run.stepsFiles === undefined) return run;
+  try {
+    return keptDeclared(run, frozenStepsAt(home, run.stepsFiles));
+  } catch {
+    return run;
+  }
+};
+
+/**
  * The run at `record` with its asks, composed with its markers and the pause: undefined where its record cannot be read, which `said`
  * says.
  */
@@ -310,7 +328,7 @@ const composedOf = (
 ) =>
   Effect.gen(function* () {
     const run = yield* composedBare(record, asks, marks, said);
-    return run === undefined ? undefined : yield* fromThrow(() => paused(home, run, pause));
+    return run === undefined ? undefined : yield* fromThrow(() => paused(home, keptSteps(home, run), pause));
   });
 
 /** The run at `record` with its asks and markers, before the pause: undefined where its record cannot be read, which `said` says. */
@@ -404,7 +422,7 @@ function listedRuns(home: string, held: Held) {
       if (ids.length > 0 && due.length === ids.length) {
         const cold = yield* coldRuns(ks);
         for (const line of cold.lines) said(line);
-        const whole = yield* fromThrow(() => cold.runs.map((run) => paused(home, run, pause)));
+        const whole = yield* fromThrow(() => cold.runs.map((run) => paused(home, keptSteps(home, run), pause)));
         return whole.sort((a, b) => a.id.localeCompare(b.id));
       }
       const { records, asks, marks } = yield* dueRecords(ks, ids, due);
@@ -436,7 +454,10 @@ function runReads(home: string, held: Held) {
         if (record === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
         const [asks, marks] = [yield* asksOf(id), yield* marksOf(id)];
         const run = yield* fromThrow(() =>
-          composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks)),
+          keptSteps(
+            home,
+            composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks)),
+          ),
         );
         return yield* fromThrow(() => paused(home, run));
       }),
@@ -722,85 +743,6 @@ export function runRecords(home: string, open: Opened, held: Held) {
   } satisfies Shape;
 }
 
-/** The file names of `dir`, sorted; none where it cannot be listed. */
-const filesIn = (dir: string) => {
-  try {
-    return fs
-      .readdirSync(dir, { withFileTypes: true })
-      .filter((d) => d.isFile() && !d.name.startsWith('.'))
-      .map((d) => d.name)
-      .sort();
-  } catch {
-    return [];
-  }
-};
-
-/** Where the claims of the cards started were kept as files, `<card>.json` each. */
-const startedDir = (home: string) => path.join(home, 'started');
-
-/** A file to import: where it is, the key it goes to, and where it is moved once imported. */
-type Planted = { readonly file: string; readonly key: string; readonly aside: string };
-
-/**
- * The run files a store keeps, by run: each `runs/<id>.json` and each file of `runs/<id>.asks/` and its `done/`, and each claim of
- * `started/`, with the key each goes to and where it is moved aside.
- * @param home The store's root folder.
- */
-export function runFilesOf(home: string) {
-  const imported = path.join(home, 'imported');
-  const runs = filesIn(runsDir(home))
-    .filter((n) => n.endsWith('.json'))
-    .map((n) => n.slice(0, -'.json'.length));
-  const asksAt = (id: string) => asksDir(home, id);
-  const ids = [
-    ...new Set([
-      ...runs,
-      ...(() => {
-        try {
-          return fs
-            .readdirSync(runsDir(home))
-            .filter((n) => n.endsWith('.asks'))
-            .map((n) => n.slice(0, -'.asks'.length));
-        } catch {
-          return [];
-        }
-      })(),
-    ]),
-  ].sort();
-  const byRun = ids.map((id) => ({
-    id,
-    record: runs.includes(id)
-      ? ({ file: runFile(home, id), key: runKey(id), aside: path.join(imported, 'runs', `${id}.json`) } satisfies Planted)
-      : undefined,
-    asks: [
-      ...filesIn(asksAt(id)).map(
-        (n) =>
-          ({ file: path.join(asksAt(id), n), key: askKeyOf(id, n), aside: path.join(imported, 'runs', `${id}.asks`, n) }) satisfies Planted,
-      ),
-      ...filesIn(path.join(asksAt(id), 'done')).map(
-        (n) =>
-          ({
-            file: path.join(asksAt(id), 'done', n),
-            key: askDoneKey(id, n),
-            aside: path.join(imported, 'runs', `${id}.asks`, 'done', n),
-          }) satisfies Planted,
-      ),
-    ],
-  }));
-  const claims = filesIn(startedDir(home))
-    .filter((n) => n.endsWith('.json'))
-    .map(
-      (n) =>
-        ({
-          card: n.slice(0, -'.json'.length),
-          file: path.join(startedDir(home), n),
-          key: claimKey(n.slice(0, -'.json'.length)),
-          aside: path.join(imported, 'started', n),
-        }) as const,
-    );
-  return { runs: byRun, claims };
-}
-
 /** The text of `file`, or undefined where it is gone. */
 const textOf = (file: string) => {
   try {
@@ -960,10 +902,13 @@ const runKeyspace = (home: string) =>
                 : Effect.flatMap(
                     fromThrow(() => plantedMark(home)),
                     (mark) =>
-                      Effect.map(runsImported(home, keyspace), () => {
-                        IMPORTED.set(home, mark);
-                        return keyspace;
-                      }),
+                      Effect.map(
+                        Effect.flatMap(runsImported(home, keyspace), (made) => stepsConverted(home, keyspace, made)),
+                        () => {
+                          IMPORTED.set(home, mark);
+                          return keyspace;
+                        },
+                      ),
                   ),
             ),
           ),

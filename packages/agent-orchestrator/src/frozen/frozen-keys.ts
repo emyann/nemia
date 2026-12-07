@@ -3,6 +3,7 @@
  * run's record points to, whether a run is at work, and what the conversion does with a run written before the store. Pure.
  */
 import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } from '../../contracts/frozen-keep.contract.ts';
+import type { ShrinkDue } from '../../contracts/frozen-steps.contract.ts';
 import type { Run } from '../record/record.ts';
 
 /** Where every frozen record is: a record's key is the hex of its content beneath it. */
@@ -10,6 +11,9 @@ const FROZEN_PREFIX = '/registry/frozen/';
 
 /** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
 export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
+
+/** The key whose value says every record of the store was moved off its inline steps: written once at open, read once per process. */
+export const STEPS_CONVERTED_KEY = '/registry/conversions/steps';
 
 /**
  * The key of the frozen record of the content under `hex`.
@@ -22,26 +26,28 @@ export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
  * mark of a record kept in the frozen store.
  * @param run The run, or the fields of it that name frozen content.
  */
-const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
+const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles' | 'stepsFiles'>) =>
   ({
     workflow: run.workflowFiles,
     carried: run.carriedFiles,
     dependencies: run.dependencyFiles,
+    steps: run.stepsFiles,
     agents: run.agentFiles === undefined ? undefined : Object.values(run.agentFiles),
   }) satisfies FrozenNamed;
 
 /**
  * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the
- * keyspace), and none while its record is not converted.
+ * keyspace): its steps always, and its folders' once its record is converted.
  * Written with a local `agents` read through `?? []`, which tsverify models, where a spread of the narrowed field it does not.
  * @param named The digests the record names (`frozenNamedOf`).
  * @public
  */
 export const frozenKeysOf: FrozenKeysOf = (named) => {
-  if (named.agents === undefined) return [];
+  const steps = named.steps === undefined ? [] : [FROZEN_PREFIX + named.steps];
+  if (named.agents === undefined) return steps;
   const agents = named.agents ?? [];
   const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
-  return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
+  return [...steps, ...[...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex)];
 };
 
 /**
@@ -50,7 +56,10 @@ export const frozenKeysOf: FrozenKeysOf = (named) => {
  * @param write The write, as `create` or `overwrite` makes it.
  * @param run The run whose record it is.
  */
-export const pointing = <W extends object>(write: W, run: Run) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
+export const pointing = <W extends object>(
+  write: W,
+  run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles' | 'stepsFiles'>,
+) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
 
 /**
  * Whether a run is at work: any task of it — a step's session or a check, its id the run's then a dash — has not settled.
@@ -67,4 +76,15 @@ export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
   return run.atWork ? 'wait' : 'aside';
+};
+
+/**
+ * Whether the file of the keyspace is to be rebuilt now (`VACUUM`): once the conversion of the steps is done and the compaction has passed
+ * it, and never again.
+ * @param store The conversion's head, the revision compacted up to and whether the file was shrunk already.
+ * @public
+ */
+export const shrinkDue: ShrinkDue = (store) => {
+  if (store.convertedAt === undefined) return false;
+  return store.compacted >= store.convertedAt && !store.shrunk;
 };

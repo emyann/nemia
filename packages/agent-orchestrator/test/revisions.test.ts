@@ -13,7 +13,19 @@
  * The place is the stand-in (`testPlace`): the subject is the pin, not git, and the steps work in the checkout itself. Each
  * team is given a folder, an agent and a skill named for itself, so no test's edit of a kind moves another's number.
  */
-import { agentDirOf, askKeyOf, askNames, plantRecord, recordText, rewriteRun, runKey, runRecord, markerText } from '../testing.ts';
+import {
+  agentDirOf,
+  askKeyOf,
+  askNames,
+  plantRecord,
+  recordText,
+  rewriteRun,
+  runKey,
+  runRecord,
+  stepsOfRecord,
+  keepSteps,
+  markerText,
+} from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -270,7 +282,7 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       assert.match(brief, /review it/, 'the step after it is filed from the freeze');
       assert.doesNotMatch(brief, /something else/);
       assert.deepEqual(
-        runRecord(ROOT, run.id).workflow?.map((step) => step.name),
+        stepsOfRecord(ROOT, run.id).map((step) => step.name),
         ['build', 'review'],
       );
     },
@@ -328,14 +340,14 @@ describe('a folder edited around a run: what it pins, what the index numbers, an
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       b.settle(`${run.id}-build`, 'succeeded', { closeout: SIGNED });
       assert.equal((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).status, 'succeeded', 'the run is finished');
-      const { pinned, workflow } = runRecord(ROOT, run.id);
+      const { pinned, stepsFiles } = runRecord(ROOT, run.id);
       const prompt = promptOf(run.id, 'build');
 
       fs.writeFileSync(t.agentFile, `---\nskills: ${t.skill}\n---\nWritten after it finished.\n`);
       await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
       assert.deepEqual(
-        [runRecord(ROOT, run.id).pinned, runRecord(ROOT, run.id).workflow],
-        [pinned, workflow],
+        [runRecord(ROOT, run.id).pinned, runRecord(ROOT, run.id).stepsFiles],
+        [pinned, stepsFiles],
         'its pins and workflow are the ones it ran on',
       );
       assert.equal(promptOf(run.id, 'build'), prompt, 'and so is the prompt its step was given');
@@ -890,13 +902,13 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
       await revisionOf('agent', team0.agent),
       'the run follows the edited agent',
     );
-    const build = runRecord(ROOT, run.id).workflow?.find((w) => w.name === 'build');
+    const build = stepsOfRecord(ROOT, run.id).find((w) => w.name === 'build');
     assert.deepEqual(
       Object.keys(build?.output?.schema.properties ?? {}),
       ['goal'],
       'and its frozen build, filed and approved, declares what it was filed on',
     );
-    const review = runRecord(ROOT, run.id).workflow?.find((w) => w.name === 'review');
+    const review = stepsOfRecord(ROOT, run.id).find((w) => w.name === 'review');
     assert.deepEqual(Object.keys(review?.output?.schema.properties ?? {}), ['goal', 'why'], 'while review, not filed yet, declares both');
   });
   s.test('on the pass after, build still reads signed and review is filed', async () => {
@@ -914,7 +926,15 @@ describe('a step that ended is judged by the fields it was filed with: a run tha
     const file = runKey(run.id);
     const record = JSON.parse(recordText(ROOT, file) ?? '');
     for (const name of ['build', 'review']) delete record.steps[name].declared;
-    record.workflow.find((w: { name: string }) => w.name === 'build').output.schema.properties.why = { type: 'string' };
+    const moved = stepsOfRecord(ROOT, run.id).map((w) => {
+      if (w.name !== 'build') return w;
+      const output = w.output as { schema: { properties: Record<string, unknown> } };
+      return {
+        ...w,
+        output: { ...output, schema: { ...output.schema, properties: { ...output.schema.properties, why: { type: 'string' } } } },
+      };
+    });
+    record.stepsFiles = keepSteps(ROOT, moved);
     plantRecord(ROOT, file, JSON.stringify(record, null, 2));
     const { steps } = runRecord(ROOT, run.id);
     assert.equal(steps.build?.declared, undefined, 'build, filed on a schema that has moved since, is given none');
@@ -992,15 +1012,18 @@ describe('a run that follows a factory change keeps what it already did: its gat
       assert.deepEqual(record.steps.build?.tries ?? [], [], 'build has no second try');
       assert.ok(record.steps.review?.taskId, 'review is filed');
       assert.deepEqual(
-        record.workflow?.map((w) => w.name),
+        stepsOfRecord(ROOT, run.id).map((w) => w.name),
         ['build', 'review'],
         'the run holds no next',
       );
-      assert.deepEqual(record.workflow?.find((w) => w.name === 'review')?.after, ['build']);
-      assert.deepEqual(Object.keys(record.workflow?.find((w) => w.name === 'build')?.output?.schema.properties ?? {}), ['goal', 'budgets']);
+      assert.deepEqual(stepsOfRecord(ROOT, run.id).find((w) => w.name === 'review')?.after, ['build']);
+      assert.deepEqual(Object.keys(stepsOfRecord(ROOT, run.id).find((w) => w.name === 'build')?.output?.schema.properties ?? {}), [
+        'goal',
+        'budgets',
+      ]);
       assert.equal(
         budgetOf(
-          record.workflow.find((w) => w.name === 'review')!,
+          stepsOfRecord(ROOT, run.id).find((w) => w.name === 'review')!,
           record,
         ),
         5,

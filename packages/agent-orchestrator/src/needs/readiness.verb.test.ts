@@ -11,7 +11,7 @@
  * test's own, with no stand-in of it (`test/ambient.ts` puts one of each harness first); Nemia's folder said only where the keeper's
  * trust of it was refused; and the read is `ready` only where no piece is missing. The test's store is its own, at `ROOT`.
  */
-import { plantRecord, runKey } from '../../testing.ts';
+import { plantRecord, runKey, keepSteps } from '../../testing.ts';
 import { createFactoryAt } from '../../testing.ts';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -431,7 +431,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
     const run: Run = {
       ...aRun('r-folder'),
       workflowFiles: 'ab',
-      workflow: [{ name: 'implement', after: [], body: 'do it', harness: other }],
+      stepsFiles: keepSteps(home, [{ name: 'implement', after: [], body: 'do it', harness: other }]),
       steps: { implement: { taskId: null } },
     };
     assert.equal(run.factory, undefined, 'the run is of no factory');

@@ -23,7 +23,17 @@ import { runWith } from '../../test/builtin-place.ts';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding, prune, prunedKept, prunedWords } from 'agent-orchestrator';
-import { asksPrefix, keysUnder, markerText, plantRecord, recordText, runFolderNames, runKey, runsNow } from 'agent-orchestrator/testing';
+import {
+  asksPrefix,
+  keysUnder,
+  markerText,
+  plantRecord,
+  recordText,
+  runFolderNames,
+  runKey,
+  runsNow,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 
 const git = (...args: string[]) =>
   execFileSync(
@@ -99,7 +109,7 @@ function repositoryRun(id: string, { merge, working: busy = false }: { merge: bo
       brief: `Run ${id}`,
       createdAt: at(0),
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: [implement],
+      stepsFiles: keepSteps(root, [implement]),
       steps: { implement: { taskId, workspace: worktreeOf(id), branch, ...(busy ? {} : { handedOff: taskId }) } },
     }),
   );
@@ -133,7 +143,7 @@ plantRecord(
     brief: 'Run p-direct',
     createdAt: at(0),
     workflowDir: path.join(root, 'no-such-workflow'),
-    workflow: [implement],
+    stepsFiles: keepSteps(root, [implement]),
     steps: { implement: { taskId: 'p-direct-implement', workspace: repo, branch: 'main', handedOff: 'p-direct-implement' } },
   }),
 );
@@ -151,7 +161,7 @@ plantRecord(
     brief: 'Write a note.',
     createdAt: at(0),
     workflowDir: path.join(root, 'no-such-workflow'),
-    workflow: [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }],
+    stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
     steps: { write: { taskId: 'p-folder-write', workspace: path.join(work, 'write') } },
   }),
 );

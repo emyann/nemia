@@ -99,7 +99,7 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
         attempts: [attempt(0, '10:00', '10:05', BLOCKED), attempt(1, '10:11', '10:20', BLOCKED), attempt(2, '10:24', '10:30', DONE)],
       },
     };
-    const [one, two, three] = timeline(run, new Map([['T', view]])).steps.ask;
+    const [one, two, three] = timeline(run, new Map([['T', view]]), []).steps.ask;
     assert.equal(one.turn, undefined, 'the try that filed the session carries no turn');
     assert.deepEqual([one.sessionOf, two.sessionOf, three.sessionOf], [null, 1, 1]);
     assert.deepEqual([answerWaitOf(one), answerWaitOf(two), answerWaitOf(three)], [null, 6 * MIN, 4 * MIN]);
@@ -123,6 +123,7 @@ describe("`turnOf`, `turnSpanOf` and `answerWaitOf`: which turn of a session a t
           steps: { ask: { taskId: 'T', tries: [{ taskId: 'T', cause: 'continue' }] } },
         } as unknown as Run,
         new Map<string, TaskClock>([['T', { phase, state: { brief: 'Do it.', settled: null, attempts } }]]),
+        [],
       ).steps.ask;
     const [, back] = filed([attempt(0, '10:00', '10:05', DONE), attempt(1, '10:11', '10:20', DONE)], 'input-required');
     assert.equal(back.said, "answered try 1's session: ran 9m00s");

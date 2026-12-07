@@ -23,7 +23,7 @@ import type { HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
  * inputs, would decide the same and do nothing.
  */
 export type RestFacts = {
-  run: Pick<Run, 'workflow' | 'pruned' | 'hold' | 'assignee' | 'cancelledAt'>;
+  run: Pick<Run, 'stepsFiles' | 'pruned' | 'hold' | 'assignee' | 'cancelledAt'>;
   status: Assessment['status'];
   /** What the pass found due: a step to file, a check, a try, or a round. */
   due: Pick<Assessment, 'ready' | 'check' | 'retry' | 'round'>;
@@ -48,7 +48,7 @@ export type RestFacts = {
 
 /**
  * Whether a run is at rest after the pass that read `f`: it is not `running` — it succeeded, failed, was cancelled, or stopped on a
- * person, at a gate or on a question — or it is pruned; its workflow is frozen on its record (a record without one reads its folder,
+ * person, at a gate or on a question — or it is pruned; its steps are frozen on its record (a record without them reads its folder,
  * which is not an input the memo watches); every task it has is settled; nothing is due and nothing was done; it has no notes; and
  * nothing it was judged by is another run's — no hold on a run nobody cancelled (`holdKeepsOut`), no run
  * waited on, no slot — nor the clock's: no assignee on a run nobody cancelled, whose time runs out with no input the memo watches. Pure.
@@ -84,7 +84,7 @@ const personFilesOut = (run: RestFacts['run']) => [
 export function restBlockers(f: RestFacts) {
   const out: string[] = [];
   if (f.status === 'running' && !f.run.pruned) out.push('status');
-  if (!f.run.workflow) out.push('workflow');
+  if (f.run.stepsFiles === undefined) out.push('workflow');
   out.push(...personFilesOut(f.run));
   if (!f.settled) out.push('settled');
   if (f.acted) out.push('acted');

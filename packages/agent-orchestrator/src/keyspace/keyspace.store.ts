@@ -145,6 +145,15 @@ export type Keyspace = {
   readonly since: (revision: number, prefix: string) => Effect.Effect<Since>;
   readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
   readonly compact: (windowMs: number, now: number) => Effect.Effect<number>;
+  /** The revision the store has compacted up to, 0 for a store that never was. */
+  readonly compacted: Effect.Effect<number>;
+  /** A consistent copy of the live file made at `file` (SQLite's `VACUUM INTO`); false, nothing written, where `file` exists. */
+  readonly copyTo: (file: string) => Effect.Effect<boolean>;
+  /**
+   * The file rebuilt in place (SQLite's `VACUUM`), giving back the space deleted rows left; false where SQLite refused it, a lock held by
+   * another connection, to be tried again.
+   */
+  readonly shrink: Effect.Effect<boolean>;
   readonly settings: Effect.Effect<{ readonly journal: string; readonly synchronous: number }>;
 };
 
@@ -383,6 +392,32 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
       refusing(Effect.provide(writeOne(key, write), client).pipe(Effect.tap(() => Effect.sync(() => void wrote.push(key))))),
   }) satisfies KeyTxn;
 
+/** The file's content copied to `file` (`VACUUM INTO`), answering false where `file` is already there. */
+const copiedTo = (client: Context.Context<SqlClient.SqlClient>, file: string) =>
+  Effect.suspend(() =>
+    fs.existsSync(file)
+      ? Effect.succeed(false)
+      : Effect.as(
+          Effect.orDie(
+            Effect.provide(
+              Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM INTO ${file}`),
+              client,
+            ),
+          ),
+          true,
+        ),
+  );
+
+/** The file rebuilt in place (`VACUUM`), answering false where it cannot be now (another process holds it). */
+const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
+  Effect.provide(
+    Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM`),
+    client,
+  ).pipe(
+    Effect.as(true),
+    Effect.catchTag('SqlError', () => Effect.succeed(false)),
+  );
+
 /**
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
  * run keeps its trace bounded whatever the number of runs; a write is traced. A write reads the head once it has committed, so the WAL's
@@ -455,6 +490,9 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
           }),
         ),
       ),
+    compacted: read(compactedNow),
+    copyTo: (file) => copiedTo(client, file),
+    shrink: shrunkOver(client),
     settings: read(settingsNow),
   } satisfies Keyspace;
 }

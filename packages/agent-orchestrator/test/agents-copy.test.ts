@@ -25,7 +25,7 @@ import { teamCopy } from './team.ts';
 import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
 import { configGiven } from './config-given.ts';
-import { addFactoryAt, attachWorkflowAt, hireAgentAt } from '../testing.ts';
+import { addFactoryAt, attachWorkflowAt, hireAgentAt, stepsOfRecord } from '../testing.ts';
 import { runWith as runEngine, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
@@ -164,7 +164,7 @@ describe('copy an agent into the library: hired and run under its new name, copi
     hireAgentAt(ROOT, { factory: 'acme', agent: 'implementer', step: 'build/implement' });
     hireAgentAt(ROOT, { factory: 'acme', agent: 'critic', step: 'build/review' });
     const run = await stage.runPlaced(startRun({ brief: 'build it', repo, workflowDir: build, isolate: false, factory: 'acme' }));
-    assert.equal(run.workflow?.find((step) => step.name === 'review')?.agent?.name, 'critic');
+    assert.equal(stepsOfRecord(ROOT, run.id).find((step) => step.name === 'review')?.agent?.name, 'critic');
   });
   s.test('a second copy of the same agent reuses every part, and writes nothing', async () => {
     backdated(ROOT);

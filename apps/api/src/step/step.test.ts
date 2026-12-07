@@ -36,7 +36,6 @@ test("a run as a step's page keeps it: its brief and its step names, and none of
     createdAt: '2026-10-01T00:00:00Z',
     workflowDir: '/r/folder',
     steps: Object.fromEntries(['a', 'b', 'c'].map((n) => [n, { taskId: `t-${n}`, tries: [{ text: body }, { text: body }] }])),
-    workflow: ['a', 'b', 'c'].map((name) => ({ name, body })),
   } as unknown as Run;
   const kept = stepRun(run);
   assert.ok(JSON.stringify(kept).length - run.brief.length < 2048, 'what it keeps does not depend on the frozen text');

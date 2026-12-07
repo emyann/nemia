@@ -56,9 +56,12 @@ import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { create } from './src/runs/marks.store.ts';
 import { openedRuns } from './src/runs/open-marks.store.ts';
-import { runFilesOf, runsImported } from './src/runs/records.store.ts';
+import { runsImported } from './src/runs/records.store.ts';
+import { runFilesOf } from './src/runs/run-files.store.ts';
 import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
+import { keptIn } from './src/frozen/frozen.store.ts';
+import { frozenStepsAt, stepsFilesOf } from './src/frozen/steps.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
@@ -77,6 +80,7 @@ import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/car
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
 import { TOKEN_FILES } from './src/token/token.store.ts';
+import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
 
@@ -561,6 +565,40 @@ const keyspaceRead = (root: string) => {
 export const runRecord = (root: string, id: string) => runsNow(root).runs.read(id);
 
 /**
+ * `steps` kept in the frozen store of `root` as `nemia start` keeps a run's, and the hex of their digest: what a planted record names as
+ * its `stepsFiles`.
+ * @param root The store's root folder.
+ * @param steps The steps to keep.
+ */
+export const keepSteps = (root: string, steps: readonly unknown[]) => Effect.runSync(keptIn(keyspaceNow(root), root, stepsFilesOf(steps)));
+
+/**
+ * What a run of the folder `dir` would freeze at `nemia start`: the folder's steps as they read now, kept in the frozen store of `root`,
+ * and the hex of their digest; undefined where the folder does not read as a workflow.
+ * @param root The store's root folder.
+ * @param dir The workflow folder.
+ */
+export const freezeFolder = (root: string, dir: string) => {
+  const { steps } = Effect.runSync(workflowsOf({ workflowDir: dir } as Run, root));
+  return steps === null ? undefined : keepSteps(root, steps);
+};
+
+/**
+ * The steps `run` froze, read from the frozen store of `root` in the order they run; none for a record that names none.
+ * @param root The store's root folder.
+ * @param run The run, whose `stepsFiles` names them.
+ */
+export const stepsRecorded = (root: string, run: Pick<Run, 'stepsFiles'>) =>
+  run.stepsFiles === undefined ? [] : [...frozenStepsAt(root, run.stepsFiles)];
+
+/**
+ * The steps the run `id` froze, as its record at `root` names them (`stepsRecorded`).
+ * @param root The store's root folder.
+ * @param id The run's id.
+ */
+export const stepsOfRecord = (root: string, id: string) => stepsRecorded(root, runRecord(root, id));
+
+/**
  * The folder of the step's rendered agent as the run's record names it in the frozen store (`agentFilesAt`); a path nothing holds where
  * the record names none, so a test asks whether it is there.
  * @param root The store's root folder.
@@ -651,7 +689,38 @@ export const keysUnder = (root: string, prefix: string) => {
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRecord = (root: string, key: string, text: string) =>
+export const plantRecord = (root: string, key: string, text: string) => plantRawRecord(root, key, steppedAsKept(root, key, text));
+
+/**
+ * A run's record with the steps it names in `workflow` (a list, as a record before steps were kept by digest held them) kept once in the
+ * frozen store and the record naming them by `stepsFiles`, as the Run door writes it; any other text as it is.
+ * @param root The store's root folder.
+ * @param key The key the text is planted at.
+ * @param text The text planted.
+ */
+const steppedAsKept = (root: string, key: string, text: string) => {
+  if (!key.startsWith(RUNS_PREFIX)) return text;
+  const parsed: unknown = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  })();
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !('workflow' in parsed) || !Array.isArray(parsed.workflow))
+    return text;
+  const { workflow, ...rest } = parsed;
+  return JSON.stringify({ ...rest, stepsFiles: keepSteps(root, workflow) });
+};
+
+/**
+ * Text planted at a key as it is, whatever it holds: a record as an older version wrote it, with the steps inline in `workflow`, which
+ * the store converts when it opens.
+ * @param root The store's root folder.
+ * @param key The key (`askKey`, `runKey`).
+ * @param text What it holds.
+ */
+export const plantRawRecord = (root: string, key: string, text: string) =>
   Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>

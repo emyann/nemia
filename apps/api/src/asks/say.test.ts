@@ -19,7 +19,17 @@ import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
-import { keysUnder, plantMarker, plantRecord, recordText, runFolderNames, runKey, runsNow, testPlace } from 'agent-orchestrator/testing';
+import {
+  keysUnder,
+  plantMarker,
+  plantRecord,
+  recordText,
+  runFolderNames,
+  runKey,
+  runsNow,
+  testPlace,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 import type { Said } from 'agent-orchestrator';
 import type { RunSaid } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
@@ -63,7 +73,10 @@ const record = (id: string, steps: Record<string, { taskId: string | null }>) =>
       brief: 'Say something to it',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
-      workflow: Object.keys(steps).map((name) => ({ name, after: [], body: `${name} it.` })),
+      stepsFiles: keepSteps(
+        root,
+        Object.keys(steps).map((name) => ({ name, after: [], body: `${name} it.` })),
+      ),
       steps,
     }),
   );

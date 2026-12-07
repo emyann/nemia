@@ -12,7 +12,7 @@
  * by name, with no run left. The link rule itself is held beside its code (`src/skills/read.store.test.ts`), the shipped build
  * folder's kit skills in `skill-folders.test.ts`. Its store is its own at `ROOT`, given as `ENV`.
  */
-import { agentDirOf, keysUnder, runFolderNames, runRecord } from '../testing.ts';
+import { agentDirOf, keysUnder, runFolderNames, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -169,7 +169,7 @@ describe('a step given skills from four places: frozen as files under bare names
     files = entriesOf(agentDirOf(ROOT, run.id, 'implement'));
   });
   s.test('the record says each skill as its line writes it, at the version of the folder it was read from', () => {
-    record = runRecord(ROOT, run.id).workflow ?? [];
+    record = stepsOfRecord(ROOT, run.id);
     const implement = stepNamed(record, 'implement');
     assert.deepEqual(implement.skills, ['review-a-change', 'app:y', 'x']);
     assert.deepEqual(implement.agent?.skills, ['implement-a-change', 'apps/web:z', 'review-a-change', 'app:y', 'x']);
@@ -270,7 +270,7 @@ describe('a step given skills from four places: frozen as files under bare names
   });
   s.test('a later edit of the step and of its skills changes nothing the run froze', () => {
     fs.writeFileSync(path.join(dev, 'implement.md'), '---\nplace: git\nagent: implementer\n---\n');
-    assert.deepEqual(runRecord(ROOT, run.id).workflow, record);
+    assert.deepEqual(stepsOfRecord(ROOT, run.id), record);
     assert.deepEqual(entriesOf(agentDirOf(ROOT, run.id, 'implement')), files);
   });
 });

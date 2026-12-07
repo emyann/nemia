@@ -8,7 +8,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds.
  */
-import { plantRecord, recordText, runKey, runRecord } from '../testing.ts';
+import { plantRecord, recordText, runKey, runRecord, keepSteps, stepsRecorded, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -117,7 +117,7 @@ describe('a chain runs to success: plan → implement → review, on one line of
     id = started.id;
     assert.deepEqual(started.facts.steps, [{ name: 'plan' }, { name: 'implement' }, { name: 'review' }], 'in the order they run');
     const run = runRecord(ROOT, id);
-    assert.deepEqual([Object.keys(run.steps), run.workflow?.map((x) => x.name)], [ORDER, ORDER]);
+    assert.deepEqual([Object.keys(run.steps), stepsOfRecord(ROOT, id).map((x) => x.name)], [ORDER, ORDER]);
   });
   s.test("the first pass files only the root, cut under the run's own name, told its prose and the request", async () => {
     const pass = await tick(id);
@@ -185,38 +185,40 @@ describe('a chain runs to success: plan → implement → review, on one line of
     assert.deepEqual(await decideNames(id, ORDER), ORDER);
   });
   s.test(
-    "a record keyed in the folder's order, its workflow frozen so or not at all, reads, lists and decides in the steps' order",
+    "a record keyed in the folder's order, its frozen steps read in the steps' order, reads, lists and decides in that order",
     async () => {
       const folderOrder = ['implement', 'plan', 'review'];
       const run = runRecord(ROOT, id);
-      for (const frozen of [true, false]) {
-        const legacyId = `${id}-${frozen ? 'frozen' : 'unfrozen'}`;
-        const { workflow, steps, ...rest } = run;
-        plantRecord(
-          ROOT,
-          runKey(legacyId),
-          JSON.stringify({
-            ...rest,
-            id: legacyId,
-            ...(frozen ? { workflow: folderOrder.map((name) => workflow!.find((x) => x.name === name)) } : {}),
-            steps: Object.fromEntries(folderOrder.map((name) => [name, steps[name]])),
-          }),
-        );
-        const legacy = runRecord(ROOT, legacyId);
-        assert.deepEqual([Object.keys(legacy.steps), legacy.workflow?.map((x) => x.name)], [folderOrder, frozen ? folderOrder : undefined]);
-        assert.deepEqual(
-          stepsOf(legacy).map((x) => x.name),
-          ORDER,
-          legacyId,
-        );
-        assert.deepEqual(
-          (await stage.runWith(stage.board().e, list(stage.board().e, legacy))).steps.map((x) => x.name),
-          ORDER,
-          legacyId,
-        );
-        assert.deepEqual(await lsNames(legacyId), ORDER, legacyId);
-        if (frozen) assert.deepEqual(await decideNames(legacyId, ORDER), ORDER, legacyId);
-      }
+      const legacyId = `${id}-legacy`;
+      const { stepsFiles: _stepsFiles, steps, ...rest } = run;
+      const kept = stepsOfRecord(ROOT, id);
+      plantRecord(
+        ROOT,
+        runKey(legacyId),
+        JSON.stringify({
+          ...rest,
+          id: legacyId,
+          stepsFiles: keepSteps(
+            ROOT,
+            folderOrder.map((name) => kept.find((x) => x.name === name)),
+          ),
+          steps: Object.fromEntries(folderOrder.map((name) => [name, steps[name]])),
+        }),
+      );
+      const legacy = runRecord(ROOT, legacyId);
+      assert.deepEqual([Object.keys(legacy.steps), stepsRecorded(ROOT, legacy).map((x) => x.name)], [folderOrder, ORDER]);
+      assert.deepEqual(
+        stepsOf(legacy).map((x) => x.name),
+        ORDER,
+        legacyId,
+      );
+      assert.deepEqual(
+        (await stage.runWith(stage.board().e, list(stage.board().e, legacy))).steps.map((x) => x.name),
+        ORDER,
+        legacyId,
+      );
+      assert.deepEqual(await lsNames(legacyId), ORDER, legacyId);
+      assert.deepEqual(await decideNames(legacyId, ORDER), ORDER, legacyId);
     },
   );
 });

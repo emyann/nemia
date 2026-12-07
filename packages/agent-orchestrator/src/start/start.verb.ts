@@ -43,6 +43,7 @@ import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
 import { carriedFilesOf, freezeHomeFiles, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
+import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
@@ -395,12 +396,11 @@ export type StartedRun = Run & { readonly labelsLeftOut?: readonly LeftOut[] };
 const frozenStartedBy = (by: StartOptions['startedBy']) =>
   by ? { startedBy: { run: by.run, node: by.node, ...(by.part === undefined ? {} : { part: by.part }) } } : {};
 
-/** What a run is told at `nemia start` and frozen on its record, whatever its place: the brief, the steps, and each option given. */
+/** What a run is told at `nemia start` and frozen on its record, whatever its place: the brief and each option given. */
 type Told = Pick<
   Run,
   | 'brief'
   | 'workflowDir'
-  | 'workflow'
   | 'after'
   | 'context'
   | 'inputs'
@@ -539,7 +539,7 @@ const frozenSkillsOff = (factory: Factory | undefined) => {
 };
 
 /**
- * What `opts` tells the run, with `steps` as the workflow it freezes, `inputs` by name, `factory` the one it is started in, `mounts`
+ * What `opts` tells the run, with `inputs` by name, `factory` the one it is started in, `mounts`
  * the folders it gives each local step, `volumes` the factory's volumes, and `harnessSettings` its harness settings, and the cost line
  * the factory sets for the workflow, by its folder's name (`costLine`); an option not given is
  * left out, and so are the default
@@ -549,7 +549,6 @@ const frozenSkillsOff = (factory: Factory | undefined) => {
  */
 function toldOf(
   opts: StartOptions,
-  steps: StepSpec[],
   inputs: readonly InputFile[],
   factory: Factory | undefined,
   mounts: Mount[],
@@ -563,7 +562,6 @@ function toldOf(
   return {
     brief: opts.brief,
     workflowDir: path.resolve(opts.workflowDir),
-    workflow: steps,
     ...(after.length ? { after: [...after] } : {}),
     ...(context.length ? { context: [...context] } : {}),
     ...(inputs.length ? { inputs: inputs.map(inputName) } : {}),
@@ -695,8 +693,9 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
 
 /**
  * Keeps the folders of a start (`renderedFolders`) once in the frozen store (`FrozenDoor`), each under the digest of its content, before
- * the run's record that names them is written, and answers the fields the record takes: `workflowFiles`, `carriedFiles`, `homeFiles`,
- * `dependencyFiles` and `agentFiles` (`{}` where no step renders an agent: the mark of a record kept in the store).
+ * the run's record that names them is written, and answers the fields the record takes: `workflowFiles`, `stepsFiles` (the parsed steps),
+ * `carriedFiles`, `homeFiles`, `dependencyFiles` and `agentFiles` (`{}` where no step renders an agent: the mark of a record kept in the
+ * store).
  */
 const renderAgents = Effect.fn('renderAgents')(function* (
   home: string,
@@ -707,6 +706,7 @@ const renderAgents = Effect.fn('renderAgents')(function* (
 ) {
   const folders = yield* tried(() => renderedFolders(home, run, steps, found, factory));
   const door = yield* FrozenDoor;
+  const stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
   const agentFiles: Record<string, string> = {};
   for (const [name, files] of folders.agents) agentFiles[name] = yield* door.frozen.keep(files);
   const workflowFiles = yield* door.frozen.keep(folders.workflow);
@@ -714,6 +714,7 @@ const renderAgents = Effect.fn('renderAgents')(function* (
   const dependencyFiles = folders.dependencies === undefined ? undefined : yield* door.frozen.keep(folders.dependencies);
   return {
     workflowFiles,
+    stepsFiles,
     agentFiles,
     ...(carriedFiles === undefined ? {} : { carriedFiles }),
     ...(folders.homeFiles === undefined ? {} : { homeFiles: folders.homeFiles }),
@@ -923,7 +924,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   });
   if (unmounted) return yield* Effect.fail(new Invalid({ message: unmounted }));
   const told = {
-    ...toldOf(opts, steps, inputs, factory, mounts, volumes, harnessSettings),
+    ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings),
     ...handedSaved(handedThrough),
   };
   const stepRecords = Object.fromEntries(steps.map((s) => [s.name, { taskId: null }]));

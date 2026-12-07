@@ -78,7 +78,7 @@ const B4 = () => {
 describe("`timeline`: a run's tries on the clock, each filed, spawned and ended, its totals and its rounds, and the lines an operator reads", () => {
   test("the timeline of a step with two tries and two checks: each filed, spawned and ended, queued filed → spawned and ran spawned → ended, off the engine and the run's tries", () => {
     const { r, views, filed } = B4();
-    const t = timeline(r, filedViews(views, filed));
+    const t = timeline(r, filedViews(views, filed), []);
     const [first, second] = t.steps.implement;
     assert.deepEqual([first.try, first.round, first.sessionOf, second.try, second.round], [1, 1, null, 2, 1]);
     const times = (s: typeof first.session) =>
@@ -150,7 +150,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     };
     views.set('t3', task([[clock(30, 2), clock(30, 5), null]], null));
     filed.set('t3', clock(30));
-    const t = timeline(r, filedViews(views, filed));
+    const t = timeline(r, filedViews(views, filed), []);
     const running = t.steps.implement.at(-1)!;
     assert.deepEqual(
       {
@@ -169,14 +169,16 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     views.set('t3', { state: { brief: 'filed', settled: null, attempts: [] } });
     assert.deepEqual(
       (({ at, queued, ran, queuedMs }) => ({ at, queued, ran, queuedMs }))(
-        timeline(r, filedViews(views, filed)).steps.implement.at(-1)!.session!,
+        timeline(r, filedViews(views, filed), []).steps.implement.at(-1)!.session!,
       ),
       { at: 'queued', queued: 'waiting for a slot', ran: '—', queuedMs: null },
       'filed and waiting for a slot: no queue time yet, and not 0',
     );
     views.set('t3', task([[clock(30, 2), null, null]], null));
     assert.deepEqual(
-      (({ at, queued, queuedMs }) => ({ at, queued, queuedMs }))(timeline(r, filedViews(views, filed)).steps.implement.at(-1)!.session!),
+      (({ at, queued, queuedMs }) => ({ at, queued, queuedMs }))(
+        timeline(r, filedViews(views, filed), []).steps.implement.at(-1)!.session!,
+      ),
       { at: 'starting', queued: 'not spawned yet', queuedMs: null },
       'a slot taken and not spawned: no queue time yet, and not 0',
     );
@@ -186,6 +188,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     const t = timeline(
       r,
       filedViews(new Map([['t1', task([[clock(0, 1), clock(0, 4), clock(9, 4)]], 'succeeded')]]), new Map([['t1', clock(0)]])),
+      [],
     );
     assert.equal(t.steps.implement.length, 1);
     assert.deepEqual(
@@ -193,8 +196,8 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       [null, '4s', '9m00s'],
     );
     assert.deepEqual([t.run.queued, t.run.ran, t.run.wall], ['4s', '9m00s', '9m04s']);
-    assert.deepEqual(timeline(run({ implement: null }), new Map()).steps.implement, [], 'a step not filed has no try on the clock');
-    assert.equal(timeline(run({ implement: null }), new Map()).run.tasks, 0, 'a run with nothing filed has no task to total');
+    assert.deepEqual(timeline(run({ implement: null }), new Map(), []).steps.implement, [], 'a step not filed has no try on the clock');
+    assert.equal(timeline(run({ implement: null }), new Map(), []).run.tasks, 0, 'a run with nothing filed has no task to total');
   });
   test("a task held open that signed waits on a person, and nothing runs: it ended, as a settled one did — and answered, it ran each turn's time, never the night between", () => {
     const r = run({ implement: 't1' });
@@ -213,7 +216,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       ['waiting', held('input-required')],
       ['closed', held('between-attempts', { closed: true })],
     ] as const) {
-      const t = timeline(r, filedViews(new Map([['t1', view]]), filed));
+      const t = timeline(r, filedViews(new Map([['t1', view]]), filed), []);
       const session = t.steps.implement[0].session!;
       assert.deepEqual(
         [session.at, session.endedAt, session.ran],
@@ -223,7 +226,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       assert.deepEqual([t.run.inFlight, t.run.ran, t.run.wall], [0, '9m00s', '9m04s'], `${said}: nothing of the run in flight`);
     }
     assert.equal(
-      timeline(r, filedViews(new Map([['t1', held('between-attempts')]]), filed)).steps.implement[0].session!.at,
+      timeline(r, filedViews(new Map([['t1', held('between-attempts')]]), filed), []).steps.implement[0].session!.at,
       'running',
       'signed and not held open, between-attempts: the engine starts another, so it is still running',
     );
@@ -251,6 +254,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
         ]),
         filed,
       ),
+      [],
     );
     assert.deepEqual(
       [answered.steps.implement[0].session!.ranMs, answered.run.ran, answered.run.wall],
@@ -260,6 +264,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     const running = timeline(
       r,
       filedViews(new Map([['t1', held('working', {}, [signedTurn, { ...secondTurn, endedAt: null, ended: null }])]]), filed),
+      [],
     );
     assert.deepEqual(
       [running.steps.implement[0].session!.at, running.run.inFlight],
@@ -269,7 +274,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
   });
   test('REFUSED: a queue time with no filing on its view is `not known`, never 0 — and a task the engine has no record of is said, not timed', () => {
     const { r, views } = B4();
-    const t = timeline(r, views);
+    const t = timeline(r, views, []);
     const session = t.steps.implement[0].session!;
     assert.deepEqual(
       [session.queuedMs, session.queued, session.ran],
@@ -279,7 +284,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     assert.deepEqual([t.run.queued, t.run.wallMs, t.run.wall], ['not known', null, 'not known']);
 
     views.delete('c2');
-    const lost = timeline(r, filedViews(views, B4().filed)).steps.implement[1].check!;
+    const lost = timeline(r, filedViews(views, B4().filed), []).steps.implement[1].check!;
     assert.deepEqual([lost.at, lost.queued, lost.ran], ['unknown', 'not on the record', 'not on the record']);
     assert.equal(lost.taskId, 'c2');
   });
@@ -290,7 +295,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       createdAt: new Date(Date.UTC(2026, 8, 13, 7, 48)).toISOString(),
       slotHeldAt: new Date(Date.UTC(2026, 8, 13, 7, 48, 3)).toISOString(),
     };
-    const t = timeline(held, filedViews(views, filed));
+    const t = timeline(held, filedViews(views, filed), []);
     assert.deepEqual(
       t.slot,
       { from: held.createdAt, filedAt: clock(0), ms: 720_000, queued: '12m00s' },
@@ -302,21 +307,21 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
       "the run's queue is the tasks' 16s and the 12m wait for a slot; the wall is still first filed to last ended",
     );
     assert.deepEqual(
-      timeline({ ...held, after: ['a-1x2y'] }, filedViews(views, filed)).slot,
+      timeline({ ...held, after: ['a-1x2y'] }, filedViews(views, filed), []).slot,
       { from: held.slotHeldAt, filedAt: clock(0), ms: 717_000, queued: '11m57s' },
       'the wait before it for runs it waited on is not a wait for a slot: counted from when the cap first held it',
     );
 
-    const unknown = timeline(held, views);
+    const unknown = timeline(held, views, []);
     assert.deepEqual(
       [unknown.slot, unknown.run.queued],
       [{ from: held.createdAt, filedAt: null, ms: null, queued: 'not known' }, 'not known'],
       'no filing on the view: not known, never 0',
     );
-    const waiting = timeline({ ...run({ implement: null }), slotHeldAt: held.slotHeldAt }, new Map());
+    const waiting = timeline({ ...run({ implement: null }), slotHeldAt: held.slotHeldAt }, new Map(), []);
     assert.deepEqual([waiting.slot?.queued, waiting.run.queued], ['still waiting', '1 waiting']);
 
-    const never = timeline(r, filedViews(views, filed));
+    const never = timeline(r, filedViews(views, filed), []);
     assert.equal(never.slot, null);
     assert.deepEqual([never.run.queued, never.run.ran, never.run.wall], ['16s', '27m12s', '27m37s'], 'as before');
   });
@@ -382,7 +387,7 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     };
     views.set('c3', task([[clock(40, 1), clock(40, 1), clock(41)]], 'succeeded'));
     filed.set('c3', clock(40));
-    const t = timeline(r, filedViews(views, filed));
+    const t = timeline(r, filedViews(views, filed), []);
     const rechecked = t.steps.implement.at(-1)!;
     assert.deepEqual(
       [rechecked.try, rechecked.session, rechecked.sessionOf, rechecked.check!.ran, rechecked.used],
@@ -541,6 +546,6 @@ describe("`timeline`: a run's tries on the clock, each filed, spawned and ended,
     const views = new Map([
       ['t1', task([[clock(0, 5), clock(0, 12), clock(19, 54)]], 'succeeded', { responses: 54, costUsd: 3.012, apiMs: 486_000 })],
     ]);
-    assert.equal(timeline(r, filedViews(views, new Map([['t1', clock(0)]]))).steps.implement[0].used?.costUsd, 3.012);
+    assert.equal(timeline(r, filedViews(views, new Map([['t1', clock(0)]])), []).steps.implement[0].used?.costUsd, 3.012);
   });
 });

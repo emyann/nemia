@@ -32,10 +32,6 @@ import { personRoutes, unrouted, withRoutes } from '../route/index.ts';
 import { personConditions, unconditioned, withConditions } from '../condition/condition.ts';
 
 import { RETRY_MODES, TRY_CAUSES, upgradeAsk, upgradeTries, type RetryAsk } from '../retry/index.ts';
-import { asNamed } from '../workflow.ts';
-import { approvedFirstIn } from '../former/former.ts';
-import { keptDeclared } from '../pinned/pinned.ts';
-import { FrozenStepSchema } from '../folder/folder.store.ts';
 import { inputsRoot } from './places.store.ts';
 import type { AsksRead, SaidBefore } from './record.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -87,7 +83,6 @@ const runBase = {
   workspace: Schema.String,
   brief: Schema.String,
   workflowDir: Schema.String,
-  workflow: Schema.optional(Schema.mutable(Schema.Array(FrozenStepSchema))),
   pinned: Pins,
   after: Schema.optional(Strings),
   context: Schema.optional(Strings),
@@ -453,10 +448,8 @@ export const composedRun = (run: Run, asks: readonly AskEntry[], marks: RunMarks
 /**
  * A run's record as its text reads, bare: nothing a person owns beside it, and whatever it carries under their keys dropped, the store's
  * pause's, the run's labels and what was said before a step was filed (`pause`, `labels`, `saidBefore`, which the Run door composes)
- * with them. The frozen steps are read under the names their keys have now (`asNamed`), and written back under them, in their place among
- * the record's keys, a gated step frozen as the old ending kept as `approvedFirst` (`approvedFirstIn`); a try's former `then` is read
- * as its `cause` (`upgradeTries`), and a step's record written before `declared` was kept is given it where its schema has not moved
- * (`keptDeclared`). Counted as one record read (`countRecord`), its bytes as read (`countRead`).
+ * with them. A try's former `then` is read
+ * as its `cause` (`upgradeTries`). Counted as one record read (`countRecord`), its bytes as read (`countRead`).
  * Refused: a record that does not read as a run (`UnreadableRecord`).
  * @param id The run's id.
  * @param text The record's text.
@@ -492,10 +485,7 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
       'cordon',
     ])
       delete read[key];
-    const { workflow, ...unfrozen } = read;
-    if (!workflow) return unfrozen satisfies Run;
-    const approvedFirst = approvedFirstIn(read);
-    return keptDeclared({ ...read, ...(approvedFirst.length ? { approvedFirst } : {}), workflow: workflow.map(asNamed) }) satisfies Run;
+    return read satisfies Run;
   });
 
 /**

@@ -15,7 +15,7 @@ import { prunedKept, prunedWords } from 'agent-orchestrator';
 import type { Decidable, DecideCommand, RunDecision } from 'objects';
 import { app } from '../app.ts';
 import { objectOf } from '../../test/run-reads.ts';
-import { plantAsk, plantFactory, plantRecord, runKey, plantMarker } from 'agent-orchestrator/testing';
+import { plantAsk, plantFactory, plantRecord, runKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -103,7 +103,10 @@ const RADIUS = {
 /** The factory every run here is filed in, which sets the radius its decision flags files by. */
 const FACTORY = 'radiused';
 
-function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
+function writeRun({
+  workflow: own = workflow,
+  ...run
+}: { id: string; repo: string; baseRef: string; workflow?: readonly unknown[] } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
   plantRecord(
@@ -117,7 +120,7 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
       brief: 'Decide it',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow,
+      stepsFiles: keepSteps(root, own),
       ...run,
     }),
   );

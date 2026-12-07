@@ -269,8 +269,8 @@ test('a run left unjudged is named in unjudged with its state on a list asked by
   seeded(t);
   const id = await aWaiting();
   const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
-  delete record.workflow;
-  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, workflowDir: path.join(ROOT, 'no-such-folder') })}\n`);
+  delete record.stepsFiles;
+  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, steps: {}, workflowDir: path.join(ROOT, 'no-such-folder') })}\n`);
   const answer = await list({ fieldSelector: 'status.state!=finished' });
   assert.deepEqual(
     answer.unjudged?.map((one) => [one.name, one.state]),

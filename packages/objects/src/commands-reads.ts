@@ -28,8 +28,8 @@ const includeFlag = (verb: string, parts: string) =>
   }) as const satisfies Flag;
 
 /**
- * `nemia record <runId> [--include <parts>] [--json]`: a run's record (its brief and each frozen step's body cut short), the lines kept
- * beside it, and what a run started with `--from <runId>` would be handed of it, and where its time went, each part asked by
+ * `nemia record <runId> [--include <parts>] [--json]`: a run's record (its brief cut short and its frozen steps named by their digest), the
+ * lines kept beside it, and what a run started with `--from <runId>` would be handed of it, and where its time went, each part asked by
  * `--include`, as YAML, or JSON with
  * `--json`. The run as one object is `nemia get runs/<runId> -o json`.
  */

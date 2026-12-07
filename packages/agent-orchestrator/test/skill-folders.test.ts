@@ -5,7 +5,7 @@
  * skill named with its folder at a start, of any folder, is told in the story of `step-skills.test.ts`; the reader's rule beside its code
  * (`src/skills/read.store.test.ts`). Its store is its own at `ROOT`, given as `ENV`.
  */
-import { agentDirOf, runRecord } from '../testing.ts';
+import { agentDirOf, stepsOfRecord } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -115,7 +115,7 @@ test('a skill named with its folder is given to each agent that adds it, and a s
     );
   const run = await runPlaced(startRun({ brief: 'change the board', repo, workflowDir: dev }));
   for (const [name, agent] of KIT_STEPS) {
-    const step = (runRecord(ROOT, run.id).workflow ?? []).find((s) => s.name === name)!;
+    const step = stepsOfRecord(ROOT, run.id).find((s) => s.name === name)!;
     assert.deepEqual(
       (step.agent?.skills ?? []).filter((skill) => skill.includes(':')),
       KIT_GIVEN,

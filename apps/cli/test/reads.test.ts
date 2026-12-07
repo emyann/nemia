@@ -534,7 +534,7 @@ test("`nemia record <run>` prints the run's record, its brief and each step body
   assert.equal(raw.code, 0, raw.err);
   assert.equal(raw.err, '');
   const { record, ...beside } = JSON.parse(raw.out) as {
-    record: { id: string; brief: string; workflow: { name: string; body: string }[]; labels: object };
+    record: { id: string; brief: string; stepsFiles?: string; workflow?: unknown; labels: object };
   };
   assert.deepEqual(beside, {}, 'no part beside the record, where none is asked');
   assert.equal(record.id, RUN);
@@ -543,14 +543,8 @@ test("`nemia record <run>` prints the run's record, its brief and each step body
     '# Hold the reads to the old path\n\nAnd say why.…',
     'its brief as stored, heading kept, cut at 120 characters, marked',
   );
-  assert.deepEqual(
-    record.workflow.map(({ name, body }) => [name, body]),
-    [
-      ['build', 'Build it.…'],
-      ['review', 'Review it.…'],
-    ],
-    "each frozen step's body cut at 60, marked",
-  );
+  assert.match(record.stepsFiles ?? '', /^[0-9a-f]{64}$/, 'its frozen steps named by their digest, which is all the record says of them');
+  assert.equal(record.workflow, undefined, 'and none of their text');
   assert.deepEqual(record.labels, { team: 'core' });
   assert.match(api.said().slice(before), /\/api\/runs\/r-parity\/record\b/, 'it asked the record');
   const more = JSON.parse((await nemia(['record', RUN, '--include', 'record,lines', '--json'])).out) as object;

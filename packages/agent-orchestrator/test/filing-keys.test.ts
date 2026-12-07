@@ -8,7 +8,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds.
  */
-import { keysUnder, listRuns, plantRecord, recordText, runKey, runRecord } from '../testing.ts';
+import { keysUnder, listRuns, plantRecord, recordText, runKey, runRecord, stepsOfRecord, keepSteps, stepsRecorded } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -132,8 +132,10 @@ const started = async (dir: string, repo = aRepo()) =>
   repositoryRunOf(await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: dir, isolate: false })));
 /** A run's record as it is on disk, its frozen steps as plain objects. */
 const recordAt = (id: string) => runKey(id);
-const frozenStep = (id: string, step = 'implement') =>
-  (JSON.parse(recordText(ROOT, recordAt(id)) ?? '') as { workflow: Array<Record<string, unknown>> }).workflow.find((s) => s.name === step);
+const frozenStep = (id: string, step = 'implement') => {
+  const found: Record<string, unknown> | undefined = stepsOfRecord(ROOT, id).find((s) => s.name === step);
+  return found;
+};
 
 const EDITS = ['Read', 'Edit', 'Write', 'Bash'];
 const REVIEWS = ['Read', 'Grep', 'Glob', 'Bash'];
@@ -320,20 +322,21 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
     'a run frozen under `disallow` and `allow` loads, files its rules under the names they have now, and is written back so',
     async () => {
       const run = await started(folder('disallowedTools: SendMessage\nallowedTools: Edit(**), Bash(npm test)'));
-      const record = JSON.parse(recordText(ROOT, recordAt(run.id)) ?? '') as Run & { workflow: Array<Record<string, unknown>> };
-      record.workflow = record.workflow.map(({ disallowedTools, allowedTools, ...step }) => ({
+      const record = JSON.parse(recordText(ROOT, recordAt(run.id)) ?? '') as Run;
+      const former = stepsOfRecord(ROOT, run.id).map(({ disallowedTools, allowedTools, ...step }) => ({
         ...step,
         ...(disallowedTools ? { disallow: disallowedTools } : {}),
         ...(allowedTools ? { allow: allowedTools } : {}),
       }));
+      record.stepsFiles = keepSteps(ROOT, former);
       plantRecord(ROOT, recordAt(run.id), JSON.stringify(record, null, 2));
-      assert.doesNotMatch(recordText(ROOT, recordAt(run.id)) ?? '', /"(disallowed|allowed)Tools":/, 'the fixture holds no new name');
-      const read = runRecord(ROOT, run.id).workflow?.find((s) => s.name === 'implement');
+      assert.doesNotMatch(JSON.stringify(former), /"(disallowed|allowed)Tools":/, 'the fixture holds no new name');
+      const read = stepsOfRecord(ROOT, run.id).find((s) => s.name === 'implement');
       assert.deepEqual([read?.disallowedTools, read?.allowedTools], [['SendMessage'], ['Edit(**)', 'Bash(npm test)']]);
       assert.equal(Object.hasOwn(read ?? {}, 'allow') || Object.hasOwn(read ?? {}, 'disallow'), false);
       assert.deepEqual(
-        listRuns(ROOT).find((r) => r.id === run.id)?.workflow,
-        runRecord(ROOT, run.id).workflow,
+        stepsRecorded(ROOT, listRuns(ROOT).find((r) => r.id === run.id) ?? {}),
+        stepsOfRecord(ROOT, run.id),
         'listed as the tick reads it',
       );
       await tick(run.id);
@@ -350,14 +353,15 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
       ['danger-full-access', 'bypassPermissions'],
     ]) {
       const run = await started(folder(`harness: codex\nsandbox: ${sandbox}`));
-      const record = JSON.parse(recordText(ROOT, recordAt(run.id)) ?? '') as Run & { workflow: Array<Record<string, unknown>> };
-      record.workflow = record.workflow.map(({ sandbox: given, permissionMode: _, ...step }) => ({
+      const record = JSON.parse(recordText(ROOT, recordAt(run.id)) ?? '') as Run;
+      const former = stepsOfRecord(ROOT, run.id).map(({ sandbox: given, permissionMode: _, ...step }) => ({
         ...step,
         ...(given ? { permissionMode: word } : {}),
       }));
+      record.stepsFiles = keepSteps(ROOT, former);
       plantRecord(ROOT, recordAt(run.id), JSON.stringify(record, null, 2));
-      assert.doesNotMatch(recordText(ROOT, recordAt(run.id)) ?? '', /"sandbox":/, 'the fixture holds no `sandbox`');
-      const read = runRecord(ROOT, run.id).workflow?.find((s) => s.name === 'implement');
+      assert.doesNotMatch(JSON.stringify(former), /"sandbox":/, 'the fixture holds no `sandbox`');
+      const read = stepsOfRecord(ROOT, run.id).find((s) => s.name === 'implement');
       assert.deepEqual([read?.permissionMode, read?.sandbox], [word, undefined], 'read as it was frozen');
       await tick(run.id);
       assert.equal(specOf(`${run.id}-implement`).config?.permissionMode, word, "not Codex's default");

@@ -18,7 +18,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` judges every run a pass answers from
  * its memo in full.
  */
-import { rewriteRun, runRecord } from '../testing.ts';
+import { rewriteRun, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -216,7 +216,7 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       assert.deepEqual(b.tasks.get(plan)!.spec.labels, labelled('plan'), 'a ready step');
       const { outcome: _, ...keys } = stepAttributes(
         runRecord(ROOT, id),
-        runRecord(ROOT, id).workflow!.find((x) => x.name === 'plan')!,
+        stepsOfRecord(ROOT, id).find((x) => x.name === 'plan')!,
         'done',
       );
       assert.deepEqual({ run: id, ...keys }, labelled('plan'), 'the keys its metrics are kept by, the same');

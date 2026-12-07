@@ -35,6 +35,7 @@ import {
   runsNow,
   testPlace,
   plantMarker,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -74,13 +75,13 @@ const gatedRun = (id: string) => {
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
       gates: ['plan'],
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'plan', after: [], body: 'Plan it.' },
         { name: 'implement', after: ['plan'], body: 'Implement it.' },
         { name: 'review', after: ['implement'], body: 'Review it.' },
         { name: 'tokens', after: [], body: 'Pick the tokens.' },
         { name: 'sketch', after: [], body: 'Sketch it.', gate: true },
-      ],
+      ]),
       steps: {
         plan: { taskId: `${id}-plan`, branch: `wf/${id}/plan` },
         implement: { taskId: null },
@@ -202,7 +203,7 @@ const askingRun = (id: string) => {
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
       gates: ['design'],
-      workflow: [asking('design', []), { name: 'implement', after: ['design'], body: 'Implement it.' }],
+      stepsFiles: keepSteps(root, [asking('design', []), { name: 'implement', after: ['design'], body: 'Implement it.' }]),
       steps: { design: { taskId: `${id}-design`, branch: `wf/${id}/design` }, implement: { taskId: null } },
     }),
   );

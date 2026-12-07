@@ -26,6 +26,7 @@ import { placesOf } from '../folder/lookup.store.ts';
 import { agentFilesOf } from '../agents/agents.store.ts';
 import { carriedFilesOf, FrozenDoor } from '../frozen/frozen.store.ts';
 import { workflowFilesOf } from '../frozen/files.store.ts';
+import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { isDirectory } from '../record/record.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
 import { AgentDoor } from '../agents/agent-door.store.ts';
@@ -441,6 +442,7 @@ const renderAgain = Effect.fn('renderAgain')(function* (run: Run, steps: readonl
   if (carriedFiles !== undefined) run.carriedFiles = carriedFiles;
   else delete run.carriedFiles;
   run.agentFiles = agentFiles;
+  run.stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
 });
 
 /** What one pass did about the run's revisions: whether it changed the record, what to say, and whether a refresh ask is spent. */
@@ -507,7 +509,6 @@ const firstResolve = Effect.fnUntraced(function* (run: Run, read: PassRevisions)
   const moved = !isDeepStrictEqual([...(run.pinned ?? [])], resolved.pins) || !isDeepStrictEqual(Object.keys(run.steps), names);
   if (!moved) return NOTHING;
   yield* renderAgain(run, resolved.steps, read);
-  run.workflow = resolved.steps;
   run.pinned = resolved.pins;
   run.steps = Object.fromEntries(names.map((name) => [name, run.steps[name] ?? { taskId: null }]));
   return { wrote: true, notes: [`took the revisions of ${resolved.pins.length} kinds: nothing of it is filed yet`], lift: false };
@@ -542,7 +543,6 @@ const refreshDue = Effect.fnUntraced(function* (run: Run, read: PassRevisions) {
       lift: true,
     } satisfies PinnedPass;
   yield* renderAgain(run, resolved.steps, read);
-  run.workflow = resolved.steps;
   run.pinned = resolved.pins;
   return { wrote: true, notes: ['nemia refresh: every filing after this takes the new revisions'], lift: true } satisfies PinnedPass;
 });
@@ -584,7 +584,6 @@ export const followPass = Effect.fn('followPass')(function* (run: Run, due: read
     )
       return NOTHING;
     yield* renderAgain(run, resolved.steps, read);
-    run.workflow = resolved.steps;
     run.pinned = resolved.pins;
     return { wrote: true, notes: ['the factory follows revisions: the next pass files on the new ones'], lift: false } satisfies PinnedPass;
   }).pipe(Effect.catchCause((cause) => Effect.succeed(unread(Cause.squash(cause), false))));

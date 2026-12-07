@@ -1,9 +1,9 @@
 /**
- * A run's steps as a program (`stepsOf`, `steps.verb.ts`): a frozen record's read with no door and no root; an unfrozen one's folder read
- * through the Workflow door the program is given, at the store's root it is given, its agents found through the Agent door, and
- * refused `UnloadedFolder` where it does not load, a defect of the read included; refused `Invalid`, and not as a folder that does not
- * load, where no root was given. `stepsOrNone` and `unloadedOf` read the refusal alone, and `stepsOrWhy`
- * keeps its reason, as `parentRecord` does for a run waited on.
+ * A run's steps as a program (`stepsOf`, `steps.verb.ts`): a frozen record's read from the frozen store at the root it is given; the folder
+ * of a run that has filed nothing and froze none, read through the Workflow door the program is given, at the store's root it is given, its
+ * agents found through the Agent door, and refused `UnloadedFolder` where it does not load, a defect of the read included; refused
+ * `Invalid`, and not as a folder that does not load, where no root was given. `stepsOrNone` and `unloadedOf` read the refusal alone,
+ * and `stepsOrWhy` keeps its reason, as `parentRecord` does for a run waited on.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -13,6 +13,7 @@ import { Effect, Exit, Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { doorFrom, done } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
+import { keepSteps } from '../../testing.ts';
 import { anAgent } from '../../test/agent-walks.ts';
 import { aStep, aWorkflow } from '../../test/workflow-walks.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -29,12 +30,11 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
 import { parentRecord, stepsOf, stepsOrNone, stepsOrWhy, unloadedOf } from './steps.verb.ts';
 
-/** `run`'s record with no frozen workflow, its folder `dir`: what a record written before `nemia start` froze one holds. */
+/** A run that has filed nothing and names no frozen steps, its folder `dir`: the one record whose steps are read from a folder. */
 const unfrozen = (dir: string) => {
   const base = aRun('r-unfrozen');
   assert.ok(isRepositoryRun(base));
-  const run: Run = { ...base, repo: path.dirname(dir), workflowDir: dir };
-  delete run.workflow;
+  const run: Run = { ...base, steps: {}, repo: path.dirname(dir), workflowDir: dir };
   return run satisfies Run;
 };
 
@@ -80,10 +80,15 @@ test('an unfrozen record on the files whose step names an agent only the Agent d
   );
 });
 
-test('a frozen record reads in run order with no door and no root given', () => {
-  const run: Run = { ...aRun('r-frozen'), workflow: [...(aRun('r-frozen').workflow ?? [])].reverse() };
+test('a frozen record reads from the frozen store in run order', () => {
+  const root = scratch('wf-steps-frozen-');
+  const steps = [
+    { name: 'review', after: ['implement'], body: 'read it' },
+    { name: 'implement', after: [], body: 'do it' },
+  ];
+  const run: Run = { ...aRun('r-frozen'), stepsFiles: keepSteps(root, steps) };
   assert.deepEqual(
-    Effect.runSync(stepsOf(run)).map((s) => s.name),
+    Effect.runSync(Effect.provideService(stepsOf(run), StoreRoot, root)).map((s) => s.name),
     ['implement', 'review'],
   );
 });
@@ -122,8 +127,8 @@ test('stepsOrWhy: an unfrozen folder that does not load is answered with its rea
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder);
   assert.equal(read.unloaded, refusal.why, "the reason is the refusal's own");
-  const frozen = aRun('r-frozen');
-  const steps = Effect.runSync(stepsOrWhy(frozen));
+  const frozen = { ...aRun('r-frozen'), stepsFiles: keepSteps(root, [{ name: 'only', after: [], body: 'do it' }]) };
+  const steps = rooted(stepsOrWhy(frozen));
   assert.ok('steps' in steps);
   assert.equal(failureOf(stepsOrWhy(unfrozen(path.join(root, 'workflows', 'dev')))) instanceof Invalid, true, 'no root is no reason');
 });
@@ -140,4 +145,18 @@ test('parentRecord: a run waited on whose unfrozen folder does not load says why
   const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
   assert.ok(refusal instanceof UnloadedFolder);
   assert.equal(known.unread, refusal.why, "the reason is the refusal's own, as stepsOrWhy keeps it");
+});
+
+test('a run that has filed and names no frozen steps is refused, its folder never read, and left out as a folder that does not load is', () => {
+  const root = scratch('wf-steps-filed-');
+  const dir = path.join(root, 'workflows', 'dev');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'build.md'), '---\nplace: git\n---\nBuild it.\n');
+  const run: Run = { ...aRun('r-filed'), repo: path.dirname(dir), workflowDir: dir };
+  const rooted = <A, E>(program: Effect.Effect<A, E>) => Effect.runSync(Effect.provideService(program, StoreRoot, root));
+  const refusal = failureOf(Effect.provideService(stepsOf(run), StoreRoot, root));
+  assert.ok(refusal instanceof UnloadedFolder, 'the folder reads, and is still not read for a run that has filed');
+  assert.ok(refusal.message.includes('nemia delete runs/r-filed'));
+  assert.deepEqual(rooted(stepsOrNone(run)), []);
+  assert.equal(rooted(unloadedOf(run)), refusal.message);
 });

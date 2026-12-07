@@ -173,6 +173,22 @@ export function storedRecord(id: string) {
 }
 
 /**
+ * The steps the run `id` of the seeded store froze, in the order they run: what a page reads to change them.
+ * @param id The run's id.
+ */
+export function storedSteps(id: string) {
+  return JSON.parse(inApi('return JSON.stringify(t.stepsOfRecord(root, input));', id)) as Array<{ name: string; output?: unknown }>;
+}
+
+/**
+ * `steps` kept in the frozen store of the seeded store as `nemia start` keeps a run's: the digest a record names them by.
+ * @param steps The steps to keep.
+ */
+export function keptSteps(steps: readonly unknown[]) {
+  return inApi('return t.keepSteps(root, input);', steps);
+}
+
+/**
  * The record of the run `id` in the seeded store written as `text`, over the one there or none: what a page plants or changes.
  * @param id The run's id.
  * @param text The record's text.

@@ -247,21 +247,15 @@ describe('A store of before: the stats read records each run whose tasks have se
     await call();
     assert.deepEqual(viewedRuns(), []);
   });
-  s.test(
-    'a run whose workflow is not frozen on its record is never recorded: its steps are read off its folder, which no stamp covers',
-    async () => {
-      const folder = path.join(ROOT, 'unfrozen');
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(path.join(folder, 'implement.md'), '---\nplace: git\nharness: codex\n---\nImplement it.\n');
-      await aRun('s-unfrozen', 6, true, folder);
-      await call();
-      viewedRuns();
-      await call();
-      assert.deepEqual(viewedRuns(), ['s-unfrozen']);
-      assert.equal((await recorded()).includes('s-unfrozen'), false);
-      dropRecord(ROOT, recordFile('s-unfrozen'));
-    },
-  );
+  s.test('a run that has filed and froze no steps is never recorded, and no task of it is viewed: no folder is read for it', async () => {
+    await aRun('s-unfrozen', 6, true, '/repos/home/workflows/dev');
+    await call();
+    viewedRuns();
+    await call();
+    assert.deepEqual(viewedRuns(), []);
+    assert.equal((await recorded()).includes('s-unfrozen'), false);
+    dropRecord(ROOT, recordFile('s-unfrozen'));
+  });
   s.test('a run a journal of which does not read is left out and named, never recorded, and recorded once it reads', async () => {
     await aRun('s-spoiled', 5, true, undefined, 'Implement it again.');
     spoiled.add('s-spoiled-implement');

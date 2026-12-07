@@ -68,8 +68,8 @@ export const Workflow = Schema.Struct({
 export type Workflow = typeof Workflow.Type;
 
 /**
- * A step as a run's record froze it at start (`Run.workflow`), read loosely: what the stored records hold, a key the model does not name
- * kept, so no record written by an older or newer tick is refused. The same entity as `WorkflowStep`, drawn as it.
+ * A step as a run froze it at start (`Run.stepsFiles`, `frozen/<hex>/steps.json`), read loosely: what the stored steps hold, a key the
+ * model does not name kept, so no record written by an older or newer tick is refused. The same entity as `WorkflowStep`, drawn as it.
  */
 export const FrozenWorkflowStep = Schema.StructWithRest(
   Schema.Struct({

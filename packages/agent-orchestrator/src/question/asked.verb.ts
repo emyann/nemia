@@ -10,7 +10,7 @@ import type { Args } from '../command/command.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { judgedSteps, workflowsOf } from '../summary/reads.verb.ts';
+import { judgedSteps, stepsJudged, workflowsOf } from '../summary/reads.verb.ts';
 import { closeoutOf } from '../views/views.verb.ts';
 import { answerRefusal, answerText, approvedAnswerText, askedQuestions, numberedAnswers, type Answer } from './index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -32,7 +32,8 @@ const askedNow = Effect.fn('askedNow')(function* (home: string, run: Run, step: 
   const taskId = run.steps[step]?.taskId;
   const views = new Map<string, TaskView>();
   if (taskId) views.set(taskId, yield* asked('view', e.view(taskId)));
-  const frozen = judgedSteps(run, (yield* workflowsOf(run, home)).steps).find((s) => s.name === step);
+  const folder = run.stepsFiles === undefined ? (yield* workflowsOf(run, home)).steps : null;
+  const frozen = judgedSteps(run, yield* stepsJudged(run, folder)).find((s) => s.name === step);
   return askedQuestions(frozen, closeoutOf(views, run, step));
 });
 

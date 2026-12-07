@@ -337,7 +337,7 @@ export const untakenOf = (a: Answered) =>
     atRest: a.feed.atRest === true,
     repository: isRepositoryRun(a.run),
     held: Boolean(holdOf(a.run)),
-    frozen: Boolean(a.run.workflow),
+    frozen: a.run.stepsFiles !== undefined,
   });
 
 /**

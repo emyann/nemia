@@ -1,24 +1,30 @@
 /**
- * What is said of a run's steps without reading them: the workflow a record froze, in the order its steps run (`frozenStepsOf`), and the
- * refusal of a run that froze none whose folder does not load (`UnloadedFolder`), which stops that run alone, never the pass. The read
- * itself is a program over the Workflow door (`stepsOf`, `steps.verb.ts`).
+ * What is said of a run's steps without reading them: where they are read from (`stepsReadOf`, typed by
+ * `contracts/frozen-steps.contract.ts`), and the refusal of a run that froze none whose folder does not load (`UnloadedFolder`), which
+ * stops that run alone, never the pass. The read itself is a program (`stepsOf`, `steps.verb.ts`).
  */
-import { orderSteps } from '../workflow.ts';
+import type { StepsReadOf } from '../../contracts/frozen-steps.contract.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { Run } from '../record/record.ts';
 
 /**
- * A run that froze no workflow at `nemia start`, whose workflow folder does not load: missing, unreadable, or refused by the parser. Its
- * message names the run, the folder, the load's own words (`why`), and the two ways on: mend the folder, which the next pass reads, or
- * remove the run.
+ * A run whose steps cannot be read: it froze none at `nemia start` and its workflow folder does not load (missing, unreadable, or
+ * refused by the parser), or it has filed and its record names none (`noFrozenSteps`). It stops that run alone, never the pass. Its
+ * message names the run, the load's own words (`why`), and the way on.
  */
 export class UnloadedFolder extends Invalid {
   readonly why: string;
-  constructor(run: Pick<Run, 'id' | 'workflowDir'>, why: string) {
+  /**
+   * @param run The run, named by its id, and by its folder where that is what did not load.
+   * @param why The words of the load that failed.
+   * @param message The whole message, where the way on is not to mend the folder.
+   */
+  constructor(run: Pick<Run, 'id' | 'workflowDir'>, why: string, message?: string) {
     super({
       message:
+        message ??
         `run ${run.id}: it froze no workflow at nemia start, and its workflow folder, ${run.workflowDir}, does not load: ` +
-        `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia delete runs/${run.id}.`,
+          `${/[.!?]$/.test(why) ? why : `${why}.`} Mend the folder, and the next pass reads it; or nemia delete runs/${run.id}.`,
     });
     this.why = why;
   }
@@ -31,8 +37,23 @@ export class UnloadedFolder extends Invalid {
 export const unloadedFolder = (err: unknown) => (err instanceof UnloadedFolder ? err.message : undefined);
 
 /**
- * The workflow `run` froze at `nemia start`, in the order its steps run (`orderSteps`): ordered on the way out, so a record frozen in the
- * folder's order, alphabetical, reads in the order its steps run. Undefined for a record that froze none, whose folder is read instead.
- * @param run The run's record.
+ * Where a run's steps are read from: its frozen steps where its record names them, the workflow's folder as it stands where it names
+ * none and has filed nothing, and nowhere, refused, where it has filed and names none.
+ * @param run Whether the record names frozen steps and whether any step of the run has filed.
  */
-export const frozenStepsOf = (run: Run) => (run.workflow === undefined ? undefined : orderSteps(run.workflow));
+export const stepsReadOf: StepsReadOf = (run) => {
+  if (run.frozen) return 'frozen';
+  return run.filed ? 'refused' : 'folder';
+};
+
+/**
+ * The refusal of a run that has filed and names no frozen steps: none is read from the folder, which anybody may have edited since. Like
+ * a folder that does not load, it leaves that run out of a pass and stops no other.
+ * @param run The run, named by its id.
+ */
+export const noFrozenSteps = (run: Pick<Run, 'id' | 'workflowDir'>) =>
+  new UnloadedFolder(
+    run,
+    'it has filed, and its record names no frozen steps, so none can be read for it',
+    `run ${run.id}: it has filed, and its record names no frozen steps, so none can be read for it. Remove the run, nemia delete runs/${run.id}, and start it again.`,
+  );

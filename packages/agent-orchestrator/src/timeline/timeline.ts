@@ -197,15 +197,15 @@ export type Timeline = { steps: Record<string, TimelineTry[]>; rounds: TimelineT
  * one the engine has no record of. Each task's filing time is its view's (`State.filedAt`); a task without one has its queue time `not
  * known`. A step not filed has no try on the clock.
  *
- * `steps` are the workflow the run is judged by — the one it froze, by default — whose loops its rounds are of. Without them no round is
+ * `steps` are the workflow the run is judged by — the one it froze (`stepsOf`) — whose loops its rounds are of. Without them no round is
  * totalled. A round counts the steps its loop files again (`loopSpan`), and a step before the loop or after it is in no round. The rounds
  * go by loop, in the workflow's order, then by round: the rounds of two loops are not the same rounds. A session a recheck's try shares is
  * counted once, on the try that ran it.
  * @param run The run whose time is read.
  * @param views The engine's views of the run's tasks, by task id.
- * @param steps The workflow the run is judged by; the one it froze where left out.
+ * @param steps The workflow the run is judged by, the one it froze.
  */
-export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps: readonly StepSpec[] = run.workflow ?? []) {
+export function timeline(run: Run, views: ReadonlyMap<string, TaskClock>, steps: readonly StepSpec[]) {
   const loops = steps.filter((s) => s.loop);
   const loopOf = new Map(loops.flatMap((looping) => loopSpan(steps, looping).map((name) => [name, looping.name] as const)));
   const byStep: Record<string, TimelineTry[]> = {};

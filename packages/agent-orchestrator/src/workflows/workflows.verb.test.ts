@@ -5,7 +5,7 @@
  * and one step of a folder, or none, with the names of those it has. On a store of its own at `ROOT`,
  * given as `ENV`.
  */
-import { dropFactory, cardKey, dropRecord, plantFactory, runsNow } from '../../testing.ts';
+import { dropFactory, cardKey, dropRecord, keepSteps, plantFactory, runsNow } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -165,7 +165,7 @@ function runOn(id: string, dir: string, frozen: boolean) {
     isolate: false,
     brief: 'do it',
     workflowDir: dir,
-    ...(frozen && { workflow: [{ name: 'only', after: [], body: 'Do it.', harness: 'claude' }] }),
+    ...(frozen && { stepsFiles: keepSteps(ROOT, [{ name: 'only', after: [], body: 'Do it.', harness: 'claude' }]) }),
     steps: { only: { taskId: null } },
     createdAt: '2026-10-01T00:00:00.000Z',
   });

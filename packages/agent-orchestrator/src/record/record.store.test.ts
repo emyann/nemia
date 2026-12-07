@@ -20,6 +20,7 @@ import {
   rewriteRun,
   runKey,
   runRecord,
+  stepsOfRecord,
 } from '../../testing.ts';
 
 const ROOT = scratch('wf-record-read-');
@@ -85,35 +86,10 @@ const withAgent = (id: string) => {
   return record satisfies Record<string, unknown>;
 };
 
-/** Each frozen step key the parser types, broken as a person's edit would break it: where it is, and what `runRecord` says is there. */
-const BROKEN: ReadonlyArray<[string, (step: Record<string, unknown>) => void, string]> = [
-  ['retries', (step) => (step.retries = '2'), 'its `workflow.1.retries` is "2", where nemia writes number'],
-  ['workspace', (step) => (step.workspace = 5), 'its `workflow.1.workspace` is 5, where nemia writes string'],
-  ['gate', (step) => (step.gate = 'yes'), 'its `workflow.1.gate` is "yes", where nemia writes true'],
-  ['tools', (step) => (step.tools = 'Read'), 'its `workflow.1.tools` is "Read", where nemia writes array'],
-  [
-    'agent.keys',
-    (step) => ((step.agent as { keys: string[] }).keys = ['gates']),
-    'its `workflow.1.agent.keys.0` is "gates", where nemia writes "after" |',
-  ],
-  [
-    'output.schema',
-    (step) => ((step.output as { schema: Record<string, unknown> }).schema.additionalProperties = true),
-    'its `workflow.1.output.schema.additionalProperties` is true, where nemia writes false',
-  ],
-];
-
 /** A record with one try on `implement` whose cause is `cause`, or none. */
 const withTry = (id: string, cause?: string) => {
   const record = aRecord(id);
   (record.steps as Record<string, Record<string, unknown>>).implement.tries = [{ taskId: `${id}-implement`, ...(cause ? { cause } : {}) }];
-  return record satisfies Record<string, unknown>;
-};
-
-/** A record whose first frozen step is changed by `edit`. */
-const firstStep = (id: string, edit: (step: Record<string, unknown>) => void) => {
-  const record = aRecord(id);
-  edit((record.workflow as Array<Record<string, unknown>>)[0]);
   return record satisfies Record<string, unknown>;
 };
 
@@ -122,13 +98,6 @@ const { repo: _r, baseRef: _b, branch: _br, isolate: _i, ...folderRun } = aRecor
 /** Each record a person's edit or a torn write leaves, and the fragment `runRecord`'s refusal says it at. */
 const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, says: string]> = [
   ['no `id`', 'r-noid', (({ id: _, ...rest }) => rest)(aRecord('r-noid')), 'does not read as a run: its `id` is missing.'],
-  [
-    "a frozen step's `after` that is no list",
-    'r-after',
-    firstStep('r-after', (step) => (step.after = 'implement')),
-    'its `workflow.0.after` is "implement", where nemia writes',
-  ],
-  ['a frozen step with no name', 'r-noname', firstStep('r-noname', (step) => delete step.name), 'its `workflow.0.name` is missing'],
   [
     'a step record with no task',
     'r-notask',
@@ -145,26 +114,8 @@ const REFUSED: ReadonlyArray<[row: string, id: string, record: unknown, says: st
   ['a `placeSkill` that is no skill', 'r-misplaced', { ...aRecord('r-misplaced'), placeSkill: 'git' }, 'its `placeSkill` is "git"'],
   ['a try with no cause', 'r-nocause', withTry('r-nocause'), '`steps.implement.tries.0.cause`'],
   ['a try whose cause is no word nemia writes', 'r-later', withTry('r-later', 'later'), '`steps.implement.tries.0.cause`'],
-  [
-    'a list under its former name that is no list, checked as the key it is now',
-    'r-disallow-text',
-    firstStep('r-disallow-text', (step) => (step.disallow = 'SendMessage')),
-    'its `workflow.0.disallow` is "SendMessage"',
-  ],
-  [
-    'a frozen place outside its words',
-    'r-cloud',
-    firstStep('r-cloud', (step) => (step.place = 'cloud')),
-    'its `workflow.0.place` is "cloud"',
-  ],
   ['no JSON', 'r-half', '{"id": "r-half", "repo"', 'is not JSON ('],
   ['no object', 'r-list', '[]', 'is no run record: it holds no object'],
-  ...BROKEN.map(([key, breaks, says]) => {
-    const id = `r-bad-${key.replace('.', '-')}`;
-    const record = withAgent(id);
-    breaks((record.workflow as Array<Record<string, unknown>>)[1]);
-    return [`a frozen step's \`${key}\` of the wrong type`, id, record, says] satisfies [string, string, unknown, string];
-  }),
 ];
 
 describe("a record the tick did not write is refused by `runRecord` at its field, exit 2, in nemia's words with the fix, and left out of `listRuns`", () => {
@@ -177,16 +128,6 @@ describe("a record the tick did not write is refused by `runRecord` at its field
       assert.ok(said.includes(FIX), said);
       if (typeof record !== 'string') assert.ok(!said.includes('Expected'), `in wf's words, not the parser's: ${said}`);
     });
-  test('a field that holds a huge value is said in bounded words: its first 60 characters as JSON, cut marked `…`', () => {
-    put(
-      'r-huge',
-      firstStep('r-huge', (step) => (step.after = 'x'.repeat(100_000))),
-    );
-    const said = refusalOf('r-huge');
-    assert.ok(said.includes(`its \`workflow.0.after\` is "${'x'.repeat(59)}…, where nemia writes`), said.slice(0, 300));
-    assert.ok(said.length < 2_000, `${said.length} characters`);
-    dropRecord(ROOT, runKey('r-huge'));
-  });
   test('a run id with no record is told to try `nemia get runs`, not called unreadable', () => {
     assert.throws(
       () => runRecord(ROOT, 'r-nobody'),
@@ -195,7 +136,7 @@ describe("a record the tick did not write is refused by `runRecord` at its field
   });
   test('the step with every key right reads as it was frozen; a record with no `factory` is in the default one', () => {
     put('r-agent', withAgent('r-agent'));
-    assert.deepEqual(runRecord(ROOT, 'r-agent').workflow![1], (withAgent('r-agent').workflow as unknown[])[1], 'read as it was frozen');
+    assert.deepEqual(stepsOfRecord(ROOT, 'r-agent')[1], (withAgent('r-agent').workflow as unknown[])[1], 'read as it was frozen');
     put('r-nofactory', aRecord('r-nofactory'));
     assert.equal('factory' in runRecord(ROOT, 'r-nofactory'), false);
     put('r-other', { ...aRecord('r-other'), factory: 'acme' });
@@ -256,7 +197,7 @@ test("what the tick does not name survives a read and a rewrite: a key on the re
   assert.ok(rewriteRun(ROOT, runRecord(ROOT, 'r-newer')));
   const written = JSON.parse(recordText(ROOT, runKey('r-newer')) ?? '') as Record<string, unknown>;
   assert.deepEqual(written.fromANewerWf, { kept: true });
-  assert.equal((written.workflow as Array<Record<string, unknown>>)[0].aNewStepKey, 3);
+  assert.equal(Reflect.get(stepsOfRecord(ROOT, 'r-newer')[0] ?? {}, 'aNewStepKey'), 3);
 
   const placeSkill = { skill: 'git', version: 'abc123def456' };
   put('r-placed', { ...aRecord('r-placed'), placeSkill });

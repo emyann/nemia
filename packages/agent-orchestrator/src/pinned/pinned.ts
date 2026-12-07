@@ -81,11 +81,10 @@ export const resumeOn = (session: string | undefined, step: StepSpec, f: PinsRea
  * are known: its closeout schema's digest (`closeoutHash`) is the one its step is filed with now, so the step declares now what it did
  * then. Where the digest has moved, the record is left without them, which `filedOwed` reads as moved. Read on every read of the record
  * (`readRun`), so nothing is carried: the digest is compared here, outside what a pass judges, since a judgement reads no hash. Pure.
- * @param run The run as its record is read: its steps' records and its frozen workflow.
+ * @param run The run as its record is read: its steps' records.
+ * @param steps The steps the run froze.
  */
-export const keptDeclared = <R extends Pick<Run, 'steps' | 'workflow'>>(run: R) => {
-  const steps = run.workflow;
-  if (!steps) return run;
+export const keptDeclared = <R extends Pick<Run, 'steps'>>(run: R, steps: readonly StepSpec[]) => {
   const kept = Object.entries(run.steps).map(([name, record]) => {
     const step = steps.find((s) => s.name === name);
     const hash = record.declared === undefined ? record.closeoutHash : undefined;

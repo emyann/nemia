@@ -17,7 +17,7 @@ import type { Effect } from 'effect';
 import { clearFactories, runFolderNames } from '../testing.ts';
 import { factoriesNow, recordText } from '../testing.ts';
 import { factoryKey } from '../src/factory/door/index.ts';
-import { agentDirOf, keysUnder, runRecord } from '../testing.ts';
+import { agentDirOf, keysUnder, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -76,7 +76,7 @@ const started = (here: { repo: string; dev: string }, brief: string, factory?: s
   runPlaced(startRun({ brief, repo: here.repo, workflowDir: here.dev, ...(factory !== undefined && { factory }) }));
 
 /** The steps a run froze at its start. */
-const frozen = (id: string) => (runRecord(ROOT, id).workflow ?? []) satisfies readonly StepSpec[];
+const frozen = (id: string) => stepsOfRecord(ROOT, id) satisfies readonly StepSpec[];
 
 /** The prompt rendered for a step of a run at its start. */
 const promptOf = (run: { id: string }, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, run.id, step), 'prompt.md'), 'utf8');

@@ -24,6 +24,8 @@ import {
   runFolderNames,
   runKey,
   runRecord,
+  stepsOfRecord,
+  keepSteps,
   runsNow,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
@@ -2273,9 +2275,12 @@ describe('a run frozen with a step of `maxAttempts: 2`, a key no step has now, s
     run = await startedRun(implementThenReview());
     const file = runKey(run.id);
     const record = JSON.parse(recordText(ROOT, file) ?? '');
-    record.workflow = record.workflow.map((x: { name: string }) => (x.name === 'implement' ? { ...x, maxAttempts: 2 } : x));
+    record.stepsFiles = keepSteps(
+      ROOT,
+      stepsOfRecord(ROOT, run.id).map((x) => (x.name === 'implement' ? { ...x, maxAttempts: 2 } : x)),
+    );
     plantRecord(ROOT, file, JSON.stringify(record));
-    const frozen: Record<string, unknown> = runRecord(ROOT, run.id).workflow!.find((x) => x.name === 'implement')!;
+    const frozen: Record<string, unknown> = stepsOfRecord(ROOT, run.id).find((x) => x.name === 'implement')!;
     assert.equal(frozen.maxAttempts, 2);
   });
   s.test('implement is filed without it, and lists pending, then failed', async () => {

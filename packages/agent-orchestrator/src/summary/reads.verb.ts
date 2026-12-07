@@ -5,9 +5,10 @@
  */
 import fs from 'node:fs';
 import { holdOf } from '../wait-point/wait-point.ts';
+import { hasStarted } from '../wait/wait.ts';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
-import { frozenStepsOf } from '../steps/steps.ts';
+import { stepsOf } from '../steps/steps.verb.ts';
 import { asked, type Engine, type TaskView, unreadableJournal } from '../runtime-client.ts';
 import { doorAt } from '../factory/door/factories.store.ts';
 import { FactoryName, isDefaultFactory } from '../factory/factory.model.ts';
@@ -184,9 +185,10 @@ export const workflowsOf = Effect.fnUntraced(function* (run: Run, home: string) 
         : `${folder} no longer reads as a workflow: ${stopped((err as Error).message)}`;
     return {
       steps: null,
-      warning: run.workflow
-        ? `${why} Nothing here is read from it: the steps, their spec, prose and graph are the workflow the run froze at \`nemia start\`, which is what it is judged by.`
-        : why,
+      warning:
+        run.stepsFiles !== undefined
+          ? `${why} Nothing here is read from it: the steps, their spec, prose and graph are the workflow the run froze at \`nemia start\`, which is what it is judged by.`
+          : why,
     };
   }
 });
@@ -202,7 +204,7 @@ export type FolderRead = { steps: StepSpec[]; warning: null } | { steps: null; w
 export function folderReader(home: string) {
   const loaded = new Map<string, FolderRead>();
   return Effect.fnUntraced(function* (run: Run) {
-    const key = JSON.stringify([run.workflowDir, run.repo ?? null, run.factory ?? null, run.workflow === undefined]);
+    const key = JSON.stringify([run.workflowDir, run.repo ?? null, run.factory ?? null, run.stepsFiles === undefined]);
     const known = loaded.get(key);
     if (known !== undefined) return known;
     const read = yield* workflowsOf(run, home);
@@ -217,27 +219,48 @@ export function folderReader(home: string) {
  * Every step on the record, in the record's order — the workflow's order when the run started —
  * because the record is the truth about what ran, whatever the folder says now; `nemia decide` reads
  * the record too. Then any step the workflow the tick reads (`stepsOf` in record.store.ts) has and the record
- * does not. On a run that froze its workflow that is the frozen one, so a step the folder gained since is
+ * does not. On a run that froze its steps that is the frozen ones, so a step the folder gained since is
  * not shown: the tick never files it, and drawn, it would wait for ever and make a root of the graph the
  * run froze — `driftOf` names it instead. On a record that froze none, the folder, whose added steps the
  * tick does file.
  * @param run The run, whose record's steps come first.
- * @param workflows The steps of the workflow the tick reads, or null where it does not read.
+ * @param workflows The steps of the workflow the tick reads (`stepsJudged`), or null where it does not read.
  */
 export function stepNames(run: Run, workflows: readonly StepSpec[] | null) {
-  const added = (run.workflow ?? workflows ?? []).map((s) => s.name).filter((name) => !Object.hasOwn(run.steps, name));
+  const added = (workflows ?? []).map((s) => s.name).filter((name) => !Object.hasOwn(run.steps, name));
   return [...Object.keys(run.steps), ...added];
 }
 
 /**
- * The steps a run is judged by: the workflow it froze at `nemia start`, in the order its steps run, as the tick reads it
- * (`frozenStepsOf`), and for a record that froze none, the folder. A record whose folder does not read is
- * judged from the record alone, a `bare` step each.
- * @param run The run, whose frozen workflow is read first.
+ * The steps a run is read by: the steps it froze at `nemia start`, in the order they run, as the tick reads them (`stepsOf`), and for a
+ * record that froze none, the folder as it reads now (`folder`); null where that does not read either.
+ * @param run The run, whose frozen steps are read first.
  * @param folder The steps of the run's folder, or null where it does not read.
  */
-export const judgedSteps = (run: Run, folder: readonly StepSpec[] | null) =>
-  frozenStepsOf(run) ?? folder ?? Object.keys(run.steps).map(bare);
+export const stepsJudged = (run: Run, folder: readonly StepSpec[] | null) =>
+  run.stepsFiles !== undefined ? stepsOf(run) : Effect.succeed(hasStarted(run) ? null : folder);
+
+/**
+ * The names of the steps a run has now, in the order to show them (`stepNames`), over the steps it is read by (`stepsJudged`): the ones it
+ * froze, never the folder's as it reads now, where it froze them.
+ * @param run The run whose steps are named.
+ * @param home The store's root folder.
+ */
+export const stepNamesOf = Effect.fnUntraced(function* (run: Run, home: string) {
+  const folder = yield* workflowsOf(run, home);
+  const frozen =
+    run.stepsFiles === undefined
+      ? folder.steps
+      : yield* Effect.provideService(stepsOf(run), StoreRoot, home).pipe(Effect.catch(() => Effect.succeed(folder.steps)));
+  return stepNames(run, frozen);
+});
+
+/**
+ * The steps a run is judged by: those it is read by (`stepsJudged`), and where none read, the record alone, a `bare` step each.
+ * @param run The run, whose steps' names are read where none are given.
+ * @param steps The steps the run is read by (`stepsJudged`), or null where none read.
+ */
+export const judgedSteps = (run: Run, steps: readonly StepSpec[] | null) => steps ?? Object.keys(run.steps).map(bare);
 
 /**
  * A step nothing defines: all the record says of it is its name, with no `after`, `check:` or `output:`.

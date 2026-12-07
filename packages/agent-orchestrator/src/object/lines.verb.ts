@@ -73,12 +73,11 @@ export type RunLines = {
 };
 
 /**
- * The lines of `run`, off its record alone: one entry per step it froze, in the order it froze them, then any its record holds besides
- * (a record with no frozen workflow names its steps there alone).
- * @param run The run's record, its id, frozen workflow and steps read.
+ * The lines of `run`, off its record alone: one entry per step its record holds, in the order it froze them.
+ * @param run The run's record, its id and steps read.
  */
 export const runLines = (run: Run) => {
-  const names = [...new Set([...(run.workflow ?? []).map((s) => s.name), ...Object.keys(run.steps)])];
+  const names = Object.keys(run.steps);
   return {
     decide: decideLine(run.id),
     refresh: refreshLine(run.id),

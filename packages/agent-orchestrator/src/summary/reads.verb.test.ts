@@ -51,7 +51,7 @@ const runOf = (repo: string, folder: string, factory: string | undefined, frozen
     workflowDir: folder,
     steps: {},
     ...(factory !== undefined && { factory }),
-    ...(frozen && { workflow: [{ name: 'design', after: [], body: 'Design it.' }] }),
+    ...(frozen && { stepsFiles: 'a'.repeat(64) }),
   }) as unknown as Run;
 
 /** Why `folder` does not load, read with `fills` none, in the loader's own words. */

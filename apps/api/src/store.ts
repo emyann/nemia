@@ -6,7 +6,7 @@
  * `workflowsOf`, `runObject`).
  */
 import { Context, Effect, Layer, Tracer } from 'effect';
-import { asked, engine, engineOf, runFound, runWith, PlaceService, type EngineService, stepNames, workflowsOf } from 'agent-orchestrator';
+import { asked, engine, engineOf, runFound, runWith, PlaceService, type EngineService, stepNamesOf } from 'agent-orchestrator';
 
 /**
  * One pass of the run controller over the store, for a harness that serves the api with no daemon ticking (`--no-tick`): the board's
@@ -85,7 +85,7 @@ export async function taskOfStep(id: string, step: string, home: string) {
     return { error: noSuchRun(id) } satisfies { run: Run; taskId: string | null } | { error: string } as
       | { run: Run; taskId: string | null }
       | { error: string };
-  if (!stepNames(run, (await Effect.runPromise(workflowsOf(run, home))).steps).includes(step)) {
+  if (!(await Effect.runPromise(stepNamesOf(run, home))).includes(step)) {
     return { error: `Run '${id}' has no step '${step}'. GET /api/runs/${id} lists the steps it has.` } satisfies
       | { run: Run; taskId: string | null }
       | { error: string } as { run: Run; taskId: string | null } | { error: string };

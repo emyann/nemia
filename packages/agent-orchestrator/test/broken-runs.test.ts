@@ -103,7 +103,7 @@ const started = (brief: string, dir = FOLDER, more: { after?: string[]; isolate?
 
 /** The run's record as an early tick wrote it: no workflow frozen on it, its steps read off `dir` on every pass. */
 const unfrozen = (id: string, dir: string) => {
-  const { workflow: _, ...record } = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
+  const { stepsFiles: _, ...record } = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
   plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, workflowDir: dir }, null, 2)}\n`);
 };
 
@@ -167,6 +167,7 @@ describe('one broken run does not stop the others: each left out and said once, 
   s.test('every run is at work before anything breaks, but the one whose unfrozen folder says no `place:`', async () => {
     runs.journal = (await started('the journal spoiled')).id;
     runs.gone = (await started('the folder taken away')).id;
+    unfrozen(runs.gone, path.join(ROOT, 'no-such-folder'));
     runs.checked = (await started('the check spoiled', CHECKED, { isolate: true })).id;
     runs.tried = (await started('the earlier try spoiled')).id;
     runs.unplaced = (await started('the unfrozen one')).id;
@@ -174,7 +175,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     runs.waiting = (await started('waits on the check', FOLDER, { after: [runs.checked] })).id;
 
     const first = await pass();
-    for (const id of [runs.journal, runs.gone, runs.checked, runs.tried])
+    for (const id of [runs.journal, runs.checked, runs.tried])
       assert.deepEqual(first.runs.find((a) => a.run.id === id)?.filed, ['work'], `${id} filed its step`);
     assert.equal(
       first.runs.find((a) => a.run.id === runs.unplaced),
@@ -202,7 +203,6 @@ describe('one broken run does not stop the others: each left out and said once, 
       spoil(runRecord(ROOT, runs.journal).steps.work.taskId!);
       spoil(runRecord(ROOT, runs.checked).steps.work.check!.taskId);
       spoil(runRecord(ROOT, runs.tried).steps.work.tries![0].taskId!);
-      unfrozen(runs.gone, path.join(ROOT, 'no-such-folder'));
       plantRecord(ROOT, runKey('torn'), '{ "id": "torn", "repo"');
       runs.good = (await started('the good one')).id;
 

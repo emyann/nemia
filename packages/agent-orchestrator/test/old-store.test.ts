@@ -9,8 +9,8 @@
  *   `systemPrompt: own` and frozen before an agent's denies were kept apart (`agentDenies`), a codex step whose sandbox is the former
  *   `permissionMode`, and a last step frozen as `workspace: main` with `background:`, two keys no step has now, its agent on `systemPrompt:
  *   no-coding`. It has filed nothing, and its folder is gone, so a pass files it from what it froze.
- * - `notes`, a repository run that froze no workflow, its steps read off its folder (`workflows/notes`), with an earlier try
- * under the former `then`, one whose cause is the former `nudge`, a check, a hand-off and a
+ * - `notes`, a repository run that froze no workflow, though it has filed: a pass leaves it out, and its record still reads, with an
+ *   earlier try under the former `then`, one whose cause is the former `nudge`, a check, a hand-off and a
  *   held slot. Its tasks are the engine's as they stood, filed and settled before the walk.
  * - `drafts`, a folder run whose one step says the former `workspace: folder`, a list under its former name beside the new one on the
  *   step and in its agent's `given`, its agent's harness prompt as `systemPrompt: default`, and a key on the record and one on the step
@@ -21,7 +21,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { listRuns, recordText, rewriteRun, runKey, runRecord } from '../testing.ts';
+import { listRuns, recordText, rewriteRun, runKey, runRecord, stepsOfRecord, stepsRecorded } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -97,7 +97,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     fs.mkdirSync(path.join(ROOT, 'desk'), { recursive: true });
     copied(stage.place().world.repository(repo, {}));
 
-    const [implement, review, ship] = runRecord(ROOT, 'tides').workflow!;
+    const [implement, review, ship] = stepsOfRecord(ROOT, 'tides');
     assert.deepEqual(
       [implement.disallowedTools, implement.allowedTools, implement.agent?.keys],
       [
@@ -132,7 +132,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     );
 
     const notes = runRecord(ROOT, 'notes');
-    assert.equal(notes.workflow, undefined, 'a record with no frozen workflow reads');
+    assert.equal(notes.stepsFiles, undefined, 'a record with no frozen workflow reads');
     const tries = notes.steps.implement.tries!;
     assert.deepEqual(
       [tries[0].cause, holdsAny(tries[0], 'then'), tries[1].cause],
@@ -141,7 +141,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     );
     assert.deepEqual([notes.steps.implement.check?.taskId, notes.steps.ship.taskId], ['notes-implement-try2-check', 'notes-ship']);
 
-    const [write] = runRecord(ROOT, 'drafts').workflow!;
+    const [write] = stepsOfRecord(ROOT, 'drafts');
     assert.deepEqual(
       [write.place, write.agent?.keys, write.disallowedTools, write.agent?.given],
       ['folder', ['place', 'disallowedTools'], ['SendMessage'], { disallowedTools: 'SendMessage' }],
@@ -161,7 +161,11 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
 
     const listed = listRuns(ROOT, () => assert.fail('the old store lists every run'));
     for (const id of ['tides', 'notes', 'drafts'])
-      assert.deepEqual(listed.find((r) => r.id === id)?.workflow, runRecord(ROOT, id).workflow, `${id} is listed as the tick reads it`);
+      assert.deepEqual(
+        stepsRecorded(ROOT, listed.find((r) => r.id === id) ?? {}),
+        stepsOfRecord(ROOT, id),
+        `${id} is listed as the tick reads it`,
+      );
   });
   s.test('a pass judges every run and files what is due, each step with its rules under the names they have now', async () => {
     for (const taskId of [
@@ -177,13 +181,21 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
       b.settle(taskId, 'succeeded', SIGNED);
     }
     const report = await pass();
-    assert.equal(report.unreadable, undefined, `no run is left out: ${JSON.stringify(report.unreadable)}`);
     assert.deepEqual(
-      ['tides', 'notes', 'drafts'].map((id) => report.runs.find((a) => a.run.id === id)?.filed ?? []),
-      [['implement'], [], ['write']],
-      'the unfiled runs file their first step, and the run that froze no workflow files nothing it has already run',
+      report.unreadable?.map((said) => said.split(' ')[0]),
+      ['notes'],
+      'the run that has filed and froze no steps is the one run left out, said once',
     );
-    assert.equal(report.runs.find((a) => a.run.id === 'notes')?.status, 'succeeded', 'and is judged on its tries and its check');
+    assert.deepEqual(
+      ['tides', 'drafts'].map((id) => report.runs.find((a) => a.run.id === id)?.filed ?? []),
+      [['implement'], ['write']],
+      'the unfiled runs file their first step',
+    );
+    assert.equal(
+      report.runs.find((a) => a.run.id === 'notes'),
+      undefined,
+      'and is not judged: no folder is read for a run that has filed',
+    );
     const implement = b.tasks.get('tides-implement')!.spec.config;
     assert.deepEqual(
       [implement?.disallowedTools, implement?.allowedTools],
@@ -222,7 +234,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
       );
       assert.deepEqual(awaiting, [], 'the feed says no approval awaited of either');
       assert.deepEqual(
-        [written('landed').approvedFirst, holdsAny(written('landed').workflow[1], 'workspace')],
+        [written('landed').approvedFirst, holdsAny(stepsOfRecord(ROOT, 'landed')[1] ?? {}, 'workspace')],
         [['land'], false],
         'the record written back keeps the fact under `approvedFirst`, and the retired word goes',
       );
@@ -234,7 +246,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     },
   );
   s.test('each record the pass wrote holds the names its keys have now alone, and what a newer nemia wrote', () => {
-    const [implement, review, ship] = written('tides').workflow;
+    const [implement, review, ship] = stepsOfRecord(ROOT, 'tides');
     assert.deepEqual(
       [implement.disallowedTools, implement.allowedTools],
       [
@@ -245,9 +257,13 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     assert.equal(holdsAny(implement, 'disallow', 'allow') || holdsAny(implement.agent, 'systemPrompt'), false, 'no former name written');
     assert.deepEqual([review.permissionMode, holdsAny(ship, 'workspace')], ['bypassPermissions', false]);
     const drafts = written('drafts');
-    const [write] = drafts.workflow;
+    const [write] = stepsOfRecord(ROOT, 'drafts');
     assert.deepEqual([write.place, holdsAny(write, 'workspace', 'disallow')], ['folder', false]);
-    assert.deepEqual([drafts.fromANewerNemia, write.aNewStepKey], [{ kept: true }, 3], 'a key the tick does not name survives its write');
+    assert.deepEqual(
+      [drafts.fromANewerNemia, Reflect.get(write ?? {}, 'aNewStepKey')],
+      [{ kept: true }, 3],
+      'a key the tick does not name survives its write',
+    );
 
     assert.ok(rewriteRun(ROOT, runRecord(ROOT, 'notes')), 'the run that froze no workflow, read and written back');
     const [first, second] = (written('notes').steps as { implement: { tries: object[] } }).implement.tries;
@@ -265,13 +281,17 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
     for (const id of ['tides', 'notes', 'drafts']) assert.ok(ids.includes(id), ids.join(', '));
     assert.deepEqual(
       runs.filter((r) => 'said' in r.listed).map((r) => r.run.id),
-      [],
+      ['notes'],
       'none left unjudged',
     );
   });
-  s.test('the decision of a run of the old store is read', async () => {
-    const { run } = await decidedOn(stage, 'notes');
-    assert.deepEqual([run.id, run.brief], ['notes', 'take the notes']);
+  s.test('the decision of a run of the old store is read, and of the run that froze no steps refused with its fix', async () => {
+    const { run } = await decidedOn(stage, 'tides');
+    assert.equal(run.id, 'tides');
+    await assert.rejects(
+      () => decidedOn(stage, 'notes'),
+      (err: Error) => err.message.includes('nemia delete runs/notes'),
+    );
   });
   s.test(
     '`nemia start` on a folder still on the former names starts under the new, naming each line to rename; renamed, it says nothing',
@@ -286,15 +306,15 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
         path.join(ROOT, 'repo'),
         '--no-worktree',
       ])) as StartedAnswer;
-      const write = runRecord(ROOT, said.id).workflow!.find((step) => step.name === 'write')!;
+      const write = stepsOfRecord(ROOT, said.id).find((step) => step.name === 'write')!;
       assert.deepEqual([write.disallowedTools, write.allowedTools], [['SendMessage'], ['Edit(**)']], 'the run started, its lists read');
       const text = (said.hints ?? []).join('\n');
       assert.ok(text.includes(`${path.join(dir, 'write.md')}: \`disallow:\` is read as \`disallowedTools:\``), text);
       assert.ok(text.includes(`${path.join(ROOT, 'workflows', 'agents', 'writer.md')}: \`allow:\` is read as \`allowedTools:\``), text);
       const run = runRecord(ROOT, said.id);
-      assert.equal(holdsAny(written(run.id).workflow[0], 'disallow', 'allow'), false, '`nemia start` writes no former name');
+      assert.equal(holdsAny(stepsOfRecord(ROOT, run.id)[0] ?? {}, 'disallow', 'allow'), false, '`nemia start` writes no former name');
       await stage.runWith(b.e, tickRun({ repo: ROOT }));
-      assert.equal(holdsAny(written(run.id).workflow[0], 'disallow', 'allow'), false, 'nor does the pass after it');
+      assert.equal(holdsAny(stepsOfRecord(ROOT, run.id)[0] ?? {}, 'disallow', 'allow'), false, 'nor does the pass after it');
 
       const sandboxed = path.join(ROOT, 'workflows', 'sandboxed');
       fs.mkdirSync(sandboxed);

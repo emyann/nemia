@@ -183,7 +183,7 @@ describe('what a step was told: its task cut back into the sections the run comp
       { design: 't-d', implement: 't-i' },
       {
         id: 'r-told',
-        workflow: steps,
+        stepsFiles: 'ab',
         after: ['parent-a1'],
         approvals: [{ step: 'design', try: 1, at: '2026-01-01T00:00:00Z', message: 'Go on.' }],
       },
@@ -205,7 +205,7 @@ describe('what a step was told: its task cut back into the sections the run comp
       artifactsContract('/a/implement'),
     ].join('\n');
     views = new Map([['t-i', { state: { brief: task } }]]) as unknown as Views;
-    parts = toldOf(record, 'implement', null, views, {} as PlaceService['Service']).taskParts ?? [];
+    parts = toldOf(record, 'implement', steps, views, {} as PlaceService['Service']).taskParts ?? [];
   });
   const findings = { type: 'array', items: { type: 'string' } };
   const design = {

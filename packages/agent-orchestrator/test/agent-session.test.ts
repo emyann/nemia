@@ -6,7 +6,7 @@
  * and its skills whole in its brief. And a table: a start that cannot tell a step its agent stops, and writes no run. The pure renderers
  * are tables in `rendering.test.ts`; an agent file's rules, in `src/agents/agents.test.ts`.
  */
-import { agentDirOf, runRecord } from '../testing.ts';
+import { agentDirOf, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -98,8 +98,7 @@ async function tick(id: string) {
 const specOf = (id: string) => stage.board().specs.find((s) => s.id === id) ?? assert.fail(`${id} was never filed`);
 
 /** The run `id`'s step `name` as its start froze it. */
-const frozen = (id: string, name: string) =>
-  (runRecord(ROOT, id).workflow ?? []).find((s) => s.name === name) ?? assert.fail(`${name} not frozen`);
+const frozen = (id: string, name: string) => stepsOfRecord(ROOT, id).find((s) => s.name === name) ?? assert.fail(`${name} not frozen`);
 
 describe('hire an agent and render its session: frozen at the start, rendered for Claude Code, filed with its flags, an edit reaching only a later run', () => {
   let dir!: string;

@@ -7,7 +7,7 @@
  * The path is read off the journal alone, so no harness is asked.
  */
 import { root } from '../../test/harness.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ const writeRun = (id: string, steps: Record<string, object>) =>
       brief: `The brief of ${id}`,
       createdAt: at(0),
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: PLAIN,
+      stepsFiles: keepSteps(root, PLAIN),
       steps,
     }),
   );

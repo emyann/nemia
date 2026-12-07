@@ -18,7 +18,7 @@ import { POLICY_REACH, type WordedRule } from './reach.verb.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { nemiaFence } from '../admission/fence.ts';
 import { createFactoryAt } from '../../testing.ts';
-import { attachWorkflowAt } from '../../testing.ts';
+import { attachWorkflowAt, keepSteps } from '../../testing.ts';
 import { confirmRule, readProposed, writeProposed } from '../auto/auto.store.ts';
 import { POLICY_PROPOSE } from '../auto/auto.verb.ts';
 import { ruleWords } from '../auto/auto.ts';
@@ -131,7 +131,7 @@ describe('`nemia policy reach`: which steps at their gate her rules can approve 
             createdAt: '2026-11-05T00:00:00.000Z',
             workflowDir: path.join(ROOT, 'no-such-workflow'),
             place: { kind: 'folder' },
-            workflow,
+            stepsFiles: keepSteps(ROOT, workflow),
             steps: {},
             gates: ['build'],
             factory: 'f',

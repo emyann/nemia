@@ -115,7 +115,7 @@ const declaredFields = (s: StepSpec) =>
  */
 const specOf = (run: Run, at: RunReading) =>
   ({
-    steps: (run.workflow ?? at.steps).map(specStepOf),
+    steps: at.steps.map(specStepOf),
     brief: run.brief,
     place: placeOf(run),
     repo: run.repo ?? null,

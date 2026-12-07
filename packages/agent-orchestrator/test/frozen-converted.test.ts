@@ -60,6 +60,8 @@ async function oldRun(kept = false) {
   fs.cpSync(frozenDir(root, hexes.workflow), path.join(own, 'workflow', hexes.workflow), { recursive: true });
   fs.cpSync(frozenDir(root, hexes.carried), path.join(own, 'carried', hexes.carried), { recursive: true });
   fs.cpSync(frozenDir(root, hexes.agent), path.join(own, 'agents', 'build'), { recursive: true });
+  for (const entry of fs.readdirSync(own, { recursive: true, withFileTypes: true }))
+    if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
   fs.mkdirSync(path.join(own, 'dependencies', '.claude-plugin'), { recursive: true });
   fs.writeFileSync(path.join(own, 'dependencies', '.claude-plugin', 'plugin.json'), '{"name":"nemia-dependencies"}\n');
   const { agentFiles: _, ...before } = record;
@@ -133,7 +135,6 @@ describe('the conversion of a run written before the frozen store', () => {
   test('a run whose copies cannot be read is left waiting, and the pass still converts the healthy run beside it and returns', async () => {
     const bad = await oldRun();
     const good = await oldRun();
-    fs.chmodSync(path.join(bad.own, 'agents', 'build'), 0o755);
     fs.symlinkSync(path.join(bad.own, 'agents', 'build', 'prompt.md'), path.join(bad.own, 'agents', 'build', 'link'));
     assert.deepEqual(await good.pass(), { converted: 1, aside: 1, waiting: 1 });
     assert.equal(runRecord(good.root, good.id).agentFiles?.build, good.hexes.agent, 'the healthy run is converted');

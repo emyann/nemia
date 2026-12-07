@@ -1,9 +1,10 @@
 /**
  * A factory's proposals, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
- * (`proposalsQuery`) and those that wait (`waitingProposalsQuery`), each a row of the list's `Table` (`ProposalRow`), none of its objects,
- * so the list reads whatever their number and size; one proposal whole (`proposalQuery`), its approval, its decline and the
- * proposal of its undo, the person's; and a definition a proposal changes as it stands now (`definitionNowQuery`), which its diff
- * reads until it applies. The board sends no session token, so every write is the person's.
+ * (`proposalsQuery`), each as the JSON list serves it, without its objects' specs; those that wait (`waitingProposalsQuery`),
+ * each a row of the list's `Table` (`ProposalRow`), so the sidebar's count reads none of their objects; one proposal whole
+ * (`proposalQuery`), its approval, its decline and the proposal of its undo, the person's; and a definition a proposal changes as it stands now
+ * (`definitionNowQuery`), which its diff reads until it applies. The board sends no session token, so every write is the
+ * person's.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
@@ -36,7 +37,7 @@ const waitingProposalsKey = (factory: string) => [...proposalsKey(factory), 'wai
 export const proposalKey = (factory: string, name: string) => ['proposal', factory, name] as const;
 
 /** A proposal as its list's row: its name, its phase, whether it widens access, its title, and when it was made. */
-export type ProposalRow = {
+type ProposalRow = {
   readonly name: string;
   readonly phase: ProposalPhase;
   readonly widens: boolean;
@@ -80,13 +81,14 @@ async function proposalRows(factory: string, fieldSelector?: string) {
 }
 
 /**
- * The proposals of the factory `factory`, in the api's order: polled, since an agent proposes and a run's end applies.
+ * The proposals of the factory `factory`, in the api's order, each as the JSON list serves it (no objects' specs, the lines each change
+ * adds and removes): polled, since an agent proposes and a run's end applies.
  * @param factory The factory's name.
  */
 export const proposalsQuery = (factory: string) =>
   queryOptions({
     queryKey: proposalsKey(factory),
-    queryFn: () => proposalRows(factory),
+    queryFn: async () => (await proposals.list(factory)).items,
     refetchInterval: () => pace(15_000),
   });
 

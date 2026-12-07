@@ -2,7 +2,7 @@
  * `nemia propose`, `nemia proposals approve|decline` and the session's token, against a stand-in api that answers the proposals' and the
  * roles' endpoints as `objects`' `Api` says and records every request: the token sent as `Authorization: Bearer` where
  * `WF_SESSION_TOKEN` holds one and no header otherwise; each object stamped with the version served now, absent where none is served;
- * an undo built from the proposal's `status.before` and the objects it made; approve and decline on their endpoints; a 403 and a 401
+ * an undo asked of the api, with the title and body the person gives; approve and decline on their endpoints; a 403 and a 401
  * refused with the exit code of every refusal; and `nemia apply` of a Role (created, then configured) and of a Proposal (refused,
  * naming `nemia propose`). The codes and the requests are asserted, never a sentence.
  */
@@ -55,7 +55,6 @@ const hire = (name: string, version: string, agent: string) => ({
 /** The hires served now, by name. */
 const HIRES: Record<string, ReturnType<typeof hire>> = {
   'tidy.build': hire('tidy.build', '7', 'implementer'),
-  'tidy.made': hire('tidy.made', '9', 'shipper'),
 };
 
 /** A proposal as the api serves it, of `spec`, at `phase`. */
@@ -66,27 +65,6 @@ const proposal = (name: string, phase: string, spec: unknown, extra: Record<stri
   spec,
   status: { phase, proposedBy: { agent: 'implementer' }, changes: [], widens: true, ...extra },
 });
-
-/** The proposal that applied, which `--undo` reads: it changed `tidy.build` and made `tidy.made`. */
-const APPLIED = proposal(
-  'implementer-old01',
-  'applied',
-  { objects: [], title: 'Tidy up' },
-  {
-    changes: [
-      { resource: 'hires', name: 'tidy.build', verb: 'update', access: 'same' },
-      { resource: 'hires', name: 'tidy.made', verb: 'create', access: 'widens' },
-    ],
-    before: [
-      {
-        apiVersion: 'nemia/v1',
-        kind: 'Hire',
-        metadata: { name: 'tidy.build', namespace: 'f1', resourceVersion: '3' },
-        spec: { workflow: 'tidy', step: 'build', agent: 'reviewer' },
-      },
-    ],
-  },
-);
 
 /** The roles written, by name. */
 const roles = new Map<string, unknown>();
@@ -122,7 +100,8 @@ function answer(method: string, url: string, body: unknown, authorization: strin
   }
   if (method === 'POST' && url === '/api/namespaces/f1/proposals')
     return [201, proposal('implementer-ab12c', 'waiting', body)] satisfies [number, unknown];
-  if (method === 'GET' && url === '/api/namespaces/f1/proposals/implementer-old01') return [200, APPLIED] satisfies [number, unknown];
+  if (method === 'POST' && url === '/api/namespaces/f1/proposals/implementer-old01/undo')
+    return [201, proposal('implementer-undo1', 'waiting', { objects: [], title: 'Undo implementer-old01' })] satisfies [number, unknown];
   if (method === 'GET' && url.startsWith('/api/namespaces/f1/proposals/')) return [404, { error: 'none' }] satisfies [number, unknown];
   const judged = /^\/api\/namespaces\/f1\/proposals\/([^/]+)\/(approve|decline)$/.exec(url);
   if (method === 'POST' && judged) {
@@ -300,22 +279,20 @@ test('with WF_SESSION_TOKEN unset or empty and no credential in the store, no re
   }
 });
 
-test('propose --undo: the objects as they stood before, at the version served now, and a delete of each the proposal made', async () => {
-  const { said, requests } = await sent(() => nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1']));
-  assert.equal(said.code, 0, said.err);
-  const post = requests.find((r) => r.method === 'POST' && r.path === '/api/namespaces/f1/proposals');
-  assert.deepEqual(post?.body, {
-    objects: [
-      {
-        apiVersion: 'nemia/v1',
-        kind: 'Hire',
-        metadata: { name: 'tidy.build', namespace: 'f1', resourceVersion: '7' },
-        spec: { workflow: 'tidy', step: 'build', agent: 'reviewer' },
-      },
-      { apiVersion: 'nemia/v1', kind: 'Hire', metadata: { name: 'tidy.made', namespace: 'f1', resourceVersion: '9' }, verb: 'delete' },
-    ],
-    title: 'Undo implementer-old01',
-  });
+test('propose --undo: one request to the undo endpoint, with the title and body the person gives and none where they give none', async () => {
+  const bare = await sent(() => nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1']));
+  assert.equal(bare.said.code, 0, bare.said.err);
+  assert.deepEqual(
+    bare.requests.map((r) => `${r.method} ${r.path}`),
+    ['GET /api/health', 'POST /api/namespaces/f1/proposals/implementer-old01/undo'],
+  );
+  assert.deepEqual(bare.requests[1]?.body, {});
+  assert.match(bare.said.out, /^proposals\/implementer-undo1 waiting\b/m);
+  const titled = await sent(() =>
+    nemia(['propose', '--undo', 'implementer-old01', '-n', 'f1', '--title', 'Put it back', '--body', 'Why.']),
+  );
+  assert.equal(titled.said.code, 0, titled.said.err);
+  assert.deepEqual(titled.requests[1]?.body, { title: 'Put it back', body: 'Why.' });
 });
 
 test('proposals approve and decline call their endpoints, each printing the phase it answered', async () => {

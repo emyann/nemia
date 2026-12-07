@@ -530,3 +530,42 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
     }
   });
 });
+
+describe('an applied proposal is undone by a new proposal of the caller, which waits for approval as any other', () => {
+  let applied!: Proposal;
+  let undone!: Proposal;
+  let after!: string;
+  beforeAll(async () => {
+    sessionRunning();
+    const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it twice.\n')] });
+    assert.equal(made.status, 201);
+    const name = ((await made.json()) as Proposal).metadata.name;
+    const approved = await ask(`${ns}/proposals/${name}/approve`, 'POST', {});
+    applied = (await approved.json()) as Proposal;
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    after = planText();
+    const res = await ask(`${ns}/proposals/${name}/undo`, 'POST', {}, token);
+    assert.equal(res.status, 201);
+    undone = (await res.json()) as Proposal;
+  });
+  test('waiting, titled for the proposal, proposed by the session, its object the one before at the version served now', async () => {
+    assert.equal(undone.status.phase, 'waiting');
+    assert.equal(undone.spec.title, `Undo ${applied.metadata.name}`);
+    assert.deepEqual(undone.status.proposedBy, { agent: 'implementer', run: RUN, step: 'design' });
+    assert.deepEqual(undone.spec.objects[0]?.spec, applied.status.before?.[0]?.spec);
+    const now = (await (await app().request(`${ns}/workflows/dev`)).json()) as { metadata: { resourceVersion?: string } };
+    assert.equal(undone.spec.objects[0]?.metadata.resourceVersion, now.metadata.resourceVersion);
+    assert.equal(planText(), after, 'nothing is written until it is approved');
+  });
+  test("a title and a body given are the new proposal's", async () => {
+    const res = await ask(`${ns}/proposals/${applied.metadata.name}/undo`, 'POST', { title: 'Put dev back', body: 'Why.' });
+    assert.equal(res.status, 201);
+    const made = (await res.json()) as Proposal;
+    assert.equal(made.spec.title, 'Put dev back');
+    assert.equal(made.spec.body, 'Why.');
+  });
+  test('REFUSED: an undo of a proposal that is waiting is 409', async () => {
+    const res = await ask(`${ns}/proposals/${undone.metadata.name}/undo`, 'POST', {});
+    assert.equal(res.status, 409);
+  });
+});

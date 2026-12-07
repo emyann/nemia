@@ -116,7 +116,7 @@
     },
     {
       "term": "propose",
-      "meaning": "`nemia propose -f <file|-> [-n <factory>] [--at approval|run-end] --title <line> [--body <text>]` (`apps/cli/src/objects/propose.ts`): the objects a file holds, read as `nemia apply -f` reads them, each stamped with the `resourceVersion` served now where the file says none, sent as one `ProposalCreate` for the person, or an agent whose roles let it, to approve; `--undo <proposal>` proposes back the objects as they stood before it applied (`status.before`) and the removal of each it made. Prints `proposals/<name> <phase>`, `(widens access)` where it does, and its board page, `/factories/<factory>/proposals/<name>`."
+      "meaning": "`nemia propose -f <file|-> [-n <factory>] [--at approval|run-end] --title <line> [--body <text>]` (`apps/cli/src/objects/propose.ts`): the objects a file holds, read as `nemia apply -f` reads them, each stamped with the `resourceVersion` served now where the file says none, sent as one `ProposalCreate` for the person, or an agent whose roles let it, to approve; `--undo <proposal>` asks the api to propose back the objects as they stood before it applied and the removal of each it made (`proposals.undo`, `undoProgram`), with an optional `--title` and `--body`. Prints `proposals/<name> <phase>`, `(widens access)` where it does, and its board page, `/factories/<factory>/proposals/<name>`."
     },
     {
       "term": "proposals approve|decline",

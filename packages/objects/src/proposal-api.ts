@@ -5,7 +5,7 @@
 import { Schema } from 'effect';
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/http-api';
 import { Conflict, Failed, Forbidden, Invalid, listQuery, Missing, Unauthorized } from './api-errors.ts';
-import { Proposal, ProposalCreate, ProposalList, ProposalListed } from './proposal.ts';
+import { Proposal, ProposalCreate, ProposalList, ProposalListed, ProposalUndo } from './proposal.ts';
 import { Table } from './table.ts';
 
 /** An object a namespace holds, by its namespace and its name. */
@@ -46,9 +46,8 @@ const proposalErrors = [Missing, Conflict, Invalid, Forbidden, Unauthorized, Fai
 
 /**
  * A factory's proposals, in its namespace: listed (and watched), read, made by any caller of the factory, approved by the person or by an
- * agent at auto whose roles grant the approval and every change, and declined by the person. Who calls is the request's session token
- * (`Authorization: Bearer`), none being the
- * person.
+ * agent at auto whose roles grant the approval and every change, declined by the person, and undone by a new proposal of any caller.
+ * Who calls is the request's session token (`Authorization: Bearer`), none being the person.
  */
 export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   HttpApiEndpoint.get('list', '/api/namespaces/:namespace/proposals', {
@@ -76,6 +75,15 @@ export class ProposalsGroup extends HttpApiGroup.make('proposals').add(
   }).annotate(
     OpenApi.Description,
     "Proposes a change of a factory's definitions or wiring, from any caller of the factory, who is read off the request's session token and never off the body. Answers the Proposal with a 201.",
+  ),
+  HttpApiEndpoint.post('undo', '/api/namespaces/:namespace/proposals/:name/undo', {
+    params: cardParams,
+    payload: ProposalUndo,
+    success: [ProposalObject.pipe(Schema.annotate({ httpApiStatus: 201 })), ProposalListedObject.pipe(HttpApiSchema.status(201))],
+    error: proposalErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Proposes undoing a factory's applied proposal: a new proposal, from the caller read off the request's session token, that puts back each object as it stood before (status.before) at its version now and removes each object the proposal made. Refused 409 for a proposal that has not applied. Answers the new Proposal with a 201.",
   ),
   HttpApiEndpoint.post('approve', '/api/namespaces/:namespace/proposals/:name/approve', {
     params: cardParams,

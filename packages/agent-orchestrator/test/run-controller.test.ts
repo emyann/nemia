@@ -135,6 +135,7 @@ const controlled = (
             seen.push(pass.runs.map((a) => a.run.id));
             handed.push(read);
             read = [];
+            clock.bell.ring();
           }),
         ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub), Effect.provideService(RunDoor, door)),
       );

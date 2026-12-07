@@ -5,9 +5,9 @@
  *
  * A run whose record is gone leaves the working set and is said gone, to the feed, the informer and the observed status. A run with
  * nothing filed that no one called off is only kept: the step across runs judges it under the cap (`store-step.verb.ts`). Every other run
- * is advanced with a `PassRead` over the working set, then judged as the api serves it (the informer) and its observed status written
- * (`runStatusesObserved`), which this controller alone writes. A run finished and owed nothing more leaves the working set there
- * (`leavesWorkingSet`, in the store step), its open mark closed.
+ * is advanced with a `PassRead` over the working set, then judged as the lists serve it and its observed status written
+ * (`runStatusesObserved`), which this controller alone writes, in every process. A run finished and owed nothing more leaves the
+ * working set there (`leavesWorkingSet`, in the store step), its open mark closed.
  */
 import { Cause, Data, Effect, Exit } from 'effect';
 import { over, unreadableJournal, type Engine } from '../runtime-client.ts';
@@ -23,9 +23,10 @@ import { unloadedFolder } from '../steps/steps.ts';
 import { hasStarted } from '../wait/wait.ts';
 import { runOver } from '../run-ending/run-ending.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
-import { dropInformed, Informer, informedJudgements, informerReadNow, keptStatus, type InformerMemo } from '../rest/informer.verb.ts';
-import { judgementOfRead, type ProgramsHeld, sameJudgement } from '../summary/judgement.verb.ts';
-import { runStatusesObserved } from '../run-status/run-status.verb.ts';
+import { dropInformed, Informer } from '../rest/informer.verb.ts';
+import { judgementOfRead, judgementsOf, type ProgramsHeld } from '../summary/judgement.verb.ts';
+import { type Judged, runStatusesObserved } from '../run-status/run-status.verb.ts';
+import { statusCacheControlled } from '../run-status/status-cache.store.ts';
 import { advancePass, type Advanced } from './advance.verb.ts';
 import type { RunRead } from './told.verb.ts';
 import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } from './working-set.verb.ts';
@@ -36,23 +37,16 @@ import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } fr
  */
 class Unjudged extends Data.TaggedError('Unjudged')<UnjudgedWhy> {}
 
-/** What a batch of judgements holds so far: each run advanced, each run left unjudged with why, and the reads the informer judges by. */
+/** What a batch of judgements holds so far: each run advanced, each run left unjudged with why, and the reads each is judged by. */
 export type Judging = {
   done: Map<string, Advanced>;
   unjudged: Map<string, UnjudgedWhy>;
-  /**
-   * The read of each run advanced without acting, which the informer's judgement of it is made off (`judgementOfRead`): kept only where
-   * there is an informer.
-   */
-  reads?: Map<string, RunRead>;
+  /** The read of each run advanced without acting, which the judgement the status is recorded from is made off (`judgementOfRead`). */
+  reads: Map<string, RunRead>;
 };
 
-/**
- * An empty `Judging`, which keeps the runs' reads only where the process keeps an informer.
- * @param informer The informer the process keeps, if any.
- */
-export const judgingOf = (informer: InformerMemo | undefined) =>
-  ({ done: new Map(), unjudged: new Map(), ...(informer ? { reads: new Map() } : {}) }) satisfies Judging;
+/** An empty `Judging`. */
+export const judgingOf = () => ({ done: new Map(), unjudged: new Map(), reads: new Map() }) satisfies Judging;
 
 /**
  * A run's full pass (`advancePass`), the pass's reads (`PassRead`) handed on: what it advanced, what holds it out of rest, and what it
@@ -83,7 +77,7 @@ const fullPass = Effect.fnUntraced(function* (e: Engine, run: Run, pass: PassRea
 export const judged = (e: Engine, judging: Judging, pass: PassRead, run: Run, slot?: RunSlot) =>
   fullPass(e, run, pass, slot).pipe(
     Effect.map(({ advanced, read, acted }) => {
-      if (judging.reads && !acted) judging.reads.set(run.id, read);
+      if (!acted) judging.reads.set(run.id, read);
       judging.done.set(run.id, advanced);
       judging.unjudged.delete(run.id);
       return advanced;
@@ -118,56 +112,46 @@ export const kept = (ws: WorkingSet, judging: Judging) => {
 };
 
 /**
- * Each run of `runs` judged as the api serves it (`informedJudgements`), once the batch has advanced it, and kept in this process's
- * informer for the requests that read it: a run the batch left unjudged leaves it. Where the process keeps an informer, then each run's
- * observed status is written where it differs from the record (`runStatusesObserved`), the record of a run `gone` removed. Answers
- * what the informer holds of each run now.
+ * Each run of `runs` judged as the lists serve it, off what the batch read of it (`judgementOfRead`) or, for a run it acted on, off one
+ * listing (`judgementsOf`), and its observed status written where it differs from the record (`runStatusesObserved`), the record of a
+ * run `gone` removed. This controller alone writes the record, whatever the process: the lists are served from it. A run the batch left
+ * unjudged is recorded as so. Answers the runs whose status is written as finished.
  * @param e The engine the runs are judged through.
- * @param informer The informer the process keeps.
  * @param ws The working set, whose open runs are the listing the judgements read.
  * @param runs The runs the batch judged.
- * @param judging What the batch judged.
- * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
+ * @param judging What the batch judged and read.
  * @param gone The runs the store no longer has.
  */
-export const informedAndObserved = Effect.fn('informedAndObserved')(function* (
+export const observed = Effect.fn('observed')(function* (
   e: Engine,
-  informer: InformerMemo,
   ws: WorkingSet,
   runs: readonly Run[],
   { unjudged, reads }: Judging,
-  verify: boolean,
   gone: ReadonlySet<string>,
 ) {
   const home = yield* StoreRoot;
   const git = standingReader(yield* standingSnapshot());
   const listing = openRuns(ws);
-  const read = yield* informerReadNow(
-    e,
-    informer,
-    verify,
-    git,
-    sameJudgement,
-    runs.map((run) => run.id),
-  );
   const programs: ProgramsHeld = {};
-  for (const run of runs) if (unjudged.has(run.id)) read.drop(run);
-  const informed = yield* informedJudgements(
-    e,
-    home,
-    runs.filter((run) => !unjudged.has(run.id)),
-    read,
-    git,
-    () => listing,
-    (run) => {
-      const own = reads?.get(run.id);
-      return own === undefined ? Effect.succeed(undefined) : judgementOfRead(e, home, run, own, git, () => listing, programs);
-    },
+  const judged = new Map<string, Judged>();
+  const rest: Run[] = [];
+  for (const run of runs) {
+    const why = unjudged.get(run.id);
+    if (why !== undefined) {
+      judged.set(run.id, { unjudged: why.why, steps: [] });
+      continue;
+    }
+    const own = reads.get(run.id);
+    const one = own === undefined ? undefined : yield* judgementOfRead(e, home, run, own, git, () => listing, programs);
+    if (one === undefined) rest.push(run);
+    else judged.set(run.id, one);
+  }
+  if (rest.length > 0) for (const [id, one] of (yield* judgementsOf(e, home, rest, git, () => listing)).runs) judged.set(id, one);
+  return yield* runStatusesObserved(e, runs, judged, Date.now(), gone).pipe(
+    Effect.catchCause((cause) =>
+      Effect.as(Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`), new Set<string>()),
+    ),
   );
-  yield* runStatusesObserved(e, informer, runs, informed.runs, Date.now(), gone).pipe(
-    Effect.catchCause((cause) => Effect.logWarning(`the runs' observed status was not recorded on this pass: ${Cause.pretty(cause)}`)),
-  );
-  return informed;
 });
 
 /** What a reconcile of a batch of runs tells the controller: the runs to look at again by the clock, and whether the store step is due. */
@@ -263,27 +247,24 @@ const finishing = Effect.fnUntraced(function* (
 /**
  * The runs `ids` reconciled: each read from the store (its stamp first, so a write between the two is read as changed next time), those
  * the store no longer has taken out of the working set, those with something filed or called off judged, the rest kept for the step
- * across runs; and where the process keeps an informer, the runs judged laid on it with their observed status written. A run
- * finished whose status is written is handed to the sweeps (`finishing`) and leaves in the store step once they have done.
+ * across runs; and the runs judged have their observed status written, whatever the process. A run finished whose status is written is
+ * handed to the sweeps (`finishing`) and leaves in the store step once they have done.
  * @param e The engine the runs are judged through.
  * @param ws The working set the runs are kept in.
  * @param ids The runs to reconcile.
- * @param verify Whether each run the informer answers is judged afresh too (`WF_VERIFY_REST`).
  */
-export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: WorkingSet, ids: readonly string[], verify: boolean) {
+export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: WorkingSet, ids: readonly string[]) {
+  yield* statusCacheControlled();
   const informer = yield* Informer;
   const { batch, gone } = yield* loaded(ws, ids, (id) => {
     if (informer) dropInformed(informer, id);
   });
   const started = batch.filter((run) => hasStarted(run) || run.cancelledAt !== undefined);
-  const judging = judgingOf(informer);
+  const judging = judgingOf();
   const moved = started.length > 0 ? yield* judgedEach(e, ws, judging, started) : { signal: false, again: [] };
-  if (informer && (started.length > 0 || gone.size > 0)) {
-    const informed = yield* informedAndObserved(e, informer, ws, started, judging, verify, gone);
-    yield* finishing(ws, judging, started, (run) => {
-      const one = informed.runs.get(run.id);
-      return one !== undefined && 'judgement' in one && keptStatus(informer, run.id, one.judgement)?.finished === true;
-    });
-  } else if (!informer) yield* finishing(ws, judging, started, () => true);
+  if (started.length > 0 || gone.size > 0) {
+    const finished = yield* observed(e, ws, started, judging, gone);
+    yield* finishing(ws, judging, started, (run) => finished.has(run.id));
+  }
   return { again: moved.again, signal: moved.signal || batch.length > started.length || gone.size > 0 } satisfies Reconciled;
 });

@@ -6,6 +6,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { statusHead, statusReplay } from '../run-status/status-cache.store.ts';
 import { changesOf, WATCHED_KINDS, type KindChange, type RowSeen, type WatchedKind } from './kind-watch.ts';
 
 /** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
@@ -21,10 +22,12 @@ export const prefixesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind]
  * The changes after revision `after` to the objects of `kind`: each object, or each of a namespace, whose records moved, as it is sent
  * (`changesOf`), with the keyspace head the replay holds to; or why a watch cannot start there — `gone`, a revision compaction removed
  * (410), `ahead`, one past the head (400).
+ * A Run's changes are read off the status cache (`statusReplay`), with no read of the store.
  * @param kind The kind watched.
  * @param after The revision the watch starts after.
  */
 export const kindReplay = Effect.fn('kindReplay')(function* (kind: WatchedKind, after: number) {
+  if (kind === 'Run') return (yield* statusReplay(after)) satisfies KindReplay;
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const rows: (RowSeen & { readonly prefix: string })[] = [];
@@ -52,4 +55,13 @@ export const keyspaceHead = Effect.fn('keyspaceHead')(function* () {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   return yield* keyspace.head;
+});
+
+/**
+ * The head a watch of `kind` holds to and a list of it stands at: the status cache's for a Run (no read of the store), the keyspace's
+ * of the store `StoreRoot` names for any other kind.
+ * @param kind The kind watched.
+ */
+export const kindHead = Effect.fn('kindHead')(function* (kind: WatchedKind) {
+  return kind === 'Run' ? yield* statusHead() : yield* keyspaceHead();
 });

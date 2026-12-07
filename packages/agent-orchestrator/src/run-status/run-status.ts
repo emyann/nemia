@@ -8,25 +8,9 @@
  * `run-status.store.ts` (kept) and `run-status.verb.ts` (observed).
  */
 import { isObject } from 'effect/Predicate';
-import { RUN_STATES, type Run as RunObject, type RunClock } from 'objects';
+import { RUN_STATES, type Run as RunObject, type RunClock, type RunState, type RunUnjudged } from 'objects';
 import type { MeasuredToNow } from '../../contracts/measured-to-now.contract.ts';
 import type { ClockNow, ClockPart } from '../../contracts/run-clock.contract.ts';
-import type { StatusKept } from '../../contracts/status-kept.contract.ts';
-
-/**
- * How long a status the pass kept for a finished run stands without the run being observed again, in ms: the backstop for what no write
- * announces, a folder removed by hand. Each run's mark expires on its own, so no pass observes every finished run at once.
- */
-export const STATUS_BACKSTOP = 10 * 60_000;
-
-/**
- * Whether the pass keeps a run's observed status as recorded or observes the run again: kept only where the run's last record says it is
- * finished, the informer still holds the judgement it was built on, the keyspace holds the record at the revision the pass left it at, and
- * the backstop has not passed.
- * @param inputs What the pass knows of the run before it builds its status.
- */
-export const statusKept: StatusKept = (inputs) =>
-  inputs.finished && inputs.sameJudgement && inputs.revisionHeld && inputs.withinBackstop ? 'keep' : 'observe';
 
 /**
  * A going run's clock as measured at `at` (epoch ms), and the part of it that grows while nothing else of the status moves: what a read
@@ -34,12 +18,36 @@ export const statusKept: StatusKept = (inputs) =>
  */
 type ClockAnchor = { readonly at: number; readonly growing: ClockPart };
 
-/** A run's observed status as the keyspace holds it: its spec and status, and the anchor of a run whose clock is measured to the read. */
+/** What a record keeps of the run's metadata: the whole of what a list serves of it but the revision, which is the record's own. */
+export type RecordMetadata = {
+  readonly name: string;
+  readonly namespace: string;
+  readonly creationTimestamp: string;
+  readonly labels: Readonly<Record<string, string>>;
+};
+
+/**
+ * A run's observed status as the keyspace holds it: its metadata, its spec and status, and the anchor of a run whose clock is measured to
+ * the read. The whole of the object a list serves of the run, but its `resourceVersion`.
+ */
 export type StatusRecord = {
+  readonly metadata: RecordMetadata;
   readonly spec: RunObject['spec'];
   readonly status: RunObject['status'];
   readonly anchor?: ClockAnchor;
 };
+
+/**
+ * A run the pass could not judge, as the keyspace holds it in place of a status: its metadata, why it has none, each step's word and the
+ * state a list counts it in. A list serves it under `unjudged`, with no run read.
+ */
+export type UnjudgedRecord = {
+  readonly metadata: RecordMetadata;
+  readonly unjudged: { readonly error: string; readonly steps: NonNullable<RunUnjudged['steps']>; readonly state: RunState };
+};
+
+/** What a record of `/registry/runstatus/` holds: a status, or a run left unjudged. */
+export type StatusDoc = StatusRecord | UnjudgedRecord;
 
 /**
  * Whether the frame of a run in `state` (its status's `state`, undefined where the status carries no frame) has its `wallMs` and `clock`
@@ -80,9 +88,15 @@ const runStateOf = (word: unknown) => RUN_STATES.find((s) => s === word);
  * @param growing The part of the run's clock that grows at `at`.
  */
 export const observedRecordOf = (object: RunObject, at: number, growing: ClockPart) => {
-  const { spec, status } = object;
+  const { spec, status, metadata } = object;
   const going = measuredToNow(runStateOf(status.state)) && status.clock !== null && status.clock !== undefined;
-  return { spec, status, ...(going ? { anchor: { at, growing } } : {}) } satisfies StatusRecord;
+  const kept: RecordMetadata = {
+    name: metadata.name,
+    namespace: metadata.namespace ?? 'default',
+    creationTimestamp: metadata.creationTimestamp,
+    labels: metadata.labels,
+  };
+  return { metadata: kept, spec, status, ...(going ? { anchor: { at, growing } } : {}) } satisfies StatusRecord;
 };
 
 /** `value` as text with every object's keys sorted and its undefined members left out, so two equal values are one text. */
@@ -143,3 +157,10 @@ export const servedStatus = (record: StatusRecord, asOf: number | undefined) => 
  * @param record The run's observed status.
  */
 export const stateOfRecord = (record: StatusRecord) => runStateOf(record.status.state);
+
+/**
+ * The state a document of `/registry/runstatus/` puts its run in: its status's, or the one an unjudged run is counted in. A status that
+ * says none puts the run in `waiting`, as a run not begun is.
+ * @param doc The record's document.
+ */
+export const stateOfDoc = (doc: StatusDoc) => ('unjudged' in doc ? doc.unjudged.state : (stateOfRecord(doc) ?? 'waiting'));

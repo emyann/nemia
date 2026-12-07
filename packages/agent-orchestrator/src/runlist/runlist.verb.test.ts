@@ -18,7 +18,9 @@ import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven, runOver } from '../../test/placed.ts';
+import { Effect } from 'effect';
 import { runList, type RunQuery } from '../run-list/run-list.verb.ts';
+import { runStatusesViewed } from '../run-status/run-status.verb.ts';
 import type { RunList } from 'objects';
 import { kindOf } from '../run-state/run-state.ts';
 import { judgedNow } from '../summary/summary.verb.ts';
@@ -27,7 +29,6 @@ import { Invalid } from '../refusal/refusal.ts';
 import { passStanding } from '../standing/standing.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import { metered } from '../meter/tally.store.ts';
-import { informerMemo } from '../rest/informer.verb.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-runlist-');
@@ -122,14 +123,11 @@ const aWaiting = async () => {
 /** A person's cancellation of the run `id`, written beside its record as `nemia cancel` writes it. */
 const cancelled = (id: string, at: number) => plantMarker(ROOT, id, 'cancelled', new Date(at).toISOString());
 
-const cold = () => ({ runs: informerMemo() });
-
-/** The RunList `query` asks, read through `kept`, verified as `env` says. */
-const list = async (query: RunQuery = {}, kept = cold(), env: Env = ENV) =>
-  await runWith(
-    e(),
-    runList(e(), { home: ROOT, memo: kept.runs, verify: env.WF_VERIFY_REST === '1' }, { memo: { said: new Map() } }, query),
-  );
+/**
+ * The RunList `query` asks, from the status cache of a process that runs no controller: the runs it has no record of, or finds not
+ * finished, are judged and recorded first (`runStatusesViewed`), as the lists of such a process are.
+ */
+const list = async (query: RunQuery = {}) => await runWith(e(), Effect.andThen(runStatusesViewed(e()), runList(query)));
 
 const rowsOf = (answer: RunList) =>
   answer.items.map((item) => ({ ...item.status, id: item.metadata.name, createdAt: item.metadata.creationTimestamp }));
@@ -491,40 +489,6 @@ test('the finished runs page by when their work stopped, not by when they were c
     (await finishedPage({ limit: 2, continue: first.metadata.continue })).map((run) => run.id),
     [b],
   );
-});
-
-const copies = (text: string, n: number) => {
-  for (let i = 0; i < n; i++) {
-    const id = `cp-${String(i).padStart(3, '0')}`;
-    plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...JSON.parse(text), id })}\n`);
-  }
-};
-
-test('a warm read by state costs the records of the runs still moving alone: as many with two hundred finished runs as with one', async (t) => {
-  seeded(t);
-  const model = await aFinished();
-  await aWaiting();
-  await anInFlight();
-  const kept = cold();
-  const unverified = { ...ENV, WF_VERIFY_REST: '0' };
-  const asked = { fieldSelector: 'status.state!=finished' };
-  const warm = async () => {
-    await list(asked, kept, unverified);
-    return (await metered(() => list(asked, kept, unverified))).tallies?.records;
-  };
-
-  const few = await warm();
-  copies(recordText(ROOT, runKey(model)) ?? '', 200);
-  const many = await warm();
-  assert.equal(few, 1, 'the run in flight alone, which is at rest in no memo: no record is read again for a clock');
-  assert.equal(many, few, "a warm read reads no finished run's record, however many there are");
-
-  const warmed = await list(asked, kept, unverified);
-  const fresh = await list(asked);
-  assert.equal(fresh.metadata.counts?.finished, 201, 'the fixture holds two hundred and one finished runs');
-  assert.deepEqual(warmed, fresh, "the warm answer is a cold read's own: nothing the board shows changes");
-  const page = await metered(() => list({ fieldSelector: 'status.state=finished', limit: 9 }, kept, unverified));
-  assert.equal(page.tallies?.records, few, "a warm page of the finished runs reads no finished run's record");
 });
 
 test('a run held until a run that never succeeds waits on a person since the hold was placed', async (t) => {

@@ -39,8 +39,6 @@ import { ungrantedOf, ungrantedSwept } from '../role/ungranted.verb.ts';
 import { conflictsNow } from '../factory/applied/applied.verb.ts';
 import { addsMissingNow } from '../library/library.verb.ts';
 import { passStanding, standingReader, standingSnapshot } from '../standing/standing.verb.ts';
-import { Informer } from '../rest/informer.verb.ts';
-import { runOver } from '../run-ending/run-ending.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { passParents } from '../views/views.verb.ts';
 import { inboxNow, releasedThrough, startQueued, type RunReleased } from '../inbox/inbox.verb.ts';
@@ -54,7 +52,7 @@ import { ProposalsAct } from '../apply/act.verb.ts';
 import type { RunState } from '../apply/apply.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { freeable } from '../forget/prune/prune.ts';
-import { informedAndObserved, judged, judgingOf, kept } from './reconcile.verb.ts';
+import { judged, judgingOf, kept, observed } from './reconcile.verb.ts';
 import { leavesWorkingSet, openRuns, dropped, type WorkingSet } from './working-set.verb.ts';
 import type { PauseStanding } from '../pause/pause.ts';
 
@@ -199,12 +197,11 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
 /**
  * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
  * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds (no record is
- * decoded). Where the process keeps no informer no status is written, and the one unfinished run is one the working set has judged and
- * found not over. A run that finished keeps its mark until it leaves the working set,
+ * decoded). A run that finished keeps its mark until it leaves the working set,
  * and one may still have a stale status for a moment after a retry, so a mark of a finished run is no difference. Dies naming the runs
  * on a difference: a write that named a run without marking it would leave the run unreconciled for good.
  */
-const marksVerified = Effect.fnUntraced(function* (ws: WorkingSet, informed: boolean) {
+const marksVerified = Effect.fnUntraced(function* () {
   const door = (yield* RunDoor).runs;
   const marked = new Set(yield* door.opened());
   const ids = yield* door.ids();
@@ -212,9 +209,7 @@ const marksVerified = Effect.fnUntraced(function* (ws: WorkingSet, informed: boo
   const finished = (id: string) => {
     const outcome = held.get(id)?.record.status.outcome;
     if (outcome !== undefined && outcome !== null) return true;
-    if (informed) return false;
-    const advanced = ws.advanced.get(id);
-    return advanced === undefined || runOver(advanced.status);
+    return false;
   };
   const unmarked = ids.filter((id) => !marked.has(id) && !finished(id));
   const known = new Set(ids);
@@ -328,12 +323,11 @@ export const storeStep = Effect.fn('storeStep')(function* (
   { repo, verify, readiness, nemia }: StoreStepOptions,
 ) {
   const home = yield* StoreRoot;
-  const informer = yield* Informer;
   const config = yield* StoreConfig;
   yield* liftedLapsed();
   const ran = yield* tried(() => ceilings(config));
   yield* tried(() => within('act', () => recordCeilings(home, ran)));
-  if (verify) yield* marksVerified(ws, informer !== undefined);
+  if (verify) yield* marksVerified();
   const runs = openRuns(ws);
   noteSeen({ runs: runs.length });
   const pause = yield* tried(() => readPause(home));
@@ -345,13 +339,13 @@ export const storeStep = Effect.fn('storeStep')(function* (
     Effect.map((held) => held.map((one) => one.record)),
     Effect.orElseSucceed(() => undefined),
   );
-  const judging = judgingOf(informer);
+  const judging = judgingOf();
   const standing = ws.stood ?? (yield* passStanding(runs, ws.standing));
   ws.stood = undefined;
   const read = passRead(home, e, runs, config, standing, yield* passRevisions());
   const { counted, waiting } = yield* waitingJudged(e, ws, judging, read, ran.runs);
   kept(ws, judging);
-  if (informer && waiting.length > 0) yield* informedAndObserved(e, informer, ws, waiting, judging, verify, new Set());
+  if (waiting.length > 0) yield* observed(e, ws, waiting, judging, new Set());
   const released = releasedThrough(e, passParents());
   yield* withinEffect('act', assigneesEnded(e, home, ws));
   const inbox = yield* inboxOfStep(ws, released);

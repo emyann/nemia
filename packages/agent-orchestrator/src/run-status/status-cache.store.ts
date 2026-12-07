@@ -1,0 +1,265 @@
+/**
+ * The serving memory of the runs' observed status, as Kubernetes' watch cache is the apiserver's: every run's last status record of
+ * `/registry/runstatus/`, finished runs included, which the run controller alone writes (`runStatusesWritten`). A process that serves
+ * gives one (`statusCacheLayer`); it is filled once by a list of the prefix, which returns the records and the head together, and then
+ * followed by the keyspace's changes since its head (`since`), applied in revision order (`statusChangeApplied`). A write under the
+ * prefix wakes the loop (`StoreWrites`, through `paced`), and a backstop reads the changes anyway, for a write no event reaches (another
+ * process). A request waits on the fill and then reads memory alone: the runs' lists and their watch (`statusSnapshot`, `statusReplay`,
+ * `statusHead`) make no read of the store.
+ *
+ * What it holds of a record is its text, to decode a page from, and its row (`statusRowOf`), to select, count, order and page by. A
+ * delete leaves a tombstone, kept for the last `TOMBSTONES` deletes, so a watch can still say a run was deleted; a revision below the
+ * oldest history the memory holds is refused `gone`, as Kubernetes answers a `resourceVersion` it no longer retains (410). A process that
+ * gives none reads the records once for the read that asks (`statusSnapshot`), and follows nothing.
+ *
+ * In memory alone, a cache of what the keyspace holds and never a source of truth: a process starts with none, and a keyspace that
+ * refuses the watch (`since` answers `gone` or `ahead`) fills it again whole. A record written before the record held the run's metadata
+ * is read with its run, once, at the fill. A store: it reads the keyspace and holds process memory.
+ */
+import { Context, Effect, Latch, Layer, type Duration } from 'effect';
+import { StoreRoot } from '../config/root.store.ts';
+import { RunId } from '../record/record.model.ts';
+import { watchStart } from '../keyspace/keyspace.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import type { KindChange } from '../list-watch/kind-watch.ts';
+import { runMetadataOf } from '../object/run.verb.ts';
+import { paced } from '../forget/prune/free.verb.ts';
+import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { recordIn } from './run-status.store.ts';
+import type { StatusDoc } from './run-status.ts';
+import { statusChangeApplied, statusRowOf, type StatusRow } from './status-cache.ts';
+
+/** How many deletes the memory remembers, to say a run was deleted to a watch that resumes from before it. */
+const TOMBSTONES = 4096;
+
+/** One record the memory holds: its text, and its row. */
+export type StatusEntry = { readonly text: string; readonly row: StatusRow };
+
+/** A delete the memory remembers: its revision, the revision its record was made at, and the text it held. */
+type Tombstone = { readonly revision: number; readonly createRevision: number; readonly was: string };
+
+/**
+ * What a process holds of the runs' status: each run's entry by its id, the deletes it remembers, the revision it has read the keyspace
+ * to (`head`), the oldest revision a watch may resume from (`floor`), and the gate a read waits at until the fill ends.
+ */
+export type StatusCache = {
+  readonly entries: Map<string, StatusEntry>;
+  readonly tombstones: Map<string, Tombstone>;
+  head: number;
+  floor: number;
+  started: boolean;
+  /** Whether this process runs the run controller, which writes the records the cache follows (`statusCacheControlled`). */
+  controlled: boolean;
+  readonly synced: Latch.Latch;
+  readonly backstop: Duration.Input;
+};
+
+const cacheOf = (backstop: Duration.Input) =>
+  ({
+    entries: new Map(),
+    tombstones: new Map(),
+    head: 0,
+    floor: 0,
+    started: false,
+    controlled: false,
+    synced: Latch.makeUnsafe(false),
+    backstop,
+  }) satisfies StatusCache;
+
+/**
+ * This process's status cache, a `Context.Reference` whose default is none: a process that serves gives one (`statusCacheLayer`), and a
+ * program given none reads the records once for each read that asks.
+ */
+export const RunStatusCache = Context.Reference<StatusCache | undefined>('agent-orchestrator/RunStatusCache', {
+  defaultValue: () => undefined,
+});
+
+/**
+ * One cache for a process, made by its layer: the api gives one per app, read by every request alike.
+ * @param backstop How often the cache reads the keyspace's changes whatever a write woke: the least a write by another process waits.
+ */
+export const statusCacheLayer = (backstop: Duration.Input) => Layer.sync(RunStatusCache, () => cacheOf(backstop));
+
+/** The entry of a record's `text` at `revision`: undefined where it reads as no record, or holds no metadata (`legacy`, in the fill). */
+const entryOf = (text: string, revision: number, createRevision: number, doc: StatusDoc | null) =>
+  doc === null ? undefined : ({ text, row: statusRowOf(doc, revision, createRevision) } satisfies StatusEntry);
+
+/**
+ * `doc`, a record written before records held the run's metadata, with the metadata of its run read now; undefined where the run is
+ * gone.
+ */
+const legacyRead = Effect.fnUntraced(function* (id: string, doc: StatusDoc) {
+  const run = yield* Effect.flatMap(RunDoor, (door) => door.runs.find(RunId.read(id)));
+  if (run === undefined) return undefined;
+  const { name, namespace, creationTimestamp, labels } = runMetadataOf(run);
+  return { ...doc, metadata: { name, namespace, creationTimestamp, labels } } satisfies StatusDoc;
+});
+
+/** The cache filled whole: every record of the prefix listed at once, with the head they were read at. */
+const filled = Effect.fnUntraced(function* (cache: StatusCache) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const { records, revision } = yield* keyspace.list(RUNSTATUS_PREFIX);
+  const entries = new Map<string, StatusEntry>();
+  for (const { key, value, revision: at, createRevision } of records) {
+    const id = key.slice(RUNSTATUS_PREFIX.length);
+    const doc = recordIn(value);
+    if (doc === null) continue;
+    if ('metadata' in doc && doc.metadata !== undefined) {
+      const entry = entryOf(value, at, createRevision, doc);
+      if (entry !== undefined) entries.set(id, entry);
+      continue;
+    }
+    const patched = yield* legacyRead(id, doc);
+    if (patched === undefined) continue;
+    entries.set(id, { text: JSON.stringify(patched), row: statusRowOf(patched, at, createRevision) });
+  }
+  cache.entries.clear();
+  for (const [id, entry] of entries) cache.entries.set(id, entry);
+  cache.tombstones.clear();
+  cache.head = revision;
+  cache.floor = revision;
+  yield* cache.synced.open;
+});
+
+/** A delete remembered, the oldest forgotten once the cache holds more than `TOMBSTONES`, the floor above what was forgotten. */
+const tombstoned = (cache: StatusCache, id: string, tombstone: Tombstone) => {
+  cache.tombstones.delete(id);
+  cache.tombstones.set(id, tombstone);
+  while (cache.tombstones.size > TOMBSTONES) {
+    const [oldest] = cache.tombstones;
+    if (oldest === undefined) break;
+    cache.tombstones.delete(oldest[0]);
+    cache.floor = Math.max(cache.floor, oldest[1].revision);
+  }
+};
+
+/**
+ * The cache brought up to the keyspace's head: the changes since its head applied, or the whole read again where the keyspace refuses
+ * them.
+ */
+export const caughtUp = Effect.fnUntraced(function* (cache: StatusCache) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home));
+  const read = yield* keyspace.since(cache.head, RUNSTATUS_PREFIX);
+  if ('refused' in read) return yield* filled(cache);
+  for (const change of read.changes) {
+    const id = change.key.slice(RUNSTATUS_PREFIX.length);
+    const held = cache.entries.get(id)?.row.revision ?? cache.tombstones.get(id)?.revision ?? null;
+    const action = statusChangeApplied(held, { revision: change.revision, deleted: change.deleted });
+    if (action === 'skip') continue;
+    if (action === 'tombstone') {
+      const was = cache.entries.get(id);
+      cache.entries.delete(id);
+      tombstoned(cache, id, { revision: change.revision, createRevision: change.createRevision, was: was?.text ?? '' });
+      continue;
+    }
+    const entry = entryOf(change.value, change.revision, change.createRevision, recordIn(change.value));
+    if (entry === undefined) continue;
+    cache.tombstones.delete(id);
+    cache.entries.set(id, entry);
+  }
+  cache.head = Math.max(cache.head, read.head);
+});
+
+/**
+ * Says that this process runs the run controller, whose records the cache follows: a list of it is then never judged on demand
+ * (`runStatusesViewed`).
+ */
+export const statusCacheControlled = Effect.fnUntraced(function* () {
+  const cache = yield* RunStatusCache;
+  if (cache !== undefined) cache.controlled = true;
+});
+
+/**
+ * Whether this process runs the run controller (`statusCacheControlled`); false where it keeps no cache.
+ */
+export const statusCacheIsControlled = Effect.fnUntraced(function* () {
+  return (yield* RunStatusCache)?.controlled === true;
+});
+
+/**
+ * The cache's loop started where it is not yet: one fiber, which fills it and then follows the keyspace for as long as the process runs
+ * (`paced`, woken by a write under the prefix, its backstop `cache.backstop`). A failed pass is said once and tried again at the backstop.
+ * @param cache The process's cache.
+ */
+export const statusCacheStarted = Effect.fnUntraced(function* (cache: StatusCache) {
+  if (cache.started) return;
+  cache.started = true;
+  yield* Effect.forkDetach(
+    paced(() => (Latch.isOpen(cache.synced) ? caughtUp(cache) : filled(cache)), {
+      every: cache.backstop,
+      words: 'The runs status memory could not be brought up to date',
+      wakes: { under: [RUNSTATUS_PREFIX] },
+    }),
+  );
+});
+
+/**
+ * The cache a read is answered from, ready: the process's, started and waited on until it is filled; or, in a process that gives none,
+ * one filled for this read alone.
+ */
+const readied = Effect.fnUntraced(function* () {
+  const held = yield* RunStatusCache;
+  if (held === undefined) {
+    const own = cacheOf('1 hour');
+    yield* filled(own);
+    return own;
+  }
+  yield* statusCacheStarted(held);
+  yield* held.synced.await;
+  return held;
+});
+
+/**
+ * The cache's memory of each run's status, by the run's id, with the head it stands at: what a list is answered from. A read makes none
+ * of the store's.
+ */
+export const statusSnapshot = Effect.fnUntraced(function* () {
+  const cache = yield* readied();
+  return { entries: cache.entries as ReadonlyMap<string, StatusEntry>, head: cache.head };
+});
+
+/** The revision the cache has read the keyspace to: where a list read from it stands, and what a watch of the runs holds to. */
+export const statusHead = Effect.fnUntraced(function* () {
+  return (yield* readied()).head;
+});
+
+/** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
+export type StatusReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
+
+/**
+ * The changes to the runs after revision `after`, read from the cache alone: each run whose record moved, as it is sent, ADDED where
+ * its record was made after `after`, DELETED a run whose delete is remembered; or why a watch cannot start there — `gone`, a revision
+ * the cache no longer retains (410), `ahead`, one past its head (400).
+ * @param after The revision the watch starts after.
+ */
+export const statusReplay = Effect.fnUntraced(function* (after: number) {
+  const cache = yield* readied();
+  const start = watchStart(after, cache.floor, cache.head);
+  if ('refused' in start) return start satisfies StatusReplay;
+  const changes: KindChange[] = [];
+  for (const [id, { row }] of cache.entries)
+    if (row.revision > after)
+      changes.push({
+        namespace: null,
+        name: id,
+        change: row.createRevision > after ? 'ADDED' : 'MODIFIED',
+        revision: row.revision,
+        standing: true,
+        was: null,
+      });
+  for (const [id, gone] of cache.tombstones)
+    if (gone.revision > after && gone.createRevision <= after)
+      changes.push({
+        namespace: null,
+        name: id,
+        change: 'DELETED',
+        revision: gone.revision,
+        standing: false,
+        was: gone.was === '' ? null : gone.was,
+      });
+  changes.sort((a, b) => a.revision - b.revision);
+  return { changes, head: cache.head } satisfies StatusReplay;
+});

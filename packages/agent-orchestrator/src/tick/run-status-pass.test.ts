@@ -23,6 +23,7 @@ import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest
 import { engineOf } from '../runtime-client.ts';
 import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
+import { runStatusesViewed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
@@ -121,8 +122,7 @@ test('a run waiting at its gate, unchanged across passes, keeps its record at th
 });
 
 /** The runs list as the api reads it, plain or asked by state, through `memo`. */
-const listed = (memo: InformerMemo, fieldSelector?: string) =>
-  runWith(e(), runList(e(), { home: ROOT, memo, verify: false }, { memo: { said: new Map() } }, { fieldSelector }));
+const listed = (fieldSelector?: string) => runWith(e(), Effect.andThen(runStatusesViewed(e()), runList({ fieldSelector })));
 
 /** `answer` without what a read measures or stamps: the instant, the clocks, and each run's revision. */
 const unstamped = (answer: object) =>
@@ -133,11 +133,21 @@ const unstamped = (answer: object) =>
 test('a run served from the record the pass wrote is the run judged on demand, in a plain list and in a list asked by state', async () => {
   await atWork(['work']);
   const memo = informerMemo();
-  const plain = unstamped(await listed(memo));
-  const byState = unstamped(await listed(memo, 'status.state=waiting'));
+  const plain = unstamped(await listed());
+  const byState = unstamped(await listed('status.state=waiting'));
   await pass(memo);
-  assert.deepEqual(unstamped(await listed(informerMemo())), plain);
-  assert.deepEqual(unstamped(await listed(informerMemo(), 'status.state=waiting')), byState);
+  assert.deepEqual(unstamped(await listed()), plain);
+  assert.deepEqual(unstamped(await listed('status.state=waiting')), byState);
+});
+
+test('a process with no informer records the status of the runs it reconciles, with their metadata', async () => {
+  const run = await atWork();
+  await runWith(e(), tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }));
+  const held = (await runPlaced(runStatusesHeld())).get(run.id);
+  assert.ok(held !== undefined, 'the status is recorded though the process keeps no informer');
+  assert.equal(held.record.metadata.name, run.id);
+  assert.equal(held.record.metadata.namespace, 'default');
+  assert.equal(held.record.metadata.labels.factory, 'default');
 });
 
 /** A run whose one step is signed and done, advanced until it is finished. */

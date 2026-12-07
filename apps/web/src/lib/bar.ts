@@ -13,7 +13,7 @@ import type { PagePlace } from './api/workflows.ts';
  * every factory, which the Runs page opens under what waits on you.
  */
 export type Bar =
-  | { kind: 'start'; factory: string | null }
+  | { kind: 'start'; factory: string | null; workflow?: string }
   | { kind: 'run'; run: string }
   | { kind: 'step'; run: string; step: string }
   | { kind: 'spec'; from: DefinitionOrigin; workflow: string; step: string }
@@ -61,9 +61,20 @@ const GAUGES = 'gauges';
 /** The address of the runs waiting on you: the bare word, since the bar lists them across every factory. */
 const WAITING = 'waiting';
 
+/**
+ * The start `<factory>` or `<factory>/<from>:<workflow>` names: the factory, and the workflow picked in it where one is named (its
+ * `workflowKey`). A factory's name has no `/`, so the first one splits them.
+ */
+function startOf(name: string) {
+  const at = name.indexOf('/');
+  if (at < 0) return { kind: 'start', factory: name } satisfies Bar | undefined;
+  const [factory, workflow] = [name.slice(0, at), name.slice(at + 1)];
+  return (factory && workflow ? { kind: 'start', factory, workflow } : undefined) satisfies Bar | undefined;
+}
+
 /** Each kind of bar the address names, by its word, read from the non-empty name after its `:`; none for a name the kind refuses. */
 const PARSERS: Record<string, (name: string) => Bar | undefined> = {
-  start: (name) => ({ kind: 'start', factory: name }),
+  start: startOf,
   run: (name) => (name.includes('/') ? undefined : { kind: 'run', run: name }),
   step: stepOf,
   spec: specOf,
@@ -72,10 +83,10 @@ const PARSERS: Record<string, (name: string) => Bar | undefined> = {
 /**
  * The bar `value` names in the address — `start`, the bare word, for a start that asks its factory first, `gauges`, the bare word, for the
  * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `start:<factory>`, `run:<run>`,
- * `step:<run>/<step>` or `spec:<from>/<workflow>/<step>` — or none for anything else: another kind bare or with
- * an empty name, a run with a `/` in its id, a `from` that is no origin, not a string. A factory keeps its whole name. A run id
- * is a file name in the store and a workflow's name its folder's, so a step's address splits at its first `/`, a workflow's step's at its
- * first two, and the step keeps any `/` or `:` of its own.
+ * `start:<factory>/<from>:<workflow>` for one with a workflow picked, `step:<run>/<step>` or `spec:<from>/<workflow>/<step>` — or none
+ * for anything else: another kind bare or with an empty name, a run with a `/` in its id, a `from` that is no origin, not a string. A
+ * factory keeps its whole name. A run id is a file name in the store and a workflow's name its folder's, so a step's address splits at
+ * its first `/`, a workflow's step's at its first two, and the step keeps any `/` or `:` of its own.
  * @param value The root's search key `bar` as the address gives it, of any type.
  */
 export function barOf(value: unknown) {
@@ -96,7 +107,7 @@ export function barOf(value: unknown) {
 export function barValue(bar: Bar) {
   switch (bar.kind) {
     case 'start':
-      return bar.factory === null ? ASKING : `start:${bar.factory}`;
+      return bar.factory === null ? ASKING : `start:${bar.factory}${bar.workflow === undefined ? '' : `/${bar.workflow}`}`;
     case 'run':
       return `run:${bar.run}`;
     case 'step':
@@ -142,7 +153,7 @@ type BarPage =
  * @param bar The workflow's step the bar shows.
  * @param place The place the page under the bar is read in; empty by default.
  */
-export const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
+const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
   ({
     to: '/workflows/$from/$workflow/$step',
     params: { from: bar.from, workflow: bar.workflow, step: bar.step },

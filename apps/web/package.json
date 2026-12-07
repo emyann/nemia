@@ -38,6 +38,7 @@
     "class-variance-authority": "0.7.1",
     "clsx": "^2.1.1",
     "cn": "0.3.0",
+    "cronstrue": "3.64.0",
     "date-fns": "4.4.0",
     "effect": "4.1.5",
     "lucide-react": "1.61.0",

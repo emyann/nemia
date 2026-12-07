@@ -69,7 +69,8 @@ export default {
       const starts = hiringStarts(store!);
       try {
         await reading("the start form's Wait for and Reads", [OPEN_SELECTOR, FINISHED_SELECTOR], async () => {
-          await visit(page, `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORY}`);
+          const bar = encodeURIComponent(`start:${FACTORY}/repo:${WORKFLOWS.good.name}`);
+          await visit(page, `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORY}&bar=${bar}`);
           await expectVisible(page.locator('ul[aria-label="Runs to wait on"] li[data-run]').first(), 'Wait for offers a run');
           await expectVisible(page.locator('ul[aria-label="Runs to read"] li[data-run]').first(), 'Reads offers a run');
         });

@@ -930,12 +930,12 @@ test('the message being written is drawn after the turns, until the whole of it 
 });
 
 /** A step of a workflow no run has started, as the Workflows page draws it: in the step node's spec mode — on the builder, with `build`. */
-async function specMarkup(spec: WorkflowStepSpec, build?: { unsaved: boolean; refused: boolean; selected: boolean }, inspected?: boolean) {
+async function specMarkup(spec: WorkflowStepSpec, build?: { unsaved: boolean; refused: boolean; selected: boolean }) {
   const { SpecNode } = await import('../src/components/step/StepNode.tsx');
   const props = {
     id: 'review',
     type: 'spec' as const,
-    data: { name: 'review', index: 1, spec, ...(build ? { build } : {}), ...(inspected === undefined ? {} : { inspected }) },
+    data: { name: 'review', index: 1, spec, ...(build ? { build } : {}) },
     selected: false,
     dragging: false,
     zIndex: 0,
@@ -2427,19 +2427,6 @@ test("a route only a person's verb takes is drawn dashed; one an edge takes too 
   assert.doesNotMatch(edge('a->b'), /stroke-dasharray/);
 });
 
-test("a workflow's step is marked as inspected only while the bar shows it, and never in the builder", async () => {
-  const spec = { ...unset, harness: 'claude', model: 'opus' };
-  const shown = await specMarkup(spec, undefined, true);
-  assert.match(shown, /data-inspected="true"/, `the step the bar shows is marked: ${shown}`);
-  assert.match(shown, /outline-ring[^"]* outline-solid/, 'and ringed by the kit');
-  for (const hidden of [await specMarkup(spec), await specMarkup(spec, undefined, false)]) {
-    assert.doesNotMatch(hidden, /data-inspected/, `a step the bar does not show is not marked: ${hidden}`);
-    assert.doesNotMatch(hidden, /(?<![:-])outline-solid/, 'nor ringed, but on keyboard focus');
-  }
-  const building = await specMarkup(spec, { unsaved: false, refused: false, selected: false }, true);
-  assert.doesNotMatch(building, /data-inspected/, `the builder's node never takes the bar's mark: ${building}`);
-});
-
 /** The bar's body for the step `step` of `listing`, as the bar for a workflow's step draws it. */
 async function specBodyMarkup(listing: import('../src/lib/api/workflows.ts').WorkflowListing, step: string) {
   const { SpecBody } = await import('../src/components/step/SpecBar.tsx');
@@ -2820,19 +2807,14 @@ test("a step's agent: the one the factory picked hires, marked hired; else its f
 });
 
 /**
- * StepHire for the step `review` of `w`, read in `place` (the factory `hiring` unless said) from `page`'s answer, drawn on the step's
- * page or a row.
+ * StepHire for the step `review` of `w`, read in `place` (the factory `hiring` unless said) from `page`'s answer.
  */
-const hireOn = async (
-  page: Record<string, unknown> | null,
-  where: 'page' | 'row' = 'page',
-  place: { factory?: string } = { factory: 'hiring' },
-) => {
+const hireOn = async (page: Record<string, unknown> | null, place: { factory?: string } = { factory: 'hiring' }) => {
   const { StepHire } = await import('../src/components/step/StepHire.tsx');
   const { stepQuery } = await import('../src/lib/api/workflows.ts');
   const read = await hiredPage(page ?? {});
   const store = { workflows: '/store/workflows', agents: '/store/agents', skills: '/store/skills', fileFactory: '', turnOnNemia: '' };
-  return routedWith(createElement(StepHire, { from: read.from, workflow: 'w', step: 'review', place, where }), [
+  return routedWith(createElement(StepHire, { from: read.from, workflow: 'w', step: 'review', place }), [
     ...(page === null ? [] : [[stepQuery(read.from, 'w', 'review', place).queryKey, read] as [readonly unknown[], unknown]]),
     [['store'], store],
   ]);
@@ -2898,9 +2880,6 @@ test("hiring into one of the repository's steps: no New agent; its page says one
     /this repository/,
     "refused: read in a named factory, whose folder may be its own, it is never this repository's",
   );
-  const row = await hireOn({ hired: null, from: 'repo', hiring: PICKABLE }, 'row');
-  assert.match(row, /data-hire-picker/);
-  assert.doesNotMatch(row, /data-new-agent/, 'a row says no more than its controls');
 });
 
 /** `element` drawn as the root route's page at the address `at`, loaded, so it reads the address, with its queries already answered. */
@@ -2950,9 +2929,9 @@ test('hiring into a step draws nothing before its read is there', async () => {
 test("REFUSED, hiring into a step with no factory picked: nothing is drawn — not the default factory's refusal, which is said in it", async () => {
   const refused = '`default` is the default factory: a hire names a factory of yours.';
   const page = { factory: null, hired: null, hiring: { refused, agents: [] } };
-  assert.equal(await hireOn(page, 'page', {}), '', 'under All factories, the step says nothing of a hire');
+  assert.equal(await hireOn(page, {}), '', 'under All factories, the step says nothing of a hire');
   assert.match(
-    await hireOn(page, 'page', { factory: 'default' }),
+    await hireOn(page, { factory: 'default' }),
     /data-hire-refused[^>]*>`default` is the default factory: a hire names a factory of yours\.</,
     'in the default factory, picked, why none is hired',
   );
@@ -3184,60 +3163,6 @@ test("a step with an agent is read by layer on the builder: its agent, the agent
   const agentless = await stepFormMarkup(null, null);
   assert.doesNotMatch(agentless, /data-layer|data-agent-note/);
   assert.match(agentless, /What it is told/);
-});
-
-test("a workflow's steps, a row each: an agent's step by its policy, its agent linked and its skills; one without by its body and its own skills; each linked to its page", async () => {
-  const { StepRows } = await import('../src/components/step/StepRows.tsx');
-  const { workflow, stepSpec } = await import('./library.fixture.ts');
-  const layers = {
-    agent: 'ada',
-    instructions: 'Build what was asked.',
-    custom: null,
-    factory: null,
-    agentSkills: ['implement-a-change'],
-    policy: 'Keep the **diff** small.',
-    addedSkills: ['look'],
-    fence: [],
-    task: null,
-    via: 'prompt' as const,
-  };
-  const listing = workflow({
-    from: 'repo',
-    steps: [
-      {
-        name: 'build',
-        spec: stepSpec({ agent: 'ada' }),
-        body: 'Build what was asked.\n\nKeep the **diff** small.',
-        own: null,
-        hired: null,
-        layers,
-        mcp: [],
-      },
-      {
-        name: 'ship',
-        spec: stepSpec({ agent: null, skills: ['land-a-branch'] }),
-        body: 'Land it.',
-        own: null,
-        hired: null,
-        layers: null,
-        mcp: [],
-      },
-    ],
-  });
-  const html = await routedWith(createElement(StepRows, { workflow: listing }));
-  assert.match(html, /<ol[^>]*aria-label="Steps of build"/);
-  assert.deepEqual(
-    [...html.matchAll(/<a\b[^>]*href="([^"]*)"/g)].map((m) => m[1]),
-    ['/workflows/repo/build/build', '/agents/repo/ada', '/workflows/repo/build/ship'],
-    'each step linked to its page, and the agent to its own',
-  );
-  const [build, ship] = html.split('data-step-row="ship"');
-  assert.match(build, /Keep the <strong>diff<\/strong> small\./, "the agent's step: its policy, as markdown");
-  assert.doesNotMatch(build, /Build what was asked\./, "and not its agent's instructions");
-  assert.match(build, /data-skill="implement-a-change"[\s\S]*data-skill="look"/, "its agent's skills, then those its line adds");
-  assert.match(ship, /Land it\./, 'a step with no agent: its body');
-  assert.match(ship, /No agent/);
-  assert.match(ship, /data-skill="land-a-branch"/, 'and the skills its file names');
 });
 
 /** A line of a trace in `status`, its icon, title and fact. */

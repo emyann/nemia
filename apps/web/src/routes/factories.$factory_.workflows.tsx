@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { everyFactory, WorkflowsPage } from '../components/workflow/WorkflowsPage';
+import { prefetchTriggers } from '../lib/api/factories.ts';
 import { storeQuery } from '../lib/api/store.ts';
 import { pagePlaceOf } from '../lib/factories';
 import { filterOf } from '../lib/listFilter';
@@ -8,12 +9,14 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** The workflows of the factory its path names, read on the repository its search names (`?repo=`). */
 export const Route = createFileRoute('/factories/$factory_/workflows')({
+  staticData: { frame: 'wide' },
   validateSearch: (search: Record<string, unknown>) => ({ ...pagePlaceOf(search), ...filterOf(search) }),
   loaderDeps: ({ search }) => ({ repo: search.repo }),
   loader: ({ context, deps, params }) =>
     Promise.all([
       loadWorkflowsIn(context.queryClient, { ...deps, factory: params.factory }),
       context.queryClient.ensureQueryData(storeQuery),
+      prefetchTriggers(context.queryClient, params.factory),
     ]),
   component: Page,
   errorComponent: ({ error }) => <ReadTrouble what="the workflows" error={error} then={<>{everyFactory}.</>} />,

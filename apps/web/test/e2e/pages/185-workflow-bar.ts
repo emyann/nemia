@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { Page } from 'playwright';
 import { photograph, themeOf } from '../board.ts';
-import { expectCount, expectInside, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
+import { expectCount, expectLeftOf, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -16,11 +16,11 @@ const [FIRST, WAITS] = good.steps;
 /** The page of the workflow `name`, read from `from`: the checkout's in FACTORIES' `hiring`, under its path, yours at the store's. */
 const pageOf = (from: string, name: string) => `${from === 'repo' ? `/factories/${hiring.name}` : ''}/workflows/${from}/${name}`;
 
-/** The canvas of the workflow `name`, whose page is open. */
-const canvasOf = (page: Page, name: string) => page.locator(`article[aria-label="Workflow ${name}"] .react-flow`);
+/** The shape of the workflow `name`, whose page is open. */
+const shapeOf = (page: Page, name: string) => page.locator(`article[aria-label="Workflow ${name}"] [data-graph-mark="workflow"]`);
 
-/** The node of the step `step` on the canvas of the workflow `name`. */
-const nodeOf = (page: Page, name: string, step: string) => canvasOf(page, name).locator(`.react-flow__node[data-id="${step}"]`);
+/** The node of the step `step` on the shape of the workflow `name`: the button a press on it is. */
+const nodeOf = (page: Page, name: string, step: string) => shapeOf(page, name).locator(`[data-tile="${step}"]`);
 
 /** The bar showing the step `step` of the workflow `name`, read from `from`. */
 const specBar = (page: Page, from: string, name: string, step: string) => page.locator(`aside[data-bar="spec:${from}/${name}/${step}"]`);
@@ -49,8 +49,8 @@ async function expectSpec(page: Page, from: string, name: string, step: string, 
   const value = `spec:${from}/${name}/${step}`;
   await expectVisible(bar, assertion);
   if (barInUrl(page) !== value) throw new Refused(`${assertion}: the address names bar=${value} — it is ${page.url()}`);
-  await expectVisible(nodeOf(page, name, step).locator('[data-inspected]'), `${assertion}: its node is ringed`);
-  await expectCount(page.locator('.react-flow [data-inspected]'), 1, `${assertion}: and no other node on the page is`);
+  await expectVisible(nodeOf(page, name, step).and(page.locator('[aria-pressed="true"]')), `${assertion}: its node is pressed`);
+  await expectCount(page.locator('[data-graph-mark] [aria-pressed="true"]'), 1, `${assertion}: and no other node on the page is`);
   return bar;
 }
 
@@ -63,26 +63,12 @@ async function expectAt(page: Page, pathname: string, assertion: string) {
   }
 }
 
-/** Clicks a point of the canvas of `name` with nothing drawn on it, where the click lands on the empty pane. */
-async function clickPane(page: Page, name: string) {
-  const spot = await canvasOf(page, name).evaluate((canvas) => {
-    const box = canvas.getBoundingClientRect();
-    for (let y = box.top + box.height - 12; y > box.top + 12; y -= 12)
-      for (let x = box.left + 12; x < box.left + box.width / 2; x += 12)
-        if (document.elementFromPoint(x, y)?.classList.contains('react-flow__pane')) return { x, y };
-    return null;
-  });
-  if (!spot) throw new Refused(`${name}'s canvas has an empty spot to click`);
-  await page.mouse.click(spot.x, spot.y);
-}
-
 /**
- * A click on a step shows it in the bar, its node clear of the bar and whole on its canvas, and the bar says what the node says and what
- * the step waits on; again closes it; another step, on this canvas or another workflow's, switches it; Enter shows one; the empty canvas
- * closes it.
+ * A press on a step shows it in the bar, its node clear of the bar, and the bar says what the node says and what the step waits on;
+ * again closes it; another step, on this shape or another workflow's, switches it; Enter shows one.
  */
 async function presses(page: Page) {
-  await canvasOf(page, good.name).scrollIntoViewIfNeeded();
+  await shapeOf(page, good.name).scrollIntoViewIfNeeded();
   await nodeOf(page, good.name, WAITS).click();
   const bar = await expectSpec(page, 'repo', good.name, WAITS, `a click on ${WAITS}'s node shows the step in the bar`);
   await expectVisible(bar.getByRole('heading', { name: WAITS }), `the bar is titled ${WAITS}`);
@@ -96,12 +82,11 @@ async function presses(page: Page) {
   await settled(page);
   const node = nodeOf(page, good.name, WAITS);
   await expectLeftOf(node, bar, `${WAITS}'s node is clear of the bar`);
-  await expectInside(node, canvasOf(page, good.name), 'and whole on its narrowed canvas');
   await photograph(page, path.join(OUT, `workflow-bar-open-${await themeOf(page)}.png`));
 
   await nodeOf(page, good.name, WAITS).click();
   await expectNoBar(page, `a click on ${WAITS}'s node again closes the bar`);
-  await expectCount(page.locator('.react-flow [data-inspected]'), 0, 'and no node is ringed');
+  await expectCount(page.locator('[data-graph-mark] [aria-pressed="true"]'), 0, 'and no node is pressed');
   await settled(page);
 
   await nodeOf(page, good.name, FIRST).click();
@@ -127,8 +112,8 @@ async function presses(page: Page) {
     `and says it is a step of ${yours.name}, the user library's`,
   );
   await settled(page);
-  await clickPane(page, yours.name);
-  await expectNoBar(page, 'a click on the empty canvas closes the bar');
+  await nodeOf(page, yours.name, mine).click();
+  await expectNoBar(page, 'a click on the same node closes the bar');
   await visit(page, pageOf('repo', good.name));
 
   await nodeOf(page, good.name, FIRST).focus();
@@ -138,7 +123,7 @@ async function presses(page: Page) {
   await expectNoBar(page, 'Escape closes it');
 }
 
-/** The bar's Open and a double click on a step each open the step's page, with no bar. */
+/** The bar's Open opens the step's page, with no bar. */
 async function opens(page: Page) {
   const to = `/factories/${hiring.name}/workflows/repo/${good.name}/${WAITS}`;
   const inHiring = (assertion: string) => {
@@ -150,15 +135,11 @@ async function opens(page: Page) {
   await bar.getByRole('link', { name: 'Open', exact: true }).click();
   await expectAt(page, to, "the bar's Open opens the step's page");
   inHiring("the bar's Open opens the step's page");
-  await visit(page, pageOf('repo', good.name));
-  await nodeOf(page, good.name, WAITS).dblclick();
-  await expectAt(page, to, `a double click on ${WAITS}'s node opens its page`);
-  inHiring(`a double click on ${WAITS}'s node opens its page`);
   if (barInUrl(page) !== null) throw new Refused(`the step's page opens with no bar — it is ${page.url()}`);
 }
 
 /**
- * Build, pressed from the keyboard beside the bar in the sheet, swaps a workflow's canvas for its builder and closes the bar showing
+ * Build, pressed from the keyboard beside the bar in the sheet, swaps a workflow's shape for its builder and closes the bar showing
  * one of its steps; a click on a step in the builder selects it for its form, and shows no bar.
  */
 async function builds(page: Page) {
@@ -175,20 +156,19 @@ async function builds(page: Page) {
   await expectNoBar(page, `and closes the bar showing a step of ${yours.name}`);
   await builder.locator(`.react-flow__node[data-id="${mine}"]`).click();
   await expectVisible(builder.locator(`[data-step-form="${mine}"]`), `a click on ${mine} in the builder selects it for its form`);
-  await expectCount(builder.locator('[data-inspected]'), 0, "and the builder's node takes no mark of the bar's");
   await expectNoBar(page, 'and shows no bar');
   await builder.getByRole('button', { name: 'Close', exact: true }).click();
-  await expectVisible(nodeOf(page, yours.name, mine), `Close puts ${yours.name}'s canvas back`);
+  await expectVisible(nodeOf(page, yours.name, mine), `Close puts ${yours.name}'s shape back`);
   if (new URL(page.url()).searchParams.has('build')) throw new Refused(`and the address no longer says build — it is ${page.url()}`);
 }
 
 export default {
   /**
-   * A workflow's canvas, on its page, and the frame's bar: a click or Enter on a step shows it in the bar, ringed, clear of the bar; the
-   * bar says what it runs on, its keys and what it waits on; again, or the empty canvas, closes it, and another step, on this canvas or
-   * another workflow's page, switches it. Open and a double click open the step's page. Build swaps the canvas for the builder, closes the
-   * bar showing one of its steps, and keeps a click on a step to edit it. The checkout's `dev` is read in FACTORIES' `hiring`, made to
-   * offer it and yours and taken back after.
+   * A workflow's shape, on its page, and the frame's bar: a press or Enter on a step shows it in the bar, pressed, clear of the bar; the
+   * bar says what it runs on, its keys and what it waits on; again closes it, and another step, on this shape or another workflow's
+   * page, switches it. Open opens the step's page. Build swaps the shape for the builder, closes the bar showing one of its steps, and
+   * keeps a click on a step to edit it. The checkout's `dev` is read in FACTORIES' `hiring`, made to offer it and yours and taken back
+   * after.
    */
   name: 'workflow-bar',
   route: pageOf('repo', good.name),

@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
+import { prefetchTriggers } from '@/lib/api/factories';
 import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -9,9 +10,14 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
  * repository its search names (`?repo=`).
  */
 export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$workflow')({
+  staticData: { frame: 'wide' },
   validateSearch: workflowSearch,
   loaderDeps: ({ search }) => ({ repo: search.repo }),
-  loader: ({ context, deps, params }) => loadWorkflow(context.queryClient, { ...deps, factory: params.factory }, params.from),
+  loader: ({ context, deps, params }) =>
+    Promise.all([
+      loadWorkflow(context.queryClient, { ...deps, factory: params.factory }, params.from),
+      prefetchTriggers(context.queryClient, params.factory),
+    ]),
   component: Page,
   errorComponent: Failed,
 });

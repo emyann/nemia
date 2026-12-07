@@ -6,7 +6,7 @@
  * is told, are its sub-resources; its hires are `Hire` objects named `<workflow>.<step>`; its MCP servers are `McpServer` objects,
  * their headers served masked, beside Nemia's builtin ones.
  */
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { SIGN_IN_HELD } from './signInHeld.ts';
 import { askOnMount } from './mounted.ts';
 import {
@@ -599,6 +599,18 @@ export const signOutServer = (name: string, server: string) => mcpServers.signOu
  */
 export const factoryTriggersQuery = (name: string) =>
   queryOptions({ queryKey: ['factory-triggers', name], queryFn: () => triggers.list(name) });
+
+/**
+ * Reads the card triggers and schedules of the factory `name` ahead of its page, where the api lists a factory of that name; for one it
+ * does not list, nothing is asked.
+ * @param client The query client the page's loader holds.
+ * @param name The factory's name.
+ */
+export const prefetchTriggers = async (client: QueryClient, name: string) => {
+  await client.prefetchQuery(factoriesQuery);
+  if (client.getQueryData(factoriesQuery.queryKey)?.some((factory) => factory.name === name))
+    await client.prefetchQuery(factoryTriggersQuery(name));
+};
 
 /**
  * The programs of the factory `name`, each with its phase, its restarts and since when.

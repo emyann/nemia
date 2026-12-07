@@ -73,7 +73,7 @@ how soon are the runtime's, which task runs is the controller's).
 
 **Each run's judgement is the orchestrator's, held in memory by the daemon that serves it — the informer** (`Informer`,
 `src/rest/informer.verb.ts`): a per-daemon cache of each run's judgement, filled by the tick's pass as it judges each run it reads, and
-read by the api's run object, its list and its sub-resources (tries, a try, a closeout, told), so a request and the tick never judge one
+read by the api's run object and its sub-resources (tries, a try, a closeout, told), so a request and the tick never judge one
 run twice in a pass. An entry is served while the inputs it was judged on still stand — the run's stamp, its tasks on the engine's
 feed, its branches' tips — and a write made through the api drops its run's entry, so the run is judged again at once. Nothing of it
 is on disk: a restarted daemon rebuilds it from its first pass, and a cold answer equals a warm one. Where no pass holds a run — a
@@ -428,8 +428,7 @@ factory, `default` for none; another namespace's is a 404), the route of the run
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
 (`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
-which the floor reads the runs nobody decided beside those not finished), which judges every run of its namespace through the
-informer to count them (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
+which the floor reads the runs nobody decided beside those not finished), which counts them from the status cache (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
 newest first by their own `continue` token. The
 board reads the object, each step's tries and told at `…/steps/:step?include=tries` and `…/steps/:step?include=told`, keyed by the step's stamp so a step
 reads again only when it moved, and the lines once at `GET /api/runs/:runId/record?include=lines`; the api's tests

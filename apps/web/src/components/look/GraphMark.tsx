@@ -510,7 +510,7 @@ export function GraphMark(props: GraphMarkProps) {
                   h={g.h}
                   size={size}
                   side={one.label === 'side'}
-                  pitch={g.px - 4}
+                  pitch={g.px + 16}
                   ink={own ? NAME_INK[own.mark] : undefined}
                   under={size === 'm' ? underOf(facts, run !== undefined, one.name, props.named?.get(one.name)) : []}
                 />

@@ -42,7 +42,7 @@ export const flowSteps = (run: {
 export const GEOMETRY = {
   xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, bend: 6, near: 14 },
   s: { px: 60, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, bend: 12, near: 21 },
-  m: { px: 136, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 28, bend: 6, near: 40 },
+  m: { px: 136, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, bend: 6, near: 40 },
 } as const satisfies Record<MarkSize, object>;
 
 const ordering = (edge: MarkEdge) => edge.kind === 'after' || edge.kind === 'route';

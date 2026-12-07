@@ -101,6 +101,6 @@ export const Waiting: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-cut-button]')).toHaveLength(1);
-    await expect(canvasElement.textContent).toContain('Proposed by owner at 4:11 PM, 27 Nov');
+    await expect(canvasElement.textContent).toContain('Proposed by owner at 3:11 PM, 27 Nov');
   },
 };

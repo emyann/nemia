@@ -3,6 +3,7 @@
  * worker holds, as Kubernetes' client-go workqueue keeps them (`contracts/work-queue.contract.ts`). Its shell, with the timers and the
  * blocking take, is `workqueue.store.ts`. Pure.
  */
+import { invariant } from '@emyann/tsverify';
 import type { QueueState, WorkQueueStep } from '../../contracts/work-queue.contract.ts';
 import type { AddKey, DoneKey, TakeKey, Without } from '../../contracts/work-queue-moves.contract.ts';
 import type { RetryDelay } from '../../contracts/retry-delay.contract.ts';
@@ -89,9 +90,16 @@ export const workQueueStep: WorkQueueStep = (state, move) => {
  * @param now When the controller arms, in milliseconds since the epoch.
  */
 export const nextWake: NextWake = (instants, judgedAt, now) => {
-  let earliest: number | null = null;
-  for (const at of instants) if (at > judgedAt && (earliest === null || at < earliest)) earliest = at;
-  return earliest === null ? null : Math.max(0, earliest - now);
+  let earliest = -1;
+  for (const at of instants) {
+    invariant(() => earliest === -1 || earliest > judgedAt);
+    invariant((i) => (earliest < 0) === !instants.slice(0, i).some((a) => a > judgedAt));
+    invariant((i) => earliest < 0 || instants.slice(0, i).every((a) => a <= judgedAt || earliest <= a));
+    invariant((i) => earliest < 0 || instants.slice(0, i).some((a) => a > judgedAt && earliest === a));
+    if (at > judgedAt && (earliest < 0 || at < earliest)) earliest = at;
+  }
+  if (earliest < 0) return null;
+  return earliest > now ? earliest - now : 0;
 };
 
 /**

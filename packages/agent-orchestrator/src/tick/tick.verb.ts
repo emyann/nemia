@@ -73,8 +73,8 @@ export type Pass = {
   unobserved?: string[];
   /**
    * What the runtime's pass moved, read off its report (`TickReport`): the actions it took that did something (`actions`) and the tasks it
-   * reported admitted and not yet started, less those whose move it refused (`admitted`). Absent when both are none. The run controller
-   * reads it to pass again at once (`passMoved`).
+   * reported admitted and not yet started, less those whose move it refused (`admitted`). Absent when both are none. A step reads it to
+   * tick the runtime again at once (`passMoved`).
    */
   runtime?: { actions: number; admitted: number };
   /**
@@ -264,7 +264,10 @@ export const tickStep = Effect.fn('tickStep')(function* (options: TickOptions, p
 type StepGiven = { repo: string; verify: boolean; readiness?: () => FeedReadiness | undefined; nemia?: () => FeedNemia | undefined };
 
 /**
- * The step `tickStep` meters, in this order:
+ * The step `tickStep` meters, in this order, and the step ticks the runtime again before it ends, at most `ENGINE_AGAIN` times, while it
+ * moved something (`passMoved`): a filed task is admitted by the first of those ticks and started by the second. The runs the feed names
+ * after them are answered as `named`, for the controller to reconcile. Each key it judged answers the instants at which only the clock
+ * changes its judgement (`Stepped.wakes`). In this order:
  * - the sessions' drain is put as the pause stands (`drainFromPause`), then the runtime ticks and reports its views, which the runs are
  *   judged off (`reportedEngine`);
  * - the engine's feed is read from where the last step left it, and each run of the working set a task of which appended is named

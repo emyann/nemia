@@ -3,6 +3,7 @@
  * `observe` judges (`domain.ts`) is a clock here — a deadline, the grace window of a session not yet seen, a respawn's gap, a restart's
  * backoff — read off a task's fold as `observe` reads it (`elapsedMs`), so the moment named is the one `observe` acts at.
  */
+import { invariant } from '@emyann/tsverify';
 import type { DueIn, RunningClock } from '../../contracts/due.contract.ts';
 import { elapsedMs, type Instant } from './clock.ts';
 import { deadlineFrom, heldNow } from './deadline.ts';
@@ -18,13 +19,16 @@ export type DueWorld = { readonly unread: ReadonlySet<string>; readonly drained:
  * @param clocks Each duration `observe` judges, as a pass reads it.
  */
 export const dueIn: DueIn = (clocks) => {
-  let soonest: number | null = null;
+  let soonest = -1;
   for (const c of clocks) {
-    if (!c.counts || c.elapsedMs >= c.spanMs) continue;
+    invariant(() => soonest === -1 || soonest > 0);
+    invariant((i) => (soonest < 0) === !clocks.slice(0, i).some((o) => o.counts && o.elapsedMs < o.spanMs));
+    invariant((i) => soonest < 0 || clocks.slice(0, i).every((o) => !(o.counts && o.elapsedMs < o.spanMs) || soonest <= o.spanMs - o.elapsedMs));
+    invariant((i) => soonest < 0 || clocks.slice(0, i).some((o) => o.counts && o.elapsedMs < o.spanMs && soonest === o.spanMs - o.elapsedMs));
     const left = c.spanMs - c.elapsedMs;
-    if (soonest === null || left < soonest) soonest = left;
+    if (c.counts && left > 0 && (soonest < 0 || left < soonest)) soonest = left;
   }
-  return soonest;
+  return soonest < 0 ? null : soonest;
 };
 
 /** A duration read off two moments as a whole number of milliseconds from 0. */

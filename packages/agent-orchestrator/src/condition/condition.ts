@@ -193,6 +193,26 @@ export const conditionOverdue: ConditionOverdue = (written, current, now, patien
   written !== null && written.try === current && written.status === 'Unknown' && now - written.since >= patience;
 
 /**
+ * When the first condition a step's checks wait on turns overdue: the earliest `CONDITION_PATIENCE` after a condition was written
+ * Unknown for the try the step is on, in milliseconds since the epoch; null where none is written so, and for a time that does not parse.
+ * @param run The run, whose step record holds what was written for the try the step is on.
+ * @param step The step's name.
+ * @param names The conditions the step's checks wait on.
+ */
+export const conditionDueAt = (run: Pick<Run, 'steps'>, step: string, names: readonly string[]) => {
+  const current = (run.steps[step]?.tries?.length ?? 0) + 1;
+  let earliest: number | null = null;
+  for (const name of names) {
+    const written = writtenFor(run, step, name);
+    const since = written === null ? Number.NaN : Date.parse(written.transitionedAt);
+    if (written === null || !Number.isFinite(since) || written.status !== 'Unknown' || written.try !== current) continue;
+    const due = since + CONDITION_PATIENCE;
+    if (earliest === null || due < earliest) earliest = due;
+  }
+  return earliest;
+};
+
+/**
  * The conditions a step's checks wait on that are overdue now: each written Unknown for the try the step is on since `CONDITION_PATIENCE`
  * or longer. A time that does not parse is not overdue.
  * @param run The run, whose step record holds what was written for the try the step is on.

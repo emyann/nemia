@@ -213,7 +213,15 @@ describe('one store, two engines — one built once, one provided its layer for 
     const report = await effect((e) => e.tick());
     assert.deepEqual([report.tasks, sessions.size, report.observed.fake?.calls], [2, 2, 1]);
     const again = await Effect.runPromise(built.tick());
-    assert.deepEqual(Object.keys(again).sort(), Object.keys(report).sort());
+    const shape = (r: object) =>
+      Object.keys(r)
+        .filter((k) => k !== 'dueInMs')
+        .sort();
+    assert.deepEqual(
+      shape(again),
+      shape(report),
+      'the same report, but for `dueInMs`, which a pass names only while a clock of the runtime runs',
+    );
     for (const id of ['one', 'two']) {
       const view = await Effect.runPromise(built.view(id));
       assert.equal(view.phase, 'working', id);

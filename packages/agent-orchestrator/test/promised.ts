@@ -4,7 +4,7 @@
  * runtime files it (`plainEngine`). A test's hand harness (`AsyncRunner`) and store (`AsyncJournal`), in async methods, as the runtime's
  * `RunnerOps` and `StoreOps` (`asyncOps`, `asyncStore`). Test-only, read by the package's typecheck.
  */
-import { Context, Effect, Layer, Scope } from 'effect';
+import { Context, Effect, Layer, Scope, Stream } from 'effect';
 import {
   Engine as RuntimeEngine,
   JournalError,
@@ -27,27 +27,31 @@ const isThenable = (value: unknown): value is PromiseLike<unknown> =>
 /**
  * `fake` as an `Engine`: each function it has becomes a verb that calls it when run, succeeding with what it returns or resolves, failing
  * with what it throws or rejects with, as it was thrown. What the fake does not have stays missing, so a call to it dies as a call to
- * nothing; a value that is no function is kept as it is. Its `hold` holds nothing, unless `fake` gives one.
+ * nothing; a value that is no function is kept as it is. Its `hold` holds nothing, unless `fake` gives one, and it names no session's
+ * end (`ended`, `look`) unless `fake` does.
  * A daemon takes it as it starts.
  *
  * @param fake The methods a test gives the engine, each sync or async, each answering what the Promise engine answered.
  * @returns The engine whose every verb is an Effect over `fake`'s method of that name.
  */
 export const promised = (fake: object) =>
-  Object.fromEntries(
-    Object.entries({ hold: () => undefined, ...fake }).map(([name, value]) => [
-      name,
-      typeof value === 'function'
-        ? (...args: unknown[]) =>
-            Effect.suspend(() =>
-              Effect.try({ try: () => (value as Verb).apply(fake, args), catch: (err) => err }).pipe(
-                Effect.flatMap((answer) =>
-                  isThenable(answer) ? Effect.tryPromise({ try: () => answer, catch: (err) => err }) : Effect.succeed(answer),
+  Object.assign(
+    { ended: () => Stream.empty, look: () => Effect.succeed({ ended: [] }) },
+    Object.fromEntries(
+      Object.entries({ hold: () => undefined, ...fake }).map(([name, value]) => [
+        name,
+        typeof value === 'function'
+          ? (...args: unknown[]) =>
+              Effect.suspend(() =>
+                Effect.try({ try: () => (value as Verb).apply(fake, args), catch: (err) => err }).pipe(
+                  Effect.flatMap((answer) =>
+                    isThenable(answer) ? Effect.tryPromise({ try: () => answer, catch: (err) => err }) : Effect.succeed(answer),
+                  ),
                 ),
-              ),
-            )
-        : value,
-    ]),
+              )
+          : value,
+      ]),
+    ),
   ) as unknown as Engine;
 
 /**

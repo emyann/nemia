@@ -8,6 +8,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   conditionAsk,
+  conditionDueAt,
   conditionWaitWords,
   overdueConditions,
   personConditions,
@@ -108,5 +109,24 @@ describe('overdueConditions', () => {
     assert.deepEqual(overdueConditions(withConditions(run(0), [written({ status: 'False' })]), 'merge', ['ci'], late), []);
     assert.deepEqual(overdueConditions(run(0), 'merge', ['ci'], late), []);
     assert.deepEqual(overdueConditions(withConditions(run(1), [written({ status: 'Unknown' })]), 'merge', ['ci'], late), []);
+  });
+});
+
+describe('conditionDueAt', () => {
+  const HOUR = 3_600_000;
+  const since = Date.parse('2026-11-26T10:00:00.000Z');
+  test('is the Unknown a step’s try was written with, plus the patience, and the earliest of several', () => {
+    const unknown = withConditions(run(0), [written({ status: 'Unknown' })]);
+    assert.equal(conditionDueAt(unknown, 'merge', ['ci']), since + HOUR);
+    const two = withConditions(run(0), [
+      written({ status: 'Unknown' }),
+      written({ name: 'lint', status: 'Unknown', transitionedAt: '2026-11-26T09:00:00.000Z' }),
+    ]);
+    assert.equal(conditionDueAt(two, 'merge', ['ci', 'lint']), since + HOUR - HOUR);
+  });
+  test('is none for a verdict, nothing written, or another try’s word', () => {
+    assert.equal(conditionDueAt(withConditions(run(0), [written({ status: 'False' })]), 'merge', ['ci']), null);
+    assert.equal(conditionDueAt(run(0), 'merge', ['ci']), null);
+    assert.equal(conditionDueAt(withConditions(run(1), [written({ status: 'Unknown' })]), 'merge', ['ci']), null);
   });
 });

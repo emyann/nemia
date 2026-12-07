@@ -2245,6 +2245,7 @@ of pure code sits beside it.
 | `src/core/er.ts` | a model's entity-relation diagram, drawn from its schemas (`erDiagram`): a block per entity, then each relation, as beautiful-mermaid reads them — pure |
 | `src/core/own.ts` | a dictionary read that names its miss (`own`): the value a record holds under a key as its own, or `undefined`, a prototype's key included — pure |
 | `src/core/text.ts` | the text before a separator, or the whole of it (`firstPiece`): `split(separator)[0]`, typed as the string it always is — pure |
+| `src/core/due.ts` | how long until the engine's next move by its own clock, pure (`dueIn`, proved by `contracts/due.contract.ts`): each duration `observe` judges (a deadline, the grace window, a respawn's gap, a restart's backoff) as a clock, and the soonest that counts, which a pass reports as `TickReport.dueInMs` |
 | `src/core/clock.ts` | how a duration the runtime decides on is measured, pure (`elapsedMs`): on the monotonic clock when both moments were read in one boot, on the wall clock otherwise |
 | `src/core/labels.ts` | a task's labels, a Pod's `metadata.labels`: what the runtime refuses of them (`labelsRefusalOf`), and the key it says itself beside them, the task's id (`TASK_LABEL`) |
 | `src/core/index.ts` | the face of `core/`: what the other folders and the entries take of it; nothing of `core/engine/` |

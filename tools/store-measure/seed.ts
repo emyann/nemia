@@ -6,9 +6,11 @@
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
- * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses and stats as a
- * daemon that has run on the store leaves them, and a finished run's open mark is closed where its stamp is still the one read, as
- * the daemon closes it (a finished run holds none, so a start reads none of them). A finished run is a build run's shape: four
+ * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
+ * daemon that has run on the store leaves them, a finished run's open mark is closed where its stamp is still the one read, as
+ * the daemon closes it (a finished run holds none, so a start reads none of them), and one `GET /api/stats` records the batch's finished
+ * runs as the daemon's sweep does (`/registry/runstats/`; `seed.json`'s `statsRecords` counts them), so every read and start measured
+ * after it finds the records a daemon leaves. A finished run is a build run's shape: four
  * session steps in a chain (`plan`, `make`, `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run
  * in flight has one command node, `sleep 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0`
  * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against.
@@ -21,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
-import { commitHere, copyEnvOf, machineNow } from './report.ts';
+import { commitHere, copyEnvOf, getJson, machineNow, statsRecordsOf } from './report.ts';
 import { passOf, serving } from './served.ts';
 
 /** What the seed was asked. */
@@ -97,7 +99,8 @@ const AGENT = '---\ndescription: Use this when a measure needs a node that runs 
 /**
  * About 48 KB of node text. A real finished build run's steps are 196 KB at the median (read off the live store), nearly all of
  * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much. The runs share one copy, as
- * the frozen store keeps them by digest.
+ * the frozen store keeps them by digest. The probe's command carries it too, as a comment after `true` (a command node has no body), so
+ * that a per-run copy of a workflow, or steps held in a record, cross the ceilings of bar 8 (`bars.ts`) instead of slipping under them.
  */
 const NODE_TEXT = 'The node says what the step is for, what it reads, what it writes and when it is done. '.repeat(550);
 
@@ -131,7 +134,7 @@ function volumeWritten(volume: string) {
       `workflows/${PROBE_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Run a command that returns at once, for the measure to time a start.\n---\n',
     ],
-    [`workflows/${PROBE_WORKFLOW}/probe.md`, '---\nrun: "true"\nagent: measurer\nplace: folder\n---\n'],
+    [`workflows/${PROBE_WORKFLOW}/probe.md`, `---\nrun: "true # ${NODE_TEXT.trim()}"\nagent: measurer\nplace: folder\n---\n`],
     [
       `workflows/${SEED_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Hold a session for an hour, for the measure to read a run in flight.\n---\n',
@@ -200,9 +203,12 @@ function taskEvents(id: string, task: string, step: string, at: number, failed: 
   ];
 }
 
-/** The bytes of the files under `dir`. */
+/**
+ * The bytes of the files under `dir`.
+ * @param dir The folder to size, 0 where it is not there.
+ */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-function bytesUnder(dir: string): number {
+export function bytesUnder(dir: string): number {
   if (!fs.existsSync(dir)) return 0;
   let total = 0;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -233,8 +239,9 @@ export type SeedRecord = {
   finished: { first: string; last: string } | null;
   open: string[];
   seconds: number;
-  bytes: { wf: number; engine: number; volume: number };
+  bytes: { wf: number; engine: number; volume: number; db: number; frozen: number };
   perFinishedRun: { record: number; wf: number; engine: number } | null;
+  statsRecords: Awaited<ReturnType<typeof statsRecordsOf>>;
 };
 
 /** Create the seeded factory, through the Factory door.
@@ -337,6 +344,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
           throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
         }
         for (let n = from; n <= to; n++) await closed(orch, rootLayer, finishedId(n));
+        await getJson(served.built.app, '/api/stats', served.token);
         progress(`finished ${to} of ${asked.finished}`);
       }
       const open: string[] = [];
@@ -355,9 +363,10 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         finished: asked.finished === 0 ? null : { first: finishedId(1), last: finishedId(asked.finished) },
         open,
         seconds: (performance.now() - started) / 1000,
-        bytes: sizes,
+        bytes: { ...sizes, db: bytesUnder(path.join(wf, 'db')), frozen: bytesUnder(path.join(wf, 'frozen')) },
         perFinishedRun:
           asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume, finishedFiles)),
+        statsRecords: await statsRecordsOf(wf),
       };
       fs.writeFileSync(path.join(root, 'seed.json'), `${JSON.stringify(record, null, 2)}\n`);
       return record;

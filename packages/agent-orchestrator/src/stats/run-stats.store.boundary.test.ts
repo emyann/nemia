@@ -9,7 +9,7 @@
  * own, since `stats` reads every run of its store, at `ROOT`.
  */
 import { dropRecord, plantRecord, runKey, runStatsKey, dropMarker, plantMarker, recordText, keepSteps } from '../../testing.ts';
-import { beforeAll, describe, test } from 'vitest';
+import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -22,6 +22,7 @@ import { Effect } from 'effect';
 import { plainEngine } from '../../test/promised.ts';
 import { runStatsOf, statsRun } from './stats.verb.ts';
 import { runStatsHeld } from './run-stats.store.ts';
+import { parseSelectors } from '../watch/selector.ts';
 import { recordedOnce } from './recording.verb.ts';
 import { isPartial, partialKeyOf } from './run-stats.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
@@ -177,7 +178,8 @@ const FINISHED = ['s-a', 's-b', 's-c'];
 const rooted = <A, E, R>(program: Effect.Effect<A, E, R>) => Effect.provideService(program, StoreRoot, ROOT);
 
 /** A call of the stats, unverified unless `verify`: which reads again every run a record answers, and refuses one that differs. */
-const call = (verify = false) => runWith(e, rooted(statsRun({}, NOW, { verify })));
+const call = (verify = false, selectors?: string[]) =>
+  runWith(e, rooted(statsRun(selectors ? { selectors: parseSelectors(selectors) } : {}, NOW, { verify })));
 
 /** The ids of the stats records the keyspace holds of runs whose facts are final, sorted. */
 const recorded = async () =>
@@ -274,7 +276,7 @@ describe('A store of before: the stats read records each run whose tasks have se
     plantRecord(ROOT, key, JSON.stringify({ ...JSON.parse(recordText(ROOT, key) ?? ''), version: 0 }));
     await call();
     assert.ok(viewedRuns().includes('s-a'));
-    assert.equal(JSON.parse(recordText(ROOT, key) ?? '').version, 1);
+    assert.equal(JSON.parse(recordText(ROOT, key) ?? '').version, 2);
   });
   s.test('verify reads every run a record answers from its journals too, and refuses one that differs, naming it', async () => {
     const key = runStatsKey('s-a');
@@ -400,6 +402,58 @@ describe('A store of before: the stats read records each run whose tasks have se
       0,
     );
     assert.deepEqual(viewedRuns(), []);
+  });
+  s.test(
+    'a selector is judged on the labels each stats record keeps: no run record is read, and the answer is the one the journals gave',
+    async () => {
+      plantMarker(ROOT, 's-a', 'labels', JSON.stringify({ team: 'core' }));
+      const byLabel = await call(false, ['team=core']);
+      const byWorkflow = await call(false, ['workflow=dev']);
+      viewedRuns();
+      const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+      const get = vi.spyOn(keyspace, 'get');
+      const list = vi.spyOn(keyspace, 'list');
+      assert.deepStrictEqual(await call(false, ['team=core']), byLabel);
+      assert.deepStrictEqual(await call(false, ['workflow=dev']), byWorkflow);
+      assert.notDeepStrictEqual(byLabel, byWorkflow, 'the label takes fewer runs than the workflow');
+      assert.deepEqual(viewedRuns(), [], 'no task is viewed');
+      assert.deepEqual(
+        get.mock.calls.filter(([key]) => key.startsWith('/registry/runs/')),
+        [],
+        'no run record is read',
+      );
+      assert.deepEqual(
+        list.mock.calls.filter(([prefix]) => prefix.startsWith('/registry/runs/') || prefix.startsWith('/registry/runstats/')),
+        [],
+        'no run is listed whole and no record is listed',
+      );
+      get.mockRestore();
+      list.mockRestore();
+    },
+  );
+  s.test("a stats read takes each recorded run's record by its key, once, and the sweep takes only the run it is due to read", async () => {
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    const get = vi.spyOn(keyspace, 'get');
+    await call();
+    const statsKeys = get.mock.calls.map(([key]) => key).filter((key) => key.startsWith('/registry/runstats/'));
+    assert.equal(statsKeys.length, new Set(statsKeys).size, 'each record once');
+    assert.ok(statsKeys.includes(runStatsKey('s-a')));
+    get.mockClear();
+    const list = vi.spyOn(keyspace, 'list');
+    const tried = new Map<string, string>();
+    await runWith(e, rooted(recordedOnce(new Map([['s-a', true]]), tried)));
+    assert.deepEqual(
+      get.mock.calls.map(([key]) => key).filter((key) => key.startsWith('/registry/runstats/')),
+      [runStatsKey('s-a')],
+      "the due run's record alone",
+    );
+    assert.deepEqual(
+      list.mock.calls.filter(([prefix]) => prefix.startsWith('/registry/runstats/')),
+      [],
+    );
+    get.mockRestore();
+    list.mockRestore();
+    viewedRuns();
   });
   s.test('forgetting a run removes its record in the same transaction, and a record of no run is refused', async () => {
     await runWith(

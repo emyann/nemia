@@ -42,8 +42,8 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. A run whose tasks have all settled is answered from its
  *   stats record while the stamp of its files stands, and read from its journals too under `WF_VERIFY_REST=1`; the request writes the
  *   records it finds missing. `?selector=`, given again for another, keeps the facts of the runs one of them takes by their labels, as
- *   `nemia stats -l` keeps them (OR across repeats, the run's whole map read as `GET /api/runs` reads it); a selector the package's
- *   grammar refuses is a 422 naming the key or the clause.
+ *   `nemia stats -l` keeps them (OR across repeats, each run's whole map read as `GET /api/runs` reads it, off the labels its stats
+ *   record keeps); a selector the package's grammar refuses is a 422 naming the key or the clause.
  * @param query The request's query: the days, the key to go by, and the values each fact is kept by.
  */
 export async function statsOf(query: StatsAsked, { memo, inRequest }: Served) {

@@ -110,7 +110,7 @@ export const runLabelMap = (run: Pick<Run, 'workflowDir' | 'factory' | 'labels'>
 
 /**
  * The runs of `runs` whose whole map `selectors` takes (`selectsLabels`), in their order: every one where none is given. The lists select
- * off the composed record before they judge a run (`runsSummarized`, `runsListed`), and the stats before they sum a run's facts.
+ * off the composed record before they judge a run (`runsSummarized`, `runsListed`).
  * @param runs The runs to select from.
  * @param selectors The selectors given; none selects every run.
  */

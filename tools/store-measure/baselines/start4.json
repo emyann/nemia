@@ -1,0 +1,200 @@
+{
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "cores": 8,
+    "memoryBytes": 16366510080,
+    "node": "v24.16.0",
+    "platform": "linux",
+    "load": 4.02
+  },
+  "commit": "db7b8462d3dd429a0c6f7e9930b8af0c14463bce",
+  "date": "2026-12-07T17:11:29.556Z",
+  "from": "/tmp/sm-base-nh1U/seed2/wf",
+  "engine": "/tmp/sm-base-nh1U/seed2/ae",
+  "node": {
+    "execArgv": [],
+    "heapLimitMb": 2348.81024
+  },
+  "boards": 2,
+  "ended": "answered",
+  "completed": true,
+  "exit": {
+    "code": 0,
+    "signal": null
+  },
+  "firstPassMs": 1068.464797,
+  "peak": {
+    "heapMb": 268.363288,
+    "rssMb": 507.06432,
+    "rssAtMs": 4457.467224
+  },
+  "samples": {
+    "count": 17,
+    "blindMs": 1414.6544020000001
+  },
+  "maxRssMb": 483.69921875,
+  "reads": {
+    "runList": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 118.30571200000031,
+        "p95": 119.82717500000012,
+        "p99": 119.82717500000012,
+        "max": 119.82717500000012,
+        "count": 2
+      }
+    },
+    "runFrame": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 118.10535200000027,
+        "p95": 119.43554599999993,
+        "p99": 119.43554599999993,
+        "max": 119.43554599999993,
+        "count": 2
+      }
+    },
+    "level": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 117.85008900000003,
+        "p95": 119.24334799999997,
+        "p99": 119.24334799999997,
+        "max": 119.24334799999997,
+        "count": 2
+      }
+    },
+    "readiness": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 1020.681495,
+        "p95": 1062.001324,
+        "p99": 1062.001324,
+        "max": 1062.001324,
+        "count": 2
+      }
+    },
+    "factories": {
+      "answered": 2,
+      "refused": 0,
+      "ms": {
+        "p50": 171.50424700000008,
+        "p95": 214.12081999999987,
+        "p99": 214.12081999999987,
+        "max": 214.12081999999987,
+        "count": 2
+      }
+    },
+    "cards": {
+      "answered": 4,
+      "refused": 0,
+      "ms": {
+        "p50": 7.974189999999908,
+        "p95": 20.250013999999737,
+        "p99": 20.250013999999737,
+        "max": 20.250013999999737,
+        "count": 4
+      }
+    }
+  },
+  "unanswered": [],
+  "counts": {
+    "runs": 1010,
+    "finishedRuns": 1000,
+    "openRuns": 10,
+    "tasks": 5010
+  },
+  "startReads": {
+    "finished": {
+      "reads": 0,
+      "rows": 1000
+    },
+    "journal": {
+      "reads": 20000,
+      "rows": 0
+    },
+    "status": {
+      "reads": 0,
+      "rows": 1000
+    },
+    "keys": {
+      "reads": 0,
+      "rows": 4000
+    },
+    "open": {
+      "reads": 6,
+      "rows": 138
+    },
+    "probe": {
+      "reads": 0,
+      "rows": 0
+    },
+    "store": {
+      "reads": 1012,
+      "rows": 92
+    }
+  },
+  "bars": [
+    {
+      "id": 1,
+      "name": "resident memory, start and warm",
+      "limit": "under 1 GB",
+      "state": "held",
+      "figure": "507 MB peak"
+    },
+    {
+      "id": 2,
+      "name": "idle reads of the store",
+      "limit": "in-flight runs only, nothing else between 30 s backstops",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 3,
+      "name": "one run moving, against the store without finished runs",
+      "limit": "within 10%",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 4,
+      "name": "processor time of the passes, idle",
+      "limit": "under 5% of one core",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 5,
+      "name": "queued to started, and ended to acted on, p95",
+      "limit": "each within 1 s",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 6,
+      "name": "the runs list's answer, p95",
+      "limit": "under 100 ms",
+      "state": "unmeasured",
+      "figure": "—"
+    },
+    {
+      "id": 7,
+      "name": "what a start reads of finished runs",
+      "limit": "none",
+      "state": "missed",
+      "figure": "1000 reads; apart: 20000 journal, 1000 status, 4000 key rows"
+    },
+    {
+      "id": 8,
+      "name": "what a finished run adds, on disk and in its record",
+      "limit": "under runs/<id>/ apart from artifacts and inputs, at most 16 KB; its record at most 32 KB",
+      "state": "unmeasured",
+      "figure": "—"
+    }
+  ],
+  "refusals": []
+}

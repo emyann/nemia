@@ -13,7 +13,6 @@ import { scratch } from 'test-kit/scratch';
 import { staged } from '../../test/story.ts';
 import { eachTest } from '../../test/placed.ts';
 import { TEAM } from '../../test/team.ts';
-import type { Run } from '../record/record.ts';
 import { POLICY_REACH, type WordedRule } from './reach.verb.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { nemiaFence } from '../admission/fence.ts';
@@ -135,7 +134,7 @@ describe('`nemia policy reach`: which steps at their gate her rules can approve 
             steps: {},
             gates: ['build'],
             factory: 'f',
-          } as Run),
+          }),
         ),
         door(),
       ),

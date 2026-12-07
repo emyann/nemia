@@ -65,6 +65,7 @@ describe('a kept folder is read-only throughout, and the sweep still removes it'
       { path: 'a/b/c.txt', mode: 0o644, bytes: Buffer.from('c') },
       { path: 'top.txt', mode: 0o755, bytes: Buffer.from('t') },
     ]);
+    const start = Date.now();
     const root = frozenDir(store, hex);
     const everything = [root, ...(fs.readdirSync(root, { recursive: true }) as string[]).map((p) => path.join(root, p))];
     assert.deepEqual(
@@ -73,9 +74,7 @@ describe('a kept folder is read-only throughout, and the sweep still removes it'
       'each directory and file is without a write bit',
     );
     const gone = await Effect.runPromise(
-      Effect.flatMap(FrozenDoor, (door) => door.frozen.pruned(Date.now() + FROZEN_KEPT_FOR + 1000)).pipe(
-        Effect.provide(StoreRoot.layer(store)),
-      ),
+      Effect.flatMap(FrozenDoor, (door) => door.frozen.pruned(start + FROZEN_KEPT_FOR + 1000)).pipe(Effect.provide(StoreRoot.layer(store))),
     );
     assert.deepEqual(gone, [hex]);
     assert.deepEqual(fs.readdirSync(frozenDir(store)), [], 'the folder and what it held are removed');

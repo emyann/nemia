@@ -103,7 +103,8 @@ test.skipIf(skip)('a session starts, resumes by its id and ends in a read-only s
   for (const entry of fs.readdirSync(home, { recursive: true, withFileTypes: true }))
     if (entry.isFile()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o444);
   for (const dir of [
-    ...(fs.readdirSync(home, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    ...fs
+      .readdirSync(home, { recursive: true, withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => path.join(e.parentPath, e.name))
       .reverse(),

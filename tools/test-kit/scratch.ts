@@ -32,7 +32,7 @@ const roots: string[] = [];
  * Gives write back to every directory under `root` and to `root`: a store keeps its frozen folders read-only, and a directory without
  * its write bit cannot have its entries removed.
  */
-const unlocked = (root: string) => {
+export const unlocked = (root: string) => {
   try {
     for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true }))
       if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);

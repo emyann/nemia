@@ -92,7 +92,8 @@ export const carriedFilesOf = (workflowDir: string) => {
 const directoriesUnder = (dir: string) =>
   [
     dir,
-    ...(fs.readdirSync(dir, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    ...fs
+      .readdirSync(dir, { recursive: true, withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => path.join(e.parentPath, e.name)),
   ].sort((a, b) => b.split(path.sep).length - a.split(path.sep).length);

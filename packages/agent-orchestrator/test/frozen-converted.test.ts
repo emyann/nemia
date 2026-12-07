@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
-import { scratch } from 'test-kit/scratch';
+import { scratch, unlocked } from 'test-kit/scratch';
 import { staged } from './story.ts';
 import { rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
@@ -68,6 +68,7 @@ async function oldRun(kept = false) {
   if (!kept) {
     for (const hex of Object.values(hexes)) {
       await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' }));
+      unlocked(frozenDir(root, hex));
       fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
     }
   }

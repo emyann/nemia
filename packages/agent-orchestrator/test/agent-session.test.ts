@@ -12,7 +12,7 @@ import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { scratch } from 'test-kit/scratch';
+import { scratch, unlocked } from 'test-kit/scratch';
 import { teamCopy } from './team.ts';
 import { names } from './assessed.ts';
 import { staged, story } from './story.ts';
@@ -253,6 +253,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
   s.test('filed as before 2026-09-25: the instructions in its brief, no flag naming a file not there, each skill told whole', async () => {
     const dir = storeTeam('lost', { write: `---\nagent: scribe\n${FOLDER}---\nWrite about tides.\n` });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
+    unlocked(agentDirOf(ROOT, run.id, 'write'));
     fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
     const write = (await tick(run.id)).spec('write');
     assert.equal(write.config?.claude, undefined);
@@ -285,6 +286,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
       });
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
       const at = agentDirOf(ROOT, run.id, 'write');
+      unlocked(at);
       fs.renameSync(path.join(at, pluginOf('scribe')), path.join(at, 'before-scribe'));
       const { spec } = await tick(run.id);
       const write = spec('write');
@@ -309,6 +311,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     stage.place().world.repository(repo, { '.claude/skills/mind-the-tone/SKILL.md': tone });
     const dir = storeTeam('lost-git', { write: '---\nplace: git\nagent: scribe\n---\nWrite about tides.\n' });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
+    unlocked(agentDirOf(ROOT, run.id, 'write'));
     fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
     const write = (await tick(run.id)).spec('write');
     assert.equal(write.config?.claude, undefined);
@@ -329,6 +332,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     const dir = storeTeam('lost-nested', { write: '---\nplace: git\nagent: scribe\nskills: app:y\n---\nWrite about tides.\n' });
     const told = async (gone?: () => void) => {
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
+      unlocked(agentDirOf(ROOT, run.id, 'write'));
       fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
       gone?.();
       return (await tick(run.id)).spec('write').brief;

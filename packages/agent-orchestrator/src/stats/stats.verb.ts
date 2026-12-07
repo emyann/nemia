@@ -40,8 +40,8 @@ import { ungrantedOf } from '../role/ungranted.verb.ts';
 import { dayOf, factsOf, keysOf, statsOf, type Facts, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
 import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
-import { selectedRuns } from '../labels/labels.ts';
-import type { Selectors } from '../watch/selector.ts';
+import { metadataLabels, type Labels } from '../labels/labels.ts';
+import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import {
   factsOfRecord,
@@ -55,7 +55,7 @@ import {
   type RunStatsRecord,
 } from './run-stats.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { runStatsHeld, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
+import { runStatsHeldOf, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
 
 /**
  * What `frozenRun` reads of a run, as a key: its steps' digest, folder and what it pinned and copied of its files, so a run whose revisions
@@ -208,7 +208,15 @@ type RunFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
  * their rendered skills do not change while it goes on. Null for a run that gives nothing: its record is gone or does not read, or its
  * frozen steps do not read.
  */
-type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean; freezes: boolean; frozenKey?: string } | null;
+type RunRead = {
+  id: string;
+  facts: RunFacts;
+  labels: Labels;
+  unreadable: boolean;
+  keeps: boolean;
+  freezes: boolean;
+  frozenKey?: string;
+} | null;
 
 /**
  * How `stats` reads: `verify`, which reads each run a record answers from its journals too and fails where the two differ
@@ -245,6 +253,7 @@ export const factsRead = Effect.fnUntraced(function* (
     return {
       id: run.id,
       facts: { frozen, tries, runs },
+      labels: run.labels ?? {},
       unreadable: false,
       keeps: settled && run.stepsFiles !== undefined,
       freezes: run.stepsFiles !== undefined,
@@ -255,6 +264,7 @@ export const factsRead = Effect.fnUntraced(function* (
   return {
     id: run.id,
     facts: { frozen, tries: [], runs: [] },
+    labels: run.labels ?? {},
     unreadable: true,
     keeps: false,
     freezes: run.stepsFiles !== undefined,
@@ -307,7 +317,15 @@ export const runStatsOf = Effect.fnUntraced(function* (
 ) {
   const source = statsSourceOf(mine === undefined ? null : heldOf(mine.record), stamp, RUN_STATS_VERSION);
   const answered = mine === undefined || source === 'read' ? null : yield* answeredFrom(e, id, stamp, mine, source, git, verify, overFor);
-  if (answered !== null) return { id, facts: factsOfRecord(id, answered), unreadable: false, keeps: true, freezes: true } satisfies RunRead;
+  if (answered !== null)
+    return {
+      id,
+      facts: factsOfRecord(id, answered),
+      labels: answered.labels,
+      unreadable: false,
+      keeps: true,
+      freezes: true,
+    } satisfies RunRead;
   const frozenBefore =
     mine !== undefined && isPartial(mine.record)
       ? { frozen: factsOfRecord(id, mine.record).frozen, key: partialKeyOf(mine.record) ?? '' }
@@ -317,9 +335,9 @@ export const runStatsOf = Effect.fnUntraced(function* (
     read === null
       ? null
       : read.keeps
-        ? recordOf(stamp, read.facts)
+        ? recordOf(stamp, read.facts, read.labels)
         : read.freezes
-          ? partialOf(read.facts.frozen, read.frozenKey ?? '')
+          ? partialOf(read.facts.frozen, read.frozenKey ?? '', read.labels)
           : null;
   if (record !== null || mine !== undefined) yield* runStatsWritten(id, record, mine);
   return read;
@@ -344,7 +362,7 @@ const answeredFrom = Effect.fnUntraced(function* (
   if (answered === null) return null;
   if (verify) {
     const fresh = yield* runRead(e, id, () => {}, yield* overFor);
-    if (fresh === null || !fresh.keeps || JSON.stringify(recordOf(stamp, fresh.facts)) !== JSON.stringify(answered))
+    if (fresh === null || !fresh.keeps || JSON.stringify(recordOf(stamp, fresh.facts, fresh.labels)) !== JSON.stringify(answered))
       throw new Error(
         `the stats of the run ${id} are not what a read of its journals gives: its record answered it under a stamp that does not cover an input of its facts`,
       );
@@ -367,18 +385,18 @@ const mergedNow = Effect.fnUntraced(function* (id: string, record: RunStatsRecor
 });
 
 /**
- * Every run of the store as it gives the stats, in id order, each by `runStatsOf`: the store stamped and its records listed before any
- * run is read, so a change between the two is read as changed on the next call.
+ * Every run of the store as it gives the stats, in id order, each by `runStatsOf`: the store stamped before any run is read, so a change
+ * after it is read as changed on the next call, and each run's stats record read by its key as the loop reaches that run, never every
+ * record at once.
  */
 const recordReads = Effect.fnUntraced(function* (e: Engine, verify: boolean) {
   const stamps = yield* (yield* RunDoor).runs.stamps();
-  const held = yield* runStatsHeld();
   const statuses = yield* Effect.cached(runStatusesHeld());
   const git = standingReader(yield* standingSnapshot());
   const reads: RunRead[] = [];
   for (const [id, stamp] of [...stamps].sort(([a], [b]) => a.localeCompare(b))) {
     const finished = Effect.map(statuses, (all) => all.get(id)?.record.status.state === 'finished');
-    reads.push(yield* runStatsOf(e, id, stamp, held.get(id), git, verify, sayOnStderr, finished));
+    reads.push(yield* runStatsOf(e, id, stamp, yield* runStatsHeldOf(id), git, verify, sayOnStderr, finished));
   }
   return reads;
 });
@@ -386,36 +404,32 @@ const recordReads = Effect.fnUntraced(function* (e: Engine, verify: boolean) {
 /**
  * The stats of every run in the store for `query`, as of `now` (`statsOf`), over `e` viewed once, each run's facts by `recordReads`. A run
  * a journal of which does not read is left out of the facts and named in `unreadable`, and what it froze is still compared
- * (`frozenRun`); a run whose frozen steps do not read gives nothing; a record that does not read is left out, said on stderr.
+ * (`frozenRun`); a run whose frozen steps do not read gives nothing; a record that does not read is left out, said on stderr. A selector
+ * is judged on the labels each run's stats record keeps (`selectsLabels`), so no run's record is read for it.
  * The system's health is read over the days answered (`seriesHealth`).
  */
 const statsOver = Effect.fnUntraced(function* (e: Engine, query: StatsQuery, now: Date, { verify = false, series }: StatsOptions) {
   const home = yield* StoreRoot;
   const facts: Facts = { tries: [], runs: [], frozen: [] };
   const unreadable: string[] = [];
+  const selectors = query.selectors ?? [];
+  const ids = new Set<string>();
   for (const read of yield* recordReads(e, verify)) {
     if (!read) continue;
     facts.frozen.push(read.facts.frozen);
     facts.tries.push(...read.facts.tries);
     facts.runs.push(...read.facts.runs);
     if (read.unreadable) unreadable.push(read.id);
+    const { workflow, factory } = read.facts.frozen;
+    if (selectors.length && selectsLabels(selectors, metadataLabels({ workflow, factory, labels: read.labels }))) ids.add(read.id);
   }
-  const taken = query.selectors?.length ? takenBy(yield* (yield* RunDoor).runs.list(), query.selectors) : undefined;
+  const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
   const ungranted = yield* ungrantedOf.pipe(
     Effect.map((kept) => kept.map((one) => one.record)),
     Effect.orElseSucceed(() => []),
   );
   return statsOf(facts, query, now, unreadable, (from, to) => seriesHealth(home, from, to, series), taken, ungranted);
 });
-
-/**
- * Whether a run is one `selectors` takes, off the labels of every run the Run door lists (`selectedRuns`): read only where a selector was
- * given.
- */
-function takenBy(listed: readonly Run[], selectors: Selectors) {
-  const ids = new Set(selectedRuns(listed, selectors).map((run) => run.id));
-  return ((run) => ids.has(run)) satisfies (run: string) => boolean;
-}
 
 /**
  * `nemia stats`: the flow numbers of every run in the store for `query`, as of `now`. Fails

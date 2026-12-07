@@ -1,8 +1,8 @@
 /**
  * The daemon's recording of the stats (`recording`, one sweep `recordedOnce`): a run found at rest has its stats record written with no
  * person's read (`runStatsOf`, the read `nemia stats` makes), so a stats read after an upgrade, or after a run ends, finds each record
- * there and opens no journal. A sweep asks only of the runs at rest whose files' stamp it has not recorded under yet, and lists the
- * keyspace's records only then; a run a record stands for under its stamp costs nothing but that listing. A verb: it keeps in memory only
+ * there and opens no journal. A sweep asks only of the runs at rest whose files' stamp it has not recorded under yet, and reads each
+ * due run's record by its key; a run a record stands for under its stamp costs nothing. A verb: it keeps in memory only
  * which stamp it tried each run at, to ask nothing twice, and a restart asks each again, level-triggered.
  */
 import { Effect, PubSub } from 'effect';
@@ -14,7 +14,7 @@ import { runEnded } from '../run-ending/run-ending.ts';
 import { standingReader, standingSnapshot } from '../standing/standing.verb.ts';
 import { EngineService } from '../runtime-client.ts';
 import { viewedOnce } from '../views/views.verb.ts';
-import { runStatsHeld } from './run-stats.store.ts';
+import { runStatsHeldOf } from './run-stats.store.ts';
 import { runStatsOf } from './stats.verb.ts';
 
 /** How often the sweep asks again where no pass woke it. */
@@ -39,11 +39,10 @@ export const recordedOnce = Effect.fn('recordedOnce')(function* (atRest: Readonl
   }
   if (!due.length) return [];
   const e = viewedOnce(yield* EngineService);
-  const held = yield* runStatsHeld();
   const git = standingReader(yield* standingSnapshot());
   const read: string[] = [];
   for (const [id, stamp, over] of due.slice(0, RECORD_A_SWEEP)) {
-    yield* runStatsOf(e, id, stamp, held.get(id), git, false, () => {}, Effect.succeed(over));
+    yield* runStatsOf(e, id, stamp, yield* runStatsHeldOf(id), git, false, () => {}, Effect.succeed(over));
     tried.set(id, stamp);
     read.push(id);
   }

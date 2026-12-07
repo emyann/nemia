@@ -704,8 +704,11 @@ const statsReads = async (fresh: () => Promise<Built>, get: (app: App, url: stri
 /** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the stats records. */
 const storeCounts = async (wf: string) => ({ invariantRefusals: await invariantRefusals(wf), statsRecords: await statsRecordsOf(wf) });
 
-/** The stats records the copy at `wf` holds: their number, their bytes and the largest's. */
-async function statsRecordsOf(wf: string) {
+/**
+ * The stats records the copy at `wf` holds: their number, their bytes and the largest's.
+ * @param wf The store's root.
+ */
+export async function statsRecordsOf(wf: string) {
   const { runStatsHeld, StoreRoot } = await import('agent-orchestrator');
   const held = await Effect.runPromise(Effect.provideService(runStatsHeld(), StoreRoot, wf));
   const sizes = [...held.values()].map((one) => Buffer.byteLength(one.text));

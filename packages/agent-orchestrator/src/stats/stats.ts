@@ -683,7 +683,8 @@ function stepRowsOf(tries: readonly TryFact[]) {
   for (const t of tries) {
     const key = JSON.stringify([t.step, t.agent]);
     const was = rows.get(key);
-    rows.set(key, was ? [...was, t] : [t]);
+    if (was) was.push(t);
+    else rows.set(key, [t]);
   }
   return [...rows.values()].map((of) => ({
     step: of[0].step,

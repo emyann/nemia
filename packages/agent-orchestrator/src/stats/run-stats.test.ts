@@ -60,17 +60,18 @@ const frozen: RunFrozen = {
 const facts: RunStatsFacts = { frozen, tries: [tryFact], runs: [runFact] };
 
 test('the facts of a run come back from its record as they went in, the run keys put back on each', () => {
-  const record = recordOf('record=3', facts);
+  const record = recordOf('record=3', facts, { team: 'core' });
   assert.deepStrictEqual(factsOfRecord('r-1', JSON.parse(JSON.stringify(record))), facts);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(record)).labels, { team: 'core' });
   assert.equal(record.stamp, 'record=3');
   assert.equal(unmergedOf(record), true);
-  assert.equal(unmergedOf(recordOf('record=3', { ...facts, runs: [{ ...runFact, merged: null }] })), false);
+  assert.equal(unmergedOf(recordOf('record=3', { ...facts, runs: [{ ...runFact, merged: null }] }, {})), false);
 });
 
 test('the keys of a record, of its facts and of its frozen items are pinned beside RUN_STATS_VERSION: a field added or dropped is a new version', () => {
-  const record = recordOf('s', facts);
-  assert.equal(RUN_STATS_VERSION, 1);
-  assert.deepEqual(Object.keys(record).sort(), ['frozen', 'keys', 'runs', 'stamp', 'tries', 'version']);
+  const record = recordOf('s', facts, {});
+  assert.equal(RUN_STATS_VERSION, 2);
+  assert.deepEqual(Object.keys(record).sort(), ['frozen', 'keys', 'labels', 'runs', 'stamp', 'tries', 'version']);
   assert.deepEqual(Object.keys(record.keys).sort(), ['factory', 'repo', 'workflow']);
   assert.deepEqual(Object.keys(record.frozen).sort(), ['at', 'day', 'items', 'workflowDir']);
   assert.deepEqual(Object.keys(record.frozen.items[0] ?? {}).sort(), ['agents', 'digest', 'kind', 'name', 'steps']);
@@ -99,10 +100,11 @@ test('the keys of a record, of its facts and of its frozen items are pinned besi
 });
 
 test('a text that is no record, or has not its fields, reads as none; a record of another version reads, to be answered as none', () => {
-  const text = JSON.stringify(recordOf('s', facts));
+  const text = JSON.stringify(recordOf('s', facts, {}));
   assert.notEqual(recordIn(text), null);
   assert.equal(recordIn('{"version":'), null);
   assert.equal(recordIn('[]'), null);
   assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), tries: 'none' })), null);
+  assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), labels: undefined })), null);
   assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), version: 0 }))?.version, 0);
 });

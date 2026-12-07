@@ -3,8 +3,6 @@
  * with, becomes a `spec.title` and a `spec.body`, and a record that gave no reason is titled by what it changes. Pure: the door writes
  * what it answers. A title made here is held to no most, since an old reason's first sentence may be long.
  */
-import type { WhyTitledOf } from '../../contracts/proposal-why-titled.contract.ts';
-
 /** The lesser of two positions. */
 const lesser = (a: number, b: number) => (a < b ? a : b);
 
@@ -39,7 +37,7 @@ const titleOf = (text: string) =>
  *
  * @param why The reason, not blank.
  */
-export const whyTitled: WhyTitledOf = (why) => {
+const whyTitled = (why: string) => {
   const text = why.trim();
   const rest = restOf(text).trim();
   return { title: titleOf(text), body: rest === '' ? undefined : rest };

@@ -182,7 +182,8 @@ describe('the sweep removes frozen content no run names', () => {
     const [first, second] = [await started(t.dir), await started(t.dir)];
     const record = runRecord(ROOT, first.id);
     const shared = [record.workflowFiles, record.carriedFiles, record.agentFiles?.build].map((hex) => hex ?? assert.fail('named'));
-    const later = Date.now() + FROZEN_KEPT_FOR + 1000;
+    const start = Date.now();
+    const later = start + FROZEN_KEPT_FOR + 1000;
     await deletedRun(first.id);
     await pruned(later);
     for (const hex of shared) {

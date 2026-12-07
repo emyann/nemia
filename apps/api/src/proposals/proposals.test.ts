@@ -28,7 +28,7 @@ const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const app = eachTest(() => appOver(standIn(), stand()));
 /** The most characters of JSON the bounded app answers: less than one large proposal, more than a Table of several. */
-const BOUND = 6_000;
+const BOUND = 7_000;
 const bounded = eachTest(() => appOver(standIn(), stand(), Layer.succeed(AnswerBound)(BOUND)));
 
 const FACTORY = 'pmill';
@@ -195,7 +195,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
   beforeAll(async () => {
     sessionRunning();
     was = planText();
-    created = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it twice.\n')] }, token);
+    created = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it twice.\n')] }, token);
     assert.equal(created.status, 201);
     proposal = (await created.json()) as Proposal;
   });
@@ -234,13 +234,16 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     assert.match(planText(), /Plan it twice\./);
   });
   test('a proposal of the person is proposed by no one, and declined by them', async () => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Again.\n')] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Again.\n')] });
     assert.equal(res.status, 201);
     const mine = (await res.json()) as Proposal;
     assert.deepEqual(mine.status.proposedBy, { user: 'owner' });
     const declined = await ask(`${ns}/proposals/${mine.metadata.name}/decline`, 'POST', {});
     assert.equal(declined.status, 200);
-    assert.equal(((await declined.json()) as Proposal).status.phase, 'declined');
+    const read = (await declined.json()) as Proposal;
+    assert.equal(read.status.phase, 'declined');
+    assert.equal(read.status.declinedBy?.user, 'owner', 'a decline records its caller');
+    assert.match(read.status.declinedBy?.at ?? '', /^\d{4}-\d\d-\d\dT/);
   });
   test('listed by phase: ?fieldSelector=status.phase keeps the proposals in it, or in every other by !=', async () => {
     const phases = async (selector: string) => {
@@ -289,7 +292,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
     );
   });
   test("a listed waiting proposal's lines are counted against the definition as it stands now, as the page diffs it against the definition served", async () => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it thrice.\n')] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it thrice.\n')] });
     assert.equal(res.status, 201);
     const made = (await res.json()) as Proposal;
     const list = (await (await app().request(`${ns}/proposals?fieldSelector=status.phase%3Dwaiting`)).json()) as { items: Proposal[] };
@@ -308,7 +311,7 @@ describe('a proposal filed by a live session names its agent, run and step; the 
 
 describe("a Workflow proposed as the namespace serves it reports the access of its fence keys alone, its agents' denies and hire never read as a change", () => {
   const accessOf = async (change: (step: ServedStep) => ServedStep) => {
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await fencedChanged(change)] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await fencedChanged(change)] });
     assert.equal(res.status, 201);
     const proposal = (await res.json()) as Proposal;
     return { access: proposal.status.changes.map((c) => c.access), widens: proposal.status.widens };
@@ -385,7 +388,7 @@ describe('a Workflow proposed exactly as it reads changes nothing: every change 
         metadata: { name, resourceVersion: before.metadata.resourceVersion },
         spec: before.spec,
       };
-      const res = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+      const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
       assert.equal(res.status, 201, await res.clone().text());
       const proposal = (await res.json()) as Proposal;
       assert.deepEqual(
@@ -414,7 +417,7 @@ test("a skill the factory's home holds is served heldIn home, and a proposal at 
     const read = (await res.json()) as { metadata: { resourceVersion: string }; spec: object; status: { heldIn?: string } };
     assert.equal(read.status.heldIn, 'home');
     const object = { kind: 'Skill', metadata: { name: 'homeboard', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
-    const filed = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+    const filed = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(filed.status, 201);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -428,7 +431,7 @@ test('REFUSED stale: a Workflow proposed at a version read before its files move
   fs.writeFileSync(plan, `${was}Moved.\n`);
   try {
     const object = { kind: 'Workflow', metadata: { name: 'dev', resourceVersion: read.metadata.resourceVersion }, spec: read.spec };
-    const res = await ask(`${ns}/proposals`, 'POST', { objects: [object] });
+    const res = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [object] });
     assert.equal(res.status, 409);
     assert.ok(((await res.json()) as { error: string }).error.includes('nemia get workflows dev'), 'the fix names the read');
   } finally {
@@ -483,7 +486,7 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
   const names: string[] = [];
   beforeAll(async () => {
     for (const body of ['a'.repeat(BOUND), 'b'.repeat(BOUND)]) {
-      const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged(body)], why: 'Plan at length.\nMore.' });
+      const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged(body)], title: 'Plan at length.', body: 'More.' });
       assert.equal(res.status, 201);
       names.push(((await res.json()) as Proposal).metadata.name);
     }
@@ -498,7 +501,7 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
     for (const row of table.rows) assert.equal(row.cells[at('Phase')], 'waiting');
     const mine = table.rows.filter((row) => names.includes(String(row.cells[at('Name')])));
     assert.equal(mine.length, names.length);
-    for (const row of mine) assert.equal(row.cells[at('Why')], 'Plan at length.');
+    for (const row of mine) assert.equal(row.cells[at('Title')], 'Plan at length.');
   });
   test('REGRESSION: proposals each past the bound are listed 200, each without its objects, and as a Table 200 with every row; a read of one whole is what passes the bound, 422', async () => {
     const listed = await bounded().request(`${ns}/proposals`);

@@ -44,6 +44,7 @@ import { free } from '../forget/prune/free.verb.ts';
 import { recording } from '../stats/recording.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
+import { proposalKeyspace } from '../proposal/proposal.store.ts';
 import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
 import { leaseRelease } from '../release/index.ts';
@@ -437,7 +438,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     );
     yield* volumesMoved;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
-    yield* usersMoved().pipe(Effect.andThen(credentialKept(home)));
+    yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));
     const declared = (yield* PlaceService).declared;
     yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());

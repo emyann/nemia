@@ -219,6 +219,7 @@ describe('an install with no repository and no factory named: yours is created, 
     await definitionsIndexed(home);
     const dev = await got<Workflow>('/api/namespaces/pmill/workflows/dev');
     const made = await send('POST', '/api/namespaces/pmill/proposals', {
+      title: 'Plan it twice',
       objects: [
         {
           kind: 'Workflow',

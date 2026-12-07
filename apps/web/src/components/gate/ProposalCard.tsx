@@ -1,7 +1,8 @@
 /**
  * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a copy.
  * Its phase in the person's words (`PROPOSAL_WORDS`), a *Widens access* mark where the machinery says it widens, each object it changes
- * (resource, name, verb, and what it does to access) over the diff of its fields (`ProposalDiff`), why, who proposed it and who approved
+ * (resource, name, verb, and what it does to access) over the diff of its fields (`ProposalDiff`), its title and body,
+ * who proposed it and who approved
  * it, the machinery's message as it comes, and Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`). The board sends no
  * session token, so a click is the person's: the answer is set as the proposal's own read, and the factory's list is read again; a
  * decline, which takes the proposal out of what waits, is said in the frame's snackbar.
@@ -178,9 +179,12 @@ function ProposalView({
         }
         classNames={{ header: 'mb-0' }}
       />
-      {proposal.spec.why && (
-        <p data-proposal-why className="text-body-medium">
-          {proposal.spec.why}
+      <p data-proposal-title className="text-body-medium">
+        {proposal.spec.title}
+      </p>
+      {proposal.spec.body && (
+        <p data-proposal-body className="text-body-medium whitespace-pre-line">
+          {proposal.spec.body}
         </p>
       )}
       <ul className="flex flex-col gap-4" aria-label="What it changes">

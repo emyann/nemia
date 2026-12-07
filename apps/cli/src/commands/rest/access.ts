@@ -37,7 +37,7 @@ export async function access(args: Args) {
     lines.push(
       `warning: ${dryRun ? 'at refuse' : 'now'} ${answer.factory} refuses these calls, which no role grants:`,
       ...answer.refused.map(lineOf),
-      `grant each with a Role and RoleBinding sent by nemia propose -f <file> -n ${answer.factory}, or from the factory's Roles page`,
+      `grant each with a Role and RoleBinding sent by nemia propose -f <file> -n ${answer.factory} --title "<one line>", or from the factory's Roles page`,
     );
   said(lines);
   return 0;

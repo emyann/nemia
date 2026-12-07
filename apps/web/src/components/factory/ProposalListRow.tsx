@@ -154,7 +154,7 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
       </Body>
       <div className="flex min-w-0 flex-col gap-2">
         <Body size="medium" component="p" className="line-clamp-2">
-          <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }}>
+          <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }} title={name}>
             {proposal.spec.title}
           </TextLink>
         </Body>

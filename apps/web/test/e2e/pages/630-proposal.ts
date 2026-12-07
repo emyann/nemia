@@ -12,6 +12,9 @@ import { OUT, dropStoredFactory, numberedDefinitions, store, storeFactory } from
 /** The factory the page writes, on the checkout, offering WORKFLOWS' workflow of yours. */
 const FACTORY = 'proposing-e2e';
 
+/** The title the proposal is made with, which its row's link says. */
+const PROPOSAL_TITLE = 'the plan needs its notes written';
+
 /** The hire the proposal changes: the seeded agent hired into `plan` of the workflow of yours. */
 const HIRE = `${WORKFLOWS.yours.name}.plan`;
 
@@ -203,7 +206,7 @@ async function proposed(page: Page) {
         spec: { workflow: WORKFLOWS.yours.name, step: 'plan', agent: AGENTS.seeded.name },
       },
     ],
-    title: 'the plan needs its notes written',
+    title: PROPOSAL_TITLE,
   });
   if (made.status !== 201) throw new Refused(`the api makes the proposal — it answered ${made.status}: ${JSON.stringify(made.answer)}`);
   const name = (made.answer as { metadata: { name: string } }).metadata.name;
@@ -331,7 +334,7 @@ async function listedOnPage(page: Page, name: string) {
     0,
     "the sidebar's Proposals shows no count: none waits on you now",
   );
-  await row.getByRole('link', { name }).click();
+  await row.getByRole('link', { name: PROPOSAL_TITLE }).click();
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals/${name}`, { timeout: WAIT_MS });
   await expectVisible(page.locator(`[data-proposal-page] [data-proposal="${name}"][data-proposal-phase="applied"]`), 'its page draws it');
   await diffShown(page, name, 'applied');

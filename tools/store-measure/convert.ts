@@ -17,10 +17,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { Schema } from 'effect';
 
 /** What the command was asked. */
-export type ConvertAsked = { from: string; out: string; json: string | undefined };
+type ConvertAsked = { from: string; out: string; json: string | undefined };
 
 /** What the child saw, in the order it saw it. */
-export type ConvertSeen = {
+type ConvertSeen = {
   runs: number;
   unconverted: number;
   openSeconds: number;

@@ -291,13 +291,14 @@ function Written({
 }
 
 type GraphMarkProps = { size: MarkSize; className?: string } & (
-  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined; starts?: undefined }
+  | { run: GraphRun; wrap?: GraphWrap; named?: ReadonlyMap<string, StepNamed>; workflow?: undefined; starts?: undefined; rowAt?: undefined }
   | {
       workflow: GraphWorkflow;
       run?: undefined;
       wrap?: WorkflowWrap;
       named?: ReadonlyMap<string, StepNamed>;
       starts?: readonly MarkStart[];
+      rowAt?: number;
     }
 );
 
@@ -575,20 +576,62 @@ function Starts({ starts, y, size }: { starts: readonly MarkStart[]; y: number; 
 }
 
 /** Whether the box scrolls sideways, as its room changes: a box that does is reached by the keyboard, so its whole can be scrolled to. */
-function useScrolls() {
+function useScrolls(content: number) {
   const box = useRef<HTMLDivElement>(null);
   const [scrolls, setScrolls] = useState(false);
+  const [more, setMore] = useState({ before: false, after: false });
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const read = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    const read = () => {
+      const past = content - el.clientWidth;
+      setScrolls(past > 1);
+      setMore({ before: el.scrollLeft > 1, after: el.scrollLeft < past - 1 });
+    };
     read();
     const watch = new ResizeObserver(read);
     watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return { box, scrolls };
+    el.addEventListener('scroll', read, { passive: true });
+    return () => {
+      watch.disconnect();
+      el.removeEventListener('scroll', read);
+    };
+  }, [content]);
+  return { box, scrolls, more };
 }
+
+/**
+ * The style of the box a mark scrolls in: its top room grown so the first row stands `rowAt` pixels from the top where that is given, and
+ * for a workflow's mark its edges fading where more lies beyond them.
+ */
+const boxStyle = (workflow: boolean, more: { before: boolean; after: boolean }, rowAt: number | undefined, rootY: number) =>
+  ({
+    ...(rowAt === undefined ? {} : { paddingTop: 12 + Math.max(0, rowAt - rootY) }),
+    ...(workflow ? fadeOf(more) : {}),
+  }) satisfies CSSProperties;
+
+/** The height the first row of a workflow's mark stands at, or the middle of the mark where it is none. */
+const rootYOf = (workflow: GraphWorkflow | undefined, layout: Facts['layout']) =>
+  layout.points.find((point) => point.name === workflow?.graph.roots[0])?.y ?? layout.height / 2;
+
+/** The width an edge fades over where a workflow's mark scrolls, in pixels. */
+const FADE = 28;
+
+/** A mask that fades the edge of a box where more of it lies beyond that edge: the sign it scrolls. */
+const fadeOf = (more: { before: boolean; after: boolean }) => {
+  const mask = `linear-gradient(to right, ${more.before ? 'transparent' : 'black'} 0, black ${FADE}px, black calc(100% - ${FADE}px), ${more.after ? 'transparent' : 'black'} 100%)`;
+  return more.before || more.after ? ({ maskImage: mask, WebkitMaskImage: mask } satisfies CSSProperties) : undefined;
+};
+
+/**
+ * How wide a workflow's mark is at `size` in pixels, with the room at its left for what starts it where `starts` names one: the room a
+ * card needs to hold it whole.
+ * @param workflow The workflow's graph and gates.
+ * @param size How large it is drawn.
+ * @param starts What starts it, drawn at its left.
+ */
+export const markWidthOf = (workflow: GraphWorkflow, size: MarkSize, starts: readonly MarkStart[]) =>
+  factsOf({ size, workflow }).layout.width + (starts.length > 0 && size !== 'xs' ? START_ROOM[size] : 0);
 
 /**
  * A small graph drawn one way everywhere, at `size` `xs` (no names), `s` (names in small caps, an end of the graph named at its side)
@@ -610,17 +653,18 @@ export function GraphMark(props: GraphMarkProps) {
   const facts = factsOf(props);
   const { layout } = facts;
   const g = GEOMETRY[size];
-  const { box, scrolls } = useScrolls();
   const startsDrawn = (props.starts?.length ?? 0) > 0 && size !== 'xs';
-  const root = props.workflow?.graph.roots[0];
-  const rootY = layout.points.find((point) => point.name === root)?.y ?? layout.height / 2;
+  const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0));
+  const rootY = rootYOf(props.workflow, layout);
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
       <div
         ref={box}
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls sideways is reached by the keyboard
         tabIndex={scrolls ? 0 : undefined}
+        data-scrolls={scrolls ? '' : undefined}
         className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
+        style={boxStyle(props.workflow !== undefined, more, props.rowAt, rootY)}
       >
         {props.starts && props.starts.length > 0 && size !== 'xs' && <Starts starts={props.starts} y={rootY} size={size} />}
         <div

@@ -14,6 +14,13 @@ import { WorkflowsPage } from './WorkflowsPage';
 /** Three workflows of the person's, each drawn by its shape. */
 const YOURS: WorkflowListing[] = [BUILD, QUICK, NIGHTLY].map((one) => ({ ...one, from: 'user', dir: `/store/workflows/${one.name}` }));
 
+/** Three workflows with a small mark each, for the stories of cards that stand three or two to a row. */
+const SMALL: WorkflowListing[] = [QUICK, NIGHTLY, { ...QUICK, name: 'triage' }].map((one) => ({
+  ...one,
+  from: 'user',
+  dir: `/store/workflows/${one.name}`,
+}));
+
 /** The page's column at `width` pixels, as the frame's main is: its parts lay out by the room it has. */
 const column = (width: number, children: ReactNode) => (
   <div className="@container/page" style={{ width }}>
@@ -26,7 +33,7 @@ const column = (width: number, children: ReactNode) => (
  * page never scrolls sideways.
  * @param root The element the page is drawn in.
  */
-const aligned = async (root: HTMLElement) => {
+const aligned = async (root: HTMLElement, whole = true) => {
   const cards = [...root.querySelectorAll<HTMLElement>('[data-workflow-card]')];
   const rows = new Map<number, HTMLElement[]>();
   for (const card of cards) {
@@ -40,6 +47,14 @@ const aligned = async (root: HTMLElement) => {
           .size,
         part,
       ).toBe(1);
+  if (whole) await expect(root.querySelectorAll('[data-card-mark] [data-scrolls]').length, "every card's mark is drawn whole").toBe(0);
+  for (const row of rows.values()) {
+    const first = row.map((card) => {
+      const node = card.querySelector<HTMLElement>('[data-card-mark] [data-kind]')!.getBoundingClientRect();
+      return Math.round(node.top + node.height / 2 - card.getBoundingClientRect().top);
+    });
+    await expect(new Set(first).size, "the marks' first rows stand at one height").toBe(1);
+  }
   await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
     document.documentElement.clientWidth,
   );
@@ -74,7 +89,7 @@ export const Every: Story = {
     await expect(await page.findByRole('searchbox', { name: 'Filter workflows' })).toHaveValue('');
     await expect(page.getByRole('region', { name: 'Workflow build' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Workflow quick' })).toBeVisible();
-    await expect(await aligned(canvasElement), 'three to a row on a wide page').toBe(1);
+    await expect(await aligned(canvasElement), "a card is never narrower than its widest mark, so build's takes a row").toBeGreaterThan(1);
     await expect(page.getByRole('button', { name: 'How to read the marks' })).toBeVisible();
   },
 };
@@ -111,6 +126,25 @@ export const InAFactory: Story = {
   },
 };
 
+/** Three small workflows on a wide page: three to a row, every card's mark whole and standing at one height. */
+export const ThreeToARow: Story = {
+  render: (args) => (
+    <QueryClientProvider
+      client={seeded([
+        [factoriesQuery.queryKey, []],
+        [storeQuery.queryKey, yourStore],
+        [workflowsQuery.queryKey, SMALL],
+      ])}
+    >
+      <Suspense>{column(1100, <WorkflowsPage {...args} />)}</Suspense>
+    </QueryClientProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'Workflow quick' });
+    await expect(await aligned(canvasElement), 'three to a row on a wide page').toBe(1);
+  },
+};
+
 /** The page in a column of two cards' room: two to a row, every card of a row of one height. */
 export const TwoToARow: Story = {
   render: (args) => (
@@ -118,14 +152,14 @@ export const TwoToARow: Story = {
       client={seeded([
         [factoriesQuery.queryKey, []],
         [storeQuery.queryKey, yourStore],
-        [workflowsQuery.queryKey, YOURS],
+        [workflowsQuery.queryKey, SMALL],
       ])}
     >
       <Suspense>{column(820, <WorkflowsPage {...args} />)}</Suspense>
     </QueryClientProvider>
   ),
   play: async ({ canvasElement }) => {
-    await within(canvasElement).findByRole('region', { name: 'Workflow build' });
+    await within(canvasElement).findByRole('region', { name: 'Workflow quick' });
     await expect(await aligned(canvasElement), 'two rows of two and one').toBe(2);
   },
 };
@@ -145,7 +179,7 @@ export const Narrow: Story = {
   ),
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('region', { name: 'Workflow build' });
-    await expect(await aligned(canvasElement), 'a row each').toBe(3);
+    await expect(await aligned(canvasElement, false), 'a row each').toBe(3);
     for (const card of canvasElement.querySelectorAll<HTMLElement>('[data-workflow-card]'))
       await expect(card.scrollWidth, 'a card never overflows its column').toBeLessThanOrEqual(card.clientWidth);
   },

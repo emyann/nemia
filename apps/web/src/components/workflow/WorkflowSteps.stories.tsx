@@ -53,8 +53,16 @@ export const BuildWide: Story = {
 export const BuildNarrow: Story = {
   render: () => drawn(BUILD, 360),
   play: async ({ canvasElement }) => {
-    for (const cell of ['[data-step-cell]', '[data-agent-cell]', '[data-budget-cell]'])
-      await expect(edges(canvasElement, cell).size, cell).toBe(1);
+    await expect(edges(canvasElement, '[data-step-cell]').size, 'steps line up').toBe(1);
+    await expect(edges(canvasElement, '[data-line]').size, 'each row has one line, drawn only where it has something').toBe(1);
+    await expect(canvasElement.querySelectorAll('[data-line]').length, 'only the steps that have an agent or a budget draw one').toBe(4);
+    const dashes = [...canvasElement.querySelectorAll<HTMLElement>('[data-line] [aria-hidden="true"]')].filter(
+      (one) => one.textContent?.trim() === '—' && one.offsetParent !== null,
+    );
+    await expect(dashes.length, 'no dash stands for a missing agent or budget').toBe(0);
+    await expect(canvasElement.querySelector('[data-line]')?.textContent, 'agent, model, effort and budget on one line').toContain(
+      'seldon',
+    );
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
   },
 };

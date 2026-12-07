@@ -91,6 +91,29 @@ const shaped = (args: Parameters<NonNullable<Story['render']>>[0], width: number
 const columnsAlign = async (root: HTMLElement) => {
   for (const cell of ['[data-agent-cell]', '[data-budget-cell]'])
     await expect(new Set([...root.querySelectorAll(cell)].map((one) => Math.round(one.getBoundingClientRect().left))).size, cell).toBe(1);
+  for (const row of root.querySelectorAll('[data-step-row]')) {
+    const name = row.querySelector<HTMLElement>('[data-step-cell] a')!.getBoundingClientRect();
+    const budget = row.querySelector<HTMLElement>('[data-budget-cell]')!.getBoundingClientRect();
+    await expect(Math.abs(name.bottom - budget.bottom), "a row's first lines share one baseline").toBeLessThanOrEqual(6);
+  }
+};
+
+/** The folded body shows whole lines only, and its Read more starts at the body's left edge: no line is cut at the fold. */
+const foldedWhole = async (root: HTMLElement) => {
+  const body = root.querySelector<HTMLElement>('[data-body]')!;
+  const edge = body.getBoundingClientRect();
+  const range = document.createRange();
+  const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  for (let text = walk.nextNode(); text; text = walk.nextNode()) {
+    range.selectNodeContents(text);
+    for (const line of range.getClientRects())
+      if (line.height > 0)
+        await expect(line.top >= edge.bottom - 1 || line.bottom <= edge.bottom + 1, 'no line is cut by the fold').toBe(true);
+  }
+  const button = within(root).getByRole('button', { name: 'Read more' });
+  const word = document.createRange();
+  word.selectNodeContents(document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode()!);
+  await expect(Math.abs(word.getBoundingClientRect().left - edge.left), 'Read more starts at the text edge').toBeLessThanOrEqual(1);
 };
 
 /** Wide: the description, the body folded to three lines with Read more, the shape whole, the steps table with its aside beside it. */
@@ -104,7 +127,8 @@ export const Shaped: Story = {
     await columnsAlign(canvasElement);
     const more = await page.findByRole('button', { name: 'Read more' });
     const body = canvasElement.querySelector<HTMLElement>('[data-body]')!;
-    await expect(body.clientHeight, 'three lines').toBeLessThanOrEqual(72);
+    await expect(body.clientHeight, 'folded').toBeLessThan(body.scrollHeight);
+    await foldedWhole(canvasElement);
     await userEvent.click(more);
     await expect(page.getByRole('button', { name: 'Show less' })).toBeVisible();
     await expect(body.clientHeight, 'the whole body').toBe(body.scrollHeight);
@@ -143,9 +167,19 @@ export const Narrow: Story = {
     await expect(document.documentElement.scrollWidth, 'the page never scrolls sideways').toBeLessThanOrEqual(
       document.documentElement.clientWidth,
     );
-    const box = canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!.parentElement!;
+    const mark = canvasElement.querySelector<HTMLElement>('[data-graph-mark]')!;
+    await expect(mark.dataset.size, 'the shape is drawn at S on a narrow page').toBe('s');
+    const box = mark.parentElement!;
     await expect(box.scrollWidth, 'the shape is wider than the column and scrolls in its box').toBeGreaterThan(box.clientWidth);
-    await columnsAlign(canvasElement);
+    await expect(getComputedStyle(box).maskImage, 'its edge fades where it scrolls').toContain('linear-gradient');
+    await expect(box.getBoundingClientRect().height - mark.getBoundingClientRect().height, 'no empty band under it').toBeLessThanOrEqual(
+      30,
+    );
+    await foldedWhole(canvasElement);
+    const dashes = [...canvasElement.querySelectorAll<HTMLElement>('[data-step-row] [aria-hidden="true"]')].filter(
+      (one) => one.textContent?.trim() === '—' && one.offsetParent !== null,
+    );
+    await expect(dashes.length, 'a stacked row draws no dash').toBe(0);
     await expect(canvasElement.querySelector('[data-workflow-aside]')).not.toBeNull();
   },
 };

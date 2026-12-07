@@ -42,7 +42,7 @@ export { AssigneeLine } from './RunAssignee';
 export { RunMark } from './RunMarks';
 export { type PanelRead } from './RunPanel';
 export { runRecipe } from './run.recipe.ts';
-export { GraphMark, MarkOutline, pressStep } from './GraphMark';
+export { GraphMark, MarkOutline, markWidthOf, pressStep } from './GraphMark';
 export { MarkLegend } from './MarkLegend';
 export { ScanLines } from './ScanLines';
 export { StatTile } from './StatTile';

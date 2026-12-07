@@ -6,7 +6,7 @@ import { RouteLink } from '../agent/AgentParts';
 import { ListFilter, NothingMatches } from '../filter/ListFilter';
 import { FactoryTags } from '../factory/FactoryTag';
 import { FromBadge, Unplaced, YoursFolder } from './WorkflowParts';
-import { CutFrame, Glyph, GraphMark, MarkLegend } from '@/components/look';
+import { CutFrame, Glyph, GraphMark, MarkLegend, markWidthOf } from '@/components/look';
 import { factoriesQuery, factoryTriggersQuery } from '@/lib/api/factories';
 import { gatesOf } from '@/lib/stepTags';
 import { startsOf, type Start } from '@/lib/triggers';
@@ -41,12 +41,15 @@ export function WorkflowsPage({ place: address, query, onQuery }: { place: PageP
 
   return (
     <article className="space-y-6">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="min-w-0 text-body-medium text-on-surface-variant">
-          A workflow is a series of steps. Agents do the steps; some wait for you.
-        </p>
-        <MarkLegend />
-      </div>
+      <p className="min-w-0 text-body-medium text-on-surface-variant">
+        A workflow is a series of steps. Agents do the steps; some{' '}
+        <span className="whitespace-nowrap">
+          wait for you.
+          <span className="ml-1 inline-flex align-middle">
+            <MarkLegend />
+          </span>
+        </span>
+      </p>
       {(where.kind === 'every' || where.kind === 'in') && <ListFilter label="Filter workflows" text={text} onText={setText} />}
       {where.kind === 'every' && <Every address={address} filter={filter} />}
       {where.kind === 'in' && <InFactory place={where.place} address={address} filter={filter} />}
@@ -63,9 +66,35 @@ export function WorkflowsPage({ place: address, query, onQuery }: { place: PageP
   );
 }
 
-/** The grid the cards stand in: one column on a narrow page, two as it widens, three on a wide one, by the page's own room. */
-function Cards({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-1 gap-4 @3xl/page:grid-cols-2 @5xl/page:grid-cols-3">{children}</div>;
+/** What a card spends beside its mark: its padding, and the frame's cut edge. */
+const CARD_SPEND = 40;
+
+/** The least a card is wide, in rem: three of them stand in a row only on a page that holds them. */
+const CARD_LEAST = '20rem';
+
+/** The room the widest mark among `workflows` needs, in pixels, with its card's own; none for a workflow that does not read. */
+const roomFor = (workflows: readonly WorkflowRow[], starts: (name: string) => readonly Start[]) =>
+  Math.max(
+    0,
+    ...workflows.map((one) =>
+      one.error ? 0 : markWidthOf({ graph: one.graph, gates: gatesOf(one.steps) }, 's', kindsOf(starts(one.name))) + CARD_SPEND,
+    ),
+  );
+
+/** The kinds of start a list of them holds, each once. */
+const kindsOf = (starts: readonly Start[]) => [...new Set(starts.map((one) => one.kind))];
+
+/**
+ * The grid the cards stand in, by the room the page has and the room its widest mark needs (`need`, in pixels): never a card narrower
+ * than its widest mark at S, so it is drawn whole; one column on a narrow page, two as it widens, three at most.
+ */
+function Cards({ children, need }: { children: ReactNode; need: number }) {
+  const least = `min(100%, max(${need}px, ${CARD_LEAST}, calc((100% - 2rem) / 3 - 1px)))`;
+  return (
+    <div data-cards className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${least}, 1fr))` }}>
+      {children}
+    </div>
+  );
 }
 
 /** The page's filter, as each list reads it: what it holds, and how it is cleared. */
@@ -86,7 +115,7 @@ function Every({ address, filter }: { address: PagePlace; filter: Filter }) {
   return (
     <>
       {all.length > 0 && shown.length === 0 && <NothingMatches {...filter} />}
-      <Cards>
+      <Cards need={roomFor(shown, () => [])}>
         {shown.map((workflow) => (
           <WorkflowCard
             key={`${workflow.from}:${workflow.name}`}
@@ -124,7 +153,7 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
         </p>
       )}
       {listed.length > 0 && shown.length === 0 && <NothingMatches {...filter} />}
-      <Cards>
+      <Cards need={roomFor(shown, (name) => startsOf(name, triggers ?? []))}>
         {shown.map((workflow) => (
           <WorkflowCard
             key={`${workflow.from}:${workflow.name}`}
@@ -141,7 +170,10 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
 }
 
 /** The height of the band a card's mark is drawn in, the same on every card so the rows of a grid line up. */
-const MARK_BAND = 'h-[132px]';
+const MARK_BAND = 'h-[140px]';
+
+/** Where the first row of a card's mark stands in its band, in pixels from the band's top: every card's marks stand at one height. */
+const MARK_ROW = 56;
 
 /** The agents a workflow's steps are worked by, each once, with the model of the first step that names one: `planner · opus`. */
 const agentsOf = (steps: WorkflowRow['steps']) => {
@@ -216,7 +248,7 @@ function WorkflowCard({
   const { name, from, description, error, steps } = workflow;
   const needs = workflow.needs ?? [];
   const agents = agentsOf(steps);
-  const kinds = [...new Set(starts.map((one) => one.kind))];
+  const kinds = kindsOf(starts);
   return (
     <section aria-label={`Workflow ${name}`} data-from={from} data-workflow-card className="min-w-0">
       <CutFrame size={24} className="h-full">
@@ -241,13 +273,13 @@ function WorkflowCard({
           >
             {description ?? 'No description: its page says why it cannot start.'}
           </p>
-          <div data-card-mark className={cn('flex min-w-0 items-center justify-center', MARK_BAND)}>
+          <div data-card-mark className={cn('flex min-w-0 items-start justify-center', MARK_BAND)}>
             {error ? (
               <p data-refusal className="line-clamp-3 text-body-small text-failure">
                 Does not read as a workflow, so it cannot start: its page says why.
               </p>
             ) : (
-              <GraphMark size="s" workflow={{ graph: workflow.graph, gates: gatesOf(steps) }} starts={kinds} />
+              <GraphMark size="s" workflow={{ graph: workflow.graph, gates: gatesOf(steps) }} starts={kinds} rowAt={MARK_ROW} />
             )}
           </div>
           <CardFoot agents={agents} needs={needs} starts={starts} />

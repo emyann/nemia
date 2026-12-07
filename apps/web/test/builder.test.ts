@@ -270,7 +270,7 @@ describe('orderOf, listUnsetWords, listOf, listedWith, descriptionSent, bodySent
         description: null,
         body: null,
         steps: [],
-        graph: { roots: [], edges: [] },
+        graph: { roots: [], edges: [], nodes: [] },
         schemas: [],
         folderTeam: false,
         version: '0',

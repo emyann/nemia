@@ -10,7 +10,7 @@ import type { StepState } from '../src/lib/status.ts';
 
 const after = (from: string, to: string) => ({ from, to, kind: 'after' }) satisfies GraphEdge;
 const loop = (from: string, to: string, rounds = 3) => ({ from, to, kind: 'loop', rounds }) satisfies GraphEdge;
-const graphOfEdges = (...edges: GraphEdge[]) => ({ roots: [], edges }) satisfies RunGraph;
+const graphOfEdges = (...edges: GraphEdge[]) => ({ roots: [], edges, nodes: [] }) satisfies RunGraph;
 const stepsOf = (states: Record<string, StepState>, notes: Record<string, string> = {}, due: string[] = []) =>
   Object.entries(states).map(([name, state]) => ({
     name,
@@ -34,6 +34,7 @@ const build = ['design', 'implement', 'review', 'land'];
 const buildGraph: RunGraph = {
   roots: ['design'],
   edges: [after('design', 'implement'), after('implement', 'review'), after('review', 'land'), loop('review', 'implement')],
+  nodes: build.map((name) => ({ name, kind: 'step' })),
 };
 const buildAt = (states: Record<string, StepState>, notes: Record<string, string> = {}) =>
   graphOf(build, buildGraph, stepsOf(states, notes), [{ step: 'design' }], false);
@@ -104,6 +105,11 @@ describe("graphOf and windowOf: a run's steps as its workflow's graph drawn smal
       edges: [
         { from: 'next', to: 'a', kind: 'route', route: 'a' },
         { from: 'next', to: 'b', kind: 'route', route: 'b' },
+      ],
+      nodes: [
+        { name: 'next', kind: 'step' },
+        { name: 'a', kind: 'step' },
+        { name: 'b', kind: 'step' },
       ],
     };
     const g = graphOf(

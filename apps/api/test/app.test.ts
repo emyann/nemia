@@ -504,7 +504,14 @@ describe("a store's runs read on the list and on a run's page: each summarized w
             },
           ],
           /** Neither step it froze waits on the other: every step is a root, as on the run's page. */
-          graph: { roots: ['implement', 'review'], edges: [] },
+          graph: {
+            roots: ['implement', 'review'],
+            edges: [],
+            nodes: [
+              { name: 'implement', kind: 'step' },
+              { name: 'review', kind: 'step' },
+            ],
+          },
           waitingOnYou: [],
           waitingOnYouWords: [],
           /** Called off: nothing to decide about a result nobody is waiting for. */
@@ -588,7 +595,14 @@ describe("a store's runs read on the list and on a run's page: each summarized w
         gates: [],
         warning: null,
         kinds: [],
-        graph: { roots: ['implement'], edges: [{ from: 'implement', to: 'review', kind: 'after' }] },
+        graph: {
+          roots: ['implement'],
+          edges: [{ from: 'implement', to: 'review', kind: 'after' }],
+          nodes: [
+            { name: 'implement', kind: 'step' },
+            { name: 'review', kind: 'step' },
+          ],
+        },
         steps: undefined,
       },
     );

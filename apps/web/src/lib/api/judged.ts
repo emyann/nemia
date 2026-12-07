@@ -65,8 +65,8 @@ export type RunView = Pick<
     readonly graph: {
       readonly roots: readonly string[];
       readonly edges: readonly RunViewEdge[];
-      /** Its conditions and workflow nodes beside its steps: absent on a workflow with neither. */
-      readonly nodes?: RunStatusAnswer['graph']['nodes'];
+      /** Every node with its kind, steps included. */
+      readonly nodes: RunStatusAnswer['graph']['nodes'];
     };
     readonly steps: readonly RunStep[];
   };
@@ -108,7 +108,7 @@ export const runViewOf = (object: Run) => {
     graph: {
       roots: graph.roots,
       edges: graph.edges.filter((e): e is RunViewEdge => e.kind !== 'input'),
-      ...(graph.nodes ? { nodes: graph.nodes } : {}),
+      nodes: graph.nodes,
     },
     steps: steps.map(({ status: _word, ...step }) => ({ ...step, spec: specOf(spec.steps.find((s) => s.name === step.name)) })),
   };

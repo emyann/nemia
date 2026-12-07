@@ -302,6 +302,10 @@ function loopRun(notes: { implement: string | null; review: string | null }, rev
           { from: 'implement', to: 'review', kind: 'after' },
           { from: 'review', to: 'implement', kind: 'loop', rounds: 3 },
         ],
+        nodes: [
+          { name: 'implement', kind: 'step' as const },
+          { name: 'review', kind: 'step' as const },
+        ],
       },
       steps: [
         { ...step, name: 'implement', note: notes.implement },
@@ -363,7 +367,17 @@ test("the loop's edge goes back to its target, whatever the steps' specs lack", 
   const first = stepEdges(factsOf(loopRun({ implement: null, review: null })));
   assert.deepEqual([first[1].label, first[1].data], [undefined, { state: 'to-come', loop: true }]);
 
-  const chain = { ...run, graph: { roots: ['implement', 'review'], edges: [] } };
+  const chain = {
+    ...run,
+    graph: {
+      roots: ['implement', 'review'],
+      edges: [],
+      nodes: [
+        { name: 'implement', kind: 'step' as const },
+        { name: 'review', kind: 'step' as const },
+      ],
+    },
+  };
   assert.deepEqual(stepEdges(factsOf(chain)), [], 'a run with no loop draws no edge back');
 });
 
@@ -450,7 +464,11 @@ function runOfSteps(steps: Array<[name: string, status: Word, after?: string]>) 
     ...base,
     status: 'running',
     waitingOnYou: [],
-    graph: { roots: steps.filter(([, , from]) => !from).map(([name]) => name), edges },
+    graph: {
+      roots: steps.filter(([, , from]) => !from).map(([name]) => name),
+      edges,
+      nodes: steps.map(([name]) => ({ name, kind: 'step' as const })),
+    },
     steps: steps.map(([name, status]) => ({ ...base.steps[0], name, ...coded(status), note: null })),
   } satisfies RunDetail;
 }
@@ -549,6 +567,10 @@ function summaryRun() {
     graph: {
       roots: ['implement', 'tokens'],
       edges: [after('implement', 'review'), after('review', 'respond'), after('implement', 'respond'), after('tokens', 'theme')],
+      nodes: [
+        { name: 'implement', kind: 'step' as const },
+        { name: 'tokens', kind: 'step' as const },
+      ],
     },
     waitingOnYou: ['theme'],
     waitingOnYouWords: ['approve theme'],
@@ -2445,6 +2467,11 @@ test("the bar for a workflow's step says what it runs on, its keys as its node l
         { from: 'review', to: 'implement', kind: 'loop', rounds: 3 },
         { from: 'plan', to: 'implement', kind: 'after' },
       ],
+      nodes: [
+        { name: 'plan', kind: 'step' as const },
+        { name: 'implement', kind: 'step' as const },
+        { name: 'review', kind: 'step' as const },
+      ],
     },
   });
   const review = await specBodyMarkup(listing, 'review');
@@ -2456,7 +2483,10 @@ test("the bar for a workflow's step says what it runs on, its keys as its node l
     `every key its node lists: ${review}`,
   );
   const many = await specBodyMarkup(
-    workflow({ steps: [step('ship', { tools: ['Read', 'Grep', 'Glob', 'Bash'] })], graph: { roots: ['ship'], edges: [] } }),
+    workflow({
+      steps: [step('ship', { tools: ['Read', 'Grep', 'Glob', 'Bash'] })],
+      graph: { roots: ['ship'], edges: [], nodes: [{ name: 'ship', kind: 'step' as const }] },
+    }),
     'ship',
   );
   assert.match(many, /<dt[^>]*>tools<\/dt><dd[^>]*>Read, Grep, Glob, Bash<\/dd>/, `the tools by name, where the node counts them: ${many}`);

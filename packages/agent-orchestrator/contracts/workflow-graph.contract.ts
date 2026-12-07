@@ -27,8 +27,7 @@ const startsARun = (step: GraphStep) => !routes(step) && step.workflow !== undef
 const filesTheCard = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card !== undefined;
 
 /** Whether a step that neither routes, starts a run nor files the card runs a command with no session. */
-const runsACommand = (step: GraphStep) =>
-  !routes(step) && step.workflow === undefined && step.card === undefined && step.run !== undefined;
+const runsACommand = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card === undefined && step.run !== undefined;
 
 /** Whether a step that is none of the above waits on conditions and runs nothing. */
 const waitsOnConditions = (step: GraphStep) =>
@@ -58,7 +57,8 @@ const nodeOfSpec = spec<(step: GraphStep) => GraphNode>({
         routes(step) || startsARun(step) || filesTheCard(step) || (output.kind === 'command') === runsACommand(step),
     },
     waitByItsConditions: {
-      description: 'A node that is no condition, workflow node, card node or command is a wait node exactly when its step waits for conditions',
+      description:
+        'A node that is no condition, workflow node, card node or command is a wait node exactly when its step waits for conditions',
       condition: ({ input: [step], output }) =>
         routes(step) ||
         startsARun(step) ||

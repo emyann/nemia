@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_ROUNDS, parseWorkflow, validate } from '../workflow.ts';
 import path from 'node:path';
 import { loadWorkflows } from '../workflows/workflows.store.ts';
-import { graphOf, inputGraphOf, routedDiagram, runGraph, TRIAGE, typedGraphOf } from './graph.ts';
+import { graphOf, inputGraphOf, routedDiagram, runGraph, runInputGraph, TRIAGE } from './graph.ts';
 
 /**
  * Steps as `nemia start` freezes them, each file given `place: git`: parsed and validated, so the graph is read off what the run is judged
@@ -198,17 +198,34 @@ test('a `when:` naming two routes draws two route edges; a node after a conditio
   ]);
 });
 
-test('a workflow with no condition and no workflow node carries no nodes: its graph is the one it was', () => {
-  assert.ok(
-    !(
-      'nodes' in
-      graphOf([
-        { name: 'a', after: [] },
-        { name: 'b', after: ['a'] },
-      ])
-    ),
-  );
-  assert.ok(!('nodes' in inputGraphOf([{ name: 'a', after: [] }])));
+test('a run of an all-step workflow serves every node as a step', () => {
+  const plain = [
+    { name: 'a', after: [] },
+    { name: 'b', after: ['a'] },
+  ];
+  const nodes = [
+    { name: 'a', kind: 'step' },
+    { name: 'b', kind: 'step' },
+  ];
+  assert.deepEqual(graphOf(plain).nodes, nodes);
+  assert.deepEqual(inputGraphOf(plain).nodes, nodes);
+  assert.deepEqual(runInputGraph(plain, ['a', 'b']).nodes, nodes);
+});
+
+test('a card node is served as a card, a forEach workflow node carries its list', () => {
+  const graph = graphOf([
+    { name: 'door', after: [], routes: ['backlog', 'cut'] },
+    { name: 'backlog', after: ['door'], when: ['backlog'], card: 'backlog' },
+    { name: 'cut', after: ['door'], when: ['cut'], workflow: 'build', forEach: 'design.parts' },
+  ]);
+  assert.deepEqual(graph.nodes, [
+    { name: 'door', kind: 'condition' },
+    { name: 'backlog', kind: 'card' },
+    { name: 'cut', kind: 'workflow', workflow: 'build', forEach: 'design.parts' },
+  ]);
+  const lines = routedDiagram(graph).split('\n');
+  assert.ok(lines.includes('  state "backlog (card)" as backlog'));
+  assert.ok(lines.includes('  backlog --> [*]: sent'));
 });
 
 test("the drawing's workflow is the folder's: `TRIAGE` reads as the tests' triage, and the diagram prints from it", () => {
@@ -219,25 +236,11 @@ test("the drawing's workflow is the folder's: `TRIAGE` reads as the tests' triag
     assert.ok(lines.includes(line), line);
 });
 
-test("a Workflow's typed graph: every step a node with its kind, a routed one's and a plain one's, its edges the run's", () => {
-  const typed = typedGraphOf(TRIAGE);
+test("a Workflow's graph: every step a node with its kind, a routed one's and a plain one's, its edges the run's", () => {
+  const typed = inputGraphOf(TRIAGE);
   assert.deepEqual(
     typed.nodes.map((n) => [n.name, n.kind]),
     TRIAGE.map((s) => [s.name, s.name === 'triage' ? 'condition' : s.name === 'handoff' ? 'workflow' : 'step']),
   );
   assert.equal(typed.nodes.find((n) => n.name === 'handoff')?.workflow, 'dev', 'a workflow node names the workflow it files for');
-  assert.deepEqual({ roots: typed.roots, edges: typed.edges }, { roots: inputGraphOf(TRIAGE).roots, edges: inputGraphOf(TRIAGE).edges });
-  const plain = [
-    { name: 'a', after: [] },
-    { name: 'b', after: ['a'] },
-  ];
-  assert.deepEqual(
-    typedGraphOf(plain).nodes,
-    [
-      { name: 'a', kind: 'step' },
-      { name: 'b', kind: 'step' },
-    ],
-    'a plain workflow has its nodes',
-  );
-  assert.equal(graphOf(plain).nodes, undefined, "the run's graph of a plain workflow still has none");
 });

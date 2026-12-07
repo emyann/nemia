@@ -137,6 +137,11 @@ const run = () =>
         { from: 'design', to: 'implement', kind: 'after' },
         { from: 'implement', to: 'review', kind: 'after' },
       ],
+      nodes: [
+        { name: 'design', kind: 'step' },
+        { name: 'implement', kind: 'step' },
+        { name: 'review', kind: 'step' },
+      ],
     },
     steps: [design(), implement(), review()],
   }) satisfies RunDetail;

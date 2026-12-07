@@ -33,11 +33,11 @@ export function routedOf(message: string) {
 }
 
 /**
- * Each node of the graph that is no plain step, by name: none for a workflow with no condition and no workflow node.
+ * Each node of the graph that is no plain step, by name: none for a workflow of steps alone.
  * @param graph The run's graph.
  */
 export function nodeKinds(graph: Frozen<RunGraph>) {
-  return new Map((graph.nodes ?? []).filter((n) => n.kind !== 'step').map((n) => [n.name, n]));
+  return new Map(graph.nodes.filter((n) => n.kind !== 'step').map((n) => [n.name, n]));
 }
 
 /**

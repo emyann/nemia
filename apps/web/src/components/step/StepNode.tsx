@@ -239,6 +239,7 @@ function unfiledLine(
 ) {
   if (
     node?.kind === 'workflow' ||
+    node?.kind === 'card' ||
     node?.kind === 'command' ||
     node?.kind === 'wait' ||
     (node?.kind === 'condition' && !spec?.agent && taskId === null)
@@ -256,6 +257,7 @@ function nodeLine(
   spec: { agent?: string | null; harness: string | null; model: string | null } | null,
 ) {
   if (node?.kind === 'workflow') return `starts a run of ${node.workflow ?? 'a workflow'}`;
+  if (node?.kind === 'card') return 'files its card, no session';
   if (node?.kind === 'condition' && !spec?.agent) return 'answers its route, no session';
   if (node?.kind === 'command') return spec?.agent ? `runs a command as ${spec.agent}, no session` : 'runs a command, no session';
   if (node?.kind === 'wait') return 'waits on its conditions, no session';
@@ -375,7 +377,7 @@ export function SpecNode({
 
       {node?.kind === 'condition' && <RouteBand node={node} routes={routes} taken={null} routed={null} sent={null} />}
 
-      {lines.length > 0 && node?.kind !== 'workflow' && <SpecLines lines={lines} clamp={3} />}
+      {lines.length > 0 && node?.kind !== 'workflow' && node?.kind !== 'card' && <SpecLines lines={lines} clamp={3} />}
 
       <Handle type="source" position={sourcePosition} isConnectable={false} className="opacity-0" />
       <Handle id={LOOP_SOURCE} type="source" position={Position.Bottom} isConnectable={false} className="opacity-0" />
@@ -520,7 +522,7 @@ function RouteBand({
   routed?: Routed | null;
   sent?: StepView['sent'] | null;
 }) {
-  if (node.kind === 'workflow') return <SentBand sent={sent} />;
+  if (node.kind === 'workflow' || node.kind === 'card') return <SentBand sent={sent} />;
   const proposes = routed?.kind === 'proposes' ? routed.route : null;
   return (
     <Body

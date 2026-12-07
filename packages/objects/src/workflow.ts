@@ -11,7 +11,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { TypedGraph } from './graph.ts';
+import { ObjectGraph } from './graph.ts';
 import { CardSkill, WriteMeta, definitionStatus } from './definition.ts';
 import { FIX_KINDS, NEED_SCOPES, PLACE_KINDS } from './words.ts';
 
@@ -547,7 +547,7 @@ export type WorkflowStepStatus = typeof WorkflowStepStatus.Type;
 export const WorkflowStatus = Schema.Struct({
   ...definitionStatus,
   dir: Schema.String.annotate({ description: "The workflow's folder." }),
-  graph: TypedGraph.annotate({ description: "The workflow's typed graph: every node with its kind." }),
+  graph: ObjectGraph.annotate({ description: "The workflow's typed graph: every node with its kind." }),
   steps: Schema.Array(WorkflowStepStatus).annotate({ description: "Each step resolved, in the workflow's order." }),
   schemas: Strings.annotate({ description: 'The schema files beside its steps.' }),
   folderTeam: Schema.Boolean.annotate({ description: 'Whether every step works in a folder.' }),

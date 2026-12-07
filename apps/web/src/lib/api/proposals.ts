@@ -2,9 +2,9 @@
  * A factory's proposals, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
  * (`proposalsQuery`), each as the JSON list serves it, without its objects' specs; those that wait (`waitingProposalsQuery`),
  * each a row of the list's `Table` (`ProposalRow`), so the sidebar's count reads none of their objects; one proposal whole
- * (`proposalQuery`), its approval, its decline and the proposal of its undo, the person's; and a definition a proposal changes as it stands now
- * (`definitionNowQuery`), which its diff reads until it applies. The board sends no session token, so every write is the
- * person's.
+ * (`proposalQuery`), its approval, its decline and the proposal of its undo, the person's; and a definition a proposal changes
+ * as it stands now (`definitionNowQuery`), which its diff reads until it applies. The board sends no session token, so every write
+ * is the person's.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';

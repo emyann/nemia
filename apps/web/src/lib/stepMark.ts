@@ -1,5 +1,5 @@
 /**
- * How a step is drawn on a run's graph (`StepGraph`): its mark, from its state and whether it waits on something now (`stepMark`,
+ * How a step is drawn on a run's graph (`GraphMark`): its mark, from its state and whether it waits on something now (`stepMark`,
  * proved by `contracts/step-mark.contract.ts`), that rule of waiting (`waitsNow`), and the mark of the step a run is on (`nowMark`). Pure.
  */
 import type { WaitOn } from 'objects';

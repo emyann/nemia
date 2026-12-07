@@ -14,9 +14,12 @@ import { FrameHeader } from './FrameHeader';
 import { FrameSidebarProvider, HerSheetProvider } from './HerSheet';
 
 /** What a story of the head draws: the page at `path`. */
-type Args = { path: string; width?: number };
+type Args = { path: string; width?: number | string };
 
-/** The page's head at `path`, as wide as a page's column (`width`, 720 by default), under the frame's own state. */
+/**
+ * The page's head at `path`, as wide as a page's column (`width`, 720 by default; a string takes the room the story's ground leaves),
+ * under the frame's own state.
+ */
 const drawn = ({ path, width = 720 }: Args) => (
   <FrameSidebarProvider>
     <div style={{ width, '--frame-top': '4rem' } as CSSProperties}>
@@ -104,6 +107,17 @@ const longNamed = (args: Args) => (
  * `hidden`: not drawn, the row having no room for it), the page's name stands clear of it, and the action stays whole inside the row's
  * right edge, which is the screen's.
  */
+/** The boxes of the head and of every child of its row, one line each, for a failing check to say what overflows. */
+function boxesOf(canvasElement: HTMLElement) {
+  const head = canvasElement.querySelector('[data-frame-header]')!;
+  const line = (el: Element) => {
+    const box = el.getBoundingClientRect();
+    const mark = [...el.attributes].find((a) => a.name.startsWith('data-'))?.name ?? '';
+    return `${el.tagName.toLowerCase()}[${mark}] left ${Math.round(box.left)} right ${Math.round(box.right)} width ${Math.round(box.width)}`;
+  };
+  return [`window ${window.innerWidth}`, line(head), ...[...(head.firstElementChild?.children ?? [])].map(line)].join('; ');
+}
+
 async function rowHolds(canvasElement: HTMLElement, crumb: 'cut' | 'hidden') {
   const head = within(canvasElement);
   const start = await head.findByRole('button', { name: 'Start a run' });
@@ -113,7 +127,7 @@ async function rowHolds(canvasElement: HTMLElement, crumb: 'cut' | 'hidden') {
   const name = canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect();
   const press = start.getBoundingClientRect();
   await expect(link.getClientRects().length > 0).toBe(crumb === 'cut');
-  await expect(press.right).toBeLessThanOrEqual(row.right + 1);
+  await expect(press.right, boxesOf(canvasElement)).toBeLessThanOrEqual(row.right + 1);
   await expect(name.right).toBeLessThanOrEqual(press.left + 1);
   if (crumb === 'cut') {
     const label = link.querySelector('.truncate')!;
@@ -156,24 +170,26 @@ const phone = (args: Args) => (
 
 /**
  * At a real 360 px window (`useIsMobile` is true, which a narrow div in a wide window never makes it): the menu button leads, her face
- * and the crumb are not drawn, and the page's name and Start a run both end inside the screen, clear of each other.
+ * and the crumb are not drawn, and the page's name and Start a run both end inside the screen, clear of each other. The head fills the
+ * room the story's ground leaves, as the frame's does the window, so the story's own margin is not counted as the row's overflow.
  */
 export const OnAPhone: Story = {
   tags: ['network'],
-  args: { path: `/factories/${FACTORY}/runs`, width: 360 },
+  args: { path: `/factories/${FACTORY}/runs`, width: '100%' },
   parameters: { msw: quietChat },
   render: phone,
   beforeEach: async () => {
+    const { innerWidth, innerHeight } = window;
     await page.viewport(360, 800);
     return async () => {
-      await page.viewport(1280, 800);
+      await page.viewport(innerWidth, innerHeight);
     };
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('[data-menu-button]')).not.toBeNull());
     await rowHolds(canvasElement, 'hidden');
     const press = within(canvasElement).getByRole('button', { name: 'Start a run' }).getBoundingClientRect();
-    await expect(press.right).toBeLessThanOrEqual(window.innerWidth);
+    await expect(press.right, boxesOf(canvasElement)).toBeLessThanOrEqual(window.innerWidth);
     await expect(press.left).toBeGreaterThanOrEqual(0);
     await expect(canvasElement.querySelector('[data-nemia-face]')?.getClientRects().length ?? 0).toBe(0);
   },

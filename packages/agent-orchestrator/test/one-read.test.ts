@@ -71,8 +71,10 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 /** A workflow folder: each step's file, its frontmatter lines as given (each step is placed on git). */
 const folder = (steps: Record<string, readonly string[]>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
-  for (const [name, lines] of Object.entries(steps))
+  for (const [name, lines] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
+  }
   return dir;
 };
 

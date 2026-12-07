@@ -35,7 +35,7 @@ const workflowCells = (workflow: WorkflowListed) => [
   workflow.metadata.name,
   workflow.status.origin,
   workflow.spec.steps.length,
-  firstLine(workflow.status.description),
+  firstLine(workflow.spec.description),
   workflowNote(workflow),
   (workflow.status.factories ?? []).join(', '),
   workflow.status.folderTeam,

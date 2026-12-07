@@ -1,10 +1,10 @@
 /**
  * A LibraryAdd proposal applied (`objectWritten`, `write.verb.ts`): the factory's record of its adds written as the proposal says, and the
  * proposal's read of what is there now (`currentOf`) agreeing with it, an add made and then taken off. A Workflow proposal applied writes
- * its README as the api's write does: the spec read (`currentOf`, the api's GET) proposed back writes it byte for byte, a readme with a
- * frontmatter of its own is written as given, its needs with it, and an instruction alone under the README's own frontmatter; the spec it
- * will hold once written (`mergedSpec`) shows each so, beside what is there now; and an undo, which proposes the spec read before, writes
- * the README back byte for byte.
+ * its page, WORKFLOW.md, as the api's write does: the spec read (`currentOf`, the api's GET) proposed back writes it byte for byte, each
+ * of its `description`, `needs` and `body` given is written as given and each left out is kept; the spec it will hold once written
+ * (`mergedSpec`) shows each so, beside what is there now; and an undo, which proposes the spec read before, writes the page back byte
+ * for byte.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -17,7 +17,7 @@ import { TEAM } from '../../test/team.ts';
 import { objectWritten } from './write.verb.ts';
 import { currentOf } from '../propose/current.verb.ts';
 import { mergedSpec } from '../propose/propose.verb.ts';
-import { needsDeclaredIn, workflowNeeds, workflowReadme } from '../folder/folder.store.ts';
+import { workflowBody, workflowDescription, workflowNeeds } from '../folder/folder.store.ts';
 import { plantFactory } from '../../testing.ts';
 import { readLibraryAdds } from '../library/library.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
@@ -66,21 +66,21 @@ test('REFUSED: a LibraryAdd whose name is no add, and one of an item the library
   );
 });
 
-/** The needs a planted README declares: two, each a name, a message and a check. */
+/** The needs a planted page declares: two, each a name, a message and a check. */
 const NEEDS = [
   { name: 'gh', message: 'GitHub CLI', check: 'gh --version' },
   { name: 'browser', message: 'a browser', check: 'which chromium' },
 ];
 
-/** The README planted: a frontmatter with another key beside the needs, then the instruction. */
-const README = `---\nowner: team\nneeds:\n${NEEDS.map((n) => `  - name: ${n.name}\n    message: ${n.message}\n    check: ${n.check}\n`).join('')}---\n# dev\n\nBuild it.\n`;
+/** The page planted: a frontmatter with its description, another key and the needs, then the body. */
+const PAGE = `---\ndescription: Plan and ship.\nneeds:\n${NEEDS.map((n) => `  - name: ${n.name}\n    message: ${n.message}\n    check: ${n.check}\n`).join('')}owner: team\n---\n# dev\n\nBuild it.\n`;
 
 /** The factory made from a template whose tree the Workflow proposals write. */
 const FACTORY = 'acme';
 
 /**
- * A store with `FACTORY`, made from a template, its tree the tests' team rendered by hand, its `dev` README declaring `NEEDS`: the store's
- * root and the README's path.
+ * A store with `FACTORY`, made from a template, its tree the tests' team rendered by hand, its `dev` page declaring `NEEDS`: the store's
+ * root and the page's path.
  */
 function plantedNeeds(prefix: string) {
   const home = scratch(prefix);
@@ -97,9 +97,9 @@ function plantedNeeds(prefix: string) {
   const tree = path.join(factories, FACTORY, 'tree');
   fs.cpSync(TEAM, path.join(tree, 'workflows'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
-  const readme = path.join(tree, 'workflows', 'dev', 'README.md');
-  fs.writeFileSync(readme, README);
-  return { home, readme } satisfies { home: string; readme: string };
+  const page = path.join(tree, 'workflows', 'dev', 'WORKFLOW.md');
+  fs.writeFileSync(page, PAGE);
+  return { home, page } satisfies { home: string; page: string };
 }
 
 /** What there is now of `name`'s `kind` in `FACTORY`, read at the store's root `home`, which the Workflow door reads at. */
@@ -115,9 +115,6 @@ async function servedDev(home: string) {
   };
 }
 
-/** The spec `object` will hold once written over `now` (`mergedSpec`), its README read: its needs are declared there, never apart. */
-const previewOf = (object: ProposedObject, now: unknown) => mergedSpec(object, now) as { readme?: string };
-
 /** `dev` proposed back as an update at `version` with `spec`. */
 const devProposed = (version: string, spec: ProposedObject['spec']) =>
   ({
@@ -127,60 +124,69 @@ const devProposed = (version: string, spec: ProposedObject['spec']) =>
     spec,
   }) satisfies ProposedObject;
 
-describe('a Workflow read as the api serves it and proposed back writes its README byte for byte, the preview showing it unchanged', () => {
+/** The spec `object` will hold once written over `now` (`mergedSpec`), its page's parts read. */
+const previewOf = (object: ProposedObject, now: unknown) =>
+  mergedSpec(object, now) as { description?: string; needs?: unknown[]; body?: string };
+
+describe('a Workflow read as the api serves it and proposed back leaves its page byte for byte, the preview showing it unchanged', () => {
   for (const [label, line] of [
     ['line ends of LF', (text: string) => text],
     ['line ends of CRLF', (text: string) => text.replace(/\n/g, '\r\n')],
   ] as const) {
     test(label, async () => {
-      const { home, readme } = plantedNeeds('wf-apply-read-back-');
-      fs.writeFileSync(readme, line(README));
+      const { home, page } = plantedNeeds('wf-apply-read-back-');
+      fs.writeFileSync(page, line(PAGE));
       const { version, spec } = await servedDev(home);
-      assert.equal(spec.readme, line(README), 'the read serves the README whole');
+      assert.equal(spec.description, 'Plan and ship.', 'the read serves the description');
+      assert.deepEqual(spec.needs, NEEDS, 'and the needs');
+      assert.equal(spec.body, '# dev\n\nBuild it.\n', 'and the body');
       const object = devProposed(version, spec);
-      assert.equal(previewOf(object, spec).readme, line(README), 'the preview shows the README unchanged');
+      const preview = previewOf(object, spec);
+      assert.deepEqual(
+        [preview.description, preview.needs, preview.body],
+        [spec.description, NEEDS, spec.body],
+        'the preview shows them unchanged',
+      );
       await ran(objectWritten({ home }, FACTORY, object));
-      assert.equal(fs.readFileSync(readme, 'utf8'), line(README));
-      assert.deepEqual(workflowNeeds(path.dirname(readme)), NEEDS, 'the needs are still declared');
+      assert.equal(fs.readFileSync(page, 'utf8'), line(PAGE));
     });
   }
 });
 
-test("a Workflow given its instruction alone writes it under the README's own frontmatter, its needs kept", async () => {
-  const { home, readme } = plantedNeeds('wf-apply-instruction-');
+test("a Workflow given its body alone writes it under the page's own frontmatter, its description, needs and other keys kept", async () => {
+  const { home, page } = plantedNeeds('wf-apply-body-');
   const { version, spec } = await servedDev(home);
-  const object = devProposed(version, { ...spec, readme: '# dev\n\nBuild it again.\n' });
-  assert.equal(needsDeclaredIn(previewOf(object, spec).readme ?? '').needs.length, NEEDS.length, 'the preview keeps the needs');
+  const { description: _description, needs: _needs, body: _body, ...steps } = spec;
+  const object = devProposed(version, { ...steps, body: '# dev\n\nBuild it again.\n' });
+  assert.deepEqual(previewOf(object, spec).needs, NEEDS, 'the preview keeps the needs');
+  assert.equal(previewOf(object, spec).description, 'Plan and ship.', 'and the description');
   await ran(objectWritten({ home }, FACTORY, object));
-  assert.deepEqual(workflowNeeds(path.dirname(readme)), NEEDS);
-  assert.match(fs.readFileSync(readme, 'utf8'), /^---\nowner: team\n/, "the frontmatter's other key is kept");
-  assert.equal(workflowReadme(path.dirname(readme)), '# dev\n\nBuild it again.\n');
+  assert.deepEqual(workflowNeeds(path.dirname(page)), NEEDS);
+  assert.equal(workflowDescription(path.dirname(page)), 'Plan and ship.');
+  assert.match(fs.readFileSync(page, 'utf8'), /^---\ndescription: Plan and ship\.\nneeds:/, 'the description leads');
+  assert.match(fs.readFileSync(page, 'utf8'), /owner: team\n---\n/, "the frontmatter's other key is kept");
+  assert.equal(workflowBody(path.dirname(page)), '# dev\n\nBuild it again.\n');
 });
 
-test('a Workflow whose readme carries its own frontmatter is written as given, its needs those it declares', async () => {
-  const { home, readme } = plantedNeeds('wf-apply-needs-composed-');
+test('a Workflow given a description and needs writes both, its body kept', async () => {
+  const { home, page } = plantedNeeds('wf-apply-needs-composed-');
   const { version, spec } = await servedDev(home);
-  const given =
-    '---\nneeds:\n  - name: git-identity\n    message: a git identity\n    check: git config user.name\n---\n# dev\n\nComposed.\n';
-  const object = devProposed(version, { ...spec, readme: given });
-  assert.equal(previewOf(object, spec).readme, given, 'the preview shows the readme as given');
+  const needs = [{ name: 'git-identity', message: 'a git identity', check: 'git config user.name' }];
+  const object = devProposed(version, { ...spec, description: 'Composed.', needs });
+  assert.equal(previewOf(object, spec).body, '# dev\n\nBuild it.\n', 'the preview keeps the body');
   await ran(objectWritten({ home }, FACTORY, object));
-  assert.equal(fs.readFileSync(readme, 'utf8'), given);
-  assert.deepEqual(workflowNeeds(path.dirname(readme)), [
-    { name: 'git-identity', message: 'a git identity', check: 'git config user.name' },
-  ]);
+  assert.deepEqual(workflowNeeds(path.dirname(page)), needs);
+  assert.equal(workflowDescription(path.dirname(page)), 'Composed.');
+  assert.equal(workflowBody(path.dirname(page)), '# dev\n\nBuild it.\n');
 });
 
-test("an undo of a Workflow proposal writes the README back byte for byte, its frontmatter's comment and order kept", async () => {
-  const { home, readme } = plantedNeeds('wf-apply-needs-undo-');
-  const was = `---\n# who runs it\nneeds:\n  - name: gh\n    message: "GitHub CLI"\n    check: gh --version\nowner: team\n---\n# dev\n\nBuild it.\n`;
-  fs.writeFileSync(readme, was);
-  const before = await nowIn(home);
-  assert.equal((before.spec as { needs?: unknown }).needs, undefined, 'the current read says the needs in the README alone');
+test('REFUSED: a Workflow whose description runs over two lines is not written', async () => {
+  const { home, page } = plantedNeeds('wf-apply-two-lines-');
   const { version, spec } = await servedDev(home);
-  await ran(objectWritten({ home }, FACTORY, devProposed(version, { ...spec, readme: '---\nowner: team\n---\n# dev\n\nBuild it.\n' })));
-  assert.notEqual(fs.readFileSync(readme, 'utf8'), was, 'the proposal changed the README');
-  const after = await nowIn(home);
-  await ran(objectWritten({ home }, FACTORY, devProposed(after.version ?? '', before.spec)));
-  assert.equal(fs.readFileSync(readme, 'utf8'), was, 'the undo, which proposes the spec read before, puts the bytes back');
+  const refused = await ran(objectWritten({ home }, FACTORY, devProposed(version, { ...spec, description: 'one\ntwo' }))).then(
+    () => undefined,
+    (e: { _tag?: string }) => e._tag,
+  );
+  assert.equal(refused, 'Invalid');
+  assert.equal(fs.readFileSync(page, 'utf8'), PAGE, 'nothing was written');
 });

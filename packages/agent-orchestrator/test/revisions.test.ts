@@ -93,6 +93,7 @@ function team(note = "The step's own note.") {
   fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
   fs.mkdirSync(path.join(root, 'workflows', 'skills', skill), { recursive: true });
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const [stepFile, agentFile] = [path.join(dir, 'build.md'), path.join(root, 'workflows', 'agents', `${agent}.md`)];
   fs.writeFileSync(stepFile, `---\nplace: git\nagent: ${agent}\n---\n${note}\n`);
   fs.writeFileSync(agentFile, `---\nskills: ${skill}\n---\nYou build.\n`);

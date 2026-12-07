@@ -45,6 +45,7 @@ const aRepo = () => {
 /** A workflow of one step, `implement`. */
 const oneStep = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   return dir;
 };
@@ -52,6 +53,7 @@ const oneStep = () => {
 /** A loop: `implement`, then `review`, which may send it back once. */
 const looping = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'loop-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'review.md'),

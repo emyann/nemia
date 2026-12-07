@@ -65,6 +65,7 @@ const team = () => {
   fs.writeFileSync(path.join(root, 'agents', 'ada.md'), '---\ndescription: Use this when a change is to be built.\n---\nBuild it.\n');
   const dir = path.join(root, 'work');
   fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'build.md'), '---\nagent: ada\nplace: git\n---\nbuild it\n');
   fs.writeFileSync(path.join(dir, 'notes.md'), '---\nplace: git\n---\nwrite the notes\n');
   return dir;

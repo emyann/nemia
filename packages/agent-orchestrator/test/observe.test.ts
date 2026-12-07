@@ -300,6 +300,7 @@ async function tracedPass() {
   const repo = fs.mkdtempSync(path.join(ROOT, 'repo-'));
   stand().world.repository(repo, {});
   const folder = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(folder, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(folder, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
   const e = engineOf(
     RuntimeEngine.layer({

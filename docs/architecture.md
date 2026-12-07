@@ -626,7 +626,7 @@ programs that yield it, and its handlers yield the `StoreRoot` their program is 
 the inbox (`reads: [inbox]`) is handed a view of the cards rendered into `runs/<id>/inbox` when it is filed (`cardsViewed`). The run
 store holds no inbox.
 
-**The Workflow door.** A workflow — its folder of markdown, its steps and its README — is read and written through `WorkflowDoor`
+**The Workflow door.** A workflow — its folder of markdown, its steps and its WORKFLOW.md page — is read and written through `WorkflowDoor`
 (`packages/agent-orchestrator/src/workflows/workflows.store.ts`), on the Factory door's pattern and rooted as it is. It is addressed
 by the folder, a branded `WorkflowDir` (`src/folder/folder.model.ts`) minted where a folder is resolved (`workflowFolder`, and the
 writers' `yoursWorkflowDir`) and read nominally from a run's record. Its two layers are built the one way (`workflowDoorOver`): the files

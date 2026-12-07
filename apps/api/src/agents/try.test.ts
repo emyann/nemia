@@ -97,6 +97,7 @@ fs.writeFileSync(
 /** A workflow folder whose run is no try, to hold the two apart. */
 const other = path.join(root, 'workflows', 'notes');
 fs.mkdirSync(other, { recursive: true });
+fs.writeFileSync(path.join(other, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(
   path.join(other, 'write.md'),
   '---\nworkspace: folder\npermissionMode: dontAsk\nallowedTools: Edit(**)\n---\nWrite the note.\n',

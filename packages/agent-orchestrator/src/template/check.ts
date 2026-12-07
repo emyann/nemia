@@ -400,11 +400,44 @@ function needRefusals(held: Held, placeNeeds: readonly string[]) {
   });
 }
 
+/**
+ * What a workflow's page lacks: a `workflow.yaml` with no one-line `metadata.description`, which is what the workflow is for, and a
+ * template's
+ * `WORKFLOW.md` with a frontmatter of its own, since the description and the needs live in `workflow.yaml` and a render writes them
+ * into the page.
+ */
+function workflowPageRefusals(folder: ReadFolder, text: (file: string) => string) {
+  const described = [...folder.documents].flatMap(([file, doc]) => {
+    if (!/^workflows\/[^/]+\/workflow\.yaml$/.test(file)) return [];
+    const description = isMap(doc) && isMap(doc.metadata) ? doc.metadata.description : undefined;
+    if (typeof description === 'string' && description.trim() !== '' && !description.includes('\n')) return [];
+    return [
+      {
+        file,
+        at: ['metadata', 'description'],
+        message: `${file} says no one-line description: add \`metadata.description: <what this workflow is for>\`, one line, which a render writes into the workflow's WORKFLOW.md.`,
+      },
+    ];
+  });
+  const pages = folder.files.flatMap((file) => {
+    if (!/^workflows\/[^/]+\/workflow\.md$/i.test(file) || !/^---[ \t]*\r?\n/.test(text(file).replace(/^\u{FEFF}/u, ''))) return [];
+    return [
+      {
+        file,
+        at: [],
+        message: `${file} opens with a frontmatter, and a template's WORKFLOW.md is its body alone: move its \`description\` to the workflow.yaml's metadata and its \`needs\` to its spec.`,
+      },
+    ];
+  });
+  return [...described, ...pages];
+}
+
 /** What a workflow's folder holds as a step's file (`<step>.md`) that names no step of it. */
 function stepFileRefusals(folder: ReadFolder, held: Held) {
   return folder.files.flatMap((file) => {
     const [holder, workflow, leaf, ...more] = file.split('/');
-    if (holder !== 'workflows' || workflow === undefined || more.length || !leaf?.endsWith('.md') || /^readme\.md$/i.test(leaf)) return [];
+    if (holder !== 'workflows' || workflow === undefined || more.length || !leaf?.endsWith('.md') || /^(readme|workflow)\.md$/i.test(leaf))
+      return [];
     const step = leaf.slice(0, -'.md'.length);
     if (held.workflows.get(workflow)?.steps.some((s) => s.name === step)) return [];
     return [{ file, at: [], message: `${file} names no step of ${workflow}: name the step in its workflow.yaml, or remove the file.` }];
@@ -730,6 +763,7 @@ export function checkTemplate(
     ...stepRefusals(held),
     ...needRefusals(held, placeNeeds),
     ...stepFileRefusals(folder, held),
+    ...workflowPageRefusals(folder, text),
     ...refRefusals(folder, held),
     ...sharedFileRefusals(folder, held, lines),
     ...textRefusals(folder, held, text),

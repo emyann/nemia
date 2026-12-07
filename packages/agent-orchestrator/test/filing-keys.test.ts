@@ -105,6 +105,7 @@ const aRepo = () => {
  */
 const looped = (dir: string, reviewKeys = '', implementKeys = '') => {
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\ncheck: npm test\nretries: 1\n${implementKeys}---\nimplement it\n`);
   fs.writeFileSync(
     path.join(dir, 'review.md'),
@@ -116,6 +117,8 @@ const looped = (dir: string, reviewKeys = '', implementKeys = '') => {
 /** A workflow folder: `implement`, with whatever frontmatter it is given, and `review` after it. */
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -270,6 +273,7 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
   });
   s.test('a codex step of a folder run, and a codex try whose repository is gone, trust nothing', async () => {
     const team = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(team, 'write.md'), '---\nworkspace: folder\nharness: codex\n---\nwrite the note\n');
     const inFolders = await stage.runPlaced(startRun({ brief: 'a note', repo: scratch('wf-not-a-repo-'), workflowDir: team }));
     assert.equal(isRepositoryRun(inFolders), false);
@@ -361,6 +365,8 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
   });
   s.test("a step continuing another's session inherits its window, and so does its retry", async () => {
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncontext: 200k\n---\nimplement it\n');
     fs.writeFileSync(path.join(dir, 'respond.md'), '---\nresume: implement\nplace: git\ncheck: npm test\n---\nanswer it\n');
     const run = await started(dir);

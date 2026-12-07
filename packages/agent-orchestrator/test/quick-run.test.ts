@@ -43,6 +43,7 @@ const QUICK: Readonly<Record<string, string>> = {
 function quickFolder(edit: (dir: string) => void = () => {}) {
   const quick = path.join(teamCopy('wf-quick-team-'), 'quick');
   fs.mkdirSync(quick);
+  fs.writeFileSync(path.join(quick, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [file, text] of Object.entries(QUICK)) fs.writeFileSync(path.join(quick, file), text);
   edit(quick);
   return quick;

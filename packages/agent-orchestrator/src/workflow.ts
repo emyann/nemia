@@ -11,7 +11,7 @@
  *     ---
  *     Review the changes on this branch. Be specific about correctness, not style.
  *
- * All but one: a `README.md` beside the steps says what the workflow is for, and is not a step.
+ * All but one: a `WORKFLOW.md` beside the steps says what the workflow is for, and is not a step.
  *
  * **No key is control flow.** No conditions, no expressions, and no loop a keyword decides. That is
  * deliberate. The interesting decisions in this kind of work — is this good enough, did it actually do
@@ -43,6 +43,7 @@ export {
   CLOSEOUT_FIELDS,
   DEFAULT_ROUNDS,
   isReadme,
+  isWorkflowPage,
   LIST_KEYS,
   LOOP_REPLIES,
   NODE_BRIEFS,
@@ -122,15 +123,7 @@ export {
   validate,
 } from './workflow/index.ts';
 export type { StepDraft } from './workflow/index.ts';
-export {
-  agentsDir,
-  agentsFolderRefusal,
-  linkRefusal,
-  parseFolder,
-  readmeDescription,
-  stepFiles,
-  stepNameRefusal,
-} from './folder/folder.ts';
+export { agentsDir, agentsFolderRefusal, linkRefusal, parseFolder, stepFiles, stepNameRefusal } from './folder/folder.ts';
 export {
   AGENT_KEYS,
   AGENT_OWN_KEYS,

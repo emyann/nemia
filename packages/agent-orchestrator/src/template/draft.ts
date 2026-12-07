@@ -9,7 +9,7 @@ import { readFrontmatter } from '../frontmatter/frontmatter.ts';
 import path from 'node:path';
 import { HARNESS_KNOBS } from 'agent-runtime/vocabulary';
 import type { Agent } from '../agents/agents.ts';
-import type { HarnessPassed } from '../step/step.ts';
+import { isReadme, isWorkflowPage, type HarnessPassed } from '../step/step.ts';
 import { DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { budgetOf, countOf, gateOf, readsNamesOf, rulesOf, serverNamesOf, skillNamesOf, toolsOf } from '../keys/index.ts';
 import { FACTORY_RULES_FILE } from '../factory/rules/rules.ts';
@@ -27,11 +27,16 @@ type StepSource = {
   passed?: HarnessPassed;
 };
 
-/** A workflow of the repository: its folder, what its README says, its steps, and the other files of its folder, by path in it. */
+/**
+ * A workflow of the repository: its folder, what its page says (description, needs and body), its steps, and the other files of its
+ * folder, by path in it.
+ */
 export type WorkflowSource = {
   name: string;
   dir: string;
   description: string | null;
+  needs: readonly unknown[];
+  body: string | null;
   steps: readonly StepSource[];
   others: readonly string[];
 };
@@ -281,8 +286,8 @@ const documentOf = (kind: string, name: string, description: string | null | und
   spec,
 });
 
-/** Whether the workflow file `other` is carried: a README, or a file that is no .md or .yaml. */
-const carried = (other: string) => /^readme\.md$/i.test(other) || !/\.(md|yaml)$/.test(other);
+/** Whether the workflow file `other` is carried: a file that is no .md or .yaml. */
+const carried = (other: string) => !/\.(md|yaml)$/.test(other);
 
 /** What a draft gathers while it maps: its files, where each came from, the refusals, and the agents and skills to carry. */
 type Gathered = Draft & { agents: Map<string, string>; skills: Map<string, string> };
@@ -321,8 +326,16 @@ function gatherWorkflow(source: Source, workflow: WorkflowSource, into: Gathered
       return [];
     }
   });
-  into.files.push({ path: `${folder}/workflow.yaml`, document: documentOf('Workflow', workflow.name, workflow.description, { steps }) });
+  into.files.push({
+    path: `${folder}/workflow.yaml`,
+    document: documentOf('Workflow', workflow.name, workflow.description, {
+      steps,
+      ...(workflow.needs.length > 0 && { needs: workflow.needs }),
+    }),
+  });
+  if (workflow.body !== null) into.files.push({ path: `${folder}/WORKFLOW.md`, text: workflow.body });
   for (const other of workflow.others) {
+    if (isReadme(other) || isWorkflowPage(other)) continue;
     if (carried(other)) into.files.push({ path: `${folder}/${other}`, copy: `${workflow.dir}/${other}` });
     else
       into.refusals.push(
@@ -373,8 +386,8 @@ function gatherSkills(source: Source, into: Gathered) {
  * The draft of the template `source.template`: each workflow, the agents its steps are filled by, the skills those agents and steps name
  * (a place skill and a builtin skill of Nemia left out), and the manifest with every hire, a factory's and the steps' own, and the
  * factory's revisions policy where it says one; NEMIA.md from the factory's instruction,
- * and RULES.md from its rules.
- * Refused, each by name, nothing to write: a key the template has no place for, a step filled twice, an agent or a skill not found.
+ * and RULES.md from its rules. Refused, each by name, nothing to write: a key the template has no place for, a step filled twice, an
+ * agent or a skill not found.
  * @param source What the draft is made from: the template's name, its workflows and factory, and how each agent and skill named is found.
  */
 export function draftOf(source: Source) {

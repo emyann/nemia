@@ -144,6 +144,7 @@ const aRepo = () => {
 /** A workflow of one step, whose task the fake keeps pending for ever. */
 const oneStep = (() => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork\n');
   return dir;
 })();

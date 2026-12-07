@@ -22,13 +22,10 @@ const workflow = {
   apiVersion: API_VERSION,
   kind: 'Workflow',
   metadata: { name: 'dev', namespace: 'acme', creationTimestamp: '2026-11-05T00:00:00.000Z', resourceVersion: 'sha256:1' },
-  spec: { readme: null, steps: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
+  spec: { description: 'An intent to main.', needs: [], body: null, steps: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
   status: {
     origin: 'factory',
     dir: '/store/factories/acme/tree/workflows/dev',
-    description: 'An intent to main.',
-    needs: [],
-    readmeBody: null,
     graph: {
       roots: ['triage'],
       edges: [{ from: 'triage', to: 'design', kind: 'route', route: 'dev' }],
@@ -55,6 +52,14 @@ test("the Api's get answers a workflow and its list a page of them, every key ke
   assert.deepEqual(answered('workflows', 'list', page), listedPage(LISTED_WITHOUT.Workflow, page));
   assert.equal(answered('workflows', 'get', { ...workflow, kind: 'Agent' }), undefined);
   assert.equal(answered('workflows', 'list', { ...page, kind: 'AgentList' }), undefined);
+});
+
+test("a workflow's spec holds its description, needs and body, and neither it nor its status holds a README, a README body or a description or needs of the status", () => {
+  const spec = Object.keys(Workflow.fields.spec.fields);
+  for (const key of ['description', 'needs', 'body']) assert.ok(spec.includes(key), `spec.${key}`);
+  assert.equal(spec.includes('readme'), false, 'spec.readme');
+  const status = Object.keys(Workflow.fields.status.fields);
+  for (const key of ['readmeBody', 'description', 'needs']) assert.equal(status.includes(key), false, `status.${key}`);
 });
 
 test('REFUSED: a node without its kind, a kind outside the words, a graph without nodes, an origin outside the four words', () => {

@@ -144,6 +144,7 @@ export async function janitorRun(t: TestContext) {
   const { env, root } = await world(t);
   fs.mkdirSync(path.join(root, 'workflows', 'janitor'), { recursive: true });
   fs.mkdirSync(path.join(root, 'workflows', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'WORKFLOW.md'), '---\ndescription: Read the stats.\n---\n');
   fs.writeFileSync(path.join(root, 'workflows', 'janitor', 'argus.md'), '---\nplace: folder\n---\nRead the stats.\n');
   fs.writeFileSync(path.join(root, 'workflows', 'agents', 'scout.md'), '---\nharness: claude\n---\nYou are a scout.\n');
   attach(env, 'acme', ['janitor']);

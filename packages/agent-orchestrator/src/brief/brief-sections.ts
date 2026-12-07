@@ -69,6 +69,7 @@ export const TASK_HEADINGS = {
   'Gates after you': 'run',
   'What runs of this workflow cost': 'run',
   'The routes you choose between': 'run',
+  'What each workflow says of itself': 'run',
   'Merge <base>': 'run',
   'A merge of <base>, <round>': 'run',
   'Your closeout before the merge': 'run',

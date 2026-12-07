@@ -1,21 +1,34 @@
 /**
- * A folder of markdown is a workflow: its step files (`stepFiles`, a `README.md` left out and read for its description), the names a
+ * A folder of markdown is a workflow: its step files (`stepFiles`, its `WORKFLOW.md` page and a `README.md` left out), the names a
  * step and the folders beside it may take, and `parseFolder`, which reads every step and checks them together.
  */
 import path from 'node:path';
-import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, isReadme, refuse, SKILLS_FOLDER, type StepSpec } from '../step/step.ts';
+import { isDeepStrictEqual } from 'node:util';
+import {
+  AGENTS_FOLDER,
+  CARRIED_FOLDER,
+  FRONTMATTER,
+  isReadme,
+  isWorkflowPage,
+  refuse,
+  SKILLS_FOLDER,
+  type StepSpec,
+} from '../step/step.ts';
+import { frontmatterOfValues, frontmatterValues } from '../frontmatter/frontmatter.ts';
 import { orderSteps, parseWorkflow, stepModelRefusal, validate, type ModelLists } from '../workflow/index.ts';
 import type { Agents, SkillsFound } from '../agents/agents.ts';
 import type { WorkflowDirRefusal } from '../../contracts/workflow-dir.contract.ts';
 import type { WorkflowVersionRefusal } from '../../contracts/workflow-version.contract.ts';
-import type { ReadmeWrittenOf } from '../../contracts/readme-written.contract.ts';
+import type { WorkflowPageWrittenOf } from '../../contracts/workflow-page-written.contract.ts';
+import type { WorkflowPageRefusalOf, WorkflowPageRefusalReason } from '../../contracts/workflow-page-refusal.contract.ts';
 
 export type { WorkflowThere, VersionRefused } from '../../contracts/workflow-version.contract.ts';
 
 /**
  * Why `name` cannot be a step's name, or `undefined` when it can. A step is its file, `<name>.md`, in its workflow's folder, and other
- * steps name it in `after:`, `input:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the README's, and one
- * a list can hold. What `writeWorkflow` refuses a step with before it writes; a folder read from disk has its names from its files already.
+ * steps name it in `after:`, `input:`, `resume:` and `loop:`: so a name is one file's in that folder, not hidden, not the page's or
+ * a README's, and one a list can hold. What `writeWorkflow` refuses a step with before it writes; a folder read from disk has its
+ * names from its files already.
  * @param name The name asked for, as given: anything, since a writer's draft is not typed.
  */
 export function stepNameRefusal(name: unknown) {
@@ -33,8 +46,8 @@ export function stepNameRefusal(name: unknown) {
     return `${as} \`after:\` trims every name it lists, so no step could wait on it. Write it without the spaces around it.`;
   if (name.includes(',')) return `${as} \`after:\` and \`input:\` split on every comma, so no step could wait on it. ${fix}`;
   if (/\.md$/i.test(name)) return `${as} it is a file's name, and a step is named without its .md: \`${name.slice(0, -3)}\`.`;
-  if (isReadme(`${name}.md`))
-    return `${as} ${name}.md is the folder's README, which says what the workflow is for and is never read as a step. ${fix}`;
+  if (isReadme(`${name}.md`) || isWorkflowPage(`${name}.md`))
+    return `${as} ${name}.md is not a step: WORKFLOW.md says what the workflow is for, and a README is people's documentation, never read. ${fix}`;
   if (new TextEncoder().encode(`${name}.md`).length > 255) return `${as} ${name}.md is longer than a file's name may be, 255 bytes. ${fix}`;
   return undefined;
 }
@@ -96,13 +109,13 @@ export const takenAt = (version: string | null) =>
 
 /**
  * Why a write or a removal (`does`) of the workflow folder `dir` given the version `version` it was read at does nothing: the folder is at
- * `now` since (`workflowVersion`), so a step, the README or another of its files there changed, and what it holds would go unseen.
+ * `now` since (`workflowVersion`), so a step, the WORKFLOW.md or another of its files there changed, and what it holds would go unseen.
  */
 export const workflowStale = {
   write: (dir: string, version: string, now: string) =>
-    `${dir} has changed since it was read at version ${version}: a step, the README or another of its files there was edited, added or removed, and this save would write over it. Nothing was written. Read the folder again (it is at version ${now}), make the change on what it holds now, and save that.`,
+    `${dir} has changed since it was read at version ${version}: a step, the WORKFLOW.md or another of its files there was edited, added or removed, and this save would write over it. Nothing was written. Read the folder again (it is at version ${now}), make the change on what it holds now, and save that.`,
   remove: (dir: string, version: string, now: string) =>
-    `${dir} has changed since it was read at version ${version}: a step, the README or another of its files there was edited, added or removed, and removing it now would remove what was not seen. Nothing was removed. Read the folder again (it is at version ${now}), and remove it as it is now.`,
+    `${dir} has changed since it was read at version ${version}: a step, the WORKFLOW.md or another of its files there was edited, added or removed, and removing it now would remove what was not seen. Nothing was removed. Read the folder again (it is at version ${now}), and remove it as it is now.`,
 };
 
 /**
@@ -137,10 +150,11 @@ export const noStepsRefusal = (dir: string) =>
 export const twiceRefusal = (name: string) => `two steps are named ${name}, and a step is its file, ${name}.md. Rename one of them.`;
 
 /**
- * The files of a folder that are steps: every `.md` but its README, sorted.
+ * The files of a folder that are steps: every `.md` but its page (`WORKFLOW.md`) and a README, sorted.
  * @param entries The names the folder holds.
  */
-export const stepFiles = (entries: readonly string[]) => entries.filter((f) => f.endsWith('.md') && !isReadme(f)).sort();
+export const stepFiles = (entries: readonly string[]) =>
+  entries.filter((f) => f.endsWith('.md') && !isReadme(f) && !isWorkflowPage(f)).sort();
 
 /**
  * What a factory gives one workflow's steps: the agents it hires into them — the factory's name, the workflow's (its folder's name, as a
@@ -223,28 +237,6 @@ export function parseFolder(
 }
 
 /**
- * What a workflow is for, in its author's words, from the text of its folder's README: the first paragraph, its lines joined into one.
- *
- * A heading is the README's title, not a paragraph, and a frontmatter block is not prose, so both are passed over. Null when the README has
- * nothing else. Pure: `workflowDescription` (`folder.store.ts`) reads the README and asks this.
- * @param text The README's text.
- */
-export function readmeDescription(text: string) {
-  text = text
-    .replace(/^\uFEFF/, '')
-    .replace(/\r\n/g, '\n')
-    .replace(FRONTMATTER, '');
-  for (const block of text.split(/\n[ \t]*\n/)) {
-    const lines = block
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line && !/^#{1,6}(\s|$)/.test(line));
-    if (lines.length) return lines.join(' ');
-  }
-  return null;
-}
-
-/**
  * Why `dir` cannot be a workflow's folder as the Workflow door is addressed by it (`WorkflowDir`), or null where it can: absolute and
  * normalized as `path.resolve` leaves it, so one folder has one id, not the root, and not the folder of agents or of skills beside the
  * workflows (`agentsFolderRefusal`). Pure, and proved by `contracts/workflow-dir.contract.ts`.
@@ -308,8 +300,8 @@ export const workflowVersionRefusal: WorkflowVersionRefusal = (dir, does, there,
 };
 
 /**
- * Whether a file's name is markdown, in any case, as the README (`isReadme`) and a draft's carried names (`carriedNameRefusal`) are
- * judged: a Workflow's spec carries markdown as its steps and its README, never among the folder's other files, and a whole write never
+ * Whether a file's name is markdown, in any case, as the page (`isWorkflowPage`) and a draft's carried names (`carriedNameRefusal`) are
+ * judged: a Workflow's spec carries markdown as its steps and its page, never among the folder's other files, and a whole write never
  * removes it.
  * @param name The file's name.
  */
@@ -330,27 +322,118 @@ export function textIn(bytes: Uint8Array) {
 }
 
 /**
- * The README a write of a workflow writes (`readme-written`): none where none is given; a README given with a frontmatter of its own,
- * exactly as given; one given without, its instruction under `diskBlock`, the frontmatter the README on disk opens with.
- * @param diskBlock The frontmatter block the README on disk opens with, its fences included; empty where it opens with none.
- * @param given The README given to the write, and whether it opens with a frontmatter of its own; undefined for none.
+ * A workflow's page read into its parts: the frontmatter's `description` and `needs` as written (not yet checked), its other keys,
+ * and its body.
  * @public
  */
-export const readmeWritten: ReadmeWrittenOf = (diskBlock, given) => {
-  if (given === undefined) return undefined;
-  return given.ownFrontmatter ? given.text : diskBlock + given.text;
+export type WorkflowPageParts = {
+  readonly description: string | null;
+  readonly needs: unknown;
+  readonly body: string | null;
+  readonly others: Readonly<Record<string, unknown>>;
+  readonly error?: string;
 };
 
 /**
- * The README a write of a workflow writes over `onDisk`, the README it has (`readmeWritten`): `body` as given where it opens with a
- * frontmatter of its own, so a README read and proposed back is written byte for byte; otherwise `body` as the instruction, under the
- * frontmatter `onDisk` opens with. Undefined where no `body` is given: the README is then left as it is. Pure: one rule for a write
- * (`workflowSpecReadme`) and for the spec a proposal will hold once written (`mergedSpec`).
- * @param onDisk The README the folder has now, frontmatter and all; empty where it has none.
- * @param body The README to write, whole or its instruction alone, or undefined to keep `onDisk`.
+ * The parts of a workflow's page, `WORKFLOW.md`'s `text`: the frontmatter's `description:` (null where it is not text or is blank),
+ * its `needs:` as written, its other keys, and the markdown below it, null where blank. A page with no frontmatter is a body alone. A
+ * frontmatter that does not read says why in `error`, and the page is then a body alone. Pure.
+ * @param text The page's text, frontmatter and all.
  */
-export function readmeComposed(onDisk: string, body: string | undefined) {
-  const ownFrontmatter = body !== undefined && FRONTMATTER.test(body.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'));
-  const diskBlock = FRONTMATTER.exec(onDisk.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))?.[0] ?? '';
-  return readmeWritten(diskBlock, body === undefined ? undefined : { text: body, ownFrontmatter });
+export function workflowPageParts(text: string) {
+  text = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
+  const m = FRONTMATTER.exec(text);
+  const rest = m ? text.slice(m[0].length) : text;
+  const body = rest.trim() === '' ? null : rest;
+  if (!m) return { description: null, needs: undefined, body, others: {} } satisfies WorkflowPageParts;
+  let values: unknown;
+  try {
+    values = frontmatterValues(m[1] ?? '');
+  } catch (err) {
+    return {
+      description: null,
+      needs: undefined,
+      body,
+      others: {},
+      error: err instanceof Error ? err.message : String(err),
+    } satisfies WorkflowPageParts;
+  }
+  const { description, needs, ...others } =
+    values !== null && typeof values === 'object' && !Array.isArray(values) ? (values as Record<string, unknown>) : {};
+  const line = typeof description === 'string' ? description.replace(/\n+$/, '') : '';
+  return { description: line.trim() === '' ? null : line, needs, body, others } satisfies WorkflowPageParts;
+}
+
+/**
+ * The page a write of a workflow writes (`workflow-page-written`): each part it gives as given, each it leaves out the disk's, and nothing
+ * where every part it gives says what the disk says already.
+ * @param disk The page's parts on disk.
+ * @param given The parts the write gives, each left out to keep the disk's.
+ * @param needsSame Whether the needs given are the disk's.
+ * @public
+ */
+export const workflowPageWritten: WorkflowPageWrittenOf = (disk, given, needsSame) => {
+  const descriptionKept = given.description === undefined || given.description === disk.description;
+  const bodyKept = given.body === undefined || given.body === disk.body;
+  const needsKept = given.needs === undefined || needsSame;
+  if (descriptionKept && bodyKept && needsKept) return undefined;
+  return {
+    description: given.description === undefined ? disk.description : given.description,
+    needs: given.needs === undefined ? disk.needs : given.needs,
+    body: given.body === undefined ? disk.body : given.body,
+  };
+};
+
+/**
+ * The text of the page a write writes over `onDisk`, the page the folder has (`workflowPageWritten`): the description, the needs and the
+ * frontmatter's other keys above the body. Undefined where the write changes nothing, so a Workflow read and proposed back leaves its page
+ * byte for byte. Pure: one rule for a write (`workflowPageOf`) and for the spec a proposal will hold once written (`mergedSpec`).
+ * @param onDisk The page the folder has now, frontmatter and all; empty where it has none.
+ * @param given The parts to write, each left out to keep the page's own.
+ */
+export function workflowPageComposed(
+  onDisk: string,
+  given: { readonly description?: string | null; readonly needs?: readonly unknown[]; readonly body?: string | null },
+) {
+  const parts = workflowPageParts(onDisk);
+  const diskNeeds = Array.isArray(parts.needs) ? parts.needs : [];
+  const written = workflowPageWritten(
+    { description: parts.description, needs: diskNeeds as never, body: parts.body },
+    { ...given, needs: given.needs as never },
+    given.needs !== undefined && isDeepStrictEqual(given.needs, diskNeeds),
+  );
+  if (written === undefined) return undefined;
+  const keys: Record<string, unknown> = {};
+  if (written.description !== null) keys.description = written.description;
+  if (written.needs.length > 0) keys.needs = written.needs;
+  Object.assign(keys, parts.others);
+  const head = Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n` : '';
+  return head + (written.body ?? '');
+}
+
+/**
+ * Why a folder's page is refused, or undefined where it holds (`workflow-page-refusal`): no page, no description, or a description over
+ * more than one line. Pure.
+ * @param page Whether the folder has a page, and its description as its frontmatter writes it.
+ * @public
+ */
+export const workflowPageRefusal: WorkflowPageRefusalOf = (page) => {
+  if (!page.found) return { reason: 'no-page' };
+  if (page.description === null) return { reason: 'no-description' };
+  if (page.description.includes('\n')) return { reason: 'description-lines' };
+  return undefined;
+};
+
+/**
+ * What a refused page says to do, by its reason: the file to write or the line to mend, and for a folder a factory rendered, the upgrade.
+ * @param dir The workflow's folder.
+ * @param reason Why its page is refused.
+ */
+export function workflowPageRefusalMessage(dir: string, reason: WorkflowPageRefusalReason) {
+  const fix = 'Write it as a frontmatter with one line, `description: <what this workflow is for>`, above an optional body.';
+  if (reason === 'no-page')
+    return `${dir} has no WORKFLOW.md, the page that says what the workflow is for, so no run starts from it. Write ${dir}/WORKFLOW.md: ${fix} A folder rendered by a factory's template gets its page from the template's upgrade: \`nemia factory upgrade <factory> --to <version>\`.`;
+  if (reason === 'no-description')
+    return `${dir}/WORKFLOW.md says no description, so no run starts from it. Add the line to its frontmatter: \`description: <what this workflow is for>\`.`;
+  return `${dir}/WORKFLOW.md's description runs over more than one line, so no run starts from it. Say it in one line, \`description: <what this workflow is for>\`; the longer text goes in the body below the frontmatter.`;
 }

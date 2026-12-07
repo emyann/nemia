@@ -38,7 +38,7 @@ export const listing = (name: string, unfilled: string | null = null) => ({
   from: 'repo',
   dir: `/work/nemia/workflows/${name}`,
   description: name === 'build' ? 'An intent to main: design, implement, review, land.' : 'A card that settles its change, to main.',
-  readme: null,
+  body: null,
   steps: [],
   graph: { roots: [], edges: [] },
   schemas: [],

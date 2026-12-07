@@ -78,6 +78,7 @@ function aRepo(prefix = 'repo-') {
 function workflow(team: string, name: string, files: Record<string, string>) {
   const dir = path.join(team, name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [step, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, `${step}.md`), text);
   return dir;
 }

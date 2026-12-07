@@ -175,12 +175,12 @@ export type { Retry, RetryAsk, RetryHow, RetryMode, StepRaise } from './retry/in
 export {
   agentUsers,
   formerKeyLines,
+  workflowBody,
   workflowDescription,
   workflowFolder,
   workflowNeeds,
-  workflowReadme,
-  workflowReadmeWith,
-  workflowSpecReadme,
+  workflowPageOf,
+  workflowPageRefused,
   workflowsIn,
 } from './folder/folder.store.ts';
 export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';

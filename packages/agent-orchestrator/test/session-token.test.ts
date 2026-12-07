@@ -59,6 +59,7 @@ const aRepo = () => {
 /** A workflow folder of one step, `implement`, then `review` after it. */
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -154,6 +155,7 @@ describe("a step's check is filed a token of its own, which names the step's age
   let token = '';
   s.test("the check filed once its step signed off carries a token of its own, not its session's", async () => {
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\n---\nimplement it\n');
     id = (await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: dir }))).id;
     await pass(id);
@@ -180,6 +182,7 @@ describe('a command node is filed once its parent signed off, its line run on th
   s.test('implement signs off: the next pass files the node, its line run by sh, its answer file named in its environment', async () => {
     const dir = path.join(teamCopy(), 'notes');
     fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
     fs.writeFileSync(
       path.join(dir, 'file-notes.md'),

@@ -1,3 +1,6 @@
+---
+description: Plan the change and say which surface it is on, then build it there and write the notes.
+---
 # triage
 
 Plan the change and say which surface it is on, then send it there: the board is built and handed to `dev` for a review of its

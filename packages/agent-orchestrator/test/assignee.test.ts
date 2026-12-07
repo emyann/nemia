@@ -48,6 +48,7 @@ const aRepo = () => {
 /** Two steps, `implement` at its gate and `review` after it. */
 const gated = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'gated-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ngate: true\n---\nimplement it\n');
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;

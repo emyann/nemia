@@ -73,8 +73,11 @@ test('a folder written from its steps through the entry is the folder its list a
     { name: 'plan', after: [], place: 'git' as const, body: 'Plan it.' },
     { name: 'build', after: ['plan'], place: 'git' as const, body: 'Build it.' },
   ];
-  const done = await runWith(e(), onMemory(WORKFLOWS_WRITE.handler({ from: 'user', name: 'written', draft })));
-  assert.deepEqual(done.written, ['build.md', 'plan.md']);
+  const done = await runWith(
+    e(),
+    onMemory(WORKFLOWS_WRITE.handler({ from: 'user', name: 'written', draft, page: '---\ndescription: A test workflow.\n---\n' })),
+  );
+  assert.deepEqual(done.written, ['WORKFLOW.md', 'build.md', 'plan.md']);
   assert.equal(fs.existsSync(dir), false, 'written to the memory layer, not the disk');
   const listed = await runWith(e(), onMemory(listedOf([dir])));
   const loaded = listed[dir];
@@ -95,7 +98,10 @@ test('a step the folder does not have is none, with the names of those it has', 
   const onMemory = memoryOver();
   const dir = path.join(ROOT, 'workflows', 'one-step');
   const draft = [{ name: 'only', after: [], place: 'git' as const, body: 'Do it.' }];
-  await runWith(e(), onMemory(WORKFLOWS_WRITE.handler({ from: 'user', name: 'one-step', draft })));
+  await runWith(
+    e(),
+    onMemory(WORKFLOWS_WRITE.handler({ from: 'user', name: 'one-step', draft, page: '---\ndescription: A test workflow.\n---\n' })),
+  );
   const read = await runWith(e(), onMemory(WORKFLOWS_STEP.handler({ name: 'one-step', step: 'other', dir })));
   assert.deepEqual(read, { step: null, steps: ['only'] });
 });
@@ -198,6 +204,7 @@ test("REFUSED: a repository's workflow is not removed here, nor a folder nested 
   fs.mkdirSync(path.join(repo, '.git'));
   const theirs = path.join(repo, 'workflows', 'shared');
   fs.mkdirSync(theirs, { recursive: true });
+  fs.writeFileSync(path.join(theirs, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(theirs, 'only.md'), '---\nplace: git\n---\nDo it.\n');
   const yours = path.join(ROOT, 'workflows');
   const fromRepo = WORKFLOWS_REMOVE.handler({ from: 'repo', name: 'shared', version: 'v1', repo });
@@ -262,6 +269,7 @@ test("REFUSED, by the remover itself: a folder outside yours, one nested in it a
 
 test('REFUSED: a folder that is a link is not removed, nor what it points at', async () => {
   const target = scratch('wf-remove-target-');
+  fs.writeFileSync(path.join(target, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(target, 'only.md'), '---\nplace: git\n---\nDo it.\n');
   const link = path.join(ROOT, 'workflows', 'linked');
   fs.mkdirSync(path.dirname(link), { recursive: true });

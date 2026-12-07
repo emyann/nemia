@@ -46,13 +46,14 @@ const FENCED: Readonly<Record<string, string>> = {
     '---\nrole: Writer\ndescription: Writes the change.\nclaude:\n  fence:\n    permissionMode: auto\n    disallowedTools: Bash(git push:*), Bash(gh:*)\n---\nWrite it.\n',
   'workflows/agents/reader.md':
     '---\nrole: Reader\ndescription: Reads the change.\nclaude:\n  fence:\n    disallowedTools: Bash(git push:*), Bash(git commit:*)\n---\nRead it.\n',
-  'README.md': '# fenced\n\nWrite, then read.\n',
+  'WORKFLOW.md': '---\ndescription: Write, then read.\n---\n',
   'design.md': '---\nplace: folder\nagent: writer\nbudget: 5\nclaude:\n  fence:\n    disallowedTools: Bash(rm:*)\n---\nDesign it.\n',
   'review.md': '---\nafter: design\nplace: folder\nbudget: 3\nclaude:\n  fence:\n    disallowedTools: Bash(curl:*)\n---\nReview it.\n',
 };
 
 /** `dev`'s README: a frontmatter with a comment and a need, then the instruction. */
-const DEV_README = '---\n# what a run of it needs\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
+const DEV_PAGE =
+  '---\n# what a run of it needs\ndescription: Plan and ship.\nneeds:\n  - name: shell\n    message: a shell\n    check: "true"\n---\n# dev\n\nPlan.\n';
 
 /** The factory `pmill`, made from a template: its tree one workflow `dev` with a step `plan`, attached. */
 const TREE = (() => {
@@ -67,7 +68,7 @@ const TREE = (() => {
   const tree = path.join(factories, FACTORY, 'tree');
   fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev', 'fenced'], hires: { 'fenced/review': 'reader' } }));
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'README.md'), DEV_README);
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), DEV_PAGE);
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
   const fenced = path.join(tree, 'workflows', 'fenced');
   const agents = path.join(tree, 'workflows', 'agents');
@@ -368,13 +369,12 @@ describe('a Workflow is served as its files hold it, what the store works out un
       "the agent's denies after the step's own are read under status",
     );
   });
-  test("dev's README whole in spec, its description, needs and instruction under status, and no needs nor description in spec", async () => {
+  test("dev's page in spec: its description, needs and body, and no readme", async () => {
     const dev = await served('dev');
-    assert.equal(dev.spec.readme, DEV_README);
-    assert.equal('needs' in dev.spec || 'description' in dev.spec, false);
-    assert.deepEqual(dev.status.needs, [{ name: 'shell', message: 'a shell', check: 'true' }]);
-    assert.equal(dev.status.readmeBody, '# dev\n\nPlan.\n');
-    assert.equal(dev.status.description, 'Plan.');
+    assert.equal('readme' in dev.spec, false);
+    assert.deepEqual(dev.spec.needs, [{ name: 'shell', message: 'a shell', check: 'true' }]);
+    assert.equal(dev.spec.body, '# dev\n\nPlan.\n');
+    assert.equal(dev.spec.description, 'Plan and ship.');
   });
 });
 

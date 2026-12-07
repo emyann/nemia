@@ -20,6 +20,7 @@ import { anAgent } from '../../test/agent-walks.ts';
 import { Cause, Effect, Exit } from 'effect';
 import type { StoreRoot as Root } from '../config/root.store.ts';
 import { packArchive } from '../archive/archive.ts';
+import { workflowBody, workflowDescription } from '../folder/folder.store.ts';
 import { checkedTree, packageSkillNames, problemLine } from './template.store.ts';
 import { TemplateDoor } from './door/templates.store.ts';
 import { TemplateSource } from './door/templates.model.ts';
@@ -126,6 +127,7 @@ function repoGivenNested(held = true) {
 function factoryOnTeam(name: string) {
   const repo = repoWithTeam();
   fs.mkdirSync(path.join(repo, 'workflows', 'solo'));
+  fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
   fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\n---\nDo the work.\n');
   addFactoryAt(ROOT, { name, volumes: [repo].map((r) => `${r}:rw`) });
   attachWorkflowAt(ROOT, { factory: name, workflow: 'solo' });
@@ -150,6 +152,7 @@ describe('what export writes from a repository and a factory, read back as it wa
   test("an export whose workflow names an agent only the Agent door's memory holds writes that agent into the tree", () => {
     const repo = scratch('wf-template-repo-');
     fs.mkdirSync(path.join(repo, 'workflows', 'solo'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: Do the work.\n---\n');
     fs.writeFileSync(path.join(repo, 'workflows', 'solo', 'work.md'), '---\nplace: git\nagent: scribe\n---\nDo the work.\n');
     const agents = path.join(repo, 'workflows', 'agents');
     const dir = target();
@@ -271,7 +274,7 @@ describe('what export writes from a repository and a factory, read back as it wa
     assert.equal(fs.readFileSync(path.join(dir, 'workflows/dev/implement.schema.json'), 'utf8'), STEP_OUTPUT_SCHEMA);
     assert.deepEqual(checkTemplateAt(dir), []);
   });
-  test("a workflow's README and its files that are no .md or .yaml are carried with their modes, and so is a skill's", () => {
+  test("a workflow's page and its files that are no .md or .yaml are carried with their modes, and so is a skill's", () => {
     const repo = repoWithTeam();
     const script = path.join(repo, 'workflows', 'dev', 'tools', 'gate.sh');
     fs.mkdirSync(path.dirname(script));
@@ -283,11 +286,12 @@ describe('what export writes from a repository and a factory, read back as it wa
     assert.deepEqual(checkTemplateAt(dir), []);
     assert.equal(fs.statSync(path.join(dir, 'workflows/dev/tools/gate.sh')).mode & 0o777, 0o755);
     assert.equal(fs.statSync(path.join(dir, 'skills/review-a-change/look.sh')).mode & 0o777, 0o750);
+    assert.equal(fs.readFileSync(path.join(dir, 'workflows/dev/WORKFLOW.md'), 'utf8'), workflowBody(path.join(repo, 'workflows/dev')));
     assert.equal(
-      fs.readFileSync(path.join(dir, 'workflows/dev/README.md'), 'utf8'),
-      fs.readFileSync(path.join(repo, 'workflows/dev/README.md'), 'utf8'),
+      (readBack(dir, 'workflows/dev/workflow.yaml').metadata as { description?: string }).description,
+      workflowDescription(path.join(repo, 'workflows/dev')),
+      'the description moves to the template as its metadata',
     );
-    assert.equal(readBack(dir, 'workflows/dev/workflow.yaml').metadata !== undefined, true);
   });
   test("with --factory, the draft holds that factory's attached workflows only, its hires, its revisions policy and its instruction", () => {
     const repo = factoryOnTeam('crew');

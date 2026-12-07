@@ -90,10 +90,12 @@ const mergedIn = (repo: string, branch: string, message: string) => {
 
 /** A workflow of one step, `work`. */
 const WORK = fs.mkdtempSync(path.join(ROOT, 'wf-work-'));
+fs.writeFileSync(path.join(WORK, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(WORK, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 
 /** `work → ship`, the ending landed by the run on its check: the run reads its checkout's merge through the place's `status`. */
 const CHECKED = fs.mkdtempSync(path.join(ROOT, 'wf-checked-'));
+fs.writeFileSync(path.join(CHECKED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(CHECKED, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 fs.writeFileSync(
   path.join(CHECKED, 'ship.md'),
@@ -102,11 +104,13 @@ fs.writeFileSync(
 
 /** `work → ship`: an ending at its gate, whose own session merges the run's branch in the repository's checkout. */
 const ENDING = fs.mkdtempSync(path.join(ROOT, 'wf-ending-'));
+fs.writeFileSync(path.join(ENDING, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(ENDING, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 fs.writeFileSync(path.join(ENDING, 'ship.md'), '---\nafter: work\nplace: git\ngate: true\nharness: codex\n---\nShip it.\n');
 
 /** `work`, gated once it has run: its session signs off, and the step waits at its gate on a person, as a design's does. */
 const GATED = fs.mkdtempSync(path.join(ROOT, 'wf-gated-'));
+fs.writeFileSync(path.join(GATED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(GATED, 'work.md'), '---\nplace: git\ngate: true\nharness: codex\n---\nwork it\n');
 
 /** The tasks of the run `id` the stand-in holds, by id. */

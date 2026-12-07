@@ -756,11 +756,21 @@ export function splitFrontmatter(name: string, text: string) {
 }
 
 /**
- * A folder's README, in any case — `readme.md` is the same file to the person who wrote it. It says what the workflow
- * is for, and is never a step: read as one, it would be an agent told the folder's documentation.
+ * A folder's README, in any case — `readme.md` is the same file to the person who wrote it. It is people's documentation, never read and
+ * never a step: read as one, it would be an agent told the folder's documentation.
  * @param file A file's name.
  */
 export const isReadme = (file: string) => /^readme\.md$/i.test(file);
+
+/** The name of a workflow's page: the file of its folder that says what it is for, its machine needs and, below them, its body. */
+export const WORKFLOW_PAGE = 'WORKFLOW.md';
+
+/**
+ * Whether a file's name is a workflow's page, `WORKFLOW.md` in any case: read for the workflow's description, needs and body, and
+ * never a step.
+ * @param file A file's name.
+ */
+export const isWorkflowPage = (file: string) => /^workflow\.md$/i.test(file);
 
 /**
  * The folder of agents, beside the workflows that name them: `agents/`. A workflow may not have its name — `workflowsIn` never lists it,

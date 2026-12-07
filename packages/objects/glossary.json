@@ -74,7 +74,7 @@
     },
     {
       "term": "File content",
-      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body, a workflow's README and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
+      "meaning": "a field of an object that is a file's text — an agent's instructions and source, a skill's body, a workflow's body and its steps' notes, a template's instruction and rules, a proposal's objects' specs, a card's idea: left out of every list's items (each kind's `<Kind>Listed`) and served by a read of one object, each file reached by a path of its own (`LISTED_WITHOUT`, `filesLeftOut`, `packages/objects/src/listed.ts`).",
       "type": "LISTED_WITHOUT"
     },
     {

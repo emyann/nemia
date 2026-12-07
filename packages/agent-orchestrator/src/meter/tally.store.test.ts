@@ -104,14 +104,12 @@ const fake = ({
       state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
     }),
     list: async (ids: string[]) => ({
-      views: await Promise.all(
-        ids.map((id) => ({
-          id,
-          phase: 'pending',
-          sessionId: null,
-          state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
-        })),
-      ),
+      views: ids.map((id) => ({
+        id,
+        phase: 'pending',
+        sessionId: null,
+        state: { brief: '', settled: null, stopRequested: false, said: [], attempts: [] },
+      })),
       unreadable: [],
     }),
     file: async (spec: { id: string }) => spec.id,

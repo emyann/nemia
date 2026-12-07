@@ -27,7 +27,8 @@ import {
 } from '../check/index.ts';
 import { checkLine, stepChecks, type StepSpec } from '../step/step.ts';
 import { attemptIn, scriptCloseouts } from '../script/script.store.ts';
-import { checkTasksOf, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { checkTasksOf, honoursAsks, stepTasks, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
+import { holdsTheRun } from '../phase/phase.ts';
 import { taskSpend, type SpendOf } from '../status/status.ts';
 import { type Consumed } from '../usage/usage.ts';
 import { waitedOn, waitStanding, type ParentRun } from '../wait/wait.ts';
@@ -666,7 +667,8 @@ export const closeoutReader = (views: ReadonlyMap<string, TaskView>, run: Run, s
  * Where a wait on it stands is the run's own status, as `nemia get runs` says it (`assess`), and whether a person released its waiters
  * (`Run.released`): `waitStanding` judges them. No git is read: a branch merged by hand releases nothing, and a succeeded run with no
  * result branch, or whose branch nobody merged, releases its waiters. A run the store does not have, a cancelled one and one whose
- * unfrozen folder does not load (`unread`, its status unread) are answered from the record alone, without the engine.
+ * unfrozen folder does not load (`unread`, its status unread) are answered from the record alone, without the engine. Whether it asks a
+ * person itself (`asks`) is read off the same assessment: a step that holds it (`holdsTheRun`) with no try or round due.
  * Fails with a refusal a read of the store or the engine failed with; dies of anything else.
  * @param id The waited-on run's id, as given.
  */
@@ -702,7 +704,11 @@ export const parentRead = Effect.fn('parentOf')(function* (id: string) {
     standings: [],
     checkout: undefined,
   };
-  return { ...known, standing: waitStanding({ known: true, status: assess(read).status, released }) } satisfies ParentRun;
+  const assessed = assess(read);
+  const due = new Set([...assessed.due.retry, ...assessed.due.round].map((d) => d.step));
+  const asking = honoursAsks(record) && [...assessed.stepWords].some(([name, w]) => holdsTheRun(w.status) && !due.has(name));
+  const standing = waitStanding({ known: true, status: assessed.status, released });
+  return { ...known, standing, ...(asking ? { asks: true } : {}) } satisfies ParentRun;
 });
 
 /** A run another waits on as `read` holds it, else read (`parentRead`) and kept in `read` for whoever asks next. */

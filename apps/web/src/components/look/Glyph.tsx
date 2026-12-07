@@ -1,6 +1,6 @@
 import { cn } from '@/components/ui/ds/utils';
 
-/** The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds. */
+/** The navigation's glyphs, in the owner's drawing's order, then the three the account menu adds, then the step a proposal names. */
 export const GLYPH_NAMES = [
   'home',
   'waiting',
@@ -20,12 +20,13 @@ export const GLYPH_NAMES = [
   'setup',
   'roles',
   'audit',
+  'step',
 ] as const;
 
 /** The name of one of the navigation's glyphs. */
 export type GlyphName = (typeof GLYPH_NAMES)[number];
 
-/** Each glyph's lines, on a grid of 24; Runs adds a filled box in the middle. */
+/** Each glyph's lines, on a grid of 24; Runs and Step add a filled box in the middle. */
 const LINES: Record<GlyphName, string> = {
   home: 'M4 4h11l5 5v11H4z M4 12h16 M12 4v16',
   waiting: 'M6 4h12 M6 20h12 M7.5 4v3.5L12 12l4.5-4.5V4 M7.5 20v-3.5L12 12l4.5 4.5V20',
@@ -45,10 +46,11 @@ const LINES: Record<GlyphName, string> = {
   setup: 'M4 6h3v3H4z M4 15h3v3H4z M10 7.5h10 M10 16.5h10',
   roles: 'M5 4h14v9l-7 7-7-7z M9 11l2 2 4-4',
   audit: 'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h4',
+  step: 'M2 12h5 M7 7h10v10H7z M17 12h5',
 };
 
-/** The glyph that is filled where the others are lines: Runs' middle box. */
-const FILLED: Partial<Record<GlyphName, string>> = { runs: 'M10 10h4v4h-4z' };
+/** The glyphs that are filled where the others are lines: Runs' and Step's middle boxes. */
+const FILLED: Partial<Record<GlyphName, string>> = { runs: 'M10 10h4v4h-4z', step: 'M10.5 10.5h3v3h-3z' };
 
 /**
  * One of the navigation's glyphs, drawn as the owner drew them: a grid of 24, a stroke of 1.5, square ends and mitred joins, in the

@@ -381,22 +381,23 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
  * (`frozenSweep`). On another, once the first pass has answered, an archive install asks for the newest release every six hours
- * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads
- * what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list of
- * volumes (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's credential in place (`credentialKept`), so the
- * person's `nemia` on this machine presents a token with nothing typed. Before the engine holds anything it puts the store's tools
- * folder first on its own PATH, its place's tools after it and their variables set (`toolsOnPath`), and adopts each harness a release
- * carries that the tools folder lacks (`adoptedAtStart`); once the engine holds, it files the install of each harness an upgrade
- * carries that is not at its pin (`carriedFiled`); on another it reads the machine's needs every `NEEDS_EVERY` (`needs`), into the
- * memory the process gives (`NeedsMemory`) or one of its own, its place's needs among them, and every pass reads them, so a run that
- * has filed nothing waits on a missing need (`runNeeds`). On another, once the first pass has answered and every `NEEDS_EVERY` after,
- * it reads the store's readiness over that memory (`readied`), and hands each pass the latest read, whose moves the pass writes to the
- * feed: `not ready` while a piece a run waits on is missing, `ready` once none is. On another it reads the definitions' files again
- * every `DEFINITIONS_EVERY` for the index (`definitionSweep`), and compacts the keyspace every `KEYSPACE_COMPACT_EVERY` (`compaction`),
- * keeping at least the last 5 minutes of revisions a watch can start from. All of it with its event loop watched (`eventLoopWatched`):
- * the loop's delay recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once,
- * naming the span that was running as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its
- * resident size, exported beside it (`MEMORY`).
+ * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release
+ * that reads what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved
+ * first into one list of volumes (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's
+ * credential in place (`credentialKept`), so the person's `nemia` on this machine presents a token with nothing typed. Before the
+ * engine holds anything it puts the store's tools folder first on its own PATH, its place's tools after it and their variables
+ * set (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the engine
+ * holds, it files the install of each harness an upgrade carries that is not at its pin (`carriedFiled`); on another it reads the
+ * machine's needs every `NEEDS_EVERY` (`needs`), into the memory the process gives (`NeedsMemory`) or one of its own, its place's
+ * needs among them, and every pass reads them, so a run that has filed nothing waits on a missing need (`runNeeds`). On another,
+ * once the first pass has answered and every `NEEDS_EVERY` after, it reads the store's readiness over that memory (`readied`),
+ * and hands each pass the latest read, whose moves the pass writes to the feed: `not ready` while a piece a run waits on is
+ * missing, `ready` once none is. On another it reads the definitions' files again every `DEFINITIONS_EVERY` for the index
+ * (`definitionSweep`), and compacts the keyspace every `KEYSPACE_COMPACT_EVERY` (`compaction`), keeping at least the last 5
+ * minutes of revisions a watch can start from. All of it with its event loop watched (`eventLoopWatched`): the loop's delay
+ * recorded into a histogram exported with the rest (`EVENT_LOOP_DELAY`), and a stall of a second or more logged once, naming the
+ * span that was running as the loop came back; and its memory recorded every 10 s (`memoryWatched`), its V8 heap and its resident
+ * size, exported beside it (`MEMORY`).
  * @param e The engine every pass runs on, whose sessions the daemon holds.
  * @param options Its interval, its repository, its kind and the rest of what it runs with (`UpOptions`).
  */

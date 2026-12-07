@@ -127,6 +127,7 @@ export type {
 export type { BodyEntry, BodyOps, BodyRef } from './core/engine/index.ts';
 export type { ListedModel } from '../contracts/listed-models.contract.ts';
 export type { IoCounts } from './core/engine/index.ts';
+export type { SettledMark } from './core/engine/settled-mark.ts';
 
 export { Runner, RunnerError, testOps } from './harness/index.ts';
 export type {

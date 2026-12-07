@@ -21,7 +21,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Effect } from 'effect';
+import { Context, Effect, Layer } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
 import { commitHere, copyEnvOf, getJson, machineNow, statsRecordsOf } from './report.ts';
 import { passOf, serving } from './served.ts';
@@ -347,6 +347,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         await getJson(served.built.app, '/api/stats', served.token);
         progress(`finished ${to} of ${asked.finished}`);
       }
+      if (asked.finished > 0) await marked(runtime, ae, progress);
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
@@ -376,6 +377,27 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
   } finally {
     fence.uninstall();
   }
+}
+
+/**
+ * The runtime's own passes over the seeded journals, so the store holds what a daemon that ran on leaves: its settled tasks, folded,
+ * then skipped and marked (`SettledMark`). The orchestrator's pass of a measure answers the runtime's with nothing (`passEngine`), so
+ * these are made by an engine of the runtime's own, on a harness that lists no session.
+ * @param runtime The runtime's package.
+ * @param root The engine's store.
+ * @param progress Where a line of progress goes.
+ */
+async function marked(runtime: typeof import('agent-runtime'), root: string, progress: (line: string) => void) {
+  const layer = runtime.Engine.layer({ root, harnesses: { claude: runtime.testOps() }, defaultHarness: 'claude' });
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const engine = Context.get(yield* Layer.build(layer), runtime.Engine);
+        for (let pass = 0; pass < 3; pass++) yield* engine.tick();
+      }),
+    ),
+  );
+  progress('settled marks written');
 }
 
 /**

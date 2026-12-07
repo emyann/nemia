@@ -224,6 +224,44 @@ const FEED_LINES: readonly Walk[] = [
   },
 ];
 
+const marksOf = (side: Side) => {
+  const { marked, mark } = side.journal;
+  if (!marked || !mark) throw new Error('this layer has no marks');
+  return { marked, mark };
+};
+
+const MARKS: readonly Walk[] = [
+  {
+    name: 'a mark is answered while nothing was appended to its task, and not after an append, nor for a task with no journal',
+    walk: async (side) => {
+      const { marked, mark } = marksOf(side);
+      await file(side, 'a');
+      await Effect.runPromise(
+        mark([
+          { taskId: 'a', attempts: 1 },
+          { taskId: 'nobody', attempts: 1 },
+        ]),
+      );
+      const held = await Effect.runPromise(marked);
+      await Effect.runPromise(side.journal.append(id('a'), start(1)));
+      return [held, await Effect.runPromise(marked)];
+    },
+    says: [[{ taskId: 'a', attempts: 1 }], []],
+  },
+  {
+    name: 'a forgotten task has no mark left, and the same id filed again has none',
+    walk: async (side) => {
+      const { marked, mark } = marksOf(side);
+      await file(side, 'a');
+      await Effect.runPromise(mark([{ taskId: 'a', attempts: 1 }]));
+      await Effect.runPromise(forgetOf(side)([id('a')]));
+      await file(side, 'a');
+      return [await Effect.runPromise(marked)];
+    },
+    says: [[]],
+  },
+];
+
 const SWEEP: readonly Walk[] = [
   {
     name: 'a sweep removes no body a journal names',
@@ -252,6 +290,8 @@ export const JOURNAL_WALKS = {
   feed: FEED,
   forget: FORGET,
   feedLines: FEED_LINES,
+  marked: MARKS,
+  mark: MARKS,
   sweep: SWEEP,
   removeBody: REMOVE_BODY,
 } as const;

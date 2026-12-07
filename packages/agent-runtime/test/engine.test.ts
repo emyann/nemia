@@ -1469,6 +1469,20 @@ describe('the memo: a pass skips a settled task until the feed names it — chec
         e._tag === 'TickMemoDiverged' && e.taskId === 'done' && /the feed did not say so/.test(e.message),
     );
   });
+  test('REFUSED in check mode: a fresh engine whose store marks a settled task with another number of attempts fails its first pass, naming it', async () => {
+    const journal = Journal.test();
+    const earlier = board(journal);
+    await earlier.run(file({ ...spec, id: 'done' }));
+    await earlier.run(tick());
+    earlier.sessions.set(nameFor('done', 1), { ...earlier.sessions.get(nameFor('done', 1))!, state: 'completed' });
+    await earlier.run(tick());
+    assert.equal(await earlier.run(phaseOf('done')), 'succeeded');
+    await earlier.run(Effect.flatMap(Effect.service(Journal), (store) => store.mark?.([{ taskId: 'done', attempts: 2 }]) ?? Effect.void));
+    await assert.rejects(
+      board(journal).run(tick()),
+      (e: Error & { _tag?: string; taskId?: string }) => e._tag === 'TickMemoDiverged' && e.taskId === 'done',
+    );
+  });
   test('the same change past the feed, without check mode, is skipped: the proof above is what would catch it', async () => {
     const j = countedJournal();
     const b = await settledBeside(j, { verify: false });

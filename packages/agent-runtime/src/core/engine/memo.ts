@@ -7,14 +7,16 @@
  * that feed and, for each settled task, the little a pass still does with it: let the harness go of its finished sessions
  * (`releaseFinished`), which reads the observation and so is asked on every pass.
  *
- * A cache of a pure function, never a source of truth: it lives as long as the engine that made it (`Engine.layer`), is
- * never written down, and a fresh engine starts with none and folds everything. A pass without one — the Effect door's,
- * with layers of its own — folds every task.
+ * A cache of a pure function, never a source of truth: it lives as long as the engine that made it (`Engine.layer`). What it
+ * keeps is not written down, but the store keeps a mark of each settled task a pass skipped (`SettledMark`), and a fresh engine
+ * starts from the marks the store vouches for: its first pass skips those tasks without opening their journals, and folds every
+ * other. A pass without a memo — the Effect door's, with layers of its own — folds every task.
  */
 import { Context, Layer, Schema } from 'effect';
 import { isDeepStrictEqual } from 'node:util';
 import { settledQuiet, type Attempt, type State } from '../domain.ts';
 import type { Cursor } from './journal.ts';
+import type { SettledMark } from './settled-mark.ts';
 
 /**
  * What of a settled task a pass still reads: what `releaseFinished` reads, and the harness its sessions are looked for on and
@@ -54,13 +56,16 @@ export type InFlight = Pick<State, 'taskId' | 'harness' | 'restartPolicy'> & { a
  * for them again (`expectedOf`), so a refused release is asked again, and a task whose sessions are let go of ended, or seen
  * gone, is dropped. `inFlight` is each task the last pass left unsettled with its last attempt open (`InFlight`), the sessions the look
  * reads. `verify` is the proof's switch: each skipped task is folded again all the same, and a difference fails the pass
- * (`TickMemoDiverged`) — on in the engine's tick tests, off in an engine.
+ * (`TickMemoDiverged`) — on in the engine's tick tests, off in an engine. `unfolded` is each settled task the store's marks
+ * vouched for and this engine has not folded, skipped as a kept one is, and `marked` the tasks the store holds a mark of.
  */
 export type TickMemoState = {
   cursor: Cursor | undefined;
   settled: Map<string, Releasable>;
   listed: Set<string>;
   inFlight: Map<string, InFlight>;
+  unfolded: Map<string, SettledMark>;
+  marked: Set<string>;
   readonly verify: boolean;
 };
 
@@ -77,7 +82,59 @@ export const tickMemoLayer = (options: { verify?: boolean } = {}) =>
     settled: new Map(),
     listed: new Set(),
     inFlight: new Map(),
+    unfolded: new Map(),
+    marked: new Set(),
     verify: options.verify === true,
+  });
+
+/**
+ * Start from the store's marks: each is a settled task this engine skips, unfolded, until something names it.
+ * @param memo The engine's memo.
+ * @param marks What the store vouches for.
+ */
+export const seedMarks = (memo: TickMemoState, marks: readonly SettledMark[]) => {
+  for (const mark of marks) {
+    memo.unfolded.set(mark.taskId, mark);
+    memo.marked.add(mark.taskId);
+  }
+};
+
+/**
+ * Let go of what `memo` holds of the tasks `ids`: each is folded again, and marked again once it is skipped.
+ * @param memo The engine's memo.
+ * @param ids The tasks a feed named, or every one the memo keeps where the feed's cursor expired.
+ */
+export const forgetMarks = (memo: TickMemoState, ids: Iterable<string>) => {
+  for (const id of ids) {
+    memo.unfolded.delete(id);
+    memo.marked.delete(id);
+  }
+};
+
+/**
+ * Drop the unfolded tasks and marks of tasks the store no longer lists.
+ * @param memo The engine's memo.
+ * @param listed The ids the store lists.
+ */
+export const dropUnlistedMarks = (memo: TickMemoState, listed: ReadonlySet<string>) => {
+  forgetMarks(
+    memo,
+    [...memo.marked].filter((id) => !listed.has(id)),
+  );
+};
+
+/**
+ * The marks to ask the store for: each task a pass skipped as settled that no finished session of could still move (`listed`) and
+ * that the store holds no mark of. A task is marked a pass after it settles, once the feed's naming of its last write has passed.
+ * @param memo The engine's memo.
+ * @param skipped The tasks the pass skipped through `memo.settled`.
+ */
+export const toMark = (memo: TickMemoState, skipped: readonly string[]) =>
+  skipped.flatMap((id) => {
+    const kept = memo.settled.get(id);
+    return kept && !memo.listed.has(id) && !memo.marked.has(id)
+      ? [{ taskId: id, attempts: kept.attempts.length } satisfies SettledMark]
+      : [];
   });
 
 /**

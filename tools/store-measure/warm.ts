@@ -1,6 +1,7 @@
 /**
  * What a warm pass allocates, and what a warm daemon does, measured on a copy of the store: `node tools/store-measure/warm.ts [--from
- * <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>] [--compare <warm.json>]`.
+ * <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>]
+ * [--compare <warm.json>] [--against <warm.json>]`.
  *
  * It copies both stores as `report.ts` does (`copyStore`, fenced by `installFence`), builds the api's serving layer over the copy
  * (`serving`) and runs a first pass and `--warmup` more on the app's own engine (`passOf`). Then, on that one warm app, a pass's cost:
@@ -12,12 +13,14 @@
  *
  * Then the real daemon, in a child on the same copy (`daemon.ts`): its resident memory and heap over the whole run, `--idle` seconds with
  * nothing written (the processor time and the reads of each second, by class: finished runs, runs in flight, the rest of the store),
- * `--probes` runs of a command node started one after another (queued to session started, session ended to the daemon acting, and what
- * one run moving costs), and `--lists` calls of each run read of the board (their answer times and what each read). The simulated
+ * `--probes` runs of a command node started one after another (queued to session started, session ended to the daemon acting, what
+ * one run moving costs, and what each finished run holds under its folder apart from artifacts and inputs and in its record: bar 8), and
+ * `--lists` calls of each run read of the board (their answer times and what each read). The simulated
  * resident window an earlier measure ran (`--seconds`, `--every`, `--boards`) is gone: a daemon's own loop is what is measured now.
  *
  * It prints, and with `--json` writes, the report and the bars it reads (`bars.ts`); with `--compare`, each figure beside the earlier
- * report's, and bar 3 (one run moving) judged against it where it is a report of the same store with no finished run. The heap limit is
+ * report's; with `--against`, bar 3 (one run moving) is judged against that report, where it is one of the same store with no finished
+ * run. The heap limit is
  * Node's, which a step's session sets lower than the server's (about 4.1 GB), so a baseline is taken with `--max-old-space-size=4096`,
  * recorded as `node.heapLimitMb`. It refuses itself, exit 1, where the fence refused anything; exit 2 for what it cannot be called with.
  */
@@ -47,12 +50,13 @@ export type WarmAsked = {
   lists: number;
   json?: string;
   compare?: string;
+  against?: string;
 };
 
 const USAGE =
-  'usage: node tools/store-measure/warm.ts [--from <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>] [--compare <warm.json>]';
+  'usage: node tools/store-measure/warm.ts [--from <wf-root>] [--engine <ae-root>] [--warmup N] [--passes N] [--idle s] [--probes N] [--lists N] [--json <file>] [--compare <warm.json>] [--against <warm.json>]';
 
-const FLAGS = ['--from', '--engine', '--warmup', '--passes', '--idle', '--probes', '--lists', '--json', '--compare'];
+const FLAGS = ['--from', '--engine', '--warmup', '--passes', '--idle', '--probes', '--lists', '--json', '--compare', '--against'];
 
 /**
  * The arguments, each store an existing folder, or the words that say how to call it.
@@ -101,6 +105,7 @@ export function warmArgsOf(args: readonly string[], env: NodeJS.ProcessEnv) {
     lists: counts['--lists'],
     json: at('--json'),
     compare: at('--compare'),
+    against: at('--against'),
   } as WarmAsked;
 }
 
@@ -325,6 +330,13 @@ const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
         (m: WarmMeasure) => (m.daemon?.idle ? `${m.daemon.idle.reads[c].reads} reads, ${m.daemon.idle.reads[c].rows} rows` : '—'),
       ] satisfies [string, (m: WarmMeasure) => string],
   ),
+  [
+    'probe: run folder outside artifacts and inputs, record (largest), KB',
+    (m) => {
+      const k = m.daemon?.probes?.kept;
+      return k ? `${one(k.diskBytes / 1024)}, ${one(k.recordBytes / 1024)}` : '—';
+    },
+  ],
   ['idle: seconds that read the store', (m) => (m.daemon?.idle ? String(m.daemon.idle.storeReadSeconds) : '—')],
   [
     'probe: queued to started, p50, p95 ms',
@@ -409,17 +421,33 @@ function warmTable(report: WarmMeasure, before?: WarmMeasure) {
 }
 
 /**
- * The daemon child's measure on the copy at `root`, and the figures of `before` where it is a report of the same store with no
+ * The daemon child's measure on the copy at `root`, and the figures of `open` where it is a report of the same store with no
  * finished run.
  * @param root The folder holding the copy.
  * @param asked What the warm measure was asked.
- * @param before An earlier report, read from `--compare`.
+ * @param open The report read from `--against`, which bar 3 is judged against.
  */
-async function daemonMeasured(root: string, asked: WarmAsked, before: WarmMeasure | undefined) {
+async function daemonMeasured(root: string, asked: WarmAsked, open: WarmMeasure | undefined) {
   const within = 900 + asked.idle + 30 * asked.probes + asked.lists;
   const ran = await daemonRun(root, { boards: 0, idle: asked.idle, probes: asked.probes, lists: asked.lists }, within);
-  const against = before?.daemon && before.counts.finishedRuns === 0 ? figuresOf(before.daemon, 0) : undefined;
+  const against = open?.daemon && open.counts.finishedRuns === 0 ? figuresOf(open.daemon, 0) : undefined;
   return { ran, against };
+}
+
+/**
+ * The warm report `file` names, undefined where none was named, or the words that refuse it.
+ * @param flag The flag that named it.
+ * @param file The file `--json` wrote, or undefined.
+ */
+function warmReportRead(flag: '--compare' | '--against', file: string | undefined) {
+  if (file === undefined) return undefined;
+  try {
+    const read = JSON.parse(fs.readFileSync(file, 'utf8')) as WarmMeasure;
+    if (!read.pass) throw new Error('it has no pass');
+    return read;
+  } catch (err) {
+    return `${flag} ${file} does not read as a warm report: ${(err as Error).message}; name a file --json wrote`;
+  }
 }
 
 /**
@@ -436,15 +464,10 @@ export async function main(args: readonly string[]) {
   const tmp = os.tmpdir();
   const inside = destinationRefusal(tmp, [asked.from, asked.engine]);
   if (inside) return refused(inside, 2);
-  let before: WarmMeasure | undefined;
-  if (asked.compare !== undefined) {
-    try {
-      before = JSON.parse(fs.readFileSync(asked.compare, 'utf8')) as WarmMeasure;
-      if (!before.pass) throw new Error('it has no pass');
-    } catch (err) {
-      return refused(`--compare ${asked.compare} does not read as a warm report: ${(err as Error).message}; name a file --json wrote`, 2);
-    }
-  }
+  const before = warmReportRead('--compare', asked.compare);
+  if (typeof before === 'string') return refused(before, 2);
+  const open = warmReportRead('--against', asked.against);
+  if (typeof open === 'string') return refused(open, 2);
   const commit = commitHere();
   const root = fs.mkdtempSync(path.join(tmp, 'store-measure-warm-'));
   try {
@@ -457,7 +480,7 @@ export async function main(args: readonly string[]) {
     } finally {
       fence.uninstall();
     }
-    const { ran, against } = await daemonMeasured(root, asked, before);
+    const { ran, against } = await daemonMeasured(root, asked, open);
     const { passes } = numbers;
     const p50 = (pick: (p: (typeof passes)[number]) => number) => spreadOf(passes.map(pick)).p50;
     const report: WarmMeasure = {

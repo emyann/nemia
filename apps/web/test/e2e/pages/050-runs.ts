@@ -217,11 +217,8 @@ async function cardSays(page: Page, run: WaitingRun) {
   const now = nowOf(run);
   if (!now) throw new Refused(`${run.id}, which waits on you, has a step it is on now`);
   await expectCount(card.locator('[data-now-word]'), 0, `the card of ${run.id} names its step in its graph, with no chip`);
-  await expectCount(
-    card.locator(`[data-run-steps] [data-step="${now.step}"][data-mark="yours"]`),
-    1,
-    `the graph of ${run.id} paints its step now in yellow`,
-  );
+  await expectCount(card.locator(`[data-run-steps] [data-step="${now.step}"]`), 1, `the graph of ${run.id} draws its step now`);
+  if ((await card.getAttribute('data-tone')) !== 'yours') throw new Refused(`the card of ${run.id} is drawn in yellow, the tone of a run that waits on you`);
   const actions = await card.locator('[data-approve], [data-answer]').count();
   if (actions > 0)
     await expectCount(card.locator('[data-now-words]'), 0, `the card of ${run.id} leaves what is asked to its Approve or Answer`);

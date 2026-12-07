@@ -575,8 +575,8 @@ export const DIAMOND = {
   landed: { id: 'one-side-landed-e2e5', title: 'One side, landed', after: ['lay-the-diamond-top-e2e4'] },
   running: { id: 'the-other-side-runs-e2e6', title: 'The other side, still running', after: ['lay-the-diamond-top-e2e4'] },
   bottom: { id: 'the-diamond-bottom-e2e7', title: 'The diamond bottom', after: ['one-side-landed-e2e5', 'the-other-side-runs-e2e6'] },
-  /** A second run that waits on `running`, so the runs page has two rows in flight with a note: its columns line up with the first's. */
-  beside: { id: 'the-diamond-beside-e2e16', title: 'Beside the diamond bottom', after: ['the-other-side-runs-e2e6'] },
+  /** A run that waits on `bottom`, so the runs page has two rows in flight with a note: its columns line up with the first's. */
+  beside: { id: 'the-diamond-beside-e2e16', title: 'Beside the diamond bottom', after: ['the-diamond-bottom-e2e7'] },
   cancelled: { id: 'called-off-e2e8', title: 'Called off', after: [] },
   orphan: { id: 'waits-on-a-called-off-run-e2e9', title: 'Waits on a called-off run', after: ['called-off-e2e8'] },
   /** What `wf get runs` says of each waiting run's root, and the card with it. */

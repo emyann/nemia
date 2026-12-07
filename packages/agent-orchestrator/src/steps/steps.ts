@@ -1,7 +1,8 @@
 /**
  * What is said of a run's steps without reading them: where they are read from (`stepsReadOf`, typed by
- * `contracts/frozen-steps.contract.ts`), and the refusal of a run that froze none whose folder does not load (`UnloadedFolder`), which
- * stops that run alone, never the pass. The read itself is a program (`stepsOf`, `steps.verb.ts`).
+ * `contracts/frozen-steps.contract.ts`), and the refusal of a run whose steps do not read (`UnloadedFolder`): one that froze none whose
+ * folder does not load, or one whose frozen steps do not read (`unreadSteps`); it stops that run alone, never the pass. The read itself
+ * is a program (`stepsOf`, `steps.verb.ts`).
  */
 import type { StepsReadOf } from '../../contracts/frozen-steps.contract.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -31,7 +32,8 @@ export class UnloadedFolder extends Invalid {
 }
 
 /**
- * The words of `err` when it is an unfrozen run's folder that does not load (`UnloadedFolder`); undefined for any other failure.
+ * The words of `err` when it is a run's steps that do not read, an unfrozen folder or the steps it froze (`UnloadedFolder`); undefined
+ * for any other failure.
  * @param err The failure of a read of the run's steps.
  */
 export const unloadedFolder = (err: unknown) => (err instanceof UnloadedFolder ? err.message : undefined);

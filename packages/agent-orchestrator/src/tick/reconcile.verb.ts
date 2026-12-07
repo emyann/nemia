@@ -32,7 +32,8 @@ import { dropped, finishedSaid, openRuns, type UnjudgedWhy, type WorkingSet } fr
 
 /**
  * Why a run was left unjudged: a read of one of its tasks' journals was refused (`unreadableJournal`), in the runtime's words, `by` the
- * `journal`; or it froze no workflow and its folder does not load (`unloadedFolder`), in the refusal's words, `by` the `folder`.
+ * `journal`; or its steps do not read, an unfrozen folder or the steps it froze (`unloadedFolder`), in the refusal's words, `by` the
+ * `folder`.
  */
 class Unjudged extends Data.TaggedError('Unjudged')<UnjudgedWhy> {}
 
@@ -49,8 +50,8 @@ export const judgingOf = () => ({ done: new Map(), unjudged: new Map(), reads: n
 
 /**
  * A run's full pass (`advancePass`), the pass's reads (`PassRead`) handed on: what it advanced, what holds it out of rest, and what it
- * rests on. Fails with `Unjudged` where a read of one of its tasks' journals was refused (`unreadableJournal`), or where it froze no
- * workflow and its folder does not load (`unloadedFolder`); with a refusal where the pass refused, and dies of anything else.
+ * rests on. Fails with `Unjudged` where a read of one of its tasks' journals was refused (`unreadableJournal`), or where its steps do
+ * not read, an unfrozen folder or the steps it froze (`unloadedFolder`); with a refusal where the pass refused, and dies of anything else.
  */
 const fullPass = Effect.fnUntraced(function* (e: Engine, run: Run, pass: PassRead, slot?: RunSlot) {
   const exit = yield* Effect.exit(advancePass(e, run, slot, pass).pipe(over(e)));
@@ -64,7 +65,7 @@ const fullPass = Effect.fnUntraced(function* (e: Engine, run: Run, pass: PassRea
 
 /**
  * One run of `pass`'s listing judged into `judging` (`advancePass`), and what it was judged: undefined when a read of its journal was
- * refused or its unfrozen folder does not load, the run then left unjudged with why (`Unjudged`). A run judged gives the event loop up
+ * refused or its steps do not read, the run then left unjudged with why (`Unjudged`). A run judged gives the event loop up
  * once it is (`Effect.yieldNow`), so the api's requests are answered between two runs: a pass's reads are synchronous, and it yields to
  * no other fiber of its own accord (`meteredPass`).
  * @param e The engine the run is judged through.

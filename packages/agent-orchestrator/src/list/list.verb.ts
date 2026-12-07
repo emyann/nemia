@@ -186,8 +186,8 @@ export const list = Effect.fn('list')(function* (
 });
 
 /**
- * What `list` reads of `run`, or why it is left unjudged (`unjudgedOf`): a run a task journal of which does not read, or whose unfrozen
- * folder does not load; any other failure of the read is the program's.
+ * What `list` reads of `run`, or why it is left unjudged (`unjudgedOf`): a run a task journal of which does not read, or whose steps do
+ * not read; any other failure of the read is the program's.
  */
 const readOrUnjudged = Effect.fnUntraced(function* (
   e: Engine,
@@ -207,7 +207,7 @@ const readOrUnjudged = Effect.fnUntraced(function* (
  * `nemia get runs`'s answer: every run, or the one named, each as `list` reads it, which daemon ticks the store (`daemonStanding`), and
  * when the tick's last pass read where the branches stand (`standingSnapshot`), or that none has. The cap on runs in flight is judged
  * over the whole store even for one run; each task is viewed once (`viewedOnce`), and where the branches stand is read off
- * `standing.json`, with no process. A run a task journal of which does not read, or whose unfrozen folder does not load, is answered
+ * `standing.json`, with no process. A run a task journal of which does not read, or whose steps do not read, is answered
  * unjudged (`unjudgedOf`), the second with no result branch (`stepsAmong`); any other failure rejects. With no run named, the factories'
  * schedules (`schedulesListed`). Refuses a run named that is not in the store, as the Run door's `runs.read` does. Of the runs
  * `selectors` takes (`selectedRuns`), off each composed record before any is judged; the cap, the pause and the schedules are still read
@@ -314,7 +314,7 @@ const checkDue = (run: Run, steps: readonly StepSpec[]) =>
 
 /**
  * The readings of those of `runs` the pause can hold a check of (`heldOf`): each with a check due (`checkDue`), read without asking git
- * where its branches stand. A run a task journal of which does not read (`unreadableJournal`), or whose unfrozen folder does not load
+ * where its branches stand. A run a task journal of which does not read (`unreadableJournal`), or whose steps do not read
  * (`stepsAmong`), is left out, as the tick leaves it unjudged; any other failure throws. Where the branches stand is read through `git`.
  */
 const holdingReads = Effect.fnUntraced(function* (e: Engine, runs: readonly Run[], git: BranchReader) {
@@ -347,10 +347,10 @@ export const heldRead = (e: Engine, runs: readonly Run[], git: BranchReader) => 
 
 /**
  * A run a read of which rejected with `err`, answered off its record when that is a task journal that does not read (`unreadableJournal`)
- * or an unfrozen folder that does not load (`unloadedFolder`), as the tick leaves such a run where it is: why it is not judged, by `by`
- * (`unjudgedWords`, `unloadedWords`), and each step's word (`unjudgedWord`) off one read of the run's own tasks (`list`), which names every
- * one of them that does not read — a check's and an earlier try's among them; the steps of a run whose folder does not load are its
- * record's. Undefined for any other failure, which the caller throws.
+ * or steps that do not read, an unfrozen folder or the steps it froze (`unloadedFolder`), as the tick leaves such a run where it is: why
+ * it is not judged, by `by` (`unjudgedWords`, `unloadedWords`), and each step's word (`unjudgedWord`) off one read of the run's own
+ * tasks (`list`), which names every one of them that does not read — a check's and an earlier try's among them; the steps of a run
+ * whose steps do not read are its record's. Undefined for any other failure, which the caller throws.
  */
 export const unjudgedOf = Effect.fn('unjudgedOf')(function* (e: Engine, run: Run, err: unknown, by: string) {
   const why = unreadableJournal(err);

@@ -1,7 +1,8 @@
 /**
  * One broken run does not stop the others, as one story on the stage (`story.ts`): a store holding a run whose task journal holds an
  * entry no runtime wrote — its current try's, its check's or an earlier try's — a run that froze no workflow and whose folder says no
- * `place:` or is gone, and a record that is not JSON, beside runs whose tasks and folders read. The tick leaves each broken run unjudged,
+ * `place:` or is gone, a run whose frozen steps do not read (the `steps.json` its record names by digest is missing), and a record that
+ * is not JSON, beside runs whose tasks and folders read. The tick leaves each broken run unjudged,
  * out of the feed's `removed`, counted in flight and said once, while every other run is filed; `nemia tick`, `nemia get runs`, `nemia
  * decide`, the board, a pause and `nemia up` each go on; mended, the next pass reads the run and it goes on, nothing remembered.
  *
@@ -107,6 +108,16 @@ const unfrozen = (id: string, dir: string) => {
   plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, workflowDir: dir }, null, 2)}\n`);
 };
 
+/** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
+const MISSING = 'f'.repeat(64);
+/** The run's record pointed at frozen steps that are not there, as a record a release's conversion missed reads. */
+const lost = (id: string) => {
+  const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as Record<string, unknown>;
+  plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, stepsFiles: MISSING }, null, 2)}\n`);
+};
+
+const LOST_OUT = (id: string) =>
+  `${id} is not advanced while its steps do not read: run ${id}: the steps it froze at nemia start, ${MISSING}, do not read`;
 const LEFT_OUT = (id: string) => `${id} is not advanced while its steps do not read: run ${id}: it froze no workflow`;
 const JOURNAL_OUT = (id: string) => `${id} is not advanced while a task it reads is unreadable: `;
 
@@ -155,8 +166,9 @@ describe('one broken run does not stop the others: each left out and said once, 
   const s = story(test);
   const pass = () => stage.runWith(e, tickRun({ repo: ROOT }));
   const lsOf = async (...argv: string[]) => (await typed(['ls', ...argv], e, undefined, stage.place().place, ENV)) as RunsListed;
-  const runs: Record<'journal' | 'gone' | 'unplaced' | 'checked' | 'tried' | 'waiting' | 'good', string> = {
+  const runs: Record<'journal' | 'gone' | 'unplaced' | 'checked' | 'tried' | 'waiting' | 'lost' | 'good', string> = {
     journal: '',
+    lost: '',
     gone: '',
     unplaced: '',
     checked: '',
@@ -198,12 +210,14 @@ describe('one broken run does not stop the others: each left out and said once, 
     assert.equal(runRecord(ROOT, runs.tried).steps.work.tries?.length, 1, 'the retried run holds an earlier try');
   });
   s.test(
-    'a journal no runtime wrote, a folder gone and a torn record leave their runs out, each said once, while a run beside them files',
+    'a journal no runtime wrote, a folder gone, frozen steps lost and a torn record leave their runs out, each said once, while a run beside them files',
     async () => {
       spoil(runRecord(ROOT, runs.journal).steps.work.taskId!);
       spoil(runRecord(ROOT, runs.checked).steps.work.check!.taskId);
       spoil(runRecord(ROOT, runs.tried).steps.work.tries![0].taskId!);
       plantRecord(ROOT, runKey('torn'), '{ "id": "torn", "repo"');
+      runs.lost = (await started('the steps lost')).id;
+      lost(runs.lost);
       runs.good = (await started('the good one')).id;
 
       const stderr = vi.spyOn(process.stderr, 'write');
@@ -215,7 +229,7 @@ describe('one broken run does not stop the others: each left out and said once, 
       const wrote = () => written;
 
       assert.deepEqual(now.runs.find((a) => a.run.id === runs.good)?.filed, ['work'], 'the good run filed its step');
-      for (const id of [runs.journal, runs.gone, runs.unplaced])
+      for (const id of [runs.journal, runs.gone, runs.unplaced, runs.lost])
         assert.equal(
           now.runs.find((a) => a.run.id === id),
           undefined,
@@ -235,8 +249,13 @@ describe('one broken run does not stop the others: each left out and said once, 
         now.unreadable?.some((w) => w.startsWith(LEFT_OUT(runs.gone)) && w.includes('no workflow folder at')),
         JSON.stringify(now.unreadable),
       );
+      assert.equal(
+        now.unreadable?.filter((w) => w.startsWith(LOST_OUT(runs.lost))).length,
+        1,
+        `said once, naming the digest it lost: ${JSON.stringify(now.unreadable)}`,
+      );
       assert.equal(wrote().filter((l) => l.startsWith('left out: run torn: its record, ')).length, 1, wrote().join(''));
-      for (const id of [runs.journal, runs.gone, runs.unplaced])
+      for (const id of [runs.journal, runs.gone, runs.unplaced, runs.lost])
         assert.equal(saidRemoved(id), false, `the feed does not say ${id} removed`);
     },
   );
@@ -273,8 +292,9 @@ describe('one broken run does not stop the others: each left out and said once, 
     }
     const waiting = unreadableOf(listingOf(lines, runs.waiting));
     assert.ok(waiting?.startsWith(`${runs.waiting}'s record reads, but the journal of a task of a run it waits on does not: `), waiting);
-    for (const id of [runs.unplaced, runs.gone])
+    for (const id of [runs.unplaced, runs.gone, runs.lost])
       assert.ok(unreadableOf(listingOf(lines, id))?.startsWith(`${id}'s steps do not read, so nemia get runs does not judge the run`));
+    assert.ok(unreadableOf(listingOf(lines, runs.lost))?.includes(MISSING));
     assert.doesNotMatch(JSON.stringify(listingOf(lines, runs.good)), /unreadable/);
 
     const one = await lsOf(runs.tried);
@@ -337,7 +357,8 @@ describe('one broken run does not stop the others: each left out and said once, 
 
     await pass();
     const slots = await stage.runWith(e, slotsRead());
-    for (const id of [runs.unplaced, runs.journal]) assert.ok(slots.inFlight?.includes(id), `${id}: ${JSON.stringify(slots.inFlight)}`);
+    for (const id of [runs.unplaced, runs.journal, runs.lost])
+      assert.ok(slots.inFlight?.includes(id), `${id}: ${JSON.stringify(slots.inFlight)}`);
   });
   s.test(
     'under a pause, a pass and `nemia get runs` over a run at work whose folder stops loading finish, its finishing tasks read without it',
@@ -377,6 +398,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     const all = [...out, ...err];
     assert.equal(all.filter((l) => l.includes(`left out: ${LEFT_OUT(runs.unplaced)}`)).length, 1, all.join('\n'));
     assert.equal(all.filter((l) => l.includes(`left out: ${JOURNAL_OUT(runs.journal)}`)).length, 1, all.join('\n'));
+    assert.equal(all.filter((l) => l.includes(`left out: ${LOST_OUT(runs.lost)}`)).length, 1, all.join('\n'));
   });
   s.test('mended, each run goes on at the next pass, with nothing remembered', async () => {
     fs.writeFileSync(path.join(UNPLACED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');

@@ -2,9 +2,10 @@
  * A task whose journal holds an entry no runtime wrote costs the runs that read it, never the list: the RunList (`runListOf`) answers
  * every other run as it would, and leaves the run whose task does not read unjudged, saying why in the runtime's words (its `unjudged`
  * entry) — in flight on a list asked by state, as the tick leaves such a run where it is and counts it. So does a run waiting on it,
- * whose parent's task is read to see if it succeeded. A run's own page refuses in those words, and the cap on runs in flight counts both,
- * unjudged, as the tick counts them. A pass has read where the runs' branches stand (`passStanding`), which the list reads off
- * `standing.json`.
+ * whose parent's task is read to see if it succeeded. So does a run whose frozen steps do not read (the `steps.json` its record names by
+ * digest is missing), which the list says unjudged naming that digest. A run's own page refuses in those words, the cap on runs in flight
+ * counts each, unjudged, as the tick counts them, and the one whose steps do not read is removed as `nemia delete runs` says to. A pass
+ * has read where the runs' branches stand (`passStanding`), which the list reads off `standing.json`.
  *
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */
@@ -21,6 +22,9 @@ import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
 import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
+
+/** A digest of steps no frozen folder holds: the `steps.json` a record names is missing. */
+const MISSING = 'f'.repeat(64);
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -108,6 +112,10 @@ signedOff('r-bad-implement');
 fs.appendFileSync(journal('r-bad-implement'), jsonl([MISWRITTEN]));
 writeRun('r-bad', { implement: { taskId: 'r-bad-implement', branch: 'wf/r-bad/implement' } }, { factory: 'pipao' });
 
+branchMerged('wf/r-lost/implement');
+signedOff('r-lost-implement');
+writeRun('r-lost', { implement: { taskId: 'r-lost-implement', branch: 'wf/r-lost/implement' } }, { stepsFiles: MISSING });
+
 writeRun('r-child', {}, { after: ['r-bad'] });
 writeRun('r-sibling', {}, { after: ['r-good'] });
 await runWith(engine(process.env), passStanding(runsNow(root).runs.list()));
@@ -120,7 +128,7 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
       const list = await runListOf(app);
       const runs = new Map(list.items.map((run) => [run.metadata.name, run]));
       const unjudged = new Map((list.unjudged ?? []).map((entry) => [entry.name, { namespace: entry.namespace, unreadable: entry.error }]));
-      assert.deepEqual([...runs.keys(), ...unjudged.keys()].sort(), ['r-bad', 'r-child', 'r-good', 'r-sibling']);
+      assert.deepEqual([...runs.keys(), ...unjudged.keys()].sort(), ['r-bad', 'r-child', 'r-good', 'r-lost', 'r-sibling']);
 
       const good = runs.get('r-good')!;
       assert.equal(good.status.status, 'succeeded');
@@ -145,6 +153,7 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
         [
           ['r-bad', 'inFlight'],
           ['r-child', 'inFlight'],
+          ['r-lost', 'inFlight'],
         ],
         'counted in flight, as the tick counts it',
       );
@@ -156,11 +165,14 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
         ),
         child.unreadable,
       );
+
+      const lost = unjudged.get('r-lost')!;
+      assert.ok(lost.unreadable.includes(MISSING), lost.unreadable);
     },
   );
   s.test("a run a task of which does not read has its page refused in the list's words, and every other run answered in full", async () => {
     const list = new Map(((await runListOf(app)).unjudged ?? []).map((entry) => [entry.name, entry.error]));
-    for (const id of ['r-bad', 'r-child']) {
+    for (const id of ['r-bad', 'r-child', 'r-lost']) {
       const res = await app.request(`/api/runs/${id}`);
       const body = (await res.json()) as { error?: string };
       assert.equal(res.status, 502, JSON.stringify(body));
@@ -181,11 +193,26 @@ describe('a run whose task journal holds an entry no runtime wrote is answered o
         assert.equal(res.status, 200, await res.clone().text());
         const { ceilings } = (await res.json()) as { ceilings: Ceilings };
         assert.equal(ceilings.cap, 4);
-        assert.deepEqual([...(ceilings.inFlight ?? [])].sort(), ['r-bad', 'r-child']);
+        assert.deepEqual([...(ceilings.inFlight ?? [])].sort(), ['r-bad', 'r-child', 'r-lost']);
       } finally {
         if (was === undefined) delete process.env.WF_MAX_RUNS;
         else process.env.WF_MAX_RUNS = was;
       }
     },
   );
+  s.test('the run whose steps do not read is removed as its words say, nemia delete runs/<id>, and the others stay', async () => {
+    const gone = await app.request('/api/namespaces/default/runs/r-lost?whole=true', {
+      method: 'DELETE',
+      headers: { 'content-type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(gone.status, 200, await gone.clone().text());
+    assert.equal(runsNow(root).runs.exists('r-lost'), false);
+    const list = await runListOf(app);
+    assert.ok(!(list.unjudged ?? []).some((entry) => entry.name === 'r-lost'), 'no longer unjudged');
+    assert.ok(
+      list.items.some((run) => run.metadata.name === 'r-good'),
+      'the run beside it is answered as before',
+    );
+  });
 });

@@ -667,7 +667,7 @@ export const closeoutReader = (views: ReadonlyMap<string, TaskView>, run: Run, s
  * Where a wait on it stands is the run's own status, as `nemia get runs` says it (`assess`), and whether a person released its waiters
  * (`Run.released`): `waitStanding` judges them. No git is read: a branch merged by hand releases nothing, and a succeeded run with no
  * result branch, or whose branch nobody merged, releases its waiters. A run the store does not have, a cancelled one and one whose
- * unfrozen folder does not load (`unread`, its status unread) are answered from the record alone, without the engine. Whether it asks a
+ * steps do not read (`unread`, its status unread) are answered from the record alone, without the engine. Whether it asks a
  * person itself (`asks`) is read off the same assessment: a step that holds it (`holdsTheRun`) with no try or round due.
  * Fails with a refusal a read of the store or the engine failed with; dies of anything else.
  * @param id The waited-on run's id, as given.

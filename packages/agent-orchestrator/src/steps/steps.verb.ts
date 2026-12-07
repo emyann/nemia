@@ -63,8 +63,8 @@ export const stepsOf = (run: Run) => {
 const wordsOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /**
- * Why the tick leaves `run` out of its pass, read now: the words of its unfrozen folder that does not load (`unloadedFolder`); undefined
- * for a run whose steps read. Fails any other refusal.
+ * Why the tick leaves `run` out of its pass, read now: the words of its steps that do not read, an unfrozen folder that does not load or
+ * the steps it froze (`unloadedFolder`); undefined for a run whose steps read. Fails any other refusal.
  * @param run The run's record.
  */
 export const unloadedOf = (run: Run) =>
@@ -77,8 +77,9 @@ export const unloadedOf = (run: Run) =>
   );
 
 /**
- * The run's steps (`stepsOf`), or why its unfrozen folder does not load (`unloaded`, `UnloadedFolder`'s own words): for a reader that
- * goes on without the steps and says why. Fails any other refusal, so a read given no store root is refused, never read as no steps.
+ * The run's steps (`stepsOf`), or why they do not read, an unfrozen folder that does not load or the steps it froze (`unloaded`,
+ * `UnloadedFolder`'s own words): for a reader that goes on without the steps and says why. Fails any other refusal, so a read given no
+ * store root is refused, never read as no steps.
  * @param run The run's record.
  */
 export const stepsOrWhy = (run: Run) =>
@@ -91,8 +92,8 @@ export const stepsOrWhy = (run: Run) =>
   );
 
 /**
- * The run's steps (`stepsOf`), or none for a run whose folder does not load (`UnloadedFolder`): for a read that judges nothing of the
- * run, as a pause's finishing tasks and held checks are. Fails any other refusal.
+ * The run's steps (`stepsOf`), or none for a run whose steps do not read, an unfrozen folder or the steps it froze (`UnloadedFolder`):
+ * for a read that judges nothing of the run, as a pause's finishing tasks and held checks are. Fails any other refusal.
  * @param run The run's record.
  */
 export const stepsOrNone = (run: Run) =>
@@ -116,8 +117,9 @@ export const stepsAmong = (runs: readonly Run[]) =>
 
 /**
  * A run another waits on, as its record (`RunDoor`) says it, no git read: the record, when the store has one. What `nemia start --after`
- * refuses an edge by (`afterRefusal`), and where `parentOf` starts. A record whose unfrozen folder does not load says why (`unread`,
- * `UnloadedFolder`'s own words, as `stepsOrWhy` keeps them). Fails with any refusal of its steps' read but a folder that does not load.
+ * refuses an edge by (`afterRefusal`), and where `parentOf` starts. A record whose steps do not read, an unfrozen folder or the steps
+ * it froze, says why (`unread`, `UnloadedFolder`'s own words, as `stepsOrWhy` keeps them). Fails with any other refusal of its steps'
+ * read.
  * @param id The waited-on run's id, as given.
  */
 export const parentRecord = (id: string) =>

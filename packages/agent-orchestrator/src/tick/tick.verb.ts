@@ -62,9 +62,9 @@ export type Pass = {
   refused?: RefusedMove[];
   /**
    * Why the runtime left a task out of this pass, or skipped a feed entry, as it said it (`TickReport.unreadable`): a journal holding an
-   * entry no runtime wrote, on every pass while it lasts. And each run a read of whose tasks rejected so (`unreadableJournal`), or that
-   * froze no workflow and whose folder does not load (`unloadedFolder`): it is left out of `runs` and of the feed, judged on no pass until
-   * the journal reads or the folder loads, and counted in flight, while every other run advances; its line carries the runtime's words,
+   * entry no runtime wrote, on every pass while it lasts. And each run a read of whose tasks rejected so (`unreadableJournal`), or whose
+   * steps do not read, an unfrozen folder or the steps it froze (`unloadedFolder`): it is left out of `runs` and of the feed, judged on no
+   * pass until the journal or the steps read, and counted in flight, while every other run advances; its line carries the runtime's words,
    * said once, or the refusal's. Absent when there were none. `nemia up` says each once while it lasts.
    */
   unreadable?: string[];
@@ -280,8 +280,9 @@ type StepGiven = { repo: string; verify: boolean; readiness?: () => FeedReadines
  *   reconciles judge each run as the api serves it and keep it there, so a request reads what the step judged. The first step runs
  *   under `informerFilling`, which holds the requests back until it ends and which it never waits on itself.
  *
- * A run a read of whose task journal is refused (`unreadableJournal`), or that froze no workflow and whose folder does not load
- * (`unloadedFolder`), is left unjudged, out of the feed's `removed` and counted in flight; a pause's reads leave it out (`stepsAmong`).
+ * A run a read of whose task journal is refused (`unreadableJournal`), or whose steps do not read, an unfrozen folder or the steps it
+ * froze (`unloadedFolder`), is left unjudged, out of the feed's `removed` and counted in flight; a pause's reads leave it out
+ * (`stepsAmong`).
  * An engine's report that carries no refusals — a test's fake — is read as having none.
  */
 const stepped = (engine: Engine, ws: WorkingSet, given: StepGiven, plan: TickPlan) =>
@@ -459,7 +460,7 @@ const drainFromPause = Effect.fnUntraced(function* (engine: Engine) {
 /**
  * The pass as reported: each run reconciled since the last report in the store's order, and the runtime's refused moves and unreadable
  * journals — the runtime's line for a cause a run was left unjudged for said once, on the run's line — and each run left out because its
- * unfrozen folder does not load, in the refusal's words. A step that did not tick the runtime reports none of the runtime's.
+ * steps do not read, in the refusal's words. A step that did not tick the runtime reports none of the runtime's.
  * @param report What the runtime's tick reported, where the step ticked it.
  * @param runs Each run reconciled, judged.
  * @param ws The working set, whose unjudged runs are said.

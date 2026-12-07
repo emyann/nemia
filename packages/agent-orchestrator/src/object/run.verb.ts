@@ -332,7 +332,7 @@ const restOf = (run: Run, at: RunReading, kinds: readonly Drift[]) => {
  * its `factory` but the default, and a person's labels); the record it was started
  * with (`spec`); and what the package judges of it now (`status`) — the runs list's judged fields (`judgedFields`), the graph with its
  * `input` edges (`runInputGraph`), its time as a whole and each step, and the rest the board shows (`restOf`). Off one read of the run
- * (`runReading`) — never a sub-resource's verb per step, each of which reads the run again — or, when its unfrozen folder does not load
+ * (`runReading`) — never a sub-resource's verb per step, each of which reads the run again — or, when its steps do not read
  * or a task it reads does not, why it is not judged, in the words the list says it with (`{ unjudged }`). Unless `listed`, one more
  * observation for each blocked session's last line (`lastLineOf`), and the kinds it is behind the files on (`driftNow`) through the
  * doors, over `inRequest`'s services where given. A program over the engine, the place and the store's root.

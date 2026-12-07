@@ -138,7 +138,7 @@ const judgedOne = Effect.fnUntraced(function* (
 /**
  * `runs` judged, off one listing of their tasks and of the runs they wait on, found among `store` (`viewsFor`), through a reader that
  * answers each task off it (`seenBy`), where their branches stand as `git` gives them: each with the branches it asked git about. A run
- * whose unfrozen folder does not load or a task of which does not read is not judged, and says why (`judgedUnlessUnreadable`). The folder
+ * whose steps do not read or a task of which does not read is not judged, and says why (`judgedUnlessUnreadable`). The folder
  * is read only for a run that froze no steps: one that froze its own is judged by them (`judgedSteps`, `stepNames`), never the folder.
  * Each run judged gives the event loop up (`Effect.yieldNow`): a list judges every run cold, and a pass every moving one, synchronously.
  */

@@ -170,8 +170,8 @@ export const sized = Effect.fn('prune.sized')(function* (ready: Ready) {
 });
 
 /**
- * A run's frozen steps, or, for a record with no frozen workflow whose folder does not load, why (`unfrozen`): the run is judged without
- * them, and its facts say why.
+ * A run's frozen steps, or, for a record whose steps do not read, an unfrozen folder or the steps it froze, why (`unfrozen`): the run is
+ * judged without them, and its facts say why.
  */
 const frozenSteps = (run: Run) =>
   Effect.map(stepsOrWhy(run), (read) => ('steps' in read ? { steps: read.steps } : { unfrozen: read.unloaded }));

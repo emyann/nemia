@@ -340,10 +340,10 @@ function unjudgedCodes(word: UnjudgedWord) {
 }
 
 /**
- * A run a task of which does not read, or whose unfrozen folder does not load, answered off its record: what it asked, where, its steps
- * and their graph, and each step's word off the views that did read — `unreadable` for a step any task of which does not, its check's or
- * an earlier try's among them (`unjudgedWord`) — with `said` as `unreadable`. Nothing judged: the tick does not advance it either, and
- * counts it in flight, so it is `running` and moving until the journal reads, or the folder loads, again.
+ * A run a task of which does not read, or whose steps do not read (an unfrozen folder, or the steps it froze), answered off its record:
+ * what it asked, where, its steps and their graph, and each step's word off the views that did read — `unreadable` for a step any task
+ * of which does not, its check's or an earlier try's among them (`unjudgedWord`) — with `said` as `unreadable`. Nothing judged: the tick
+ * does not advance it either, and counts it in flight, so it is `running` and moving until the journal, or the steps, read again.
  */
 const unjudged = Effect.fnUntraced(function* (run: Run, views: Views, unreadable: Unreadable, said: string, home: string) {
   const folder = (yield* workflowsOf(run, home)).steps;

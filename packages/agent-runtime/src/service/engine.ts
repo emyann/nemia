@@ -224,6 +224,10 @@ export type EngineShape = {
    * feed on from where the last stopped, and reads the journal of a task only when it is not settled, the feed has named
    * it since, or this engine has never folded it — so an engine's first pass reads every journal and the whole feed, and
    * the passes after it read only what changed. A store (`StoreOps`) must therefore put every append on its feed.
+   *
+   * The report says how long until the engine's next move by its own clock (`TickReport.dueInMs`: a deadline, a grace window, a respawn
+   * gap, a restart backoff), so the layer above ticks again at that moment and never on an interval; and an end the stream (`ended`) or
+   * the look names is taken by a tick, which that layer makes on it.
    */
   readonly tick: () => Effect.Effect<TickReport, TickRefused | JournalError | RunnerError>;
   /**

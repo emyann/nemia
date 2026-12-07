@@ -31,6 +31,8 @@ import { runsDir } from '../record/record.store.ts';
 import { collectArtifacts, filesLacked, handCloseout } from '../artifacts/artifacts.store.ts';
 import { headsFor, headsNow, standingSnapshot, type PassStanding } from '../standing/standing.verb.ts';
 import { restBlockers, type RestFacts } from '../rest/index.ts';
+import { conditionDueAt } from '../condition/condition.ts';
+import { stepChecks } from '../step/step.ts';
 import { everyTryOf, keptParent, parentsRead, passParents, type Parents } from '../views/views.verb.ts';
 import { waitsForWord } from '../views/views-words.ts';
 import { withinEffect } from '../meter/tally.store.ts';
@@ -75,6 +77,11 @@ export type Advanced = {
   facts?: StepFact[];
   /** What holds the run out of rest (`restBlockers`), absent at rest: what a measure of a warm pass counts the runs judged in full by. */
   blockers?: string[];
+  /**
+   * The first moment only the clock changes the run's judgement: the earliest instant a condition a step's checks wait on turns overdue
+   * (`conditionDueAt`), in milliseconds since the epoch. Absent where none stands: a write wakes the run, or the backstop.
+   */
+  wakeAt?: number;
   /** What the pass judged of the run and of each step, in the words the feed keeps (`feedWords`): what `tick` writes where they changed. */
   feed: FeedWords;
 };
@@ -544,6 +551,22 @@ function keepTips(
   return { tipped, tips };
 }
 
+/**
+ * The earliest moment a condition a step of `run` waits on turns overdue (`conditionDueAt`), or null where none will.
+ * @param run The run, whose step records hold what was written.
+ * @param steps The run's steps, whose checks name the conditions.
+ */
+const conditionWakeOf = (run: Run, steps: readonly StepSpec[]) => {
+  let earliest: number | null = null;
+  for (const spec of steps) {
+    const names = stepChecks(spec).flatMap((c) => (c.condition === undefined ? [] : [c.condition]));
+    if (names.length === 0) continue;
+    const due = conditionDueAt(run, spec.name, names);
+    if (due !== null && (earliest === null || due < earliest)) earliest = due;
+  }
+  return earliest;
+};
+
 /** What a pass filed and said, as `Advanced` carries it. */
 type Done = Pick<Advanced, 'filed' | 'checked' | 'tried' | 'looped' | 'notes' | 'feed' | 'facts'>;
 
@@ -577,6 +600,7 @@ function answerOf(
     handOffDue: handOffOwed(steps, run, phaseOf),
   };
   const blockers = restBlockers(facts);
+  const wakeAt = conditionWakeOf(run, steps);
   const advanced: Advanced = {
     run,
     filed,
@@ -591,6 +615,7 @@ function answerOf(
     ...(held ? { held } : {}),
     ...(done.facts?.length ? { facts: done.facts } : {}),
     ...(blockers.length ? { blockers } : {}),
+    ...(wakeAt === null ? {} : { wakeAt }),
     feed: blockers.length ? feed : { ...feed, atRest: true },
   };
   return { advanced, blockers, read: r, acted: pass.acted, ...(blockers.length ? {} : { rest: { tipped: pass.tipped } }) } satisfies {

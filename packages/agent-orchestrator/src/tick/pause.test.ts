@@ -7,8 +7,8 @@
  *
  * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as working-set.test.ts does, and every
  * filing `queued` as the store's own engine files it (`engineOf`), under the store's own admission (`storeAdmission`), so admission is
- * the runtime's: a task filed waits until a pass admits it, and none is admitted while the pause stands — what the engine's stand-in,
- * which has no pass that admits, cannot say. The pause put, put at once and resumed, as a
+ * the runtime's: a task filed waits until a pass admits it (a pass that files one admits it in the same step), and none is admitted while
+ * the pause stands — what the engine's stand-in, which has no pass that admits, cannot say. The pause put, put at once and resumed, as a
  * person tells it, is on the stand-ins in `test/pause.test.ts`. A store of its own, since
  * `tick` reads every run of its store: at `ROOT`, given as `ENV`.
  */
@@ -184,9 +184,7 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   assert.ok(taskOf(running, 'plan') && taskOf(checked, 'work'), "running's plan and checked's work at work as the pause is put");
   assert.ok(taskOf(gated, 'plan') && !taskOf(gated, 'work'), "gated's plan signed, its work waiting at the gate");
   assert.equal(taskOf(refused, 'work'), `${refused.id}-work`, "refused's work signed blocked, on its first try");
-  const queued = begun(ONE);
-  await pass();
-  const queuedTask = taskOf(await queued, 'work')!;
+  const queuedTask = await Effect.runPromise(h.e.file({ brief: 'filed and waiting', cwd: REPO, harness: 'codex' }));
   assert.equal((await Effect.runPromise(h.e.view(queuedTask))).admission, 'queued', 'a task filed and not yet admitted');
 
   const pause = putPause(ROOT, { why: 'merging by hand', by: 'ann' });

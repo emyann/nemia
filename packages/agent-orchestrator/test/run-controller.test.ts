@@ -1,10 +1,12 @@
 /**
  * The run controller (`runController`), on a steered clock, over the engine's stand-in whose own tick reports nothing but what a case
  * plants: the first step reconciles every run the store marks open and runs the step across runs; a write that names a run brings that
- * run alone at the floor; a write that names none brings the step across runs alone; with nothing written and nothing unsettled, nothing
- * is read before the thirty-second backstop, which names every open run once; a tick whose runtime acted is followed after the floor, and a
- * step that fails with a refusal is tried again after a wait that doubles; and a lease that fails ends the loop. Its hand-off law,
- * `passMoved`, is proved by `contracts/pass-moved.contract.ts`.
+ * run alone at the floor; a write that names none brings the step across runs alone; with nothing written, nothing is read before the
+ * thirty-second backstop, which names every open run once; a filed task is admitted and started inside the step that filed it, and a
+ * runtime still moving past that is ticked after the floor; a run held by another is reconciled when that run's status changes; a
+ * condition's overdue time arms its run's timer; a step that fails with a refusal is tried again after a wait that doubles; and a lease
+ * that fails ends the loop. Its hand-off law, `passMoved`, is proved by `contracts/pass-moved.contract.ts`; the wakes of a session's
+ * end are `session-end.boundary.test.ts`'s.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -22,9 +24,10 @@ import { runController } from '../src/controller/run.verb.ts';
 import type { TickOptions } from '../src/tick/tick.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
+import { putPause } from '../src/pause/pause.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
-import { emptyRuns, rewriteRun, runRecord } from '../testing.ts';
+import { emptyRuns, plantMarker, rewriteRun, runRecord } from '../testing.ts';
 
 const ROOT = scratch('wf-run-controller-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined };
@@ -37,7 +40,15 @@ fs.mkdirSync(REPO, { recursive: true });
 const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 
 /** What the engine's own pass reports when nothing is moved. */
-const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
+const QUIET: { dueInMs?: number } & Record<string, unknown> = {
+  tasks: 0,
+  actions: 0,
+  running: {},
+  views: [] as unknown[],
+  refused: [] as unknown[],
+  unreadable: [],
+  unobserved: [],
+};
 
 /** A task the engine's pass reports admitted and not yet started: the move that holds the loop at its floor. */
 const ADMITTED = { id: 'task-1', admission: 'admitted' };
@@ -73,6 +84,7 @@ const controlled = (
   drive: (c: {
     clock: ReturnType<typeof steeredClock>;
     passes: () => number;
+    ticks: () => number;
     seen: () => readonly (readonly string[])[];
     handed: () => readonly (readonly string[])[];
     found: () => readonly string[];
@@ -84,7 +96,7 @@ const controlled = (
   const board = stage.board();
   let told = 0;
   const e = Object.assign(board.e, {
-    tick: () => Effect.succeed({ ...QUIET, ...reports[Math.min(told++, reports.length - 1)] }) as never,
+    tick: () => Effect.sync(() => (ticks++, { ...QUIET, ...reports[Math.min(told++, reports.length - 1)] })) as never,
     tallied: tallied as never,
   });
   let passes = 0;
@@ -93,6 +105,7 @@ const controlled = (
   const found: string[] = [];
   let read: string[] = [];
   const hub = Effect.runSync(PubSub.sliding<string>(16));
+  let ticks = 0;
   const clock = steeredClock();
   return stage.runWith(
     e,
@@ -117,12 +130,13 @@ const controlled = (
         },
       };
       yield* Effect.forkChild(
-        runController('4 seconds', { repo: ROOT, ...options }, Effect.void, (pass) =>
+        runController({ repo: ROOT, ...options }, Effect.void, (pass) =>
           Effect.sync(() => {
             passes++;
             seen.push(pass.runs.map((a) => a.run.id));
             handed.push(read);
             read = [];
+            clock.bell.ring();
           }),
         ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub), Effect.provideService(RunDoor, door)),
       );
@@ -130,6 +144,7 @@ const controlled = (
         drive({
           clock,
           passes: () => passes,
+          ticks: () => ticks,
           seen: () => seen,
           handed: () => handed,
           found: () => found,
@@ -145,9 +160,9 @@ test('a write that names a run brings that run alone at the floor, before the ba
   await controlled(t, [{}], async ({ clock, passes, seen, publish }) => {
     await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
     publish(`/registry/runs/${first}`);
-    await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
-    await clock.adjust(1_000);
-    await until(t, () => passes() === 2, 'a pass at one second', { bell: clock.bell });
+    await until(t, () => clock.asked.includes(250), 'the floor asked', { bell: clock.bell });
+    await clock.adjust(250);
+    await until(t, () => passes() === 2, 'a pass at the floor', { bell: clock.bell });
     assert.deepEqual(seen()[1], [first], 'the run the write names is reconciled, and no other');
   });
 });
@@ -179,7 +194,7 @@ test(
   async (t) => {
     const planted = await plantedRuns();
     await controlled(t, [{}], async ({ clock, passes, handed }) => {
-      await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
+      await until(t, () => passes() >= 1 && clock.asked.includes(250), 'the first pass done, its floor asked', { bell: clock.bell });
       const before = passes();
       await clock.adjust(29_000);
       assert.equal(passes(), before, 'nothing written, nothing unsettled: no pass before the backstop');
@@ -203,7 +218,7 @@ test(
 test('a record changed with no write announced is read at the backstop and not before', WAITED, async (t) => {
   const [first] = await plantedRuns();
   await controlled(t, [{}], async ({ clock, passes, found }) => {
-    await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
+    await until(t, () => passes() >= 1 && clock.asked.includes(250), 'the first pass done, its floor asked', { bell: clock.bell });
     const before = passes();
     assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, first), brief: 'changed behind the hub' }), 'the record is written over');
     await clock.adjust(29_000);
@@ -248,29 +263,96 @@ test('with no run and nothing unsettled, the loop reads nothing between backstop
   });
 });
 
-test('a pass whose runtime acted is followed after the floor with nothing written, and a quiet one is not', WAITED, async (t) => {
-  await controlled(t, [{ actions: 1 }, {}], async ({ clock, passes }) => {
-    await until(t, () => passes() === 1 && clock.asked.includes(1_000), 'the floor asked after the pass that acted', { bell: clock.bell });
-    await clock.adjust(1_000);
-    await until(t, () => passes() === 2, 'the second pass at one second', { bell: clock.bell });
+test('a task filed, admitted and started is one step: the step ticks the runtime again, and a quiet tick ends it', WAITED, async (t) => {
+  await controlled(t, [{ views: [ADMITTED] }, { actions: 1 }, {}], async ({ clock, passes, ticks }) => {
+    await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first step done', { bell: clock.bell });
+    assert.equal(ticks(), 3, 'the step ticked once, then twice more while the runtime moved');
     await clock.adjust(28_000);
-    assert.equal(passes(), 2, 'the quiet pass is followed by the backstop alone');
+    assert.equal(passes(), 1, 'no second step: nothing waits on the floor');
   });
 });
 
 test(
-  'a task the runtime admitted and has not started is followed after the floor, one whose start it refused is not',
+  'a runtime still moving after the step’s ticks is ticked again after the floor, and one whose start was refused is not',
   WAITED,
   async (t) => {
-    await controlled(t, [{ views: [ADMITTED] }, {}], async ({ clock, passes }) => {
-      await until(t, () => passes() === 1 && clock.asked.includes(1_000), 'the floor asked after the admitted task', { bell: clock.bell });
-      await clock.adjust(1_000);
-      await until(t, () => passes() === 2, 'the second pass at one second', { bell: clock.bell });
+    await controlled(t, [{ actions: 1 }], async ({ clock, passes, ticks }) => {
+      await until(t, () => passes() === 1 && clock.asked.includes(250), 'the floor asked after a step that left the runtime moving', {
+        bell: clock.bell,
+      });
+      assert.equal(ticks(), 3, 'the step ticked the runtime no more than its bound');
+      await clock.adjust(250);
+      await until(t, () => passes() === 2, 'the second step at the floor', { bell: clock.bell });
     });
-    await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes }) => {
+    await controlled(t, [{ views: [ADMITTED], refused: [REFUSED] }], async ({ clock, passes, ticks }) => {
       await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first pass done', { bell: clock.bell });
       await clock.adjust(3_999);
       assert.equal(passes(), 1, 'a refused start holds nothing at the floor');
+      assert.equal(ticks(), 1, 'and is no reason to tick again');
+    });
+  },
+);
+
+test('a run held by another is reconciled as soon as that run’s status changes, not at the backstop', WAITED, async (t) => {
+  const [first, second] = await plantedRuns();
+  plantMarker(ROOT, first, 'hold', `${JSON.stringify({ at: new Date().toISOString(), until: [second] })}\n`);
+  await controlled(t, [{}], async ({ clock, passes, handed, publish }) => {
+    await until(t, () => passes() === 1 && clock.asked.includes(250), 'the first pass done', { bell: clock.bell });
+    const before = passes();
+    assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, second), cancelledAt: new Date().toISOString() }), 'the run it waits on is called off');
+    publish(`/registry/runs/${second}`);
+    await clock.adjust(250);
+    await until(t, () => passes() > before, 'the step that reads the run called off', { bell: clock.bell });
+    await until(t, () => clock.asked.filter((ms) => ms === 250).length >= 2, 'the floor asked again', { bell: clock.bell });
+    await clock.adjust(250);
+    await until(
+      t,
+      () => handed().slice(before).flat().includes(first),
+      () => `the held run read after the run it waits on changed: ${JSON.stringify({ first, second, passes: passes(), handed: handed() })}`,
+      {
+        bell: clock.bell,
+      },
+    );
+    assert.ok(passes() > before);
+  });
+});
+
+test(
+  'a pause’s timeout arms the store step’s timer: the step across runs is made at that instant on the clock, and not before',
+  WAITED,
+  async (t) => {
+    emptyRuns(ROOT);
+    fs.rmSync(path.join(ROOT, 'cordon'), { force: true });
+    putPause(ROOT, { by: 'ann' }, new Date(0), 3_000);
+    try {
+      await controlled(t, [{}], async ({ clock, passes }) => {
+        await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first step done, the pause read', { bell: clock.bell });
+        await clock.adjust(2_999);
+        assert.equal(passes(), 1, 'a millisecond before the pause ends, no step');
+        await clock.adjust(1);
+        await until(t, () => passes() === 2, 'a step as the pause ends', { bell: clock.bell });
+      });
+    } finally {
+      fs.rmSync(path.join(ROOT, 'cordon'), { force: true });
+    }
+  },
+);
+
+test(
+  'the runtime’s own next move arms the engine’s timer: it is ticked at that instant on the clock, and not before',
+  WAITED,
+  async (t) => {
+    emptyRuns(ROOT);
+    await controlled(t, [{ dueInMs: 5_000 }, {}], async ({ clock, passes, ticks }) => {
+      await until(t, () => passes() === 1 && clock.asked.includes(250), 'the first step done, the timer armed', {
+        bell: clock.bell,
+      });
+      assert.equal(ticks(), 1);
+      await clock.adjust(4_999);
+      assert.equal(passes(), 1, 'a millisecond before its instant, no step');
+      await clock.adjust(1);
+      await until(t, () => passes() === 2, 'the step at its instant', { bell: clock.bell });
+      assert.equal(ticks(), 2, 'which ticked the runtime');
     });
   },
 );
@@ -301,7 +383,7 @@ test(
 test('a lease that fails before a pass ends the loop with its failure', async () => {
   const lost = await stage.runWith(
     stage.board().e,
-    Effect.flip(runController('4 seconds', { repo: ROOT }, Effect.fail('lease lost'), () => Effect.void)),
+    Effect.flip(runController({ repo: ROOT }, Effect.fail('lease lost'), () => Effect.void)),
   );
   assert.equal(lost, 'lease lost');
 });

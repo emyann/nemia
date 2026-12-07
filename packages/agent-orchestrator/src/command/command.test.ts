@@ -491,7 +491,7 @@ const REFUSALS: readonly Refused[] = [
         ['nemia up takes', 'whole milliseconds', `"${given}" is not one`, 'from 1 to '],
       ] satisfies Refused,
   ),
-  ['up, two intervals', 'up', ['10', '20'], ['one pass interval at most', 'given 20', 'nemia up [ms]']],
+  ['up, two intervals', 'up', ['10', '20'], ['one lease beat at most', 'given 20', 'nemia up [ms]']],
   ['up, an interval', 'up', ['10'], null],
 ];
 

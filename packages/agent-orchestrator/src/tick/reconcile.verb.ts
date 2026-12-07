@@ -231,16 +231,27 @@ export const observed = Effect.fn('observed')(function* (
   return yield* recorded(e, runs, judged, gone);
 });
 
-/** What a reconcile of a batch of runs tells the controller: the runs to look at again by the clock, and whether the store step is due. */
+/**
+ * What a reconcile of a batch of runs tells the controller: when each run judged next changes by the clock alone, which runs another's
+ * status frees, and whether the store step is due.
+ */
 type Reconciled = {
-  /** The runs a hold, an assignee or a wait on another run keeps from rest: only the clock moves them, so they come back later. */
-  again: string[];
+  /**
+   * Each run judged, by id, and the first moment only the clock changes its judgement (`Advanced.wakeAt`), null where none stands: the
+   * controller arms the run's timer at it, or takes the timer back.
+   */
+  wakes: Map<string, number | null>;
+  /**
+   * Where a run's status changed, the runs of the working set held out of rest by a hold or a wait on another run (`hold`, `waiting`),
+   * which only another run's status lifts: the controller reconciles them, so they come back at once and not by the clock.
+   */
+  waiters: string[];
   /** Whether something moved that the store step reads: a run filed, finished, started or changed in flight, or one waits under the cap. */
   signal: boolean;
 };
 
-/** The blockers of rest that only the clock, or another run, lifts: what a reconcile asks to be woken again for. */
-const CLOCK_DRIVEN = new Set(['assignee', 'hold', 'waiting']);
+/** The blockers of rest that only another run's status lifts: what a reconcile wakes the runs held by when a status changes. */
+const WAITS_ON_A_RUN = new Set(['hold', 'waiting']);
 
 /**
  * Each of `ids` read from the store, its stamp first, so a write between the two is read as changed next time: the runs found, and
@@ -271,7 +282,8 @@ const loaded = Effect.fnUntraced(function* (ws: WorkingSet, ids: readonly string
 });
 
 /**
- * Each of `started` judged and kept: whether anything moved that the store step reads, and the runs only the clock moves.
+ * Each of `started` judged and kept: whether anything moved that the store step reads, when each run next changes by the clock alone, and
+ * the runs another run's status frees.
  * @param e The engine the runs are judged through.
  * @param ws The working set the runs are kept in.
  * @param judging What the pass keeps of each judgement.
@@ -284,17 +296,22 @@ const judgedEach = Effect.fnUntraced(function* (e: Engine, ws: WorkingSet, judgi
   ws.stood = standing;
   const read = passRead(home, e, listing, yield* StoreConfig, standing, yield* passRevisions());
   let signal = false;
-  const again: string[] = [];
+  let statusMoved = false;
+  const wakes = new Map<string, number | null>();
   for (const run of started) {
     const before = ws.advanced.get(run.id);
     const advanced = yield* judged(e, judging, read, run);
     if (advanced === undefined) continue;
+    if (before?.status !== advanced.status) statusMoved = true;
     if (advanced.filed.length > 0 || before === undefined || before.inFlight !== advanced.inFlight || before.status !== advanced.status)
       signal = true;
-    if (advanced.blockers?.some((b) => CLOCK_DRIVEN.has(b))) again.push(run.id);
+    wakes.set(run.id, advanced.wakeAt ?? null);
   }
   kept(ws, judging);
-  return { signal, again };
+  const waiters = statusMoved
+    ? [...ws.advanced.values()].filter((a) => a.blockers?.some((b) => WAITS_ON_A_RUN.has(b))).map((a) => a.run.id)
+    : [];
+  return { signal, wakes, waiters };
 });
 
 /**
@@ -338,10 +355,18 @@ export const reconciled = Effect.fn('reconciled')(function* (e: Engine, ws: Work
   });
   const started = batch.filter((run) => hasStarted(run) || run.cancelledAt !== undefined);
   const judging = judgingOf();
-  const moved = started.length > 0 ? yield* judgedEach(e, ws, judging, started) : { signal: false, again: [] };
+  const moved =
+    started.length > 0
+      ? yield* judgedEach(e, ws, judging, started)
+      : { signal: false, wakes: new Map<string, number | null>(), waiters: [] };
   if (started.length > 0 || gone.size > 0) {
     const finished = yield* observed(e, ws, started, judging, verify, gone);
     yield* finishing(ws, judging, started, (run) => finished.has(run.id));
   }
-  return { again: moved.again, signal: moved.signal || batch.length > started.length || gone.size > 0 } satisfies Reconciled;
+  for (const id of gone) moved.wakes.set(id, null);
+  return {
+    wakes: moved.wakes,
+    waiters: moved.waiters,
+    signal: moved.signal || batch.length > started.length || gone.size > 0,
+  } satisfies Reconciled;
 });

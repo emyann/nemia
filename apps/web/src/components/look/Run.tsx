@@ -23,14 +23,13 @@ import { AssigneeLine } from './RunAssignee';
 import { Chip, Fan, Pips, Ring, RunMark, Words } from './RunMarks';
 import { RunMeta } from './RunMeta';
 import { Facts, NamedGraph, PanelFoot, pickWrap, RunsWaiting, type PanelRead } from './RunPanel';
-import { StepGraph } from './StepGraph';
+import { GraphMark, type GraphWrap } from './GraphMark';
 import { TextLink } from './TextLink';
 
 /** A run as the part draws it: its view, and where the list carries them, its clock's breakdown and its present wait on a person. */
 type PartRun = RunView & { readonly clock?: Clock | null; readonly waitingSince?: string | null };
 
 /** What a host puts each node of the graph inside: a button that opens the step, or shows it in the frame's bar. */
-type GraphWrap = Parameters<typeof StepGraph>[0]['wrap'];
 
 /** The props of a run at a size. */
 export type RunProps = {
@@ -298,7 +297,7 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
           {run.holding && <HoldLine holding={run.holding} />}
           {run.assignee && <AssigneeLine assignee={run.assignee} />}
           <span {...saying('graph')} className={look.s.steps()}>
-            <StepGraph run={run} wrap={wrap} />
+            <GraphMark size="xs" run={run} wrap={wrap} />
           </span>
         </span>
       </Cell>
@@ -408,7 +407,7 @@ function RunCard({
       </span>
       <span data-foot className={s.foot()}>
         <span {...saying('graph')} className={s.steps()}>
-          <StepGraph run={run} wrap={wrap} className={still} />
+          <GraphMark size="xs" run={run} wrap={wrap} className={still} />
         </span>
         <CostSaid run={run} size="small" />
       </span>
@@ -451,7 +450,7 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
       ) : (
         <span data-foot className={s.foot()}>
           <span {...saying('graph')} className={s.steps()}>
-            <StepGraph run={run} wrap={wrap} className={still} />
+            <GraphMark size="xs" run={run} wrap={wrap} className={still} />
           </span>
           <CostSaid run={run} size="small" />
           <span {...saying('action')} className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">

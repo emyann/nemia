@@ -13,7 +13,7 @@ import { railStates, type Now } from '@/lib/runWords';
 import { OPENS } from '@/lib/words';
 import { CutButton } from './CutButton';
 import { RunMark, type NamedRun } from './RunMarks';
-import { StepGraph } from './StepGraph';
+import { GraphMark, type GraphWrap } from './GraphMark';
 import { Body, Label } from '@/components/ui/ds';
 
 /**
@@ -209,19 +209,9 @@ export function PanelFoot({
   );
 }
 
-/** The run's steps as its graph, each named under its node (`namedSteps`), wide enough that no column folds. */
-export function NamedGraph({
-  run,
-  read,
-  now,
-  wrap,
-}: {
-  run: PanelRun;
-  read: PanelRead | null;
-  now: number;
-  wrap?: Parameters<typeof StepGraph>[0]['wrap'];
-}) {
-  return <StepGraph run={run} wrap={wrap} width={Math.max(400, run.steps.length * 104)} named={namedSteps(run, read, now)} />;
+/** The run's steps as its graph, drawn at M, each named under its node with what `namedSteps` says of it. */
+export function NamedGraph({ run, read, now, wrap }: { run: PanelRun; read: PanelRead | null; now: number; wrap?: GraphWrap }) {
+  return <GraphMark size="m" run={run} wrap={wrap} named={namedSteps(run, read, now)} />;
 }
 
 /**

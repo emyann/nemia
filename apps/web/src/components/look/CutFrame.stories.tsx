@@ -5,7 +5,7 @@ import { waitSentence } from '@/lib/runWords';
 import { ENDED } from '@/lib/words';
 import { CopyId } from './CopyId';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut } from './CutFrame';
-import { StepGraph } from './StepGraph';
+import { GraphMark } from './GraphMark';
 import { AT_WORK, CARD, GATE, graphRun, ON_OTHER, ON_PLAIN, REFUSED } from './stories.fixture';
 import { TextLink } from './TextLink';
 
@@ -31,7 +31,7 @@ export const Yours: StoryObj = {
             The Tool errors panels show Bash apart
           </TextLink>
           <span>{waitSentence(WAITING)}</span>
-          <StepGraph run={graphRun(GATE)} />
+          <GraphMark size="xs" run={graphRun(GATE)} />
           <span>{durationWords(27 * 60_000 + 40_000, 'minute')} since it was created</span>
         </div>
       </CutFrame>
@@ -46,7 +46,7 @@ export const Alive: StoryObj = {
       <CutFrame hue="alive">
         <div style={CARD}>
           <span>A run at work</span>
-          <StepGraph run={graphRun(AT_WORK)} />
+          <GraphMark size="xs" run={graphRun(AT_WORK)} />
         </div>
       </CutFrame>
     </div>
@@ -62,7 +62,7 @@ export const Quiet: StoryObj = {
           <span>
             {ENDED.undecided.word}: {ENDED.undecided.title}
           </span>
-          <StepGraph run={graphRun(REFUSED)} />
+          <GraphMark size="xs" run={graphRun(REFUSED)} />
         </div>
       </CutFrame>
     </div>

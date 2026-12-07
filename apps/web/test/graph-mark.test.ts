@@ -1,0 +1,266 @@
+/**
+ * GraphMark's layout on real graphs (`src/lib/graphMark.ts`): the laws of `contracts/graph-mark.contract.ts` held on the workflows the
+ * board draws, at each size, and the layering its proof leans on (`columnsAssumed`). `markLayout`'s laws are `bounded` by the verifier
+ * (no counterexample up to four nodes), which these graphs carry on to the real ones.
+ */
+import { describe, test } from 'vitest';
+import assert from 'node:assert/strict';
+import { brokenOn } from '@emyann/tsverify';
+import { columnsAssumed, type MarkEdge, type MarkNode, type MarkSize } from '../contracts/graph-mark.contract.ts';
+import { GEOMETRY, markLayout } from '../src/lib/graphMark.ts';
+
+const nodes = (...names: Array<[string, MarkNode['kind']]>) => names.map(([name, kind]) => ({ name, kind, word: name }));
+
+const BUILD = {
+  nodes: nodes(
+    ['design', 'step'],
+    ['next', 'condition'],
+    ['implement', 'step'],
+    ['review', 'step'],
+    ['land', 'wait'],
+    ['start-parts', 'workflow'],
+  ),
+  edges: [
+    { from: 'design', to: 'next', kind: 'after' },
+    { from: 'next', to: 'implement', kind: 'route' },
+    { from: 'implement', to: 'review', kind: 'after' },
+    { from: 'review', to: 'implement', kind: 'loop' },
+    { from: 'review', to: 'land', kind: 'after' },
+    { from: 'next', to: 'start-parts', kind: 'route' },
+    { from: 'design', to: 'implement', kind: 'input' },
+  ] satisfies MarkEdge[],
+};
+
+const FRONT_DOOR = {
+  nodes: nodes(
+    ['door', 'condition'],
+    ['a', 'step'],
+    ['b', 'card'],
+    ['c', 'workflow'],
+    ['d', 'workflow'],
+    ['e', 'workflow'],
+    ['f', 'command'],
+  ),
+  edges: ['a', 'b', 'c', 'd', 'e'].map((to) => ({ from: 'door', to, kind: 'route' as const })),
+};
+
+const ALPHABET = {
+  nodes: nodes(
+    ['step', 'step'],
+    ['condition', 'condition'],
+    ['workflow', 'workflow'],
+    ['card', 'card'],
+    ['command', 'command'],
+    ['wait', 'wait'],
+    ['once-each', 'workflow'],
+  ),
+  edges: [
+    { from: 'step', to: 'condition', kind: 'after' },
+    { from: 'condition', to: 'workflow', kind: 'route' },
+    { from: 'condition', to: 'card', kind: 'route' },
+    { from: 'card', to: 'command', kind: 'after' },
+    { from: 'command', to: 'wait', kind: 'after' },
+    { from: 'wait', to: 'once-each', kind: 'after' },
+    { from: 'command', to: 'step', kind: 'loop' },
+    { from: 'wait', to: 'card', kind: 'loop' },
+  ] satisfies MarkEdge[],
+};
+
+const SIZES: MarkSize[] = ['xs', 's', 'm'];
+
+type Segment = { horizontal: boolean; fixed: number; from: number; to: number };
+
+/** The straight pieces of a path of M, H and V. */
+const segmentsOf = (path: string) => {
+  const found: Segment[] = [];
+  let x = 0;
+  let y = 0;
+  for (const [, op, first, second] of path.matchAll(/([MHV])(-?[\d.]+)(?: (-?[\d.]+))?/g)) {
+    const n = Number(first);
+    if (op === 'M') {
+      x = n;
+      y = Number(second);
+    } else if (op === 'H') {
+      found.push({ horizontal: true, fixed: y, from: x, to: n });
+      x = n;
+    } else {
+      found.push({ horizontal: false, fixed: x, from: y, to: n });
+      y = n;
+    }
+  }
+  return found;
+};
+
+const GRAPHS = [BUILD, FRONT_DOOR, ALPHABET];
+
+describe('markLayout on the graphs the board draws', () => {
+  for (const [name, graph] of Object.entries({ BUILD, FRONT_DOOR, ALPHABET })) {
+    for (const size of SIZES) {
+      test(`${name} at ${size}: every node drawn once, none folded, none on another, all inside the room`, () => {
+        const layout = markLayout(graph.nodes, graph.edges, size);
+        assert.deepEqual(layout.points.map((point) => point.name).sort(), graph.nodes.map((node) => node.name).sort());
+        const places = layout.points.map((point) => `${point.x},${point.y}`);
+        assert.equal(new Set(places).size, places.length, 'no two share a place');
+        for (const point of layout.points) {
+          assert.ok(point.x > 0 && point.x < layout.width && point.y > 0 && point.y < layout.height, point.name);
+        }
+      });
+      test(`${name} at ${size}: a node right of what it waits on, a line for each edge but an input's, a loop above the row`, () => {
+        const layout = markLayout(graph.nodes, graph.edges, size);
+        const at = (node: string) => layout.points.find((point) => point.name === node)!;
+        for (const edge of graph.edges) {
+          if (edge.kind === 'input') continue;
+          assert.ok(
+            layout.lines.some((line) => line.from === edge.from && line.to === edge.to && line.kind === edge.kind),
+            edge.from + edge.to,
+          );
+          if (edge.kind !== 'loop') assert.ok(at(edge.from).column < at(edge.to).column, `${edge.from} before ${edge.to}`);
+        }
+        assert.equal(layout.lines.length, graph.edges.filter((edge) => edge.kind !== 'input').length);
+        const loop = layout.lines.find((line) => line.kind === 'loop');
+        if (loop) {
+          const top = Math.min(...[...loop.path.matchAll(/[VH]\s?([\d.]+)/g)].filter((m) => m[0].startsWith('V')).map((m) => Number(m[1])));
+          assert.ok(top < Math.min(at(loop.from).y, at(loop.to).y), 'the loop runs above its row');
+        }
+      });
+    }
+  }
+  test('no segment of a line meets the room a name takes, and loops that overlap run at different heights', () => {
+    for (const graph of GRAPHS) {
+      for (const size of SIZES.filter((one) => one !== 'xs')) {
+        const g = GEOMETRY[size];
+        const layout = markLayout(graph.nodes, graph.edges, size);
+        const boxes = layout.points.map((point) => {
+          const word = graph.nodes.find((node) => node.name === point.name)!.word;
+          return point.label === 'side'
+            ? { name: point.name, x0: point.x + g.h + 6, x1: point.x + g.h + 6 + word.length * 7, y0: point.y - g.h, y1: point.y + g.h }
+            : {
+                name: point.name,
+                x0: point.x - g.px / 2 + 10,
+                x1: point.x + g.px / 2 - 10,
+                y0: point.y + g.h,
+                y1: point.y + g.h + g.label,
+              };
+        });
+        const routes = size === 'm' ? graph.edges.filter((edge) => edge.kind === 'route') : [];
+        for (const edge of routes) {
+          const to = layout.points.find((point) => point.name === edge.to)!;
+          const wide = Math.min('a-route-word'.length * 8, g.px / 2 - g.h - 16);
+          boxes.push({
+            name: 'the route word before ' + edge.to,
+            x0: to.x - g.h - 6 - wide,
+            x1: to.x - g.h - 6,
+            y0: to.y - 15,
+            y1: to.y - 4,
+          });
+        }
+        for (const line of layout.lines) {
+          for (const segment of segmentsOf(line.path)) {
+            const lo = Math.min(segment.from, segment.to);
+            const hi = Math.max(segment.from, segment.to);
+            for (const box of boxes) {
+              const [across0, across1, along0, along1] = segment.horizontal
+                ? [box.y0, box.y1, box.x0, box.x1]
+                : [box.x0, box.x1, box.y0, box.y1];
+              const meets = segment.fixed > across0 && segment.fixed < across1 && hi > along0 && lo < along1;
+              assert.ok(!meets, size + ': ' + line.from + ' to ' + line.to + ' runs through the name of ' + box.name);
+            }
+            const room = segment.horizontal ? layout.width : layout.height;
+            assert.ok(lo >= 0 && hi <= room, size + ': ' + line.from + ' to ' + line.to + ' stays inside the room');
+          }
+        }
+        for (const loop of layout.lines.filter((line) => line.kind === 'loop')) {
+          for (const other of layout.lines.filter((line) => line !== loop)) {
+            for (const one of segmentsOf(loop.path).filter((s) => !s.horizontal)) {
+              for (const two of segmentsOf(other.path).filter((s) => !s.horizontal && s.fixed === one.fixed)) {
+                const shared =
+                  Math.min(one.from, one.to) < Math.max(two.from, two.to) && Math.min(two.from, two.to) < Math.max(one.from, one.to);
+                assert.ok(
+                  !shared,
+                  size + ': the loop ' + loop.from + ' to ' + loop.to + ' shares a vertical with ' + other.from + ' to ' + other.to,
+                );
+              }
+            }
+          }
+        }
+        const heights = layout.lines
+          .filter((line) => line.kind === 'loop')
+          .map(
+            (line) =>
+              segmentsOf(line.path)
+                .filter((s) => s.horizontal)
+                .sort((a, b) => a.fixed - b.fixed)[0],
+          );
+        for (const [i, one] of heights.entries()) {
+          for (const other of heights.slice(i + 1)) {
+            const overlap =
+              Math.min(one.from, one.to) < Math.max(other.from, other.to) && Math.min(other.from, other.to) < Math.max(one.from, one.to);
+            assert.ok(!(overlap && one.fixed === other.fixed), size + ': two loops share a height where their spans overlap');
+          }
+        }
+      }
+    }
+  });
+  test('names: none at xs, one for each node at s and m, a side name only at s and only for an end', () => {
+    assert.ok(markLayout(BUILD.nodes, BUILD.edges, 'xs').points.every((point) => point.label === 'none'));
+    assert.ok(markLayout(BUILD.nodes, BUILD.edges, 'm').points.every((point) => point.label === 'below'));
+    const s = markLayout(FRONT_DOOR.nodes, FRONT_DOOR.edges, 's');
+    assert.deepEqual(
+      s.points.filter((point) => point.label === 'side').map((point) => point.name),
+      ['a', 'b', 'c', 'd', 'e', 'f'].filter((name) => name !== 'f'),
+      'the five lanes of a fork are named at their side; the node with no edge is placed in the first column below',
+    );
+  });
+  test('a graph without its edges, or with a cycle, is a column each in its order with no line, and the cycle said', () => {
+    const none = markLayout(BUILD.nodes, null, 's');
+    assert.deepEqual(
+      none.points.map((point) => point.column),
+      [0, 1, 2, 3, 4, 5],
+    );
+    assert.equal(none.lines.length, 0);
+    assert.equal(none.cycle, null);
+    const round: MarkEdge[] = [
+      { from: 'design', to: 'next', kind: 'after' },
+      { from: 'next', to: 'design', kind: 'after' },
+    ];
+    const cyclic = markLayout(BUILD.nodes, round, 's');
+    assert.equal(cyclic.lines.length, 0);
+    assert.ok(cyclic.cycle?.includes('design'));
+    assert.deepEqual(
+      cyclic.points.map((point) => point.column),
+      [0, 1, 2, 3, 4, 5],
+    );
+  });
+  test('a fan-in stands right of every parent, and the layering the proof leans on keeps its declared laws', () => {
+    const fan = nodes(['a', 'step'], ['b', 'step'], ['c', 'step'], ['d', 'step']);
+    const edges: MarkEdge[] = [
+      { from: 'a', to: 'b', kind: 'after' },
+      { from: 'a', to: 'c', kind: 'after' },
+      { from: 'b', to: 'd', kind: 'after' },
+      { from: 'c', to: 'd', kind: 'after' },
+      { from: 'd', to: 'a', kind: 'loop' },
+    ];
+    const layout = markLayout(fan, edges, 's');
+    assert.deepEqual(
+      layout.points.map((point) => point.column),
+      [0, 1, 1, 2],
+    );
+    assert.deepEqual(
+      brokenOn(columnsAssumed, [
+        [['a', 'b', 'c', 'd'], edges],
+        [['a', 'b'], null],
+        [
+          ['a', 'b'],
+          [
+            { from: 'a', to: 'b', kind: 'after' },
+            { from: 'b', to: 'a', kind: 'route' },
+          ],
+        ],
+        [BUILD.nodes.map((node) => node.name), BUILD.edges],
+        [['a'], [{ from: 'a', to: 'a', kind: 'after' }]],
+        [[], []],
+      ]).map((broken) => broken.law),
+      [],
+    );
+  });
+});

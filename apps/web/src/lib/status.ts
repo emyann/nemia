@@ -229,12 +229,6 @@ function codeState({ phase, reason, on, via }: StepCodes, runCancelled: boolean)
  */
 export const satisfiesAfter = (state: StepState) => state === 'verified' || state === 'unverified' || state === 'sent';
 
-/**
- * Settled with nothing more to come of it: done (`satisfiesAfter`), or a node its route passed by.
- * @param state The step's state.
- */
-export const settledState = (state: StepState) => satisfiesAfter(state) || state === 'skipped';
-
 /** How a state is drawn: the hue that says its meaning, the form the hue takes, and what marks it beside its colour. */
 export interface Drawn {
   readonly hue: Hue;

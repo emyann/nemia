@@ -1,7 +1,9 @@
 /*
- * The pulse of a step at work on a run's graph (`StepGraph`): a ring on a layer of its own over the node (`data-step-pulse`) grows from
- * the node's own size and fades, one pulse in 2.4 seconds, while the node's fill and size stay still. Where a person asks for reduced
- * motion the ring is still, drawn half lit, half again the node's size.
+ * The motion of GraphMark (`GraphMark.tsx`). A step at work has a ring on a layer of its own over its outline (`data-step-pulse`), a
+ * diamond for a step and a circle for any other node: it grows from the node's own size and fades, one pulse in 2.4 seconds, while the
+ * node's fill and size stay still. A node's fill, edge and size (`data-node`, `data-grow`) change over 200 ms, so a state change
+ * crossfades and the node grows ×1.15 at work or waiting on you; a line brightens, fades or dashes over 300 ms. Where a person asks
+ * for reduced motion the ring is still, drawn half lit, half again the node's size, and every change is instant.
  */
 @keyframes step-pulse {
   0% {
@@ -21,10 +23,33 @@
   will-change: transform, opacity;
 }
 
+[data-graph-mark] [data-node] {
+  transition:
+    fill 200ms var(--md-sys-motion-easing-standard),
+    stroke 200ms var(--md-sys-motion-easing-standard),
+    filter 200ms var(--md-sys-motion-easing-standard);
+}
+
+[data-graph-mark] [data-grow] {
+  transition: transform 200ms var(--md-sys-motion-easing-standard);
+}
+
+[data-graph-mark] [data-arrow] path {
+  transition:
+    stroke 300ms var(--md-sys-motion-easing-standard),
+    opacity 300ms var(--md-sys-motion-easing-standard);
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-step-pulse] {
     animation: none;
     transform: scale(1.5);
     opacity: 0.55;
+  }
+
+  [data-graph-mark] [data-node],
+  [data-graph-mark] [data-grow],
+  [data-graph-mark] [data-arrow] path {
+    transition: none;
   }
 }

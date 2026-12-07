@@ -461,7 +461,7 @@ export const settleTask = Effect.fn('settleTask')(function* (taskId: string, obs
 
 /**
  * `settleTask`, told which names the pass could not read, as `reconcileOn` is, and the task's fold where the pass has just made it:
- * the first step judges that fold and reads nothing, every later one reads the journal again, which the step before wrote to.
+ * the first move judges that fold and reads nothing, every later one reads the journal again, which the move before wrote to.
  */
 const settleOn = Effect.fn('settleOn')(function* (
   taskId: string,

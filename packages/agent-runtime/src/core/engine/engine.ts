@@ -834,7 +834,7 @@ const admitWaiting = Effect.fn('admitWaiting')(function* (views: readonly TaskVi
  * 4. It looks at the harnesses once. What a harness could not read is said (`unread`), and neither decided on nor let go of
  *    as gone. A runner that cannot be told what to look for lists everything, and fails the pass when it cannot.
  * 5. It takes each task in turn: one held by a mark is skipped, unless a harness lists a session of it, when it is folded and taken
- *    as any other (`openUnfolded`); a kept one is verified (`verify`) and let go off what the memo kept; any other is settled
+ *    as any other (`openMarked`); a kept one is verified (`verify`) and let go off what the memo kept; any other is settled
  *    (`settleOn`), then released against its journal as this pass left it — read again only when the pass wrote to it, so an
  *    end written now is let go now — and read again when the release wrote down what an attempt consumed, so the view the
  *    pass reports is what `view` reads after it.

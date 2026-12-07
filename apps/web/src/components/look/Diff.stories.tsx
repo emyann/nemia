@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { markedRows, unifiedRows } from '@/lib/diffRows';
-import { DiffBar, DiffCount, DiffLines } from './Diff';
+import { DiffBar, DiffCount, DiffLines, DiffSquares } from './Diff';
 
 /**
  * A diff as the board draws it: green for the lines added, rose for those removed, a stronger band on the words that changed inside a
@@ -130,5 +130,36 @@ export const Counts: StoryObj<typeof Tally> = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-diff-count]').length).toBe(3);
     await expect(canvasElement.querySelector('[data-bar]')?.getAttribute('aria-label')).toBe('+120 −30');
+  },
+};
+
+/**
+ * The five squares of an object chip beside the counts they stand for: nothing changed, only added, a removal beside it, a small one
+ * beside a large.
+ */
+export const Squares: Story = {
+  args: { rows: [] },
+  render: () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16 }}>
+      {[
+        [0, 0],
+        [14, 0],
+        [1, 15],
+        [100, 1],
+        [2, 2],
+        [17, 9],
+      ].map(([added, removed]) => (
+        <div key={`${added}/${removed}`} data-case={`${added}/${removed}`} className="flex items-center gap-2">
+          <DiffCount added={added} removed={removed} />
+          <DiffSquares added={added} removed={removed} />
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const squaresOf = (at: string, square: string) =>
+      canvasElement.querySelectorAll(`[data-case="${at}"] [data-square="${square}"]`).length;
+    await expect([squaresOf('0/0', 'added'), squaresOf('0/0', 'removed'), squaresOf('0/0', 'rest')]).toEqual([0, 0, 5]);
+    await expect([squaresOf('100/1', 'added'), squaresOf('100/1', 'removed')]).toEqual([4, 1]);
   },
 };

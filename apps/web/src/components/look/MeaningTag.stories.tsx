@@ -32,6 +32,21 @@ export const Alive: StoryObj<typeof MeaningTag> = {};
 /** Alive, filled: the meaning itself under its own ink. */
 export const AliveFilled: StoryObj<typeof MeaningTag> = { args: { form: 'filled' } };
 
+/** Ink alone, no ground: the grey and the failure hue, as a tag drawn on an outline of its own. */
+export const Ink: StoryObj<typeof MeaningTag> = {
+  args: { form: 'ink', children: 'Declined' },
+  render: (args) => (
+    <div style={{ ...ON_CARD, display: 'flex', gap: 12, alignItems: 'center' }}>
+      <MeaningTag {...args} hue="grey" />
+      <MeaningTag {...args} hue="failure" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const tags = canvasElement.querySelectorAll('[data-form="ink"]');
+    await expect(tags).toHaveLength(2);
+  },
+};
+
 /** In the look's cut, beside the kit's own tag, the same height and type: the chip naming the step a run is on. */
 export const InACut: StoryObj<typeof MeaningTag> = {
   args: { children: 'implement', className: 'uppercase' },

@@ -81,6 +81,7 @@ type Queue = Effect.Success<ReturnType<typeof makeWorkQueue>>;
  * The keys taken, stepped together once and, where that fails, each run alone and the step across runs and the engine's tick together,
  * so a run that cannot be read waits on its own and the runs batched with it are reconciled. Each key stepped is forgotten and done, each
  * key that failed is added again after the wait its failures call for, and each step that went through is reported (`afterPass`).
+ * Answers whether a step failed, which leaves the loop with no floor to wait, as a failed step always did.
  * @param queue The queue the keys were taken from.
  * @param given What each step is given.
  * @param every The daemon's interval.
@@ -115,15 +116,26 @@ const keysStepped = Effect.fnUntraced(function* (
       for (const key of these) yield* Effect.andThen(queue.addRateLimited(key), queue.done(key));
     });
   const whole = yield* stepOf(keys);
-  if (whole.stepped._tag === 'Success') return yield* done(keys, whole.plan, whole.stepped.success);
+  if (whole.stepped._tag === 'Success') {
+    yield* done(keys, whole.plan, whole.stepped.success);
+    return false;
+  }
   const others = keys.filter((k) => !isRun(k));
   const parts = [...keys.filter(isRun).map((k) => [k]), ...(others.length > 0 ? [others] : [])];
-  if (parts.length === 1) return yield* refused(keys, whole.stepped.failure.message);
+  if (parts.length === 1) {
+    yield* refused(keys, whole.stepped.failure.message);
+    return true;
+  }
+  let failed = false;
   for (const part of parts) {
     const alone = yield* stepOf(part);
     if (alone.stepped._tag === 'Success') yield* done(part, alone.plan, alone.stepped.success);
-    else yield* refused(part, alone.stepped.failure.message);
+    else {
+      failed = true;
+      yield* refused(part, alone.stepped.failure.message);
+    }
   }
+  return failed;
 });
 
 /**
@@ -187,7 +199,7 @@ export const runController = <E>(
           const keys = yield* takeAll;
           const began = yield* Clock.currentTimeMillis;
           yield* beforePass;
-          yield* keysStepped(queue, given, every, afterPass, keys);
+          if (yield* keysStepped(queue, given, every, afterPass, keys)) return;
           const left = floor - ((yield* Clock.currentTimeMillis) - began);
           if (left > 0) yield* Effect.sleep(left);
         }),

@@ -72,6 +72,7 @@ const planted = async () => {
     stage.board().e,
     Effect.gen(function* () {
       const door = (yield* RunDoor).runs;
+      yield* door.opened();
       for (const id of finished) {
         const stamp = yield* door.stamp(RunId.read(id));
         if (stamp !== undefined) yield* door.close(RunId.read(id), stamp);

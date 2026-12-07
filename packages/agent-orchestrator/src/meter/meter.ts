@@ -243,8 +243,8 @@ export const breakdownLines = (c: PassCostRead) => {
         (h.unread ? `, ${h.unread} could not read it` : ''),
     );
   return [
-    `the last pass, at ${c.at}: ${msWord(c.ms)} ms, ${plural(c.records, 'run record')} read, ${bytesWord(c.bytes)} read, ${plural(c.spawned, 'process', 'processes')} started` +
-      line(head),
+    `the last pass, at ${c.at}: ${msWord(c.ms)} ms, ${plural(c.records, 'run record')} read, ${bytesWord(c.bytes)} read, ${plural(c.spawned, 'process', 'processes')} started`,
+    line(head),
     ...rows.map(line),
     ...seenLines(c),
     ...(harnesses.length ? ['observed, by harness (at once, so their times overlap):', ...harnesses] : ['no harness was observed']),

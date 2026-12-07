@@ -178,10 +178,7 @@ export const workflow = (extra: Partial<WorkflowListing> = {}) =>
     graph: {
       roots: ['ship'],
       edges: [{ from: 'review', to: 'ship', kind: 'after' }],
-      nodes: [
-        { name: 'ship', kind: 'step' },
-        { name: 'review', kind: 'step' },
-      ],
+      nodes: [{ name: 'ship', kind: 'step' }],
     },
     schemas: ['ship.schema.json'],
     folderTeam: false,

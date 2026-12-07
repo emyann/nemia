@@ -899,6 +899,10 @@ const frozenGraph = {
     { from: 'implement', to: 'review', kind: 'after' },
     { from: 'review', to: 'implement', kind: 'loop', rounds: 2 },
   ],
+  nodes: [
+    { name: 'implement', kind: 'step' },
+    { name: 'review', kind: 'step' },
+  ],
 };
 
 describe('a run whose workflow folder changes or vanishes after it starts is read off what it froze: the steps that ran kept, what moved named, and unjudged where it froze nothing', () => {

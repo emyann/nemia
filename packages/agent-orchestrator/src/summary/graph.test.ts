@@ -39,6 +39,10 @@ test('a two-step loop: the card leads to the target only, an `after` edge forwar
         { from: 'implement', to: 'review', kind: 'after' },
         { from: 'review', to: 'implement', kind: 'loop', rounds: DEFAULT_ROUNDS },
       ],
+      nodes: [
+        { name: 'implement', kind: 'step' },
+        { name: 'review', kind: 'step' },
+      ],
     },
     'the loop edge runs from the looping step back to its target, with the rounds the parser set for a loop that does not say',
   );
@@ -62,6 +66,12 @@ test('a chain with a fan-out: one root, an edge per `after`, and a fan-in reache
   });
   assert.deepEqual(graphOf(steps), {
     roots: ['plan'],
+    nodes: [
+      { name: 'plan', kind: 'step' },
+      { name: 'api', kind: 'step' },
+      { name: 'web', kind: 'step' },
+      { name: 'ship', kind: 'step' },
+    ],
     edges: [
       { from: 'plan', to: 'api', kind: 'after' },
       { from: 'plan', to: 'web', kind: 'after' },
@@ -97,16 +107,28 @@ test('an edge naming a step not in the graph is not drawn, and does not make its
       { name: 'review', after: ['gone', 'gone'], loop: 'gone', rounds: 2 },
       { name: 'self', after: ['self'] },
     ]),
-    { roots: ['review', 'self'], edges: [] },
+    {
+      roots: ['review', 'self'],
+      edges: [],
+      nodes: [
+        { name: 'review', kind: 'step' },
+        { name: 'self', kind: 'step' },
+      ],
+    },
     'a record edited by hand, the one place such an edge is: `validate` refuses a workflow that names a step it does not have',
   );
-  assert.deepEqual(graphOf([]), { roots: [], edges: [] });
+  assert.deepEqual(graphOf([]), { roots: [], edges: [], nodes: [] });
 });
 
 test("a run's graph: the judged steps' edges, and a root for each step the run shows that they do not have, in the run's order", () => {
   const steps = workflow({ implement: 'Implement it.\n', review: '---\nafter: implement\n---\nReview it.\n' });
   assert.deepEqual(runGraph(steps, ['implement', 'review', 'docs']), {
     roots: ['implement', 'docs'],
+    nodes: [
+      { name: 'implement', kind: 'step' },
+      { name: 'review', kind: 'step' },
+      { name: 'docs', kind: 'step' },
+    ],
     edges: [{ from: 'implement', to: 'review', kind: 'after' }],
   });
   assert.deepEqual(
@@ -133,6 +155,7 @@ describe('an `input` edge per step a step reads the output of, drawn after its `
   test('an `input` naming a step not given, or the step itself, draws nothing', () => {
     assert.deepEqual(inputGraphOf([{ name: 'review', after: [], input: ['gone', 'review'] }]), {
       roots: ['review'],
+      nodes: [{ name: 'review', kind: 'step' }],
       edges: [],
     });
   });

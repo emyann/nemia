@@ -49,6 +49,7 @@ const graphRun = (steps: ReadonlyArray<(typeof STEPS)[number]>, held = false) =>
   graph: {
     roots: [steps[0].name],
     edges: steps.slice(1).map((step, i) => ({ from: steps[i].name, to: step.name, kind: 'after' as const })),
+    nodes: steps.map((step) => ({ name: step.name, kind: 'step' as const })),
   },
   gates: [{ step: 'design' }],
   cancelledAt: null,
@@ -615,6 +616,13 @@ describe('CutFrame given a ground and no glow, and StepGraph naming its steps', 
           { from: 'implement', to: 'review', kind: 'after' as const },
           { from: 'tokens', to: 'review', kind: 'after' as const },
           { from: 'review', to: 'land', kind: 'after' as const },
+        ],
+        nodes: [
+          { name: 'design', kind: 'step' as const },
+          { name: 'implement', kind: 'step' as const },
+          { name: 'tokens', kind: 'step' as const },
+          { name: 'review', kind: 'step' as const },
+          { name: 'land', kind: 'step' as const },
         ],
       },
     };

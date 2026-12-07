@@ -569,7 +569,7 @@ export type { DecideCommand } from './decide/decide.ts';
 export type { ListedStanding, RunsListed, Unjudged } from './list/list.ts';
 export { standingLine } from './list/list.ts';
 export { listedStanding } from './standing/standing.store.ts';
-export { graphOf, runGraph, typedGraphOf, type GraphEdge, type RunGraph } from './summary/graph.ts';
+export { graphOf, runGraph, inputGraphOf, type GraphEdge, type RunGraph } from './summary/graph.ts';
 export {
   bare,
   judgedSteps,

@@ -214,7 +214,7 @@ export const runOf = (step: StepView) => ({
   toDecide: null,
   gates: [],
   warning: null,
-  graph: { roots: ['design'], edges: [] },
+  graph: { roots: ['design'], edges: [], nodes: [{ name: 'design', kind: 'step' }] },
   steps: [step],
   timeline: {
     rounds: [],

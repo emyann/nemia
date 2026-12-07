@@ -174,6 +174,10 @@ const fixture = {
         { from: 'build', to: 'review', kind: 'input' },
         { from: 'review', to: 'build', kind: 'loop', rounds: 3 },
       ],
+      nodes: [
+        { name: 'build', kind: 'step' },
+        { name: 'review', kind: 'step' },
+      ],
     },
     startedAt: '2026-10-14T09:00:00.000Z',
     cancelledAt: null,

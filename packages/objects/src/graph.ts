@@ -1,5 +1,5 @@
 /**
- * The graph of a workflow's steps, as a Run serves it (`status.graph`) and a Workflow serves it (`status.graph`, its nodes always there):
+ * The graph of a workflow's steps, as a Run serves it (`status.graph`) and a Workflow serves it (`status.graph`), every node always there:
  * the one shape both kinds carry, so no client keeps two (decision 12 of resource-objects). Plain Schemas of JSON, the encoding of the
  * Run's graph unchanged by the move out of `run.ts`.
  */
@@ -39,31 +39,27 @@ export const GraphEdge = Schema.Union([
 ]);
 export type GraphEdge = typeof GraphEdge.Type;
 
-/** One node of the graph (`GraphNode`, graph.ts): a step, a condition with the routes it ends on, or a route to a workflow. */
+/** One node of the graph: a step, a condition with the routes it ends on, a node that starts a run or files a card, a command or a wait. */
 export const GraphNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The node's name, its step's." }),
   kind: Schema.Literals(NODE_KINDS).annotate({
-    description: 'What the node is: a step, a condition that routes, or a workflow node that starts a run of another workflow.',
+    description:
+      "What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that files the run's card back to the inbox, a command run with no session, or a wait node.",
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition on which the run ends.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),
+  forEach: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The list a workflow node starts one run for each item of, as <step>.<field>; absent on a node that runs once.',
+    }),
+  ),
 });
 export type GraphNode = typeof GraphNode.Type;
 
-/** A Run's graph: where its card leads, every edge, and its nodes on a routed workflow alone. */
+/** A graph of a workflow's steps, a Run's and a Workflow's alike: where its card leads, every edge, and every node with its kind. */
 export const ObjectGraph = Schema.Struct({
   roots: Strings.annotate({ description: "Where the run's card leads: the steps with no after, in the workflow's order." }),
   edges: List(GraphEdge).annotate({ description: 'Every edge between the steps.' }),
-  nodes: Schema.optionalKey(
-    List(GraphNode).annotate({ description: 'Each step with its kind, on a workflow with a condition or a workflow node alone.' }),
-  ),
+  nodes: List(GraphNode).annotate({ description: "Every node with its kind, in the workflow's order, on every graph." }),
 });
 export type ObjectGraph = typeof ObjectGraph.Type;
-
-/** A Workflow's graph: the Run's, with every node and its kind on every workflow, routed or not. */
-export const TypedGraph = Schema.Struct({
-  roots: Strings.annotate({ description: "The steps with no after, in the workflow's order." }),
-  edges: List(GraphEdge).annotate({ description: 'Every edge between the steps.' }),
-  nodes: List(GraphNode).annotate({ description: 'Every node with its kind, on every workflow.' }),
-});
-export type TypedGraph = typeof TypedGraph.Type;

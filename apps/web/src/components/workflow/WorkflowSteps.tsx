@@ -98,7 +98,7 @@ export function WorkflowSteps({ workflow, place = {} }: { workflow: WorkflowList
             waitsFor: step.spec.waitsFor ?? null,
             forEach: node?.forEach ?? step.spec.forEach ?? null,
           });
-          const word = node?.forEach !== undefined ? 'hands off, once each' : NODE_WORDS[kind];
+          const word = node?.forEach !== undefined ? 'hands off, once each' : kind === 'condition' ? '' : NODE_WORDS[kind];
           return (
             <li key={step.name} data-step-row={step.name} className={cn('min-w-0 space-y-2 py-3 @3xl/page:space-y-0', COLUMNS)}>
               <div className="flex min-w-0 items-start gap-2">

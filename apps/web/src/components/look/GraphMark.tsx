@@ -1,7 +1,7 @@
 import type { RunView } from '@/lib/api/judged';
 import type { GraphEdge, RunGraph } from '@/lib/api/graph';
 import type { NodeKind, ObjectGraph, WaitOn } from 'objects';
-import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button as AriaButton } from 'react-aria-components';
 import { Clock, Zap } from 'lucide-react';
 import { edgesOf } from '@/lib/canvas';
@@ -538,8 +538,8 @@ export function MarkOutline({ kind, gate = false, each = false }: { kind: NodeKi
   );
 }
 
-/** Room at the mark's left for what starts a workflow, in pixels: a glyph, and the dotted line that leads from it to the first node. */
-const START_ROOM = 44;
+/** Room at the mark's left for what starts a workflow, in pixels: a glyph, its word at M, and the dotted line to the first node. */
+const START_ROOM = { s: 44, m: 68 } as const;
 
 /**
  * What starts a workflow by itself, at the left of its mark: a glyph for each of `starts` (a bolt, a clock) stacked about the height of
@@ -547,22 +547,23 @@ const START_ROOM = 44;
  */
 function Starts({ starts, y, size }: { starts: readonly MarkStart[]; y: number; size: MarkSize }) {
   const each = size === 'm' ? 36 : 22;
+  const room = START_ROOM[size === 'm' ? 'm' : 's'];
   const top = y - ((starts.length - 1) * each) / 2;
   return (
-    <div data-starts={starts.join(' ')} aria-hidden="false" className="relative shrink-0" style={{ width: START_ROOM }}>
-      <span data-start-lead className="absolute right-0 border-t border-dotted border-outline" style={{ top: y, width: 14 }} />
+    <div data-starts={starts.join(' ')} className="relative shrink-0" style={{ width: room }}>
+      <span data-start-lead className="absolute right-0 border-t border-dotted border-outline" style={{ top: y, width: 12 }} />
       {starts.map((start, i) => (
         <span
           key={start}
           data-start={start}
           role="img"
           aria-label={start === 'cards' ? 'Started by a trigger' : 'Started on a schedule'}
-          className="absolute left-0 flex w-7 flex-col items-center text-on-surface-variant"
-          style={{ top: top + i * each - 9 }}
+          className="absolute left-0 flex flex-col items-center text-on-surface-variant"
+          style={{ top: top + i * each - 9, width: room - 12 }}
         >
           {start === 'cards' ? <Zap size={18} strokeWidth={1.6} /> : <Clock size={18} strokeWidth={1.6} />}
           {size === 'm' && (
-            <Label size="small" component="span" className="mt-0.5 -mx-4 uppercase">
+            <Label size="small" component="span" className="mt-0.5 uppercase">
               {start === 'cards' ? 'Trigger' : 'Schedule'}
             </Label>
           )}
@@ -570,6 +571,22 @@ function Starts({ starts, y, size }: { starts: readonly MarkStart[]; y: number; 
       ))}
     </div>
   );
+}
+
+/** Whether the box scrolls sideways, as its room changes: a box that does is reached by the keyboard, so its whole can be scrolled to. */
+function useScrolls() {
+  const box = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const read = () => setScrolls(el.scrollWidth > el.clientWidth + 1);
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return { box, scrolls };
 }
 
 /**
@@ -592,11 +609,18 @@ export function GraphMark(props: GraphMarkProps) {
   const facts = factsOf(props);
   const { layout } = facts;
   const g = GEOMETRY[size];
+  const { box, scrolls } = useScrolls();
+  const startsDrawn = (props.starts?.length ?? 0) > 0 && size !== 'xs';
   const root = props.workflow?.graph.roots[0];
   const rootY = layout.points.find((point) => point.name === root)?.y ?? layout.height / 2;
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
-      <div className="-my-3 flex max-w-full overflow-x-auto py-3">
+      <div
+        ref={box}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a box that scrolls sideways is reached by the keyboard
+        tabIndex={scrolls ? 0 : undefined}
+        className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
+      >
         {props.starts && props.starts.length > 0 && size !== 'xs' && <Starts starts={props.starts} y={rootY} size={size} />}
         <div
           role="group"

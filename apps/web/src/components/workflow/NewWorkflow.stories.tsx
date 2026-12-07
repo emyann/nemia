@@ -18,19 +18,19 @@ export default meta;
 
 type Story = StoryObj<typeof NewWorkflow>;
 
-/** Offered: the kit's outlined New workflow. */
+/** Offered: New workflow as the list's one filled press. */
 export const Offered: Story = {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: 'New workflow' })).toHaveAttribute('data-variant', 'outlined');
+    await expect(within(canvasElement).getByRole('button', { name: 'New workflow' }).closest('[data-cut-button]')).not.toBeNull();
   },
 };
 
-/** Opened: the kit's text fields, the two places as the kit's radios with neither chosen, Make it held until all are given. */
+/** Opened, in the kit's dialog: its text fields, the two places as radios with neither chosen, Make it held until all are given. */
 export const Opened: Story = {
   play: async ({ canvasElement, userEvent }) => {
-    const part = within(canvasElement);
-    await userEvent.click(part.getByRole('button', { name: 'New workflow' }));
-    await expect(part.getByRole('textbox', { name: 'Workflow name' })).toBeVisible();
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'New workflow' }));
+    const part = within(document.body);
+    await expect(await part.findByRole('textbox', { name: 'Workflow name' })).toBeVisible();
     await expect(part.getByRole('textbox', { name: 'What it is told' })).toBeVisible();
     await expect(part.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toHaveLength(0);
     await expect(part.getByRole('button', { name: 'Make it' })).toBeDisabled();

@@ -557,7 +557,7 @@ export const BuildMStarted: Story = {
 
 /** A workflow's nodes as buttons, as its page wraps them: Tab reaches each step in turn. */
 export const PressableWorkflow: Story = {
-  args: { size: 'm' },
+  args: { size: 's' },
   render: ({ size }) =>
     onCard(
       <GraphMark

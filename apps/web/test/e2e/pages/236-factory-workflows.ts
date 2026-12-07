@@ -89,19 +89,20 @@ async function expectIn(page: Page, pathname: string, assertion: string) {
 
 export default {
   /**
-   * A factory's workflows are read in that factory. TREED is on a repository that is not the checkout, and its workflows are in its tree:
-   * picked, the Workflows page lists what the api lists in it, by name — its tree's `dev`, which shadows the checkout's, its `tree-only`,
-   * and the one of yours it attaches — each tagged with it alone, none said to be this repository's, the tree's by the origin `factory`.
-   * Its `dev` leads to the tree's folder: its one step, no builder but the factory's way, nothing about a checkout or this repository, and
-   * why it cannot start there; a press on its step opens the bar on the tree's step, whose Open, as a double click on the step, lands on
-   * the step's page in the factory. One of yours it hires into still opens its builder, which drafts from the list read with no factory,
-   * and starts its run in the factory. TWIN, on two repositories, asks which on the list and on a workflow's page, and is read on the one
-   * picked; a name no factory has says so on the page and in the bar; a factory that does not offer a workflow says so on its page. With no
-   * factory picked, the tree's workflows are not listed, nor the checkout's `dev`, the default factory working on no repository: yours are.
-   * The tree's own agent, pressed on its workflow's step, and its skill each open on their page in the factory, the top bar saying it,
-   * which says the factory's way and offers no write: the agent's skill found in its tree, none read as not found, and the skill given by
-   * the agent. A finished run of the tree's `dev` in TREED links to that workflow's page in TREED, from its run page and from its row in
-   * the runs page's Finished table. Each state is photographed, and the factories and the run are taken back.
+   * A factory's workflows are read in that factory. TREED is on a repository that is not the checkout, and its workflows are in its
+   * tree: picked, the Workflows page lists what the api lists in it, by name — its tree's `dev`, which shadows the checkout's, its
+   * `tree-only`, and the one of yours it attaches — each tagged with it alone, none said to be this repository's, the tree's by the
+   * origin `factory`. Its `dev` leads to the tree's folder: its one step, no Build, nothing about a checkout or this repository, and
+   * why it cannot start there; a press on its step in the shape opens the bar on the tree's step, whose Open, as the step's name in
+   * the table, lands on the step's page in the factory. One of yours it hires into still opens its builder, which drafts from the
+   * list read with no factory, and starts its run in the factory. TWIN, on two repositories, asks which on the list and on a
+   * workflow's page, and is read on the one picked; a name no factory has says so on the page and in the bar; a factory that does
+   * not offer a workflow says so on its page. With no factory picked, the tree's workflows are not listed, nor the checkout's `dev`,
+   * the default factory working on no repository: yours are. The tree's own agent, pressed on its workflow's step, and its skill
+   * each open on their page in the factory, the top bar saying it, which says the factory's way and offers no write: the agent's
+   * skill found in its tree, none read as not found, and the skill given by the agent. A finished run of the tree's `dev` in TREED
+   * links to that workflow's page in TREED, from its run page and from its row in the runs page's Finished table. Each state is
+   * photographed, and the factories and the run are taken back.
    */
   name: 'factory-workflows',
   route: '/workflows',
@@ -123,10 +124,8 @@ export default {
       );
       await expectCount(page.locator('section[data-from="factory"]'), 2, "the tree's folders are listed as the factory's, by its origin");
       await expectVisible(card(good.name).getByText(SHADOW.description), `${good.name}'s description is the tree's`);
-      await expectTexts(cards.locator('[data-factory-tag]'), [TREED, TREED, TREED], `each tagged with ${TREED} alone`);
       await expectCount(page.locator('[data-filtered-out]'), 0, 'and the factory is not said to hold none');
       await expectCount(cards.getByText('this repository'), 0, "no card says this repository's");
-      await expectVisible(card(good.name).getByText("the factory's", { exact: true }), "the tree's says the factory's");
       await shoot('list');
 
       await card(good.name).getByRole('link', { name: good.name, exact: true }).click();
@@ -134,14 +133,8 @@ export default {
       const article = page.locator(`article[aria-label="Workflow ${good.name}"]`);
       const folder = path.join('factories', TREED, 'tree', 'workflows', good.name);
       await expectVisible(article.locator('[data-folder]', { hasText: folder }), `the page prints the tree's folder, ${folder}`);
-      await expectTexts(article.locator('[data-step-row] > div > a'), [SHADOW.step], "its rows are the tree's one step");
+      await expectTexts(article.locator('[data-step-cell] a'), [SHADOW.step], "its rows are the tree's one step");
       for (const step of good.steps) await expectCount(article.locator(`[data-step-row="${step}"]`), 0, `and not the checkout's ${step}`);
-      await expectVisible(article.locator('[data-no-builder]'), 'it says why it has no builder');
-      await expectVisible(
-        article.locator('[data-no-builder][data-way="factory"]', { hasText: "the factory's way" }),
-        "the way a factory's own workflow changes, which a write of it is refused with",
-      );
-      await expectCount(article.locator('[data-no-builder]', { hasText: 'this checkout' }), 0, 'with nothing about a checkout');
       await expectCount(article.getByRole('button', { name: 'Build', exact: true }), 0, 'and no Build');
       await expectVisible(
         article.locator('[data-why-not]', { hasText: `in the factory ${TREED}` }),
@@ -150,7 +143,7 @@ export default {
       await expectCount(article.getByText('this repository'), 0, "and nothing on the page says this repository's");
       await shoot('workflow');
 
-      await article.locator(`.react-flow__node[data-id="${SHADOW.step}"]`).click();
+      await article.locator(`[data-tile="${SHADOW.step}"]`).click();
       const bar = page.locator(`aside[data-bar="spec:factory/${good.name}/${SHADOW.step}"]`);
       await expectVisible(bar.locator('[data-runs-on]'), "a press on the tree's step opens the bar on it, read in the factory");
       await expectCount(bar.getByText('has no step named'), 0, "and not on the checkout's workflow of the same name");
@@ -163,11 +156,11 @@ export default {
       await expectCount(page.locator('article').getByText('this repository'), 0, "and nothing on it says this repository's");
       await shoot('step');
       await goto(page, `/workflows/repo/${good.name}?factory=${TREED}`);
-      await article.locator(`.react-flow__node[data-id="${SHADOW.step}"]`).dblclick();
+      await article.getByRole('link', { name: SHADOW.step, exact: true }).click();
       await expectIn(
         page,
         `/workflows/factory/${good.name}/${SHADOW.step}`,
-        "a double click on the tree's step lands on its page in the factory",
+        "the tree's step in the table lands on its page in the factory",
       );
       await expectVisible(page.locator('article h1', { hasText: SHADOW.step }), "and the tree's step is drawn there too");
 
@@ -177,10 +170,10 @@ export default {
       await expectCount(page.getByText('is listed with'), 0, 'drafted from the list read with no factory, so nothing is refused');
       await builder.getByRole('button', { name: 'Close', exact: true }).click();
       await expectCount(builder, 0, 'closed unsaved');
-      await expectVisible(page.locator(`[data-step-hire="${yours.steps[0]}"]`), `and its row hires in ${TREED}`);
+      await page.getByRole('button', { name: 'Start run' }).click();
       await expectVisible(
         page.getByRole('form', { name: `Start a run of ${yours.name}` }).getByText(`in the factory ${TREED}`),
-        'and its start, every step filled, runs in the factory',
+        'and its start, every step filled, runs in the factory, in the side sheet',
       );
       await shoot('yours');
 

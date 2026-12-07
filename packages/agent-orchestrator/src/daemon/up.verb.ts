@@ -381,8 +381,8 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
  * (`frozenSweep`). On another, once the first pass has answered, an archive install asks for the newest release every six hours
- * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads what this one writes,
- * never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list of volumes
+ * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release that reads
+ * what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved first into one list of volumes
  * (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's credential in place (`credentialKept`), so the
  * person's `nemia` on this machine presents a token with nothing typed. Before the engine holds anything it puts the store's tools
  * folder first on its own PATH, its place's tools after it and their variables set (`toolsOnPath`), and adopts each harness a release

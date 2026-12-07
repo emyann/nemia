@@ -13,10 +13,17 @@ import { app, runtime } from '../src/app.ts';
 import type { ApiEnv, ApiRuntime } from '../src/layer.ts';
 import { Engine } from '../src/store.ts';
 
-/** Whether a request reads the runs' list: a GET of a path that ends in `/runs`, or any call of the MCP port. */
+/**
+ * Whether a request reads what the status records answer: the runs' list (a GET of a path that ends in `/runs`), the cards' list or one
+ * card (a GET of `/cards` or `/cards/<name>`), whose state is its run's recorded phase, or any call of the MCP port.
+ */
 const readsRuns = (request: Request) => {
   const { pathname } = new URL(request.url);
-  return (request.method === 'GET' && /\/runs\/?$/.test(pathname)) || pathname.startsWith('/mcp') || pathname.startsWith('/api/mcp');
+  return (
+    (request.method === 'GET' && /\/(runs|cards(\/[^/]+)?)\/?$/.test(pathname)) ||
+    pathname.startsWith('/mcp') ||
+    pathname.startsWith('/api/mcp')
+  );
 };
 
 /**

@@ -135,7 +135,8 @@ const STORE_BOTTOM = [
  * line of it the deliverer's file decodes a kept digest with, so the two cannot drift; and the releases' folders, on no store file
  * (`release.store.ts`), which an archive's download and the store's floor are kept beside (`archive.store.ts`). No other store file is
  * imported by another but the frozen store's reader of the layout of before (`former.store.ts`, on the run store and the folders' files,
- * which `frozen.store.ts`'s `runHomeAt` reads a run's own copy of its home through), so the tree has no cycle; outside the store, the client and the verbs beneath the CLI alone import them.
+ * which `frozen.store.ts`'s `runHomeAt` reads a run's own copy of its home through), so the tree has no cycle; outside the
+ * store, the client and the verbs beneath the CLI alone import them.
  */
 const STORE_SHARED: Record<string, readonly string[]> = {
   'src/record/places.store.ts': [],

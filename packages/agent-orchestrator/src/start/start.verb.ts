@@ -687,7 +687,7 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
     return { agents, workflow, carried, dependencies, homeFiles };
   } catch (err) {
     throw Object.assign(
-      new Error(`${what} — ${(err as Error).message}. Nothing was started: start it again once that directory can be written.`),
+      new Error(`${what} — ${(err as Error).message}. Nothing was started: put right what it names and start it again.`),
       { exitCode: 1 },
     );
   }

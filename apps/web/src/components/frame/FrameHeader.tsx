@@ -1,3 +1,4 @@
+import { FRAME_AREA } from '@/lib/classes';
 import { FactoryMark, PageName } from '@/components/look';
 import { Body, Link } from '@/components/ui/ds';
 import { useListedFactories } from '@/lib/useFactoryLines';
@@ -39,7 +40,9 @@ function FactoryCrumb({ factory }: { factory: string }) {
  * mark and name leading to its Runs, and a slash (`FactoryCrumb`); then the page's name (`PageName`, `pageNameOf`), none on an address
  * no route has; and at its right the one filled press of a list page: New card on an Inbox's list (`inboxListOf`), Start a run on a
  * factory's Runs (`runsListOf`). On a narrow screen the menu button that opens the drawer comes first, and Nemia's face beside it
- * (`HerFace`), the sidebar that holds it elsewhere being a drawer there. The machine's gauges and the pause stand in the machine bar at
+ * (`HerFace`), the sidebar that holds it elsewhere being a drawer there. The row shares the content area's edges
+ * (`FRAME_AREA`), while the head's background spans the column. The machine's gauges and the pause stand in the machine bar
+ * at
  * the window's foot (`MachineBar`).
  */
 export function FrameHeader({ path }: { path: string }) {
@@ -49,21 +52,23 @@ export function FrameHeader({ path }: { path: string }) {
   const inbox = inboxListOf(path);
   const runs = runsListOf(path);
   return (
-    <header data-frame-header className="z-20 flex h-(--frame-top) shrink-0 items-center gap-3 bg-background px-6 max-md:px-3">
-      {narrow && <MenuButton />}
-      {narrow && <HerFace path={path} />}
-      {name && factory !== undefined && <FactoryCrumb factory={factory} />}
-      {name && <PageName>{name}</PageName>}
-      {inbox && (
-        <span className="ml-auto self-end">
-          <NewCard factory={inbox.factory} />
-        </span>
-      )}
-      {runs && (
-        <span className="ml-auto self-end">
-          <RunsStart name={runs.factory} />
-        </span>
-      )}
+    <header data-frame-header className="z-20 h-(--frame-top) shrink-0 bg-background px-6 max-md:px-3">
+      <div className={`${FRAME_AREA} flex h-full items-center gap-3`}>
+        {narrow && <MenuButton />}
+        {narrow && <HerFace path={path} />}
+        {name && factory !== undefined && <FactoryCrumb factory={factory} />}
+        {name && <PageName>{name}</PageName>}
+        {inbox && (
+          <span className="ml-auto self-end">
+            <NewCard factory={inbox.factory} />
+          </span>
+        )}
+        {runs && (
+          <span className="ml-auto self-end">
+            <RunsStart name={runs.factory} />
+          </span>
+        )}
+      </div>
     </header>
   );
 }

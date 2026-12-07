@@ -247,11 +247,11 @@
     },
     {
       "term": "Frame grid",
-      "meaning": "the one grid every page's column lays out on, with the same edges and gutters (`--frame-gutter`) by the column's width: four, eight then twelve columns (`apps/web/src/components/frame/FrameGrid.tsx`)."
+      "meaning": "the one grid every page's column lays out on, with the same edges and gutters (`--frame-gutter`) by the column's width: four, eight then twelve columns, fluid up to `--frame-max` (128rem) and centred in the column past it (`apps/web/src/components/frame/FrameGrid.tsx`)."
     },
     {
       "term": "Page span",
-      "meaning": "how much of the frame grid a route takes, its `staticData.frame`: `wide` the whole of it, `reading` its left, its lines stopping at `--frame-measure` (48rem), `bleed` the whole column with no grid.",
+      "meaning": "how much of the frame grid a route takes, its `staticData.frame`: `wide` the whole of it, `reading` its measure, `--frame-measure` (48rem), centred in it, `bleed` the whole column with no grid.",
       "type": "PageSpan"
     },
     {

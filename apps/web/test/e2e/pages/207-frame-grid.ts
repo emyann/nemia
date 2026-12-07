@@ -15,6 +15,26 @@ const spanOf = (page: Page) =>
       return { x: box.x, width: box.width };
     });
 
+/** The content area (the frame grid), the span in it, the column and the head's page name, as drawn now. */
+const areaOf = (page: Page) =>
+  page.evaluate(() => {
+    const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const grid = rect('[data-frame-grid]');
+    const span = rect('[data-frame-span]');
+    const main = rect('main[data-frame-page]');
+    return {
+      left: grid.left,
+      right: grid.right,
+      width: grid.width,
+      spanLeft: span.left,
+      spanRight: span.right,
+      spanWidth: span.width,
+      mainLeft: main.left,
+      mainRight: main.right,
+      nameLeft: document.querySelector('[data-frame-header] [data-page-name-text]')?.getBoundingClientRect().left ?? NaN,
+    };
+  });
+
 /** The pixels the menu may move the content by: none, within a half pixel of rounding. */
 const SAME = 0.5;
 
@@ -36,7 +56,10 @@ async function movesNothing(page: Page, what: string, open: () => Promise<void>,
   }
 }
 
-/** The content takes the window's width, the reading span stops at its measure, the bar and the lane stand as the frame puts them. */
+/**
+ * The content takes the window's width up to --frame-max and is centred past it, the reading span centres its measure, the
+ * bar and the lane stand as the frame puts them.
+ */
 async function frameFits(from: Page) {
   const browser = await launch('classic');
   try {
@@ -86,14 +109,44 @@ async function frameFits(from: Page) {
     const narrow = (await spanOf(page)).width;
     await page.setViewportSize({ width: 2560, height: 800 });
     await idle(page);
-    const wide = (await spanOf(page)).width;
-    if (wide <= narrow || wide <= 896)
-      throw new Refused(`the content is ${narrow} wide at 1280 and ${wide} at 2560: it grows with the window past 896`);
+    const area = await areaOf(page);
+    if (area.width <= narrow || Math.abs(area.width - 2048) > 1)
+      throw new Refused(`the content is ${narrow} wide at 1280 and ${area.width} at 2560: it stops at 2048, --frame-max`);
+    if (Math.abs(area.left - area.mainLeft - (area.mainRight - area.right)) > 1)
+      throw new Refused(`the content is not centred in the column at 2560 — ${JSON.stringify(area)}`);
+    if (Math.abs(area.nameLeft - area.left) > 1)
+      throw new Refused(`the page's name starts at ${area.nameLeft}, the content at ${area.left}`);
+    if (photographing) await photograph(page, path.join(OUT, `frame-grid-inbox-2560-${await themeOf(page)}.png`));
+
+    await page.goto(new URL('/library', from.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    const library = await areaOf(page);
+    const tab = await page
+      .getByRole('tab')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().left);
+    if (Math.abs(tab - library.left) > 1) throw new Refused(`the first tab starts at ${tab}, the content at ${library.left}`);
+    if (photographing) await photograph(page, path.join(OUT, `frame-grid-library-2560-${await themeOf(page)}.png`));
+
+    await page.goto(new URL('/factories/default/runs', from.url()).href, { waitUntil: 'load' });
+    await idle(page);
+    const start = await page
+      .getByRole('button', { name: /^Start a run/ })
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().right);
+    const runs = await page
+      .locator('[data-frame-grid]')
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().right);
+    if (Math.abs(start - runs) > 1) throw new Refused(`Start a run ends at ${start}, the Runs page's grid at ${runs}`);
+    if (photographing) await photograph(page, path.join(OUT, `frame-grid-runs-2560-${await themeOf(page)}.png`));
 
     await page.goto(new URL('/nemia', from.url()).href, { waitUntil: 'load' });
     await idle(page);
-    const reading = (await spanOf(page)).width;
-    if (reading > 768) throw new Refused(`the reading span is ${reading} wide at 2560, past its 48rem measure`);
+    const reading = await areaOf(page);
+    if (reading.spanWidth > 768) throw new Refused(`the reading span is ${reading.spanWidth} wide at 2560, past its 48rem measure`);
+    if (Math.abs(reading.spanLeft - reading.mainLeft - (reading.mainRight - reading.spanRight)) > 1)
+      throw new Refused(`the reading span is not centred at 2560 — ${JSON.stringify(reading)}`);
     const select = page.locator('[data-nemia-role] button').first();
     await movesNothing(
       page,

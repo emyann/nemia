@@ -174,7 +174,7 @@ export const informedAndObserved = Effect.fn('informedAndObserved')(function* (
  * What a reconcile of a batch of runs tells the controller: when each run judged next changes by the clock alone, which runs another's
  * status frees, and whether the store step is due.
  */
-export type Reconciled = {
+type Reconciled = {
   /**
    * Each run judged, by id, and the first moment only the clock changes its judgement (`Advanced.wakeAt`), null where none stands: the
    * controller arms the run's timer at it, or takes the timer back.

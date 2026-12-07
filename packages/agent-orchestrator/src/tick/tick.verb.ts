@@ -164,7 +164,7 @@ export type TickPlan = { ids: readonly string[] | 'open'; engine: boolean; store
  * named after the step's last tick (`named`); and whether the step ended with the runtime still moving (`moved`), which the controller
  * ticks again after its floor.
  */
-export type Stepped = {
+type Stepped = {
   pass: Pass;
   judgedAt: number;
   wakes: ReadonlyMap<string, readonly number[]>;

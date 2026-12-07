@@ -38,7 +38,7 @@ fs.mkdirSync(REPO, { recursive: true });
 const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 
 /** What the engine's own pass reports when nothing is moved. */
-const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
+const QUIET: { dueInMs?: number } & Record<string, unknown> = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
 
 /** A task the engine's pass reports admitted and not yet started: the move that holds the loop at its floor. */
 const ADMITTED = { id: 'task-1', admission: 'admitted' };
@@ -294,6 +294,21 @@ test('a run held by another is reconciled as soon as that run’s status changes
       bell: clock.bell,
     });
     assert.ok(passes() > before);
+  });
+});
+
+test('the runtime’s own next move arms the engine’s timer: it is ticked at that instant on the clock, and not before', WAITED, async (t) => {
+  emptyRuns(ROOT);
+  await controlled(t, [{ dueInMs: 5_000 }, {}], async ({ clock, passes, ticks }) => {
+    await until(t, () => passes() === 1 && clock.asked.includes(250), 'the first step done, the timer armed', {
+      bell: clock.bell,
+    });
+    assert.equal(ticks(), 1);
+    await clock.adjust(4_999);
+    assert.equal(passes(), 1, 'a millisecond before its instant, no step');
+    await clock.adjust(1);
+    await until(t, () => passes() === 2, 'the step at its instant', { bell: clock.bell });
+    assert.equal(ticks(), 2, 'which ticked the runtime');
   });
 });
 

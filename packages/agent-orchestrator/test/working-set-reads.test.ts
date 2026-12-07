@@ -186,15 +186,13 @@ test(
       Effect.gen(function* () {
         const door = counted(yield* RunDoor, calls) as typeof RunDoor.Service;
         yield* Effect.forkChild(
-          runController('4 seconds', { repo: ROOT }, Effect.void, () => Effect.sync(() => void passes++)).pipe(
+          runController({ repo: ROOT }, Effect.void, () => Effect.sync(() => void passes++)).pipe(
             Effect.provide(clock.layer),
             Effect.provideService(StoreWrites, hub),
             Effect.provideService(RunDoor, door),
           ),
         );
-        yield* Effect.promise(() =>
-          until(t, () => passes >= 1 && clock.asked.includes(1_000), 'the first pass done', { bell: clock.bell }),
-        );
+        yield* Effect.promise(() => until(t, () => passes >= 1 && clock.asked.includes(250), 'the first pass done', { bell: clock.bell }));
         const recorded = new Map([...(yield* statusSnapshot()).entries].map(([id, entry]) => [id, entry.row.phase]));
         const read = Effect.gen(function* () {
           yield* readinessOf();

@@ -19,9 +19,9 @@
 import { Context, Effect, Exit, Latch, Layer, Scope, type Duration } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { watchStart } from '../keyspace/keyspace.ts';
+import { watchStart } from '../keyspace/index.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import type { KindChange } from '../list-watch/kind-watch.ts';
+import type { KindChange } from '../list-watch/index.ts';
 import { runMetadataOf } from '../object/run.verb.ts';
 import { paced } from '../forget/prune/free.verb.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';

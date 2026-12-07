@@ -10,7 +10,7 @@
  * made from a template, its tree written by hand, and the run its session's token names planted as a record (`pr-run`, its one step
  * `design` running as the engine's task `TASK`).
  */
-import { root } from '../../test/harness.ts';
+import { root, userToken } from '../../test/harness.ts';
 import { beforeAll, describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -528,5 +528,60 @@ describe('the proposals asked as a Table: a row per proposal, none of its object
         'and, unbounded, carries its proposed objects whole',
       );
     }
+  });
+});
+
+describe('an applied proposal is undone by a new proposal of the caller, which waits for approval as any other', () => {
+  let applied!: Proposal;
+  let undone!: Proposal;
+  let after!: string;
+  beforeAll(async () => {
+    sessionRunning();
+    const made = await ask(`${ns}/proposals`, 'POST', { title: 'A change', objects: [await devChanged('Plan it twice.\n')] });
+    assert.equal(made.status, 201);
+    const name = ((await made.json()) as Proposal).metadata.name;
+    const approved = await ask(`${ns}/proposals/${name}/approve`, 'POST', {});
+    applied = (await approved.json()) as Proposal;
+    assert.equal(applied.status.phase, 'applied', applied.status.message);
+    after = planText();
+    const res = await ask(`${ns}/proposals/${name}/undo`, 'POST', {}, token);
+    assert.equal(res.status, 201);
+    undone = (await res.json()) as Proposal;
+  });
+  test('waiting, titled for the proposal, proposed by the session, its object the one before at the version served now', async () => {
+    assert.equal(undone.status.phase, 'waiting');
+    assert.equal(undone.spec.title, `Undo ${applied.metadata.name}`);
+    assert.deepEqual(undone.status.proposedBy, { agent: 'implementer', run: RUN, step: 'design' });
+    assert.deepEqual(undone.spec.objects[0]?.spec, applied.status.before?.[0]?.spec);
+    const now = (await (await app().request(`${ns}/workflows/dev`)).json()) as { metadata: { resourceVersion?: string } };
+    assert.equal(undone.spec.objects[0]?.metadata.resourceVersion, now.metadata.resourceVersion);
+    assert.equal(planText(), after, 'nothing is written until it is approved');
+  });
+  test("a title and a body given are the new proposal's", async () => {
+    const res = await ask(`${ns}/proposals/${applied.metadata.name}/undo`, 'POST', { title: 'Put dev back', body: 'Why.' });
+    assert.equal(res.status, 201);
+    const made = (await res.json()) as Proposal;
+    assert.equal(made.spec.title, 'Put dev back');
+    assert.equal(made.spec.body, 'Why.');
+  });
+  test('REFUSED: an undo of a proposal that is waiting is 409', async () => {
+    const res = await ask(`${ns}/proposals/${undone.metadata.name}/undo`, 'POST', {});
+    assert.equal(res.status, 409);
+  });
+});
+
+describe('who may ask an undo is who may propose, no wider', () => {
+  test('REFUSED 403 ungranted: a user bound to view is refused create and undo alike; a user bound to edit passes both gates', async () => {
+    const view = userToken('proposals-view', 'proposals-view', 'view');
+    const edit = userToken('proposals-edit', 'proposals-edit', 'edit');
+    const create = { title: 'A change', objects: [await devChanged('Gated.\n')] };
+    const answers = async (bearer: string) => [
+      (await ask(`${ns}/proposals`, 'POST', create, bearer)).status,
+      (await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, bearer)).status,
+    ];
+    assert.deepEqual(await answers(view), [403, 403]);
+    assert.deepEqual(await answers(edit), [201, 404]);
+    const refused = await ask(`${ns}/proposals/nothing-here/undo`, 'POST', {}, view);
+    assert.equal(((await refused.json()) as { reason?: string }).reason, 'ungranted');
   });
 });

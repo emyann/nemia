@@ -6,8 +6,9 @@
  *
  * The runs: `a-done`, the diamond's top, its step signed off and its result branch merged into main; `b-running`, started after it and
  * still working, its branch not merged; `c-cancelled`, called off before anything of it was filed; `x-failed`, whose one step failed.
- * Their children, none filed: `d-waits`, `e-cancelled-parent`, `f-no-such-parent`,
- * `g-parents-done`, `h-failed-parent`; and `i-started`, a child that started, whose parents are never read again. Their tasks' journals,
+ * `y-failed-asks`, whose `implement` failed and whose gated `plan` signed off: it failed, and waits on a person at its gate.
+ * Their children, none filed: `d-waits`, `e-cancelled-parent`, `f-no-such-parent`, `g-parents-done`, `h-failed-parent`,
+ * `j-asking-parent`; and `i-started`, a child that started, whose parents are never read again. Their tasks' journals,
  * which the engine's views read, say `b-running` and `i-started` were filed an hour and more after they were created, as a run started
  * `--after` runs is once they land, and `a-done` and `x-failed` when they were created; the engine's feed holds none of it. A pass has
  * read where their branches stand (`passStanding`), which the list reads off `standing.json`.
@@ -111,7 +112,7 @@ const workflow = [{ name: 'implement', after: [], body: 'Implement it.', harness
  * Writes run `id`'s record, one `implement` step frozen on it; `cancelledAt` marks it cancelled as `nemia cancel` does, in a file of its
  * own beside the record.
  */
-function writeRun(id: string, fields: { after?: string[]; steps?: object; cancelledAt?: string } = {}) {
+function writeRun(id: string, fields: { after?: string[]; steps?: object; cancelledAt?: string; workflow?: object[] } = {}) {
   const { cancelledAt, ...rest } = fields;
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantRecord(
@@ -152,12 +153,28 @@ journal('t-x', [
   { kind: 'settled', at, outcome: 'failed' },
 ]);
 writeRun('x-failed', { steps: { implement: { taskId: 't-x', workspace: repo, branch: 'wf/x-failed/implement' } } });
+journal('t-y', [
+  filed(),
+  { kind: 'starting', at, attempt: 1 },
+  { kind: 'spawned', at, attempt: 1 },
+  { kind: 'ended', at, attempt: 1, sessionId: 'ae/t-y/1', observed: 'failed', reason: 'harness' },
+  { kind: 'settled', at, outcome: 'failed' },
+]);
+signedOff('t-y-plan');
+writeRun('y-failed-asks', {
+  workflow: [...workflow, { name: 'plan', after: [], body: 'Plan it.', harness: 'codex', gate: true }],
+  steps: {
+    implement: { taskId: 't-y', workspace: repo, branch: 'wf/y-failed-asks/implement' },
+    plan: { taskId: 't-y-plan', workspace: repo, branch: 'wf/y-failed-asks/plan' },
+  },
+});
 
 writeRun('d-waits', { after: ['a-done', 'b-running'] });
 writeRun('e-cancelled-parent', { after: ['c-cancelled'] });
 writeRun('f-no-such-parent', { after: ['no-such-run'] });
 writeRun('g-parents-done', { after: ['a-done'] });
 writeRun('h-failed-parent', { after: ['x-failed'] });
+writeRun('j-asking-parent', { after: ['y-failed-asks'] });
 working('t-i', filedI);
 writeRun('i-started', { after: ['b-running'], steps: { implement: { taskId: 't-i', workspace: repo, branch: 'wf/i-started/implement' } } });
 await runWith(engine(ENV), passStanding(runsNow(root).runs.list()));
@@ -216,6 +233,11 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       assert.equal(runs.get('f-no-such-parent')!.waiting?.word, 'waiting on no-such-run (no such run)');
       assert.deepEqual(runs.get('h-failed-parent')!.waiting?.runs, [{ run: 'x-failed', missing: false, cancelledAt: null, failed: true }]);
       assert.equal(runs.get('h-failed-parent')!.waiting?.word, 'waiting on x-failed (failed)');
+      assert.equal(
+        runs.get('h-failed-parent')!.waiting?.waitingOnYou,
+        true,
+        'nothing of x-failed asks a person: acting here is the way out',
+      );
 
       assert.deepEqual(
         [runs.get('g-parents-done')!.after, runs.get('g-parents-done')!.waiting],
@@ -230,6 +252,18 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       assert.deepEqual([runs.get('a-done')!.after, runs.get('a-done')!.waiting], [[], null], 'started without --after');
     },
   );
+  s.test(
+    'a parent that failed and asks its own person waits on them once: its child waits on the run, named, and asks nothing of anyone',
+    async () => {
+      const runs = await listedRuns();
+      const y = runs.get('y-failed-asks')!;
+      assert.deepEqual([y.status, y.waitingOnYou], ['failed', ['plan']], 'the parent failed, and waits on you at its gate');
+      const j = runs.get('j-asking-parent')!;
+      assert.deepEqual(j.waiting?.runs, [{ run: 'y-failed-asks', missing: false, cancelledAt: null, failed: false }]);
+      assert.equal(j.waiting?.word, 'waiting on y-failed-asks');
+      assert.deepEqual([j.waiting?.waitingOnYou, j.waitingOnYou], [false, []], 'the child waits on the run, not on you');
+    },
+  );
   s.test("the list's words and waits are `list`'s, run by run — and `advice` is `waitAdvice` over them, `word` `waitWord`", async () => {
     const runs = await listedRuns();
     const e = engine(ENV);
@@ -239,6 +273,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
       'f-no-such-parent',
       'g-parents-done',
       'h-failed-parent',
+      'j-asking-parent',
       'i-started',
       'a-done',
       'b-running',
@@ -268,7 +303,10 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
     async () => {
       const runs = await listedRuns();
       const moving = Object.fromEntries(
-        ['d-waits', 'g-parents-done', 'e-cancelled-parent', 'f-no-such-parent', 'h-failed-parent'].map((id) => [id, runs.get(id)!.moving]),
+        ['d-waits', 'g-parents-done', 'e-cancelled-parent', 'f-no-such-parent', 'h-failed-parent', 'j-asking-parent'].map((id) => [
+          id,
+          runs.get(id)!.moving,
+        ]),
       );
       assert.deepEqual(moving, {
         'd-waits': true,
@@ -276,6 +314,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
         'e-cancelled-parent': false,
         'f-no-such-parent': false,
         'h-failed-parent': false,
+        'j-asking-parent': true,
       });
       for (const id of Object.keys(moving))
         assert.deepEqual(
@@ -324,7 +363,7 @@ describe('a run waiting on runs, read on the list, its page and its decision as 
   s.test('the decision of a run waiting on runs is `waiting`, and nothing else: what `nemia decide` prints for it', async () => {
     const runs = await listedRuns();
     const e = engine(ENV);
-    for (const id of ['d-waits', 'e-cancelled-parent', 'h-failed-parent']) {
+    for (const id of ['d-waits', 'e-cancelled-parent', 'h-failed-parent', 'j-asking-parent']) {
       const res = await app.request(`/api/runs/${id}/decision`);
       assert.equal(res.status, 200);
       const body = (await res.json()) as RunDecision;

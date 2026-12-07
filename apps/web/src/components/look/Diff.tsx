@@ -1,5 +1,6 @@
 import type { DiffRow } from '../../../contracts/diff-rows.contract.ts';
 import { Body } from '@/components/ui/ds';
+import { squaresOf } from '@/lib/diffSquares';
 import { cn } from '@/lib/utils';
 
 /** The mark of a row in its own column, none for a kept row, a header or a run left out. */
@@ -89,6 +90,31 @@ export function DiffCount({ added, removed }: { added: number; removed: number }
     <span data-diff-count className="shrink-0 font-mono tabular-nums">
       <span className={added > 0 ? 'text-diff-added-mark' : 'text-on-surface-variant'}>+{added}</span>{' '}
       <span className={removed > 0 ? 'text-diff-removed-mark' : 'text-on-surface-variant'}>−{removed}</span>
+    </span>
+  );
+}
+
+/**
+ * A diff's lines as five squares, each count's share of them in its tint's mark and the rest in the quiet rung (`squaresOf`): the bar of
+ * an object chip. It says nothing aloud: `DiffCount` beside it says the numbers.
+ * @param props.added The lines added.
+ * @param props.removed The lines removed.
+ */
+export function DiffSquares({ added, removed }: { added: number; removed: number }) {
+  const shared = squaresOf(added, removed);
+  const squares = [0, 1, 2, 3, 4].map((at) => (at < shared.added ? 'added' : at < shared.added + shared.removed ? 'removed' : 'rest'));
+  return (
+    <span aria-hidden="true" data-diff-squares className="inline-flex gap-px">
+      {squares.map((square, at) => (
+        <span
+          key={at}
+          data-square={square}
+          className={cn(
+            'size-1.5',
+            square === 'added' ? 'bg-diff-added-mark' : square === 'removed' ? 'bg-diff-removed-mark' : 'bg-outline-variant',
+          )}
+        />
+      ))}
     </span>
   );
 }

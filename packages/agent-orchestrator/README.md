@@ -2999,7 +2999,9 @@ with the tick doing the waiting: A succeeds, B and C start, and D starts once bo
   Whatever the parent did not merge is not in that base.
 - **Once a step is filed, the parents are never read again.** The gate applies only to a run with nothing filed.
 - **A run that failed or was cancelled keeps its waiters waiting**, and they wait on you: a person retries it (`wf retry`), or
-  releases its waiters with `wf release <run>`. The release is a marker beside the record, written once and never taken back;
+  releases its waiters with `wf release <run>`. Not while the failed run itself asks something of a person (a step of it at its
+  gate, on a check that refused, on its question): the person acts on it there, once, and its waiters wait on it as on a run at work
+  (`waitsOf`). A hold reads its runs as before. The release is a marker beside the record, written once and never taken back;
   `wf release` of a run that has succeeded, or was released already, is refused.
 
 `wf get runs` shows the wait on each root, where `waiting` would be: `waiting on a-1x2y`, naming every parent

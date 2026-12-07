@@ -125,6 +125,36 @@ describe('`waitsOf` says why a parent may never succeed — no such run, cancell
   });
 });
 
+describe('`waitsOf` of a parent that asks its own person: the child waits on the run, and the person acts on the parent once', () => {
+  const at = '2026-09-14T10:00:00Z';
+  const parents: Record<string, ParentRun> = {
+    'g-1': { record: record('g-1'), standing: { kind: 'waiting', on: 'awaiting approval' }, asks: true },
+    'f-2': { record: record('f-2'), standing: { kind: 'yours', why: 'failed' }, asks: true },
+    'f-3': { record: record('f-3'), standing: { kind: 'yours', why: 'failed' }, asks: false },
+    'c-4': { record: record('c-4', { cancelledAt: at }), standing: { kind: 'yours', why: 'cancelled' } },
+  };
+  const parentOf = (id: string) => parents[id] ?? ({ standing: { kind: 'yours', why: 'missing' } } satisfies ParentRun);
+  const waitsAfter = (parent: string) => waitsOf(run({ implement: null }, { id: 'c-1', after: [parent] }), parentOf);
+  const onYou = (parent: string) => waitAdvice(run({ implement: null }, { id: 'c-1' }), waitsAfter(parent)).includes('yours to resolve');
+  const cases: Array<[string, string, Wait[], boolean]> = [
+    ['a parent at its gate', 'g-1', [{ run: 'g-1' }], false],
+    ['a parent that failed and asks its person (a check that refused, a step at its gate)', 'f-2', [{ run: 'f-2' }], false],
+    ['a parent that failed with nothing of it asking', 'f-3', [{ run: 'f-3', failed: true }], true],
+    ['a parent called off', 'c-4', [{ run: 'c-4', cancelledAt: at }], true],
+    ['a parent the store lacks', 'x-5', [{ run: 'x-5', missing: true }], true],
+  ];
+  for (const [what, parent, waits, yours] of cases) {
+    test(`${what}: ${yours ? 'the child waits on you' : 'the child waits on the run'}`, () => {
+      assert.deepEqual(waitsAfter(parent), waits);
+      assert.equal(onYou(parent), yours);
+    });
+  }
+  test('a hold until a failed run that asks its person is read as before: the hold reads `holdsOf`, not this', () => {
+    const held = { ...run({ implement: null }, { id: 'h-1' }), hold: { at, until: ['f-2'] } } as Parameters<typeof holdsOf>[0];
+    assert.deepEqual(holdsOf(held, parentOf), [{ run: 'f-2', failed: true }]);
+  });
+});
+
 describe('`waitStanding`: a wait on a run is released by its success or by a person, and read from no branch', () => {
   const rows: Array<[string, Parameters<typeof waitStanding>[0], ReturnType<typeof waitStanding>]> = [
     ['a run the store lacks is yours, as missing', { known: false, status: null, released: false }, { kind: 'yours', why: 'missing' }],

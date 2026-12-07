@@ -246,7 +246,8 @@ export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished', WaitWords> = {
  * is named), a run slot, a hold until a run succeeds (`until` and `succeeds` around its id, and after it why it never succeeds where it
  * will not:
  * called off, not in the store, failed), a step past its cap; a held row's hold line (`noWhy` where its person said no why, `by`
- * before who they said they are); and on hover, its round of its rounds, its budget's ring and how many runs wait on it.
+ * before who they said they are); how many more runs a wait names after the one it says (`+2`); and on hover, its round of its
+ * rounds, its budget's ring and how many runs wait on it.
  */
 export const NOW_WORDS = {
   waitsOn: 'waits on',
@@ -261,6 +262,7 @@ export const NOW_WORDS = {
   over: (cap: string) => `over its ${cap}`,
   round: (at: number, of: number) => `round ${at} of ${of}`,
   ring: (spent: string, cap: string) => `its step: ${spent} of its ${cap} cap`,
+  more: (count: number) => `+${count}`,
   waitedBy: (count: number) => (count === 1 ? 'a run waits on it' : `${count} runs wait on it`),
   inHand: (who: string) => `· ${who} has it`,
   hasIt: (who: string) => `${who} has it in hand`,

@@ -18,6 +18,7 @@ import {
   RoleSpec,
   McpServerSpec,
   ProposalCreate,
+  type ProposalUndo,
   RESOURCE_PLURALS,
   SkillSpec,
   WorkflowSpec,
@@ -344,15 +345,32 @@ export const proposeProgram = Effect.fn('proposeProgram')(function* (
 });
 
 /**
+ * What a refused undo says of a proposal not applied, naming the command that declines it where it waits, else the one that reads it.
+ * @param factory The factory the proposal is in.
+ * @param name The proposal asked to be undone.
+ * @param phase The phase it stands in.
+ */
+const notAppliedMessage = (factory: string, name: string, phase: keyof typeof PROPOSAL_OFFERS) =>
+  PROPOSAL_OFFERS[phase].decline
+    ? `${name} has not applied, so there is nothing to undo: decline it, \`nemia proposals decline ${name} -n ${factory}\`.`
+    : `${name} is ${phase}, not applied, so there is nothing to undo: see it, \`nemia get proposal ${name} -n ${factory} -o yaml\`.`;
+
+/**
  * The undo of the proposal `name` of `factory`, proposed by `caller` as a new proposal: each object it changed put back as `before` holds
- * it, at the version it is served at now, and each object it made removed. Refused: a proposal not applied (`Conflict`), and as
- * `proposeProgram` refuses the undo.
+ * it, at the version it is served at now, and each object it made removed, titled `Undo <name>` where `asked` gives no title. Refused: a
+ * proposal not applied (`Conflict`, naming the command that declines or reads it), and as `proposeProgram` refuses the undo.
+ * @param caller Who proposes the undo.
+ * @param factory The factory whose proposal is undone.
+ * @param name The proposal undone.
+ * @param place Where the definitions are judged and applied.
+ * @param asked The title and the body of the new proposal, each optional.
  */
 export const undoProgram = Effect.fn('undoProgram')(function* (
   caller: ProposalCaller,
   factory: string,
   name: string,
   place: ProposalPlace,
+  asked: ProposalUndo = {},
 ) {
   const door = (yield* ProposalDoor).proposals;
   const applied = yield* door.read(factory, name);
@@ -361,9 +379,7 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       new Missing({ message: `${factory} has no proposal ${name}: list them with nemia get proposals -n ${factory}.` }),
     );
   if (!PROPOSAL_OFFERS[applied.status.phase].undo || applied.status.before === undefined)
-    return yield* Effect.fail(
-      new Conflict({ message: `${name} is ${applied.status.phase}, not applied: only what was applied is undone.` }),
-    );
+    return yield* Effect.fail(new Conflict({ message: notAppliedMessage(factory, name, applied.status.phase) }));
   const before = applied.status.before;
   const objects: ProposedObject[] = [];
   for (const object of applied.spec.objects) {
@@ -374,5 +390,10 @@ export const undoProgram = Effect.fn('undoProgram')(function* (
       if (now.version !== null) objects.push({ kind: object.kind, metadata: meta, verb: 'delete' });
     } else objects.push({ kind: object.kind, metadata: meta, spec: was.spec, verb: now.version === null ? 'create' : 'update' });
   }
-  return yield* proposeProgram(caller, factory, { objects, title: `Undo ${name}` }, place);
+  return yield* proposeProgram(
+    caller,
+    factory,
+    { objects, title: asked.title ?? `Undo ${name}`, ...(asked.body !== undefined && { body: asked.body }) },
+    place,
+  );
 });

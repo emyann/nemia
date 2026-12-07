@@ -339,6 +339,23 @@ test('an Agent proposal carries its result schema: accepted, applied with the sc
   assert.equal('output' in (plain.spec as object), false, 'an agent with no output: line carries none');
 });
 
+test('the undo of a proposal that made an Agent removes it: a delete at the version served now, and its approval leaves none served', async () => {
+  factory('made');
+  const object: ProposedObject = { kind: 'Agent', metadata: { name: 'grader' }, spec: { keys: {}, instructions: 'Grade the change.\n' } };
+  const proposed = await run(proposeProgram(OWNER, 'made', { title: 'A change', objects: [object] }, PLACE));
+  assert.equal((await run(approveProgram(OWNER, 'made', proposed.metadata.name, PLACE))).status.phase, 'applied');
+  const now = await run(currentOf(PLACE, 'made', 'Agent', 'grader'));
+  const undo = await run(undoProgram(OWNER, 'made', proposed.metadata.name, PLACE, { title: 'Take it out', body: 'Why.' }));
+  assert.deepEqual(
+    undo.spec.objects.map((o) => ({ kind: o.kind, name: o.metadata.name, version: o.metadata.resourceVersion, verb: o.verb })),
+    [{ kind: 'Agent', name: 'grader', version: now.version ?? undefined, verb: 'delete' }],
+  );
+  assert.equal(undo.spec.title, 'Take it out');
+  assert.equal(undo.spec.body, 'Why.');
+  assert.equal((await run(approveProgram(OWNER, 'made', undo.metadata.name, PLACE))).status.phase, 'applied');
+  assert.equal((await run(currentOf(PLACE, 'made', 'Agent', 'grader'))).version, null);
+});
+
 test("an Agent's `overridable:` line is served in its spec and written by a proposal, null takes it out, and an unread key is refused", async () => {
   const tree = factory('offered');
   const file = path.join(tree, 'workflows', 'agents', 'implementer.md');

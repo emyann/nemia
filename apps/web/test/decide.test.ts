@@ -4,7 +4,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { barOf, changeOf, decidableRun, decisionStamp, diffLine, isDecidable, mostLines, touchedSummary } from '../src/lib/decide.ts';
+import { barOf, changeOf, decidableRun, decisionStamp, isDecidable, mostLines, touchedSummary } from '../src/lib/decide.ts';
 import { type Decidable, type Radius, type Touched } from '../src/lib/api/decision.ts';
 import { type RunStatus } from '../src/lib/api/judged.ts';
 import { coded, type Word } from './run.fixture.ts';
@@ -228,24 +228,7 @@ describe("decidableRun, decisionStamp: when a run's decision is asked for and re
   });
 });
 
-describe("diffLine, changeOf: a diff's lines, and a file among the changes", () => {
-  test("a diff's lines, told apart for their colour: a file's header, a hunk's, added, removed and context", () => {
-    const kinds = [
-      'diff --git a/package.json b/package.json',
-      'index 1111111..2222222 100644',
-      '--- a/package.json',
-      '+++ b/package.json',
-      '@@ -1,3 +1,3 @@ {',
-      ' "name": "app",',
-      '-  "test": "node --test"',
-      '+  "test": "node --test test/"',
-      '',
-      '\\ No newline at end of file',
-      'rename from test/a.test.ts',
-      'Binary files a/logo.png and b/logo.png differ',
-    ].map(diffLine);
-    assert.deepEqual(kinds, ['meta', 'meta', 'meta', 'meta', 'hunk', 'context', 'removed', 'added', 'context', 'context', 'meta', 'meta']);
-  });
+describe("changeOf: a file among the branch's changes", () => {
   test("a diff's file is found among the branch's changes by its name, a rename by both ends — and not on a branch not read", () => {
     assert.deepEqual(changeOf(read, 'CLAUDE.md'), { path: 'CLAUDE.md', added: 2, removed: 0 });
     assert.equal(changeOf(read, 'packages/a/test/x.test.ts → packages/b/test/x.test.ts')?.added, 10);

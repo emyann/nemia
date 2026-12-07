@@ -5,7 +5,7 @@
  * `src/lib/diffWords.ts` that contract declares. Pure.
  */
 import type { DiffRow, MarkedRowsOf, Segment, UnifiedRowsOf, WordMarksOf } from '../../contracts/diff-rows.contract.ts';
-import { hunkStarts, leftOver, segmentsOf, tokensOf } from './diffWords.ts';
+import { hunkOf, leftOver, segmentsOf, tokensOf } from './diffWords.ts';
 
 /** `text` whole, lit nowhere: no segment where it is empty. */
 const plain = (text: string) => (text === '' ? [] : [{ text, changed: false } satisfies Segment]);
@@ -62,36 +62,44 @@ export const markedRows: MarkedRowsOf = (rows: readonly DiffRow[]) => {
   return out;
 };
 
+/** The row of a line outside a hunk's body: a hunk's header, or a header of the file, each unnumbered. */
+const bareRow = (line: string) =>
+  ({ kind: line.startsWith('@@') ? 'hunk' : 'meta', was: null, now: null, words: plain(line) }) satisfies DiffRow;
+
+/** How many lines of each side of a hunk a row of each kind uses up: the old side, then the new. */
+const EATS = { added: [0, 1], removed: [1, 0], context: [1, 1], bare: [0, 0] } as const;
+
 /**
- * A file's unified diff as rows: a header or a `\ No newline` line a meta row, a hunk's header a hunk row that sets the counters, and
- * each other line a kept, removed or added row with its mark taken out of its text, numbered on the sides it stands on.
+ * What a line of a diff is by its mark: inside a hunk's body every `+` and `-` line is an added or a removed one, outside it a `+++ `
+ * or `--- ` line opens a file's header; a space or an empty line is kept, anything else is no row of the body.
+ */
+function markOf(line: string, inBody: boolean) {
+  const mark = line.charAt(0);
+  if (mark === '+' && (inBody || !line.startsWith('+++ '))) return 'added';
+  if (mark === '-' && (inBody || !line.startsWith('--- '))) return 'removed';
+  return mark === ' ' || line === '' ? 'context' : 'bare';
+}
+
+/**
+ * A file's unified diff as rows: a header or a `\ No newline` line a meta row, a hunk's header a hunk row that sets the counters and how
+ * many lines each side still holds, and each line of a hunk's body a kept, removed or added row with its mark taken out of its text,
+ * numbered on the sides it stands on: so a removed `-- note`, written `--- note`, is a removed row, not a header.
  * @param lines The lines of the diff, without their line breaks.
  */
 export const unifiedRows: UnifiedRowsOf = (lines: readonly string[]) => {
   const rows: DiffRow[] = [];
-  let was = 1;
-  let now = 1;
+  let [was, now, wasLeft, nowLeft] = [1, 1, 0, 0];
   for (const line of lines) {
-    if (line.startsWith('@@')) {
-      const start = hunkStarts(line);
-      if (start !== null) {
-        was = start[0];
-        now = start[1];
-      }
-      rows.push({ kind: 'hunk', was: null, now: null, words: plain(line) });
-    } else if (line.startsWith('+++ ') || line.startsWith('--- ') || line.startsWith('\\'))
-      rows.push({ kind: 'meta', was: null, now: null, words: plain(line) });
-    else if (line.startsWith('+')) {
-      rows.push({ kind: 'added', was: null, now, words: plain(line.slice(1)) });
-      now++;
-    } else if (line.startsWith('-')) {
-      rows.push({ kind: 'removed', was, now: null, words: plain(line.slice(1)) });
-      was++;
-    } else if (line.startsWith(' ') || line === '') {
-      rows.push({ kind: 'context', was, now, words: plain(line.slice(1)) });
-      was++;
-      now++;
-    } else rows.push({ kind: 'meta', was: null, now: null, words: plain(line) });
+    const hunk = line.startsWith('@@') ? hunkOf(line) : null;
+    if (hunk !== null) [was, now, wasLeft, nowLeft] = [hunk.was, hunk.now, hunk.count, hunk.counted];
+    const kind = line.startsWith('@@') || line.startsWith('\\') ? 'bare' : markOf(line, wasLeft > 0 || nowLeft > 0);
+    const words = plain(line.slice(1));
+    if (kind === 'added') rows.push({ kind, was: null, now: now++, words });
+    else if (kind === 'removed') rows.push({ kind, was: was++, now: null, words });
+    else if (kind === 'context') rows.push({ kind, was: was++, now: now++, words });
+    else rows.push(bareRow(line));
+    wasLeft -= EATS[kind][0];
+    nowLeft -= EATS[kind][1];
   }
   return rows;
 };

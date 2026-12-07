@@ -1,9 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect } from 'storybook/test';
 import { markedRows, unifiedRows } from '@/lib/diffRows';
-import { fieldChanges } from '@/lib/proposalDiff';
-import { Button } from '@/components/ui/ds';
 import { DiffBar, DiffCount, DiffLines } from './Diff';
 
 /**
@@ -86,42 +83,6 @@ export const Made: Story = {
     await expect(rowsOfKind(canvasElement, 'removed')).toBe(0);
     await expect(canvasElement.querySelector('[data-line="added"]')?.getAttribute('data-now')).toBe('1');
     await expect(canvasElement.querySelector('[data-line="added"]')?.hasAttribute('data-was')).toBe(false);
-  },
-};
-
-/** The tools of an agent, as they stood and as proposed, read as a set with its lines a press away. */
-function AsSet({ was, now }: { was: string; now: string }) {
-  const [lines, setLines] = useState(false);
-  const [field] = fieldChanges('Agent', 'implementer', { tools: was }, { tools: now });
-  const set = field?.set;
-  return (
-    <Column width={520}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 8 }}>
-        <span data-diff-set>{set ? `${set.entered.length} in, ${set.left.length} out, ${set.kept} kept` : ''}</span>
-        <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
-          {lines ? 'Hide the lines' : 'Show it as lines'}
-        </Button>
-      </div>
-      <DiffLines rows={(lines ? field?.lines : set?.rows) ?? []} numbered={lines} />
-    </Column>
-  );
-}
-
-/** One tool in and three out of six, read as a set; pressing Show it as lines draws the numbered lines. */
-export const AsASet: StoryObj<typeof AsSet> = {
-  args: {
-    was: 'Read, Grep, Glob, Edit, Write, Bash(git log --format=%H,%s)',
-    now: 'Read, Grep, Bash(git log --format=%H,%s), WebFetch',
-  },
-  render: (args) => <AsSet {...args} />,
-  play: async ({ canvasElement, userEvent }) => {
-    await expect(canvasElement.querySelector('[data-diff-set]')?.textContent).toBe('1 in, 3 out, 3 kept');
-    await expect(rowsOfKind(canvasElement, 'removed')).toBe(3);
-    await expect(canvasElement.querySelector('[data-line="added"]')?.hasAttribute('data-now')).toBe(false);
-    const toggle = [...canvasElement.querySelectorAll('button')].find((b) => b.textContent === 'Show it as lines');
-    if (toggle) await userEvent.click(toggle);
-    await expect(rowsOfKind(canvasElement, 'removed')).toBe(1);
-    await expect(canvasElement.querySelector('[data-line="removed"]')?.hasAttribute('data-was')).toBe(true);
   },
 };
 

@@ -5,6 +5,9 @@ import { cn } from '@/lib/utils';
 /** The mark of a row in its own column, none for a kept row, a header or a run left out. */
 const MARK: Record<DiffRow['kind'], string> = { added: '+', removed: '−', context: '', hunk: '', meta: '' };
 
+/** What a row says to a person who cannot see its band: the words for its mark. */
+const SAID: Partial<Record<DiffRow['kind'], string>> = { added: 'added: ', removed: 'removed: ' };
+
 /** How each kind of row is drawn: a band of a diff's tint for a line that was added or removed, the quiet rungs for the rest. */
 const ROW: Record<DiffRow['kind'], string> = {
   added: 'bg-diff-added',
@@ -37,8 +40,9 @@ function Row({ row, numbered }: { row: DiffRow; numbered: boolean }) {
     >
       {numbered && <LineNumber of={row.was} />}
       {numbered && <LineNumber of={row.now} />}
-      <span aria-hidden className={cn('select-none text-center', tint?.mark)}>
-        {MARK[row.kind]}
+      <span className={cn('select-none text-center', tint?.mark)}>
+        <span aria-hidden>{MARK[row.kind]}</span>
+        {SAID[row.kind] && <span className="sr-only">{SAID[row.kind]}</span>}
       </span>
       <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
         {row.words.length === 0 && ' '}

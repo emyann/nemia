@@ -113,16 +113,17 @@ export function segmentsOf(tokens: readonly string[], left: readonly boolean[]) 
   return words;
 }
 
-/** The two start lines of a hunk header, `@@ -a,b +c,d @@`: where its old side and its new side open. */
-const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+/** A hunk header, `@@ -a,b +c,d @@`: where its old side and its new side open, and how many lines each holds (one where none is said). */
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
 /**
- * Where a hunk's old side and new side open, off its header; null where the header says none, or a line that no file holds.
+ * Where a hunk's old side and new side open and how many lines each holds, off its header; null where the header says none.
  * @param line A hunk's header.
  */
-export function hunkStarts(line: string) {
-  const start = HUNK.exec(line);
-  const was = Number(start?.[1]);
-  const now = Number(start?.[2]);
-  return start !== null && was < 1_000_000_000 && now < 1_000_000_000 ? ([was, now] as const) : null;
+export function hunkOf(line: string) {
+  const found = HUNK.exec(line);
+  if (found === null) return null;
+  const [was, count, now, counted] = [found[1], found[2], found[3], found[4]].map((digits) => (digits === undefined ? 1 : Number(digits)));
+  const small = (n: number | undefined) => n !== undefined && n < 1_000_000_000;
+  return small(was) && small(count) && small(now) && small(counted) ? { was, count, now, counted } : null;
 }

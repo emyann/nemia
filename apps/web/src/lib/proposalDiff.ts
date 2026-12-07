@@ -5,16 +5,16 @@
  * the proposal makes has every field added, one it removes every field removed. Pure.
  */
 import type { DiffRow, ListItemsOf, SetChange, SetChangeOf } from '../../contracts/diff-rows.contract.ts';
-import { markedRows } from './diffRows.ts';
+import { STEP_KEY_FORM, STEP_KEYS } from 'objects';
 
 /** How many unchanged lines are kept around each change of a field's text. */
 export const CONTEXT_LINES = 3;
 
 /**
- * The keys whose value is a list of tools, read as a set: `tools` and each key that names the tools a session may or may not have
- * (the keys that end in `Tools`). A step's are arrays, an agent's a string with a comma between tools.
+ * The keys whose value is a list of tools, read as a set: the list keys `objects` names for a step whose name ends in `tools` (the tools a
+ * session has, may use and may not). A step's are arrays, an agent's a string with a comma between tools.
  */
-const TOOL_KEY = /^(?:tools|[a-z]+Tools)$/;
+const TOOL_KEYS: readonly string[] = STEP_KEYS.filter((key) => STEP_KEY_FORM[key] === 'list' && key.toLowerCase().endsWith('tools'));
 
 /**
  * A tool list read as a set: what entered it, what left it, and how many tools stayed, with the rows that say so (an added row for each
@@ -79,7 +79,7 @@ function flatten(value: unknown, words: readonly string[], key: string, opened: 
 
 /** The tools a field names where its own key (the last of its `key`) is a list of tools: an array of strings, or a comma-joined string. */
 function toolsOf(key: string, value: unknown) {
-  if (!TOOL_KEY.test(/\.([A-Za-z]+)$/.exec(key)?.[1] ?? '')) return undefined;
+  if (!TOOL_KEYS.includes(/\.([A-Za-z]+)$/.exec(key)?.[1] ?? '')) return undefined;
   if (typeof value === 'string') return listItems(value);
   return Array.isArray(value) && value.every((item): item is string => typeof item === 'string') ? value : undefined;
 }
@@ -205,25 +205,11 @@ export const listItems: ListItemsOf = (text: string) => {
  * @param was The tools as they stood.
  * @param now The tools as proposed.
  */
-export const setChange: SetChangeOf = (was: readonly string[], now: readonly string[]) => {
-  const entered: string[] = [];
-  const left: string[] = [];
-  let kept = 0;
-  for (const item of now) {
-    if (!was.includes(item) && !entered.includes(item)) entered.push(item);
-  }
-  for (const item of was) {
-    if (!now.includes(item) && !left.includes(item)) left.push(item);
-  }
-  const seen: string[] = [];
-  for (const item of now) {
-    if (was.includes(item) && !seen.includes(item)) {
-      seen.push(item);
-      kept++;
-    }
-  }
-  return { entered, left, kept };
-};
+export const setChange: SetChangeOf = (was: readonly string[], now: readonly string[]) => ({
+  entered: now.filter((item, at) => !was.includes(item) && !now.slice(0, at).includes(item)),
+  left: was.filter((item, at) => !now.includes(item) && !was.slice(0, at).includes(item)),
+  kept: now.filter((item, at) => was.includes(item) && !now.slice(0, at).includes(item)).length,
+});
 
 /** The rows that say a set changed: an added row for each tool that entered, a removed row for each that left, none numbered. */
 const setRows = (change: SetChange) =>
@@ -268,7 +254,7 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
     const path = [...(leaf?.opened ? [] : [own]), ...(leaf?.words ?? [])].join(' · ');
     const set = setOf(a?.tools, b?.tools);
     if (set === null) return [];
-    const lines = markedRows(withContext(numbered(lineOps(linesOf(a?.text), linesOf(b?.text)))));
+    const lines = withContext(numbered(lineOps(linesOf(a?.text), linesOf(b?.text))));
     return [{ path, lines, ...(set ? { set } : {}) } satisfies FieldChange];
   });
 }

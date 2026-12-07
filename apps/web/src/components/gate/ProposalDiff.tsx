@@ -14,6 +14,7 @@ import { DiffCount, DiffLines, ReadingLines, Reading } from '@/components/look';
 import { Body, Button } from '@/components/ui/ds';
 import { definitionNowQuery } from '@/lib/api/proposals';
 import { edged } from '@/lib/meaning';
+import { markedRows } from '@/lib/diffRows';
 import { fieldChanges, proposedOf, type FieldChange } from '@/lib/proposalDiff';
 import { widensHue } from '@/lib/proposals';
 import { cn } from '@/lib/utils';
@@ -47,7 +48,7 @@ function FieldDiff({ field }: { field: FieldChange }) {
           </Button>
         </Body>
       )}
-      {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={field.lines} />}
+      {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={markedRows(field.lines)} />}
     </section>
   );
 }

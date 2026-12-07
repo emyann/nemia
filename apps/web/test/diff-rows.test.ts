@@ -167,6 +167,21 @@ describe("unifiedRows: a file's diff as numbered rows", () => {
     );
   });
 
+  test('a removed line whose text opens with two dashes is a removed row inside a hunk, and the numbers go on', () => {
+    const rows = unifiedRows(['@@ -1,2 +1,1 @@', '--- note', ' kept']);
+    assert.deepEqual(
+      rows.map((r) => [r.kind, r.was, r.now]),
+      [
+        ['hunk', null, null],
+        ['removed', 1, null],
+        ['context', 2, 1],
+      ],
+    );
+    assert.equal(textOf(rows[1]), '-- note');
+    const added = unifiedRows(['@@ -1 +1,2 @@', ' kept', '+++ x']);
+    assert.deepEqual([added[2]?.kind, added[2]?.now], ['added', 2]);
+  });
+
   test('a line no kind claims, and a no-newline note, are meta rows with no numbers; an empty line is kept', () => {
     const all = [
       'index 1111111..2222222 100644',

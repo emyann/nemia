@@ -222,7 +222,11 @@ export const States: Story = {
   render: () => {
     const marks: Mark[] = ['done', 'alive', 'yours', 'failure', 'waits', 'todo', 'off'];
     const names = ['a', 'b', 'c', 'd', 'e', 'f'];
-    const all = { roots: ['a'], nodes: GRAPHS.alphabet!.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i]! })), edges: [] } satisfies Shape;
+    const all = {
+      roots: ['a'],
+      nodes: GRAPHS.alphabet!.nodes.slice(0, 6).map((node, i) => ({ ...node, name: names[i]! })),
+      edges: [],
+    } satisfies Shape;
     const rows = [...marks, 'rest'] as const;
     return (
       <div style={{ ...ON_CARD, display: 'flex', flexDirection: 'column', gap: 12 }}>

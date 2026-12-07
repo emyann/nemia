@@ -124,14 +124,20 @@ function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
 }
 
 /**
- * One node's outline in a box 28 square about its centre, grown by its scale `k` (a node at work or waiting on you ×1.15, by a
- * transform and never by the layout): stacked where it starts one run for each item, ringed where it is at work (`pulse.css`).
+ * One node's outline in a box 28 wide and `tall` high about its centre, grown by its scale `k` (a node at work or waiting on you
+ * ×1.15, by a transform and never by the layout): stacked where it starts one run for each item, ringed where it is at work (`pulse.css`).
  */
-function NodeShape({ kind, mark, k, each }: { kind: NodeKind; mark: StepMark | null; k: number; each: boolean }) {
+function NodeShape({ kind, mark, k, each, tall }: { kind: NodeKind; mark: StepMark | null; k: number; each: boolean; tall: number }) {
   const grown = mark === 'alive' || mark === 'yours' ? 1.15 : 1;
   const ring = kind === 'step' ? diamond(7.4) : 'M-7.4,0 a7.4,7.4 0 1,0 14.8,0 a7.4,7.4 0 1,0 -14.8,0';
   return (
-    <svg width="28" height="28" viewBox="-14 -14 28 28" aria-hidden="true" className="pointer-events-none overflow-visible">
+    <svg
+      width="28"
+      height={tall}
+      viewBox={`-14 ${-tall / 2} 28 ${tall}`}
+      aria-hidden="true"
+      className="pointer-events-none overflow-visible"
+    >
       <g data-grow style={{ transform: `scale(${k * grown})` }}>
         {mark === 'alive' && (
           <path data-step-pulse d={ring} fill="none" stroke={paint.alive} strokeWidth={1} vectorEffect="non-scaling-stroke" />
@@ -283,7 +289,9 @@ function factsOf({ size, run, workflow }: GraphMarkProps) {
   const sentence = run
     ? railSaid(run.steps, cancelled, held)
     : `workflow: ${nodes.map((one) => `${one.name} (${one.kind === 'workflow' ? `hands off to ${one.word}` : one.kind})`).join(', ')}`;
-  return { held, edges, nodes, layout, at, canvas, sentence, error: edges === null ? UNGRAPHED : layout.cycle };
+  const ys = [...new Set(layout.points.map((point) => point.y))];
+  const closest = Math.min(28, ...ys.flatMap((y) => ys.filter((other) => other > y).map((other) => other - y - 1)));
+  return { held, edges, nodes, layout, at, canvas, sentence, closest, error: edges === null ? UNGRAPHED : layout.cycle };
 }
 
 type Facts = ReturnType<typeof factsOf>;
@@ -356,7 +364,10 @@ function Lines({ facts, run, gates, k }: { facts: Facts; run: boolean; gates: re
   );
 }
 
-/** A node's holder, 28 square about its centre: its outline, inside `wrap` or the kit's tooltip where it is a step of a run. */
+/**
+ * A node's holder, 28 wide and as high as its lane (28 at most) about its centre: its outline, inside `wrap` or the kit's tooltip
+ * where it is a step of a run.
+ */
 function Node({ facts, name, props }: { facts: Facts; name: string; props: GraphMarkProps }) {
   const one = facts.layout.points.find((point) => point.name === name)!;
   const info = facts.nodes.find((node) => node.name === name);
@@ -367,6 +378,7 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
       mark={markOf(facts, props.run !== undefined, name)}
       k={GEOMETRY[props.size].k}
       each={info?.forEach !== undefined}
+      tall={facts.closest}
     />
   );
   const inside =
@@ -386,7 +398,7 @@ function Node({ facts, name, props }: { facts: Facts; name: string; props: Graph
       data-mark={own?.mark}
       data-kind={one.kind}
       className="absolute grid place-items-center"
-      style={{ left: one.x - 14, top: one.y - 14, width: 28, height: 28 }}
+      style={{ left: one.x - 14, top: one.y - facts.closest / 2, width: 28, height: facts.closest }}
     >
       {inside}
     </div>

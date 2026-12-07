@@ -22,7 +22,7 @@ import { saysReading, Unread } from '../../../.storybook/unread';
 import { snackbarShown } from '../../../.storybook/play';
 
 /** The part of `p`, `width` wide in a page column, read from a query client that holds it and the definitions it changes as they stand. */
-const drawn = (p: Proposal, width = 1200, extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (
+const drawn = (p: Proposal, width: number | string = '100%', extra: ReadonlyArray<readonly [readonly unknown[], unknown]> = []) => (
   <QueryClientProvider client={seeded([[proposalQuery(FACTORY, p.metadata.name).queryKey, p], ...definitionsNow, ...extra])}>
     <div className="@container/page" style={{ width }}>
       <ProposalCard factory={FACTORY} name={p.metadata.name} />
@@ -38,7 +38,7 @@ const sectionsDown = (canvasElement: HTMLElement) =>
     .map((section) => section.getAttribute('data-proposal-section'));
 
 /**
- * A factory's proposal as its page draws it, at 1200 px of the part's own width (a stage of 1280 px with its padding): its outcome,
+ * A factory's proposal as its page draws it, in the whole room the story's stage gives it (1152 px): its outcome,
  * who proposed and who judged it, its title and body, its objects as
  * chips, then the diffs beside the aside of its Status, its contents, its revisions and its name. One story a state: waiting and
  * widening access (the page's pictures, `3-waiting-top` and `3-waiting-body`), applied with Propose undo (`2-page-top`, `2-page-aside`),
@@ -69,7 +69,7 @@ export const Waiting: Story = {
 /** Waiting and widening access, build and quick: yellow marks, Approve filled, and the widening objects' folds open. */
 export const WaitingWidens: Story = {
   args: { name: 'person-w14y1' },
-  render: (args) => drawn(implementWidened(args.name), 1280, widenedNow),
+  render: (args) => drawn(implementWidened(args.name), '100%', widenedNow),
   play: async ({ canvasElement }) => {
     const mark = canvasElement.querySelector('[data-proposal-widens]');
     await expect(mark?.getAttribute('data-meaning')).toBe('yours');
@@ -170,10 +170,10 @@ export const AtNarrowestWide: Story = {
   play: async ({ canvasElement }) => asideInside(canvasElement),
 };
 
-/** At 1200 px of its own width: the whole aside ends inside the part. */
+/** At the whole room the story's stage gives it (1152 px): the whole aside ends inside the part. */
 export const AtWide: Story = {
   args: { name: 'person-dplyg' },
-  render: (args) => drawn(rulesMoved(args.name), 1200),
+  render: (args) => drawn(rulesMoved(args.name), '100%'),
   play: async ({ canvasElement }) => asideInside(canvasElement),
 };
 

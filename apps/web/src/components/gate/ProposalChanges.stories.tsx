@@ -50,7 +50,10 @@ export const Contents: Story = {
   },
 };
 
-/** The chat's folds of a waiting proposal that widens access in two objects: both stand open, there being no whole diff; a press folds one. */
+/**
+ * The chat's folds of a waiting proposal that widens access in two objects: both stand open, there being no whole diff; a press
+ * folds one.
+ */
 export const Folded: Story = {
   args: { name: 'person-w14y1' },
   render: (args) => drawn(implementWidened(args.name), 'chat', 440),
@@ -82,6 +85,9 @@ export const FoldedOnPage: Story = {
     const triggers = within(canvasElement).getAllByRole('button');
     await expect(triggers.every((t) => t.getAttribute('aria-expanded') === 'false')).toBe(true);
     await userEvent.click(triggers[0]!);
-    await expect(canvasElement.querySelectorAll('[data-proposal-to-diff]').length).toBe(1);
+    await expect(triggers[0]?.getAttribute('aria-expanded')).toBe('true');
+    await expect(triggers[1]?.getAttribute('aria-expanded')).toBe('false');
+    const panel = canvasElement.ownerDocument.getElementById(triggers[0]?.getAttribute('aria-controls') ?? '');
+    await expect(panel?.querySelector('[data-proposal-to-diff]')).not.toBeNull();
   },
 };

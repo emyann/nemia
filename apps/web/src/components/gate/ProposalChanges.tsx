@@ -2,7 +2,8 @@
  * A proposal's changes in short, drawn without their diffs (`ProposalCard`, and her chat through it): the contents list of the page's
  * aside, each object and each of its fields with its counts, a press away from its diff (`ChangesContents`); and the folds the narrow
  * page and the chat draw, one an object, opened where it widens access while the proposal waits on the person, in the chat only, where
- * no whole diff stands beside it (`foldedOpen`); on the page each fold links to its diff, its fields under it (`ChangesFolded`). Both read what `useProposalFields` read.
+ * no whole diff stands beside it (`foldedOpen`); on the page each fold links to its diff, its fields under it (`ChangesFolded`).
+ * Both read what `useProposalFields` read.
  */
 import type { MouseEvent } from 'react';
 import { fieldLines, type Proposal } from 'objects';

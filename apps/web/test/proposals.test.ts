@@ -80,12 +80,12 @@ const facts = (phase: ProposalPhase, proposer: string, workflows: string[], agen
 const FOUR = [
   facts('applied', 'owner', ['build']),
   facts('applied', 'owner', ['build']),
-  facts('declined', 'owner', [], ['iris']),
+  facts('declined', 'owner', [], ['reviewer']),
   { ...facts('waiting', 'grace', ['build', 'quick'], [], true), proposerIsAgent: true },
 ];
 
 test('an address is read into its choices, and what a group does not take is dropped', () => {
-  const whole = { status: 'applied', proposer: 'owner', workflow: 'build', agent: 'iris', factory: 'nemia' };
+  const whole = { status: 'applied', proposer: 'owner', workflow: 'build', agent: 'reviewer', factory: 'nemia' };
   assert.deepEqual(proposalsSearch(whole), whole);
   assert.deepEqual(proposalsSearch({ status: 'widens' }), { status: 'widens' });
   assert.deepEqual(proposalsSearch({ status: 'pending', proposer: '', workflow: 3 }), {});
@@ -164,12 +164,12 @@ test('the facts read who proposed and which objects a proposal changes, by kind'
   assert.equal(agent.proposer, 'grace');
   assert.equal(agent.proposerIsAgent, true);
   const kinds = proposalFactsOf(
-    listed({ user: 'ada' }, [
+    listed({ user: 'sam' }, [
       { kind: 'Workflow', name: 'build' },
-      { kind: 'Agent', name: 'iris' },
+      { kind: 'Agent', name: 'reviewer' },
       { kind: 'Factory', name: 'acme' },
       { kind: 'Hire', name: 'build.plan' },
     ]),
   );
-  assert.deepEqual([kinds.proposer, kinds.workflows, kinds.agents, kinds.factories], ['ada', ['build'], ['iris'], ['acme']]);
+  assert.deepEqual([kinds.proposer, kinds.workflows, kinds.agents, kinds.factories], ['sam', ['build'], ['reviewer'], ['acme']]);
 });

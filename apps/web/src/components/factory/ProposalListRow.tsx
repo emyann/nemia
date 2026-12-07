@@ -5,21 +5,26 @@
  * or an agent's, with the step of the run it proposed from, linking to that step) and who approved or declined it. Review is the one
  * judgement the list offers, a link to the proposal's page.
  */
-import { format } from 'date-fns';
 import { Bot, UserRound } from 'lucide-react';
 import { OWNER_USER } from 'objects';
+import { Body, Title } from '@/components/ui/ds';
 import { CutButton, CutFrame, Glyph, ObjectChip, OutcomeTag, TextLink } from '@/components/look';
-import { zoneOf, timeOfDay } from '@/lib/timeOfDay';
+import { dateParts } from '@/lib/runWords';
+import { timeOfDay } from '@/lib/timeOfDay';
 import type { ProposalListed } from '@/lib/proposals';
+import type { ProposalPhase } from 'objects';
+
+/** The phases of a proposal that was declined: the one that reads `declined` where the record names nobody who declined it. */
+const DECLINED: readonly ProposalPhase[] = ['declined'];
 
 /** A person's or an agent's mark and name: `UserRound` for a person, `Bot` for an agent. */
 function Actor({ name, agent }: { name: string; agent: boolean }) {
   const Mark = agent ? Bot : UserRound;
   return (
-    <span data-actor={agent ? 'agent' : 'user'} className="inline-flex items-center gap-1.5 text-on-surface">
+    <Body size="small" component="span" data-actor={agent ? 'agent' : 'user'} className="inline-flex items-center gap-1.5 text-on-surface">
       <Mark aria-hidden="true" size={14} className="flex-none text-on-surface-variant" />
       {name}
-    </span>
+    </Body>
   );
 }
 
@@ -63,7 +68,7 @@ function Judged({ status }: { status: ProposalListed['status'] }) {
         <Actor name={approved.agent ?? approved.user ?? OWNER_USER} agent={approved.by === 'rule' && approved.agent !== undefined} />
       </span>
     );
-  if (declined || status.phase === 'declined')
+  if (declined || DECLINED.includes(status.phase))
     return (
       <span data-judged="declined" className="inline-flex items-center gap-2">
         <span className="text-on-surface-variant">declined</span>
@@ -119,23 +124,25 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
     <li
       data-factory-proposal={name}
       data-proposal-phase={proposal.status.phase}
-      className="grid grid-cols-[96px_minmax(0,1fr)_190px] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 text-body-medium first:border-t-0"
+      className="grid grid-cols-[96px_minmax(0,1fr)_190px] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
     >
       <span className="justify-self-start">
         <OutcomeTag phase={proposal.status.phase} />
       </span>
       <div className="flex min-w-0 flex-col gap-2">
-        <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }} className="line-clamp-2">
-          {proposal.spec.title}
-        </TextLink>
-        {proposal.status.phase === 'failed' && proposal.status.message !== undefined && (
-          <p data-proposal-message className="text-body-small text-error">
+        <Body size="medium" component="p" className="line-clamp-2">
+          <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }}>
+            {proposal.spec.title}
+          </TextLink>
+        </Body>
+        {proposal.status.message !== undefined && (
+          <Body size="small" component="p" data-proposal-message className="text-error">
             {proposal.status.message}
-          </p>
+          </Body>
         )}
         <Chips proposal={proposal} />
       </div>
-      <div className="flex flex-col items-end gap-0.5 text-body-small text-on-surface-variant">
+      <Body size="small" component="div" className="flex flex-col items-end gap-0.5 text-on-surface-variant">
         <time dateTime={proposal.metadata.creationTimestamp} className="text-on-surface">
           {timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}
         </time>
@@ -143,7 +150,7 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
           proposed <ProposedBy factory={factory} by={proposal.status.proposedBy} />
         </span>
         <Judged status={proposal.status} />
-      </div>
+      </Body>
     </li>
   );
 }
@@ -170,18 +177,19 @@ export function WaitingProposal({
   const { name } = proposal.metadata;
   const at = new Date(proposal.metadata.creationTimestamp);
   const by = proposal.status.proposedBy;
+  const day = dateParts(at, timeZone);
   return (
     <li data-factory-proposal={name} data-proposal-phase={proposal.status.phase} className="list-none">
       <CutFrame hue="yours">
         <div className="flex flex-col gap-3 p-5">
           <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3 text-body-medium">
+            <Body size="medium" component="div" className="flex flex-wrap items-center gap-3">
               <OutcomeTag phase={proposal.status.phase} />
               <span>
                 Proposed by <span className="text-on-surface">{by.agent ?? by.user ?? OWNER_USER}</span> at {timeOfDay(at, timeZone)},{' '}
-                {format(at, 'd MMM', zoneOf(timeZone))}
+                {day.day} {day.month}
               </span>
-            </div>
+            </Body>
             {filled ? (
               <CutButton to="/factories/$factory/proposals/$name" params={{ factory, name }}>
                 Review
@@ -192,7 +200,9 @@ export function WaitingProposal({
               </TextLink>
             )}
           </div>
-          <p className="text-title-medium">{proposal.spec.title}</p>
+          <Title size="medium" component="p">
+            {proposal.spec.title}
+          </Title>
           <Chips proposal={proposal} />
         </div>
       </CutFrame>

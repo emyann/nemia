@@ -4,7 +4,6 @@
  * `contracts/proposal-filter.contract.ts`), counts (`filterCounts`), reads of the address (`proposalsSearch`) and groups by day
  * (`proposalDays`). Which of Approve and Decline a phase offers is objects' `PROPOSAL_OFFERS`. Pure.
  */
-import { format } from 'date-fns';
 import { OWNER_USER, PROPOSAL_OFFERS, PROPOSAL_PHASES, type ProposalList, type ProposalPhase } from 'objects';
 import type { ProposalBefore, ProposalOrderFacts } from '../../contracts/proposal.contract.ts';
 import type {
@@ -14,7 +13,7 @@ import type {
   ProposalShown,
   ProposalStatusChoice,
 } from '../../contracts/proposal-filter.contract.ts';
-import { zoneOf } from './timeOfDay.ts';
+import { dayHeading, dayKey } from './runWords.ts';
 
 /**
  * What waits on the person first, then the newer of one kind first; even where nothing tells them apart.
@@ -183,21 +182,14 @@ export type ProposalDay<P> = { readonly key: string; readonly label: string; rea
  * @param timeZone An IANA time zone, or undefined for the browser's own.
  */
 export function proposalDays<P extends Ordered>(list: readonly P[], now: Date, timeZone?: string) {
-  const zone = zoneOf(timeZone);
-  const today = format(now, 'yyyy-MM-dd', zone);
-  const thisYear = format(now, 'yyyy', zone);
   const days: { key: string; label: string; proposals: P[] }[] = [];
   for (const proposal of proposalsInOrder(list)) {
     if (PROPOSAL_OFFERS[proposal.status.phase].approve) continue;
     const at = new Date(proposal.metadata.creationTimestamp);
-    const key = format(at, 'yyyy-MM-dd', zone);
+    const key = dayKey(at, timeZone);
     const last = days.at(-1);
     if (last?.key === key) last.proposals.push(proposal);
-    else {
-      const year = format(at, 'yyyy', zone) === thisYear ? '' : ` ${format(at, 'yyyy', zone)}`;
-      const words = `${format(at, 'EEE d MMM', zone)}${year}`.toUpperCase();
-      days.push({ key, label: key === today ? `TODAY · ${words}` : words, proposals: [proposal] });
-    }
+    else days.push({ key, label: dayHeading(at, now, timeZone), proposals: [proposal] });
   }
   return days satisfies readonly ProposalDay<P>[];
 }

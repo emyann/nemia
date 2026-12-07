@@ -7,6 +7,7 @@
 import { Bot, ShieldAlert, UserRound } from 'lucide-react';
 import { PROPOSAL_PHASES, type ProposalPhase } from 'objects';
 import { Glyph, TextLink } from '@/components/look';
+import { Body, Label } from '@/components/ui/ds';
 import { paint } from '@/lib/meaning';
 import type { FilterCount } from '@/lib/proposals';
 import type { ProposalFilterChoice, ProposalFilterGroup } from '../../../contracts/proposal-filter.contract.ts';
@@ -68,7 +69,9 @@ export function ProposalFilters({
       {GROUPS.map(({ group, label }) =>
         counts[group].length === 0 ? null : (
           <section key={group} data-filter-group={group} aria-label={label} className="flex flex-col gap-1">
-            <h2 className="px-2 pb-1 text-label-medium tracking-widest text-on-surface-variant uppercase">{label}</h2>
+            <Label size="medium" component="h2" className="px-2 pb-1 text-on-surface-variant uppercase">
+              {label}
+            </Label>
             <ul className="flex flex-col">
               {counts[group].map((one) => {
                 const current = choice[group] === one.value;
@@ -82,19 +85,23 @@ export function ProposalFilters({
                       aria-current={current ? 'true' : undefined}
                       data-filter-choice={one.value}
                       className={cn(
-                        'flex items-center gap-2 rounded-sm px-2 py-1 text-body-medium',
+                        'block rounded-sm px-2 py-1',
                         current ? 'bg-secondary-container text-on-secondary-container' : 'hover:bg-surface-container-high',
                         one.count === 0 && !current && 'text-on-surface-variant',
                       )}
                     >
-                      <Mark group={group} choice={one} />
-                      <span className="min-w-0 flex-1 truncate">{wordOf(group, one.value)}</span>
-                      <span
-                        data-filter-count
-                        className={cn('font-mono text-body-small', one.count === 0 ? 'text-outline' : 'text-on-surface-variant')}
-                      >
-                        {one.count}
-                      </span>
+                      <Body size="medium" component="span" className="flex items-center gap-2">
+                        <Mark group={group} choice={one} />
+                        <span className="min-w-0 flex-1 truncate">{wordOf(group, one.value)}</span>
+                        <Body
+                          size="small"
+                          component="span"
+                          data-filter-count
+                          className={cn('font-mono', one.count === 0 ? 'text-outline' : 'text-on-surface-variant')}
+                        >
+                          {one.count}
+                        </Body>
+                      </Body>
                     </TextLink>
                   </li>
                 );

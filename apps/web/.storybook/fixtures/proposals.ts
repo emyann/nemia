@@ -359,6 +359,9 @@ type ListedMore = {
   readonly message?: string;
 };
 
+/** The phases a proposal the person approved stands in. */
+const JUDGED_YES: readonly ProposalPhase[] = ['approved', 'applying', 'applied'];
+
 const PLURAL = { Workflow: 'workflows', Agent: 'agents', Hire: 'hires', Skill: 'skills', McpServer: 'mcpservers', Factory: 'factories', LibraryAdd: 'libraryadds', Role: 'roles', RoleBinding: 'rolebindings' } as const;
 
 /**
@@ -383,7 +386,7 @@ export const listed = (name: string, phase: ProposalPhase, at: string, title: st
     status: {
       phase,
       proposedBy: more.by ?? { user: 'owner' },
-      ...(more.approvedBy === null || PROPOSAL_OFFERS[phase].approve || phase === 'declined' || phase === 'failed'
+      ...(more.approvedBy === null || !JUDGED_YES.includes(phase)
         ? {}
         : { approvedBy: more.approvedBy ?? { by: 'person' as const, user: 'owner', at } }),
       ...(more.declinedBy === undefined ? {} : { declinedBy: more.declinedBy }),

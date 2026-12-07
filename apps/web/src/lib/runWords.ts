@@ -364,6 +364,28 @@ export function dateParts(at: Date, timeZone?: string) {
 }
 
 /**
+ * The local day of `at` as a key that sorts and compares (year, month and day, each two digits apart by a dash), in `timeZone`, theirs
+ * by default; empty for a date that does not parse.
+ * @param at The instant.
+ * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
+ */
+export const dayKey = (at: Date, timeZone?: string) => (unreadable(at) ? '' : format(at, 'yyyy-MM-dd', zoneOf(timeZone)));
+
+/**
+ * A day's heading in capitals (`SAT 5 DEC`), with the year after it in another year than `now`'s, and `TODAY · ` before it on the day of
+ * `now`. `UNREADABLE` where `at` or `now` does not parse.
+ * @param at The instant, which names the day.
+ * @param now The instant it is now, which sets whether the day is today and whether the year is said.
+ * @param timeZone The IANA time zone to say it in, or undefined for the person's own.
+ */
+export function dayHeading(at: Date, now: Date, timeZone?: string) {
+  if (unreadable(at, now)) return UNREADABLE;
+  const zone = zoneOf(timeZone);
+  const words = format(at, isSameYear(at, now, zone) ? 'EEE d MMM' : 'EEE d MMM yyyy', zone).toUpperCase();
+  return isSameDay(at, now, zone) ? `TODAY · ${words}` : words;
+}
+
+/**
  * When something of a run happened, as a person reads it where they are, to the minute, on a 12-hour clock: the time alone on the day
  * of `now` (`1:11 PM`), the day and the month before it on another (`11 Oct 1:11 PM`), and in another year the day alone, with its
  * year (`31 Dec 2025`). Its spaces are plain ones. `UNREADABLE` where `at` or `now` does not parse.

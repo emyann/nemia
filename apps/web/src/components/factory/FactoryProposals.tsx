@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { PROPOSAL_OFFERS } from 'objects';
 import { CutFrame, Plate } from '@/components/look';
-import { Button } from '@/components/ui/ds';
+import { Body, Button, Label } from '@/components/ui/ds';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { proposalsQuery } from '@/lib/api/proposals';
 import {
@@ -63,9 +63,9 @@ function WaitingOnYou({ factory, waiting, timeZone }: { factory: string; waiting
 function Days({ factory, days, timeZone }: { factory: string; days: readonly ProposalDay<ProposalListed>[]; timeZone?: string }) {
   return days.map((day) => (
     <section key={day.key} data-proposals-day={day.key} aria-label={day.label} className="flex flex-col gap-2">
-      <h2 className="text-label-medium tracking-widest text-on-surface-variant uppercase">
+      <Label size="medium" component="h2" className="text-on-surface-variant uppercase">
         {day.label} <span className="font-mono">{day.proposals.length}</span>
-      </h2>
+      </Label>
       <CutFrame>
         <ul>
           {day.proposals.map((proposal) => (
@@ -111,9 +111,9 @@ export function FactoryProposals({
   if (!data) return null;
   if (data.length === 0)
     return (
-      <p data-no-proposals={factory} className="text-body-medium text-on-surface-variant">
+      <Body size="medium" component="p" data-no-proposals={factory} className="text-on-surface-variant">
         {factory} has no proposals: an agent's proposal to change its definitions is listed here.
-      </p>
+      </Body>
     );
   const facts = data.map((proposal) => ({ proposal, facts: proposalFactsOf(proposal) }));
   const held = choiceHeld(
@@ -132,20 +132,20 @@ export function FactoryProposals({
   const widensAll = facts.filter((f) => f.facts.widens).length;
   return (
     <section aria-label="Proposals" data-factory-proposals={factory} className="flex flex-col gap-5">
-      <p data-proposals-summary className="text-body-medium text-on-surface-variant">
+      <Body size="medium" component="p" data-proposals-summary className="text-on-surface-variant">
         {counted(data.length, 'proposal')} to change {factory}'s definitions · {waitingAll} {waitingAll === 1 ? 'waits' : 'wait'} on you ·{' '}
         {widensAll} widened access
-      </p>
+      </Body>
       <div className="grid grid-cols-[220px_minmax(0,1fr)] items-start gap-8">
         <ProposalFilters factory={factory} counts={counts} choice={held} />
         <div className="flex min-w-0 flex-col gap-6">
           {filtered && (
-            <div data-proposals-filtered className="flex items-center justify-between gap-4 text-body-medium">
+            <Body size="medium" component="div" data-proposals-filtered className="flex items-center justify-between gap-4">
               <p>
                 {shown.length === 0 ? 'No proposal matches' : `Showing ${counted(shown.length, 'proposal')}`} of {data.length}
               </p>
               <ShowAll />
-            </div>
+            </Body>
           )}
           <WaitingOnYou factory={factory} waiting={waiting} timeZone={timeZone} />
           <Days factory={factory} days={days} timeZone={timeZone} />

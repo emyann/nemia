@@ -36,7 +36,7 @@ import { spreadOf, type Spread } from './loop.ts';
 import { FINISHED, getJson } from './report.ts';
 import { gapOf, watchResident, type Resident } from './sample.ts';
 import { listedWithin, serving, tasksIn, type Served } from './served.ts';
-import { PROBE_WORKFLOW, SEEDED_FACTORY } from './seed.ts';
+import { bytesUnder, PROBE_WORKFLOW, SEEDED_FACTORY } from './seed.ts';
 
 /** What the daemon child is asked to measure. */
 export type DaemonAsked = { boards: number; idle: number; probes: number; lists: number };
@@ -400,15 +400,6 @@ const quietly = <T>(fence: Fence, read: () => T) => {
   }
 };
 
-/** The bytes of the regular files at `at`, or under it where it is a folder. */
-// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-function bytesAt(at: string): number {
-  const stat = fs.lstatSync(at);
-  if (stat.isFile()) return stat.size;
-  if (!stat.isDirectory()) return 0;
-  return fs.readdirSync(at).reduce((sum, name) => sum + bytesAt(path.join(at, name)), 0);
-}
-
 /**
  * The bytes of the regular files under a run's folder, apart from its top-level `artifacts` and `inputs`, and the top-level names
  * that held any such file or folder.
@@ -416,7 +407,11 @@ function bytesAt(at: string): number {
  */
 export function runKeptOf(runDir: string) {
   const names = fs.existsSync(runDir) ? fs.readdirSync(runDir).filter((n) => n !== 'artifacts' && n !== 'inputs') : [];
-  return { diskBytes: names.reduce((sum, n) => sum + bytesAt(path.join(runDir, n)), 0), names: names.sort() };
+  const bytesOf = (n: string) => {
+    const at = path.join(runDir, n);
+    return fs.lstatSync(at).isDirectory() ? bytesUnder(at) : fs.lstatSync(at).isFile() ? fs.lstatSync(at).size : 0;
+  };
+  return { diskBytes: names.reduce((sum, n) => sum + bytesOf(n), 0), names: names.sort() };
 }
 
 /**

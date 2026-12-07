@@ -201,9 +201,12 @@ function taskEvents(id: string, task: string, step: string, at: number, failed: 
   ];
 }
 
-/** The bytes of the files under `dir`. */
+/**
+ * The bytes of the files under `dir`.
+ * @param dir The folder to size, 0 where it is not there.
+ */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-function bytesUnder(dir: string): number {
+export function bytesUnder(dir: string): number {
   if (!fs.existsSync(dir)) return 0;
   let total = 0;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

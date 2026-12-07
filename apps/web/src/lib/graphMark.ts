@@ -134,7 +134,10 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
   return layout;
 };
 
-/** The graph's edges a run draws or lays out: every kind but an input's, which no graph draws; null for a graph listed without them. */
+/**
+ * The graph's edges a run draws or lays out: every kind but an input's, which no graph draws; null for a graph listed without them.
+ * @param graph The graph a run or a workflow serves.
+ */
 export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined) =>
   Array.isArray((graph as { edges?: unknown } | undefined)?.edges)
     ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'input') as GraphEdge[])

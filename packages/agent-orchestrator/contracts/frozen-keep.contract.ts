@@ -9,6 +9,11 @@
  * and its pointers written; then, once no task of it is at work (`runAtWork`), its own copies moved aside. A record says it is converted
  * by holding `agentFiles` (none rendered is `{}`): a record that does not names no frozen key, since the keys of its digests may not be
  * live yet. The laws speak of the verdict, never of how the store is read.
+ *
+ * The factory's home is kept the same way (`frozenHome`), and is the folder each local session of the run starts in. A run written
+ * before held its own copy, `runs/<id>/home/<hex>/` (`homeFiles`), and its sessions started there; Claude Code resumes a session only
+ * from the folder it ran in, so the copy stays while the run may still file or resume one, and is converted once it is over and idle
+ * (`homeConversionOf`).
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
@@ -17,12 +22,14 @@ const FROZEN_PREFIX = '/registry/frozen/';
 
 /**
  * The digests a run's record names, as `frozenKeysOf` reads them: its workflow's, its carried folder's and its dependencies' plugin's
- * where it names one, and its steps' rendered agents', none where the record is not converted (`agentFiles` absent).
+ * where it names one, its factory's home's where it froze one into the store (`frozenHome`; a run's own copy of before, `homeFiles`, is
+ * not named here), and its steps' rendered agents', none where the record is not converted (`agentFiles` absent).
  */
 export type FrozenNamed = {
   readonly workflow: string | undefined;
   readonly carried: string | undefined;
   readonly dependencies: string | undefined;
+  readonly home: string | undefined;
   readonly agents: readonly string[] | undefined;
 };
 
@@ -31,12 +38,22 @@ const namesHex = (named: FrozenNamed, hex: string) =>
   named.workflow === hex ||
   named.carried === hex ||
   named.dependencies === hex ||
+  named.home === hex ||
   (named.agents !== undefined && named.agents.includes(hex));
 
 const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
   requires: ({ input: [named] }) =>
-    named.workflow !== '' && named.carried !== '' && named.dependencies !== '' && (named.agents ?? []).every((h) => h !== ''),
+    named.workflow !== '' &&
+    named.carried !== '' &&
+    named.dependencies !== '' &&
+    named.home !== '' &&
+    (named.agents ?? []).every((h) => h !== ''),
   ensures: {
+    theHomeIsPointedTo: {
+      description: "A converted record points to its factory's home kept in the store, so the sweep keeps it while the run stands",
+      condition: ({ input: [named], output }) =>
+        named.agents !== undefined && named.home !== undefined ? output.includes(FROZEN_PREFIX + named.home) : true,
+    },
     anUnconvertedRecordPointsNowhere: {
       description: 'A record not yet converted points to no frozen key: the digests it names may have no record yet',
       condition: ({ input: [named], output }) => (named.agents === undefined ? output.length === 0 : true),
@@ -139,3 +156,58 @@ const conversionSpec = spec<(run: RunKept) => Conversion>({
 
 /** `conversionOf`'s type, which `src/frozen/frozen-keys.ts` takes. */
 export type ConversionOf = Implementation<typeof conversionSpec>;
+
+/**
+ * One run as the home's conversion reads it: whether its record still names its own copy of its factory's home (`homeFiles`, the
+ * folder its sessions started in, `runs/<id>/home/<hex>/`), whether that folder is still there, whether the run is over for good
+ * (`runOver` of its observed status; a run with no observed status is not), and whether a task of it is at work (`runAtWork`).
+ */
+export type RunHome = {
+  readonly ownCopy: boolean;
+  readonly copyLeft: boolean;
+  readonly over: boolean;
+  readonly atWork: boolean;
+};
+
+/**
+ * What the home's conversion does with a run on this pass: keeps its own copy in the frozen store and rewrites its record to name it
+ * there (`convert`), moves a copy its record no longer names aside (`aside`), leaves it where its sessions started while the run may
+ * still file or resume one (`wait`), or nothing, the run holding no copy (`none`).
+ */
+export type HomeConversion = 'convert' | 'aside' | 'wait' | 'none';
+
+/** Whether a run may still file a session or resume one: it is not over, or a task of it is at work. */
+const going = (run: RunHome) => !run.over || run.atWork;
+
+const homeConversionSpec = spec<(run: RunHome) => HomeConversion>({
+  ensures: {
+    noCopyIsNone: {
+      description: 'A run whose record names no own copy and holds none is left alone',
+      condition: ({ input: [run], output }) => (!run.ownCopy && !run.copyLeft ? output === 'none' : true),
+    },
+    aGoingRunKeepsItsFolder: {
+      description:
+        'A run not over, or with a task at work, keeps the folder its sessions started in: Claude Code resumes a session only from there',
+      condition: ({ input: [run], output }) => (going(run) && (run.ownCopy || run.copyLeft) ? output === 'wait' : true),
+    },
+    neverMovedWhileGoing: {
+      description: 'Neither a conversion nor a move aside touches a run that may still file or resume a session',
+      condition: ({ input: [run], output }) => (output === 'convert' || output === 'aside' ? !going(run) : true),
+    },
+    anOwnCopyOverIsConverted: {
+      description: 'A run over and idle whose record names its own copy has it kept in the store and its record rewritten',
+      condition: ({ input: [run], output }) => (run.ownCopy && !going(run) ? output === 'convert' : true),
+    },
+    aCopyNoLongerNamedIsMovedAside: {
+      description: 'A run over and idle whose record already names its home in the store has the copy left behind moved aside',
+      condition: ({ input: [run], output }) => (!run.ownCopy && run.copyLeft && !going(run) ? output === 'aside' : true),
+    },
+    asideOnlyWhatTheRecordNoLongerNames: {
+      description: 'A copy is moved aside only once the record names the home in the store, never while it still names the copy',
+      condition: ({ input: [run], output }) => (output === 'aside' ? !run.ownCopy && run.copyLeft : true),
+    },
+  },
+});
+
+/** `homeConversionOf`'s type, which `src/frozen/frozen-keys.ts` takes. */
+export type HomeConversionOf = Implementation<typeof homeConversionSpec>;

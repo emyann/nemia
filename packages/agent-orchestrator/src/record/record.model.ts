@@ -355,9 +355,16 @@ const runFields = {
    */
   agentFiles: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /**
-   * The digest's hex of the run's own copy of its factory's home (`homeFilesDir` in frozen.store.ts), the tree's `home/` taken at
-   * `nemia start`: the folder each local session of the run starts in, its workspace added beside it (`sessionStart`).
-   * Absent: the factory has no home, or the run started before homes were, and its sessions start in their workspace.
+   * The digest's hex of the factory's home the run froze at `nemia start`, the tree's `home/`, kept once in the store (`frozen/<hex>`):
+   * the read-only folder each local session of the run starts in, its workspace added beside it (`sessionStart`), shared by every run
+   * that froze the same home. Absent: the factory has no home, the run has not been converted from its own copy (`homeFiles`), or it
+   * started before homes were, and its sessions start in their workspace.
+   */
+  frozenHome: Schema.optional(Schema.String),
+  /**
+   * The digest's hex of the run's own copy of its factory's home, `runs/<id>/home/<hex>/`, of a run started before homes were kept in
+   * the store: its sessions start there while the run is not over, and the tick's home conversion (`homeConverted`) keeps it in the store
+   * once it is, setting `frozenHome` and removing this field. Never written by a start.
    */
   homeFiles: Schema.optional(Schema.String),
   /**

@@ -22,6 +22,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Effect, Layer } from 'effect';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, readOnlyPlace, type Fence } from './fence.ts';
 import { passEngine } from './reads.ts';
+import { removedStore } from './clean.ts';
 import { appOver, commitHere, copyEnvOf, FINISHED, getJson, machineNow, seatedOn } from './report.ts';
 
 /** How often the level is asked while the passes run, in ms. */
@@ -231,7 +232,7 @@ export async function main(args: readonly string[]) {
     }
     return 0;
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    removedStore(root);
   }
 }
 

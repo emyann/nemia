@@ -3693,9 +3693,12 @@ no permission rule can name refuses `wf start` of a workflow with such a later s
 
 A factory made from a template may have a home: the `home/` folder of its tree, which the template's own `home/` renders into byte
 for byte. It is the Claude Code project the factory's sessions start in: its `CLAUDE.md`, its `.claude/rules`, `.claude/skills` and
-`.claude/settings.json`, and its `.mcp.json`. `nemia start` copies it whole into `runs/<id>/home/<hex>/`, as it copies the workflow's
-folder, and records the digest as `homeFiles`; a link in it refuses the start before the run has an id. Every try of a step starts in
-the same copy, so a continued session resumes there, and a change to the tree reaches the runs started after it.
+`.claude/settings.json`, and its `.mcp.json`. `nemia start` keeps it whole once in the frozen store, `frozen/<hex>/`, as it keeps the
+workflow's folder, and records the digest as `frozenHome`; a link in it refuses the start before the run has an id. Nothing of it is
+written under `runs/<id>/`. Every run that froze the same home shares the one folder, which is read-only throughout: no directory and no
+file of it has a write bit, so no session can change it, and the sweep gives write back as it removes it. Every try of a step starts in
+the same folder, so a continued session resumes there (Claude Code finds a session by its id in the project of the folder it ran in, so
+runs on one home share one project folder of transcripts), and a change to the tree reaches the runs started after it.
 
 Where the run froze a home, a step on this machine whose harness adds a writable folder (Claude Code) starts in the home
 (`sessionStart`, `src/filed/session-start/session-start.ts`, proved by `contracts/session-home.contract.ts`). The home is denied to it
@@ -3710,17 +3713,25 @@ the workspace as before. A factory with no home, a run started before homes were
 start in their workspace, filed as they were.
 
 A harness drops the allow rules of a folder's own `.claude/settings.json` until it trusts that folder, and a trusted parent does not
-count (measured in `packages/agent-runtime/docs/harness.md`, *A session in one folder, working on another*). So the run's copy is
+count (measured in `packages/agent-runtime/docs/harness.md`, *A session in one folder, working on another*). So the run's home is
 trusted by its harness's own record before its first session (`trustRunHome`, `src/trust/home.verb.ts`, through the runtime's
 `trustFolder`): `nemia start` trusts it for each harness of a step that starts there, and each filing of such a step — its first, a try
 that is no answer to a held session, a round — reads the trust again and gives it where it has gone. A trust that cannot be written
 refuses the start `Invalid`, nothing left of the run, and leaves a step unfiled with a note, `<step>: not filed — <why and the fix>`,
-until a pass finds the file mended. `nemia delete runs` takes back every record at or under the run's `home/` before its files go
-(`untrustRunHome`, the runtime's `untrustFolder`), the harness's own records of each folder a session started in included, so its file
-does not grow with every run; one it cannot take back is said, and the removal goes on.
+until a pass finds the file mended. The content is shared, so its trust follows the content: `nemia delete runs` leaves it, and the
+daemon's sweep takes back every record at or under `frozen/<hex>` as it removes the folder (`untrustFrozenHomes`, the runtime's
+`untrustFolder`), the harness's own records of each folder a session started in included, so its file does not grow with every home; one
+it cannot take back is said, and the removal goes on.
+
+A run started before the store kept homes holds its own copy, `runs/<id>/home/<hex>/` (`homeFiles`), and its sessions go on starting
+there while the run is not over: a harness resumes a session only from the folder it ran in. Once the run is over (its observed status)
+and no task of it is at work, the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
+`homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
+trust and moves the copy under `imported/frozen/<id>/home`. A failed run is not over, and waits. Once every run is converted the store
+says so (`/registry/conversions/home`) and a later process reads that key alone.
 
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
-whole, its files and the digest a run's copy is named by (`GET /api/factories/:name/home`, `factoryHomeOf`,
+whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
 `src/factory/object/factory.verb.ts`, read through the Factory door with `homeFilesOf`), and the client renders it read-only into its own
 cache under that digest and starts the person's session there, their repository added beside it (`apps/cli`, *Own session* in its
 glossary). Nothing of the store is written, and the live tree is never handed out to edit: a home changes by a proposal.

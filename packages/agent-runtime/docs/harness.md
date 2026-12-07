@@ -344,9 +344,10 @@ Measured by the operator on **Claude Code 2.1.328, 2026-11-19**, `claude -p --se
 - a home's `.mcp.json` naming `${WF_WORKSPACE:-.}/node_modules/@playwright/mcp/cli.js` connected, with `WF_WORKSPACE` set, through the
   CLI. Through `Options.mcpServers` it is not measured.
 
-So the orchestrator trusts a run's home under its own record (`trustFolder`) as `nemia start` makes it and again at any filing that
-finds it untrusted, refuses the start where the record cannot be written, and takes back every record at or under `runs/<id>/home`
-at `nemia delete runs` (`untrustFolder`), Claude Code's own records of each folder a session started in included.
+So the orchestrator trusts a run's home (`frozen/<hex>`) under its own record (`trustFolder`) as `nemia start` makes it and again at any filing that
+finds it untrusted, refuses the start where the record cannot be written, and takes back every record at or under a home's folder
+when the sweep removes it from the frozen store (`untrustFolder`), Claude Code's own records of each folder a session started in
+included. The start folder is the home kept once in the store, `frozen/<hex>`, read-only throughout.
 
 Leaned on (the card that added the home, `factory: where a session starts, and the folder it works on`):
 

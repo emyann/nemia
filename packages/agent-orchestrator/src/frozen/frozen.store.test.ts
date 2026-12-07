@@ -1,9 +1,9 @@
 /**
  * Content kept once in the store (`FrozenDoor`): its bytes under `frozen/<hex>/` and its record, kept again where it is held; and
- * a run's copy of
- * its factory's home (`freezeHomeFiles`): the tree's `home/` copied whole under `runs/<id>/home/<hex>/`, none for a
- * factory with no tree or no home, a link refused before anything is written; and what a filing finds of it (`startFoundAt`): its
- * `.mcp.json` and the skills of the home and of each folder a session in it may be added.
+ * every folder and file of it without a write bit, and still removed by the sweep; a run's factory's home (`runHomeAt`): the one
+ * kept in the
+ * store, else the run's own copy of before, none for a run that froze none, a link refused before anything is kept; and what a filing finds
+ * of it (`startFoundAt`): its `.mcp.json` and the skills of the home and of each folder a session in it may be added.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -11,12 +11,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import { freezeHomeFiles, FrozenDoor, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
+import { FrozenDoor, homeFilesOf, homeSkillApplies, runHomeAt, startFoundAt } from './frozen.store.ts';
+import { formerHomeOf } from './former.store.ts';
 import { workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { frozenKey } from './frozen-keys.ts';
+import { FROZEN_KEPT_FOR, frozenKey } from './frozen-keys.ts';
 import { dependencySkillsOf } from '../skills/read.store.ts';
 import { dependencyFilesOf } from '../agents/agents.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
@@ -57,28 +58,64 @@ describe('FrozenDoor: content kept once under the digest of its files, its recor
   });
 });
 
-describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing finds of it", () => {
-  test("the tree's home is copied whole under runs/<id>/home/<hex>, read-only, and found again for the run's filings", () => {
+describe('a kept folder is read-only throughout, and the sweep still removes it', () => {
+  test('no directory and no file of it has a write bit, and pruned removes it once past its grace', async () => {
+    const store = scratch('wf-frozen-readonly-');
+    const hex = await kept(store, [
+      { path: 'a/b/c.txt', mode: 0o644, bytes: Buffer.from('c') },
+      { path: 'top.txt', mode: 0o755, bytes: Buffer.from('t') },
+    ]);
+    const root = frozenDir(store, hex);
+    const everything = [root, ...(fs.readdirSync(root, { recursive: true }) as string[]).map((p) => path.join(root, p))];
+    assert.deepEqual(
+      everything.filter((p) => (fs.statSync(p).mode & 0o222) !== 0),
+      [],
+      'each directory and file is without a write bit',
+    );
+    const gone = await Effect.runPromise(
+      Effect.flatMap(FrozenDoor, (door) => door.frozen.pruned(Date.now() + FROZEN_KEPT_FOR + 1000)).pipe(
+        Effect.provide(StoreRoot.layer(store)),
+      ),
+    );
+    assert.deepEqual(gone, [hex]);
+    assert.deepEqual(fs.readdirSync(frozenDir(store)), [], 'the folder and what it held are removed');
+  });
+});
+
+describe("a run's factory's home (runHomeAt), and what a filing finds of it", () => {
+  test("the tree's home is kept whole in the store, read-only, and found again for the run's filings", async () => {
     const store = scratch('wf-home-store-');
     const tree = treeWith({ 'CLAUDE.md': '# home\n', '.claude/skills/steer/SKILL.md': '---\nname: steer\n---\n', '.mcp.json': '{}' });
     const run = { id: 'r-1' };
-    const hex = freezeHomeFiles(store, run, tree);
-    assert.equal(typeof hex, 'string');
-    const copy = homeFilesDir(store, run, hex);
+    const hex = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));
+    const copy = runHomeAt(store, { ...run, frozenHome: hex });
+    assert.equal(copy, frozenDir(store, hex));
+    assert.ok(copy !== undefined);
     assert.equal(fs.readFileSync(path.join(copy, 'CLAUDE.md'), 'utf8'), '# home\n');
     assert.equal(fs.statSync(path.join(copy, 'CLAUDE.md')).mode & 0o222, 0, 'no write bit');
     const workspace = scratch('wf-home-ws-');
     fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'repo'), { recursive: true });
     fs.writeFileSync(path.join(workspace, '.claude', 'skills', 'repo', 'SKILL.md'), '---\nname: repo\n---\n');
     fs.mkdirSync(path.join(workspace, '.claude', 'skills', 'nothing'), { recursive: true });
-    const found = startFoundAt(store, { ...run, homeFiles: hex }, workspace).start;
+    const found = startFoundAt(store, { ...run, frozenHome: hex }, workspace).start;
     assert.deepEqual(found, { home: copy, mcp: true, skills: { [copy]: ['steer'], [workspace]: ['repo'] } });
   });
-  test('a factory made by hand, or whose tree holds no home, freezes none, and a run that froze none finds none', () => {
+  test('a run started before the store kept homes is found at its own copy, and a record naming the store wins', async () => {
     const store = scratch('wf-home-store-');
-    assert.equal(freezeHomeFiles(store, { id: 'r-2' }, undefined), undefined);
-    assert.equal(freezeHomeFiles(store, { id: 'r-2' }, scratch('wf-home-bare-')), undefined);
-    assert.equal(fs.existsSync(homeFilesDir(store, { id: 'r-2' })), false);
+    const own = formerHomeOf(store, 'r-7', 'abc');
+    fs.mkdirSync(path.join(own, '.claude', 'skills', 'old'), { recursive: true });
+    fs.writeFileSync(path.join(own, '.claude', 'skills', 'old', 'SKILL.md'), '---\nname: old\n---\n');
+    assert.equal(runHomeAt(store, { id: 'r-7', homeFiles: 'abc' }), own);
+    assert.deepEqual(startFoundAt(store, { id: 'r-7', homeFiles: 'abc' }, '/wt').start.skills[own], ['old']);
+    const tree = treeWith({ 'CLAUDE.md': '# home\n' });
+    const hex = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));
+    assert.equal(runHomeAt(store, { id: 'r-7', homeFiles: 'abc', frozenHome: hex }), frozenDir(store, hex));
+  });
+  test('a factory made by hand, or whose tree holds no home, keeps none, and a run that froze none finds none', () => {
+    const store = scratch('wf-home-store-');
+    assert.equal(homeFilesOf(undefined), undefined);
+    assert.equal(homeFilesOf(scratch('wf-home-bare-')), undefined);
+    assert.equal(runHomeAt(store, { id: 'r-2' }), undefined);
     assert.deepEqual(
       startFoundAt(store, { id: 'r-2' }, '/wt').start,
       { mcp: false, skills: { '/wt': [] } },
@@ -120,15 +157,15 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     assert.equal(dependencyFilesOf(new Map()), undefined, 'none found, no plugin');
     assert.equal(startFoundAt(store, { id: 'r-6' }, '/wt').start.dependencies, undefined);
   });
-  test("a home skill's applies: is read off the run's frozen copy, a skill declaring none left out, and a run with no home has none", () => {
+  test("a home skill's applies: is read off the run's frozen home, a skill declaring none left out, and a run with no home has none", async () => {
     const store = scratch('wf-home-store-');
     const tree = treeWith({
       '.claude/skills/a/SKILL.md': '---\nname: a\napplies: ["apps/web/**"]\n---\n',
       '.claude/skills/b/SKILL.md': '---\nname: b\n---\n',
     });
     const run = { id: 'r-3' };
-    const homeFiles = freezeHomeFiles(store, run, tree);
-    assert.deepEqual(homeSkillApplies(store, { ...run, homeFiles }), [{ skill: 'a', globs: ['apps/web/**'] }]);
+    const frozenHome = await kept(store, homeFilesOf(tree) ?? assert.fail('the tree holds a home'));
+    assert.deepEqual(homeSkillApplies(store, { ...run, frozenHome }), [{ skill: 'a', globs: ['apps/web/**'] }]);
     assert.deepEqual(homeSkillApplies(store, { id: 'r-4' }), []);
   });
   test('a link in the home is refused before anything is copied', () => {

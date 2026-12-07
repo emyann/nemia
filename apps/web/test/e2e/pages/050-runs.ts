@@ -1148,8 +1148,9 @@ async function rowsAlign(page: Page) {
       throw new Refused(`a stacked row's graph stands at its text's left edge — ${row.id} graph ${row.graph}, title ${row.title}`);
     if (row.graphTop < row.titleBottom) throw new Refused(`a stacked row's graph stands under its text — ${row.id}`);
   }
-  if (rows.some((row) => row.stacked !== rows[0]!.stacked)) throw new Refused('every row in flight stacks, or none does');
-  for (const edge of (rows[0]!.stacked ? ['title'] : ['title', 'graph']) as Array<'title' | 'graph'>) {
+  if (rows.some((row) => row.stacked !== rows[0].stacked)) throw new Refused('every row in flight stacks, or none does');
+  const checked: Array<'title' | 'graph'> = rows[0].stacked ? ['title'] : ['title', 'graph'];
+  for (const edge of checked) {
     const at = rows.map((row) => row[edge]);
     if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
       throw new Refused(
@@ -1164,7 +1165,7 @@ async function rowsAlign(page: Page) {
         `the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`,
       );
   }
-  const sideBySide = !rows[0]!.stacked;
+  const sideBySide = !rows[0].stacked;
   const ends = rows.map((row) => Math.max(row.graphRight, row.marksRight ?? 0));
   const widest = Math.max(...ends);
   const room = Math.max(...rows.map((row) => row.room));

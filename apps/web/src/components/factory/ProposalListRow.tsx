@@ -143,11 +143,15 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
     <li
       data-factory-proposal={name}
       data-proposal-phase={proposal.status.phase}
-      className="grid grid-cols-[96px_minmax(0,1fr)_240px] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
+      className="grid grid-cols-[222px_minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
     >
-      <span className="justify-self-start">
+      <Body size="small" component="div" className="flex flex-col items-start gap-2 text-on-surface-variant">
         <OutcomeTag phase={proposal.status.phase} />
-      </span>
+        <div data-proposal-who className="grid w-[222px] grid-cols-[64px_150px] items-center justify-items-start gap-x-2 gap-y-0.5">
+          <ProposedBy factory={factory} by={proposal.status.proposedBy} />
+          <Judged status={proposal.status} />
+        </div>
+      </Body>
       <div className="flex min-w-0 flex-col gap-2">
         <Body size="medium" component="p" className="line-clamp-2">
           <TextLink to="/factories/$factory/proposals/$name" params={{ factory, name }}>
@@ -161,14 +165,8 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
         )}
         <Chips proposal={proposal} />
       </div>
-      <Body size="small" component="div" className="flex flex-col items-end gap-0.5 text-on-surface-variant">
-        <time dateTime={proposal.metadata.creationTimestamp} className="text-on-surface">
-          {timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}
-        </time>
-        <div data-proposal-who className="grid w-[222px] grid-cols-[64px_150px] items-center justify-items-start gap-x-2 gap-y-0.5">
-          <ProposedBy factory={factory} by={proposal.status.proposedBy} />
-          <Judged status={proposal.status} />
-        </div>
+      <Body size="small" component="span" className="text-on-surface">
+        <time dateTime={proposal.metadata.creationTimestamp}>{timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}</time>
       </Body>
     </li>
   );

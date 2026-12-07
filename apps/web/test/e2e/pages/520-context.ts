@@ -5,7 +5,7 @@ import { openFold, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CARDS, DIAMOND, FACTORIES, FAKE, hiringStarts, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storedRecord, storeRecord } from '../world.ts';
+import { dropStoredRun, keptSteps, OUT, store, storedRecord, storedSteps, storeRecord } from '../world.ts';
 
 /** The runner's viewport, put back before the page ends. */
 const WIDE = { width: 1280, height: 800 };
@@ -87,18 +87,17 @@ const TASK = [
 function written(filed: boolean) {
   const bottom = storedRecord(DIAMOND.bottom.id) as {
     repo: string;
-    workflow: Array<Record<string, unknown>>;
   };
   const task = `${READER.id}-implement`;
   const implement = {
-    ...bottom.workflow[0],
+    ...storedSteps(DIAMOND.bottom.id)[0],
     agent: { name: 'implementer', keys: [], body: 'Implement it.', given: {}, instructions: READER.instructions },
   };
   const run = {
     ...bottom,
     id: READER.id,
     brief: `${READER.title}\n\nA run written by the context page: it waits on one run and reads two.`,
-    workflow: [implement],
+    stepsFiles: keptSteps([implement]),
     after: [filed ? DIAMOND.top.id : DIAMOND.running.id],
     context: READER.context,
     createdAt: new Date().toISOString(),

@@ -971,7 +971,7 @@
     },
     {
       "term": "Frozen steps",
-      "meaning": "a run's parsed steps, kept once in the frozen store as `steps.json` under the digest of their content (`Run.stepsFiles`) and read by that digest (`stepsOf`): the run's record names the digest and holds no step and no agent's text. Records held them inline as `workflow` before; a store is converted when it is opened.",
+      "meaning": "a run's parsed steps, kept once in the frozen store as one file, named steps.json, under the digest of their content (`Run.stepsFiles`) and read by that digest (`stepsOf`): the run's record names the digest and holds no step and no agent's text. Records held them inline as `workflow` before; a store is converted when it is opened.",
       "type": "WorkflowStep"
     },
     {

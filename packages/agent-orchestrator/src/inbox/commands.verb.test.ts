@@ -97,7 +97,7 @@ test("a card's run the controller left unjudged keeps its card and reads running
   runFrom('r-bad', 'bad-e5f6');
   runFrom('r-old', 'old-g7h8');
   const bad = JSON.parse(recordText(ROOT, runKey('r-bad')) ?? '') as Record<string, unknown>;
-  delete bad.workflow;
+  delete bad.stepsFiles;
   plantRecord(ROOT, runKey('r-bad'), JSON.stringify(bad));
   const own = testEngine();
   const e = engineOf(own.layer);

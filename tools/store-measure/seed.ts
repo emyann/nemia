@@ -307,7 +307,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
     const served = await serving(root, fence);
     try {
       const rootLayer = orch.storeRootLayer(env);
-      const { keepSteps } = await import('agent-orchestrator/testing');
+      const { keepSteps } = await import('./test/store.ts');
       const finishedFiles = keepSteps(wf, FINISHED_STEPS);
       const openFiles = keepSteps(wf, OPEN_STEPS);
       const ae = path.join(wf, 'engine');

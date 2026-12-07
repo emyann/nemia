@@ -15,7 +15,7 @@
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
  * its end, or for the line it says, never for a length of time.
  */
-import { credentialKeptNow, plantRecord, runKey, plantMarker } from 'agent-orchestrator/testing';
+import { credentialKeptNow, freezeFolder, plantRecord, runKey, plantMarker } from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -188,6 +188,7 @@ plantRecord(
     workspace: root,
     brief: 'The run r-asking',
     workflowDir: asker,
+    stepsFiles: freezeFolder(root, asker),
     createdAt: at(300),
     steps: { plan: { taskId: 't-asking' } },
   }),

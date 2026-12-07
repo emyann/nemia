@@ -96,7 +96,7 @@ const fromJson = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
  * @param wf The store's root folder.
  */
 async function seeing(wf: string) {
-  const { runsNow, compactedStore } = await import('agent-orchestrator/testing');
+  const { runsNow, compactedStore } = await import('./test/store.ts');
   const opened = performance.now();
   const runs = runsNow(wf).runs.list().length;
   const openSeconds = (performance.now() - opened) / 1000;
@@ -124,7 +124,7 @@ export async function converted(asked: ConvertAsked) {
   const wf = path.join(asked.out, 'wf');
   fs.mkdirSync(asked.out, { recursive: true });
   fs.cpSync(path.join(asked.from, 'wf'), wf, { recursive: true });
-  const { formerStore } = await import('agent-orchestrator/testing');
+  const { formerStore } = await import('./test/store.ts');
   formerStore(wf);
   const dbBytesBefore = dbBytes(wf);
   const child = spawnSync(process.execPath, [...process.execArgv, import.meta.filename, '--child', wf], {

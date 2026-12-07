@@ -8,7 +8,9 @@
  * under their digest (`steps.json`), and its record is written again with the digest (`stepsFiles`), its pointers and no `workflow`, every
  * other field as it was; then the keys under `/registry/revisions/`, which nothing reads, are deleted; then the key
  * `/registry/conversions/steps` is written with the head. Level-triggered: a conversion cut short is taken up by the next open, and a
- * record already converted is left as it is. The file is rebuilt later, once the compaction has passed the head (`shrinkDue`).
+ * record already converted is left as it is. A store with no run record and no revision key is opened with nothing written: it has nothing
+ * to convert, and a write at its first open would move the revision every definition was read at. The file is rebuilt later, once the
+ * compaction has passed the head (`shrinkDue`).
  */
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
@@ -152,6 +154,10 @@ export const stepsConverted = Effect.fnUntraced(function* (home: string, keyspac
     yield* keyspace
       .write(key, { verb: 'delete', expected: null, value: '' })
       .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'missing' ? Effect.void : Effect.die(err))));
+  if (keys.length === 0 && leftover.length === 0) {
+    CONVERTED.add(home);
+    return 0;
+  }
   yield* keyspace
     .write(STEPS_CONVERTED_KEY, {
       verb: 'create',

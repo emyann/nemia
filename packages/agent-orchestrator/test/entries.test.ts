@@ -1015,6 +1015,8 @@ const PINNED: Record<string, string[]> = {
     'freezeFolder',
     'stepsRecorded',
     'stepsOfRecord',
+    'formerStore',
+    'compactedStore',
     'definitionsIndexed',
     'emptyRuns',
     'dropRecord',

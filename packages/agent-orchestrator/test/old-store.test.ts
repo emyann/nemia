@@ -330,7 +330,7 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
         '--no-worktree',
       ])) as StartedAnswer;
       const codexId = codex.id;
-      const sandbox = () => [written(codexId).workflow[0].sandbox, holdsAny(written(codexId).workflow[0], 'permissionMode')];
+      const sandbox = () => [stepsOfRecord(ROOT, codexId)[0]?.sandbox, holdsAny(stepsOfRecord(ROOT, codexId)[0] ?? {}, 'permissionMode')];
       assert.deepEqual(sandbox(), ['read-only', false], "a codex step's sandbox is written under `sandbox` alone");
       await stage.runWith(b.e, tickRun({ repo: ROOT }));
       assert.deepEqual(sandbox(), ['read-only', false], 'at `nemia start` and after a pass');

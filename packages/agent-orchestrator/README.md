@@ -1671,8 +1671,8 @@ workspace**. Exit 0 is `verified`, and the next step is filed. Anything else is 
 nothing that waits on the step ever runs. A step with no `check:` has nothing run for it and reads
 `unverified` wherever it appears, so it cannot pass for a step somebody checked.
 
-- **The command comes from the run, never from a checkout.** `wf start` freezes the workflow onto the
-  run record (`run.workflow`) and every pass reads that copy. A `check:` written into the folder
+- **The command comes from the run, never from a checkout.** `wf start` freezes the steps into the
+  frozen store, which the run record names by digest (`run.stepsFiles`), and every pass reads that copy. A `check:` written into the folder
   afterwards — by a step working in it, say — never reaches the run.
 - **It tests the branch.** The command runs in the step's worktree, so it resolves that worktree's
   `node_modules`: the branch's own workspace packages, and its own install when its lockfile differs

@@ -131,7 +131,8 @@ const refusedWith = async (res: Response, status: number, said: string) => {
 
 describe('POST …/say: what it refuses — JSON that is not the words, words the package will not hand on, a run or step not there — nothing said, nothing written', () => {
   let before!: { files: { [k: string]: string }; said: { taskId: string; text: string }[] };
-  beforeAll(() => {
+  beforeAll(async () => {
+    await detailSteps();
     before = written();
   });
   test('REFUSED at shipped defaults: a body `RunSay` does not read is a 400, naming `text`', async () => {

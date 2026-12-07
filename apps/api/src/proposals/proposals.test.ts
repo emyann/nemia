@@ -28,7 +28,7 @@ const standIn = eachTest(testEngine);
 const engine = () => engineFor(standIn());
 const app = eachTest(() => appOver(standIn(), stand()));
 /** The most characters of JSON the bounded app answers: less than one large proposal, more than a Table of several. */
-const BOUND = 6_000;
+const BOUND = 7_000;
 const bounded = eachTest(() => appOver(standIn(), stand(), Layer.succeed(AnswerBound)(BOUND)));
 
 const FACTORY = 'pmill';

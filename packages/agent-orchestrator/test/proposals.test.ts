@@ -1085,7 +1085,12 @@ test('a Role and a RoleBinding are proposed, and approved by a caller that holds
 test("a waiting proposal's lines are counted against the definition as it stands now, from the memo until its file moves", async () => {
   const tree = factory('counted');
   const proposed = await run(
-    proposeProgram(agentOf('implementer', 'counted'), 'counted', { objects: [await devChanged('counted', 'Mine.\n')] }, PLACE),
+    proposeProgram(
+      agentOf('implementer', 'counted'),
+      'counted',
+      { title: 'A change', objects: [await devChanged('counted', 'Mine.\n')] },
+      PLACE,
+    ),
   );
   const memo = new Map();
   const key = 'counted/' + proposed.metadata.name;

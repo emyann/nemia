@@ -17,7 +17,18 @@ import path from 'node:path';
 import type { Acceptance } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { acceptKey, askNames, dropAsk, plantRecord, recordText, runKey, runsNow, testPlace, plantMarker } from 'agent-orchestrator/testing';
+import {
+  acceptKey,
+  askNames,
+  dropAsk,
+  plantRecord,
+  recordText,
+  runKey,
+  runsNow,
+  testPlace,
+  plantMarker,
+  keepSteps,
+} from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import type { RunDecision } from 'objects';
 import { acceptRun, list, roundRun } from 'agent-orchestrator';
@@ -70,7 +81,7 @@ const loopingRun = (id: string, on: number, again: boolean) => {
       brief: 'Parse the --flag option',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'implement', after: [], body: 'Implement it.', harness: 'codex' },
         {
           name: 'review',
@@ -81,7 +92,7 @@ const loopingRun = (id: string, on: number, again: boolean) => {
           rounds: 2,
           output: { file: 'review.json', schema: AGAIN },
         },
-      ],
+      ]),
       steps: { implement: step('implement'), review: step('review') },
     }),
   );

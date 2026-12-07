@@ -72,7 +72,9 @@ export const RECORD_PARTS = ['record', 'lines', 'concluded', 'timeline'] as cons
 
 /** What `GET /api/runs/:name/record` answers: each part asked, and none other. */
 export const RunRecordRead = Schema.Struct({
-  record: Schema.optionalKey(RunRecord.annotate({ description: "The run's record, its brief and each frozen step's body cut short." })),
+  record: Schema.optionalKey(
+    RunRecord.annotate({ description: "The run's record, its brief cut short and its frozen steps named by their digest." }),
+  ),
   lines: Schema.optionalKey(
     RunLines.annotate({ description: "The command lines kept beside the run, and the address of its workflow's page." }),
   ),

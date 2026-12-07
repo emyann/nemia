@@ -406,7 +406,7 @@ describe(
       },
     );
     s.test(
-      'REFUSED at shipped defaults: a held run whose work is done is no finished run, and nothing is said of it; a finished run whose record froze no workflow is left, said once across three sweeps, and freed by hand',
+      'REFUSED at shipped defaults: a held run whose work is done is no finished run, and nothing is said of it; a finished run whose record froze no steps is left out of the pass, and freed by hand',
       async () => {
         const { id, repo } = await started(WORK);
         await ticked(() => atWork(id), `${id}'s work at work`);
@@ -428,24 +428,28 @@ describe(
         await ticked((p) => rests(p, id, 'succeeded'), 'the hold lifted, succeeded and at rest');
         mergedIn(repo, runRecord(ROOT, id).steps.work.branch!, 'by hand');
         const record = runRecord(ROOT, id);
-        delete record.workflow;
+        delete record.stepsFiles;
         plantRecord(ROOT, runKey(id), JSON.stringify(record, null, 2));
         const logged: string[] = [];
+        const said: string[] = [];
         for (let k = 0; k < 3; k++) {
           const pass = await tick();
-          assert.equal(answerOf(pass, id)?.status, 'succeeded');
-          assert.notEqual(answerOf(pass, id)?.feed.atRest, true, 'a record that froze no workflow reads its folder: never at rest');
+          assert.equal(answerOf(pass, id), undefined, 'a record that froze no steps is left out of the pass, never at rest');
           const done = await sweep(pass, [id], memory);
           assert.deepEqual([done.freed, done.verbs], [[], []], 'nothing is asked of its place');
           logged.push(...done.logged);
+          said.push(...(pass.unreadable ?? []).filter((line) => line.startsWith(`${id} `)));
         }
-        assert.equal(logged.length, 1, logged.join('\n'));
-        assert.ok(logged[0].startsWith(`${id}  not freed: `), logged[0]);
-        assert.ok(logged[0].includes(`nemia prune ${id}`), logged[0]);
+        assert.deepEqual(logged, [], 'the sweep says nothing of a run the pass left out');
+        assert.equal(said.length, 3, 'the pass says it each time it reads it');
+        assert.ok(said[0]?.includes(`nemia delete runs/${id}`), said[0]);
         assert.ok(whole(id));
 
-        await forgetTyped((effect) => stage.runWith(engine(), effect), ROOT, ['prune', id, '--yes']);
-        assert.ok(gone(id), 'the prune the line names frees it');
+        const pruned = await forgetTyped((effect) => stage.runWith(engine(), effect), ROOT, ['prune', id, '--yes']);
+        assert.ok(pruned.printed.join('\n').includes(`nemia delete runs/${id}`), 'a prune says what frees it: the delete');
+        assert.ok(whole(id), 'and frees nothing');
+        await forgetTyped((effect) => stage.runWith(engine(), effect), ROOT, ['rm', id]);
+        assert.ok(gone(id), 'the delete forgets it whole');
       },
     );
     s.test(

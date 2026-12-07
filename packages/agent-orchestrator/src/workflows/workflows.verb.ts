@@ -234,7 +234,7 @@ const usersOf = Effect.fn('usersOf')(function* (dir: string) {
   const home = yield* StoreRoot;
   const name = path.basename(dir);
   const runs = (yield* (yield* RunDoor).runs.list(() => {}))
-    .filter((run) => run.workflow === undefined && path.resolve(run.workflowDir) === dir)
+    .filter((run) => run.stepsFiles === undefined && path.resolve(run.workflowDir) === dir)
     .map((run) => stillNeeded.run(run.id, dir));
   const cards = (yield* readInbox())
     .filter(

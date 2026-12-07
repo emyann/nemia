@@ -241,6 +241,17 @@ rm "$S"/node_modules; git worktree remove "$S"
      are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
      `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
      `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
+  8. **A release that moves a run's steps out of its record** (`Run.stepsFiles`) converts the keyspace the first time a process opens
+     it: it copies `db/state.db` to `db/state.db.before-steps` first, then rewrites each record with the digest of its steps. Say the
+     copy's path and size in the release notes' upgrade line (`ls -l ~/.agent-workflows/db/state.db.before-steps`), and that the
+     operator removes it once the upgrade is verified: it is never deleted for you, and a second upgrade never writes over it. Read
+     `nemia get /registry/conversions/steps`: `shrunk: true` says the file was rebuilt (`VACUUM`), which the compaction does once
+     it has passed the conversion: its window is 5 minutes and it sweeps every 5 minutes, so the file is rebuilt 5 to 10 minutes after
+     the first open, and its size falls then, not before. **To roll back,** stop the daemon, move
+     `db/state.db.before-steps` to `db/state.db` (and remove `db/state.db-wal` and `db/state.db-shm`), then
+     `nemia upgrade <an older tag>`. The copy must be restored, never left out: an older release reads a record that holds no steps
+     from the workflow's live folder, so a run that has started would take its steps from whatever the folder says now. A run started
+     after the upgrade is lost by it, and so is any change a person made since.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Nothing is published to npm.
   1. Every pull request into main carries one release label: `breaking`, `feature`, `fix`, `docs` or `internal`. The

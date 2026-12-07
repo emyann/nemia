@@ -12,7 +12,7 @@
  * findings, no special case for a framework.
  *
  * **Where the command comes from is the whole argument.** It is read from the workflow the run
- * froze at `nemia start` (`Run.workflow`), never from a folder a step can edit. A step that could
+ * froze at `nemia start` (`Run.stepsFiles`), never from a folder a step can edit. A step that could
  * author the command that judges it would be marking its own homework.
  *
  * **It runs as an engine task on the runtime's command harness**, registered as `check`: the argv (`checkArgv`), the environment and the

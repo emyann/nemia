@@ -99,7 +99,7 @@ export type StepRun = {
 };
 
 /**
- * A run as a step's page reads it (`StepRun`): the fields `recentRunsOf` reads, and no part of a frozen step's body.
+ * A run as a step's page reads it (`StepRun`): the fields `recentRunsOf` reads, and no part of a step's body.
  * @param run The run, as its record reads.
  */
 export const stepRun = (run: Run) =>
@@ -108,7 +108,7 @@ export const stepRun = (run: Run) =>
     brief: run.brief,
     createdAt: run.createdAt,
     workflowDir: run.workflowDir,
-    steps: [...new Set([...Object.keys(run.steps), ...(run.workflow ?? []).map((s) => s.name)])],
+    steps: Object.keys(run.steps),
     filed: Object.entries(run.steps).flatMap(([name, s]) => ((s?.taskId ?? null) !== null ? [name] : [])),
     ...(run.factory === undefined ? {} : { factory: run.factory }),
   }) satisfies StepRun;

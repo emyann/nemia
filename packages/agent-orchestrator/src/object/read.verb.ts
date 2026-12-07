@@ -45,7 +45,7 @@ export type StepsReading = Judgement & {
   readonly home: string;
   /** The workflow folder as it loads now, or why it does not (`workflowsOf`). */
   readonly folder: FolderRead;
-  /** The steps a page shows the workflow of: the frozen workflow, else the folder (`shownWorkflow`). */
+  /** The steps a page shows the workflow of: the frozen steps, else the folder; null where neither reads. */
   readonly source: readonly StepSpec[] | null;
   readonly checks: ReadonlyMap<string, readonly StepCheck[]>;
   readonly stderr: CheckStderr;
@@ -60,12 +60,6 @@ export type StepsReading = Judgement & {
 
 /** What `runReading` read once of a run: its steps (`StepsReading`), and its timeline off their views. */
 export type RunReading = StepsReading & { readonly clock: Timeline };
-
-/**
- * Where what a page shows of a step's workflow is read from: the workflow the run froze at `nemia start`, which the tick
- * files from and `judgedSteps` judges by; the folder only for a record that froze none. Null when neither reads.
- */
-const shownWorkflow = (run: Run, folder: readonly StepSpec[] | null) => run.workflow ?? folder;
 
 /**
  * The run's steps read once (`StepsReading`): its judgement (`judgedOn`), the informer's where it serves one, else judged off the views of
@@ -98,7 +92,7 @@ export const stepsReadingOf = Effect.fnUntraced(function* (
   const { judgement } = one;
   const stderr = yield* Effect.promise(() => refusedStderr(e, run, judgement.views));
   const checks = yield* Effect.promise(() => checksOf(e, run, judgement.steps, judgement.views, stderr));
-  const source = shownWorkflow(run, folder.steps);
+  const source = run.stepsFiles !== undefined || folder.steps !== null ? judgement.steps : null;
   const at: StepsReading = { ...judgement, run, e, home, folder, source, checks, stderr, releases: realReleasesDir(home), git };
   return at;
 });

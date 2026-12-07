@@ -15,7 +15,7 @@
  */
 import { factoryKey } from '../src/factory/door/index.ts';
 import { clearFactories, dropFactory, factoryNamesAt, factoryText, plantFactory, runFolderNames } from '../testing.ts';
-import { cardText, factoriesNow, keysUnder, plantKey, recordText, runKey, runRecord } from '../testing.ts';
+import { cardText, factoriesNow, keysUnder, plantKey, recordText, runKey, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -402,7 +402,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
   s.test('the run names its factory on its record, and runs each step as its hire, frozen as started', () => {
     const record = JSON.parse(recordText(ROOT, runKey(run)) ?? '');
     assert.equal(record.factory, 'pipao');
-    const steps = Object.fromEntries((runRecord(ROOT, run).workflow ?? []).map((st) => [st.name, st]));
+    const steps = Object.fromEntries(stepsOfRecord(ROOT, run).map((st) => [st.name, st]));
     assert.equal(steps.implement.agent?.name, 'implementer');
     assert.match(
       steps.implement.body,
@@ -411,14 +411,13 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
     assert.equal(steps.implement.model, 'opus', "the hire's keys are the step's");
     assert.equal(steps.review.agent?.name, 'reviewer');
     assert.equal(steps.named.agent?.name, 'reviewer', 'a step that names its own agent is filled in any factory');
-    assert.equal(record.workflow[0].agent.name, 'implementer');
   });
   s.test('a later hire and fire change no step of the run started', () => {
     const before = recordText(ROOT, runKey(run)) ?? '';
     hireAgentAt(ROOT, { factory: 'pipao', agent: 'shipper', step: 'build/implement' });
     fireAgentAt(ROOT, { factory: 'pipao', step: 'build/review' });
     assert.equal(recordText(ROOT, runKey(run)) ?? '', before);
-    assert.equal(runRecord(ROOT, run).workflow?.[0].agent?.name, 'implementer');
+    assert.equal(stepsOfRecord(ROOT, run)[0].agent?.name, 'implementer');
     hired();
   });
   s.test(
@@ -614,7 +613,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
         const started = await runPlaced(
           startRun({ brief: 'build it', repo: loose, workflowDir: build, isolate: false, ...(factory ? { factory } : {}) }),
         );
-        const steps = Object.fromEntries((started.workflow ?? []).map((st) => [st.name, st]));
+        const steps = Object.fromEntries(stepsOfRecord(ROOT, started.id).map((st) => [st.name, st]));
         assert.deepEqual([steps.implement.agent, steps.review.agent], [undefined, undefined], String(factory));
         assert.equal(steps.implement.body, 'Build what was asked.');
         assert.deepEqual(['factory' in started, started.repo, 'factory' in runRecord(ROOT, started.id)], [false, loose, false]);

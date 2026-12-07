@@ -20,6 +20,7 @@ import {
   recordText,
   runKey,
   runRecord,
+  stepsOfRecord,
   markCancelled,
 } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
@@ -181,7 +182,7 @@ describe('a gated run, from `nemia start --gate` to its approval', () => {
         startRun({ brief: 'plan the flag', repo, workflowDir: planned({ review: 'gate: true' }), isolate: false, gates: ['plan'] }),
       );
       assert.deepEqual(runRecord(ROOT, gated.id).gates, ['plan']);
-      assert.equal(runRecord(ROOT, gated.id).workflow?.find((w) => w.name === 'review')?.gate, true);
+      assert.equal(stepsOfRecord(ROOT, gated.id).find((w) => w.name === 'review')?.gate, true);
       const bare = await runPlaced(startRun({ brief: 'plan the flag', repo, workflowDir: planned(), isolate: false }));
       assert.equal(Object.hasOwn(JSON.parse(recordOf(bare.id)), 'gates'), false);
     },

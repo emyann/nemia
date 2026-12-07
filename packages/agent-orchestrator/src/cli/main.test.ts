@@ -249,14 +249,13 @@ test('nemia cancel of a run with nothing filed yet stops nothing', async () => {
   assert.deepEqual(await answered(b.e, 'cancel', run.id), { id: run.id, plan: { kind: 'cancel', stop: [] } });
 });
 
-test('the record read answers the record, the brief and each step body cut short', async () => {
+test('the record read answers the record and the brief cut short, and holds no step body', async () => {
   const brief = `${'a long brief, '.repeat(12)}and more`;
   const run = await runPlaced(startRun({ brief, repo: aRepo(), workflowDir: oneStep() }));
   const raw = await runPlaced(recordOf(run.id));
   const record = runRecord(ROOT, run.id);
-  const workflow = record.workflow?.map(({ body, ...keys }) => ({ ...keys, body: `${body.slice(0, 60)}…` }));
-  assert.deepEqual(raw, { ...record, brief: `${brief.slice(0, 120)}…`, workflow });
-  assert.equal((raw as { workflow: { body: string }[] }).workflow[0].body, 'implement it…');
+  assert.deepEqual(raw, { ...record, brief: `${brief.slice(0, 120)}…` });
+  assert.equal(JSON.stringify(raw).includes('implement it'), false, 'the record names its steps by digest and holds none');
 });
 
 test('nemia logs: a step that has not run, and the output of one that has, from the engine', async () => {

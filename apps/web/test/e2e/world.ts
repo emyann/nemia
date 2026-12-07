@@ -173,6 +173,22 @@ export function storedRecord(id: string) {
 }
 
 /**
+ * The steps the run `id` of the seeded store froze, in the order they run: what a page reads to change them.
+ * @param id The run's id.
+ */
+export function storedSteps(id: string) {
+  return JSON.parse(inApi('return JSON.stringify(t.stepsOfRecord(root, input));', id)) as Array<{ name: string; output?: unknown }>;
+}
+
+/**
+ * `steps` kept in the frozen store of the seeded store as `nemia start` keeps a run's: the digest a record names them by.
+ * @param steps The steps to keep.
+ */
+export function keptSteps(steps: readonly unknown[]) {
+  return inApi('return t.keepSteps(root, input);', steps);
+}
+
+/**
  * The record of the run `id` in the seeded store written as `text`, over the one there or none: what a page plants or changes.
  * @param id The run's id.
  * @param text The record's text.
@@ -464,11 +480,12 @@ export function restoreRunKeys(before: Record<string, string>) {
  * @param id The run's id.
  */
 export function dropStoredRun(id: string) {
+  const named = frozenNamedBy([id]);
   inApi(
     'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRecord(root, t.runKey(input));',
     id,
   );
-  takeBackFrozen();
+  takeBackFrozen(named);
 }
 
 /**
@@ -481,6 +498,7 @@ export function dropStoredRun(id: string) {
 export function takeBackRuns(before: readonly string[]) {
   const made = storedRuns().filter((id) => !before.includes(id));
   if (!made.length) return;
+  const named = frozenNamedBy(made);
   inApi(
     "const ids = new Set(input); for (const key of t.keysUnder(root, t.claimKey(''))) { try { if (ids.has(JSON.parse(t.recordText(root, key) ?? '{}').run ?? '')) t.dropRecord(root, key); } catch {} } for (const id of ids) { for (const name of t.askNames(root, id)) t.dropAsk(root, id, name); t.dropRecord(root, t.runKey(id)); for (const marker of t.markerKeys(root, id)) t.dropMarker(root, id, marker); }",
     made,
@@ -488,29 +506,66 @@ export function takeBackRuns(before: readonly string[]) {
   const runsDir = path.join(store!, 'runs');
   for (const file of fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : [])
     if (made.some((id) => file === id || file.startsWith(`${id}.`))) fs.rmSync(path.join(runsDir, file), { recursive: true, force: true });
-  takeBackFrozen();
+  takeBackFrozen(named);
 }
 
 /**
- * The frozen content no run names now taken back by hand: each record under `/registry/frozen/` the keyspace lets go of (it refuses one a
- * run still names), and its folder under `frozen/`. What a run a page started froze, which the daemon's sweep removes only once
- * a day has passed since it was last kept: the e2e drops it at once.
+ * The digests of the frozen content the records of the runs `ids` name (their steps, workflow files, carried files, dependencies and
+ * agents): read before the runs go, so that only what they froze is taken back.
+ * @param ids The runs' ids.
  */
-function takeBackFrozen() {
-  const kept = JSON.parse(
+function frozenNamedBy(ids: readonly string[]) {
+  return JSON.parse(
     inApi(
-      "for (const key of t.keysUnder(root, '/registry/frozen/')) t.dropRecord(root, key); return JSON.stringify(t.keysUnder(root, '/registry/frozen/').map((key) => key.slice('/registry/frozen/'.length)));",
+      "const hexes = new Set(); for (const id of input) { let run = {}; try { run = JSON.parse(t.recordText(root, t.runKey(id)) ?? '{}'); } catch {} for (const hex of [run.stepsFiles, run.workflowFiles, run.carriedFiles, run.dependencyFiles, run.frozenHome, ...Object.values(run.agentFiles ?? {})]) if (typeof hex === 'string') hexes.add(hex); } return JSON.stringify([...hexes]);",
+      ids,
     ),
   ) as string[];
-  const frozenDir = path.join(store!, 'frozen');
-  for (const hex of fs.existsSync(frozenDir) ? fs.readdirSync(frozenDir) : [])
+}
+
+/**
+ * The frozen content `named` that no run names now taken back by hand: each record under `/registry/frozen/` the keyspace lets go of
+ * (it refuses one a run still names), and its folder under `frozen/`. What a run a page started froze, which the daemon's sweep removes
+ * only once a day has passed since it was last kept: the e2e drops it at once. Content a page left no run naming, but which the seed
+ * froze, is not touched: a page that changed a seeded run puts its record back.
+ * @param named The digests the dropped runs named (`frozenNamedBy`).
+ */
+function takeBackFrozen(named: readonly string[]) {
+  const kept = JSON.parse(
+    inApi(
+      "for (const hex of input) t.dropRecord(root, '/registry/frozen/' + hex); return JSON.stringify(t.keysUnder(root, '/registry/frozen/').map((key) => key.slice('/registry/frozen/'.length)));",
+      named,
+    ),
+  ) as string[];
+  for (const hex of named)
     if (!kept.includes(hex)) {
-      const folder = path.join(frozenDir, hex);
+      const folder = path.join(store!, 'frozen', hex);
+      if (!fs.existsSync(folder)) continue;
       for (const entry of fs.readdirSync(folder, { recursive: true, withFileTypes: true }))
         if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
       fs.chmodSync(folder, 0o755);
       fs.rmSync(folder, { recursive: true, force: true });
     }
+}
+
+/** The frozen content a store holds: each digest of a record under `/registry/frozen/` and of a folder under `frozen/`. */
+export function frozenHeld() {
+  const frozenDir = path.join(store!, 'frozen');
+  const keys = JSON.parse(
+    inApi("return JSON.stringify(t.keysUnder(root, '/registry/frozen/').map((key) => key.slice('/registry/frozen/'.length)));"),
+  ) as string[];
+  return new Set([...keys, ...(fs.existsSync(frozenDir) ? fs.readdirSync(frozenDir) : [])]);
+}
+
+/**
+ * The frozen content a page added since `before` (`frozenHeld`) that no run names now taken back: a run a page started froze its steps,
+ * its agents and its files, which the daemon's sweep removes only once a day has passed since they were last kept. What the seed froze
+ * stays, whichever run a page changed and put back.
+ * @param before What `frozenHeld` read before the page.
+ */
+export function takeBackFrozenSince(before: ReadonlySet<string>) {
+  const added = [...frozenHeld()].filter((hex) => !before.has(hex));
+  if (added.length) takeBackFrozen(added);
 }
 
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */

@@ -3,7 +3,7 @@
  * file, its schema's and the field, and no run is written; one it can hold is frozen on the run record with the step, which is what
  * `nemia stats` counts the run by. Its store is its own at `ROOT`, given as `ENV`.
  */
-import { keysUnder, runRecord } from '../testing.ts';
+import { keysUnder, stepsOfRecord } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -70,6 +70,6 @@ describe('nemia start of a step that declares a tally: refused where its closeou
   });
   test('a tally its closeout holds is frozen with the step on the run record', async () => {
     const id = await started(triage('held', 'issues, issues.open'));
-    assert.deepEqual(runRecord(ROOT, id).workflow?.find((s) => s.name === 'triage')?.tally, ['issues', 'issues.open']);
+    assert.deepEqual(stepsOfRecord(ROOT, id).find((s) => s.name === 'triage')?.tally, ['issues', 'issues.open']);
   });
 });

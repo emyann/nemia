@@ -67,21 +67,6 @@ export const Workflow = Schema.Struct({
   .annotate({ identifier: 'Workflow' });
 export type Workflow = typeof Workflow.Type;
 
-/**
- * A step as a run's record froze it at start (`Run.workflow`), read loosely: what the stored records hold, a key the model does not name
- * kept, so no record written by an older or newer tick is refused. The same entity as `WorkflowStep`, drawn as it.
- */
-export const FrozenWorkflowStep = Schema.StructWithRest(
-  Schema.Struct({
-    name: Schema.String,
-    after: Schema.Array(Schema.String),
-    loop: Schema.optional(Schema.String),
-    gate: Schema.optional(Schema.Boolean),
-    check: Schema.optional(Schema.String),
-  }),
-  [Schema.Record(Schema.String, Schema.Unknown)],
-).annotate({ identifier: 'WorkflowStep' });
-
 /** A definition's part of the orchestrator's diagram (`model/diagram.model.ts`): its entities, and the ids it owns. */
 export const folderModel = {
   entities: [Workflow, WorkflowStep],

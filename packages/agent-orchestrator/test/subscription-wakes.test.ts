@@ -54,7 +54,7 @@ import { DAEMON_STARTED, upgraded } from '../src/feed/feed.ts';
 import { FeedDoor, feedAt, feedDoorFiles } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
-import { addFactoryAt, bindNemia } from '../testing.ts';
+import { addFactoryAt, bindNemia, keepSteps } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { runDoorMemory } from '../src/runs/memory.store.ts';
@@ -707,7 +707,7 @@ const plantRun = (door: Layer.Layer<never>, id: string, factory: string) =>
           createdAt: '2026-10-06T08:00:00.000Z',
           workflowDir: path.join(ROOT, 'no-such-workflow'),
           place: { kind: 'folder' },
-          workflow: [{ name: 'build', after: [], body: 'Build it.', harness: 'codex' }],
+          stepsFiles: keepSteps(ROOT, [{ name: 'build', after: [], body: 'Build it.', harness: 'codex' }]),
           steps: {},
           factory,
         }),

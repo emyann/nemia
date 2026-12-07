@@ -8,11 +8,14 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Effect, Exit, PubSub, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { storeWritesLayer, StoreWrites } from '../pace/pace.store.ts';
+import { STEPS_CONVERTED_KEY } from '../frozen/frozen-keys.ts';
+import { shrunkOnce } from './compact.verb.ts';
 import { KEYSPACE_MIGRATIONS, KEYSPACE_SCHEMA, keyspaceAt, keyspaceIn, type KeyWriteOf } from './keyspace.store.ts';
 
 /** A fresh keyspace file of its own. */
@@ -505,5 +508,66 @@ describe("the keyspace publishes the keys a committed write touched to the proce
   test('with no hub provided, a write is as it was', async () => {
     const ks = await opened();
     assert.equal((await Effect.runPromise(ks.write('/registry/runs/a', create('1')))).key, '/registry/runs/a');
+  });
+});
+
+describe('a copy of the file and its rebuilding', () => {
+  test('copyTo copies what the keyspace holds, and refuses a file that is there', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    await Effect.runPromise(ks.write('/registry/runs/a', create('1')));
+    const copy = path.join(path.dirname(file), 'state.db.copy');
+    assert.equal(await Effect.runPromise(ks.copyTo(copy)), true);
+    await Effect.runPromise(ks.write('/registry/runs/b', create('2')));
+    assert.equal(await Effect.runPromise(ks.copyTo(copy)), false, 'a copy that is there is never written over');
+    const held = await Effect.runPromise(keyspaceAt(copy));
+    assert.equal((await Effect.runPromise(held.get('/registry/runs/a')))?.value, '1');
+    assert.equal(await Effect.runPromise(held.get('/registry/runs/b')), undefined, 'the copy holds the keyspace as it was copied');
+  });
+
+  test('compaction empties the text a row kept of the value it replaced, so a record made smaller gives back its first version', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    const first = await Effect.runPromise(ks.write('/registry/runs/a', create('x'.repeat(5000))));
+    await Effect.runPromise(ks.write('/registry/runs/a', update('small', first.revision)));
+    await Effect.runPromise(ks.compact(0, T0));
+    await Effect.runPromise(ks.compact(0, T0 + 1));
+    const db = new DatabaseSync(file, { readOnly: true });
+    const kept = db.prepare('SELECT SUM(LENGTH(old_value)) AS bytes FROM kine').get();
+    db.close();
+    assert.equal(kept?.bytes, 0, 'no row keeps the replaced text');
+    assert.equal((await Effect.runPromise(ks.get('/registry/runs/a')))?.value, 'small');
+  });
+
+  test('shrink rebuilds the file and every record reads as it did', async () => {
+    const ks = await Effect.runPromise(keyspaceAt(fileOf()));
+    await Effect.runPromise(ks.write('/registry/runs/a', create('1')));
+    await Effect.runPromise(ks.write('/registry/runs/a', update('2', null)));
+    assert.equal(await Effect.runPromise(ks.shrink), true);
+    assert.equal((await Effect.runPromise(ks.get('/registry/runs/a')))?.value, '2');
+  });
+
+  test('the sweep rebuilds the file once, when the compaction has passed the conversion: the key says shrunk, and a second sweep leaves the file', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    const big = await Effect.runPromise(ks.write('/registry/runs/a', create('x'.repeat(200_000))));
+    await Effect.runPromise(ks.write('/registry/runs/a', update('small', big.revision)));
+    const head = await Effect.runPromise(ks.head);
+    await Effect.runPromise(ks.write(STEPS_CONVERTED_KEY, create(JSON.stringify({ at: '2026-12-07T00:00:00.000Z', head }))));
+    assert.equal(await Effect.runPromise(shrunkOnce(ks)), false, 'before the compaction has passed the conversion, nothing is rebuilt');
+    await Effect.runPromise(ks.compact(0, T0));
+    await Effect.runPromise(ks.compact(0, T0 + 1));
+    const bytes = () => {
+      const db = new DatabaseSync(file);
+      db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+      db.close();
+      return fs.statSync(file).size;
+    };
+    const before = bytes();
+    assert.equal(await Effect.runPromise(shrunkOnce(ks)), true, 'once it has, the file is rebuilt');
+    assert.ok(bytes() < before, 'and it is smaller');
+    const held = await Effect.runPromise(ks.get(STEPS_CONVERTED_KEY));
+    assert.equal(JSON.parse(held?.value ?? '{}').shrunk, true);
+    assert.equal(await Effect.runPromise(shrunkOnce(ks)), false, 'a second sweep does not rebuild it again');
   });
 });

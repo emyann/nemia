@@ -15,7 +15,7 @@
  * `src/factory/upgrade/upgrade.verb.test.ts`; the three-way merge itself, `src/factory/upgrade/merge.test.ts`. Its store is its own at
  * `ROOT`, given as `ENV`.
  */
-import { runRecord } from '../testing.ts';
+import { stepsOfRecord } from '../testing.ts';
 import { proposalHeld, proposalsHeld } from './proposal-walks.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -193,7 +193,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     await printedBy(t, 'factory', 'add', 'crew', '--template', dir, '--volume', `${repo}:rw`, '--set', 'budget=7');
     assert.equal((await reconciled(factory('crew'))).conditions[0].reason, 'Rendered');
     run = ((await stage.main(['start', 'Cache the views', '--factory', 'crew', '--workflows', 'dev'])) as StartedAnswer).id;
-    assert.equal(runRecord(ROOT, run).workflow?.find((step) => step.name === 'review')?.rounds, 3);
+    assert.equal(stepsOfRecord(ROOT, run).find((step) => step.name === 'review')?.rounds, 3);
     rewrite(tree(), REVIEW, 'rounds: 3', 'rounds: 4');
     rewrite(tree(), REVIEW, 'budget: 7', 'budget: 9');
     rewrite(tree(), RULES, 'on a Friday', 'on a Friday, nor on a Monday');
@@ -415,7 +415,7 @@ describe('an upgrade with a conflict: previewed, filed, waited on with the statu
     },
   );
   s.test('the run in flight keeps the steps frozen on its record', () => {
-    assert.equal(runRecord(ROOT, run).workflow?.find((step) => step.name === 'review')?.rounds, 3, 'its review step as it started');
+    assert.equal(stepsOfRecord(ROOT, run).find((step) => step.name === 'review')?.rounds, 3, 'its review step as it started');
   });
   s.test('the tree is swapped only where no one wrote it since the merge read it', () => {
     const read = digestOf(entriesIn(tree()));

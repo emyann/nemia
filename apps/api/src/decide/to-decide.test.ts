@@ -22,7 +22,7 @@ import { listedOf as listed, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
-import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker } from 'agent-orchestrator/testing';
+import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 
 /** The real `git`, behind one first on PATH that notes each call in `gitCalls` and runs it: what says which runs the api asks git about. */
 const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
@@ -112,7 +112,10 @@ const GATED = [{ name: 'implement', after: [], body: 'Implement it.', harness: '
 /** A workflow that says nothing about what happens when the work is done: its branch is a person's. */
 const PLAIN = [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }];
 
-function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
+function writeRun({
+  workflow,
+  ...run
+}: { id: string; repo: string; baseRef: string; workflow?: readonly unknown[] } & Record<string, unknown>) {
   plantRecord(
     root,
     runKey(run.id),
@@ -124,6 +127,7 @@ function writeRun(run: { id: string; repo: string; baseRef: string } & Record<st
         brief: 'Decide it',
         createdAt: at,
         workflowDir: path.join(root, 'no-such-workflow'),
+        ...(workflow === undefined ? {} : { stepsFiles: keepSteps(root, workflow) }),
         ...run,
       },
       null,

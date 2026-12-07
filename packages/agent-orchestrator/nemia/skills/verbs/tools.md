@@ -1691,7 +1691,7 @@ Calls `GET /api`.
     round, the run in total, each step's tries); --json: as JSON
 ```
 
-Reads a run's record as the store keeps it, its brief and each frozen step's body cut short (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
+Reads a run's record as the store keeps it, its brief cut short and its frozen steps named by their digest (record); the lines kept beside the run object, its decide and refresh lines, each step's, the card it came from and its workflow's page address (lines); and what a run started now with this run as context would be handed, whether it has succeeded and its ## From run section (concluded); and where its time went, each round of its loops, the run in total, its wait for a run slot and each step's tries on the clock, worked out when asked (timeline; one whose tasks do not all read is Unjudged). The parts named by include, record where none is. Answers RunRecordRead.
 
 Calls `GET /api/runs/:name/record`.
 

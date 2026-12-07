@@ -12,14 +12,11 @@ import { stepCheckOutput } from '../check-output/check-output.verb.ts';
 import type { Run } from '../record/record.ts';
 import type { Served } from '../command/entry.verb.ts';
 
-/** The record as `nemia record` prints it: its brief cut at 120 characters and each frozen step's body at 60. */
-const rawOf = (run: Run) => {
-  const workflow = run.workflow?.map(({ body, ...keys }) => ({ ...keys, body: `${body.slice(0, 60)}…` }));
-  return { ...run, brief: `${run.brief.slice(0, 120)}…`, workflow };
-};
+/** The record as `nemia record` prints it: its brief cut at 120 characters. */
+const rawOf = (run: Run) => ({ ...run, brief: `${run.brief.slice(0, 120)}…` });
 
 /**
- * The run `runId`'s record as `nemia record` prints it (`rawOf`): its brief cut at 120 characters and each frozen step's body at 60. The
+ * The run `runId`'s record as `nemia record` prints it (`rawOf`): its brief cut at 120 characters. The
  * api serves it as the record read's `record` part, `GET /api/runs/:name/record`.
  * @param runId The run's id.
  */

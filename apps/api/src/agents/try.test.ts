@@ -26,7 +26,7 @@ import { scratch } from 'test-kit/scratch';
 import { startRun, tryFolder } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { addFactory, dropRecord, plantRecord, recordText, runKey, testPlace } from 'agent-orchestrator/testing';
+import { addFactory, dropRecord, plantRecord, recordText, runKey, testPlace, stepsOfRecord } from 'agent-orchestrator/testing';
 import { appOver, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
@@ -195,8 +195,10 @@ describe('a person tries an agent of theirs: a folder run fenced with a dollar, 
     assert.equal(run.repo, undefined, 'with no repository');
     assert.equal(run.workflowDir, path.join(TRIES, 'scribe'));
     assert.equal(run.brief, 'Write the notes for a change that renames a flag.');
-    assert.equal(run.workflow.length, 1);
-    const step = run.workflow[0];
+    const steps = stepsOfRecord(root, first);
+    assert.equal(steps.length, 1);
+    const step = steps[0];
+    assert.ok(step?.agent);
     assert.equal(step.name, 'try');
     assert.equal(step.agent.name, 'scribe');
     assert.equal(step.agent.instructions, 'Write the notes.');
@@ -294,7 +296,7 @@ describe('what a try refuses, and what it is fenced to: the default factory, rul
         `${name}: dontAsk, or its own mode where narrower: ${lines.join('\n')}`,
       );
       assert.ok(lines.includes(`    allowedTools: ${rules.join(', ')}`), `${name}: its rules inside the folder alone: ${lines.join('\n')}`);
-      const step = JSON.parse(recordText(root, runKey(id)) ?? '').workflow[0];
+      const step = stepsOfRecord(root, id)[0];
       assert.equal(step.permissionMode, mode);
       assert.deepEqual(step.allowedTools, rules, "the try's list replaces the agent's");
       ended(id);

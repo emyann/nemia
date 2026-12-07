@@ -34,6 +34,7 @@ import {
   runFolderNames,
   runKey,
   runsNow,
+  stepsRecorded,
 } from 'agent-orchestrator/testing';
 /**
  * The scratch repository, a git repository, as `nemia start` reads its HEAD: read in the default factory by `?repo=`, which the factory
@@ -613,7 +614,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
       );
       assert.equal(run.baseRef, execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).trim());
       assert.deepEqual(
-        run.workflow?.map((s) => s.name),
+        stepsRecorded(root, run).map((s) => s.name),
         ['implement', 'review'],
         'the workflow frozen on the record',
       );

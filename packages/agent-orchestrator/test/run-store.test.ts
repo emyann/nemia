@@ -578,7 +578,7 @@ const GUARDED = [
 ];
 
 /** The files the interface is built from, which alone may import them for good. */
-const OWN = ['src/record/record.store.ts', 'src/record/files.store.ts', 'src/runs/records.store.ts'];
+const OWN = ['src/record/record.store.ts', 'src/record/files.store.ts', 'src/runs/records.store.ts', 'src/runs/run-files.store.ts'];
 
 /** `record.store.ts`, and `runner.ts`, which re-exports some of its functions. */
 const STORE_MODULE = /(?:^|\/)(?:record\.store|runner)(?:\.ts)?$/;

@@ -966,8 +966,13 @@
     },
     {
       "term": "Frozen content",
-      "meaning": "a folder a run froze (its workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of what it holds (`<root>/frozen/<hex>/`, `FrozenDoor` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`) with a record at `/registry/frozen/<hex>`: every run that froze the same content shares it, and a run's record points to it, so the keyspace refuses to delete what a run names; the daemon's sweep (`frozenSweep`, `packages/agent-orchestrator/src/frozen/sweep.verb.ts`) removes it once no run names it and a day has passed since it was last kept.",
+      "meaning": "a folder a run froze (its workflow, its parsed steps, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of what it holds (`<root>/frozen/<hex>/`, `FrozenDoor` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`) with a record at `/registry/frozen/<hex>`: every run that froze the same content shares it, and a run's record points to it, so the keyspace refuses to delete what a run names; the daemon's sweep (`frozenSweep`, `packages/agent-orchestrator/src/frozen/sweep.verb.ts`) removes it once no run names it and a day has passed since it was last kept.",
       "type": "FrozenDoorShape"
+    },
+    {
+      "term": "Frozen steps",
+      "meaning": "a run's parsed steps, kept once in the frozen store as one file, named steps.json, under the digest of their content (`Run.stepsFiles`) and read by that digest (`stepsOf`): the run's record names the digest and holds no step and no agent's text. Records held them inline as `workflow` before; a store is converted when it is opened.",
+      "type": "WorkflowStep"
     },
     {
       "term": "Workflow files",
@@ -976,7 +981,7 @@
     },
     {
       "term": "Workflow step",
-      "meaning": "a step as the model holds it (`WorkflowStep`): its name, the steps it waits on, and the keys that shape the graph — `loop`, `gate`, `check`; a run's frozen workflow is a list of them, read loosely.",
+      "meaning": "a step as the model holds it (`WorkflowStep`): its name, the steps it waits on, and the keys that shape the graph — `loop`, `gate`, `check`; a run's frozen steps are a list of them, read loosely.",
       "type": "WorkflowStep"
     },
     {

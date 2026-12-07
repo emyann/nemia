@@ -605,11 +605,11 @@ export type JudgeHow = {
 export const judge = Effect.fn('judge')(function* (
   run: Run,
   names: readonly string[],
-  folder: readonly StepSpec[] | null,
+  held: readonly StepSpec[] | null,
   views: Views,
   { reader, git, standings = () => [], parent, config, store, writerOf }: JudgeHow,
 ) {
-  const steps = judgedSteps(run, folder);
+  const steps = judgedSteps(run, held);
   const shown = [...steps, ...names.filter((name) => !steps.some((s) => s.name === name)).map(bare)];
   const read = yield* listReading(reader, run, {
     views,
@@ -629,7 +629,7 @@ export const judge = Effect.fn('judge')(function* (
   const unheld = unheldOf(run);
   const lifts = holding !== null && holding.runs.length > 0 && !holding.waitingOnYou;
   const due = lifts ? read.assessOf(unheld) : { ready, check, retry, round };
-  const tickReads = Boolean(run.workflow ?? folder);
+  const tickReads = Boolean(held);
   const waitingOnYou = names.filter((name) => read.waitingOnYou.includes(name));
   const codes = runCodes(status, holding?.runs ?? null, read.steps);
   const assignee = yield* assigneeJudged(run, views, steps, { waitingOnYou, waiting, holding }, RUN_PHASE_IN_PLAY[codes.phase]);

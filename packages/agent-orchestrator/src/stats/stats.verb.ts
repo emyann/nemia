@@ -58,15 +58,15 @@ import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { runStatsHeld, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
 
 /**
- * What `frozenRun` reads of a run, as a key: its steps, folder and what it pinned and copied of its files, so a run whose revisions a
- * refresh moved (`pinPass` writes its record) is no run a partial record of its old items stands for.
+ * What `frozenRun` reads of a run, as a key: its steps' digest, folder and what it pinned and copied of its files, so a run whose revisions
+ * a refresh moved (`pinPass` writes its record) is no run a partial record of its old items stands for.
  * @param run The run.
  */
 const frozenKey = (run: Run) =>
   createHash('sha1')
     .update(
       JSON.stringify([
-        run.workflow,
+        run.stepsFiles,
         run.workflowDir,
         run.pinned,
         run.workflowFiles,
@@ -246,8 +246,8 @@ export const factsRead = Effect.fnUntraced(function* (
       id: run.id,
       facts: { frozen, tries, runs },
       unreadable: false,
-      keeps: settled && Boolean(run.workflow),
-      freezes: Boolean(run.workflow),
+      keeps: settled && run.stepsFiles !== undefined,
+      freezes: run.stepsFiles !== undefined,
       frozenKey: key,
     } satisfies RunRead;
   }
@@ -257,7 +257,7 @@ export const factsRead = Effect.fnUntraced(function* (
     facts: { frozen, tries: [], runs: [] },
     unreadable: true,
     keeps: false,
-    freezes: Boolean(run.workflow),
+    freezes: run.stepsFiles !== undefined,
     frozenKey: key,
   } satisfies RunRead;
 });

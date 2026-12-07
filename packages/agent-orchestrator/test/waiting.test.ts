@@ -580,7 +580,7 @@ describe('a parent that will not succeed — cancelled, failed, its frozen steps
     const readable = await parentNow(p.run.id);
     assert.equal(readable.standing.kind, 'released', 'signed off, with its steps readable, it has succeeded');
     const record = runRecord(ROOT, p.run.id);
-    delete record.workflow;
+    delete record.stepsFiles;
     plantRecord(ROOT, runKey(record.id), JSON.stringify(record, null, 2));
     fs.rmSync(dir, { recursive: true });
     let why: string | undefined;

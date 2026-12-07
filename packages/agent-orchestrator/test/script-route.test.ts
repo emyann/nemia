@@ -3,7 +3,7 @@
  * from the run's frozen workflow files with a request and an answer file in its environment, and read off its attempt — its exit and the
  * answer the runtime kept (`terminationMessage`) — as a route, or as the word its step reads instead.
  */
-import { rewriteRun, runRecord } from '../testing.ts';
+import { rewriteRun, runRecord, stepsRecorded } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -75,7 +75,7 @@ async function atTheCondition() {
 /** Each step's word on a pass now, as the tick reads it (`runWords`, over the closeouts the pass reads). */
 const wordsOf = async (b: Board, id: string) => {
   const run = runRecord(ROOT, id);
-  const steps = run.workflow ?? [];
+  const steps = stepsRecorded(ROOT, run);
   const { views, phaseOf } = await stage.runWith(b.e, taskPhasesRead(run).pipe(over(b.e)));
   return Object.fromEntries(runWords(steps, run, phaseOf, closeoutReader(views, run, steps)));
 };
@@ -135,7 +135,7 @@ for (const [name, end, word] of ENDS)
 /** The routed row of each step on a pass now, as `nemia get runs` lays it, over the closeouts the tick reads. */
 const rowsOf = async (b: Board, id: string) => {
   const run = runRecord(ROOT, id);
-  const steps = run.workflow ?? [];
+  const steps = stepsRecorded(ROOT, run);
   const { views, phaseOf } = await stage.runWith(b.e, taskPhasesRead(run).pipe(over(b.e)));
   const signedOff = closeoutReader(views, run, steps);
   const read = { steps, run, phaseOf, signedOff, asked: () => false, verdictOf: () => undefined, spendOf: () => undefined };

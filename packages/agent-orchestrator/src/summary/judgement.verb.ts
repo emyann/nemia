@@ -17,6 +17,7 @@ import { programsStanding } from '../program/program.verb.ts';
 import { writerOfIn, type ProgramStanding } from '../program/program.ts';
 import {
   judgedSteps,
+  stepsJudged,
   judgedUnlessUnreadable,
   seenBy,
   stepNames,
@@ -111,16 +112,17 @@ const judgedOne = Effect.fnUntraced(function* (
   programs: ProgramsHeld,
   store?: () => readonly Run[],
 ) {
-  const folder = run.workflow === undefined ? (yield* workflowsOf(run, home)).steps : null;
-  const names = stepNames(run, folder);
-  const waits = judgedSteps(run, folder).some((s) => stepChecks(s).some((c) => c.condition !== undefined));
+  const folder = run.stepsFiles === undefined ? (yield* workflowsOf(run, home)).steps : null;
+  const held = yield* stepsJudged(run, folder);
+  const names = stepNames(run, held);
+  const waits = judgedSteps(run, held).some((s) => stepChecks(s).some((c) => c.condition !== undefined));
   if (waits && programs.current === undefined) programs.current = yield* programsStanding(e, home);
   const writerOf = waits ? writerOfIn(programs.current?.get(run.factory ?? 'default') ?? []) : undefined;
   const asked: GitAsked = { branches: [], failed: false };
   const views = judgedViews(run, tasksOf, listed);
   const reader = seenBy(e, views);
   const one = yield* judgedUnlessUnreadable(run, unreadable, () =>
-    judge(run, names, folder, views, {
+    judge(run, names, held, views, {
       reader,
       git,
       standings: (status, steps) => standingsOf(run, steps, status, git, asked),
@@ -129,7 +131,7 @@ const judgedOne = Effect.fnUntraced(function* (
     }),
   );
   return 'judged' in one
-    ? ({ judgement: { run, names, steps: judgedSteps(run, folder), views, judged: one.judged, asked } } satisfies JudgedOrWhy)
+    ? ({ judgement: { run, names, steps: judgedSteps(run, held), views, judged: one.judged, asked } } satisfies JudgedOrWhy)
     : ({ unjudged: one.unreadable, saidBy: one.saidBy, steps: unjudgedSteps(run, names, views, unreadable) } satisfies JudgedOrWhy);
 });
 
@@ -137,7 +139,7 @@ const judgedOne = Effect.fnUntraced(function* (
  * `runs` judged, off one listing of their tasks and of the runs they wait on, found among `store` (`viewsFor`), through a reader that
  * answers each task off it (`seenBy`), where their branches stand as `git` gives them: each with the branches it asked git about. A run
  * whose unfrozen folder does not load or a task of which does not read is not judged, and says why (`judgedUnlessUnreadable`). The folder
- * is read only for a run that froze no workflow: one that froze its own is judged by it (`judgedSteps`, `stepNames`), never the folder.
+ * is read only for a run that froze no steps: one that froze its own is judged by them (`judgedSteps`, `stepNames`), never the folder.
  * Each run judged gives the event loop up (`Effect.yieldNow`): a list judges every run cold, and a pass every moving one, synchronously.
  */
 export const judgementsOf = Effect.fn('judgementsOf')(function* (
@@ -192,7 +194,7 @@ export const judgementOfRead = Effect.fn('judgementOfRead')(function* (
  * in rest.ts) reads what a pass would file; this reads what the run is judged as.
  */
 export const restingOf = Effect.fnUntraced(function* (e: Engine, { run, judged, asked, views }: Judgement) {
-  if (!run.workflow || holdOf(run) || asked.failed || judged.moving || judged.waiting || judged.holding) return false;
+  if (run.stepsFiles === undefined || holdOf(run) || asked.failed || judged.moving || judged.waiting || judged.holding) return false;
   if (!run.pruned && judged.status === 'running') return false;
   return [...(yield* viewsOf(run, seenBy(e, views))).values()].every((view) => view.state.settled);
 });

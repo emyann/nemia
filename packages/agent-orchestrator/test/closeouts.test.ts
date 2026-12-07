@@ -11,7 +11,7 @@
  * in repositories no factory holds. No story leaves a run the tick of another would read: each passes only the runs it started.
  */
 import { frozenDir } from '../src/record/places.store.ts';
-import { askKeyOf, askNames, keysUnder, recordText, rewriteRun, runKey, runRecord } from '../testing.ts';
+import { askKeyOf, askNames, keysUnder, recordText, rewriteRun, runKey, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -243,7 +243,7 @@ describe('a declared output travels to the step that reads it', () => {
     assert.deepEqual(filedWith.required, ['apiVersion', 'outcome', 'summary', 'body', 'artifacts', 'needs', 'findings']);
     assert.deepEqual(filedWith.properties.findings, FINDINGS.properties.findings, 'the folder rewritten after the first filing');
     assert.equal(filedWith.properties.verdict, undefined);
-    assert.deepEqual(runRecord(ROOT, id).workflow?.find((x) => x.name === 'review')?.output, {
+    assert.deepEqual(stepsOfRecord(ROOT, id).find((x) => x.name === 'review')?.output, {
       file: 'review.schema.json',
       schema: FINDINGS,
     });

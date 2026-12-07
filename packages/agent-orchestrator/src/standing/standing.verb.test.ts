@@ -23,8 +23,7 @@ test('a run whose unfrozen folder does not load asks no branch, and its branches
   const root = scratch('wf-standing-unloaded-');
   const base = aRun('r-unloaded');
   assert.ok(isRepositoryRun(base));
-  const run: Run = { ...base, workflowDir: path.join(root, 'workflows', 'gone') };
-  delete run.workflow;
+  const run: Run = { ...base, steps: {}, workflowDir: path.join(root, 'workflows', 'gone') };
   const standing = Effect.runSync(Effect.provide(Effect.provideService(standingNow([run]), StoreRoot, root), stand().layer));
   assert.ok(isRepositoryRun(run));
   const exit = Effect.runSync(Effect.exit(Effect.provideService(stepsOf(run), StoreRoot, root)));

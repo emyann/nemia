@@ -7,7 +7,9 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { paced } from '../forget/prune/free.verb.ts';
-import { keyspaceAt, keyspaceFile } from './keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace } from './keyspace.store.ts';
+import { shrinkDue, STEPS_CONVERTED_KEY } from '../frozen/frozen-keys.ts';
+import { stepsConvertedOf } from '../frozen/steps-converted.store.ts';
 import { indexSweep } from '../definition-index/definition-index.store.ts';
 
 /** How often the daemon compacts the keyspace: every 5 minutes, as etcd's history is kept by Kubernetes. */
@@ -21,7 +23,31 @@ const KEYSPACE_WINDOW = 5 * 60_000;
  * @param home The store's root folder.
  */
 const compactOnce = (home: string) =>
-  Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => keyspace.compact(KEYSPACE_WINDOW, Date.now()));
+  Effect.gen(function* () {
+    const keyspace = yield* keyspaceAt(keyspaceFile(home));
+    const to = yield* keyspace.compact(KEYSPACE_WINDOW, Date.now());
+    yield* shrunkOnce(keyspace);
+    return to;
+  });
+
+/**
+ * The rebuild of the keyspace's file once the conversion of the steps is done and the compaction has passed it (`shrinkDue`): the key
+ * of the conversion says it is done, and is written again with `shrunk: true` once the file is rebuilt. SQLite refusing the rebuild, a lock
+ * another connection holds, leaves the key as it was, so the next sweep asks again.
+ * @param keyspace The store's keyspace.
+ */
+export const shrunkOnce = (keyspace: Keyspace) =>
+  Effect.gen(function* () {
+    const held = yield* keyspace.get(STEPS_CONVERTED_KEY);
+    if (held === undefined) return false;
+    const done = stepsConvertedOf(held.value);
+    if (!shrinkDue({ convertedAt: done.head, compacted: yield* keyspace.compacted, shrunk: done.shrunk })) return false;
+    if (!(yield* keyspace.shrink)) return false;
+    yield* keyspace
+      .write(STEPS_CONVERTED_KEY, { verb: 'update', expected: held.revision, value: JSON.stringify({ ...done, shrunk: true }) })
+      .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
+    return true;
+  });
 
 /**
  * The compaction of the keyspace of the store `StoreRoot` names, for as long as the daemon runs (`paced`). It wakes on no write: it

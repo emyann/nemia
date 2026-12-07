@@ -9,11 +9,10 @@ import { foreignId, brandedCount, brandedId, type Count, type Id } from '../mode
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
 import { idRefusal } from '../forget/forget.ts';
-import { FrozenWorkflowStep, StepName, WorkflowDir, WorkflowName } from '../folder/folder.model.ts';
+import { StepName, WorkflowDir, WorkflowName } from '../folder/folder.model.ts';
 import { TRY_CAUSES, upgradeTries } from '../retry/index.ts';
 import { HarnessSettings } from '../harness-settings/harness-settings.model.ts';
 import { REVISION_KINDS } from '../revisions/revisions.ts';
-import type { StepSpec } from '../step/step.ts';
 
 /** What a stored record is read through before `Run` reads it, as the store does: a try's former `then` read as its `cause`. */
 export { upgradeTries };
@@ -270,17 +269,11 @@ const Pause = Schema.Struct({
 /**
  * The fields every run's record has, whatever its place: what it was started on and with, frozen at start, its steps by name, and what
  * the tick wrote down of it. It names the workflow's folder it started on (`workflowDir`, read nominally, so no stored record is refused)
- * and the steps it froze at start (`workflow`, read loosely, `FrozenWorkflowStep`); the counters the tick keeps for the metrics
+ * and the digest of the steps it froze at start (`stepsFiles`); the counters the tick keeps for the metrics
  * (`gatesTimed`, `deniedCounted`, `settlesCounted`, `runTimed`, `slotHeldAt`); the revisions it is behind (`pinned`, read loosely, the
  * revisions' own); and what `runRecord` composes on read and the store's write drops (`approvals`, `acceptances`, `pruned`, `hold`,
  * `pause`, and a person's `labels` and `saidBefore`), whose shapes a run written back is held to.
  */
-/**
- * A step of the workflow a run froze, decoded loosely (`FrozenWorkflowStep`, so a record an older or newer tick wrote is not refused) and
- * typed as what `nemia start` froze into it, the parser's step (`StepSpec`): every reader of the frozen copy reads it as the parser's.
- */
-const FrozenSteps = FrozenWorkflowStep as unknown as Schema.Codec<StepSpec>;
-
 const runFields = {
   id: RunId.OnRead,
   /**
@@ -291,14 +284,15 @@ const runFields = {
   brief: Schema.String,
   workflowDir: WorkflowDir.OnRead,
   /**
-   * The workflow as it was when the run started, read once by `nemia start` and never again.
+   * The digest of the steps as they were when the run started, kept once in the frozen store as `frozen/<hex>/steps.json` and read by
+   * `stepsOf`; the record holds no step and no agent's text.
    *
    * A fence, not a cache. The folder is a path anybody can edit — with `--no-worktree` a step works
    * in the very checkout it lives in — and a `check:` is the command that judges a step: one the step
-   * could rewrite would be a step marking its own homework. Every pass reads this. Absent, the folder
-   * is read.
+   * could rewrite would be a step marking its own homework. Every pass reads these. Absent, a run that has filed nothing reads the
+   * folder.
    */
-  workflow: Schema.optional(Schema.Array(FrozenSteps)),
+  stepsFiles: Schema.optional(Schema.String),
   /**
    * The runs this one waits on (`nemia start --after`), frozen at start like the workflow: none of its steps is filed until
    * every one of them has succeeded or been released (`runReady`). Absent on a run that waits on none.

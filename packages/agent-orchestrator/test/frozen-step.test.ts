@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Result, Schema } from 'effect';
-import { FrozenStepSchema, type FrozenStepFields } from '../src/folder/folder.store.ts';
+import { FrozenStepSchema, type FrozenStepFields } from '../src/folder/frozen-step.model.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { asNamed, FORMER_KEYS, type StepSpec } from '../src/workflow.ts';
 import { ownDenies } from '../src/workflow/index.ts';

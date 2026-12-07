@@ -98,10 +98,10 @@ export type TaskPart =
 
 /**
  * `task`, step `name`'s, split into its parts (`handedParts`) at the headings the run writes, a `<step>` of one named by a step the run
- * froze — or, on a record that froze none, of `workflows` — and each `## From run` section's `how` read off `run`.
+ * froze (`workflows`, the frozen steps, or the folder's for a run that froze none) and each `## From run` section's `how` read off `run`.
  */
 function taskPartsOf(run: Run, name: string, workflows: readonly StepSpec[] | null, task: string) {
-  const steps = (run.workflow ?? workflows ?? []).map((s) => s.name);
+  const steps = (workflows ?? []).map((s) => s.name);
   return handedParts(task, steps, name).map((part) => {
     if (part.kind === 'text') return part;
     if (run.after?.includes(part.run)) return { ...part, how: 'waited' };
@@ -113,15 +113,16 @@ function taskPartsOf(run: Run, name: string, workflows: readonly StepSpec[] | nu
  * What a step was told, whole (`briefOf`), by layer (`toldLayers`) and its task by part (`taskPartsOf`): the layers from the step `run`
  * froze, never from `workflows` where that is the folder as it is now; null on a record that froze none, or that froze no step `name`. The
  * parts are of the task layer, or of the brief whole where no layer was frozen; null where nothing was told.
- * @param run The run's record, whose frozen workflow gives the layers.
+ * @param run The run's record.
  * @param name The step's name.
- * @param workflows The workflow's steps as the folder holds them now, or null where it cannot be read.
+ * @param workflows The steps the run is read by: the frozen ones, or the folder's as it holds them now for a run that froze none; null
+ *   where neither reads.
  * @param views The engine's views of the run's tasks, by task id.
  * @param placeService The place service, read where the brief is made again from the workflow's files.
  */
 export function toldOf(run: Run, name: string, workflows: readonly StepSpec[] | null, views: Views, placeService: PlaceService['Service']) {
   const told = briefOf(run, name, workflows, views, placeService);
-  const frozen = run.workflow?.find((s) => s.name === name);
+  const frozen = run.stepsFiles === undefined ? undefined : workflows?.find((s) => s.name === name);
   const layers = frozen ? toldLayers(frozen, told) : null;
   const task = layers?.task ?? told;
   return { told, layers, taskParts: task === null ? null : taskPartsOf(run, name, workflows, task) } satisfies {

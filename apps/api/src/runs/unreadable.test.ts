@@ -20,7 +20,7 @@ import { app } from '../app.ts';
 import { engine, passStanding } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import { runListOf } from '../../test/run-reads.ts';
-import { plantRecord, runKey, runsNow } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, keepSteps } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -92,7 +92,7 @@ function writeRun(id: string, steps: Record<string, object>, more: object = {}) 
       brief: `The brief of ${id}`,
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: PLAIN,
+      stepsFiles: keepSteps(root, PLAIN),
       steps,
       ...more,
     }),

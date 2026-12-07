@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Result, Schema } from 'effect';
 import { codex, CODEX_SANDBOXES } from 'agent-runtime';
 import { asNamed, modeOf, parseAgent, parseWorkflow, WorkflowError, type Agents, type StepSpec } from '../src/workflow.ts';
-import { FrozenStepSchema } from '../src/folder/folder.store.ts';
+import { FrozenStepSchema } from '../src/folder/frozen-step.model.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { agentsFor, agentVersion } from '../src/agents/read.store.ts';
 import { BUILTIN_SKILLS, PLACE_SKILLS, isBuiltinPlace, isBuiltinSkill, lookupRoots, skillsFor } from '../src/skills/read.store.ts';

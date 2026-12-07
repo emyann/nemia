@@ -1,14 +1,16 @@
 /**
  * What a run keeps of the frozen store, and when its own copies of before go (agent-orchestrator, src/frozen/frozen-keys.ts). Each
- * folder a run freezes — its workflow's, the carried folder beside it, its dependencies' plugin and each step's rendered agent — is kept
+ * folder a run freezes — its workflow's, the carried folder beside it, its dependencies' plugin, its parsed steps (`steps.json`) and
+ * each step's rendered agent — is kept
  * once under the digest of its content, `<WF_ROOT>/frozen/<hex>/`, with a record of its own at `/registry/frozen/<hex>`; a run's record
  * names each by its hex and points to each record (`frozenKeysOf`), so the keyspace refuses to delete content a live run names.
  *
  * A run written before the store holds its copies under its own folder, `runs/<id>/{workflow,carried,dependencies,agents}`. The tick
  * converts it (`conversionOf`): its record first, its content copied into the store where the store has none of it, its new fields set
  * and its pointers written; then, once no task of it is at work (`runAtWork`), its own copies moved aside. A record says it is converted
- * by holding `agentFiles` (none rendered is `{}`): a record that does not names no frozen key, since the keys of its digests may not be
- * live yet. The laws speak of the verdict, never of how the store is read.
+ * by holding `agentFiles` (none rendered is `{}`): a record that does not names no frozen key of its folders, since the keys of
+ * their digests may not be live yet; its steps (`stepsFiles`) are kept before any record names them, so every record points to them.
+ * The laws speak of the verdict, never of how the store is read.
  *
  * The factory's home is kept the same way (`frozenHome`), and is the folder each local session of the run starts in. A run written
  * before held its own copy, `runs/<id>/home/<hex>/` (`homeFiles`), and its sessions started there; Claude Code resumes a session only
@@ -22,13 +24,15 @@ const FROZEN_PREFIX = '/registry/frozen/';
 
 /**
  * The digests a run's record names, as `frozenKeysOf` reads them: its workflow's, its carried folder's and its dependencies' plugin's
- * where it names one, its factory's home's where it froze one into the store (`frozenHome`; a run's own copy of before, `homeFiles`, is
- * not named here), and its steps' rendered agents', none where the record is not converted (`agentFiles` absent).
+ * where it names one, its frozen steps' (`stepsFiles`) where it names one, its factory's home's where it froze one into the store
+ * (`frozenHome`; a run's own copy of before, `homeFiles`, is not named here), and its steps' rendered agents', none where the record
+ * is not converted (`agentFiles` absent).
  */
 export type FrozenNamed = {
   readonly workflow: string | undefined;
   readonly carried: string | undefined;
   readonly dependencies: string | undefined;
+  readonly steps: string | undefined;
   readonly home: string | undefined;
   readonly agents: readonly string[] | undefined;
 };
@@ -38,6 +42,7 @@ const namesHex = (named: FrozenNamed, hex: string) =>
   named.workflow === hex ||
   named.carried === hex ||
   named.dependencies === hex ||
+  named.steps === hex ||
   named.home === hex ||
   (named.agents !== undefined && named.agents.includes(hex));
 
@@ -46,6 +51,7 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
     named.workflow !== '' &&
     named.carried !== '' &&
     named.dependencies !== '' &&
+    named.steps !== '' &&
     named.home !== '' &&
     (named.agents ?? []).every((h) => h !== ''),
   ensures: {
@@ -54,9 +60,11 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) =>
         named.agents !== undefined && named.home !== undefined ? output.includes(FROZEN_PREFIX + named.home) : true,
     },
-    anUnconvertedRecordPointsNowhere: {
-      description: 'A record not yet converted points to no frozen key: the digests it names may have no record yet',
-      condition: ({ input: [named], output }) => (named.agents === undefined ? output.length === 0 : true),
+    anUnconvertedRecordPointsOnlyToItsSteps: {
+      description:
+        'A record whose folders are not yet converted points to no frozen key but its steps: the digests of its folders may have no record yet, and its steps are kept before any record names them',
+      condition: ({ input: [named], output }) =>
+        named.agents === undefined ? output.every((key) => named.steps !== undefined && key === FROZEN_PREFIX + named.steps) : true,
     },
     theWorkflowIsPointedTo: {
       description: "A converted record points to its workflow's content",
@@ -73,15 +81,23 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
       condition: ({ input: [named], output }) =>
         named.agents !== undefined && named.dependencies !== undefined ? output.includes(FROZEN_PREFIX + named.dependencies) : true,
     },
+    theStepsArePointedTo: {
+      description:
+        "A record points to its frozen steps' content, converted or not, so the keyspace keeps the steps every reader reads by it",
+      condition: ({ input: [named], output }) => (named.steps !== undefined ? output.includes(FROZEN_PREFIX + named.steps) : true),
+    },
     everyAgentIsPointedTo: {
       description: "A converted record points to each of its steps' rendered agents",
       condition: ({ input: [named], output }) =>
         named.agents === undefined ? true : named.agents.every((hex) => output.includes(FROZEN_PREFIX + hex)),
     },
+    onlyFrozenRecords: {
+      description: 'Every key a record points to is a frozen record: no other key',
+      condition: ({ output }) => output.every((key) => key.startsWith(FROZEN_PREFIX)),
+    },
     onlyWhatItNames: {
-      description: 'Every key a record points to is the frozen record of a digest it names, and no other key',
-      condition: ({ input: [named], output }) =>
-        output.every((key) => key.startsWith(FROZEN_PREFIX) && namesHex(named, key.slice(FROZEN_PREFIX.length))),
+      description: 'Every key a record points to is the frozen record of a digest it names',
+      condition: ({ input: [named], output }) => output.every((key) => namesHex(named, key.slice(FROZEN_PREFIX.length))),
     },
   },
 });

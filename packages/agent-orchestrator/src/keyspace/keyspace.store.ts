@@ -145,6 +145,15 @@ export type Keyspace = {
   readonly since: (revision: number, prefix: string) => Effect.Effect<Since>;
   readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
   readonly compact: (windowMs: number, now: number) => Effect.Effect<number>;
+  /** The revision the store has compacted up to, 0 for a store that never was. */
+  readonly compacted: Effect.Effect<number>;
+  /** A consistent copy of the live file made at `file` (SQLite's `VACUUM INTO`); false, nothing written, where `file` exists. */
+  readonly copyTo: (file: string) => Effect.Effect<boolean>;
+  /**
+   * The file rebuilt in place (SQLite's `VACUUM`), giving back the space deleted rows left; false where SQLite refused it, a lock held by
+   * another connection, to be tried again.
+   */
+  readonly shrink: Effect.Effect<boolean>;
   readonly settings: Effect.Effect<{ readonly journal: string; readonly synchronous: number }>;
 };
 
@@ -319,7 +328,11 @@ const liveUnder = (prefix: string) =>
     return rows.map(recordOf).sort(byKey);
   });
 
-/** Kine's compaction of the rows in `(from, to]`: each row they supersede and each tombstone among them deleted. */
+/**
+ * Kine's compaction of the rows in `(from, to]`: each row they supersede and each tombstone among them deleted, and the text each row
+ * that is left kept of the value it replaced (`old_value`, which nothing reads) emptied, so a record rewritten smaller gives back what
+ * its first version took.
+ */
 const compactRange = (from: number, to: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -340,6 +353,7 @@ WHERE kv.id IN (
 		kd.id > ${from} AND
 		kd.id <= ${to}
 )`;
+    yield* sql`UPDATE kine SET old_value = '' WHERE id > ${from} AND id <= ${to} AND old_value != ''`;
     const held = yield* sql`SELECT 1 FROM kine WHERE name = ${COMPACT_KEY}`;
     if (held.length === 0)
       yield* sql`INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value)
@@ -382,6 +396,41 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
     write: (key, write) =>
       refusing(Effect.provide(writeOne(key, write), client).pipe(Effect.tap(() => Effect.sync(() => void wrote.push(key))))),
   }) satisfies KeyTxn;
+
+/** The file's content copied to `file` (`VACUUM INTO`), answering false where `file` is already there. */
+const copiedTo = (client: Context.Context<SqlClient.SqlClient>, file: string) =>
+  Effect.suspend(() =>
+    fs.existsSync(file)
+      ? Effect.succeed(false)
+      : Effect.provide(
+          Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM INTO ${file}`),
+          client,
+        ).pipe(
+          Effect.as(true),
+          Effect.catchTag('SqlError', (err) =>
+            fs.existsSync(file)
+              ? Effect.succeed(false)
+              : Effect.die(new Error(`The keyspace could not be copied to ${file}: ${err.message}`)),
+          ),
+        ),
+  );
+
+/** The file rebuilt in place (`VACUUM`), answering false where it cannot be now (another process holds it). */
+const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
+  Effect.provide(
+    Effect.flatMap(SqlClient.SqlClient, (sql) => sql`VACUUM`),
+    client,
+  ).pipe(
+    Effect.as(true),
+    Effect.catchTag('SqlError', (err) =>
+      Effect.as(
+        Effect.logWarning(
+          `The keyspace's file was not rebuilt: ${err.message}. A lock another process holds clears by itself and the next sweep asks again; free disk space as large as the file (\`db/state.db\`) if the disk is full, or restore \`db/state.db.before-steps\` if the file is corrupt.`,
+        ),
+        false,
+      ),
+    ),
+  );
 
 /**
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
@@ -455,6 +504,9 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
           }),
         ),
       ),
+    compacted: read(compactedNow),
+    copyTo: (file) => copiedTo(client, file),
+    shrink: shrunkOver(client),
     settings: read(settingsNow),
   } satisfies Keyspace;
 }

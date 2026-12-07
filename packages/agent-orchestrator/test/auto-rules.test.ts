@@ -25,7 +25,7 @@ import { eachTest } from './placed.ts';
 import type { Run } from '../src/record/record.ts';
 import { ADMIT, admitted } from '../src/admission/admit.verb.ts';
 import { ADMISSION_TABLE as TABLE } from '../src/admission/table.verb.ts';
-import { addFactoryAt } from '../testing.ts';
+import { addFactoryAt, keepSteps } from '../testing.ts';
 import { customInstructionsFile } from '../src/agents/read.store.ts';
 import { DEFAULT_POLICY, ruleWords } from '../src/auto/auto.ts';
 import { BUDGETS_SCHEMA } from '../src/budget/budget.ts';
@@ -115,7 +115,7 @@ const plantRun = (
           createdAt: '2026-10-06T08:00:00.000Z',
           workflowDir: path.join(ROOT, 'no-such-workflow'),
           place: { kind: 'folder' },
-          workflow,
+          ...(workflow === undefined ? {} : { stepsFiles: keepSteps(ROOT, workflow) }),
           steps,
           ...(factory === undefined ? {} : { factory }),
           ...rest,

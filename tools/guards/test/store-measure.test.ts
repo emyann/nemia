@@ -38,6 +38,7 @@ import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
 import { daemonReportOf, figuresOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
+import { convertArgsOf, type ConvertReport } from '../../store-measure/convert.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
 import { snapshotRead } from '../../store-measure/graph.ts';
 import { heapFindings, REGISTRY } from '../../store-measure/snapshot.ts';
@@ -50,6 +51,7 @@ const SERVED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'serv
 const START = path.join(import.meta.dirname, '..', '..', 'store-measure', 'start.ts');
 const WARM = path.join(import.meta.dirname, '..', '..', 'store-measure', 'warm.ts');
 const SEED = path.join(import.meta.dirname, '..', '..', 'store-measure', 'seed.ts');
+const CONVERT = path.join(import.meta.dirname, '..', '..', 'store-measure', 'convert.ts');
 const DAEMON = path.join(import.meta.dirname, '..', '..', 'store-measure', 'daemon.ts');
 const PLANTED = path.join(import.meta.dirname, 'fixtures', 'heap-planted.ts');
 const ALLOCATING = path.join(import.meta.dirname, 'fixtures', 'allocation-planted.ts');
@@ -1040,4 +1042,28 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
     });
   assert.deepEqual(alive, [], 'no process of the copy is left running');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
+});
+
+test('the conversion measure refuses what it cannot be called with, and reads a seed as the release before wrote it', () => {
+  const live = scratch('store-measure-convert-live-');
+  const env = { WF_ROOT: live, AE_ROOT: path.join(live, 'engine'), HOME: scratch('store-measure-convert-home-') };
+  const { out: seed } = seeded(6, 1);
+  const out = path.join(scratch('store-measure-convert-out-'), 'copy');
+  for (const args of [
+    ['--bogus', 'x'],
+    [],
+    ['--from', seed],
+    ['--from', scratch('store-measure-convert-none-'), '--out', out],
+    ['--from', seed, '--out', path.join(live, 'inside')],
+    ['--from', seed, '--out', path.join(seed, 'inside')],
+  ])
+    assert.equal(typeof convertArgsOf(args, env), 'string', `refused: ${args.join(' ')}`);
+  const made = report(['--from', seed, '--out', out], {}, false, CONVERT);
+  assert.equal(made.status, 0, made.stderr);
+  const read = JSON.parse(made.stdout) as ConvertReport;
+  assert.equal(read.runs, 7);
+  assert.equal(read.unconverted, 0, 'no record is left holding its steps');
+  assert.equal(read.shrunk, true);
+  assert.ok(read.dbBytesAfterShrink < read.dbBytesBefore, 'the file gives back what the inline steps took');
+  assert.ok(read.copyBytes > 0, 'the copy made before the conversion is there');
 });

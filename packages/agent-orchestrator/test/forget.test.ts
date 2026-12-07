@@ -435,11 +435,11 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         createdAt: '2026-01-01T00:00:00Z',
       };
       plantRecord(ROOT, runKey(legacy.id), JSON.stringify(legacy, null, 2));
-      assert.equal(stepsOf(runRecord(ROOT, legacy.id)).length, 1, 'read from the folder, since the record froze nothing');
       fs.rmSync(legacyDir, { recursive: true });
       assert.throws(
         () => stepsOf(runRecord(ROOT, legacy.id)),
-        (err: Error) => err.message.includes(legacy.id) && err.message.includes(legacyDir),
+        (err: Error) => err.message.includes(legacy.id),
+        'it has filed and the record froze nothing: no folder is read for it',
       );
       const said = await typed('rm', legacy.id);
       assert.equal(said.error, undefined);
@@ -449,7 +449,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         'no worktrees',
       );
       assert.ok(said.forgot[0].files.includes(runKey(legacy.id)), said.forgot[0].files.join(', '));
-      names(said.forgot[0].unfrozen, legacyDir);
+      names(said.forgot[0].unfrozen, 'no frozen steps');
 
       plantMarker(ROOT, 'gone-run-3c4d', 'cancelled', '2026-09-16T00:00:00.000Z');
       const leftover = await typed('rm', 'gone-run-3c4d');

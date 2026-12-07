@@ -12,7 +12,7 @@ import { atRest, evictedBy, restBlockers, RUN_INPUTS, STAMPED_KEYS, type RestFac
 
 /** A run at rest: succeeded, frozen, every task settled, nothing due, nothing done, nothing said, nothing of another run read. */
 const RESTING: RestFacts = {
-  run: { workflow: [] },
+  run: { stepsFiles: 'ab' },
   status: 'succeeded',
   due: { ready: [], check: [], retry: [], round: [] },
   settled: true,
@@ -40,25 +40,25 @@ const CLAUSES: Array<[string, Partial<RestFacts>, string[]]> = [
   ['cancelled rests', { status: 'cancelled' }, []],
   [
     'a pruned run rests, whatever its steps say: nothing more is filed for it',
-    { status: 'running', run: { workflow: [], pruned: PRUNED } },
+    { status: 'running', run: { stepsFiles: 'ab', pruned: PRUNED } },
     [],
   ],
   ['REFUSED: a run still running', { status: 'running' }, ['status']],
   ['REFUSED: a record whose workflow is not frozen on it reads its folder, which the memo does not watch', { run: {} }, ['workflow']],
-  ['REFUSED: held: whether the runs it names landed is theirs', { run: { workflow: [], hold: HOLD } }, ['hold']],
+  ['REFUSED: held: whether the runs it names landed is theirs', { run: { stepsFiles: 'ab', hold: HOLD } }, ['hold']],
   [
     "a cancelled run's hold reads no run: it rests",
-    { status: 'cancelled', run: { workflow: [], hold: HOLD, cancelledAt: '2026-09-25T11:00:00.000Z' } },
+    { status: 'cancelled', run: { stepsFiles: 'ab', hold: HOLD, cancelledAt: '2026-09-25T11:00:00.000Z' } },
     [],
   ],
   [
     'REFUSED: assigned: its assignee lapses with time, which no file of the run says',
-    { run: { workflow: [], assignee: ASSIGNEE } },
+    { run: { stepsFiles: 'ab', assignee: ASSIGNEE } },
     ['assignee'],
   ],
   [
     "a cancelled run's assignee ends with it: it rests",
-    { status: 'cancelled', run: { workflow: [], assignee: ASSIGNEE, cancelledAt: '2026-09-25T11:00:00.000Z' } },
+    { status: 'cancelled', run: { stepsFiles: 'ab', assignee: ASSIGNEE, cancelledAt: '2026-09-25T11:00:00.000Z' } },
     [],
   ],
   ['REFUSED: a task not settled — at work, waiting for a word, unknown to the engine — moves on its own', { settled: false }, ['settled']],

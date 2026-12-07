@@ -4,7 +4,7 @@ import { fed, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectVisible, idle, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storedAsks, storedRecordText, storeRecord } from '../world.ts';
+import { dropStoredRun, keptSteps, OUT, store, storedAsks, storedRecordText, storedSteps, storeRecord } from '../world.ts';
 
 export default {
   /**
@@ -40,9 +40,11 @@ export default {
         `${cut.title} and ${where.title} answered`,
       );
 
-      const record = JSON.parse(storedRecordText(id)) as { workflow: { name: string; output?: unknown }[] };
+      const record = JSON.parse(storedRecordText(id)) as { stepsFiles: string };
       const plain = { type: 'object', properties: { open: { type: 'string' } }, required: ['open'], additionalProperties: false };
-      for (const step of record.workflow) if (step.name === gated) step.output = { file: 'open.schema.json', schema: plain };
+      const steps = storedSteps(id);
+      for (const step of steps) if (step.name === gated) step.output = { file: 'open.schema.json', schema: plain };
+      record.stepsFiles = keptSteps(steps);
       storeRecord(id, JSON.stringify(record, null, 2));
 
       const [answered] = await Promise.all([

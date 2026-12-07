@@ -39,16 +39,27 @@ import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
 import type { RunList } from 'objects';
-import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, dropMarker } from 'agent-orchestrator/testing';
+import { plantAsk, plantRecord, recordText, runKey, runsNow, plantMarker, dropMarker, freezeFolder } from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
 
+/** A run planted as the store keeps it: its steps frozen where it names none, from the folder it started in while that reads. */
 const writeRun = (run: { id: string } & Record<string, unknown>) => {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-  plantRecord(root, runKey(run.id), JSON.stringify(run));
+  const frozen =
+    run.stepsFiles === undefined && run.workflow === undefined && typeof run.workflowDir === 'string'
+      ? freezeFolder(root, run.workflowDir)
+      : undefined;
+  plantRecord(root, runKey(run.id), JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
 };
 
 const at = '2026-09-12T00:10:00.000Z';
+
+/** What a step was told, its composed layers held as the way they were composed: the layers are `told`'s own test's. */
+const toldViaOf = async (app: Parameters<typeof toldOf>[0], id: string, step: string) => {
+  const told = await toldOf(app, id, step);
+  return { ...told, layers: told.layers === null ? null : told.layers.via };
+};
 /**
  * A served check with its name, start and end held on their own, and the rest of it to compare whole: a step of one check serves it as
  * `check`, its start and end instants or null.
@@ -651,11 +662,11 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       loop: null,
       rounds: null,
     });
-    assert.deepEqual(await toldOf(app, 'r-2', 'implement'), {
+    assert.deepEqual(await toldViaOf(app, 'r-2', 'implement'), {
       body: 'Implement the thing.',
       /** What the engine was filed with, not the brief recomposed from today's folder and record. */
       told: filedBrief('t-2'),
-      layers: null,
+      layers: 'brief',
       taskParts: [{ kind: 'text', text: filedBrief('t-2'), source: 'run' }],
     });
     assert.deepEqual(await triesOf(app, 'r-2', 'implement'), firstTry({ ...implementTry, closeout: blockedCloseout }));
@@ -730,8 +741,8 @@ describe("a store's runs read on the list and on a run's page: each summarized w
       'composed: its task by part, none handed',
     );
     assert.deepEqual(
-      { ...review, told: undefined, taskParts: undefined },
-      { body: 'Review what implement did.', told: undefined, layers: null, taskParts: undefined },
+      { ...review, told: undefined, layers: review.layers?.via, taskParts: undefined },
+      { body: 'Review what implement did.', told: undefined, layers: 'brief', taskParts: undefined },
     );
     assert.deepEqual(specOf(run, 'review'), {
       name: 'review',
@@ -911,7 +922,7 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
     'a run whose workflow folder is gone, and froze none, is answered unjudged: its list off its record, its page and decision in its words',
     async () => {
       const gone = path.join(NOWHERE, 'no-such-workflow');
-      writeRun({ ...r2, id: 'r-3', workflowDir: gone });
+      writeRun({ ...r2, id: 'r-3', workflowDir: gone, steps: { implement: { taskId: null }, review: { taskId: null } } });
 
       await saysAsListed('r-3');
 
@@ -934,128 +945,6 @@ describe('a run whose workflow folder changes or vanishes after it starts is rea
       await unjudged('called off, it is still unjudged: the tick reads its steps to stop it');
     },
   );
-  s.test('a folder changed since the run started keeps the steps that ran, and names what moved', async () => {
-    const changed = workflowFolder({
-      'original.md': '---\nplace: git\n---\nDo the original thing.\n',
-      'review.md': '---\nafter: original\nplace: git\n---\nReview it.\n',
-    });
-    settledTask('t-6', blocked);
-    writeRun({
-      ...r2,
-      id: 'r-6',
-      workflowDir: changed,
-      steps: { original: { taskId: 't-6', workspace: '/code/app/.wt/r-6/original', branch: 'wf/r-6/original' }, review: { taskId: null } },
-    });
-    fs.renameSync(path.join(changed, 'original.md'), path.join(changed, 'replacement.md'));
-    fs.writeFileSync(path.join(changed, 'review.md'), '---\nafter: replacement\nplace: git\n---\nReview it.\n');
-
-    const object = await objectOf(app, 'r-6');
-    const run = object.status;
-    assert.ok(run.warning, "a step renamed after the run started: the folder still reads as a workflow, only not this run's");
-    assert.match(run.warning, /no longer has original/);
-    assert.match(run.warning, /has replacement, which the run did not start with/);
-    assert.deepEqual(run.waitingOnYou, ['original']);
-    assert.deepEqual(
-      run.steps.map((s: { name: string }) => s.name),
-      ['original', 'review', 'replacement'],
-    );
-
-    const [original, review, replacement] = run.steps;
-    const originalTry = {
-      taskId: 't-6',
-      phase: 'waiting',
-      reason: 'AwaitingAnswer',
-      on: null,
-      via: 'closeout',
-      message: 'succeeded · BLOCKED',
-      check: null,
-      attempts: {
-        count: 1,
-        latest: { startedAt: at, ended: 'succeeded', endedAt: at, reason: 'harness', release: null, harness: null, model: null },
-      },
-    };
-    assert.equal(specOf(object, 'original'), undefined, 'the folder no longer has it: no spec of it');
-    assert.deepEqual(await toldOf(app, 'r-6', 'original'), {
-      body: null,
-      told: filedBrief('t-6'),
-      layers: null,
-      taskParts: [{ kind: 'text', text: filedBrief('t-6'), source: 'run' }],
-    });
-    assert.deepEqual((await linesOf(app, 'r-6')).steps.original, {
-      approve: 'nemia approve r-6 original',
-      retry: 'nemia retry r-6 original',
-      say: 'nemia say r-6 original',
-    });
-    assert.deepEqual(await triesOf(app, 'r-6', 'original'), firstTry({ ...originalTry, closeout: blockedCloseout }));
-    assert.deepEqual(await closeoutOf(app, 'r-6', 'original'), { try: 1, closeout: blockedCloseout, unreadable: null });
-    assert.deepEqual(original, {
-      name: 'original',
-      status: 'blocked',
-      current: { try: 1, round: 1, phase: 'waiting', reason: 'AwaitingAnswer', outcome: 'blocked', verdict: null },
-      filed: filedBare,
-      workspace: '/code/app/.wt/r-6/original',
-      branch: 'wf/r-6/original',
-      files: [],
-      filesError: null,
-      note: null,
-      roundDue: false,
-      needs: 'Which database?',
-      waitingFor: null,
-      approve: null,
-      denied: null,
-      sessionUnread: null,
-      queuedFor: null,
-      gate: null,
-      lastLine: null,
-      said: [],
-      asked: null,
-      ...originalTry,
-      verdict: null,
-      used: {
-        usage: null,
-        used: 'not measured',
-        cost: 'not measured',
-        costUsd: null,
-        apiMs: null,
-        toolMs: null,
-        read: null,
-        peak: null,
-        rebuilt: 0,
-      },
-      spent: null,
-      budget: null,
-      raise: null,
-    });
-    assert.deepEqual(
-      (await timelineOf(app, 'r-6')).steps.find((x) => x.name === 'original')?.tries,
-      settledTimeline('t-6'),
-      'its one task on the clock',
-    );
-    assert.deepEqual(
-      [(await toldOf(app, 'r-6', 'review')).body, specOf(object, 'review')?.after, review.message],
-      ['Review it.', ['replacement'], 'pending'],
-    );
-    assert.deepEqual(
-      [
-        (await toldOf(app, 'r-6', 'replacement')).body,
-        replacement.taskId,
-        replacement.message,
-        await closeoutOf(app, 'r-6', 'replacement'),
-      ],
-      ['Do the original thing.', null, 'pending', { try: 1, closeout: null, unreadable: null }],
-    );
-
-    const summary = await listed('r-6');
-    assert.deepEqual(
-      summary.steps.map((s: { name: string; message: string }) => [s.name, s.message]),
-      [
-        ['original', 'succeeded · BLOCKED'],
-        ['review', 'pending'],
-        ['replacement', 'pending'],
-      ],
-    );
-    assert.deepEqual(summary.waitingOnYou, ['original']);
-  });
   s.test(
     'a run that froze its workflow draws from it when its folder does not read: spec, prose, what a step would be told, and the graph',
     async () => {
@@ -1355,11 +1244,6 @@ describe("a step's attempts and its log: how many, when the latest began and end
   });
   s.test("a step with no task has no log yet, and one filed but not started has the engine's word for it", async () => {
     assert.deepEqual(await logOf('/api/runs/r-8/steps/review/log'), { status: 200, body: { lines: [], truncated: false } });
-    assert.deepEqual(
-      await logOf('/api/runs/r-6/steps/replacement/log'),
-      { status: 200, body: { lines: [], truncated: false } },
-      'a step the folder gained after the run started has no task either',
-    );
     assert.deepEqual(
       await logOf('/api/runs/r-5/steps/implement/log'),
       {
@@ -1715,11 +1599,6 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
         ['r-5', 'running', 'a step filed and queued for a slot, its follower still to be filed'],
         ['r-7', 'running', 'a step on its second attempt'],
         ['r-21', 'succeeded', 'verified, then done on its own word'],
-        [
-          'r-6',
-          'running',
-          'no frozen workflow, so judged by its folder as the tick judges it: its step signed off blocked, and the folder gained a step the tick would file',
-        ],
         ['r-20', 'failed', 'a check refused, so what waits on that step waits for ever: a step broke'],
         ['r-8', 'waiting', 'a step signed off blocked: it waits on an answer, and nothing broke'],
         ['r-gate', 'awaiting approval', 'a step signed off at its gate: it waits for a yes, and nothing broke'],
@@ -1792,7 +1671,7 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
     writeRun({ ...r2, id: 'r-23', steps: { implement: { taskId: 't-7', branch: 'wf/r-23/implement' }, review: { taskId: null } } });
     plantMarker(root, 'r-23', 'cancelled', '2026-09-12T03:00:00.000Z');
 
-    writeRun({ ...r2, id: 'r-26', workflowDir: gone });
+    writeRun({ ...r2, id: 'r-26', workflowDir: gone, steps: { implement: { taskId: null }, review: { taskId: null } } });
 
     const cases: Array<[id: string, status: string, moving: boolean, why: string]> = [
       ['r-24', 'failed', true, "a check refused while a sibling's session still runs"],
@@ -1800,7 +1679,6 @@ describe("what a run established, read as the tick and `nemia get runs` have it:
       ['r-20', 'failed', true, 'a check refused, and another check and a session still run'],
       ['r-23', 'cancelled', true, 'called off, its session not stopped yet'],
       ['r-5', 'running', true, 'a step queued for a slot'],
-      ['r-6', 'running', true, 'a step the folder gained, which the tick would file'],
       ['r-8', 'waiting', false, 'a step signed off blocked, and its follower is not filed'],
       ['r-21', 'succeeded', false, 'verified, then done on its own word'],
       ['r-2', 'cancelled', false, 'called off, nothing left running'],
@@ -2971,7 +2849,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
         ({ taskId, event }) => event.kind === 'filed' && taskId.startsWith('r-60-'),
       );
       assert.deepEqual(fedFilings, [], "the feed holds no filing of the run: each one read is its view's");
-      const theirs = timeline(runsNow(root).runs.read('r-60'), views);
+      const theirs = timeline(runsNow(root).runs.read('r-60'), views, []);
       const lessCost = ({ cost, ...total }: { cost: unknown }) => (assert.equal(cost, null, 'nobody priced these sessions'), total);
       assert.deepEqual(
         { rounds: run.rounds.map(lessCost), run: lessCost(run.run) },

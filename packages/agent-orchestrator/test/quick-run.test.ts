@@ -8,7 +8,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { runRecord } from '../testing.ts';
+import { runRecord, stepsOfRecord, stepsRecorded } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -65,7 +65,7 @@ async function toTheCheck(dir: string) {
   const e = engineOf(b.layer);
   const run = await runPlaced(startRun({ brief: 'remove the dividers', repo: repository(), workflowDir: dir }));
   assert.deepEqual(
-    (runRecord(ROOT, run.id).workflow ?? []).map((step) => [step.name, step.agent?.name, step.gate === true]),
+    stepsOfRecord(ROOT, run.id).map((step) => [step.name, step.agent?.name, step.gate === true]),
     [
       ['implement', 'implementer', false],
       ['review', 'reviewer', false],
@@ -95,7 +95,7 @@ test("a quick run whose check passes reaches its review, and the review's pass f
   const run = runRecord(ROOT, id);
   assert.deepEqual(run.approvals ?? [], [], 'with nothing approved');
   assert.deepEqual(
-    endingSteps(run.workflow ?? [], run).map((step) => step.name),
+    endingSteps(stepsRecorded(ROOT, run), run).map((step) => step.name),
     [],
     "there is no gated ending: nothing of the landing is a person's to decide",
   );

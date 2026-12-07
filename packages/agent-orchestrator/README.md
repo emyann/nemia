@@ -1671,8 +1671,8 @@ workspace**. Exit 0 is `verified`, and the next step is filed. Anything else is 
 nothing that waits on the step ever runs. A step with no `check:` has nothing run for it and reads
 `unverified` wherever it appears, so it cannot pass for a step somebody checked.
 
-- **The command comes from the run, never from a checkout.** `wf start` freezes the workflow onto the
-  run record (`run.workflow`) and every pass reads that copy. A `check:` written into the folder
+- **The command comes from the run, never from a checkout.** `wf start` freezes the steps into the
+  frozen store, which the run record names by digest (`run.stepsFiles`), and every pass reads that copy. A `check:` written into the folder
   afterwards — by a step working in it, say — never reaches the run.
 - **It tests the branch.** The command runs in the step's worktree, so it resolves that worktree's
   `node_modules`: the branch's own workspace packages, and its own install when its lockfile differs
@@ -1721,6 +1721,13 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   told none. So a script two workflows run is one file (`node "$WF_CARRIED_FILES/<script>.ts"`), and no workflow is named `carried`.
   The record names the copy as `workflowFiles`; a run started before it has none, and its checks are not told the
   variable. A script edited alone is still no new revision of the workflow, which digests its `.md` and `.json` files.
+- **A run's steps are kept once, by digest**: the parsed steps (each with its agent's text) are one file, `steps.json`, in the frozen
+  store (`frozen/<hex>/`), and the run's record names them as `stepsFiles` and holds no step: runs of one workflow share the file, and
+  the keyspace refuses to delete it while a run names it. A reader asks `stepsOf`, which reads by the digest and remembers what it read.
+  A run that has filed names its steps, always; one that has filed nothing and names none takes its folder as it stands. A store kept
+  before is converted when it is first opened by this release: a copy of the file is made first (`db/state.db.before-steps`), each
+  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the key
+  `/registry/conversions/steps` says when, and `shrunk: true` once the file is rebuilt.
 - The run commits what a step left **before** filing its check and never after, so what a suite leaves
   behind is not committed under the step's name.
 - **The step filed after a checked step is handed what the check said**, in its brief, under

@@ -29,7 +29,8 @@ import {
   type Agents,
   type StepSpec,
 } from '../workflow.ts';
-import { FrozenStepSchema, workflowFolder, workflowsIn } from '../folder/folder.store.ts';
+import { workflowFolder, workflowsIn } from '../folder/folder.store.ts';
+import { FrozenStepSchema } from '../folder/frozen-step.model.ts';
 import { loadWorkflows } from '../workflows/workflows.store.ts';
 import { agentsFor, agentVersion, loadAgents } from './read.store.ts';
 import { cardSkills, skillsFor } from '../skills/read.store.ts';

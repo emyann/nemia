@@ -50,7 +50,6 @@ const run = (more: Partial<RepositoryRun> = {}) =>
     isolate: true,
     brief: 'add a flag',
     workflowDir: '/wf',
-    workflow: STEPS,
     createdAt: at(10),
     after: ['r-0'],
     slotHeldAt: at(10, 10),

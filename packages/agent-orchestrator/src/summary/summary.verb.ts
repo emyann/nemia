@@ -36,7 +36,7 @@ import {
 } from '../feed/index.ts';
 import type { CheckVerdict } from '../check/index.ts';
 import { RUN_PHASE_IN_PLAY } from '../phase/phase.ts';
-import { judgedSteps, stepNames, tryOf, type Unreadable, type Views, workflowsOf } from './reads.verb.ts';
+import { judgedSteps, stepNames, stepsJudged, tryOf, type Unreadable, type Views, workflowsOf } from './reads.verb.ts';
 import {
   needsOf,
   type RunAssignee,
@@ -265,8 +265,8 @@ export function unjudgedFields() {
 }
 
 /** The agent each step of a run is given, by its name, off the workflow it is judged by (`judgedSteps`); null for a step given none. */
-function agentsOf(run: Run, folder: readonly StepSpec[] | null) {
-  const steps = judgedSteps(run, folder);
+function agentsOf(run: Run, held: readonly StepSpec[] | null) {
+  const steps = judgedSteps(run, held);
   return ((name) => steps.find((step) => step.name === name)?.agent?.name ?? null) satisfies (name: string) => string | null;
 }
 
@@ -347,9 +347,10 @@ function unjudgedCodes(word: UnjudgedWord) {
  */
 const unjudged = Effect.fnUntraced(function* (run: Run, views: Views, unreadable: Unreadable, said: string, home: string) {
   const folder = (yield* workflowsOf(run, home)).steps;
-  const names = stepNames(run, folder);
+  const held = yield* stepsJudged(run, folder);
+  const names = stepNames(run, held);
   const wordOf = unjudgedWord(views, unreadable);
-  const agentOf = agentsOf(run, folder);
+  const agentOf = agentsOf(run, held);
   return {
     id: run.id,
     repo: run.repo ?? null,
@@ -385,7 +386,7 @@ const unjudged = Effect.fnUntraced(function* (run: Run, views: Views, unreadable
       sessionUnread: null,
       queuedFor: null,
     })),
-    graph: runGraph(judgedSteps(run, folder), names),
+    graph: runGraph(judgedSteps(run, held), names),
     waitingOnYou: [],
     waitingOnYouWords: [],
     unreadable: said,

@@ -15,7 +15,7 @@ import { requestReleased, startFromInbox } from '../inbox/inbox.verb.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { cardsDir, inputsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
-import { frozenStepsOf } from '../steps/steps.ts';
+import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { gatesOf } from '../status/status.ts';
 import { leftOutMounts, leftOutVolumes, startRun, type StartedRun } from './start.verb.ts';
 import { modelsOf } from './models.ts';
@@ -61,13 +61,13 @@ export type Started = {
   notVolumes?: readonly string[];
 };
 
-/** The steps of a run just started: the workflow `nemia start` froze on its record, which every run it writes has (`frozenStepsOf`). */
-const startedSteps = (run: Run) => frozenStepsOf(run) ?? [];
+/** The steps of a run just started: the steps `nemia start` froze into the store, which every run it writes names (`stepsFiles`). */
+const startedSteps = (run: Run, home: string) => (run.stepsFiles === undefined ? [] : frozenStepsAt(home, run.stepsFiles));
 
 /** The factory's volumes a run mounts: the paths of those read-only, and each writable one with the local steps whose fence writes it. */
-function volumesOf(run: Run) {
+function volumesOf(run: Run, home: string) {
   const volumes = run.volumes ?? [];
-  const local = startedSteps(run).filter((s) => !isRemoteHarness(s.harness));
+  const local = startedSteps(run, home).filter((s) => !isRemoteHarness(s.harness));
   return {
     reads: volumes.filter((v) => v.readOnly).map((v) => v.path),
     writes: volumes
@@ -86,8 +86,8 @@ const some = <K extends string, V>(key: K, list: readonly V[] | undefined) =>
  * works and copied its files, what it waits on and reads, the steps a person approves, its models and labels.
  */
 export function startedFacts({ run, home }: Pick<Started, 'run' | 'home'>) {
-  const steps = startedSteps(run);
-  const { reads, writes } = volumesOf(run);
+  const steps = startedSteps(run, home);
+  const { reads, writes } = volumesOf(run, home);
   const named = (map: Readonly<Record<string, string>> | undefined) =>
     map !== undefined && Object.keys(map).length ? { ...map } : undefined;
   const models = named(run.models);

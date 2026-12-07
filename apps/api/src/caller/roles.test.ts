@@ -18,7 +18,7 @@ import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
-import { approvalKey, plantRecord, recordText, runKey, markerText } from 'agent-orchestrator/testing';
+import { approvalKey, plantRecord, recordText, runKey, markerText, keepSteps } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-10-02T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -94,10 +94,10 @@ const gatedRun = (id: string) => {
       brief: 'Parse the --flag option',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'plan', after: [], body: 'Plan it.' },
         { name: 'implement', after: ['plan'], body: 'Implement it.' },
-      ],
+      ]),
       steps: { plan: { taskId: `${id}-plan`, branch: `wf/${id}/plan` }, implement: { taskId: null } },
       gates: ['plan'],
     }),

@@ -1,6 +1,7 @@
 /**
  * What a run freezes, kept once in the store under the digest of its content: the workflow folder (`WF_WORKFLOW_FILES`), the carried folder
- * (`WF_CARRIED_FILES`), the dependencies' plugin and each step's rendered agent folder are each `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
+ * (`WF_CARRIED_FILES`), the dependencies' plugin, the parsed steps (`steps.json`) and each step's rendered agent folder are each
+ * `<WF_ROOT>/frozen/<hex>/` (`frozenDir`),
  * `<hex>` the digest of what it holds, shared by every run that froze the same content, with a record of its own at
  * `/registry/frozen/<hex>` (`FrozenDoor`); a run's record names each by its hex and points to each record (`frozenKeysOf`), so the keyspace
  * refuses to delete content a live run names. Its checks and sessions are told the folders, so a script a check line runs is the
@@ -295,10 +296,26 @@ const stamped = (keyspace: Keyspace, parent: string, hex: string) =>
   );
 
 /**
- * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` writes the folder under its digest first
- * (`freezeAt`), then in one transaction makes the record `/registry/frozen/<hex>` or stamps it kept now, where the folder is there, so a
- * record that points to it never dangles and a sweep (`pruned`) moving the folder aside is never missed; `pruned` lets go of what no
- * run names.
+ * Keeps `files` once under their digest in `home`'s `frozen/` (`freezeAt`) and, in one transaction, makes the record
+ * `/registry/frozen/<hex>` or stamps it kept now, so a record that points to it never dangles and a sweep moving the folder aside is never
+ * missed; answers the hex. For a caller that already holds the keyspace open.
+ * @param keyspace The keyspace the records are held in.
+ * @param home The store's root, whose `frozen/` holds the bytes.
+ * @param files The folder's files, sorted by path.
+ */
+export const keptIn = (keyspace: Keyspace, home: string, files: readonly WorkflowFile[]) =>
+  Effect.gen(function* () {
+    const parent = frozenDir(home);
+    for (let tries = 0; tries < 2; tries++) {
+      const hex = yield* fromThrow(() => freezeAt(parent, files));
+      if (yield* stamped(keyspace, parent, hex).pipe(Effect.mapError(raced))) return hex;
+    }
+    return yield* Effect.fail(new Conflict({ message: 'the frozen content was removed as it was kept, twice: start again.' }));
+  });
+
+/**
+ * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` keeps the folder (`keptIn`);
+ * `pruned` lets go of what no run names.
  * @param open Opens the keyspace the records are held in.
  * @param home The store's root, whose `frozen/` holds the bytes.
  * @public
@@ -307,15 +324,7 @@ export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: stri
   const parent = frozenDir(home);
   return {
     frozen: {
-      keep: (files) =>
-        Effect.gen(function* () {
-          const keyspace = yield* open;
-          for (let tries = 0; tries < 2; tries++) {
-            const hex = yield* fromThrow(() => freezeAt(parent, files));
-            if (yield* stamped(keyspace, parent, hex).pipe(Effect.mapError(raced))) return hex;
-          }
-          return yield* Effect.fail(new Conflict({ message: 'the frozen content was removed as it was kept, twice: start again.' }));
-        }),
+      keep: (files) => Effect.flatMap(open, (keyspace) => keptIn(keyspace, home, files)),
       pruned: (now) =>
         Effect.gen(function* () {
           const keyspace = yield* open;

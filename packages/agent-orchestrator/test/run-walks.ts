@@ -28,7 +28,7 @@ const ON_LAPTOP: Actor = { kind: 'user', user: 'owner', token: 'laptop' };
 const REVIEWER: Actor = { kind: 'agent', agent: 'reviewer', run: 'r-1', step: 'review' };
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
 
-/** A repository run's record as the tick writes one today, frozen steps and all. */
+/** A repository run's record as the tick writes one today, naming no frozen steps: the tests that read steps keep them themselves. */
 export const aRun = (id: string) =>
   ({
     id,
@@ -39,10 +39,6 @@ export const aRun = (id: string) =>
     isolate: true,
     brief: 'add a flag',
     workflowDir: '/repo/workflows/dev',
-    workflow: [
-      { name: 'implement', after: [], body: 'do it', harness: 'claude' },
-      { name: 'review', after: ['implement'], body: 'read it', harness: 'claude' },
-    ],
     steps: { implement: { taskId: `${id}-implement`, workspace: '/w/implement', branch: `wf/${id}/implement` }, review: { taskId: null } },
     createdAt: '2026-09-01T00:00:00.000Z',
   }) satisfies Run;

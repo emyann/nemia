@@ -87,7 +87,7 @@ of its kind, never from an older file that looks alike:
   in `tools/guards/test/step-keys.test.ts`, which refuses any other list of the keys. A template places it too, or its export
   refuses it by name: `PLACED` and `stepOf` (`template/draft.ts`), `OVERRIDES` (`template/layout.ts`), `stepFile` (`factory/applied/render.ts`).
 - **A key renamed in `STEP_KEYS` is still read under its old name**: `FORMER_KEYS` (`former/former.ts`), which the agent's `keys` in
-  `FrozenStepSchema` read, `formerStepFields` (`folder/folder.store.ts`), `asNamed` in `runRecord`, `keysWritten` in `src/roster/roster.ts`,
+  `FrozenStepSchema` read, `formerStepFields` (`folder/frozen-step.model.ts`), `asNamed` in `runRecord`, `keysWritten` in `src/roster/roster.ts`,
   `formerKeyWritten` in the renders, `formerKeyLines` at `wf start`.
 - **An agent's own key renamed is read through `FORMER_OWN_KEYS`, and its words through `harnessPromptNamed`** (`former/former.ts`):
   in `parseAgent`, `asNamed`, `unreadReading` (`src/roster/roster.ts`) and `formerKeyLines`; `FORMER_KEYS` is typed
@@ -220,7 +220,7 @@ of its kind, never from an older file that looks alike:
   (`referenced`), each naming the key at fault in `pointer`. Cards keep their Files through the prune's inbox scan until they are records.
 - **A file written back is decoded by a `StructWithRest`**: a `Struct` strips the keys it does not name, and a record written by a newer
   tick keeps them. `Struct({})` accepts an array; a struct with a key refuses one. A frozen step is decoded by `FrozenStepSchema`
-  (`folder/folder.store.ts`), a field per `StepKey`: a key added without one fails the typecheck.
+  (`folder/frozen-step.model.ts`), a field per `StepKey`: a key added without one fails the typecheck.
 
 ## The feed
 

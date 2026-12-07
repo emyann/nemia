@@ -4,7 +4,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import type { WaitingRun } from '@/lib/api/runs';
 import { WaitingCard } from './WaitingCard';
-import { ANSWER, AS_OF, LONG_APPROVAL, LONG_STEP, RUN } from './approve.fixture';
+import { ANSWER, AS_OF, FAILED_LANDING, LONG_APPROVAL, LONG_STEP, RUN, WAITS_ON_RUNS } from './approve.fixture';
 
 /** A run that waits on a person, as a card of the runs page: in a box as narrow as a card where the page is narrow, and wide. */
 const meta: Meta = { title: 'Run/WaitingCard' };
@@ -156,5 +156,26 @@ export const Answer: Given = {
       words: false,
       sameHeight: true,
     });
+  },
+};
+
+/**
+ * The card of a run that waits on three runs, one of which failed its landing, where the page is narrow: its now line names that run by
+ * its id's end, a link to its page, and how many more it waits on, on one line; no Approve or Answer.
+ */
+export const WaitsOnARun: Given = {
+  args: { run: WAITS_ON_RUNS },
+  render: narrowCard,
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const words = canvasElement.querySelector('[data-now-words]')!;
+    await expect(words.textContent?.replace(/\s+/g, ' ').trim(), 'the run it waits on, and how many more').toBe('waits on f0k9 +2');
+    await expect(words.querySelector('a[data-run-mark]'), 'the run named opens its page').toHaveAttribute(
+      'href',
+      `/runs/${FAILED_LANDING}`,
+    );
+    const tops = [...words.children].map((part) => Math.round(part.getBoundingClientRect().top));
+    await expect(new Set(tops).size, 'the words on one line').toBe(1);
+    await expect(canvasElement.querySelector(ACTION_BUTTON), 'no Approve or Answer').toBeNull();
   },
 };

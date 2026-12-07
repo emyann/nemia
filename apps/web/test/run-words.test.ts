@@ -7,7 +7,7 @@ import { RUN_OUTCOMES } from 'objects';
 import assert from 'node:assert/strict';
 import type { RunView } from '../src/lib/api/judged.ts';
 import type { StepState } from '../src/lib/status.ts';
-import { ENDED, NOW_WORDS, PAUSED, PERSON } from '../src/lib/words.ts';
+import { ENDED, NOW_WORDS, PAUSED, PERSON, RUN_WAITS } from '../src/lib/words.ts';
 import {
   agoWords,
   barSaid,
@@ -437,6 +437,33 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     const failed = summary([['implement', 'failed']]);
     assert.deepEqual(nowOf(failed)?.words, [PERSON.failed.rail]);
     assert.equal(nowOf(failed)?.tone, 'failure');
+  });
+  test('a row that waits on a run nobody will ship names the run, then how many more the store has, and a bare run where it has none', () => {
+    const waited = (run: string, codes: Partial<{ missing: boolean; cancelledAt: string | null; failed: boolean }> = {}) => ({
+      run,
+      missing: false,
+      cancelledAt: null,
+      failed: false,
+      ...codes,
+    });
+    const onRuns = (runs: ReturnType<typeof waited>[]) => ({ ...ROWS.after.row, waiting: { ...waiting, runs } });
+    assert.deepEqual(nowOf(ROWS.after.row)?.words, [NOW_WORDS.waitsOn, { run: 'r-0' }], 'one run known: its id');
+    assert.equal(nowOf(ROWS.after.row)?.tone, 'yours');
+    const three = onRuns([waited('r-1'), waited('r-2', { failed: true }), waited('r-3')]);
+    assert.deepEqual(nowOf(three)?.words, [NOW_WORDS.waitsOn, { run: 'r-2' }, '+2'], 'the one that will not finish first, then the rest');
+    const twoKnown = onRuns([
+      waited('r-gone', { missing: true }),
+      waited('r-1'),
+      waited('r-2', { cancelledAt: '2026-09-30T05:00:00.000Z' }),
+    ]);
+    assert.deepEqual(
+      nowOf(twoKnown)?.words,
+      [NOW_WORDS.waitsOn, { run: 'r-2' }, '+1'],
+      'a run the store does not have is neither named nor counted',
+    );
+    const none = [RUN_WAITS.after.tag({ step: null, done: 0 })];
+    assert.deepEqual(nowOf(onRuns([waited('r-gone', { missing: true })]))?.words, none, 'no run known: the bare words');
+    assert.deepEqual(nowOf(onRuns([]))?.words, none);
   });
   test("a bar as a button says its step's name and the rail's word for its state", () => {
     assert.equal(barSaid('implement', 'working', null, false), 'implement, working');

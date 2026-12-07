@@ -93,10 +93,10 @@ const agentOf = (steps: readonly { name: string; agent?: { name: string }; model
 export const aStep = (name: string, after: string[] = []) => ({ name, after, place: 'git', body: `Do ${name}.` }) satisfies StepDraft;
 
 /** A workflow drafted as the builder sends one: `plan`, then `build` waiting on it, unless other steps are given. */
-export const aWorkflow = (steps: StepDraft[] = [aStep('plan'), aStep('build', ['plan'])], readme?: string) =>
+export const aWorkflow = (steps: StepDraft[] = [aStep('plan'), aStep('build', ['plan'])], page?: string) =>
   ({
     steps,
-    ...(readme !== undefined && { readme }),
+    ...(page !== undefined && { page }),
   }) satisfies WorkflowDraft;
 
 /** The folder of yours `name` on a side: `<root>/workflows/<name>`. */
@@ -178,10 +178,10 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'a new workflow: every file written',
       walk: (side) => {
-        const { dir, written, kept, removed } = done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '# Dev\n')));
+        const { dir, written, kept, removed } = done(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n')));
         return { dir, written, kept, removed };
       },
-      says: { dir: '<root>/workflows/dev', written: ['README.md', 'build.md', 'plan.md'], kept: [], removed: [] },
+      says: { dir: '<root>/workflows/dev', written: ['WORKFLOW.md', 'build.md', 'plan.md'], kept: [], removed: [] },
     },
     {
       name: 'written again at its version: a step unchanged kept, a step gone removed',
@@ -224,7 +224,7 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { written: ['build.md'], steps: [['build', 'scribe', 'sonnet']] },
     },
     {
-      name: 'REFUSED: a carried file that is markdown, which the folder reads as a step or its README, is Invalid, nothing written',
+      name: 'REFUSED: a carried file that is markdown, which the folder reads as a step or its page, is Invalid, nothing written',
       walk: (side) => refusedWrite(side, withFile({ path: 'notes.md', text: '# Notes\n' })),
       says: { write: { refused: 'Invalid' }, there: 'none' },
     },
@@ -299,11 +299,11 @@ export const WORKFLOW_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: 'removed at its version, every file named, and gone',
       walk: (side) => {
-        const version = written(side, 'dev', aWorkflow(undefined, '# Dev\n'));
+        const version = written(side, 'dev', aWorkflow(undefined, '---\ndescription: Dev.\n---\n# Dev\n'));
         const { dir, removed } = done(side.door.workflows.remove(yoursOn(side, 'dev'), version, []));
         return { dir, removed, there: done(side.door.workflows.there(yoursOn(side, 'dev'))).kind };
       },
-      says: { dir: '<root>/workflows/dev', removed: ['README.md', 'build.md', 'plan.md'], there: 'none' },
+      says: { dir: '<root>/workflows/dev', removed: ['WORKFLOW.md', 'build.md', 'plan.md'], there: 'none' },
     },
     {
       name: 'REFUSED: with no version is Invalid, at one it moved on from a Conflict',

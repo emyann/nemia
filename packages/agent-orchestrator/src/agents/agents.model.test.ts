@@ -21,7 +21,7 @@ import { TEAM, TEAM_DEV } from '../../test/team.ts';
 const named = (dir: string) =>
   fs
     .readdirSync(dir)
-    .filter((f) => f.endsWith('.md') && f !== 'README.md')
+    .filter((f) => f.endsWith('.md') && f !== 'README.md' && f !== 'WORKFLOW.md')
     .map((f) => f.slice(0, -'.md'.length));
 
 describe("an agent's name is checked on create by agentNameRefusal's rule and read as any string", () => {

@@ -52,12 +52,12 @@ const bytes = (dir: string) =>
 
 test("a folder written through the door is, byte for byte, the folder today's writer writes", () => {
   const { root, side } = store();
-  const draft = aWorkflow(undefined, '# Dev\n\nPlans, then builds.\n');
+  const draft = aWorkflow(undefined, '---\ndescription: Plans, then builds.\n---\n# Dev\n');
   done(side.door.workflows.write(yoursOn(side, 'dev'), draft));
   const theirs = path.join(root, 'workflows', 'theirs');
   const where = { dir: theirs, places: placesAroundAt(root, theirs, factoriesNow(root, knownIn(root))) };
   const found = { agents: agentFiles(root).agents.found(where), skills: skillFiles(root).skills.found(where) };
-  writeWorkflowAt(root, theirs, draft.steps, draft.readme, { found });
+  writeWorkflowAt(root, theirs, draft.steps, draft.page, { found });
   assert.deepEqual(bytes(path.join(root, 'workflows', 'dev')), bytes(theirs));
 });
 

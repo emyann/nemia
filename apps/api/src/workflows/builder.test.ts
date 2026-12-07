@@ -511,7 +511,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'fresh');
-      assert.deepEqual(saved.workflow, read && { ...read, version: saved.workflow.version });
+      assert.deepEqual(saved.workflow, read && { ...read, body: '# fresh\n', version: saved.workflow.version });
       assert.equal(saved.workflow.version, await revisionOf('fresh'), 'at the revision the api serves it at');
       assert.equal(saved.workflow.from, 'user');
       assert.deepEqual(
@@ -554,7 +554,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'as-listed' && w.from === 'user');
-      assert.deepEqual(saved.workflow, listing && { ...listing, version: saved.workflow.version }, 'answered as the listing reads it');
+      assert.deepEqual(
+        { ...saved.workflow, body: undefined },
+        listing && { ...listing, body: undefined, version: saved.workflow.version },
+        'answered as the listing reads it, its body aside: the listing carries none',
+      );
       assert.equal(saved.workflow.version, await revisionOf('as-listed'), 'at the revision the api serves it at');
     },
   );
@@ -603,7 +607,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         { from: 'review', to: 'build', kind: 'loop', rounds: 2 },
       ]);
       assert.equal(saved.workflow.description, 'Plan, build, review.');
-      assert.equal(saved.workflow.body, '# drawn\n', 'the body it wrote');
+      assert.match(fs.readFileSync(path.join(saved.workflow.dir, 'WORKFLOW.md'), 'utf8'), /\n# drawn\n$/, 'the body it wrote');
       const listing = (
         await listWorkflows(
           engine(process.env),
@@ -613,7 +617,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'drawn');
-      assert.deepEqual(saved.workflow, listing && { ...listing, version: saved.workflow.version }, 'answered as the listing reads it');
+      assert.deepEqual(
+        { ...saved.workflow, body: undefined },
+        listing && { ...listing, body: undefined, version: saved.workflow.version },
+        'answered as the listing reads it, its body aside: the listing carries none',
+      );
       assert.equal(saved.workflow.version, await revisionOf('drawn'), 'at the revision the api serves it at');
 
       const windowed = await put('drawn', { steps: [plan, { ...build, spec: { ...build.spec, retries: 1, context: 150_000 } }, review] });
@@ -845,6 +853,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       write(skill, '---\nname: mind-the-cache\ndescription: Use this when a change touches the cache.\n---\nRead the cache first.\n');
       write(path.join(STORE, 'agents', 'cacher.md'), '---\ntools: Read, Skill\nskills: mind-the-cache\n---\nYou mind the cache.\n');
       const dir = path.join(STORE, 'skilled');
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'build.md'), '---\nplace: git\nagent: cacher\n---\n');
       try {
         assert.throws(

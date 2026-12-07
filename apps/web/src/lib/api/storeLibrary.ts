@@ -66,7 +66,7 @@ export function libraryItemsOf(
     ...skills.map(itemOf('Skill')).sort(byName),
     ...agents.map(itemOf('Agent')).sort(byName),
     ...servers.map(serverItem).sort(byName),
-    ...workflows.map((one) => itemOf('Workflow')({ metadata: one.metadata, status: one.status })).sort(byName),
+    ...workflows.map((one) => itemOf('Workflow')({ metadata: one.metadata, spec: one.spec, status: one.status })).sort(byName),
   ] satisfies LibraryItem[];
 }
 

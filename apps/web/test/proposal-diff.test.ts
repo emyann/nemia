@@ -12,7 +12,8 @@ const PARAGRAPH = Array.from({ length: 14 }, (_, i) => `New line ${i + 1} of the
 
 /** A workflow's spec, its `write` step on `model`, its `check` step's body `check`. */
 const deliver = (model: string, check: string) => ({
-  readme: '---\ndescription: deliver\n---\nDeliver it.',
+  description: 'deliver',
+  body: 'Deliver it.',
   steps: [
     { name: 'draft', keys: { agent: 'shipper' }, body: 'Draft it.' },
     { name: 'write', keys: { agent: 'implementer', model }, body: 'Write it.' },
@@ -85,7 +86,7 @@ test('a definition the proposal makes is all added, and one it removes all remov
 
 test('the proposed side is merged as apply merges it', () => {
   const before = deliver('opus', CHECK_BODY);
-  const { readme: _readme, ...partial } = deliver('opus', CHECK_BODY);
+  const { description: _description, body: _body, ...partial } = deliver('opus', CHECK_BODY);
   assert.deepEqual(fieldChanges('Workflow', 'deliver', before, proposedOf('Workflow', before, partial)), []);
   assert.deepEqual(proposedOf('Factory', { workflows: ['deliver'], hires: {} }, { hires: { 'deliver.draft': 'shipper' } }), {
     workflows: ['deliver'],
@@ -94,13 +95,13 @@ test('the proposed side is merged as apply merges it', () => {
   assert.equal(proposedOf('Workflow', before, undefined), undefined);
 });
 
-test('a README proposed without a frontmatter is written under the one it has, so only its instruction differs', () => {
+test('a body proposed alone changes only the body, the description kept', () => {
   const before = deliver('opus', CHECK_BODY);
-  const proposed = { ...before, readme: 'Deliver it, and say what shipped.' };
+  const proposed = { ...before, body: 'Deliver it, and say what shipped.' };
   const changes = fieldChanges('Workflow', 'deliver', before, proposedOf('Workflow', before, proposed));
   assert.deepEqual(
     changes.map((c) => c.path),
-    ['workflow deliver · README'],
+    ['workflow deliver · body'],
   );
   assert.deepEqual(
     changes[0]?.lines.filter((l) => l.kind !== 'context'),

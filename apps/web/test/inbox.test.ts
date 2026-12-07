@@ -81,7 +81,7 @@ const listing = (name: string, from: 'repo' | 'user', dir: string, error: string
     from,
     dir,
     description: null,
-    readme: null,
+    body: null,
     steps: [],
     graph: { roots: [], edges: [] },
     schemas: [],

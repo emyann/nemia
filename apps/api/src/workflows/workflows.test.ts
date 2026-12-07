@@ -801,6 +801,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
     assert.equal(broke.status, 422);
 
     const clash = path.join(root, 'workflows', 'clash');
+    write(path.join(clash, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(clash, 'build.md'), '---\nplace: git\ncheck: npm run build\n---\nBuild it.\n');
     write(path.join(clash, 'build-check.md'), '---\nafter: build\nplace: git\n---\nCheck the build by hand.\n');
     const yoursImplementer = path.join(root, 'workflows', 'agents', 'implementer.md');
@@ -893,6 +894,7 @@ describe('POST /api/namespaces/default/runs: what a start refuses, writing nothi
   });
   test('REFUSED: a name both the repository and yours have is a 409 until `from` says which, and then starts that one', async (t) => {
     const yours = path.join(root, 'workflows', 'good');
+    write(path.join(yours, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(yours, 'implement.md'), '---\nplace: git\n---\nImplement it my way.\n');
     const yoursImplementer = path.join(root, 'workflows', 'agents', 'implementer.md');
     write(yoursImplementer, '---\nharness: claude\n---\nImplement what you are asked.\n');
@@ -1082,8 +1084,8 @@ describe("a Workflow's spec carries its page's description, needs and body, and 
   test('PUT of a description over more than one line is refused, and nothing is written', async () => {
     const now = await got();
     const res = await put({ metadata: { resourceVersion: now.metadata.resourceVersion }, spec: { steps: now.spec.steps, description: 'a\nb' } });
-    assert.equal(res.status, 400);
-    assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it.'), true);
+    assert.equal(res.status, 422);
+    assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it again.'), true);
   });
 });
 

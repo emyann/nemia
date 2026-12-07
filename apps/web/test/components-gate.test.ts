@@ -95,7 +95,7 @@ test("each group's bar is its share of the most lines a group changed: the large
   );
   assert.match(html, /data-group="packages\/x"[\s\S]*?>2 files<[\s\S]*?>\+453<\/span> <span[^>]*>−1<\/span>/);
   assert.match(html, /data-group="assets"[\s\S]*?>binary<\/span>/);
-  assert.match(html, /data-group="\(root\)"[\s\S]*?>−0<\/span><span[^>]*> · 1 binary<\/span>/);
+  assert.match(html, /data-group="\(root\)"[\s\S]*?>−0<\/span><\/span><span[^>]*> · 1 binary<\/span>/);
 });
 
 test("the agent-facing files are the kit's outlined Tag in its hairline and the check-affecting ones outlined in yours, each titled with why — and neither is drawn when there are none", () => {
@@ -189,7 +189,11 @@ test('a diff is folded under its file, coloured by line, and a capped one says h
   );
   assert.match(capped, /^<details data-diff="package\.json"/, 'collapsed: a details element with no open attribute');
   assert.doesNotMatch(capped, /<details[^>]*\bopen\b/);
-  assert.match(capped, /<summary[^>]*>.*package\.json.*\+1<\/span> <span[^>]*>−1<\/span>/);
+  assert.match(capped, /<summary[^>]*>.*package\.json.*data-diff-count[^>]*><span[^>]*>\+1<\/span> <span[^>]*>−1<\/span>/);
+  assert.match(capped, /data-line="removed" data-was="1"/, 'a removed line says where it was');
+  assert.match(capped, /data-line="added" data-now="1"/, 'an added line says where it is');
+  assert.match(capped, /<span[^>]*>\{&quot;a&quot;:/, 'its text has no mark in it');
+  assert.doesNotMatch(capped, />-\{/);
   assert.deepEqual(
     [...capped.matchAll(/data-line="(\w+)"/g)].map((m) => m[1]),
     ['meta', 'meta', 'meta', 'hunk', 'removed', 'added', 'context'],

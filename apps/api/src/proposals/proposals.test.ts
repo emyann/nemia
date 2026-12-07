@@ -19,7 +19,7 @@ import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { definitionsIndexed, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
-import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, type Proposal, type Table } from 'objects';
+import { LISTED_WITHOUT, TABLE_ACCEPT, filesHeld, objectLines, type Proposal, type Table } from 'objects';
 import { AnswerBound } from '../layer.ts';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
 
@@ -267,6 +267,42 @@ describe('a proposal filed by a live session names its agent, run and step; the 
   test('REFUSED: a fieldSelector that names no phase, or another field, is 422', async () => {
     for (const selector of ['status.phase=pending', 'status.state=waiting'])
       assert.equal((await app().request(`${ns}/proposals?fieldSelector=${encodeURIComponent(selector)}`)).status, 422, selector);
+  });
+  test('a listed applied proposal carries the lines of its spec against before, and a declined one carries none', async () => {
+    const list = (await (await app().request(`${ns}/proposals`)).json()) as { items: Proposal[] };
+    const applied = list.items.find((p) => p.status.phase === 'applied');
+    const declined = list.items.find((p) => p.status.phase === 'declined');
+    assert.ok(applied && declined);
+    const whole = (await (await app().request(`${ns}/proposals/${applied.metadata.name}`)).json()) as Proposal;
+    const object = whole.spec.objects[0];
+    const before = whole.status.before?.[0]?.spec;
+    assert.ok(object && before !== undefined);
+    const expected = objectLines(object.kind, object.metadata.name, 'update', before, object.spec);
+    assert.ok(expected.added > 0 && expected.removed > 0);
+    assert.deepEqual(
+      applied.status.changes.map((c) => (c as { lines?: unknown }).lines),
+      [expected],
+    );
+    assert.deepEqual(
+      declined.status.changes.map((c) => 'lines' in c),
+      declined.status.changes.map(() => false),
+    );
+  });
+  test("a listed waiting proposal's lines are counted against the definition as it stands now, as the page diffs it against the definition served", async () => {
+    const res = await ask(`${ns}/proposals`, 'POST', { objects: [await devChanged('Plan it thrice.\n')] });
+    assert.equal(res.status, 201);
+    const made = (await res.json()) as Proposal;
+    const list = (await (await app().request(`${ns}/proposals?fieldSelector=status.phase%3Dwaiting`)).json()) as { items: Proposal[] };
+    const waiting = list.items.find((p) => p.metadata.name === made.metadata.name);
+    await definitionsIndexed(root);
+    const dev = (await (await app().request(`${ns}/workflows/dev`)).json()) as { spec: unknown };
+    const whole = (await (await app().request(`${ns}/proposals/${made.metadata.name}`)).json()) as Proposal;
+    const expected = objectLines('Workflow', 'dev', 'update', dev.spec, whole.spec.objects[0]?.spec);
+    assert.ok(expected.added > 0 && expected.removed > 0);
+    assert.deepEqual(
+      waiting?.status.changes.map((c) => (c as { lines?: unknown }).lines),
+      [expected],
+    );
   });
 });
 

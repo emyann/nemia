@@ -11,6 +11,19 @@ export {
   ProposedObject,
 } from './proposal.ts';
 export {
+  CONTEXT_LINES,
+  countedAgainst,
+  fieldChanges,
+  listItems,
+  objectLines,
+  proposedOf,
+  setChange,
+  type FieldChange,
+  type FieldLine,
+  type FieldLineKind,
+  type ObjectLines,
+} from './proposal-diff.ts';
+export {
   ClusterRole,
   ClusterRoleBinding,
   ClusterRoleBindingList,

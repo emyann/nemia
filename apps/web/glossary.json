@@ -15,6 +15,11 @@
       }
     },
     {
+      "term": "Diff row",
+      "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
+      "type": "DiffRow"
+    },
+    {
       "term": "Brought",
       "meaning": "a step of a run her chat message links to (`/runs/<run>?step=<step>`), drawn under her words as the run's page's own part for what it waits on, read live: its gate, the Answer section's row, the banner's Continue, the note of a try asked, or its state alone, as `broughtPart` names it (`apps/web/src/lib/brought.ts`, proved by `apps/web/contracts/brought.contract.ts`), drawn by `apps/web/src/components/nemia/chat/ChatBrought.tsx`. A proposal her message links to (`/factories/<factory>/proposals/<name>`, read by `proposalLinkOf`, `apps/web/src/lib/proposalLink.ts`) is brought the same way, as the proposal page's own part (`ProposalCard`, `apps/web/src/components/gate/ProposalCard.tsx`), drawn by `apps/web/src/components/nemia/chat/ChatProposal.tsx`; her action ask is `ChatActions` (`apps/web/src/components/nemia/chat/ChatActions.tsx`).",
       "type": "BroughtPart"

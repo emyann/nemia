@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { everyFactory, WorkflowsPage } from '../components/workflow/WorkflowsPage';
-import { factoryTriggersQuery } from '../lib/api/factories.ts';
+import { prefetchTriggers } from '../lib/api/factories.ts';
 import { storeQuery } from '../lib/api/store.ts';
 import { pagePlaceOf } from '../lib/factories';
 import { filterOf } from '../lib/listFilter';
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/factories/$factory_/workflows')({
     Promise.all([
       loadWorkflowsIn(context.queryClient, { ...deps, factory: params.factory }),
       context.queryClient.ensureQueryData(storeQuery),
-      context.queryClient.prefetchQuery(factoryTriggersQuery(params.factory)),
+      prefetchTriggers(context.queryClient, params.factory),
     ]),
   component: Page,
   errorComponent: ({ error }) => <ReadTrouble what="the workflows" error={error} then={<>{everyFactory}.</>} />,

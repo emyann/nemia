@@ -119,7 +119,7 @@ export default {
         if (!(await pick.isChecked())) throw new Refused(`${DIAMOND.cancelled.id} is ticked once its row is pressed — it was not`);
         const [answered] = await Promise.all([
           refused.waitForResponse((r) => r.request().method() === 'POST' && isRunStart(new URL(r.url()).pathname), { timeout: WAIT_MS }),
-          form.getByRole('button', { name: 'Start' }).click(),
+          form.getByRole('button', { name: 'Start', exact: true }).click(),
         ]);
         const { error } = (await answered.json()) as { error?: string };
         const sentence = `--after ${DIAMOND.cancelled.id}: ${DIAMOND.cancelled.id} was cancelled at ${cancelledAt()}, and a cancelled run never succeeds, so this run would wait for ever. Start it without --after ${DIAMOND.cancelled.id}.`;

@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { WorkflowTrail, WorkflowPage } from '../components/workflow/WorkflowPage';
-import { factoryTriggersQuery } from '@/lib/api/factories';
+import { prefetchTriggers } from '@/lib/api/factories';
 import { loadWorkflow, workflowSearch } from '@/lib/routeLoads';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -16,7 +16,7 @@ export const Route = createFileRoute('/factories/$factory_/workflows_/$from/$wor
   loader: ({ context, deps, params }) =>
     Promise.all([
       loadWorkflow(context.queryClient, { ...deps, factory: params.factory }, params.from),
-      context.queryClient.prefetchQuery(factoryTriggersQuery(params.factory)),
+      prefetchTriggers(context.queryClient, params.factory),
     ]),
   component: Page,
   errorComponent: Failed,

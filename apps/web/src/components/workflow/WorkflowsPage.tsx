@@ -114,7 +114,7 @@ function Every({ address, filter }: { address: PagePlace; filter: Filter }) {
  */
 function InFactory({ place, address, filter }: { place: Place; address: PagePlace; filter: Filter }) {
   const { data: listed } = useSuspenseQuery(workflowsInQuery(place));
-  const { data: triggers } = useQuery(factoryTriggersQuery(place.factory));
+  const { data: triggers } = useQuery({ ...factoryTriggersQuery(place.factory), enabled: listed.length > 0 });
   const shown = kept(listed, filter);
   return (
     <>

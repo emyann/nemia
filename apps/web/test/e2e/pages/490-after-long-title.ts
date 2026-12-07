@@ -21,7 +21,7 @@ const LONG = {
 
 /** The rows of the After list on dev's page, and the long run's. */
 const rowsOf = (page: Page) => {
-  const card = page.locator(`article[aria-label="Workflow ${WORKFLOWS.good.name}"]`);
+  const card = page.locator('[data-bar]');
   const row = card.locator(`ul[aria-label="Runs to wait on"] li[data-run="${LONG.id}"]`);
   return { card, row, title: row.locator('[data-run-title]') };
 };
@@ -50,7 +50,7 @@ export default {
    * made able to (`hiringStarts`) and taken back after: the default factory works on no repository.
    */
   name: 'after-long-title',
-  route: `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORIES.hiring.name}`,
+  route: `/workflows/repo/${WORKFLOWS.good.name}?factory=${FACTORIES.hiring.name}&bar=${encodeURIComponent(`start:${FACTORIES.hiring.name}/repo:${WORKFLOWS.good.name}`)}`,
   expect: async (page) => {
     const record = storedRecord(DIAMOND.top.id) as { brief: string };
     const starts = hiringStarts(store!);

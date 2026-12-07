@@ -255,6 +255,37 @@ async function proposalsLit(page: Page, where: string) {
 }
 
 /**
+ * The waiting proposal sits in the plate of what waits on you, its Review a link to its page; choosing its status in the rail writes
+ * `status=waiting` to the address and says what is shown, which survives a reload; Show all clears the address; an address that holds a
+ * choice no proposal holds shows the whole list with no bar.
+ */
+async function filterRoundTrip(page: Page, name: string) {
+  const row = page.locator(`[data-proposals-waiting] [data-factory-proposal="${name}"]`);
+  await expectVisible(row, 'the waiting proposal sits in the plate of what waits on you');
+  const review = row.getByRole('link', { name: 'Review' });
+  await expectVisible(review, 'with its Review');
+  if (!(await review.getAttribute('href'))?.endsWith(`/proposals/${name}`)) throw new Refused("its Review opens the proposal's page");
+  const choice = page.locator('[data-proposal-filters] [data-filter-choice="waiting"]');
+  await expectVisible(choice, 'the rail offers the status it holds');
+  await choice.click();
+  await page.waitForURL((url) => url.searchParams.get('status') === 'waiting', { timeout: WAIT_MS });
+  await expectVisible(page.locator('[data-proposals-filtered]'), 'a choice on, the bar says what is shown');
+  await page.reload({ waitUntil: 'load' });
+  await idle(page);
+  await expectVisible(
+    page.locator('[data-filter-choice="waiting"][aria-current="true"]'),
+    'after a reload the choice is still the current one',
+  );
+  await page.locator('[data-proposals-filtered]').getByRole('button', { name: 'Show all' }).click();
+  await page.waitForURL((url) => !url.searchParams.has('status'), { timeout: WAIT_MS });
+  await expectCount(page.locator('[data-proposals-filtered]'), 0, 'Show all clears the choice and the bar');
+  await goto(page, `/factories/${FACTORY}/proposals?workflow=nowhere&status=mistyped`);
+  await expectVisible(row, 'a choice no proposal holds shows the whole list');
+  await expectCount(page.locator('[data-proposals-filtered]'), 0, 'with no bar');
+  await goto(page, `/factories/${FACTORY}/proposals`);
+}
+
+/**
  * Waiting, the proposal is listed on the factory's proposals page, and the sidebar's Proposals counts it as one that waits on you;
  * its own page shows the diff of what it changes (`diffShown`); the factory's Runs
  * draw no proposal and no template, and ask its cards once and no whole list of proposals (`runsReads`).
@@ -273,6 +304,7 @@ async function listedWaiting(page: Page, name: string) {
     "the sidebar's Proposals counts it as waiting on you",
   );
   await proposalsLit(page, 'on the proposals page');
+  await filterRoundTrip(page, name);
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-list-${await themeOf(page)}.png`));
   await goto(page, `/factories/${FACTORY}/proposals/${name}`);
@@ -290,6 +322,10 @@ async function listedOnPage(page: Page, name: string) {
   await goto(page, `/factories/${FACTORY}/proposals`);
   const row = page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="applied"]`);
   await expectVisible(row, 'the proposals page lists the proposal, applied');
+  await expectVisible(page.locator('[data-proposals-day]').filter({ has: row }), 'in the section of the day it was made');
+  const rail = await page.locator('[data-proposal-filters]').boundingBox();
+  const list = await row.boundingBox();
+  if (!rail || !list || rail.x + rail.width > list.x) throw new Refused('the filter rail sits left of the list in the wide frame');
   await expectCount(
     sidebarPlaceOf(page, 'Proposals').locator('[data-slot="badge"]'),
     0,

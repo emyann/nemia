@@ -70,8 +70,7 @@ const proposalShownSpec = spec<(facts: ProposalFilterFacts, choice: ProposalFilt
     },
     otherProposerHidden: {
       description: 'A proposer chosen hides a proposal someone else proposed',
-      condition: ({ input: [facts, choice], output }) =>
-        !(choice.proposer !== undefined && facts.proposer !== choice.proposer) || !output,
+      condition: ({ input: [facts, choice], output }) => !(choice.proposer !== undefined && facts.proposer !== choice.proposer) || !output,
     },
     workflowNotChangedHidden: {
       description: 'A workflow chosen hides a proposal that changes no workflow of that name',
@@ -80,8 +79,7 @@ const proposalShownSpec = spec<(facts: ProposalFilterFacts, choice: ProposalFilt
     },
     agentNotChangedHidden: {
       description: 'An agent chosen hides a proposal that changes no agent of that name',
-      condition: ({ input: [facts, choice], output }) =>
-        !(choice.agent !== undefined && !facts.agents.includes(choice.agent)) || !output,
+      condition: ({ input: [facts, choice], output }) => !(choice.agent !== undefined && !facts.agents.includes(choice.agent)) || !output,
     },
     factoryNotChangedHidden: {
       description: 'A factory chosen hides a proposal that changes no factory of that name',

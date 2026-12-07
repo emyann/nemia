@@ -310,14 +310,25 @@ export function objectLines(kind: string, name: string, verb: ChangeVerb, before
   let added = 0;
   let removed = 0;
   for (const field of fieldChanges(kind, name, before, after)) {
-    if (field.set) {
-      added += field.set.entered.length;
-      removed += field.set.left.length;
-    } else
-      for (const line of field.lines) {
-        if (line.kind === 'added') added++;
-        else if (line.kind === 'removed') removed++;
-      }
+    const lines = fieldLines(field);
+    added += lines.added;
+    removed += lines.removed;
+  }
+  return { added, removed } satisfies ObjectLines;
+}
+
+/**
+ * How many lines one field of a diff adds and removes, as the page, its contents and the list count them: a list of tools, what entered
+ * and what left; any other field, its added and removed lines.
+ * @param field The field, as `fieldChanges` gives it.
+ */
+export function fieldLines(field: FieldChange) {
+  if (field.set) return { added: field.set.entered.length, removed: field.set.left.length } satisfies ObjectLines;
+  let added = 0;
+  let removed = 0;
+  for (const line of field.lines) {
+    if (line.kind === 'added') added++;
+    else if (line.kind === 'removed') removed++;
   }
   return { added, removed } satisfies ObjectLines;
 }

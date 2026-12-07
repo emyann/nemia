@@ -22,7 +22,7 @@ const NOTE: WorkflowListing = {
   description: null,
   body: null,
   steps: [],
-  graph: { roots: [], edges: [] },
+  graph: { roots: [], edges: [], nodes: [] },
   schemas: [],
   folderTeam: true,
   version: '0',

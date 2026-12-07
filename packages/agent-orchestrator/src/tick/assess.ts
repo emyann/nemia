@@ -14,7 +14,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { closeoutRefusals } from '../question/index.ts';
 import type { Verdict } from '../check/index.ts';
 import { roundsDue } from '../round/round.ts';
-import { conditionOf, nodeFate, nodeKind } from '../route/index.ts';
+import { conditionOf, isSendNode, nodeFate } from '../route/index.ts';
 import { answeredRoute, routedWords } from '../route/routed/index.ts';
 import type { RunStatusWord } from 'objects';
 import { hasStarted } from '../wait/wait.ts';
@@ -226,7 +226,7 @@ function dueSteps(
     const fate = nodeFate(step.when, answered?.kind === 'route' ? answered.route : undefined, step.after.map(wordOf));
     if (fate === 'unreachable') due.unreachable.push(step.name);
     else if (fate !== 'ready' || step.route?.kind === 'table') continue;
-    else if (nodeKind(step) === 'workflow') due.send.push(step.name);
+    else if (isSendNode(step)) due.send.push(step.name);
     else due.ready.push(step.name);
   }
   return due;

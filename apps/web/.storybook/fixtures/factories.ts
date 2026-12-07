@@ -40,7 +40,7 @@ export const listing = (name: string, unfilled: string | null = null) => ({
   description: name === 'build' ? 'An intent to main: design, implement, review, land.' : 'A card that settles its change, to main.',
   body: null,
   steps: [],
-  graph: { roots: [], edges: [] },
+  graph: { roots: [], edges: [], nodes: [] },
   schemas: [],
   folderTeam: false,
   version: `${name}-1`,

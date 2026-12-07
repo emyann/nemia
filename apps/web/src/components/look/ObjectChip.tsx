@@ -1,15 +1,12 @@
-import { ShieldAlert } from 'lucide-react';
 import type { AccessChange, ChangeVerb, ProposableKind, ProposalPhase } from 'objects';
 import { Body, Label } from '@/components/ui/ds';
-import { ink } from '@/lib/meaning';
-import { widensHue } from '@/lib/proposals';
-import { cn } from '@/lib/utils';
 import { CutTag } from './CutTag';
 import { DiffCount, DiffSquares } from './Diff';
 import { Glyph, type GlyphName } from './Glyph';
+import { WidensMark } from './WidensMark';
 
 /** The board's own glyph for each kind a proposal carries, so a tenth kind fails the typecheck until it is drawn. */
-const KIND_GLYPH: Record<ProposableKind, GlyphName> = {
+export const KIND_GLYPH: Record<ProposableKind, GlyphName> = {
   Workflow: 'workflows',
   Agent: 'agents',
   Hire: 'agents',
@@ -50,7 +47,6 @@ export function ObjectChip({
   access?: AccessChange;
   counts?: { added: number; removed: number };
 }) {
-  const hue = widensHue(phase);
   return (
     <CutTag edge>
       <span
@@ -75,19 +71,7 @@ export function ObjectChip({
             <DiffSquares added={counts.added} removed={counts.removed} />
           </Body>
         )}
-        {access === 'widens' && (
-          <Label
-            size="small"
-            component="span"
-            data-widens
-            data-meaning={hue}
-            className={cn('relative inline-flex items-center gap-1 pl-[7px] uppercase', ink[hue])}
-          >
-            <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-outline-variant" />
-            <ShieldAlert size={13} aria-hidden="true" />
-            WIDENS
-          </Label>
-        )}
+        {access === 'widens' && <WidensMark phase={phase} />}
         {access === 'narrows' && (
           <Label size="small" component="span" data-narrows className="relative pl-[7px] text-on-surface-variant uppercase">
             <span aria-hidden="true" className="absolute top-0 bottom-0 left-0 w-px bg-outline-variant" />

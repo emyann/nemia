@@ -2,9 +2,10 @@
  * A run's steps as a graph, its `input` edges included (`inputGraphOf`): read by `summary/graph.ts` and by
  * `contracts/workflow-graph.contract.ts`, which proves the graph `graph.ts` builds on it.
  */
-import { nodeKind, type NodeKind } from '../../route/index.ts';
-import { DEFAULT_ROUNDS, type StepSpec } from '../../step/step.ts';
-import type { EdgeKind } from 'objects';
+import { nodeKind } from '../../route/index.ts';
+import { DEFAULT_ROUNDS } from '../../step/step.ts';
+import type { EdgeKind, GraphNode } from 'objects';
+import type { GraphStep, NodeOf } from '../../../contracts/workflow-graph.contract.ts';
 
 /**
  * One edge of a run's graph, as the list and the run page draw it. `after`: `to` waits on `from`. `loop`: `from` is the looping step, and
@@ -17,8 +18,7 @@ export type GraphEdge =
   | { from: string; to: string; kind: Extract<EdgeKind, 'loop'>; rounds: number }
   | { from: string; to: string; kind: Extract<EdgeKind, 'route'>; route: string };
 
-/** One node of a routed graph: its kind (`nodeKind`), the routes a condition ends the run on, the workflow a workflow node files for. */
-export type GraphNode = { name: string; kind: NodeKind; ends?: string[]; workflow?: string };
+export type { GraphNode } from 'objects';
 
 /**
  * `input`: `to` is handed `from`'s declared output (its `input:`). Drawn on the run object's graph alone until the board draws it.
@@ -27,34 +27,27 @@ export type GraphNode = { name: string; kind: NodeKind; ends?: string[]; workflo
 export type InputEdge = { from: string; to: string; kind: Extract<EdgeKind, 'input'> };
 
 /**
- * A run's steps as a graph: where the run's card leads, and every edge between its steps. `nodes`, each step with its kind, only on a
- * workflow with a condition or a workflow node: a graph with none is the one it was before routing.
+ * A run's steps as a graph: where the run's card leads, every edge between its steps, and each step as a node with its kind.
  */
-export type RunGraph = { roots: string[]; edges: GraphEdge[]; nodes?: GraphNode[] };
+export type RunGraph = { roots: string[]; edges: GraphEdge[]; nodes: GraphNode[] };
 
 /** The run object's graph (`RunGraph`), its `input` edges beside `after`, `loop` and `route`. */
-export type ObjectGraph = { roots: string[]; edges: Array<GraphEdge | InputEdge>; nodes?: GraphNode[] };
+export type ObjectGraph = { roots: string[]; edges: Array<GraphEdge | InputEdge>; nodes: GraphNode[] };
 
-/** A step as the graph reads it. */
-export type GraphStep = Pick<StepSpec, 'name' | 'after' | 'input' | 'loop' | 'rounds' | 'routes' | 'when' | 'ends' | 'workflow'>;
+export type { GraphStep };
 
 /**
- * A step as a node of the graph: its name and kind, its ends where it has any, and the workflow it runs where it runs one. Pure.
+ * A step as a node of the graph: its name and kind, its ends where it has any, the workflow it starts a run of where it has one, and the
+ * list it starts a run for each item of (`forEach`). Pure; its laws are `contracts/workflow-graph.contract.ts`'s.
  * @param step The step.
  */
-export const nodeOf = (step: GraphStep) =>
-  ({
-    name: step.name,
-    kind: nodeKind(step),
-    ...(step.ends?.length ? { ends: [...step.ends] } : {}),
-    ...(step.workflow !== undefined ? { workflow: step.workflow } : {}),
-  }) satisfies GraphNode;
-
-/** The nodes of a routed workflow, or undefined when every step is a step. */
-const nodesOf = (steps: readonly GraphStep[]) => {
-  const nodes = steps.map(nodeOf);
-  return (nodes.some((n) => n.kind !== 'step') ? nodes : undefined) satisfies GraphNode[] | undefined;
-};
+export const nodeOf: NodeOf = (step) => ({
+  name: step.name,
+  kind: nodeKind(step),
+  ...(step.ends !== undefined && step.ends.length > 0 ? { ends: step.ends.slice() } : {}),
+  ...(step.workflow !== undefined ? { workflow: step.workflow } : {}),
+  ...(step.forEach !== undefined ? { forEach: step.forEach } : {}),
+});
 
 /** The edges from `from` to `step`: a route edge per route of its `when:` when `from` is a condition, else one `after` edge. */
 const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlySet<string>) =>
@@ -68,7 +61,7 @@ const edgesFrom = (from: string, step: GraphStep, conditions: ReadonlySet<string
  *
  * `roots` are the steps with no `after`, in the workflow's order. An `after` edge per step a step waits on (a `route` edge per route
  * of its `when:` from the condition it waits on), an `input` edge per step it is handed the output of, a `loop` edge from each looping
- * step back to its target, in that order per step; and `nodes`, on a routed workflow (`nodesOf`). Only
+ * step back to its target, in that order per step; and `nodes`, every step with its kind (`nodeOf`). Only
  * between the steps given: an `after`, `input:` or `loop:` naming anything else, or the step itself, draws nothing and makes no
  * root of the step — which on a workflow `validate` accepts never happens, and on a record edited by hand keeps every step
  * reachable from the card. A loop that does not say how many rounds runs the default (`DEFAULT_ROUNDS`), as `capOf` in
@@ -91,6 +84,5 @@ export function inputGraphOf(steps: readonly GraphStep[]) {
       edges.push({ from: step.name, to: step.loop, kind: 'loop', rounds: step.rounds ?? DEFAULT_ROUNDS });
     }
   }
-  const nodes = nodesOf(steps);
-  return (nodes ? { roots, edges, nodes } : { roots, edges }) satisfies ObjectGraph;
+  return { roots, edges, nodes: steps.map(nodeOf) } satisfies ObjectGraph;
 }

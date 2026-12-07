@@ -83,7 +83,7 @@ const listing = (name: string, from: 'repo' | 'user', dir: string, error: string
     description: null,
     body: null,
     steps: [],
-    graph: { roots: [], edges: [] },
+    graph: { roots: [], edges: [], nodes: [] },
     schemas: [],
     folderTeam: false,
     version: '0',

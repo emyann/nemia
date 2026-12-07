@@ -3725,7 +3725,7 @@ it cannot take back is said, and the removal goes on.
 
 A run started before the store kept homes holds its own copy, `runs/<id>/home/<hex>/` (`homeFiles`), and its sessions go on starting
 there while the run is not over: a harness resumes a session only from the folder it ran in. Once the run is over (its observed status)
-and no task of it is at work, the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
+and no task of it is at work, and its record is converted to the store (`agentFiles`: a record not yet converted points to no frozen key, so a home it named would stand unpinned), the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
 `homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
 trust and moves the copy under `imported/frozen/<id>/home`. A failed run is not over, and waits. Once every run is converted the store
 says so (`/registry/conversions/home`) and a later process reads that key alone.

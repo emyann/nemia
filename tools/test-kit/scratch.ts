@@ -31,6 +31,7 @@ const roots: string[] = [];
 /**
  * Gives write back to every directory of a store's frozen content under `root` (one with a `frozen` folder above it), which a store
  * keeps read-only, so its entries can be removed. A folder a test locked on purpose elsewhere stays as the test left it.
+ * @param root The folder whose frozen content is given write back.
  */
 export const unlocked = (root: string) => {
   const inFrozen = (dir: string) => `${dir}${path.sep}`.includes(`${path.sep}frozen${path.sep}`) && !dir.endsWith(`${path.sep}frozen`);

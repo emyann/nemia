@@ -81,6 +81,7 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
     copyLeft,
     over: status !== undefined && runOver(status),
     atWork: runAtWork(id, tasks),
+    storeConverted: run.agentFiles !== undefined,
   });
   if (done === 'convert') {
     yield* convertedRun(home, run);

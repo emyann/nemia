@@ -41,7 +41,7 @@ const freshConversion = async () => {
 };
 
 /** A run written before the store kept homes: its record naming `homeFiles`, its copy under `runs/<id>/home/<hex>/`, trusted. */
-async function oldRun() {
+async function oldRun(storeConverted = true) {
   planted += 1;
   for (const earlier of fs.existsSync(path.join(ROOT, 'runs')) ? fs.readdirSync(path.join(ROOT, 'runs')) : [])
     fs.rmSync(path.join(ROOT, 'runs', earlier, 'home'), { recursive: true, force: true });
@@ -64,7 +64,8 @@ async function oldRun() {
   const own = formerHomeOf(ROOT, run.id, hex);
   fs.mkdirSync(path.dirname(own), { recursive: true });
   fs.cpSync(staging, own, { recursive: true });
-  assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, run.id), homeFiles: hex }));
+  const { agentFiles, ...unconverted } = runRecord(ROOT, run.id);
+  assert.ok(rewriteRun(ROOT, { ...(storeConverted ? { ...unconverted, agentFiles } : unconverted), homeFiles: hex }));
   const record = runRecord(ROOT, run.id);
   const step = parseWorkflow('build', '---\nplace: git\n---\nBuild.\n');
   assert.equal(trustRunHome(ROOT, { ...record, factory: 'design' }, [step]), undefined);
@@ -88,6 +89,14 @@ describe("the conversion of a run holding its own copy of its factory's home", (
     assert.equal(runRecord(ROOT, old.id).homeFiles, old.hex, 'its record is as it was');
     assert.equal(runHomeAt(ROOT, runRecord(ROOT, old.id)), old.own, 'its sessions still start in its own copy');
     assert.equal(await Effect.runPromise(old.keyspace.get(HOME_CONVERTED_KEY)), undefined, 'not marked while a run waits');
+  });
+  test('a run over and idle whose record is not converted to the store yet waits: the home it would name is pointed to by no record', async () => {
+    const old = await oldRun(false);
+    await old.observed('succeeded');
+    assert.deepEqual(await old.pass(), { converted: 0, aside: 0, waiting: 1 });
+    assert.equal(runRecord(ROOT, old.id).homeFiles, old.hex, 'its record is as it was');
+    assert.equal(runRecord(ROOT, old.id).frozenHome, undefined);
+    assert.ok(fs.existsSync(old.own), 'its copy stays');
   });
   test('a run that is over but has a task at work waits for it', async () => {
     const old = await oldRun();

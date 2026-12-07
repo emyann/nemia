@@ -86,12 +86,13 @@ export const conversionOf: ConversionOf = (run) => {
 /**
  * What the home's conversion does with a run on this pass.
  * @param run Whether the run's record names its own copy of its home, whether that folder is left, whether the run is over, and
- * whether it is at work.
+ * whether it is at work, and whether its record is converted to the store.
  */
 export const homeConversionOf: HomeConversionOf = (run) => {
   if (!run.ownCopy && !run.copyLeft) return 'none';
   if (!run.over || run.atWork) return 'wait';
-  return run.ownCopy ? 'convert' : 'aside';
+  if (run.ownCopy) return run.storeConverted ? 'convert' : 'wait';
+  return 'aside';
 };
 
 /**

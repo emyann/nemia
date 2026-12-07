@@ -160,13 +160,16 @@ export type ConversionOf = Implementation<typeof conversionSpec>;
 /**
  * One run as the home's conversion reads it: whether its record still names its own copy of its factory's home (`homeFiles`, the
  * folder its sessions started in, `runs/<id>/home/<hex>/`), whether that folder is still there, whether the run is over for good
- * (`runOver` of its observed status; a run with no observed status is not), and whether a task of it is at work (`runAtWork`).
+ * (`runOver` of its observed status; a run with no observed status is not), whether a task of it is at work (`runAtWork`), and whether its
+ * record is converted to the frozen store (`agentFiles` held): a record not yet converted points to no frozen key, so a home it named
+ * would stand unpinned and the sweep could remove it.
  */
 export type RunHome = {
   readonly ownCopy: boolean;
   readonly copyLeft: boolean;
   readonly over: boolean;
   readonly atWork: boolean;
+  readonly storeConverted: boolean;
 };
 
 /**
@@ -195,8 +198,13 @@ const homeConversionSpec = spec<(run: RunHome) => HomeConversion>({
       condition: ({ input: [run], output }) => (output === 'convert' || output === 'aside' ? !going(run) : true),
     },
     anOwnCopyOverIsConverted: {
-      description: 'A run over and idle whose record names its own copy has it kept in the store and its record rewritten',
-      condition: ({ input: [run], output }) => (run.ownCopy && !going(run) ? output === 'convert' : true),
+      description:
+        'A run over and idle whose record names its own copy and is converted to the store has it kept in the store and its record rewritten',
+      condition: ({ input: [run], output }) => (run.ownCopy && !going(run) && run.storeConverted ? output === 'convert' : true),
+    },
+    waitsForTheStoreConversion: {
+      description: 'A record not yet converted to the store is never given the home: it would name content it does not point to',
+      condition: ({ input: [run], output }) => (!run.storeConverted && run.ownCopy ? output === 'wait' : true),
     },
     aCopyNoLongerNamedIsMovedAside: {
       description: 'A run over and idle whose record already names its home in the store has the copy left behind moved aside',

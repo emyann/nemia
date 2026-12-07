@@ -1301,6 +1301,7 @@ test('REFUSED: a verb that reaches the client only through a verb that no longer
           'src/views/views.verb.ts',
           'src/standing/standing.verb.ts',
           'src/rest/informer.verb.ts',
+          'src/run-status/status-cache.verb.ts',
           CLIENT,
         ].includes(m),
     );

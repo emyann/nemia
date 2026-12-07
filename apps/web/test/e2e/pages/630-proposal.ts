@@ -462,8 +462,8 @@ export default {
    * which it offers nothing. The factory's proposals page lists it, waiting, then applied, the pane's Proposals lit and counting what
    * waits off the proposals that wait alone, and its Runs list none, asking the cards once; its link opens its page with the same part,
    * whose way back is the proposals page, each time with the diff of the hire it changes. Applied, its page stacks its sections in the
-   * order the narrow form lists, stands the decision beside the diffs on a wide window, and Propose undo opens the proposal it made. On Nemia's
-   * settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
+   * order the narrow form lists, stands the decision beside the diffs on a wide window, and Propose undo opens the proposal it made.
+   * On Nemia's settings, her proposed rule over the factory's proposals is confirmed, read in force, then dropped. The page takes back the factory,
    * its proposal, its folder and hires, and her chat, and her rules.
    */
   name: 'proposal',

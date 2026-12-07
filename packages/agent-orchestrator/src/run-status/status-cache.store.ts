@@ -16,7 +16,7 @@
  * refuses the watch (`since` answers `gone` or `ahead`) fills it again whole. A record written before the record held the run's metadata
  * is read with its run, once, at the fill. A store: it reads the keyspace and holds process memory.
  */
-import { Context, Effect, Latch, Layer, type Duration } from 'effect';
+import { Context, Effect, Exit, Latch, Layer, Scope, type Duration } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { watchStart } from '../keyspace/keyspace.ts';
@@ -53,6 +53,8 @@ export type StatusCache = {
   controlled: boolean;
   readonly synced: Latch.Latch;
   readonly backstop: Duration.Input;
+  /** The scope the cache's loop runs in: closed as the cache's layer is, which interrupts the loop. */
+  readonly scope: Scope.Closeable;
 };
 
 const cacheOf = (backstop: Duration.Input) =>
@@ -65,6 +67,7 @@ const cacheOf = (backstop: Duration.Input) =>
     controlled: false,
     synced: Latch.makeUnsafe(false),
     backstop,
+    scope: Scope.makeUnsafe(),
   }) satisfies StatusCache;
 
 /**
@@ -79,7 +82,14 @@ export const RunStatusCache = Context.Reference<StatusCache | undefined>('agent-
  * One cache for a process, made by its layer: the api gives one per app, read by every request alike.
  * @param backstop How often the cache reads the keyspace's changes whatever a write woke: the least a write by another process waits.
  */
-export const statusCacheLayer = (backstop: Duration.Input) => Layer.sync(RunStatusCache, () => cacheOf(backstop));
+export const statusCacheLayer = (backstop: Duration.Input) =>
+  Layer.effect(
+    RunStatusCache,
+    Effect.acquireRelease(
+      Effect.sync(() => cacheOf(backstop)),
+      (cache) => Scope.close(cache.scope, Exit.void),
+    ),
+  );
 
 /** The entry of a record's `text` at `revision`: undefined where it reads as no record, or holds no metadata (`legacy`, in the fill). */
 const entryOf = (text: string, revision: number, createRevision: number, doc: StatusDoc | null) =>
@@ -187,12 +197,13 @@ export const statusCacheIsControlled = Effect.fnUntraced(function* () {
 export const statusCacheStarted = Effect.fnUntraced(function* (cache: StatusCache) {
   if (cache.started) return;
   cache.started = true;
-  yield* Effect.forkDetach(
+  yield* Effect.forkIn(
     paced(() => (Latch.isOpen(cache.synced) ? caughtUp(cache) : filled(cache)), {
       every: cache.backstop,
       words: 'The runs status memory could not be brought up to date',
       wakes: { under: [RUNSTATUS_PREFIX] },
     }),
+    cache.scope,
   );
 });
 

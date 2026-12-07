@@ -291,7 +291,7 @@ test('REFUSED Invalid, before any record is read: a field that is no state or ou
     'status.outcome=undecided,status.state=finished',
   ]) {
     const refused = await metered(() =>
-      assert.rejects(list({ fieldSelector }), (err: Error & { exitCode?: number }) => {
+      assert.rejects(runWith(e(), runList({ fieldSelector })), (err: Error & { exitCode?: number }) => {
         assert.ok(err instanceof Invalid, String(err));
         assert.equal(err.exitCode, 2);
         return true;

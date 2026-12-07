@@ -251,6 +251,7 @@ describe('the sweep removes frozen content no run names', () => {
   test('a sweep that commits between a keep finding its folder and stamping it: the keep writes the folder again and makes its record', async () => {
     const files = [{ path: 'b.txt', bytes: Buffer.from('kept two'), mode: 0o644 }];
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    const start = Date.now();
     let swept = false;
     const interleaved: typeof keyspace = {
       ...keyspace,
@@ -258,7 +259,7 @@ describe('the sweep removes frozen content no run names', () => {
         Effect.suspend(() => {
           if (swept) return keyspace.within(body);
           swept = true;
-          return Effect.andThen(Effect.orDie(door.frozen.pruned(Date.now() + 2 * FROZEN_KEPT_FOR)), keyspace.within(body));
+          return Effect.andThen(Effect.orDie(door.frozen.pruned(start + 2 * FROZEN_KEPT_FOR)), keyspace.within(body));
         }),
     };
     const door = frozenRecords(Effect.succeed(interleaved), ROOT);

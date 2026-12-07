@@ -101,7 +101,8 @@ const STATUS_CHOICES: readonly ProposalStatusChoice[] = [...PROPOSAL_PHASES, 'wi
 export function proposalsSearch(search: Record<string, unknown>) {
   const name = (value: unknown) => (typeof value === 'string' && value !== '' ? value : undefined);
   const status = STATUS_CHOICES.find((one) => one === search.status);
-  const [proposer, workflow, agent, factory] = [search.proposer, search.workflow, search.agent, search.factory].map(name);
+  const { proposer: by, workflow: flow, agent: who, factory: kept } = search;
+  const [proposer, workflow, agent, factory] = [by, flow, who, kept].map(name);
   return {
     ...(status === undefined ? {} : { status }),
     ...(proposer === undefined ? {} : { proposer }),

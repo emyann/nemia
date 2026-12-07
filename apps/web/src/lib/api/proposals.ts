@@ -37,7 +37,7 @@ const waitingProposalsKey = (factory: string) => [...proposalsKey(factory), 'wai
 export const proposalKey = (factory: string, name: string) => ['proposal', factory, name] as const;
 
 /** A proposal as its list's row: its name, its phase, whether it widens access, its title, and when it was made. */
-export type ProposalRow = {
+type ProposalRow = {
   readonly name: string;
   readonly phase: ProposalPhase;
   readonly widens: boolean;

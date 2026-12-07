@@ -33,7 +33,7 @@ const animated = (page: Page) =>
         .map((element) => ({ element, style: getComputedStyle(element) }))
         .filter(({ style }) => style.animationName !== 'none')
         .map(({ element, style }) => ({
-          at: element.closest('[data-step]')?.getAttribute('data-state') ?? 'the graph',
+          at: element.closest('[data-step]')?.getAttribute('data-mark') ?? 'the graph',
           layer: element.hasAttribute('data-step-pulse'),
           name: style.animationName,
           duration: style.animationDuration,
@@ -44,10 +44,10 @@ const animated = (page: Page) =>
   );
 
 test(
-  'REFUSED: the step at work, or its check, pulses on a layer of its own, and nothing else on a graph moves, nor it under reduced motion',
+  'REFUSED: the step at work pulses on a layer of its own, and nothing else on a graph moves, nor it under reduced motion',
   WAITED,
   async () => {
-    const rails = ids.filter((id) => id.startsWith('look-stepgraph--'));
+    const rails = ids.filter((id) => id.startsWith('look-graphmark--'));
     assert.ok(rails.length >= 2, `the graph's stories are built: ${rails.join(' ')}`);
     const states: (string | null)[] = [];
     const moving: Awaited<ReturnType<typeof animated>> = [];
@@ -57,7 +57,7 @@ test(
       const held = await openStory(browser, served.at, 'dark', id, { still: true });
       try {
         states.push(
-          ...(await page.locator('[data-run-steps] [data-step]').evaluateAll((bars) => bars.map((bar) => bar.getAttribute('data-state')))),
+          ...(await page.locator('[data-run-steps] [data-step]').evaluateAll((bars) => bars.map((bar) => bar.getAttribute('data-mark')))),
         );
         moving.push(...(await animated(page)));
         still.push(...(await animated(held)));
@@ -66,7 +66,7 @@ test(
         await held.context().close();
       }
     }
-    assert.ok(states.includes('awaiting-approval') && states.includes('failed-check'), `the stories draw other states: ${states}`);
+    assert.ok(states.includes('yours') && states.includes('failure'), `the stories draw other states: ${states}`);
     const pulse = (at: string) => ({
       at,
       layer: true,
@@ -75,9 +75,9 @@ test(
       count: 'infinite',
       easing: 'cubic-bezier(0.2, 0, 0, 1)',
     });
-    const at = states.filter((state) => state === 'working' || state === 'checking');
-    assert.ok(at.includes('working') && at.includes('checking'), `the stories draw a step at work and one checked: ${states}`);
-    assert.deepEqual(moving, at.map(pulse), 'each step at work or checked pulses, on its layer alone, and nothing else moves');
+    const at = states.filter((state) => state === 'alive');
+    assert.ok(at.length > 0, `the stories draw a step at work: ${states}`);
+    assert.deepEqual(moving, at.map(pulse), 'each step at work pulses, on its layer alone, and nothing else moves');
     assert.deepEqual(still, [], 'under reduced motion, nothing on a graph moves');
   },
 );

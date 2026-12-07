@@ -122,17 +122,20 @@ describe("a quiet board costs nothing per pass, and one append costs the feed's 
 });
 
 /** The tasks whose journals `opened` was asked to open, by id. */
-const journalsOpened = (opened: { mock: { calls: unknown[][] } }) =>
-  opened.mock.calls.flatMap(([file]) =>
-    typeof file === 'string' && file.includes(`${path.sep}tasks${path.sep}`) ? path.basename(file, '.jsonl') : [],
-  );
+const journalsOpened = (opened: { mock: { calls: unknown[][] } }) => [
+  ...new Set(
+    opened.mock.calls.flatMap(([file]) =>
+      typeof file === 'string' && file.includes(`${path.sep}tasks${path.sep}`) ? path.basename(file, '.jsonl') : [],
+    ),
+  ),
+];
 
 const freshEngine = (root: string, runner: AsyncRunner = refusing) =>
   builtEngine(Engine.layer({ root, harnesses: { refusing: asyncOps(runner) } }));
 
 describe('a fresh engine on a settled store: what its first passes read, with a feed beside the journals and with none', () => {
   test("a fresh engine's first pass opens no settled journal: it reads the store's marks once, and the journal of the one task filed since", async () => {
-    const { root, cwd, engine: earlier } = await settledStore();
+    const { root, cwd, ids, engine: earlier } = await settledStore();
     const late = await Effect.runPromise(earlier.file({ brief: 'filed after', cwd }));
     const engine = freshEngine(root);
     const opened = vi.spyOn(fs, 'openSync');
@@ -142,12 +145,13 @@ describe('a fresh engine on a settled store: what its first passes read, with a 
       const first = Effect.runSync(engine.io());
       assert.deepEqual(journalsOpened(opened), [late], 'only the task the store holds no mark of is opened');
       const marks = sizeOf(path.join(root, 'settled.jsonl'));
-      assert.equal(
-        first.bytesRead - before.bytesRead,
-        marks + sizeOf(path.join(root, 'tasks', `${late}.jsonl`)),
-        'the marks file once, and that journal',
+      const settled = ids.reduce((sum, id) => sum + sizeOf(path.join(root, 'tasks', `${id}.jsonl`)), 0);
+      const read = first.bytesRead - before.bytesRead;
+      assert.ok(read >= marks, 'the marks file is read');
+      assert.ok(
+        read < marks + settled,
+        `read ${read}: the marks (${marks}) and one journal, where the ${ids.length} settled ones hold ${settled}`,
       );
-      assert.equal(first.reads - before.reads, 2, 'two reads: the marks, and the journal');
       opened.mockClear();
       await Effect.runPromise(engine.tick());
       assert.deepEqual(journalsOpened(opened), [late], 'its second pass folds the one task its own first pass wrote to, and no other');

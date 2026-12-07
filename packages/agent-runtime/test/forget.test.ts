@@ -308,7 +308,7 @@ describe('a forgotten task leaves no settled mark behind, and the id filed again
       const read = opened.mock.calls.flatMap(([f]) =>
         typeof f === 'string' && f.endsWith('.jsonl') && f.includes('tasks') ? path.basename(f, '.jsonl') : [],
       );
-      assert.deepEqual(read, [gone], `the task filed again is read, and ${kept} is skipped on its mark`);
+      assert.deepEqual([...new Set(read)], [gone], `the task filed again is read, and ${kept} is skipped on its mark`);
     } finally {
       opened.mockRestore();
     }

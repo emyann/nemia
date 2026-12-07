@@ -23,6 +23,7 @@ import { factoryFills } from '../factory/rules/rules.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { type Run, runTasks, unjudgedWords, unloadedWords } from '../record/record.ts';
 import { unloadedOf } from '../steps/steps.verb.ts';
+import { UnloadedFolder } from '../steps/steps.ts';
 import { triesDir } from '../try/try.store.ts';
 import type { StepSpec } from '../step/step.ts';
 
@@ -233,12 +234,20 @@ export function stepNames(run: Run, workflows: readonly StepSpec[] | null) {
 
 /**
  * The steps a run is read by: the steps it froze at `nemia start`, in the order they run, as the tick reads them (`stepsOf`), and for a
- * record that froze none, the folder as it reads now (`folder`); null where that does not read either.
+ * record that froze none, the folder as it reads now (`folder`); null where either does not read (`UnloadedFolder`), which
+ * `judgedUnlessUnreadable` then says of the run.
  * @param run The run, whose frozen steps are read first.
  * @param folder The steps of the run's folder, or null where it does not read.
  */
 export const stepsJudged = (run: Run, folder: readonly StepSpec[] | null) =>
-  run.stepsFiles !== undefined ? stepsOf(run) : Effect.succeed(hasStarted(run) ? null : folder);
+  run.stepsFiles !== undefined
+    ? stepsOf(run).pipe(
+        Effect.catchIf(
+          (err) => err instanceof UnloadedFolder,
+          () => Effect.succeed(null),
+        ),
+      )
+    : Effect.succeed(hasStarted(run) ? null : folder);
 
 /**
  * The names of the steps a run has now, in the order to show them (`stepNames`), over the steps it is read by (`stepsJudged`): the ones it

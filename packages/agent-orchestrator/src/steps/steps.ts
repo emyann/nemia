@@ -9,8 +9,8 @@ import type { Run } from '../record/record.ts';
 
 /**
  * A run whose steps cannot be read: it froze none at `nemia start` and its workflow folder does not load (missing, unreadable, or
- * refused by the parser), or it has filed and its record names none (`noFrozenSteps`). It stops that run alone, never the pass. Its
- * message names the run, the load's own words (`why`), and the way on.
+ * refused by the parser), it has filed and its record names none (`noFrozenSteps`), or the steps it names do not read
+ * (`unreadSteps`). It stops that run alone, never the pass. Its message names the run, the load's own words (`why`), and the way on.
  */
 export class UnloadedFolder extends Invalid {
   readonly why: string;
@@ -44,6 +44,18 @@ export const unloadedFolder = (err: unknown) => (err instanceof UnloadedFolder ?
 export const stepsReadOf: StepsReadOf = (run) => {
   if (run.frozen) return 'frozen';
   return run.filed ? 'refused' : 'folder';
+};
+
+/**
+ * The refusal of a run whose record names frozen steps that do not read: the `steps.json` under their digest is missing, unreadable, or
+ * in a shape no release reads. Like a folder that does not load, it leaves that run out of a pass and stops no other.
+ * @param run The run, named by its id.
+ * @param hex The digest of the frozen steps its record names (`stepsFiles`).
+ * @param why The words of the read that failed.
+ */
+export const unreadSteps = (run: Pick<Run, 'id' | 'workflowDir'>, hex: string, why: string) => {
+  const said = `the steps it froze at nemia start, ${hex}, do not read: ${/[.!?]$/.test(why) ? why : `${why}.`}`;
+  return new UnloadedFolder(run, said, `run ${run.id}: ${said} Remove the run, nemia delete runs/${run.id}, and start it again.`);
 };
 
 /**

@@ -107,7 +107,7 @@ const unfrozen = (id: string, dir: string) => {
   plantRecord(ROOT, runKey(id), `${JSON.stringify({ ...record, workflowDir: dir }, null, 2)}\n`);
 };
 
-const LEFT_OUT = (id: string) => `${id} is not advanced while its workflow folder does not load: run ${id}: it froze no workflow`;
+const LEFT_OUT = (id: string) => `${id} is not advanced while its steps do not read: run ${id}: it froze no workflow`;
 const JOURNAL_OUT = (id: string) => `${id} is not advanced while a task it reads is unreadable: `;
 
 /** What `nemia argv` printed, a line each, and what it threw, over `engine`. */
@@ -274,9 +274,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     const waiting = unreadableOf(listingOf(lines, runs.waiting));
     assert.ok(waiting?.startsWith(`${runs.waiting}'s record reads, but the journal of a task of a run it waits on does not: `), waiting);
     for (const id of [runs.unplaced, runs.gone])
-      assert.ok(
-        unreadableOf(listingOf(lines, id))?.startsWith(`${id}'s workflow folder does not load, so nemia get runs does not judge the run`),
-      );
+      assert.ok(unreadableOf(listingOf(lines, id))?.startsWith(`${id}'s steps do not read, so nemia get runs does not judge the run`));
     assert.doesNotMatch(JSON.stringify(listingOf(lines, runs.good)), /unreadable/);
 
     const one = await lsOf(runs.tried);
@@ -303,7 +301,7 @@ describe('one broken run does not stop the others: each left out and said once, 
     const [one] = await stage.runWith(e, judgedNow(e, ROOT, [runRecord(ROOT, runs.unplaced)]));
     assert.equal(one.status, 'running');
     assert.ok(
-      one.unreadable?.startsWith(`${runs.unplaced}'s workflow folder does not load, so the board does not judge the run`),
+      one.unreadable?.startsWith(`${runs.unplaced}'s steps do not read, so the board does not judge the run`),
       one.unreadable ?? '',
     );
     assert.match(one.unreadable ?? '', /work: says no `place:`/);
@@ -356,10 +354,7 @@ describe('one broken run does not stop the others: each left out and said once, 
       );
       assert.ok(!paused.pause.finishing.some((f) => f.run === runs.gone));
       const listed = await lsOf();
-      assert.ok(
-        unreadableOf(listingOf(listed, runs.gone))?.startsWith(`${runs.gone}'s workflow folder does not load`),
-        JSON.stringify(listed.runs),
-      );
+      assert.ok(unreadableOf(listingOf(listed, runs.gone))?.startsWith(`${runs.gone}'s steps do not read`), JSON.stringify(listed.runs));
     },
   );
   s.test('`nemia up` over the broken runs ends no daemon: it passes again and again, and says each once', async (c) => {

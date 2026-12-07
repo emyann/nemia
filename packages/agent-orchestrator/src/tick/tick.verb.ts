@@ -475,7 +475,7 @@ const passOf = (report: TickReport | undefined, runs: readonly Advanced[], ws: W
     ...[...ws.unjudged].map(([id, { why, by }]) =>
       by === 'journal'
         ? `${id} is not advanced while a task it reads is unreadable: ${why}`
-        : `${id} is not advanced while its workflow folder does not load: ${why}`,
+        : `${id} is not advanced while its steps do not read: ${why}`,
     ),
   ];
   return {

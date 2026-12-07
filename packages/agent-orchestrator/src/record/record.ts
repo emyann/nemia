@@ -549,14 +549,15 @@ export function unjudgedWords(runId: string, own: string | undefined, why: strin
 }
 
 /**
- * Why `by` leaves a run unjudged whose unfrozen workflow folder does not load, followed by the refusal's words (`unloadedFolder`), which
- * name the folder and the two ways on: one sentence wherever such a run is left unjudged, as the tick leaves it.
+ * Why `by` leaves a run unjudged whose steps do not read — its unfrozen workflow folder does not load, or the steps it froze do not
+ * read — followed by the refusal's words (`unloadedFolder`), which name what did not read and the way on: one sentence wherever such a
+ * run is left unjudged, as the tick leaves it.
  * @param runId The id of the run left unjudged.
  * @param why The refusal's words (`unloadedFolder`).
  * @param by What does not judge the run: `the board`, `nemia get runs`, `nemia decide`.
  */
 export function unloadedWords(runId: string, why: string, by: string) {
-  return `${runId}'s workflow folder does not load, so ${by} does not judge the run, and the tick does not advance it, until it loads again: ${why}`;
+  return `${runId}'s steps do not read, so ${by} does not judge the run, and the tick does not advance it, until they read again: ${why}`;
 }
 
 /** The asks waiting beside a run, tries and rounds, and a line for each file named as one that cannot be read as one. */

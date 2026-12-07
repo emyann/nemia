@@ -15,7 +15,7 @@ import { RunId } from '../record/record.model.ts';
 import { tried } from '../runtime-client.ts';
 import { type Run } from '../record/record.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
-import { noFrozenSteps, stepsReadOf, UnloadedFolder, unloadedFolder } from './steps.ts';
+import { noFrozenSteps, stepsReadOf, UnloadedFolder, unloadedFolder, unreadSteps } from './steps.ts';
 import { hasStarted } from '../wait/wait.ts';
 import type { ParentRun } from '../wait/wait.ts';
 
@@ -25,8 +25,8 @@ import type { ParentRun } from '../wait/wait.ts';
  * The folder is read only for a run that has filed nothing and froze no steps, never for a run `nemia start` froze, so nothing written
  * into the folder after `nemia start` reaches it: through the Workflow door, with the run's places and its repository's, with no hires,
  * since such a record names no factory. A run that has filed and names no frozen steps is refused `Invalid`. Given no root, a read fails
- * `Invalid` naming how to give one; a folder that does not load — any failure or defect of the read but an interruption — fails
- * `UnloadedFolder`.
+ * `Invalid` naming how to give one; a folder that does not load, or frozen steps that do not read (`unreadSteps`) — any failure or
+ * defect of the read but an interruption — fails `UnloadedFolder`, which leaves that run alone out of a pass or a list.
  * @param run The run's record.
  */
 export const stepsOf = (run: Run) => {
@@ -42,7 +42,11 @@ export const stepsOf = (run: Run) => {
     if (read === 'refused') return yield* Effect.fail(noFrozenSteps(run));
     if (run.stepsFiles !== undefined) {
       const hex = run.stepsFiles;
-      return yield* tried(() => frozenStepsAt(root.value, hex));
+      return yield* tried(() => frozenStepsAt(root.value, hex)).pipe(
+        Effect.catchCause((cause) =>
+          Cause.hasInterruptsOnly(cause) ? Effect.failCause(cause) : Effect.fail(unreadSteps(run, hex, wordsOf(Cause.squash(cause)))),
+        ),
+      );
     }
     const door = yield* WorkflowDoor;
     const steps = yield* Effect.suspend(() =>

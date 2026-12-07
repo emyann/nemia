@@ -318,10 +318,48 @@ async function listedWaiting(page: Page, name: string) {
 }
 
 /**
- * Applied, the proposals page lists it so and the sidebar's Proposals shows no count; its link opens the proposal page with the same part,
- * Proposals still lit, whose way back leads to the proposals page.
+ * The proposals page draws an applied proposal's message nowhere, its tag saying it, and a failed one's in the error colour: a proposal
+ * `name` written again as one that failed beside it, under `failed`, with the machinery's message, then taken back.
+ * @param page The page.
+ * @param name The applied proposal.
+ */
+async function messagesToned(page: Page, name: string) {
+  const failed = `${name}-failed`;
+  keyspaceWritten(name, failed, (proposal) => ({
+    ...proposal,
+    metadata: { ...proposal.metadata, name: failed },
+    status: { ...proposal.status, phase: 'failed', message: 'the hire moved while this applied: nothing was written.' },
+  }));
+  try {
+    await goto(page, `/factories/${FACTORY}/proposals`);
+    const message = page.locator(`[data-factory-proposal="${failed}"][data-proposal-phase="failed"] [data-proposal-message]`);
+    await expectVisible(message, "the failed proposal's row says its message");
+    await expectCount(
+      page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="applied"] [data-proposal-message]`),
+      0,
+      "the applied proposal's row draws no message: its tag says it",
+    );
+    const [drawn, error] = await message.evaluate((element) => {
+      const probe = document.createElement('span');
+      probe.className = 'text-error';
+      element.append(probe);
+      const colours = [getComputedStyle(element).color, getComputedStyle(probe).color];
+      probe.remove();
+      return colours;
+    });
+    if (drawn !== error) throw new Refused(`the failed proposal's message is in the error colour ${error} — it is in ${drawn}`);
+  } finally {
+    keyspaceWritten(failed, failed, () => undefined);
+  }
+}
+
+/**
+ * Applied, the proposals page lists it so, with no message line (`messagesToned`), and the sidebar's Proposals shows no count; its link
+ * opens the proposal page with the same part, Proposals still lit, which draws no message either, whose way back leads to the proposals
+ * page.
  */
 async function listedOnPage(page: Page, name: string) {
+  await messagesToned(page, name);
   await goto(page, `/factories/${FACTORY}/proposals`);
   const row = page.locator(`[data-factory-proposal="${name}"][data-proposal-phase="applied"]`);
   await expectVisible(row, 'the proposals page lists the proposal, applied');
@@ -338,6 +376,7 @@ async function listedOnPage(page: Page, name: string) {
   await page.waitForURL((url) => url.pathname === `/factories/${FACTORY}/proposals/${name}`, { timeout: WAIT_MS });
   await expectVisible(page.locator(`[data-proposal-page] [data-proposal="${name}"][data-proposal-phase="applied"]`), 'its page draws it');
   await diffShown(page, name, 'applied');
+  await expectCount(page.locator('[data-proposal-page] [data-proposal-message]'), 0, "the applied proposal's page draws no message");
   await proposalsLit(page, "on a proposal's page");
   await settled(page);
   await photograph(page, path.join(OUT, `proposal-page-${await themeOf(page)}.png`));

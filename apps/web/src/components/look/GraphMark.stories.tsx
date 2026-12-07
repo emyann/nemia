@@ -513,11 +513,29 @@ export const WideAtNarrow: Story = {
   },
 };
 
+/**
+ * That the dotted line from what starts the workflow meets its first node's outline: its right end within a pixel and a half of the
+ * outline's left edge, the node it meets the one at the line's height furthest left.
+ * @param canvasElement The story's canvas.
+ */
+async function leadMeetsFirstNode(canvasElement: HTMLElement) {
+  const lead = canvasElement.querySelector('[data-start-lead]')?.getBoundingClientRect();
+  if (lead === undefined) throw new Error('the mark draws no lead: give the story a workflow with starts');
+  const outlines = [...canvasElement.querySelectorAll('[data-graph-mark] > [data-kind] [data-grow]')].map((g) => g.getBoundingClientRect());
+  const level = outlines.filter((box) => Math.abs(box.top + box.height / 2 - lead.top) < 2);
+  const first = level.sort((a, b) => a.left - b.left)[0];
+  await expect(first, 'a node stands at the height of the lead').toBeDefined();
+  await expect(Math.abs(lead.right - (first?.left ?? Number.NaN)), "the lead's end meets the first node's outline").toBeLessThanOrEqual(
+    1.5,
+  );
+}
+
 /** Quick at s, started by a trigger: a bolt at the left, a dotted line to its first node, nothing named under it. */
 export const QuickStartedByTriggerS: Story = {
   args: { size: 's' },
   render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('quick')} starts={['cards']} />),
   play: async ({ canvasElement }) => {
+    await leadMeetsFirstNode(canvasElement);
     await expect(canvasElement.querySelector('[data-start="cards"]')).not.toBeNull();
     await expect(canvasElement.textContent, 'unlabelled at s').not.toContain('Trigger');
   },
@@ -528,6 +546,7 @@ export const IntakeScheduledS: Story = {
   args: { size: 's' },
   render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('intake')} starts={['time']} />),
   play: async ({ canvasElement }) => {
+    await leadMeetsFirstNode(canvasElement);
     await expect(canvasElement.querySelector('[data-start="time"]')).not.toBeNull();
   },
 };
@@ -552,6 +571,34 @@ export const BuildMStarted: Story = {
   play: async ({ canvasElement }) => {
     const text = canvasElement.textContent ?? '';
     for (const word of ['Trigger', 'Schedule', 'planner · opus', 'builder · sonnet']) await expect(text).toContain(word);
+    await leadMeetsFirstNode(canvasElement);
+  },
+};
+
+/** Front-door at s, started by a trigger, as the Workflows page draws it: the dotted line meets its door's circle. */
+export const FrontDoorStartedByTriggerS: Story = {
+  args: { size: 's' },
+  render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('front-door')} starts={['cards']} />),
+  play: async ({ canvasElement }) => {
+    await leadMeetsFirstNode(canvasElement);
+  },
+};
+
+/** Front-door at m, started by a trigger and a schedule: the dotted line meets its door's circle. */
+export const FrontDoorStartedM: Story = {
+  args: { size: 'm' },
+  render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('front-door')} starts={['cards', 'time']} />),
+  play: async ({ canvasElement }) => {
+    await leadMeetsFirstNode(canvasElement);
+  },
+};
+
+/** Front-door at m, started by a trigger alone. */
+export const FrontDoorStartedByTriggerM: Story = {
+  args: { size: 'm' },
+  render: ({ size }) => onCard(<GraphMark size={size} workflow={workflowOf('front-door')} starts={['cards']} />),
+  play: async ({ canvasElement }) => {
+    await leadMeetsFirstNode(canvasElement);
   },
 };
 

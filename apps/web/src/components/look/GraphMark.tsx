@@ -117,6 +117,9 @@ const openPaint = (mark: StepMark) => {
 /** A mark that is filled: its tray's inner line is drawn dark on it. */
 const isFilled = (mark: StepMark) => markPaint(mark).fill !== 'none';
 
+/** How far each kind's outline reaches left of its centre at scale 1 (`Outline`): where a line that leads to it meets it. */
+const HALF_WIDTH: Record<NodeKind, number> = { step: 8, condition: 6.6, workflow: 7, card: 7, command: 6.2, wait: 6.8 };
+
 /** The shape of each kind of node about the origin, 16 wide at scale 1: a step a diamond, a condition a circle, and so on. */
 function Outline({ kind, mark }: { kind: NodeKind; mark: StepMark | null }) {
   const fill = mark === null ? { fill: 'var(--md-sys-color-surface-container)', stroke: 'currentColor' } : markPaint(mark);
@@ -531,20 +534,25 @@ export function MarkOutline(props: { kind: NodeKind; gate?: boolean; each?: bool
   );
 }
 
-/** Room at the mark's left for what starts a workflow, in pixels: a glyph, its word at M, and the dotted line to the first node. */
+/** Room at the mark's left for what starts a workflow, in pixels: a glyph, its word at M, and where the line to the first node begins. */
 const START_ROOM = { s: 44, m: 80 } as const;
 
 /**
  * What starts a workflow by itself, at the left of its mark: a glyph for each of `starts` (a bolt, a clock) stacked about the height of
- * its first node, and a dotted line leading to it; at M each is named under it, TRIGGER or SCHEDULE.
+ * its first node, and a dotted line leading to it, which runs on into the graph's room until it meets the node's outline, `reach`
+ * pixels in; at M each is named under it, TRIGGER or SCHEDULE.
  */
-function Starts({ starts, y, size }: { starts: readonly MarkStart[]; y: number; size: MarkSize }) {
+function Starts({ starts, y, reach, size }: { starts: readonly MarkStart[]; y: number; reach: number; size: MarkSize }) {
   const each = size === 'm' ? 36 : 22;
   const room = START_ROOM[size === 'm' ? 'm' : 's'];
   const top = y - ((starts.length - 1) * each) / 2;
   return (
     <div data-starts={starts.join(' ')} className="relative shrink-0" style={{ width: room }}>
-      <span data-start-lead className="absolute right-0 border-t border-dotted border-outline" style={{ top: y, width: 12 }} />
+      <span
+        data-start-lead
+        className="absolute border-t border-dotted border-outline"
+        style={{ top: y, left: room - 12, width: 12 + Math.max(0, reach) }}
+      />
       {starts.map((start, i) => (
         <span
           key={start}
@@ -601,9 +609,11 @@ const boxStyle = (workflow: boolean, more: { before: boolean; after: boolean }, 
     ...(workflow ? fadeOf(more) : {}),
   }) satisfies CSSProperties;
 
-/** The height the first row of a workflow's mark stands at, or the middle of the mark where it is none. */
-const rootYOf = (workflow: GraphWorkflow | undefined, layout: Facts['layout']) =>
-  layout.points.find((point) => point.name === workflow?.graph.roots[0])?.y ?? layout.height / 2;
+/** Where the first node of a workflow's mark stands, or the middle of its left edge where it is none. */
+const rootOf = (workflow: GraphWorkflow | undefined, layout: Facts['layout']) => {
+  const root = layout.points.find((point) => point.name === workflow?.graph.roots[0]);
+  return { x: root?.x ?? 0, y: root?.y ?? layout.height / 2, half: root ? HALF_WIDTH[root.kind] : 0 };
+};
 
 /** The width an edge fades over where a workflow's mark scrolls, in pixels. */
 const FADE = 28;
@@ -646,7 +656,7 @@ export function GraphMark(props: GraphMarkProps) {
   const g = GEOMETRY[size];
   const startsDrawn = (props.starts?.length ?? 0) > 0 && size !== 'xs';
   const { box, scrolls, more } = useScrolls(layout.width + (startsDrawn ? START_ROOM[size] : 0));
-  const rootY = rootYOf(props.workflow, layout);
+  const root = rootOf(props.workflow, layout);
   return (
     <div className={cn('flex min-w-0 max-w-full flex-col gap-1', className)}>
       <div
@@ -655,9 +665,11 @@ export function GraphMark(props: GraphMarkProps) {
         tabIndex={scrolls ? 0 : undefined}
         data-scrolls={scrolls ? '' : undefined}
         className={cn('-my-3 max-w-full overflow-x-auto py-3', startsDrawn && 'flex', scrolls && focusRing())}
-        style={boxStyle(props.workflow !== undefined, more, props.rowAt, rootY)}
+        style={boxStyle(props.workflow !== undefined, more, props.rowAt, root.y)}
       >
-        {props.starts && props.starts.length > 0 && size !== 'xs' && <Starts starts={props.starts} y={rootY} size={size} />}
+        {props.starts && props.starts.length > 0 && size !== 'xs' && (
+          <Starts starts={props.starts} y={root.y} reach={root.x - root.half * g.k} size={size} />
+        )}
         <div
           role="group"
           aria-label={facts.sentence}

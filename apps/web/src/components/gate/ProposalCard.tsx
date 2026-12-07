@@ -22,7 +22,7 @@ import { Markdown } from '@/components/markdown/Markdown';
 import { Body, Button, Label, Skeleton, Title } from '@/components/ui/ds';
 import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
 import { readGone } from '@/lib/api/gone';
-import { statusBoxOf } from '@/lib/proposalStatus';
+import { messageToneOf, statusBoxOf } from '@/lib/proposalStatus';
 import { useProposalFields, type ProposalFields } from '@/lib/useProposalFields';
 import { PROPOSAL_WORDS } from '@/lib/words';
 import { sayWritten } from '@/lib/written';
@@ -195,6 +195,7 @@ function StatusBox({
   const { phase, message, changes, proposedBy } = proposal.status;
   const box = statusBoxOf({ phase, applyAt: proposal.spec.applyAt ?? 'approval' });
   const offers = PROPOSAL_OFFERS[phase];
+  const tone = messageToneOf(phase);
   return (
     <CutFrame hue={box.hue} size={24}>
       <div data-proposal-status={box.head} className="flex flex-col gap-3 p-4">
@@ -209,12 +210,12 @@ function StatusBox({
         <Body size="medium" component="p">
           {PROPOSAL_WORDS[phase].title}
         </Body>
-        {message && (
+        {message && tone !== 'none' && (
           <Body
             size="small"
             component="p"
             data-proposal-message
-            className={box.head === 'failed' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
+            className={tone === 'failure' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
           >
             {message}
           </Body>

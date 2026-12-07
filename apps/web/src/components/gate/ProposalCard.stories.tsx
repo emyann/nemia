@@ -79,11 +79,18 @@ export const WaitingWidens: Story = {
   },
 };
 
-/** Applied: Propose undo and no judgement, the revisions it made, and a contents list whose every link leads to a diff. */
+/**
+ * Applied: Propose undo and no judgement, the revisions it made, and a contents list whose every link leads to a diff; the machinery's
+ * message is not drawn, its tag says it.
+ */
 export const Applied: Story = {
   args: { name: 'person-dplyg' },
-  render: (args) => drawn(rulesMoved(args.name)),
+  render: (args) => {
+    const applied = rulesMoved(args.name);
+    return drawn({ ...applied, status: { ...applied.status, message: 'applied as a new revision.' } });
+  },
   play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-proposal-message]')).toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-undo]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-approve], [data-proposal-decline]')).toBeNull();
     await expect(canvasElement.querySelector('[data-proposal-facts]')?.textContent).toContain('build-8');

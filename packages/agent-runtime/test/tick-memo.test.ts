@@ -1,8 +1,8 @@
 /**
  * What an engine's pass reads of a store of settled tasks, on the files store and through the meter (`Engine.io()`): once
- * a pass has folded a settled task, the passes after it read only the feed's new bytes and what was appended to the journals the
- * feed names, until the engine is made again (`core/engine/memo.ts`): the files store reads a journal's bytes once per engine
- * (`journalReader` in `core/engine/journal.ts`).
+ * a pass has folded a settled task, the passes after it read only the feed's new bytes and the journals the feed names, each whole,
+ * until the engine is made again (`core/engine/memo.ts`): the files store keeps no settled task's journal
+ * (`journalReader` in `core/engine/journal.ts`), so one read again is read from its file.
  *
  * The harness is a `AsyncRunner` that lists nothing and refuses every spawn, so each task settles on its first pass and
  * the only bytes a pass reads are the journal's: a detached harness would read its run files through the same meter.
@@ -61,7 +61,7 @@ const sizeOf = (file: string) => fs.statSync(file).size;
 const journalsOf = (root: string) =>
   fs.readdirSync(path.join(root, 'tasks')).reduce((sum, f) => sum + sizeOf(path.join(root, 'tasks', f)), 0);
 
-describe("a quiet board costs nothing per pass, and one append costs its own bytes: the feed's new ones and what was appended to the one journal it names", () => {
+describe("a quiet board costs nothing per pass, and one append costs the feed's new bytes and the one journal it names, read whole", () => {
   let root!: string;
   let engine!: import('../src/index.ts').EngineShape;
   let ids!: string[];
@@ -81,7 +81,7 @@ describe("a quiet board costs nothing per pass, and one append costs its own byt
     assert.equal(after.reads - before.reads, 0, 'no read made');
   });
   s.test(
-    "an entry appended to a settled task's journal: the next pass reads the feed's new bytes and what was appended to that one journal, once each",
+    "an entry appended to a settled task's journal: the next pass reads the feed's new bytes and that one journal whole, once each",
     async () => {
       const feed = path.join(root, 'feed.jsonl');
       const feed0 = sizeOf(feed);
@@ -98,12 +98,22 @@ describe("a quiet board costs nothing per pass, and one append costs its own byt
       const after = Effect.runSync(engine.io());
       assert.equal(
         after.bytesRead - before.bytesRead,
-        grown + appended,
-        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal ${appended}`,
+        grown + sizeOf(journalFile),
+        `read ${after.bytesRead - before.bytesRead}; the feed grew ${grown} and the journal is read whole once, as nothing keeps a settled task's journal`,
       );
-      assert.equal(after.reads - before.reads, 2, "the feed's new bytes, then what was appended to the one journal it names, once");
+      assert.equal(after.reads - before.reads, 2, "the feed's new bytes, then the one journal it names, once");
     },
   );
+  s.test('a settled task is not kept after the pass that saw it settle: each view of it reads its whole journal', async () => {
+    const file = path.join(root, 'tasks', `${ids[3]}.jsonl`);
+    for (const round of [1, 2]) {
+      const before = Effect.runSync(engine.io());
+      await Effect.runPromise(engine.view(ids[3]));
+      const after = Effect.runSync(engine.io());
+      assert.equal(after.reads - before.reads, 1, `view ${round} reads the journal`);
+      assert.equal(after.bytesRead - before.bytesRead, sizeOf(file), `view ${round} reads the whole journal`);
+    }
+  });
   s.test('the pass after it reads nothing: folded, the task is skipped again', async () => {
     const again = Effect.runSync(engine.io());
     await Effect.runPromise(engine.tick());
@@ -136,16 +146,14 @@ describe('a fresh engine on a settled store: what its first passes read, with a 
     await Effect.runPromise(engine.tick());
     assert.equal(fs.existsSync(path.join(root, 'feed.jsonl')), false, 'its first pass folded every task and wrote no feed');
     const journal = path.join(root, 'tasks', `${ids[5]}.jsonl`);
-    const journal0 = sizeOf(journal);
     await measuredInto(root, ids[5]);
-    const appended = sizeOf(journal) - journal0;
     const before = Effect.runSync(engine.io());
     await Effect.runPromise(engine.tick());
     const read = Effect.runSync(engine.io()).bytesRead - before.bytesRead;
     assert.equal(
       read,
-      sizeOf(path.join(root, 'feed.jsonl')) + appended,
-      `read ${read}: the feed written since, from its start, and what was appended to the one journal it names`,
+      sizeOf(path.join(root, 'feed.jsonl')) + sizeOf(journal),
+      `read ${read}: the feed written since, from its start, and the one journal it names, whole`,
     );
   });
 });

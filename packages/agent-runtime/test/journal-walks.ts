@@ -258,9 +258,10 @@ export const JOURNAL_WALKS = {
 
 /**
  * The door's methods no walk asks the same of every layer: `subscribe` is a hint with no answer of its own (`fs.watch` on files, none in
- * memory), and a watcher reads the feed whatever it is told.
+ * memory), and a watcher reads the feed whatever it is told; `warm` is a hint too, which only the files store acts on (its reader's
+ * own test, `journal.test.ts`), and no read answers differently for it.
  */
-export const LAYER_ONLY = ['subscribe'] as const;
+export const LAYER_ONLY = ['subscribe', 'warm'] as const;
 
 /** The methods of `methods` that are neither walked in `walks` nor named in `layerOnly`. */
 export const unwalked = (

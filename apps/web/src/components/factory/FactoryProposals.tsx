@@ -48,7 +48,7 @@ export function FactoryProposals({ factory }: { factory: string }) {
                 {name}
               </RouteLink>
               <ProposalTags phase={proposal.phase} widens={proposal.widens} size="small" />
-              {proposal.why && <span className="truncate text-body-small text-on-surface-variant">{proposal.why}</span>}
+              <span className="truncate text-body-small text-on-surface-variant">{proposal.title}</span>
             </li>
           );
         })}

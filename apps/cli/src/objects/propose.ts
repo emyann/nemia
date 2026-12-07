@@ -28,9 +28,9 @@ import { Refused } from '../refused.ts';
 import { objectsOf, type Read, readOf, servedOf, textOf } from './apply.ts';
 import { isObject } from 'effect/Predicate';
 
-const PROPOSE_HELP = `nemia propose -f <file|-> [-n <factory>] [--at approval|run-end] [--why <text>]
-nemia propose --objects '<json>' [-n <factory>] [--at approval|run-end] [--why <text>]
-nemia propose --undo <proposal> [-n <factory>] [--why <text>]
+const PROPOSE_HELP = `nemia propose -f <file|-> --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
+nemia propose --objects '<json>' --title <line> [-n <factory>] [--at approval|run-end] [--body <text>]
+nemia propose --undo <proposal> [-n <factory>] [--title <line>] [--body <text>]
 
 Propose a change of a factory's definitions — workflows, agents, skills, hires, MCP servers, the factory — for the person (or an agent
 whose roles let it) to approve. The file is read as nemia apply -f reads it; each object is sent at the resourceVersion served
@@ -40,7 +40,8 @@ named applied, and the removal of each it made. Prints the proposal's name, its 
   -f, --filename <file|->      the file to read, - for stdin
   -n, --namespace <factory>    the factory proposed in; else the one the file names; default where neither does
       --at <when>              approval (the default): applied once approved; run-end: once the proposing run has succeeded
-      --why <text>             why, in your words, shown beside the change
+      --title <line>           what the proposal changes, in one line of 120 characters at most (needed, but with --undo)
+      --body <text>            why, in your words, as Markdown, shown beside the change
       --objects '<json>'       the objects themselves, as JSON or YAML on one line, for a session that writes no file
       --undo <proposal>        propose undoing a proposal that applied
 `;
@@ -61,7 +62,8 @@ type Asked = {
   undo?: string;
   namespace?: string;
   at?: ApplyAt;
-  why?: string;
+  title?: string;
+  body?: string;
 };
 
 /** Whether `word` is one of `words`. */
@@ -82,7 +84,7 @@ function options(args: readonly string[], verb: string, takes: Readonly<Record<s
   return said;
 }
 
-/** What `args` ask of propose: a file or an undo, the factory, when it applies and why. */
+/** What `args` ask of propose: a file or an undo, the factory, when it applies, its title and its body. */
 function parsed(args: readonly string[]) {
   const said = options(args, 'propose', {
     '-f': 'file',
@@ -90,7 +92,8 @@ function parsed(args: readonly string[]) {
     '-n': 'namespace',
     '--namespace': 'namespace',
     '--at': 'at',
-    '--why': 'why',
+    '--title': 'title',
+    '--body': 'body',
     '--undo': 'undo',
     '--objects': 'inline',
   });
@@ -98,7 +101,7 @@ function parsed(args: readonly string[]) {
   if (at !== undefined && !oneOf(APPLY_AT, at))
     throw new Refused(`nemia propose: --at takes ${APPLY_AT.join(' or ')}; see \`nemia propose --help\``);
   const asked: Asked = {};
-  for (const key of ['file', 'inline', 'undo', 'namespace', 'why'] as const) {
+  for (const key of ['file', 'inline', 'undo', 'namespace', 'title', 'body'] as const) {
     const value = said.get(key);
     if (value !== undefined) asked[key] = value;
   }
@@ -107,9 +110,14 @@ function parsed(args: readonly string[]) {
     throw new Refused(
       "nemia propose: name one of the file to propose, `nemia propose -f <file>` (`-f -` for stdin), the objects themselves, `nemia propose --objects '<json>'`, or the proposal to undo, `nemia propose --undo <proposal>`",
     );
+  const title = asked.title ?? (asked.undo !== undefined ? `Undo ${asked.undo}` : undefined);
+  if (title === undefined)
+    throw new Refused(
+      "nemia propose: a proposal needs a title: add --title '<one line that says what it changes>'; see `nemia propose --help`",
+    );
   if (asked.undo !== undefined && asked.at !== undefined)
     throw new Refused('nemia propose: an undo applies once approved, and takes no --at: drop it, `nemia propose --undo <proposal>`');
-  return asked;
+  return { ...asked, title };
 }
 
 /**
@@ -172,7 +180,7 @@ function namespaceOf(objects: readonly unknown[], namespace: string | undefined)
   );
   if (named.size > 1)
     throw new Refused(
-      `nemia propose: the file names namespaces ${[...named].join(', ')}: a proposal is of one factory; propose each apart, \`nemia propose -f <file> -n <factory>\``,
+      `nemia propose: the file names namespaces ${[...named].join(', ')}: a proposal is of one factory; propose each apart, \`nemia propose -f <file> -n <factory> --title '<one line>'\``,
     );
   return [...named][0] ?? DEFAULT_NAMESPACE;
 }
@@ -183,7 +191,8 @@ function namespaceOf(objects: readonly unknown[], namespace: string | undefined)
  */
 async function fromText(text: string, file: string, namespace: string | undefined) {
   const objects = objectsOf(text, file, 'propose');
-  if (objects.length === 0) throw new Refused(`nemia propose: ${file} holds no object: name one, then \`nemia propose -f <file>\``);
+  if (objects.length === 0)
+    throw new Refused(`nemia propose: ${file} holds no object: name one, then \`nemia propose -f <file> --title '<one line>'\``);
   const where = namespaceOf(objects, namespace);
   const resources = await discovered('propose');
   const proposed: ProposedObject[] = [];
@@ -249,20 +258,23 @@ export async function propose(args: readonly string[]) {
   const said = parsed(args);
   let namespace: string;
   let objects: ProposedObject[];
-  let why = said.why;
   if (said.undo !== undefined) {
     const undone = said.undo;
     namespace = said.namespace ?? DEFAULT_NAMESPACE;
     const ns = namespace;
     const proposal = await asked('propose', (c) => c.proposals.get({ params: { namespace: ns, name: undone } }));
     objects = await undoOf(proposal, namespace);
-    why ??= `undo ${undone}`;
   } else {
     const file = said.file ?? '--objects';
     const text = said.inline ?? textOf(file, 'propose');
     ({ namespace, objects } = await fromText(text, file, said.namespace));
   }
-  const payload = { objects, ...(said.at !== undefined ? { applyAt: said.at } : {}), ...(why !== undefined ? { why } : {}) };
+  const payload = {
+    objects,
+    ...(said.at !== undefined ? { applyAt: said.at } : {}),
+    title: said.title,
+    ...(said.body !== undefined ? { body: said.body } : {}),
+  };
   return proposalMade('propose', namespace, payload);
 }
 
@@ -271,7 +283,7 @@ export async function propose(args: readonly string[]) {
  * a proposal is made by, `nemia propose`'s and a writer's on the `factory` place alike.
  * @param verb The verb the person typed, named in a refusal.
  * @param namespace The factory the proposal is made in.
- * @param payload The proposal asked: its objects, and when it applies and why where they are said.
+ * @param payload The proposal asked: its objects, and when it applies its title and its body.
  */
 async function proposalMade(verb: string, namespace: string, payload: ProposalCreate) {
   const made = await asked(verb, (c) => c.proposals.create({ params: { namespace }, payload }), undefined, undefined, MINIMAL);

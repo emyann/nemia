@@ -176,7 +176,7 @@ export const CLI_VERBS: readonly (Pick<CommandSpec, 'name' | 'usage' | 'help' | 
   },
   {
     name: 'propose',
-    usage: '-f <file> -n <factory> [--undo <name>]',
+    usage: '-f <file> -n <factory> --title <line> [--body <text>] [--undo <name>]',
     help: ['propose the objects a file holds to a factory, for a person to approve (nemia propose --help)'],
     class: 'act',
     served: [{ endpoint: 'proposals.create' }],

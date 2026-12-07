@@ -232,24 +232,21 @@ const mcpServerCells = (server: McpServer) => [
  */
 export const mcpServerTable = (list: McpServerList) => tableOf(list, MCP_SERVER_COLUMNS, mcpServerCells) satisfies Table;
 
-/** The most characters a proposal's `why` cell holds, its last a `…` where the text was cut. */
-export const WHY_CELL_MOST = 200;
+/** The most characters a proposal's title cell holds, its last a `…` where the text was cut. */
+export const TITLE_CELL_MOST = 200;
 
 /** The columns of a proposal's row, in the order its cells are. */
 export const PROPOSAL_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The proposal's name.", 0),
   column('Phase', 'Where the proposal stands in its life.', 0),
   column('Widens', 'Whether the whole proposal widens access.', 0, 'boolean'),
-  column('Why', `The first line of why it is proposed, cut at ${WHY_CELL_MOST} characters.`, 0),
+  column('Title', `The proposal's title, cut at ${TITLE_CELL_MOST} characters.`, 0),
   column('Proposed by', 'Who proposed it: the person, or the agent with its run and step.', 1),
   column('Changes', 'How many changes it makes.', 1, 'integer'),
 ];
 
-/** The first line of `why`, cut to `WHY_CELL_MOST` characters with a `…` where cut; `''` for none. */
-const whyCell = (why: string | undefined) => {
-  const line = firstLine(why);
-  return line.length > WHY_CELL_MOST ? `${line.slice(0, WHY_CELL_MOST - 1)}…` : line;
-};
+/** `title` cut to `TITLE_CELL_MOST` characters with a `…` where cut. */
+const titleCell = (title: string) => (title.length > TITLE_CELL_MOST ? `${title.slice(0, TITLE_CELL_MOST - 1)}…` : title);
 
 /** Who proposed, as a cell: the user (`owner` where the record names none), or the agent, with `(run/step)` where it was a run's. */
 const proposedByCell = ({ status: { proposedBy } }: ProposalListed) => {
@@ -262,7 +259,7 @@ const proposalCells = (proposal: ProposalListed) => [
   proposal.metadata.name,
   proposal.status.phase,
   proposal.status.widens,
-  whyCell(proposal.spec.why),
+  titleCell(proposal.spec.title),
   proposedByCell(proposal),
   proposal.status.changes.length,
 ];

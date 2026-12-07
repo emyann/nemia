@@ -35,12 +35,12 @@ const waitingProposalsKey = (factory: string) => [...proposalsKey(factory), 'wai
  */
 export const proposalKey = (factory: string, name: string) => ['proposal', factory, name] as const;
 
-/** A proposal as its list's row: its name, its phase, whether it widens access, the first line of why, and when it was made. */
+/** A proposal as its list's row: its name, its phase, whether it widens access, its title, and when it was made. */
 export type ProposalRow = {
   readonly name: string;
   readonly phase: ProposalPhase;
   readonly widens: boolean;
-  readonly why: string;
+  readonly title: string;
   readonly creationTimestamp: string;
 };
 
@@ -49,7 +49,7 @@ const ProposalRowRead = Schema.Struct({
   Name: Schema.String,
   Phase: Schema.Literals(PROPOSAL_PHASES),
   Widens: Schema.Boolean,
-  Why: Schema.String,
+  Title: Schema.String,
   metadata: Schema.Struct({ creationTimestamp: Schema.String }),
 });
 
@@ -73,7 +73,7 @@ async function proposalRows(factory: string, fieldSelector?: string) {
       name: read.Name,
       phase: read.Phase,
       widens: read.Widens,
-      why: read.Why,
+      title: read.Title,
       creationTimestamp: read.metadata.creationTimestamp,
     } satisfies ProposalRow;
   });

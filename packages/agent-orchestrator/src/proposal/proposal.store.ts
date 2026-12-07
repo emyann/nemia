@@ -17,6 +17,10 @@
  * deleted; a file whose key the keyspace holds already is moved aside too, a file that does not read stays where it is, said in the log,
  * and a file over the ceiling stops the import before anything moves.
  *
+ * A record of before titles (its `spec.why`, no `spec.title`) is rewritten the same first time (`proposalsRewritten`, `rewrite.ts`), one
+ * transaction a factory, each record at the revision it was read at; a record that already has a title is not written, so a second open
+ * writes nothing. A `decline` is refused (`Invalid`) where its status names no `declinedBy`.
+ *
  * Every function here takes the store's root as a required `home: string`, as `src/factory/servers/` does.
  */
 import fs from 'node:fs';
@@ -27,9 +31,18 @@ import { PROPOSAL_INITIAL, proposalMove, type ProposalEvent } from './machine.ts
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { firstPiece } from '../piece/piece.ts';
+import { proposalRewritten } from './rewrite.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
+import {
+  keyspaceAt,
+  keyspaceFile,
+  RECORD_CEILING,
+  type KeyRecord,
+  type KeyRefused,
+  type KeyWriteOf,
+  type Keyspace,
+} from '../keyspace/keyspace.store.ts';
 
 /** What a process keeps of a proposal's record (`ProposalPhases`): the revision it was read at, its phase and the proposal where wanted. */
 type PhaseRow = { readonly revision: number; readonly phase: ProposalPhase; readonly proposal?: Proposal };
@@ -359,6 +372,12 @@ export function proposalDoorOver(records: ProposalRecordsShape) {
                 message: `the proposal ${proposal.metadata.name} is ${proposal.status.phase}, and ${event} does nothing to it: ${REFUSED_FIX[event]}.`,
               }),
             );
+          if (event === 'decline' && status.declinedBy === undefined)
+            return yield* Effect.fail(
+              new Invalid({
+                message: `a decline of the proposal ${proposal.metadata.name} names no one: give the status a declinedBy (the caller and the time).`,
+              }),
+            );
           const { applyingBy: _held, ...kept }: Omit<ProposalStatus, 'phase'> = { ...status };
           if (move.to === 'applying' && holder === undefined)
             return yield* Effect.fail(
@@ -414,7 +433,8 @@ function readProposal(file: string) {
     throw err;
   }
   const fix = 'the machinery writes it alone: move it aside, and propose again';
-  return decoded(parsed(text, file, fix), file, fix);
+  const raw = parsed(text, file, fix);
+  return decoded(proposalRewritten(raw) ?? raw, file, fix);
 }
 
 /** Where the import moves the file of the proposal `name` of `factory`, under the store `home`. */
@@ -463,6 +483,38 @@ export const proposalsImported = Effect.fnUntraced(function* (home: string, keys
   return made;
 });
 
+/**
+ * Every record of the keyspace of before titles rewritten (`proposalRewritten`): one transaction a factory, each record updated at the
+ * revision it was read at, so a record written in the meantime is a `Conflict` and nothing of that factory is written. A record with a
+ * title, or one that is no proposal's, is left alone. Safe to run again.
+ * @param keyspace The store's keyspace.
+ */
+export const proposalsRewritten = Effect.fnUntraced(function* (keyspace: Keyspace) {
+  const { records } = yield* keyspace.list(PREFIX);
+  const writes = new Map<string, (readonly [string, KeyWriteOf])[]>();
+  for (const record of records) {
+    const raw = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(record.value);
+    const next = Option.isSome(raw) ? proposalRewritten(raw.value) : undefined;
+    if (next === undefined) continue;
+    const factory = firstPiece(record.key.slice(PREFIX.length), '/');
+    const held = writes.get(factory) ?? [];
+    held.push([record.key, { verb: 'update', expected: record.revision, value: JSON.stringify(next) }]);
+    writes.set(factory, held);
+  }
+  let rewritten = 0;
+  for (const [, batch] of writes) {
+    yield* keyspace
+      .txn(batch)
+      .pipe(
+        Effect.mapError(
+          (err) => new Conflict({ message: `${err.key} was written while the proposals were rewritten: open the store again.` }),
+        ),
+      );
+    rewritten += batch.length;
+  }
+  return rewritten;
+});
+
 /** The stores whose proposal files this process has imported, by root. */
 const IMPORTED = new Set<string>();
 
@@ -482,10 +534,12 @@ export const proposalKeyspace = (home: string) =>
           Effect.suspend(() =>
             IMPORTED.has(home)
               ? Effect.succeed(keyspace)
-              : Effect.map(proposalsImported(home, keyspace), () => {
-                  IMPORTED.add(home);
-                  return keyspace;
-                }),
+              : Effect.flatMap(proposalsImported(home, keyspace), () =>
+                  Effect.map(proposalsRewritten(keyspace), () => {
+                    IMPORTED.add(home);
+                    return keyspace;
+                  }),
+                ),
           ),
         ),
   );

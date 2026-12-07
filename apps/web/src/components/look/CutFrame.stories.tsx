@@ -171,10 +171,11 @@ export const TableNarrowerThanItsColumns: StoryObj = {
  * row's last cell empty: the row at the frame's foot lit by the pointer, over a scroll bar's lane, which the look's browser test reads in
  * pixels (`test/e2e/cuts.test.ts`).
  */
-export const TableOfRowsThatOpen: StoryObj = {
-  render: () => (
+export const TableOfRowsThatOpen: StoryObj<{ width: number }> = {
+  args: { width: 700 },
+  render: ({ width }) => (
     <div data-ground="other" style={ON_OTHER}>
-      <div style={{ width: 700 }}>
+      <div style={{ width }}>
         <CutFrame size={24}>
           <TableAtCut data-table-box>
             <Table aria-label="A framed table of rows that open" density="dense" className={FRAMED_TABLE} style={{ minWidth: 900 }}>
@@ -188,7 +189,7 @@ export const TableOfRowsThatOpen: StoryObj = {
                 {['the-tool-errors-panels-2e13', 'lay-the-diamond-top-e2e4', 'a-table-in-a-cut-frame-liog'].map((id, at) => (
                   <Row key={id} id={id} className={FRAMED_ROW} onAction={() => undefined}>
                     <Cell>{id}</Cell>
-                    <Cell>{at === 2 ? '' : 'at work'}</Cell>
+                    <Cell>{at === 2 ? '' : 'opens'}</Cell>
                   </Row>
                 ))}
               </TableBody>

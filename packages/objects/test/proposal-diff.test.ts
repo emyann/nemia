@@ -1,19 +1,29 @@
 /**
- * What a proposal's page shows it changes (`src/lib/proposalDiff.ts`): a proposal that grows one step's body by a paragraph and changes
+ * What a proposal's page shows it changes (`src/proposal-diff.ts`): a proposal that grows one step's body by a paragraph and changes
  * one other field shows exactly those two under their paths, the body line by line with its context; an agent's field opens on the agent;
  * a definition made is all added and one removed all removed; and the proposed side is merged as apply merges it.
+ * The lines a list serves beside each change are `objectLines`, the page's own counts.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { holds } from '@emyann/tsverify';
-import { listItemsSpec, setChangeSpec, type DiffRow } from '../contracts/diff-rows.contract.ts';
-import { CONTEXT_LINES, fieldChanges, listItems, proposedOf, setChange } from '../src/lib/proposalDiff.ts';
+import { listItemsSpec, setChangeSpec } from '../contracts/tool-sets.contract.ts';
+import {
+  CONTEXT_LINES,
+  countedAgainst,
+  fieldChanges,
+  listItems,
+  objectLines,
+  proposedOf,
+  setChange,
+  type FieldLine,
+} from '../src/proposal-diff.ts';
 
 /** A row's text. */
-const textOf = (row: DiffRow) => row.words.map((word) => word.text).join('');
+const textOf = (row: FieldLine) => row.words.map((word) => word.text).join('');
 
 /** A row as its kind and its text. */
-const shape = (row: DiffRow) => ({ kind: row.kind, text: textOf(row) });
+const shape = (row: FieldLine) => ({ kind: row.kind, text: textOf(row) });
 
 const CHECK_BODY = Array.from({ length: 10 }, (_, i) => `Check line ${i + 1}.`).join('\n');
 const PARAGRAPH = Array.from({ length: 14 }, (_, i) => `New line ${i + 1} of the paragraph.`);
@@ -185,4 +195,37 @@ test("the contract's laws hold of the lists read on real inputs", () => {
     ],
   ] as const)
     assert.deepEqual(broken(setChangeSpec.ensures, [was, now], setChange(was, now)), []);
+});
+
+test('a definition made counts every line added, one removed every line removed, one unchanged nothing', () => {
+  const spec = { steps: [{ name: 'a', keys: { agent: 'x' }, body: 'one\ntwo\nthree' }] };
+  const made = objectLines('Workflow', 'w', 'create', undefined, spec);
+  assert.equal(made.removed, 0);
+  assert.ok(made.added >= 3);
+  assert.deepEqual(objectLines('Workflow', 'w', 'delete', spec, undefined), { added: 0, removed: made.added });
+  assert.deepEqual(objectLines('Workflow', 'w', 'update', spec, spec), { added: 0, removed: 0 });
+});
+
+test('a changed line counts one removed and one added, and the unchanged lines around it nothing', () => {
+  const body = Array.from({ length: 20 }, (_, i) => `line ${i}`);
+  const was = { steps: [{ name: 'a', keys: {}, body: body.join('\n') }] };
+  const now = { steps: [{ name: 'a', keys: {}, body: [...body.slice(0, 10), 'changed', 'extra', ...body.slice(11)].join('\n') }] };
+  assert.deepEqual(objectLines('Workflow', 'w', 'update', was, now), { added: 2, removed: 1 });
+});
+
+test('a tool list read as a set counts each tool entered as added and each left as removed, as its page draws them', () => {
+  const was = { tools: 'Read, Grep, Edit' };
+  const now = { tools: 'Grep, Read, Bash, Write' };
+  assert.deepEqual(objectLines('Agent', 'w', 'update', was, now), { added: 2, removed: 1 });
+  assert.deepEqual(objectLines('Agent', 'w', 'update', { tools: 'Read, Grep' }, { tools: 'Grep, Read' }), { added: 0, removed: 0 });
+});
+
+test('a proposal counts against what its phase says: the objects before it applied, the definitions now, or none', () => {
+  for (const phase of ['declined', 'stale', 'dropped', 'failed'] as const) {
+    assert.equal(countedAgainst({ phase, beforeKept: true }), 'none');
+    assert.equal(countedAgainst({ phase, beforeKept: false }), 'none');
+  }
+  assert.equal(countedAgainst({ phase: 'applied', beforeKept: true }), 'before');
+  assert.equal(countedAgainst({ phase: 'applied', beforeKept: false }), 'none');
+  for (const phase of ['waiting', 'approved', 'applying'] as const) assert.equal(countedAgainst({ phase, beforeKept: false }), 'now');
 });

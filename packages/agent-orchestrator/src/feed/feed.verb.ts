@@ -161,7 +161,7 @@ export const emitFeed = Effect.fn('emitFeed')(function* (
   }: {
     at?: string;
     memo?: FeedMemo;
-    unjudged?: ReadonlySet<string>;
+    gone?: ReadonlySet<string>;
     pause?: FeedPause;
     resumed?: FeedResumed;
     conflicts?: FeedConflicts;

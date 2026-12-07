@@ -133,7 +133,6 @@ test('a pass whose series cannot be written keeps its own cost and says so: the 
       harnesses: {},
       records: 0,
       overheadMs: 0,
-      rested: 0,
       runs: 0,
       tasks: 0,
       queued: 0,

@@ -27,7 +27,6 @@ export const PassCost = Schema.Struct({
   bytes: describedNumber('How many bytes the pass read.'),
   spawned: describedNumber('How many processes the pass spawned.'),
   overheadMs: describedNumber('The time the counting itself took, in milliseconds.'),
-  rested: describedNumber("How many runs at rest the pass answered from the tick's memory, with no read of their own."),
   unobserved: Schema.optionalKey(
     Schema.Array(Schema.String).annotate({
       description: 'Why the runtime could not read a harness on this pass, each a sentence; absent where it could.',
@@ -84,7 +83,6 @@ export const RecentPass = Schema.Struct({
   at: Schema.String.annotate({ description: 'When the pass was written, as an ISO 8601 time.' }),
   ms: describedNumber('How long the pass took, in milliseconds.'),
   records: describedNumber('How many run records the pass read.'),
-  rested: describedNumber("How many runs at rest the pass answered from the tick's memory."),
   reads: describedNumber('How many reads the pass made.'),
   runs: describedNumber('How many runs the store listed to the pass.'),
   tasks: describedNumber('How many tasks the runtime reported not settled.'),

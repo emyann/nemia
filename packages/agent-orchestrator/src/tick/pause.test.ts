@@ -5,7 +5,7 @@
  * and approval written meanwhile wait on their files; and the pass after the lift files what waits. Every pass judges afresh what the memo
  * of runs at rest answers (`verifyRest`), and one in the middle starts with no memo at all, as a restarted daemon does.
  *
- * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as rest-store.test.ts does, and every
+ * Walked through the runtime itself over an in-memory journal and a harness the test signs by hand, as working-set.test.ts does, and every
  * filing `queued` as the store's own engine files it (`engineOf`), under the store's own admission (`storeAdmission`), so admission is
  * the runtime's: a task filed waits until a pass admits it, and none is admitted while the pause stands — what the engine's stand-in,
  * which has no pass that admits, cannot say. The pause put, put at once and resumed, as a
@@ -31,7 +31,8 @@ import { testPlace } from '../../place/memory/index.ts';
 import { runGiven, runOver } from '../../test/placed.ts';
 import * as verbs from '../runner.ts';
 import { approveRun, retryRun, startRun } from '../runner.ts';
-import { tickRun, freshRestMemo } from './tick.verb.ts';
+import { tickRun } from './tick.verb.ts';
+import { freshWorkingSet } from './working-set.verb.ts';
 import { engineOf, runWith as runEngine, storeAdmission } from '../runtime-client.ts';
 import { resumePause, putPause } from '../pause/pause.store.ts';
 import { pausedRead, runsListed } from '../list/list.verb.ts';
@@ -151,9 +152,9 @@ const engine = () => {
 
 const h = engine();
 const REPO = aRepo();
-const MEMO = freshRestMemo();
+const MEMO = freshWorkingSet();
 /** A pass as the daemon makes one, with the memo it keeps — or with none, as a restarted daemon's first pass. */
-const pass = (memo = MEMO) => runWith(h.e, tickRun({ repo: ROOT, memo, verifyRest: true }));
+const pass = (memo = MEMO) => runWith(h.e, tickRun({ repo: ROOT, workingSet: memo, verifyRest: true }));
 const begun = async (workflowDir: string, more: Partial<Parameters<typeof startRun>[0]> = {}) =>
   await runPlaced(startRun({ brief: 'paused', repo: REPO, workflowDir, isolate: false, ...more }));
 const taskOf = (run: Run, step: string) => (runRecord(ROOT, run.id).steps[step]?.taskId ?? undefined) satisfies string | undefined;
@@ -219,7 +220,7 @@ test('while the store is paused nothing new starts and the work goes on; the pas
   );
   assert.deepEqual(sorted(await runWith(h.e, pausedRead())), sorted(listedAtWork), 'and the api reads the same');
   h.signAll();
-  await pass(freshRestMemo());
+  await pass(freshWorkingSet());
   await pass();
   const last = await pass();
   const checks = [{ run: checked.id, step: 'work' }];

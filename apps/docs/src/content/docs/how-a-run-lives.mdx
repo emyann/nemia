@@ -8,18 +8,20 @@ and shows what moves it forward at each point. Two loops do this work, one in ea
 
 ## Two loops, both level-triggered
 
-- **The tick** is the orchestrator's loop. On each pass, it reads every run's record and what the runtime reports about each task.
-  It asks one pure function what should happen to the run now (`assess`, in `packages/agent-orchestrator/src/tick/assess.ts`), and
-  does it: start a step, start a check, or end a run. Its pass is `tickRun` (`packages/agent-orchestrator/src/tick/tick.verb.ts`).
+- **The tick** is the orchestrator's loop. It works on one run at a time: a change to a run's files, or one of its tasks moving on the
+  runtime, puts that run on a queue, and the tick reads that run's record and what the runtime reports about its tasks. It asks one pure
+  function what should happen to the run now (`assess`, in `packages/agent-orchestrator/src/tick/assess.ts`), and does it: start a step,
+  start a check, or end a run. Its step is `tickStep` (`packages/agent-orchestrator/src/tick/tick.verb.ts`). A run that has ended and
+  has nothing more to settle is left alone until something names it again.
 - **The engine** is the runtime's loop. On each pass, it reads each task's journal and what the harness reports about its session. It
   asks `decide` (`packages/agent-runtime/src/core/domain.ts`) for the one thing to do, and does it: admit, spawn, stop, or record an
   end.
 
-Both loops run in one process, the store's daemon. A change made through the board or the API wakes the daemon at once, and with none it still passes every few seconds. Each daemon pass runs the runtime's pass first, then the
-orchestrator's, which judges every run on what the runtime just reported. There is one daemon per store
+Both loops run in one process, the store's daemon. A change made through the board or the API wakes the daemon at once, and with none it still looks at every run that has not ended every thirty seconds. Each daemon pass runs the runtime's pass first, then the
+orchestrator's, which judges the runs that moved on what the runtime just reported. There is one daemon per store
 (`~/.agent-workflows/daemon.json`, `WF_ROOT`): the API's process, or `nemia up` on a machine without the board.
 
-**Level-triggered** means each pass reads the whole world again and carries nothing over to the next pass. Nothing is remembered as
+**Level-triggered** means each pass reads the run again and carries nothing over to the next pass. Nothing is remembered as
 "I just did this": everything that happened is on disk, in a record or a journal, and is read again. So if you stop the daemon
 mid-run and start it an hour later, it picks up exactly where things stand. A session that kept running while no daemon was ticking
 is found and judged.

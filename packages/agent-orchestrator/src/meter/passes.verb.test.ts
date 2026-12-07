@@ -22,7 +22,6 @@ const cost = (k: number, ms: number, runs: number) =>
     harnesses: {},
     records: runs,
     overheadMs: 0,
-    rested: 0,
     runs,
     tasks: 0,
     queued: 0,

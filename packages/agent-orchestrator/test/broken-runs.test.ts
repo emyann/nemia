@@ -362,7 +362,18 @@ describe('one broken run does not stop the others: each left out and said once, 
   s.test('`nemia up` over the broken runs ends no daemon: it passes again and again, and says each once', async (c) => {
     const STOP = new Error('the test stops the daemon');
     let ticks = 0;
-    const counted = Object.assign({ ...e }, { tick: () => (++ticks > 3 ? Effect.die(STOP) : e.tick()) });
+    const counted = Object.assign(
+      { ...e },
+      {
+        tick: () =>
+          ++ticks > 3
+            ? Effect.die(STOP)
+            : Effect.map(e.tick(), (report) => ({
+                ...report,
+                views: [{ id: 'at-work', phase: 'running' }] as unknown as typeof report.views,
+              })),
+      },
+    );
     const { out, err, threw } = await printedBy(c, ['up', '1'], counted);
     assert.equal(threw, STOP, `the daemon ended of what stopped it, after three passes: ${String(threw)}`);
     const all = [...out, ...err];

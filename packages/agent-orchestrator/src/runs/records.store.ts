@@ -26,7 +26,7 @@ import {
   type KeyTxn,
 } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
-import { stampsOf } from './stamps.store.ts';
+import { runStampIn, stampsOf } from './stamps.store.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -94,8 +94,10 @@ import {
   runMarksPrefix,
   RUNMARKS_PREFIX,
   childClaimKey,
+  openKey,
   RUNS_PREFIX,
 } from './run-keys.ts';
+import { openedRuns, withOpenMarks } from './open-marks.store.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -418,7 +420,15 @@ function listedRuns(home: string, held: Held) {
 /** The Run door's reads of one run and of every run in `held`, the store's pause read in `home`. */
 function runReads(home: string, held: Held) {
   const { asksOf, marksOf, recordOf } = keyReads(held);
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids'> = {
+  const find: Shape['runs']['find'] = (id, said = sayOnce) =>
+    Effect.gen(function* () {
+      const pause = yield* fromThrow(() => readPause(home));
+      const record = yield* recordOf(id);
+      return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
+    });
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards'> = {
+    stamp: (id) =>
+      Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id))))),
     read: (id) =>
       Effect.gen(function* () {
         const record = yield* recordOf(id);
@@ -429,11 +439,19 @@ function runReads(home: string, held: Held) {
         );
         return yield* fromThrow(() => paused(home, run));
       }),
-    find: (id, said = sayOnce) =>
+    find,
+    fromCards: (cards) =>
       Effect.gen(function* () {
-        const pause = yield* fromThrow(() => readPause(home));
-        const record = yield* recordOf(id);
-        return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
+        const ks = yield* held;
+        if (ks === undefined) return [];
+        const found: Run[] = [];
+        for (const card of cards) {
+          const claim = yield* ks.get(claimKey(card));
+          const id = claim === undefined ? undefined : claimedBy(claim.value);
+          const run = id === undefined || !ownKey(id) ? undefined : yield* find(id as RunId);
+          if (run?.from?.inbox === card) found.push(run);
+        }
+        return found;
       }),
     list: listedRuns(home, held),
     exists: (id) => Effect.map(recordOf(id), (record) => record !== undefined),
@@ -508,6 +526,7 @@ const forgottenKeys = (ks: Keyspace, id: string) =>
           yield* tx.write(key, remove);
           removed.push(key);
         }
+        if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
         return removed;
       }),
     ),
@@ -534,7 +553,20 @@ const removeRunFiles = (home: string, id: string) => {
 
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
-  const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget'> = {
+  const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
+    opened: () => Effect.flatMap(open, openedRuns),
+    close: (id, stamp) =>
+      Effect.flatMap(open, (ks) =>
+        racedOn(
+          ks.within((tx) =>
+            Effect.gen(function* () {
+              if ((yield* runStampIn(tx, id)) !== stamp) return false;
+              if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
+              return true;
+            }),
+          ),
+        ),
+      ),
     create: createdRun(open),
     rewrite: (run) =>
       Effect.flatMap(open, (ks) =>
@@ -961,7 +993,11 @@ const runKeyspaceHeld = (home: string) =>
  * The keyspace of the store `home` with its run files and then its run's marker files imported (`runKeyspace`, `RUN_MARK_FILES`).
  * @param home The store's root folder.
  */
-export const markedKeyspace = (home: string) => Effect.flatMap(runKeyspace(home), () => kindKeyspace(home, RUN_MARK_FILES));
+export const markedKeyspace = (home: string) =>
+  Effect.map(
+    Effect.flatMap(runKeyspace(home), () => kindKeyspace(home, RUN_MARK_FILES)),
+    withOpenMarks,
+  );
 
 /**
  * The keyspace of the store `home` a read reads: undefined where the store has no keyspace file and no run or marker file to import.

@@ -9,8 +9,8 @@
  * place. One engine serves the file, since a pass reads every run of the store, but for `lacking`, the runtime's engine over the same
  * store without a harness a task ran on.
  *
- * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` judges in full every run a pass answers
- * from its memo of runs at rest, and throws on a difference; `WF_MAX_CONCURRENT` admits sessions enough, and no cap is set on runs.
+ * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open marks against
+ * the records, and throws on a difference; `WF_MAX_CONCURRENT` admits sessions enough, and no cap is set on runs.
  */
 import { forgettingKey, recordText, runRecord, runsNow } from '../testing.ts';
 import { test, type TestContext } from 'vitest';

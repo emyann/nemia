@@ -64,7 +64,7 @@ import { isRepositoryRun } from '../src/run.ts';
 import { EngineService as Service, engineOf } from '../src/runtime-client.ts';
 import { Invalid, isRefusal } from '../src/refusal/refusal.ts';
 import { inputsDir, runsDir } from '../src/record/record.store.ts';
-import { freshRestMemo } from '../src/tick/tick.verb.ts';
+import { sweptWorkingSet } from '../src/tick/working-set.verb.ts';
 import { PHASES } from '../src/meter/meter.ts';
 import { main } from '../src/cli/main.ts';
 import * as views from '../src/views/views.verb.ts';
@@ -261,8 +261,8 @@ describe("each verb's program, given its services, answers what its plain face a
     for (let k = 0; k < 4 && now !== 'succeeded'; k++) now = await status();
     assert.equal(now, 'succeeded', 'the run finished before the pass is metered');
 
-    const { cost: faceCost, ...face } = await runWith(e, tickRun({ repo: ROOT, memo: freshRestMemo() }));
-    const { cost: programCost } = await tickOn(e, { repo: ROOT, memo: freshRestMemo() });
+    const { cost: faceCost, ...face } = await runWith(e, tickRun({ repo: ROOT, workingSet: sweptWorkingSet() }));
+    const { cost: programCost } = await tickOn(e, { repo: ROOT, workingSet: sweptWorkingSet() });
     assert.deepEqual(
       face.runs.map((a) => [a.run.id, a.status]),
       [[run.id, 'succeeded']],

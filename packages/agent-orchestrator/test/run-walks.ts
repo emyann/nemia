@@ -367,6 +367,69 @@ const RUNS: Record<string, Walk[]> = {
       says: [true, false, true],
     },
   ],
+  'runs.fromCards': [
+    {
+      name: 'the run a card was started from is found by its claim, and a card nothing was started from has none',
+      walk: ({ door }) => {
+        act(door.runs.create(fromCard('w-from-card', 'w-card-started')));
+        const found = act(door.runs.fromCards(['w-card-started', 'w-card-unstarted'])) as Run[];
+        return found.map((run) => run.id);
+      },
+      says: ['w-from-card'],
+    },
+  ],
+  'runs.opened': [
+    {
+      name: 'a run made is open, and a run forgotten is not',
+      walk: ({ door }) => {
+        made(door, 'w-open');
+        const made1 = act(door.runs.opened()) as string[];
+        act(door.runs.forget(idOf('w-open')));
+        const after = act(door.runs.opened()) as string[];
+        return [made1.includes('w-open'), after.includes('w-open')];
+      },
+      says: [true, false],
+    },
+  ],
+  'runs.close': [
+    {
+      name: 'a run closed at the stamp it was read at is no longer open',
+      walk: ({ door }) => {
+        made(door, 'w-close');
+        const stamp = act(door.runs.stamp(idOf('w-close'))) as string;
+        const closed = act(door.runs.close(idOf('w-close'), stamp));
+        return [closed, (act(door.runs.opened()) as string[]).includes('w-close')];
+      },
+      says: [true, false],
+    },
+    {
+      name: 'a write that names the run after its stamp was read keeps it open, and a write after it is closed opens it again',
+      walk: ({ door }) => {
+        made(door, 'w-close-raced');
+        const stamp = act(door.runs.stamp(idOf('w-close-raced'))) as string;
+        act(door.runs.cancel(idOf('w-close-raced')));
+        const closed = act(door.runs.close(idOf('w-close-raced'), stamp));
+        const kept = (act(door.runs.opened()) as string[]).includes('w-close-raced');
+        act(door.runs.close(idOf('w-close-raced'), act(door.runs.stamp(idOf('w-close-raced'))) as string));
+        const shut = !(act(door.runs.opened()) as string[]).includes('w-close-raced');
+        act(door.runs.rewrite(act(door.runs.read(idOf('w-close-raced'))) as Run));
+        const back = (act(door.runs.opened()) as string[]).includes('w-close-raced');
+        return [closed, kept, shut, back];
+      },
+      says: [false, true, true, true],
+    },
+  ],
+  'runs.stamp': [
+    {
+      name: "a run's stamp is the one the stamps hold, and a run never made has none",
+      walk: ({ door }) => {
+        made(door, 'w-stamp-one');
+        const stamps = act(door.runs.stamps()) as Map<string, string>;
+        return [act(door.runs.stamp(idOf('w-stamp-one'))) === stamps.get('w-stamp-one'), act(door.runs.stamp(idOf('w-stamp-never')))];
+      },
+      says: [true, undefined],
+    },
+  ],
   'runs.exists': [
     {
       name: 'a run exists once made and not once forgotten, and an id never made does not',

@@ -10,9 +10,9 @@ import { titleOf } from '@/lib/factory';
 import { workflowNameOf } from '@/lib/api/workflows';
 import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
-import { nowOf, presentWait, type Now } from '@/lib/runWords';
+import { assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
-import { ENDED, OPENS } from '@/lib/words';
+import { ENDED, NOW_WORDS, OPENS } from '@/lib/words';
 import { HeldTooltip } from './HeldTooltip';
 import { CutButton } from './CutButton';
 import { cutRing } from './cut';
@@ -252,7 +252,7 @@ const marksWidthOf = (run: PartRun, among: readonly PartRun[]) => {
   const waiters = waitersOf(among, run.id).length;
   const budget = nowOf(run)?.budget;
   const fan = waiters > 0 ? 16 + CHAR * String(waiters).length : 0;
-  const ring = budget ? (budget.over ? 18 + CHAR * `over its ${budget.capSaid}`.length : 14) : 0;
+  const ring = budget ? (budget.over ? 18 + CHAR * NOW_WORDS.over(budget.capSaid).length : 14) : 0;
   return fan > ring ? fan : ring;
 };
 
@@ -274,6 +274,18 @@ const NOTE_MOST = 288;
 /** About how wide a character of the medium body role stands, in pixels. */
 const CHAR_MEDIUM = 8;
 
+/** How wide a run named in a note stands, in pixels: its diamond, and the last four characters of its id. */
+const RUN_MARK = 20 + 4 * CHAR_MEDIUM;
+
+/** The room a hold's or an assignee's block takes beside its words, in pixels: its padding. */
+const BOX_SIDES = 16;
+
+/** About how wide the line of a person who put a hold stands, past its words, in pixels: the actor's name and mark. */
+const ACTOR = 96;
+
+/** About how wide the words of `text` stand in the small body role, in pixels. */
+const charsOf = (text: string) => text.length * CHAR;
+
 /**
  * How wide the runs table's notes stand, in pixels: one width down the whole list, the widest note's, at most 18rem, so every note
  * starts at one left edge. A note is the words of the run's wait, a hold's line, or who has the run in hand.
@@ -281,9 +293,13 @@ const CHAR_MEDIUM = 8;
  */
 export function noteColumnWidth(runs: readonly PartRun[]) {
   const widths = runs.map((run) => {
-    const words = (nowOf(run) ?? endedOf(run)).words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
-    if (run.holding) return NOTE_MOST;
-    return Math.max(run.assignee ? 200 : 0, words.length * CHAR_MEDIUM + 24);
+    const parts = (nowOf(run) ?? endedOf(run)).words;
+    const words = parts.reduce((sum, part) => sum + (typeof part === 'string' ? part.length * CHAR_MEDIUM : RUN_MARK), 0);
+    const hold = run.holding
+      ? Math.max(charsOf(run.holding.why ?? NOW_WORDS.noWhy), charsOf(`${NOW_WORDS.by} ${run.holding.by ?? ''}`) + ACTOR)
+      : 0;
+    const back = run.assignee ? charsOf(`${NOW_WORDS.hasIt(assigneeName(run.assignee))} · ${NOW_WORDS.notTimed}`) : 0;
+    return Math.max(words, hold + BOX_SIDES, back + BOX_SIDES);
   });
   return Math.min(
     NOTE_MOST,

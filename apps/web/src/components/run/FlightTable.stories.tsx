@@ -111,7 +111,8 @@ export const Narrow: Story = {
     await stacksWhole(canvasElement);
     const { title, row } = partsOf(canvasElement, TARGET_RUNS.lgll.metadata.name);
     const note = row.querySelector<HTMLElement>('[data-run-note]');
-    if (note) await expect(note.getBoundingClientRect().top >= title.bottom - 1, 'the note stands under its title').toBe(true);
+    await expect(note, 'the run being checked says a note').not.toBeNull();
+    await expect(note!.getBoundingClientRect().top >= title.bottom - 1, 'the note stands under its title').toBe(true);
   },
 };
 

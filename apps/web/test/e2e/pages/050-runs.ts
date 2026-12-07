@@ -1112,6 +1112,21 @@ async function rowsAlign(page: Page) {
     .locator('tr[data-run]:not([data-unreadable])')
     .evaluateAll((all) =>
       all.map((row) => {
+        const inkRight = (holder: Element | null) => {
+          if (!holder) return 0;
+          const seen: number[] = [];
+          const walk = (at: Node) => {
+            if (at.nodeType === Node.TEXT_NODE && (at.textContent ?? '').trim() !== '') {
+              const range = document.createRange();
+              range.selectNodeContents(at);
+              seen.push(range.getBoundingClientRect().right);
+            } else if (at instanceof SVGElement) seen.push(at.getBoundingClientRect().right);
+            else at.childNodes.forEach(walk);
+          };
+          walk(holder);
+          const padded = holder.querySelector('[data-hold], [data-assignee]') ? 8 : 0;
+          return seen.length ? Math.max(...seen) + padded : 0;
+        };
         const box = (found: Element | null) => (found ? found.getBoundingClientRect() : null);
         const id = row.getAttribute('data-run') ?? '';
         const title = box(row.querySelector(`a[href="/runs/${id}"]`));
@@ -1135,6 +1150,7 @@ async function rowsAlign(page: Page) {
           marksRight: marks ? marks.right : null,
           room,
           note: note ? { left: Math.round(note.left), right: note.right, top: note.top, width: note.width } : null,
+          noteInk: inkRight(row.querySelector('[data-run-note]')),
           leftRight: left ? left.right : 0,
           under: left ? left.width < 576 : false,
         };
@@ -1177,6 +1193,14 @@ async function rowsAlign(page: Page) {
     throw new Refused(
       `every note of a row in flight starts at one left edge — ${wide.map((row) => `${row.id} ${Math.round(row.note!.left)}`).join(', ')}`,
     );
+  const inkWidest = Math.max(...noted.map((row) => row.noteInk - row.note!.left));
+  const columnWidth = Math.max(...noted.map((row) => row.note!.width));
+  if (columnWidth - inkWidest > 48 && columnWidth < 288)
+    throw new Refused(`the notes' column is no wider than its widest note — ${Math.round(columnWidth - inkWidest)}px of it holds nothing`);
+  if (columnWidth - inkWidest > 48 + 0 && columnWidth >= 288 && inkWidest < 288 - 48)
+    throw new Refused(
+      `the notes' column is no wider than its widest note — ${Math.round(columnWidth)}px for notes of ${Math.round(inkWidest)}px`,
+    );
   for (const row of noted) {
     const note = row.note!;
     if (note.width > 288 + 1) throw new Refused(`the note of ${row.id} is at most 18rem wide — ${Math.round(note.width)}px`);
@@ -1201,6 +1225,31 @@ async function flightWhole(page: Page) {
       throw new Refused(
         `at 390 wide the second line of ${line.id} is whole, its factory clear of the copy control — ${JSON.stringify(again)}`,
       );
+  }
+}
+
+/**
+ * At a width where the two columns stand side by side but the first cell is under 36rem (the page's window at 1150 wide): no row
+ * stacks, each note stands under its title, and the rows still line up.
+ */
+async function midWidth(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  await page.setViewportSize({ width: 1150, height: 900 });
+  try {
+    await idle(page);
+    const states = await section(page, 'in-flight')
+      .locator('tr[data-run]:not([data-unreadable])')
+      .evaluateAll((rows) =>
+        rows.map((row) => ({
+          stacked: row.querySelectorAll('td').length === 1,
+          under: (row.querySelector('[data-run-left]')?.getBoundingClientRect().width ?? 0) < 576,
+        })),
+      );
+    if (states.some((one) => one.stacked || !one.under))
+      throw new Refused(`at 1150 wide the rows stand side by side with the first cell under 36rem — ${JSON.stringify(states)}`);
+    await rowsAlign(page);
+  } finally {
+    await page.setViewportSize(size);
   }
 }
 
@@ -1274,6 +1323,7 @@ async function withRegated(page: Page, drawn: () => Given) {
   await tableByKeyboard(page, finished);
   await finger(page, open, finished);
   await rowsAlign(page);
+  await midWidth(page);
   await rowsSay(page, open, finished, drawn);
   await clocksSay(page, finished, drawn);
   await costsSay(page);

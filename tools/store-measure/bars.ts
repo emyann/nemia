@@ -2,7 +2,7 @@
  * The owner's bars for the daemon at 10,000 finished runs, as one table (`BARS`) that both commands judge their figures against
  * (`barsOf`) and print after them (`barsRendered`), so every part that follows is held to the same numbers. A bar is `held`, `missed`,
  * or `unmeasured` where the figure it reads was not taken (a start has no idle window; bar 3 needs a report of the same store with its
- * finished runs removed).
+ * finished runs removed; a start starts no probe, so bar 8 is read by a warm measure alone).
  */
 
 /** What a bar says of a report. */
@@ -26,6 +26,8 @@ export type Figures = {
   startFinishedReads: number | null;
   /** What bar 7 counts apart, by name: settled tasks' journals, status records, keyspace rows read without their value. */
   startApart: { journal: number; status: number; keys: number } | null;
+  /** What a finished probe run added (the largest probe): its folder's bytes bar artifacts and inputs, its record's, the folders met. */
+  finishedRun: { diskBytes: number; recordBytes: number; names: string[] } | null;
 };
 
 /** One bar: its number, its words, its limit as the owner says it, and how it reads `figures`, beside `against` where it needs one. */
@@ -39,6 +41,9 @@ export type Bar = {
 const MB_LIMIT = 1024;
 const IDLE_BACKSTOP_S = 30;
 const SECOND_MS = 1000;
+const KB = 1024;
+const RUN_DISK_LIMIT = 16 * KB;
+const RUN_RECORD_LIMIT = 32 * KB;
 
 const unmeasured = { state: 'unmeasured', figure: '—' } as const;
 const verdict = (held: boolean, figure: string) => ({ state: held ? 'held' : 'missed', figure }) as const;
@@ -117,6 +122,20 @@ export const BARS: readonly Bar[] = [
                 : `; apart: ${f.startApart.journal} journal, ${f.startApart.status} status, ${f.startApart.keys} key rows`
             }`,
           ),
+  },
+  {
+    id: 8,
+    name: 'what a finished run adds, on disk and in its record',
+    limit: 'under runs/<id>/ apart from artifacts and inputs, at most 16 KB; its record at most 32 KB',
+    judge: (f) => {
+      const r = f.finishedRun;
+      if (r === null) return unmeasured;
+      const disk = `${(r.diskBytes / KB).toFixed(1)} KB (${r.names.length === 0 ? 'nothing' : r.names.join(', ')})`;
+      return verdict(
+        r.diskBytes <= RUN_DISK_LIMIT && r.recordBytes <= RUN_RECORD_LIMIT,
+        `${disk}; record ${(r.recordBytes / KB).toFixed(1)} KB`,
+      );
+    },
   },
 ];
 

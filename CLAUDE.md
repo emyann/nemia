@@ -249,16 +249,16 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
   size and the strings of 4 KB or more by the field that points at them, with their copies; its baseline is `baselines/heap1.json`, and a
   snapshot of a server's daemon is read alone by `node tools/store-measure/snapshot.ts <file>`. The daemon's bars at 10,000 finished runs (`bars.ts`, printed after each report: resident memory under 1 GB, what an idle daemon reads, one run
   moving against the store without finished runs, processor time, queued to started and ended to acted on, the runs list's answer, what a start
-  reads) are measured on a store the seed writes through the doors (`node --max-old-space-size=8192 tools/store-measure/seed.ts --out <dir> [--finished
+  reads, and what a finished probe run adds under its folder apart from artifacts and inputs and in its record) are measured on a store the seed writes through the doors (`node --max-old-space-size=8192 tools/store-measure/seed.ts --out <dir> [--finished
   10000] [--open 10] [--batch 500]`: a build run's shape, four session steps, 4 KB closeouts, ten runs in flight, `--finished 0` for the store without
-  finished runs; `seed.json` says the counts and bytes, baseline `baselines/seed1.json`), by the real daemon in a child (`daemon.ts`: `up` and the
+  finished runs; `seed.json` says the counts and bytes, baseline `baselines/seed2.json`, its record and bytes, and the gain in `baselines/seed2.txt`; `seed1.json` came before), by the real daemon in a child (`daemon.ts`: `up` and the
   api's app, fenced, no harness asked, its sessions killed after) that `start.ts` and `warm.ts` both run. `start.ts` asks its first phase alone: a
   cold start, the board's reads overlapping the first pass, at Node's default heap unless `--max-old-space-size` is given
-  (`node tools/store-measure/start.ts [--from <wf-root>] [--engine <ae-root>] [--boards N] [--within s] [--json <file>] [--compare <start.json>]`, baseline `baselines/start3.json`;
-  `start1.json` and `start2.json` came before the daemon's loop). `warm.ts` adds a warm pass's allocation with the collected objects counted, its top
+  (`node tools/store-measure/start.ts [--from <wf-root>] [--engine <ae-root>] [--boards N] [--within s] [--json <file>] [--compare <start.json>]`, baseline `baselines/start4.json`, and its comparison `start4-vs-start3.txt`;
+  `start1.json`, `start2.json` and `start3.json` came before the daemon's loop). `warm.ts` adds a warm pass's allocation with the collected objects counted, its top
   sites and the cost per run held, then the daemon's idle window, probes and lists (`node tools/store-measure/warm.ts [--warmup N] [--passes N] [--idle s]
-  [--probes N] [--lists N] [--json <file>] [--compare <warm.json>]`, baseline `baselines/warm5.json`, bar 3's store `baselines/warm5-open-only.json`, their
-  comparison `warm5-vs-open-only.txt`; the per-pass `readdir`, `lstat`, `stat` and spawn counts the fence makes, base `baselines/warm3-base.json`, the fix
+  [--probes N] [--lists N] [--json <file>] [--compare <warm.json>] [--against <warm.json>]`, baseline `baselines/warm6.json`, bar 3's store (`--against`) `baselines/warm6-open-only.json`, their
+  comparison with the one before `warm6-vs-warm5.txt`; `warm5.json` came before; the per-pass `readdir`, `lstat`, `stat` and spawn counts the fence makes, base `baselines/warm3-base.json`, the fix
   `baselines/warm3.json`, their comparison `warm3-vs-base.txt`). The measures spawn only in the copy and read what they read through the fence, which now counts
   content reads and the keyspace's rows by the seed's ids (`readClassOf`).
 - `tools/observe/` — the side Grafana for building Nemia, never shipped: `docker compose -f tools/observe/compose.yaml up -d`, the daemon

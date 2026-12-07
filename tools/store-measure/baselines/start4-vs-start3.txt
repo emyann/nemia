@@ -1,0 +1,35 @@
+| start | before | now |
+|---|---|---|
+| ended (completed) | answered (true) | answered (true) |
+| heap limit, MB | 4496.3 | 2348.8 |
+| peak used heap, MB | 2813.3 | 225.4 |
+| peak resident, MB | 3599.6 at 87.8 s | 517.9 at 4.9 s |
+| max RSS (whole process), MB | 4268.8 | 494.1 |
+| first pass, ms | 85770.7 | 1233.2 |
+| samples (blind ms) | 559 (13639.7) | 20 (1547.7) |
+| runs (finished, open) | 10010 (10000, 10) | 1010 (1000, 10) |
+| start read, finished runs | 200432 reads, 620381 rows | 0 reads, 1000 rows |
+| start read, settled tasks' journals (apart) | — | 20000 reads, 0 rows |
+| start read, finished runs' status records (apart) | — | 0 reads, 1000 rows |
+| start read, finished runs' key rows (apart) | — | 0 reads, 4000 rows |
+| start read, runs in flight | 90 reads, 610 rows | 6 reads, 138 rows |
+| start read, the rest of the store | 429047 reads, 359 rows | 1012 reads, 92 rows |
+| boards | 2 | 2 |
+| read runList | 2 answered, 0 refused (p50 65273.9 ms) | 2 answered, 0 refused (p50 163.9 ms) |
+| read runFrame | 2 answered, 0 refused (p50 85720.8 ms) | 2 answered, 0 refused (p50 163.7 ms) |
+| read level | 18 answered, 0 refused (p50 3.3 ms) | 2 answered, 0 refused (p50 163.4 ms) |
+| read readiness | 4 answered, 0 refused (p50 16629.1 ms) | 2 answered, 0 refused (p50 1170.8 ms) |
+| read factories | 2 answered, 0 refused (p50 11444.7 ms) | 2 answered, 0 refused (p50 222.4 ms) |
+| read cards | 4 answered, 0 refused (p50 53539.6 ms) | 4 answered, 0 refused (p50 7.0 ms) |
+| reads unanswered | none | none |
+
+| bar | limit | figure | verdict |
+|---|---|---|---|
+| 1. resident memory, start and warm | under 1 GB | 518 MB peak | held |
+| 2. idle reads of the store | in-flight runs only, nothing else between 30 s backstops | — | unmeasured |
+| 3. one run moving, against the store without finished runs | within 10% | — | unmeasured |
+| 4. processor time of the passes, idle | under 5% of one core | — | unmeasured |
+| 5. queued to started, and ended to acted on, p95 | each within 1 s | — | unmeasured |
+| 6. the runs list's answer, p95 | under 100 ms | — | unmeasured |
+| 7. what a start reads of finished runs | none | 1000 reads; apart: 20000 journal, 1000 status, 4000 key rows | missed |
+| 8. what a finished run adds, on disk and in its record | under runs/<id>/ apart from artifacts and inputs, at most 16 KB; its record at most 32 KB | — | unmeasured |

@@ -97,7 +97,8 @@ const AGENT = '---\ndescription: Use this when a measure needs a node that runs 
 /**
  * About 48 KB of node text. A real finished build run's steps are 196 KB at the median (read off the live store), nearly all of
  * it its workflow's nodes, each holding its prompt and its agent's text, so a seeded node holds as much. The runs share one copy, as
- * the frozen store keeps them by digest.
+ * the frozen store keeps them by digest. The probe's command carries it too, as a comment after `true` (a command node has no body), so
+ * that a per-run copy of a workflow, or steps held in a record, cross the ceilings of bar 8 (`bars.ts`) instead of slipping under them.
  */
 const NODE_TEXT = 'The node says what the step is for, what it reads, what it writes and when it is done. '.repeat(550);
 
@@ -131,7 +132,7 @@ function volumeWritten(volume: string) {
       `workflows/${PROBE_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Run a command that returns at once, for the measure to time a start.\n---\n',
     ],
-    [`workflows/${PROBE_WORKFLOW}/probe.md`, '---\nrun: "true"\nagent: measurer\nplace: folder\n---\n'],
+    [`workflows/${PROBE_WORKFLOW}/probe.md`, `---\nrun: "true # ${NODE_TEXT.trim()}"\nagent: measurer\nplace: folder\n---\n`],
     [
       `workflows/${SEED_WORKFLOW}/WORKFLOW.md`,
       '---\ndescription: Hold a session for an hour, for the measure to read a run in flight.\n---\n',
@@ -233,7 +234,7 @@ export type SeedRecord = {
   finished: { first: string; last: string } | null;
   open: string[];
   seconds: number;
-  bytes: { wf: number; engine: number; volume: number };
+  bytes: { wf: number; engine: number; volume: number; db: number; frozen: number };
   perFinishedRun: { record: number; wf: number; engine: number } | null;
 };
 
@@ -355,7 +356,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         finished: asked.finished === 0 ? null : { first: finishedId(1), last: finishedId(asked.finished) },
         open,
         seconds: (performance.now() - started) / 1000,
-        bytes: sizes,
+        bytes: { ...sizes, db: bytesUnder(path.join(wf, 'db')), frozen: bytesUnder(path.join(wf, 'frozen')) },
         perFinishedRun:
           asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume, finishedFiles)),
       };

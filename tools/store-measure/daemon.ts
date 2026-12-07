@@ -25,6 +25,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import v8 from 'node:v8';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Effect, Layer } from 'effect';
@@ -81,7 +82,17 @@ export const readsIn = (totals: Totals) => CLASSES.reduce((sum, c) => sum + tota
 export type IdleSecond = { cpuMs: number; rssMb: number; reads: Totals };
 
 /** One probe run: the times in ms, the processor time of the move, what it read. */
-export type ProbeMove = { queuedToStartedMs: number; endedToActedMs: number; cpuMs: number; wallMs: number; reads: Totals };
+export type ProbeMove = {
+  queuedToStartedMs: number;
+  endedToActedMs: number;
+  cpuMs: number;
+  wallMs: number;
+  reads: Totals;
+  kept: RunKept;
+};
+
+/** What a finished run holds: the bytes of its folder apart from artifacts and inputs, the bytes of its record, the top-level names met. */
+export type RunKept = { diskBytes: number; recordBytes: number; names: string[] };
 
 /** One timed list: its answer time in ms and what was read meanwhile. */
 export type ListedRead = { read: 'runList' | 'runFrame'; ms: number; reads: Totals };
@@ -138,6 +149,7 @@ export type DaemonReport = {
     queuedToStarted: Spread;
     endedToActed: Spread;
     move: { cpuMs: Spread; reads: Spread; wallMs: Spread };
+    kept: RunKept;
   } | null;
   lists: Record<ListedRead['read'], { ms: Spread; reads: Spread }> | null;
   spawned: Record<string, number>;
@@ -202,6 +214,11 @@ function probesOf(probes: readonly Extract<DaemonLine, { kind: 'probe' }>[]) {
       cpuMs: spreadOf(probes.map((p) => p.cpuMs)),
       reads: spreadOf(probes.map((p) => sumOfTotals(p.reads))),
       wallMs: spreadOf(probes.map((p) => p.wallMs)),
+    },
+    kept: {
+      diskBytes: Math.max(...probes.map((p) => p.kept.diskBytes)),
+      recordBytes: Math.max(...probes.map((p) => p.kept.recordBytes)),
+      names: [...new Set(probes.flatMap((p) => p.kept.names))].sort(),
     },
   } satisfies NonNullable<DaemonReport['probes']>;
 }
@@ -289,6 +306,7 @@ export function figuresOf(d: DaemonReport, finishedRuns: number) {
     move: cost && d.probes ? { cpuMs: cost.cpuMs.p50, reads: cost.reads.p50 } : null,
     probes: d.probes ? { queuedToStartedP95Ms: d.probes.queuedToStarted.p95, endedToActedP95Ms: d.probes.endedToActed.p95 } : null,
     lists: d.lists ? { p95Ms: d.lists.runList.ms.p95 } : null,
+    finishedRun: d.probes?.kept ?? null,
     startFinishedReads: d.startReads ? counted(d.startReads, ['finished']) : null,
     startApart: d.startReads
       ? { journal: counted(d.startReads, ['journal']), status: counted(d.startReads, ['status']), keys: counted(d.startReads, ['keys']) }
@@ -381,6 +399,42 @@ const quietly = <T>(fence: Fence, read: () => T) => {
     fence.arm('read');
   }
 };
+
+/** The bytes of the regular files at `at`, or under it where it is a folder. */
+// oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
+function bytesAt(at: string): number {
+  const stat = fs.lstatSync(at);
+  if (stat.isFile()) return stat.size;
+  if (!stat.isDirectory()) return 0;
+  return fs.readdirSync(at).reduce((sum, name) => sum + bytesAt(path.join(at, name)), 0);
+}
+
+/**
+ * The bytes of the regular files under a run's folder, apart from its top-level `artifacts` and `inputs`, and the top-level names
+ * that held any such file or folder.
+ * @param runDir The run's folder, `runs/<id>`.
+ */
+export function runKeptOf(runDir: string) {
+  const names = fs.existsSync(runDir) ? fs.readdirSync(runDir).filter((n) => n !== 'artifacts' && n !== 'inputs') : [];
+  return { diskBytes: names.reduce((sum, n) => sum + bytesAt(path.join(runDir, n)), 0), names: names.sort() };
+}
+
+/**
+ * The bytes of a run's record as the database holds it: the value of the latest row of `/registry/runs/<id>`, 0 where it has none.
+ * @param dbFile The store's `db/state.db`.
+ * @param id The run's id.
+ */
+export function recordBytesOf(dbFile: string, id: string) {
+  const db = new DatabaseSync(dbFile, { readOnly: true });
+  try {
+    const row = db
+      .prepare('SELECT length(value) AS bytes FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1')
+      .get(`/registry/runs/${id}`) as { bytes: number | bigint | null } | undefined;
+    return Number(row?.bytes ?? 0);
+  } finally {
+    db.close();
+  }
+}
 
 /** The text of a task's journal, or '' where it is not there. */
 const journalOf = (c: Child, task: string) =>
@@ -550,6 +604,10 @@ async function probePhase(c: Child) {
     cpuMs: c.cpu() - cpuWas,
     wallMs: acted - queued,
     reads: totalsSince(totalsOf(c.fence), was),
+    kept: quietly(c.fence, () => ({
+      ...runKeptOf(path.join(c.root, 'wf', 'runs', id)),
+      recordBytes: recordBytesOf(path.join(c.root, 'wf', 'db', 'state.db'), id),
+    })),
   });
   await c.within(sleep(200));
 }

@@ -36,7 +36,7 @@ import { heapArgsOf, HEAP_READS, type HeapMeasure } from '../../store-measure/he
 import { startArgsOf, startReportOf, type StartMeasure } from '../../store-measure/start.ts';
 import { readsRendered, warmArgsOf, type WarmMeasure } from '../../store-measure/warm.ts';
 import { barsOf, type Figures } from '../../store-measure/bars.ts';
-import { daemonReportOf, figuresOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
+import { daemonReportOf, figuresOf, recordBytesOf, runKeptOf, type DaemonLine, type Totals } from '../../store-measure/daemon.ts';
 import { seedArgsOf, type SeedRecord } from '../../store-measure/seed.ts';
 import { convertArgsOf, type ConvertReport } from '../../store-measure/convert.ts';
 import { sitesOf, type Profile } from '../../store-measure/allocation.ts';
@@ -566,6 +566,7 @@ test('the idle window, the probes and the lists a child wrote are reported by th
       cpuMs: 50,
       wallMs: 900,
       reads: totals(2),
+      kept: { diskBytes: 0, recordBytes: 2048, names: [] },
     }) satisfies DaemonLine;
   const lines: DaemonLine[] = [
     { kind: 'sample', t: 0, heapMb: 10, rssMb: 300, cpuMs: 0 },
@@ -582,6 +583,7 @@ test('the idle window, the probes and the lists a child wrote are reported by th
   assert.equal(report.idle?.reads.open.reads, 4);
   assert.equal(report.probes?.queuedToStarted.count, 5);
   assert.equal(report.probes?.queuedToStarted.p95, 5000);
+  assert.equal(report.probes?.kept.recordBytes, 2048);
   assert.equal(report.lists?.runList.ms.p95, 12);
   assert.equal(report.lists?.runFrame.ms.p50, 8);
 });
@@ -647,6 +649,7 @@ test('the warm measure refuses what it cannot be called with, and takes its defa
     [...stores, '--lists', 'x'],
     [...stores, '--seconds', '10'],
     [...stores, '--warmup', 'x'],
+    [...stores, '--against'],
     ['--json'],
     ['--from', path.join(from, 'not-there')],
   ])
@@ -661,7 +664,13 @@ test('the warm measure refuses what it cannot be called with, and takes its defa
     lists: 100,
     json: undefined,
     compare: undefined,
+    against: undefined,
   });
+  const notReport = path.join(scratch('store-measure-warm-against-'), 'not-a-warm.json');
+  fs.writeFileSync(notReport, '{}');
+  const against = report([...stores, '--against', notReport], {}, false, WARM);
+  assert.equal(against.status, 2, '--against names a file that is no warm report');
+  assert.match(against.stderr, /--against/);
   assert.equal(report(['--bogus'], {}, false, WARM).status, 2, 'an unknown flag');
 });
 
@@ -704,7 +713,7 @@ test("on an empty store the warm measure profiles each pass's allocation, and it
   assert.ok((written.daemon?.resident.rssMb.p50 ?? 1) <= (written.daemon?.resident.rssMb.peak ?? 0));
   assert.equal(written.daemon?.idle?.seconds, 2);
   assert.equal(written.daemon?.lists?.runList.ms.count, 2);
-  assert.equal(written.bars.length, 7, 'every bar is judged or says it was not measured');
+  assert.equal(written.bars.length, 8, 'every bar is judged or says it was not measured');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(from), [], 'the store itself was not written');
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
@@ -853,6 +862,52 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
   assert.equal(readClassOf('/registry/factories/x'), 'store');
 });
 
+test("the run folder's own bytes leave out its artifacts and inputs, and name what else it holds", () => {
+  const runs = scratch('store-measure-kept-');
+  const put = (file: string, bytes: number) => {
+    fs.mkdirSync(path.dirname(path.join(runs, file)), { recursive: true });
+    fs.writeFileSync(path.join(runs, file), Buffer.alloc(bytes, 97));
+  };
+  put('r-1/artifacts/a.png', 100_000);
+  put('r-1/inputs/i.md', 100_000);
+  put('r-1/work/w.txt', 10);
+  put('r-1/workflow/abc/probe.md', 48 * 1024);
+  const kept = runKeptOf(path.join(runs, 'r-1'));
+  assert.equal(kept.diskBytes, 48 * 1024 + 10);
+  assert.deepEqual(kept.names, ['work', 'workflow']);
+  put('r-2/artifacts/a.png', 100_000);
+  put('r-2/inputs/i.md', 100_000);
+  fs.mkdirSync(path.join(runs, 'r-2', 'work'));
+  assert.deepEqual(runKeptOf(path.join(runs, 'r-2')), { diskBytes: 0, names: ['work'] });
+  assert.deepEqual(runKeptOf(path.join(runs, 'r-3')), { diskBytes: 0, names: [] }, 'a folder not there holds nothing');
+  const finishedRun = { diskBytes: kept.diskBytes, recordBytes: 0, names: kept.names };
+  const rows = barsOf({
+    finishedRuns: 1,
+    residentPeakMb: null,
+    idle: null,
+    move: null,
+    probes: null,
+    lists: null,
+    startFinishedReads: null,
+    startApart: null,
+    finishedRun,
+  });
+  assert.equal(rows[7]?.state, 'missed', 'a per-run copy of a workflow crosses bar 8');
+});
+
+test("a record's bytes are its latest value in the keyspace", () => {
+  const file = path.join(scratch('store-measure-record-'), 'state.db');
+  const db = new DatabaseSync(file);
+  db.exec('CREATE TABLE kine (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, value BLOB)');
+  const put = db.prepare('INSERT INTO kine (name, value) VALUES (?, ?)');
+  put.run('/registry/runs/r-1', Buffer.alloc(300));
+  put.run('/registry/runs/r-1', Buffer.alloc(1200));
+  put.run('/registry/runs/r-10', Buffer.alloc(9));
+  db.close();
+  assert.equal(recordBytesOf(file, 'r-1'), 1200);
+  assert.equal(recordBytesOf(file, 'r-2'), 0);
+});
+
 test('barsOf judges each bar held, missed or unmeasured on the figures it is given', () => {
   const whole: Figures = {
     finishedRuns: 10_000,
@@ -863,10 +918,11 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
     lists: { p95Ms: 50 },
     startFinishedReads: 0,
     startApart: { journal: 150_000, status: 20_000, keys: 20_000 },
+    finishedRun: { diskBytes: 0, recordBytes: 2048, names: ['work'] },
   };
   const against: Figures = { ...whole, finishedRuns: 0, move: { cpuMs: 100, reads: 100 } };
   const states = (f: Figures, a?: Figures) => barsOf(f, a).map((b) => b.state);
-  assert.deepEqual(states(whole, against), Array(7).fill('held'));
+  assert.deepEqual(states(whole, against), Array(8).fill('held'));
   assert.equal(barsOf(whole)[2]?.state, 'unmeasured', 'bar 3 needs the store without finished runs');
   assert.equal(
     barsOf(whole, { ...against, finishedRuns: 5 })[2]?.state,
@@ -883,6 +939,18 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
   missed(5, { ...whole, probes: { queuedToStartedP95Ms: 100, endedToActedP95Ms: 1200 } });
   missed(6, { ...whole, lists: { p95Ms: 120 } });
   missed(7, { ...whole, startFinishedReads: 1 });
+  missed(8, { ...whole, finishedRun: { diskBytes: 16 * 1024 + 1, recordBytes: 0, names: ['workflow'] } });
+  missed(8, { ...whole, finishedRun: { diskBytes: 0, recordBytes: 32 * 1024 + 1, names: [] } });
+  assert.equal(
+    barsOf({ ...whole, finishedRun: { diskBytes: 16 * 1024, recordBytes: 32 * 1024, names: [] } })[7]?.state,
+    'held',
+    'the ceilings are held at exactly 16 KB and 32 KB',
+  );
+  assert.match(
+    barsOf({ ...whole, finishedRun: { diskBytes: 50_000, recordBytes: 0, names: ['work', 'workflow'] } })[7]?.figure ?? '',
+    /work, workflow/,
+    'bar 8 names the folders it met',
+  );
   assert.match(barsOf(whole)[6]?.figure ?? '', /150000 journal, 20000 status, 20000 key rows/, 'bar 7 names what it counts apart');
   const none = barsOf({
     ...whole,
@@ -893,10 +961,11 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
     lists: null,
     startFinishedReads: null,
     startApart: null,
+    finishedRun: null,
   });
   assert.deepEqual(
     none.map((b) => b.state),
-    Array(7).fill('unmeasured'),
+    Array(8).fill('unmeasured'),
   );
 });
 
@@ -941,6 +1010,7 @@ test("a small seed is read by the daemon's own code as its counts say, and nothi
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.engine > 0 && record.bytes.volume > 0);
+  assert.ok(record.bytes.db > 0 && record.bytes.frozen > 0, 'the database and the frozen store are sized apart');
   assert.deepEqual(fs.readdirSync(out).sort(), ['ae', 'seed.json', 'volume', 'wf']);
   const tmp = scratch('store-measure-seeded-tmp-');
   const json = path.join(scratch('store-measure-seeded-json-'), 'start.json');
@@ -983,10 +1053,11 @@ test("on a small seed a start runs the daemon's own loop and classes what it rea
   );
   assert.deepEqual(
     written.bars.map((b) => b.id),
-    [1, 2, 3, 4, 5, 6, 7],
+    [1, 2, 3, 4, 5, 6, 7, 8],
   );
   assert.equal(written.bars[0]?.state, 'held');
   assert.equal(written.bars[1]?.state, 'unmeasured', 'a start has no idle window');
+  assert.equal(written.bars[7]?.state, 'unmeasured', 'a start starts no probe');
   assert.deepEqual(written.refusals, []);
   assert.deepEqual(fs.readdirSync(tmp), [], 'the copy was not left in the temp folder');
 });
@@ -1021,6 +1092,12 @@ test("on a small seed the warm measure's daemon idles, starts probes and answers
   assert.equal(d?.probes?.queuedToStarted.count, 2);
   assert.equal(d?.probes?.endedToActed.count, 2);
   assert.ok(Number.isFinite(d?.probes?.queuedToStarted.p95) && Number.isFinite(d?.probes?.endedToActed.p95));
+  assert.ok((d?.probes?.kept.diskBytes ?? Infinity) <= 16 * 1024, `a probe adds ${d?.probes?.kept.diskBytes} bytes on disk`);
+  assert.ok(
+    (d?.probes?.kept.recordBytes ?? 0) > 0 && (d?.probes?.kept.recordBytes ?? Infinity) <= 32 * 1024,
+    'a probe record is in the database',
+  );
+  assert.equal(written.bars[7]?.state, 'held', 'bar 8 reads the real probes');
   assert.equal(d?.lists?.runList.ms.count, 5);
   assert.ok(Number.isFinite(d?.lists?.runList.ms.p95));
   assert.equal(d?.sessions?.spawned, 1, 'the run in flight has its session');

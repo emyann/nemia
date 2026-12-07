@@ -24,6 +24,7 @@ import { runController } from '../src/controller/run.verb.ts';
 import type { TickOptions } from '../src/tick/tick.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
+import { putPause } from '../src/pause/pause.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
 import { emptyRuns, plantMarker, rewriteRun, runRecord } from '../testing.ts';
@@ -315,6 +316,27 @@ test('a run held by another is reconciled as soon as that run’s status changes
     assert.ok(passes() > before);
   });
 });
+
+test(
+  'a pause’s timeout arms the store step’s timer: the step across runs is made at that instant on the clock, and not before',
+  WAITED,
+  async (t) => {
+    emptyRuns(ROOT);
+    fs.rmSync(path.join(ROOT, 'cordon'), { force: true });
+    putPause(ROOT, { by: 'ann' }, new Date(0), 3_000);
+    try {
+      await controlled(t, [{}], async ({ clock, passes }) => {
+        await until(t, () => passes() === 1 && clock.asked.length > 0, 'the first step done, the pause read', { bell: clock.bell });
+        await clock.adjust(2_999);
+        assert.equal(passes(), 1, 'a millisecond before the pause ends, no step');
+        await clock.adjust(1);
+        await until(t, () => passes() === 2, 'a step as the pause ends', { bell: clock.bell });
+      });
+    } finally {
+      fs.rmSync(path.join(ROOT, 'cordon'), { force: true });
+    }
+  },
+);
 
 test(
   'the runtime’s own next move arms the engine’s timer: it is ticked at that instant on the clock, and not before',

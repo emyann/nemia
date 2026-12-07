@@ -87,12 +87,16 @@ const keysStepped = Effect.fnUntraced(function* (
   const done = (these: readonly string[], success: Effect.Success<ReturnType<typeof tickStep>>) =>
     Effect.gen(function* () {
       const { pass, judgedAt, wakes, waiters, named, moved } = success;
-      for (const key of these) yield* Effect.andThen(queue.forget(key), queue.done(key));
+      const failing = startsFailed(pass);
+      for (const key of these) {
+        if (!(failing && key === STORE_KEY)) yield* queue.forget(key);
+        yield* queue.done(key);
+      }
       yield* afterPass(pass);
       const now = yield* Clock.currentTimeMillis;
       for (const [key, instants] of wakes) yield* queue.armAt(key, nextWake(delaysOf(instants, judgedAt, now)));
       yield* queue.addAll([...waiters, ...named]);
-      if (startsFailed(pass)) yield* queue.addRateLimited(STORE_KEY);
+      if (failing) yield* queue.addRateLimited(STORE_KEY);
       if (moved) yield* queue.addAfter(ENGINE_KEY, RUN_FLOOR);
     });
   const refused = (these: readonly string[], message: string) =>
@@ -177,26 +181,24 @@ export const runController = <E>(
       yield* Effect.forkScoped(Effect.forever(Effect.sleep(RUN_BACKSTOP).pipe(Effect.andThen(everyRun))));
       const woken = (taskIds: readonly string[]) =>
         Effect.andThen(queue.addAll([...evictedBy(taskIds, new Set(ws.runs.keys())), ENGINE_KEY]), Effect.void);
-      if (typeof e.ended === 'function')
-        yield* Effect.forkScoped(
-          Stream.runForEach(e.ended(), (taskId) => woken([taskId])).pipe(
-            Effect.catch((refused) =>
-              Effect.logWarning(
-                `a session's end is not heard on the runtime's stream, so the look at the live sessions every ${Duration.toSeconds(Duration.fromInputUnsafe(LOOK_EVERY))} s finds it: ${refused.message}`,
-              ),
+      yield* Effect.forkScoped(
+        Stream.runForEach(e.ended(), (taskId) => woken([taskId])).pipe(
+          Effect.catch((refused) =>
+            Effect.logWarning(
+              `a session's end is not heard on the runtime's stream, so the look at the live sessions every ${Duration.toSeconds(Duration.fromInputUnsafe(LOOK_EVERY))} s finds it: ${refused.message}`,
             ),
           ),
-        );
-      if (typeof e.look === 'function')
-        yield* Effect.forkScoped(
-          Effect.repeat(
-            e.look().pipe(
-              Effect.flatMap((looked) => (looked.ended.length > 0 ? woken(looked.ended) : Effect.void)),
-              Effect.catch((err) => Effect.logWarning(`the look at the live sessions failed, and is made again: ${err.message}`)),
-            ),
-            Schedule.spaced(LOOK_EVERY),
+        ),
+      );
+      yield* Effect.forkScoped(
+        Effect.repeat(
+          e.look().pipe(
+            Effect.flatMap((looked) => (looked.ended.length > 0 ? woken(looked.ended) : Effect.void)),
+            Effect.catch((err) => Effect.logWarning(`the look at the live sessions failed, and is made again: ${err.message}`)),
           ),
-        );
+          Schedule.spaced(LOOK_EVERY),
+        ),
+      );
       const floor = Duration.toMillis(Duration.fromInputUnsafe(RUN_FLOOR));
       return yield* Effect.forever(
         Effect.gen(function* () {

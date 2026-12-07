@@ -60,7 +60,7 @@ const STALE: Record<ProposalPhase, boolean> = {
 export const staleAtDiffs = (phase: ProposalPhase) => STALE[phase];
 
 /** How a proposal's message is drawn: in the failure colour, muted, or not at all. */
-export type MessageTone = 'failure' | 'muted' | 'none';
+type MessageTone = 'failure' | 'muted' | 'none';
 
 /**
  * How each phase's message is drawn: a failed proposal's says why, in the failure colour; an applied one's says what its tag says, so

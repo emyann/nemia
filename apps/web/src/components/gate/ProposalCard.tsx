@@ -10,6 +10,7 @@
  * is set as the proposal's own read, and the factory's list is read again; a decline is said in the frame's snackbar, and an undo opens
  * the proposal it made.
  */
+import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
@@ -242,7 +243,9 @@ function Judge({
   judging,
   refused,
   onJudge,
+  trailing,
 }: {
+  trailing?: ReactNode;
   offers: ProposalOffers;
   count: number;
   judging: Judgement | undefined;
@@ -252,8 +255,8 @@ function Judge({
   const pending = judging !== undefined;
   return (
     <>
-      {(offers.approve || offers.decline || offers.undo) && (
-        <div className="flex flex-wrap gap-2">
+      {(offers.approve || offers.decline || offers.undo || trailing) && (
+        <div className="flex flex-wrap items-center gap-2">
           {offers.approve && (
             <CutPress data-proposal-approve isDisabled={pending} pending={judging === 'approve'} onPress={() => onJudge('approve')}>
               Approve
@@ -281,6 +284,7 @@ function Judge({
               Propose undo
             </Button>
           )}
+          {trailing && <span className="ml-auto">{trailing}</span>}
         </div>
       )}
       {offers.undo && (
@@ -378,6 +382,9 @@ function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }:
           <div className="flex flex-wrap items-center gap-2">
             <OutcomeTag phase={phase} />
             {proposal.status.widens && <WidensMark phase={phase} data-proposal-widens="" />}
+            <Body size="small" colorRole="on-surface-variant" component="span" className="ml-auto">
+              by {proposerOf(proposal).who}
+            </Body>
           </div>
           <Body size="medium" component="p" data-proposal-title className="line-clamp-3">
             {proposal.spec.title}
@@ -445,36 +452,38 @@ function ProposalView({ form, ...props }: ViewProps & { form: ProposalForm }) {
       data-proposal={proposal.metadata.name}
       data-proposal-phase={phase}
       data-proposal-form="page"
-      className="@container/proposal grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 @min-[960px]/proposal:grid-cols-[minmax(0,1fr)_300px]"
+      className="@container/proposal min-w-0"
     >
-      <ProposalText factory={factory} proposal={proposal} />
-      <section data-proposal-section="changes" className="order-3 col-span-full flex min-w-0 flex-col gap-3">
-        {sectionHead('Changes')}
-        <Chips proposal={proposal} entries={entries} />
-        <div className="@min-[960px]/proposal:hidden">
-          <ChangesFolded proposal={proposal} entries={entries} />
-        </div>
-      </section>
-      <div
-        data-proposal-section="diffs"
-        className="order-5 flex min-w-0 flex-col gap-4 @min-[960px]/proposal:col-start-1 @min-[960px]/proposal:row-start-4"
-      >
-        {entries.map((entry) => (
-          <ProposalDiff key={`${entry.change.resource}/${entry.change.name}`} proposal={proposal} entry={entry} />
-        ))}
-      </div>
-      <aside className="contents @min-[960px]/proposal:sticky @min-[960px]/proposal:top-4 @min-[960px]/proposal:col-start-2 @min-[960px]/proposal:row-start-4 @min-[960px]/proposal:flex @min-[960px]/proposal:flex-col @min-[960px]/proposal:gap-6 @min-[960px]/proposal:self-start">
-        <div data-proposal-section="decision" className="order-4">
-          <StatusBox {...props} />
-        </div>
-        <div className="hidden flex-col gap-2 @min-[960px]/proposal:flex">
+      <div className="grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 @min-[960px]/proposal:grid-cols-[minmax(0,1fr)_300px]">
+        <ProposalText factory={factory} proposal={proposal} />
+        <section data-proposal-section="changes" className="order-3 col-span-full flex min-w-0 flex-col gap-3">
           {sectionHead('Changes')}
-          <ChangesContents proposal={proposal} entries={entries} />
+          <Chips proposal={proposal} entries={entries} />
+          <div className="@min-[960px]/proposal:hidden">
+            <ChangesFolded proposal={proposal} entries={entries} />
+          </div>
+        </section>
+        <div
+          data-proposal-section="diffs"
+          className="order-5 flex min-w-0 flex-col gap-4 @min-[960px]/proposal:col-start-1 @min-[960px]/proposal:row-start-4"
+        >
+          {entries.map((entry) => (
+            <ProposalDiff key={`${entry.change.resource}/${entry.change.name}`} proposal={proposal} entry={entry} />
+          ))}
         </div>
-        <div data-proposal-section="facts" className="order-6">
-          <Facts proposal={proposal} />
-        </div>
-      </aside>
+        <aside className="contents @min-[960px]/proposal:sticky @min-[960px]/proposal:top-4 @min-[960px]/proposal:col-start-2 @min-[960px]/proposal:row-start-4 @min-[960px]/proposal:flex @min-[960px]/proposal:flex-col @min-[960px]/proposal:gap-6 @min-[960px]/proposal:self-start">
+          <div data-proposal-section="decision" className="order-4">
+            <StatusBox {...props} />
+          </div>
+          <div className="hidden flex-col gap-2 @min-[960px]/proposal:flex">
+            {sectionHead('Changes')}
+            <ChangesContents proposal={proposal} entries={entries} />
+          </div>
+          <div data-proposal-section="facts" className="order-6">
+            <Facts proposal={proposal} />
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -429,7 +429,15 @@ export const rulesMoved = (name: string) =>
 
 /** Six tools a step may not use, and the seven that replace them. */
 const DENIED_NOW = ['Bash(git push *)', 'Bash(gh *)', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
-const DENIED_NEXT = ['Bash(git push *)', 'Bash(git merge *)', 'Bash(rm -rf *)', 'Bash(curl *)', 'Bash(ssh *)', 'WebFetch', 'Task'];
+const DENIED_NEXT = [
+  'Bash(git merge *)',
+  'Bash(rm -rf *)',
+  'Bash(curl *)',
+  'Bash(ssh *)',
+  'Bash(sudo *)',
+  'Bash(docker *)',
+  'Bash(kill *)',
+];
 
 /** An implement step's body as it stands: four lines. */
 const IMPLEMENT_NOW = 'Build the change.\nRead the spec.\nSay what you did.\nSign off.';

@@ -355,13 +355,16 @@ here.
 - The look's own parts are `src/components/look`, taken through its door (`index.ts`) by every file outside it; each has its stories
   beside it (`<Part>.stories.tsx`), one a state. A breakdown is drawn once, by `look/Breakdown.tsx`: `BreakdownRows` for its rows and
   its foot, `BreakdownPreview` for the kit's rich tooltip over a focusable trigger the caller gives — the look's `StatTile` hangs its
-  sticker there and both runs tables their Clock (`RunClock`) and their Cost (`RunCost`, the run's tokens by kind,
-  `tokensBreakdown`), both of `look/RunFigures.tsx`, so the card and the rows say one thing.
+  sticker there; the Finished table has its Clock (`RunClock`) and Cost (`RunCost`, the run's tokens by kind,
+  `tokensBreakdown`) columns and the in-flight row says both on the third line of its left block, both of `look/RunFigures.tsx`, so the
+  card and the rows say one thing.
 - A run is drawn by one part, `Run` (`look/Run.tsx`, its recipe `look/run.recipe.ts`), at five sizes: `xs` its mark in a sentence, `sm`
-  a line, `md` the runs table's row (`layout="row"`) or a card, `lg` the waiting card, `xl` the opened panel with its
-  graph's steps named and its facts. What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
+  a line (the one size that draws the step now as a chip), `md` the runs table's row (`layout="row"`, two columns: its left block holds
+  the title, the meta line and the clock glyph with the time at work and the cost, the note beside the title; its right cell holds
+  `GraphMark` at S, as wide as the widest graph of the list, `nowColumnWidth`) or a card, `lg` the waiting card (GraphMark at S), `xl`
+  the opened panel with its graph at M, its steps named with their agents, and its facts. From md up the graph names the step now. What each size says is `says` (`lib/runSays.ts`, proved by `contracts/run-says.contract.ts`), each
   saying all the one under it does; each slot carries the things it says as `data-run-says`, which `test/parts.test.ts` reads against it.
-- What a run's Clock says has one writer, `runClock` (`lib/factory.ts`): a card says a sentence, a table's row the time at work alone
+- What a run's Clock says has one writer, `runClock` (`lib/factory.ts`): a card says a sentence, a row's third line the time at work alone
   and `not started` for a run nothing of which is filed (`place: 'row'`). The breakdown under it is `clockBreakdown`
   (`lib/breakdown.ts`), whose head is verbatim the words the tile or the cell shows and whose foot is the wall time its rows add up to.
 - A write that changes a run calls `runsMoved` (`lib/runWrites.ts`), once, given the run where it has one, which reads the run's record

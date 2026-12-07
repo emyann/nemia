@@ -7,7 +7,7 @@ import { ink } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
-import { CopyId, CutFrame, FRAMED_ROW, FRAMED_TABLE, HeldTooltip, Run, TableAtCut, TextLink } from '../look';
+import { CopyId, CutFrame, FRAMED_ROW, FRAMED_TABLE, HeldTooltip, nowColumnWidth, Run, TableAtCut, TextLink } from '../look';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
@@ -30,7 +30,7 @@ function UnjudgedRow({ run }: { run: UnjudgedRun }) {
       className={FRAMED_ROW}
       onAction={() => void navigate({ to: '/runs/$runId', params: { runId: run.id } })}
     >
-      <Cell className="py-3">
+      <Cell className="py-3 align-top">
         <span className="flex min-w-0 flex-col gap-1">
           <TooltipTrigger delay={300}>
             <TextLink to="/runs/$runId" params={{ runId: run.id }} className={TITLE}>
@@ -46,13 +46,11 @@ function UnjudgedRow({ run }: { run: UnjudgedRun }) {
           </Body>
         </span>
       </Cell>
-      <Cell>
+      <Cell className="align-top">
         <Body size="small" component="span" data-now-unreadable className={`break-words ${ink.failure}`}>
           {run.unjudged}
         </Body>
       </Cell>
-      <Cell data-clock />
-      <Cell data-cost />
     </Row>
   );
 }
@@ -68,12 +66,17 @@ const rowRunOf = (runs: readonly (ListedRun | UnjudgedRun)[], target: Element) =
   return row && run && judged(run) ? { run, at: row } : null;
 };
 
+/** The table's least width besides its graph column, in pixels: the room the Run column needs to read its title (20rem). */
+const RUN_ROOM = 320;
+
 /**
- * The runs in flight, as the kit's dense table in the look's cut frame, quiet: each judged run the run part at md as a row (`Run`,
- * `layout="row"`) — its title over its meta line, what it does now in marks over its steps' graph, each node a button that opens its
- * step's card, how many of `among` wait on it, its time at work at `asOf` and its cost, each with its breakdown over it. Narrower than
- * its columns, the table scrolls sideways inside its frame. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged
- * row's actions open by right-click, a long press or the keyboard's menu key (`RunActions`).
+ * The runs in flight, as the kit's dense table in the look's cut frame, quiet, in two columns: each judged run the run part at md as a
+ * row (`Run`, `layout="row"`) — on the left its title, its id with its factory / workflow and labels, and its time at work at `asOf` and
+ * its cost, each with its breakdown over it, beside the title what it waits on; on the right its steps' graph, each node a button that
+ * opens its step's card, with how many of `among` wait on it. The right column is as wide as the widest graph of the list
+ * (`nowColumnWidth`), never under its floor, so the columns line up. Narrower than its columns, the table scrolls sideways inside its
+ * frame. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
+ * open by right-click, a long press or the keyboard's menu key (`RunActions`).
  */
 export function FlightTable({
   runs,
@@ -84,30 +87,26 @@ export function FlightTable({
   among: readonly ListedRun[];
   asOf: Date;
 }) {
+  const graphWidth = nowColumnWidth(runs.filter(judged));
   return (
     <CutFrame size={24}>
       <TableAtCut data-table-box>
         <RunActions runOf={(target) => rowRunOf(runs, target)} className="contents">
-          <Table aria-label="Runs in flight" density="dense" className={cn('min-w-[880px] table-fixed', FRAMED_TABLE)}>
+          <Table
+            aria-label="Runs in flight"
+            density="dense"
+            className={cn('table-fixed', FRAMED_TABLE)}
+            style={{ minWidth: RUN_ROOM + graphWidth }}
+          >
             <TableHeader>
               <Column id="run" isRowHeader className={HEAD}>
                 <Label size="small" component="span">
                   Run
                 </Label>
               </Column>
-              <Column id="now" className={cn(HEAD, 'w-[360px]')}>
+              <Column id="now" className={HEAD} style={{ width: graphWidth }}>
                 <Label size="small" component="span">
                   Now
-                </Label>
-              </Column>
-              <Column id="clock" align="end" className={cn(HEAD, 'w-[160px]')}>
-                <Label size="small" component="span">
-                  Clock
-                </Label>
-              </Column>
-              <Column id="cost" align="end" className={cn(HEAD, 'w-[96px]')}>
-                <Label size="small" component="span">
-                  Cost
                 </Label>
               </Column>
             </TableHeader>

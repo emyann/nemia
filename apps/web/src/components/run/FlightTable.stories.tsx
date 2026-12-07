@@ -63,3 +63,24 @@ export const InFlight: Story = {
     await rowOpens(userEvent, foot, `/runs/${UNJUDGED.id}`);
   },
 };
+
+/**
+ * The same list at 720 wide, the width of a tablet's column: the table keeps its least width and scrolls sideways inside its frame, never
+ * the page; and where the first cell is under 36rem, each row's note stands under its title, not beside it.
+ */
+export const Narrow: Story = {
+  render: (args) => (
+    <div style={{ width: 720 }}>
+      <FlightTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = canvasElement.querySelector<HTMLElement>('[data-table-box]')!;
+    await expect(box.scrollWidth > box.clientWidth, 'the table scrolls inside its frame').toBe(true);
+    const row = rowOf(canvasElement, TARGET_RUNS.lgll.metadata.name);
+    await expect(row.querySelector('[data-run-left]')!.getBoundingClientRect().width < 576, 'the first cell is under 36rem').toBe(true);
+    const title = row.querySelector<HTMLElement>('a[href^="/runs/"]')!.getBoundingClientRect();
+    const note = row.querySelector<HTMLElement>('[data-run-note]');
+    if (note) await expect(note.getBoundingClientRect().top >= title.bottom - 1, 'the note stands under its title').toBe(true);
+  },
+};

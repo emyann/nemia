@@ -6,7 +6,7 @@ import type { Run as RunObject } from 'objects';
 import { Column, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { runViewOf, type RunView } from '@/lib/api/judged';
 import type { ListedRun } from '@/lib/api/runs';
-import { Run } from '@/components/look';
+import { nowColumnWidth, Run } from '@/components/look';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { menuKey } from '../../../.storybook/play';
 import { LONG_PRESS_MS, RunActions } from './RunActions';
@@ -56,19 +56,13 @@ const rowOf = (target: Element) => {
 function Rows({ runs }: { runs: readonly ListedRun[] }) {
   return (
     <RunActions runOf={rowOf} className="contents">
-      <Table aria-label="Runs in flight" density="dense" style={{ minWidth: 880, tableLayout: 'fixed' }}>
+      <Table aria-label="Runs in flight" density="dense" style={{ minWidth: 320 + nowColumnWidth(runs), tableLayout: 'fixed' }}>
         <TableHeader>
           <Column id="run" isRowHeader>
             Run
           </Column>
-          <Column id="now" style={{ width: 360 }}>
+          <Column id="now" style={{ width: nowColumnWidth(runs) }}>
             Now
-          </Column>
-          <Column id="clock" align="end" style={{ width: 160 }}>
-            Clock
-          </Column>
-          <Column id="cost" align="end" style={{ width: 96 }}>
-            Cost
           </Column>
         </TableHeader>
         <TableBody>

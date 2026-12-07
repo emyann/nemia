@@ -55,12 +55,12 @@ const chipsOf = (page: HTMLElement) =>
     }),
   );
 
-/** The tone of each row's chip in the section `name`, by the run's id's last four characters. */
+/** The tone each row or card draws in, in the section `name`, by the run's id's last four characters. */
 const tonesOf = (page: HTMLElement, name: string) =>
   Object.fromEntries(
     [...page.querySelectorAll(`[data-section="${name}"] [data-run]`)].map((run) => [
       run.getAttribute('data-run')!.slice(-4),
-      run.querySelector('[data-now-word]')?.getAttribute('data-tone'),
+      (run.hasAttribute('data-now') ? run : run.querySelector('[data-now]'))?.getAttribute('data-now'),
     ]),
   );
 
@@ -149,7 +149,7 @@ export const OneWaitsOnYou: Story = {
     await expect(page.querySelector('[data-section="waiting"] [data-nothing]')).toBeNull();
     await expect(chipsOf(page)).toEqual({ waiting: '1 yours', 'in-flight': '3 alive', finished: '123 rest' });
     const card = page.querySelector<HTMLElement>('[data-section="waiting"] article[data-run]')!;
-    await expect(card.querySelector('[data-now-word]')?.getAttribute('data-tone')).toBe('yours');
+    await expect(card.getAttribute('data-tone')).toBe('yours');
     const [open] = [...card.querySelectorAll('[data-cut-button]')];
     await expect(card.querySelectorAll('[data-cut-button]').length).toBe(1);
     await expect(open).toHaveTextContent('Open the run');

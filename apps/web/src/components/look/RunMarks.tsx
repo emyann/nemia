@@ -93,40 +93,6 @@ export function Chip({ now, small = false }: { now: Pick<Now, 'step' | 'tone'>; 
 }
 
 /**
- * The step's round of its rounds, as pips: one a round, lit up to the round it is on, in the chip's colour where it waits on you; with
- * `words`, the round said beside them.
- */
-export function Pips({ round, tone, words = false }: { round: NonNullable<Now['round']>; tone: ChipTone; words?: boolean }) {
-  const said = NOW_WORDS.round(round.at, round.of);
-  return (
-    <span className="inline-flex shrink-0 items-center gap-2">
-      <Marked said={said}>
-        <span
-          data-pips={`${round.at}/${round.of}`}
-          role="img"
-          aria-label={said}
-          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the keyboard opens the mark's tooltip by focusing it
-          tabIndex={0}
-          className={cn('inline-flex shrink-0 gap-[3px]', focusRing())}
-        >
-          {Array.from({ length: round.of }, (_, i) => (
-            <i
-              key={i}
-              className={cn('block size-1.5', i < round.at ? (tone === 'yours' ? 'bg-yours' : 'bg-alive') : 'bg-surface-container-highest')}
-            />
-          ))}
-        </span>
-      </Marked>
-      {words && (
-        <Body size="medium" component="span" colorRole="on-surface-variant">
-          {said}
-        </Body>
-      )}
-    </span>
-  );
-}
-
-/**
  * The step's budget as a ring of what it spent of its cap, in ink, and in failure's red with its words once it is past its cap;
  * with `words`, what it spent of its cap beside it, in ink.
  */

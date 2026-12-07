@@ -1,5 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { Clock as ClockGlyph } from 'lucide-react';
 import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
@@ -20,10 +21,11 @@ import { runRecipe, runType, type RunTone, type RunType } from './run.recipe.ts'
 import { RunClock, RunCost } from './RunFigures';
 import { HoldLine } from './RunHold';
 import { AssigneeLine } from './RunAssignee';
-import { Chip, Fan, Pips, Ring, RunMark, Words } from './RunMarks';
+import { Chip, Fan, Ring, RunMark, Words } from './RunMarks';
 import { RunMeta } from './RunMeta';
 import { Facts, NamedGraph, PanelFoot, pickWrap, RunsWaiting, type PanelRead } from './RunPanel';
 import { GraphMark, type GraphWrap } from './GraphMark';
+import { graphColumn, markWidthOf } from '@/lib/graphMark';
 import { TextLink } from './TextLink';
 
 /** A run as the part draws it: its view, and where the list carries them, its clock's breakdown and its present wait on a person. */
@@ -68,8 +70,6 @@ const endedOf = (run: PartRun) =>
   ({
     step: run.steps.at(-1)?.name ?? '',
     tone: 'rest',
-    agent: null,
-    round: null,
     budget: null,
     words: [run.outcome ? ENDED[run.outcome].word : ENDED.succeeded.word],
   }) satisfies Now;
@@ -105,13 +105,13 @@ const saying = (...things: RunSays[]) => ({ 'data-run-says': things.join(' ') })
  *
  * - **xs**, a mark: the step now's diamond and the id's end, a link (`RunMark`), where a run is named inside something else.
  * - **sm**, a line: and the step now as a small chip, the title on one line and the clock.
- * - **md**, a row of the runs table (`layout="row"`, the kit's `Row` with its Run, Now, Clock and Cost cells) or a card: and
- *   factory / workflow, the agent, the round as pips, the words of its wait (a run named a mark), the step graph (each node inside `wrap`),
- *   the step's budget ring, its cost and how many of `among` wait on it; a row its labels too, and a held run's row its hold line
- *   (`HoldLine`: why it is held and who holds it), and under it who has the run in hand (`AssigneeLine`).
+ * - **md**, a row of the runs table (`layout="row"`, the kit's `Row` with its Run and Now cells, see `RunRow`) or a card: and
+ *   factory / workflow, the words of its wait (a run named a mark), the step graph at S (each node inside `wrap`) which names the step
+ *   now and counts its round, the step's budget ring, its cost and how many of `among` wait on it; a row its labels too, and a held run's
+ *   row its hold line (`HoldLine`: why it is held and who holds it), and under it who has the run in hand (`AssigneeLine`).
  * - **lg**, a card: and its labels and Open run; a card that waits on you glows.
- * - **xl**, a panel: and each step named under the graph, the facts, the runs it waits on and that wait on it, and the step's last line
- *   from `read`, the run read alone.
+ * - **xl**, a panel: and each step named under the graph at M with its agent, the facts, the runs it waits on and that wait on it, and
+ *   the step's last line from `read`, the run read alone.
  *
  * `asOf` is the instant its clock is said at. `pick` makes each node of the panel's graph a button that shows its step (`data-tile`,
  * pressed while it is the step shown); `ringed` draws a band in the cut's shape around a card, the focus colour or yellow. `titleEnd`
@@ -190,28 +190,6 @@ function CostSaid({ run, size }: { run: PartRun; size?: 'small' | 'medium' }) {
   );
 }
 
-/** The step now, as a chip, its agent and its round, as md and up say them; `small` on a card at md, `words` on the panel. */
-function NowMarks({ look, small = false, words = false }: { look: Look; small?: boolean; words?: boolean }) {
-  const { now, s } = look;
-  return (
-    <>
-      <span {...saying('state', 'step')} className="inline-flex shrink-0">
-        <Chip now={now} small={small} />
-      </span>
-      {now.agent && (
-        <Typed type={look.type.agent} data-now-agent {...saying('agent')} className={s.agent()}>
-          {now.agent}
-        </Typed>
-      )}
-      {now.round && (
-        <span {...saying('round')} className="inline-flex shrink-0">
-          <Pips round={now.round} tone={now.tone} words={words} />
-        </span>
-      )}
-    </>
-  );
-}
-
 /**
  * The few words of the run's wait, on its line, cut to it on a card, with on hover the api's words for its wait or hold, else the words
  * whole, and the advice.
@@ -253,14 +231,46 @@ function RunLine({ run, asOf, still, className, look }: RunProps & { look: Look 
   );
 }
 
+/** The graph column's floor, in pixels: the least room the runs table gives a row's graph at S. */
+export const GRAPH_FLOOR = 400;
+
+/** The room at the graph column's right for the activity marks (who waits on the run, the step's budget ring), in pixels. */
+export const MARKS_ROOM = 40;
+
+/** The sides of a cell of the kit's table, in pixels: the column's width counts them. */
+const CELL_SIDES = 32;
+
 /**
- * The run as a row of the runs table: its Run cell (title over its meta line), its Now cell (marks, a held run's hold line, then its
- * graph), Clock and Cost. The row opens the run's page, as its title does, on a press or Enter, through the board's router (the kit's
- * interactive row, with its hover, pressed and focus states); a control inside it does its own thing.
+ * The width of the runs table's graph column, in pixels, its cell's sides counted: the floor and the marks' room, or where a run's graph
+ * at S is wider, the widest graph's width and the marks' room, so no graph is cut or scrolled and the columns stay aligned down the list.
+ * @param runs The runs the table draws a row for.
+ */
+export function nowColumnWidth(runs: ReadonlyArray<Pick<RunView, 'graph' | 'steps'>>) {
+  return (
+    graphColumn(
+      GRAPH_FLOOR,
+      runs.map((run) => markWidthOf(run, 's')),
+    ) +
+    MARKS_ROOM +
+    CELL_SIDES
+  );
+}
+
+/**
+ * The run as a row of the runs table, two columns. Its first cell holds three lines — the title; the id, factory / workflow and labels;
+ * the clock glyph with the time at work, then the cost — and beside the title, unboxed, what the run waits on (its words, or a hold's
+ * note, then who has it in hand) in a sub-column of its own, so it adds no height. Where the cell is narrow (under 36rem) the note stands
+ * under the title. Its second cell is the run's graph at S with its marks (who waits on it, the step's budget ring) at its top right.
+ * The row opens the run's page, as its title does, on a press or Enter, through the board's router (the kit's interactive row, with its
+ * hover, pressed and focus states); a control inside it does its own thing.
+ *
+ * Departures from the design system: the first cell's two-part grid and its third line are hand markup, since the kit has no list row
+ * with a sub-column, and the clock glyph (lucide's `Clock`, 14 px, in the ink of a meta line) is hand-placed beside kit text.
  */
 function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
+  const note = look.now.words.length > 0 || run.holding || run.assignee;
   return (
     <Row
       id={run.id}
@@ -268,46 +278,52 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
       className={FRAMED_ROW}
       onAction={() => void navigate({ to: '/runs/$runId', params: { runId: run.id } })}
     >
-      <Cell className="py-3">
-        <span className="flex min-w-0 flex-col gap-1">
-          <Title run={run} look={look} still={still} />
-          <span {...saying('id', 'where', 'labels')} className="flex min-w-0">
-            <RunMeta run={run} />
-          </span>
-        </span>
-      </Cell>
-      <Cell className="py-3">
-        <span data-now={look.now.tone} className="flex min-w-0 flex-col gap-2">
-          <span className={cn(look.s.now(), 'flex-wrap')}>
-            <NowMarks look={look} />
-            <WordsSaid run={run} look={look} among={among} />
-            <span className={look.s.end()}>
-              {waiters > 0 && (
-                <span {...saying('waitedBy')} className="inline-flex">
-                  <Fan count={waiters} />
+      <Cell className="py-3 align-top">
+        <span data-run-left data-now={look.now.tone} className="@container block min-w-0">
+          <span className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_18rem]">
+            <span className="min-w-0 @xl:col-start-1">
+              <Title run={run} look={look} still={still} />
+            </span>
+            {note && (
+              <span data-run-note className="flex min-w-0 flex-col gap-1 @xl:col-start-2 @xl:row-span-3 @xl:row-start-1">
+                <WordsSaid run={run} look={look} among={among} />
+                {run.holding && <HoldLine holding={run.holding} />}
+                {run.assignee && <AssigneeLine assignee={run.assignee} />}
+              </span>
+            )}
+            <span {...saying('id', 'where', 'labels')} className="flex min-w-0 @xl:col-start-1">
+              <RunMeta run={run} />
+            </span>
+            <span className="flex min-w-0 items-center gap-3.5 @xl:col-start-1">
+              <span data-clock className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <ClockGlyph aria-hidden="true" size={14} className="shrink-0 text-on-surface-variant" />
+                <span {...saying('clock')} className="inline-flex">
+                  <RunClock run={{ ...run, clock: run.clock ?? null }} asOf={asOf} finished={look.finished} />
                 </span>
-              )}
-              {look.now.budget && (
-                <span {...saying('budget')} className="inline-flex">
-                  <Ring budget={look.now.budget} />
-                </span>
-              )}
+              </span>
+              <CostSaid run={run} />
             </span>
           </span>
-          {run.holding && <HoldLine holding={run.holding} />}
-          {run.assignee && <AssigneeLine assignee={run.assignee} />}
-          <span {...saying('graph')} className={look.s.steps()}>
-            <GraphMark size="xs" run={run} wrap={wrap} />
+        </span>
+      </Cell>
+      <Cell className="py-3 align-top">
+        <span data-now={look.now.tone} className="flex min-w-0 items-start gap-0">
+          <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'flex-1')}>
+            <GraphMark size="s" run={run} wrap={wrap} />
+          </span>
+          <span data-run-marks style={{ width: MARKS_ROOM }} className="flex shrink-0 flex-col items-end gap-1.5">
+            {waiters > 0 && (
+              <span {...saying('waitedBy')} className="inline-flex">
+                <Fan count={waiters} />
+              </span>
+            )}
+            {look.now.budget && (
+              <span {...saying('budget')} className="inline-flex">
+                <Ring budget={look.now.budget} />
+              </span>
+            )}
           </span>
         </span>
-      </Cell>
-      <Cell data-clock>
-        <span {...saying('clock')} className="inline-flex">
-          <RunClock run={{ ...run, clock: run.clock ?? null }} asOf={asOf} finished={look.finished} />
-        </span>
-      </Cell>
-      <Cell data-cost className="font-mono whitespace-nowrap">
-        <CostSaid run={run} />
       </Cell>
     </Row>
   );
@@ -394,7 +410,6 @@ function RunCard({
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <span className={s.now()}>
-        <NowMarks look={look} small />
         <WordsSaid run={run} look={look} among={among} cut />
         <span className={cn(s.end(), 'gap-1.5')}>
           {now.budget && (
@@ -406,8 +421,8 @@ function RunCard({
         </span>
       </span>
       <span data-foot className={s.foot()}>
-        <span {...saying('graph')} className={s.steps()}>
-          <GraphMark size="xs" run={run} wrap={wrap} className={still} />
+        <span {...saying('graph', 'state', 'step', 'round')} className={s.steps()}>
+          <GraphMark size="s" run={run} wrap={wrap} className={still} />
         </span>
         <CostSaid run={run} size="small" />
       </span>
@@ -429,7 +444,6 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <span className={s.now()}>
-        <NowMarks look={look} words={xl} />
         {(xl || action === undefined) && <WordsSaid run={run} look={look} among={among} />}
         <span className={s.end()}>
           {!xl && waiters > 0 && (
@@ -449,8 +463,8 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
         <PanelParts {...props} />
       ) : (
         <span data-foot className={s.foot()}>
-          <span {...saying('graph')} className={s.steps()}>
-            <GraphMark size="xs" run={run} wrap={wrap} className={still} />
+          <span {...saying('graph', 'state', 'step', 'round')} className={s.steps()}>
+            <GraphMark size="s" run={run} wrap={wrap} className={still} />
           </span>
           <CostSaid run={run} size="small" />
           <span {...saying('action')} className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
@@ -471,7 +485,7 @@ function PanelParts({ run, asOf, among, wrap, pick, read = null, still, look }: 
   const waiters = waitersOf(among, run.id);
   return (
     <>
-      <span {...saying('graph', 'named')} className={look.s.steps()}>
+      <span {...saying('graph', 'state', 'step', 'round', 'named', 'agent')} className={look.s.steps()}>
         <NamedGraph run={run} read={read} now={asOf.getTime()} wrap={pick ? pickWrap(pick, still) : wrap} />
       </span>
       <span {...saying('facts', 'clock', 'cost')} className="contents">

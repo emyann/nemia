@@ -12,7 +12,7 @@ import { READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
 import { CutPress } from './CutButton';
-import { Run } from './Run';
+import { nowColumnWidth, Run } from './Run';
 
 /** The instant the stories' answer was read at. */
 const AS_OF = new Date('2026-11-15T18:00:00.000Z');
@@ -64,22 +64,17 @@ function Headed({ name, width, children }: { name: string; width?: number; child
   );
 }
 
-/** The runs at md as rows: the runs table's, which gives them its columns. */
+/** The runs at md as rows: the runs table's, which gives them its two columns, the second as wide as the widest graph. */
 function InTable({ run, runs = [run] }: { run: WaitingRun; runs?: WaitingRun[] }) {
+  const graph = nowColumnWidth(runs);
   return (
-    <Table aria-label="Runs in flight" density="dense" style={{ minWidth: 880, tableLayout: 'fixed' }}>
+    <Table aria-label="Runs in flight" density="dense" style={{ minWidth: 320 + graph, tableLayout: 'fixed' }}>
       <TableHeader>
         <Column id="run" isRowHeader>
           Run
         </Column>
-        <Column id="now" style={{ width: 360 }}>
+        <Column id="now" style={{ width: graph }}>
           Now
-        </Column>
-        <Column id="clock" align="end" style={{ width: 144 }}>
-          Clock
-        </Column>
-        <Column id="cost" align="end" style={{ width: 96 }}>
-          Cost
         </Column>
       </TableHeader>
       <TableBody>
@@ -203,7 +198,7 @@ const footHeights = (card: Element) =>
 
 /**
  * A run at an approval's gate at lg, with the waiting card's Approve as its action and without: with it, the button says the wait, so
- * the now line keeps its chip, agent and clock and drops the words, and Open the run stands at the button's height; without it, the
+ * the now line keeps its clock and drops the words, and Open the run stands at the button's height; without it, the
  * line says the wait's words, and Open the run stands alone at its own smaller height.
  */
 export const Action: Story = {
@@ -224,7 +219,8 @@ export const Action: Story = {
   play: async ({ canvasElement }) => {
     const [acted, bare] = ['[data-with-action]', '[data-no-action]'].map((box) => canvasElement.querySelector(box)!);
     await expect(acted.querySelector('[data-now-words]'), 'the button says the wait: the line says no words').toBeNull();
-    await expect(acted.querySelector('[data-now-word]'), 'the step chip stays').not.toBeNull();
+    await expect(acted.querySelector('[data-now-word]'), 'the graph names the step: no chip').toBeNull();
+    await expect(acted.querySelector('[data-run-steps] [data-step][data-mark="yours"]'), 'the graph paints the step').not.toBeNull();
     await expect(acted.querySelector('[data-waited]'), 'the clock stays').not.toBeNull();
     const [action, opens] = footHeights(acted);
     await expect(opens, 'Open the run is as tall as the action beside it').toBe(action);

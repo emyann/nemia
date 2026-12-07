@@ -216,8 +216,12 @@ async function cardSays(page: Page, run: WaitingRun) {
   const open = `[href="/runs/${run.id}"]`;
   const now = nowOf(run);
   if (!now) throw new Refused(`${run.id}, which waits on you, has a step it is on now`);
-  const chip = await card.locator('[data-now-word]').evaluate((tag) => `${tag.textContent} ${tag.getAttribute('data-tone')}`);
-  if (chip !== `${now.step} yours`) throw new Refused(`the card of ${run.id} draws its step in the yellow chip — it draws ${chip}`);
+  await expectCount(card.locator('[data-now-word]'), 0, `the card of ${run.id} names its step in its graph, with no chip`);
+  await expectCount(
+    card.locator(`[data-run-steps] [data-step="${now.step}"][data-mark="yours"]`),
+    1,
+    `the graph of ${run.id} paints its step now in yellow`,
+  );
   const actions = await card.locator('[data-approve], [data-answer]').count();
   if (actions > 0)
     await expectCount(card.locator('[data-now-words]'), 0, `the card of ${run.id} leaves what is asked to its Approve or Answer`);
@@ -543,7 +547,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
       const drawn = drawnWith(where);
       if (!drawn) return 'the page was given no RunList of the runs not finished to draw its rows against';
       const words = await section(page, where)
-        .locator('tr[data-run] td[data-clock] [data-clock-words]')
+        .locator('tr[data-run] [data-clock] [data-clock-words]')
         .evaluateAll((all) => all.map((at) => (at.textContent ?? '').trim()));
       said = { words, runs: drawn.runs };
       const want = drawn.runs.map((run) => runClock(run, drawn.at, drawn.done, 'row').words);
@@ -563,7 +567,7 @@ async function clocksSay(page: Page, finished: FinishedPage, given: () => Given)
     await row.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     page.on('request', hear);
-    await row.locator('td[data-clock] button').hover();
+    await row.locator('[data-clock] button').hover();
     await expectVisible(tooltip(page), `the Clock cell of a ${where} row opens its preview on a resting pointer`);
     const rows = await tooltip(page)
       .locator('[data-breakdown-row]')
@@ -685,7 +689,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   if (!run?.cost || !run.tokens) throw new Refused(`a ${where} row has a cost and tokens, for its preview to be read`);
   const want = tokensBreakdown(run.tokens, run.cost.said);
   const row = section(page, where).locator(`tr[data-run="${run.id}"]`);
-  const over = await row.locator('td[data-cost] [data-cost-words]').evaluate((text) => {
+  const over = await row.locator('[data-cost] [data-cost-words]').evaluate((text) => {
     const cell = text.closest('td')!;
     const room = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight);
     return Math.round(text.getBoundingClientRect().right - room);
@@ -696,7 +700,7 @@ async function costSays(page: Page, where: 'in-flight' | 'finished', runs: reado
   await row.scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
   page.on('request', hear);
-  await row.locator('td[data-cost] button').hover();
+  await row.locator('[data-cost] button').hover();
   await expectVisible(tooltip(page), `the Cost cell of a ${where} row opens its preview on a resting pointer`);
   await expectTexts(tooltip(page).locator('[data-slot="tooltip-headline"]'), [want.head], "headed by the cost's words over its tokens");
   const head = (await tooltip(page).locator('[data-slot="tooltip-headline"]').innerText()).trim();
@@ -762,22 +766,21 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
     throw new Refused(`the row of ${flying.id} says its whole id in the kit's tooltip`);
   await expectCount(row.locator('[data-run-steps] [data-step]'), flying.steps.length, 'its own steps as a rail');
   const flights = open.inFlight.filter(judged);
-  const tones = await section(page, 'in-flight')
-    .locator('tr[data-run]:has([data-now]) [data-now-word]')
-    .evaluateAll((all) => all.map((chip) => `${chip.textContent} ${chip.getAttribute('data-tone')}`));
-  const toned = flights.flatMap((run) => {
+  await expectCount(section(page, 'in-flight').locator('[data-now-word]'), 0, 'a row in flight draws no chip: its graph names its step');
+  for (const run of flights) {
     const now = nowOf(run);
-    return now ? [`${now.step} ${now.tone}`] : [];
-  });
-  if (tones.join('|') !== toned.join('|'))
-    throw new Refused(
-      `each row in flight draws its step in one chip, in its tone — expected ${toned.join(', ')}, found ${tones.join(', ')}`,
-    );
+    if (now)
+      await expectCount(
+        section(page, 'in-flight').locator(`tr[data-run="${run.id}"] [data-run-steps] [data-step="${now.step}"]`),
+        1,
+        `the graph of ${run.id} draws its step now, ${now.step}`,
+      );
+  }
   const cut = await section(page, 'in-flight')
-    .locator('[data-now-words], [data-now-word]')
+    .locator('[data-now-words]')
     .evaluateAll((all) => all.filter((words) => words.scrollWidth > words.clientWidth + 1).map((words) => words.textContent));
   if (cut.length) throw new Refused(`what a run does now is never cut — ${cut.join(', ')}`);
-  await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now', 'Clock', 'Cost'], 'the table in flight has its columns');
+  await expectTexts(section(page, 'in-flight').locator('th'), ['Run', 'Now'], 'the table in flight has its two columns');
   await expectTexts(
     section(page, 'finished').locator('th'),
     ['Run', 'Finished', 'Clock', 'Cost', 'Outcome'],
@@ -797,7 +800,7 @@ async function rowsSay(page: Page, open: OpenRuns, finished: FinishedPage, given
       return `${style.textTransform} ${style.fontSize} ${style.fontWeight}`;
     }),
   );
-  if (heads.length !== 9 || heads.some((head) => head !== 'uppercase 11px 600'))
+  if (heads.length !== 7 || heads.some((head) => head !== 'uppercase 11px 600'))
     throw new Refused(
       `every heading of the two tables is in the look's small caps, the small label role in capitals — ${heads.join(', ')}`,
     );
@@ -997,7 +1000,6 @@ async function lookDetails(page: Page) {
     '1.1px',
     'a heading is the small label, tracked by a tenth of its 11 pixels',
   );
-  await expectDrawn(page, '[data-now-word] span', 'tracking', '0.72px', 'a chip is tracked by six hundredths of its 12 pixels');
   await expectDrawn(page, '[data-cut-button] [data-cut-shape]', 'tracking', '0.84px', 'the cut button, by six hundredths of its 14');
   await expectDrawn(
     page,
@@ -1006,13 +1008,7 @@ async function lookDetails(page: Page) {
     '0.84px',
     "the pager's buttons, as the cut button",
   );
-  await expectDrawn(
-    page,
-    '[data-now-word], [data-count-chip]',
-    'cut',
-    TAG_CUT,
-    'a chip that says a state or a count has its top-right corner cut',
-  );
+  await expectDrawn(page, '[data-count-chip]', 'cut', TAG_CUT, 'a chip that says a count has its top-right corner cut');
   const [head] = await drawnOf(page, 'th [data-slot=typography]');
   const buttons = await drawnOf(page, '[data-pager-newer] [data-slot=typography], [data-pager-older] [data-slot=typography]');
   const [count] = await drawnOf(page, '[data-pager-rows]');

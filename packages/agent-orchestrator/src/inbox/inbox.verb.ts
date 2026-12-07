@@ -6,11 +6,10 @@
 import { modelsText, type RunModels } from '../start/index.ts';
 import { setting } from '../config/config.store.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { WorkflowError } from '../step/step.ts';
-import { workflowDirAt, workflowFolder, workflowsIn } from '../folder/folder.store.ts';
+import { workflowsIn } from '../folder/folder.store.ts';
 import type { WorkflowDir } from '../folder/folder.model.ts';
 import {
   cardOrWhy,
@@ -32,6 +31,7 @@ import {
   type InboxCard,
   type CardListing,
   type InboxListing,
+  type CardRun,
   type QueueStarted,
   type MissedStart,
   type Waiting,
@@ -44,21 +44,22 @@ import { resentCardName } from './resend.ts';
 import type { CardLook } from './waits.ts';
 import { gateRefusal } from '../ending/ending.ts';
 import type { Run } from '../record/record.ts';
-import { inboxDir } from '../record/files.store.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
 import { CardName } from './inbox.model.ts';
 import { cardWork, workRuns, type Worked } from './card-work.ts';
+import { cardFilesAt, workflowPlace } from './place.store.ts';
 import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox.store.ts';
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
-import { cardRuns, type SummaryHow } from '../summary/summary.verb.ts';
+import { cardWorkRuns, judgedNow, type SummaryHow } from '../summary/summary.verb.ts';
+import { statusHead, statusSnapshot } from '../run-status/status-cache.verb.ts';
 import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
-import { defaultStartRefusal, unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
+import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { isDeepStrictEqual } from 'node:util';
-import { FileDoor, filesDir } from '../start/files.store.ts';
 import { keptParent, passParents, type Parents } from '../views/views.verb.ts';
 import { over, type Engine } from '../runtime-client.ts';
 
@@ -154,51 +155,6 @@ const cardPlace = Effect.fn('cardPlace')(function* (
 });
 
 /**
- * The repository and the folder a workflow named `name` starts in: the repository the factory's wiring names for it (`wiredRepo`), in the
- * default factory `callerRepo`, and the workflow's folder, looked up as a factory looks a name up. Refused by name, `Invalid`: a workflow
- * the factory does not offer (`unattachedRefusal`) or wires no repository for; and a folder that does not load, as a `WorkflowError`, in
- * the words of `card`'s own `workflow:` line where it is one.
- * @param place Where it is looked up: the factory (`filed`, undefined for the default), the workflow's `name`, the `callerRepo` of the
- * default factory, and the `card` whose `workflow:` line names it, where one does.
- */
-export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
-  filed: Factory | undefined;
-  name: string;
-  callerRepo: string;
-  card?: InboxCard | undefined;
-}) {
-  const home = yield* StoreRoot;
-  const { filed, name } = place;
-  const unattached = filed === undefined ? undefined : unattachedRefusal(filed, name);
-  if (unattached !== undefined) return yield* Effect.fail(new Invalid({ message: unattached }));
-  const wired = filed === undefined ? { repo: place.callerRepo } : wiredRepo(filed, name);
-  if (!('repo' in wired)) return yield* Effect.fail(new Invalid({ message: wired.message }));
-  const { repo } = wired;
-  const workflowDir = yield* Effect.try({
-    try: () => cardWorkflow(home, name, place.card, repo, filed?.tree),
-    catch: (err) => err as WorkflowError,
-  });
-  return { repo, workflowDir };
-});
-
-/**
- * The folder of the workflow `name` for a card started on `repo`: in the factory's `tree`, then in the repository (`workflowFolder`), then
- * in yours (`<home>/workflows`), as a factory looks a name up. Refused as a `WorkflowError`: where it is the card's own `workflow:`
- * (`card`), in the card's file and line, then `workflowFolder`'s words.
- */
-function cardWorkflow(home: string, name: string, card: InboxCard | undefined, repo: string, tree?: string) {
-  try {
-    return workflowFolder(name, inboxDir(home), repo, tree);
-  } catch (err) {
-    const yours = path.join(home, 'workflows', name);
-    if (fs.statSync(yours, { throwIfNoEntry: false })?.isDirectory()) return workflowDirAt(yours);
-    throw new WorkflowError(
-      card === undefined ? (err as Error).message : `${card.file}: \`workflow: ${name}\` — ${(err as Error).message}`,
-    );
-  }
-}
-
-/**
  * The factory a card in `file` is started in: `opts.factory`, else the card's own `factory:` (`named`). Refused, `Invalid`: neither, unless
  * `StoreConfig`'s `defaultFactoryStarts` (`unfactoredCardRefusal`), and the default factory (`defaultStartRefusal`), which no run is
  * started in.
@@ -216,20 +172,6 @@ const cardFactory = Effect.fn('cardFactory')(function* (
     return yield* Effect.fail(new Invalid({ message: defaultStartRefusal(fix, yield* filedNames()) }));
   }
   return factory;
-});
-
-/**
- * The files `card` carries, each by its name in the card and the path of the File it names in its factory's files: a File no longer kept
- * at the path it would have, which the start refuses as missing.
- * @param home The store's root.
- * @param card The card, its factory and its files.
- */
-export const cardFilesAt = Effect.fnUntraced(function* (home: string, card: Pick<InboxCard, 'factory' | 'files'>) {
-  const at = card.factory ?? DEFAULT_NAMESPACE;
-  const door = yield* FileDoor;
-  return yield* Effect.forEach(card.files ?? [], (f) =>
-    Effect.map(door.files.read(at, f.file), (held) => ({ name: f.name, path: held?.path ?? path.join(filesDir(home, at), f.file) })),
-  );
 });
 
 /**
@@ -497,21 +439,68 @@ type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
  */
 const sentCard = (run: Pick<Run, 'steps'>) => Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent);
 
+/** The names of the cards the inbox folder holds, from its entries. */
+const inboxNamesOf = (files: readonly ReadFile[]) =>
+  new Set(files.filter((f) => f.file.endsWith('.md')).map((f) => f.file.slice(0, -'.md'.length)));
+
+/**
+ * The cards a run passed its work on to: the card each workflow node of its steps filed (`StepRecord.sent`) and the card it was sent on as
+ * (`resentCardName`), where the inbox has it.
+ * @param inInbox The names of the cards the inbox holds.
+ * @param run The run.
+ */
+const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps'>) => [
+  ...Object.values(run.steps).flatMap((s) => (s.sent === undefined || !('card' in s.sent) ? [] : [s.sent.card])),
+  ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
+];
+
+/**
+ * The runs the waits read (`waitingOf`), read by id and no others: those of the work of each card named in an `after:` of a card not yet
+ * started, and of each card those runs passed their work on to, found among `rows`, the runs the status memory knows with their card links.
+ * @param files The inbox folder's entries.
+ * @param rows Every run the status memory holds, with the card it was started from and the run that started it.
+ */
+const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], rows: readonly Worked[]) {
+  const work = workRuns(rows);
+  const started = new Set(rows.flatMap((row) => (row.from === undefined ? [] : [row.from.inbox])));
+  const inInbox = inboxNamesOf(files);
+  const door = (yield* RunDoor).runs;
+  const read = new Map<string, Run>();
+  const seen = new Set<string>();
+  const queue = namedAfter(files, (name) => started.has(name));
+  for (let i = 0; i < queue.length; i++) {
+    const name = queue[i];
+    if (name === undefined || seen.has(name)) continue;
+    seen.add(name);
+    const own = cardWork(name, work);
+    for (const id of own.filter((card) => !read.has(card))) {
+      const run = yield* door.find(RunId.read(id));
+      if (run !== undefined) read.set(id, run);
+    }
+    queue.push(...own.flatMap((id) => onwardCards(inInbox, read.get(id) ?? { id, steps: {} })));
+  }
+  return { runs: [...read.values()], started } satisfies { runs: readonly Run[]; started: ReadonlySet<string> };
+});
+
 /**
  * What the listing reads of the cards a card waits on (`Waiting`), or undefined where no card not yet started names one in its `after:`,
  * which then costs nothing. From each card named, through the cards each run of it passed its work on to — the card each workflow node of
  * its steps filed (`StepRecord.sent`) and the card it was sent on as (`resentCardName`) where the inbox has it — each card's runs are read
  * for whether they were released, each once (`released`). A name is known where the inbox has a card of it or a run was started from it.
  * @param files The inbox folder's entries, each with its text.
- * @param runs The store's runs, with the cards they were started from and their steps.
+ * @param runs The runs the waits read, with the cards they were started from and their steps: those of the cards reached, read by id
+ * (`waitedRunsRead`), or the store's whole list where a caller has it.
  * @param released Whether a run has succeeded or been released, read once for the pass.
  * @param phaseOf A run's phase as read now, by id; undefined where it was not read.
+ * @param started The cards a run was started from, as the status memory says, which count as started though `runs` holds none of
+ * their runs.
  */
 export const waitingOf = Effect.fnUntraced(function* (
   files: readonly ReadFile[],
   runs: readonly WaitedRuns[],
   released: RunReleased,
   phaseOf: (run: string) => RunPhase | undefined = () => undefined,
+  started: ReadonlySet<string> = new Set(),
 ) {
   const byCard = new Map<string, WaitedRuns[]>();
   const work = workRuns(runs);
@@ -522,13 +511,10 @@ export const waitingOf = Effect.fnUntraced(function* (
       cardWork(card, work).flatMap((id) => byId.get(id) ?? []),
     );
   }
-  const roots = namedAfter(files, (name) => byCard.has(name));
+  const roots = namedAfter(files, (name) => byCard.has(name) || started.has(name));
   if (!roots.length) return undefined;
-  const inInbox = new Set(files.filter((f) => f.file.endsWith('.md')).map((f) => f.file.slice(0, -'.md'.length)));
-  const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => [
-    ...Object.values(run.steps).flatMap((s) => (s.sent === undefined || !('card' in s.sent) ? [] : [s.sent.card])),
-    ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
-  ];
+  const inInbox = inboxNamesOf(files);
+  const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => onwardCards(inInbox, run);
   const looks = new Map<string, CardLook>();
   const queue = [...roots];
   for (let i = 0; i < queue.length; i++) {
@@ -675,20 +661,55 @@ export const startQueued = Effect.fn('startQueued')(function* (
 });
 
 /**
+ * Each run of a card's work (`cardWorkRuns`) with its phase, read from the status memory's rows alone (`statusSnapshot`): no run is listed
+ * or read whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
+ * Answers the rows too, which the waits walk.
+ * @param e The engine, which a phase judged now is read through.
+ * @param how The store's root, which a phase judged now is read at.
+ */
+const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
+  const { entries } = yield* statusSnapshot();
+  const rows = [...entries]
+    .map(([id, { row }]) => ({
+      id,
+      ...(row.from === null ? {} : { from: { inbox: row.from } }),
+      ...(row.startedBy === null ? {} : { startedBy: row.startedBy }),
+      createdAt: row.creationTimestamp,
+      phase: row.phase,
+    }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const door = (yield* RunDoor).runs;
+  const runs: CardRun[] = [];
+  for (const row of cardWorkRuns(rows)) {
+    const { phase, ...rest } = row;
+    if (phase !== null) {
+      runs.push({ ...rest, phase });
+      continue;
+    }
+    const run = yield* door.find(RunId.read(row.id));
+    const [judged] = run === undefined ? [] : yield* judgedNow(e, how.home, [run]);
+    if (judged !== undefined) runs.push({ ...rest, phase: judged.phase });
+  }
+  return { runs, rows } satisfies { runs: readonly CardRun[]; rows: readonly Worked[] };
+});
+
+/**
  * `nemia get cards`'s listing, each entry with its state (`inboxListing`): its cards and the tick's tries read through the Card door, the
- * factories that read, and each run a card was started from with its phase as the list judges it, through the informer `how.memo`
- * (`cardRuns`) — so a started card reads its run's phase, read now and never stored on the card. Reading a phase takes the engine, which
- * `inbox.store.ts` does not import.
+ * factories that read, and each run a card was started from with its phase as the run controller recorded it (`cardRunsObserved`) — so a
+ * started card reads its run's phase, never stored on the card. Reading a phase takes the engine, which `inbox.store.ts` does not import.
  */
 const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
   const door = yield* CardDoor;
   const entries = yield* entriesRead(how.memo.cards, how.verify);
   const tries = yield* door.tries.list();
-  const runs = yield* cardRuns(e, how);
+  const { runs, rows } = yield* cardRunsObserved(e, how);
   const factories = yield* readableFactories();
   const started = new Set(runs.flatMap((r) => (r.from?.inbox === undefined ? [] : [r.from.inbox])));
   const waiting = namedAfter(entries, (name) => started.has(name)).length
-    ? yield* waitingOf(entries, yield* (yield* RunDoor).runs.list(), requestReleased(e))
+    ? yield* Effect.gen(function* () {
+        const read = yield* waitedRunsRead(entries, rows);
+        return yield* waitingOf(entries, read.runs, requestReleased(e), undefined, read.started);
+      })
     : undefined;
   return inboxListing(entries, runs, tries, factories, yield* triggeringOf(entries, factories.values()), waiting);
 });
@@ -699,7 +720,7 @@ const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHo
  * @param memo The informer.
  */
 const inboxKey = Effect.fnUntraced(function* (memo: SummaryHow['memo']) {
-  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}`;
+  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}|${yield* statusHead()}`;
 });
 
 /**

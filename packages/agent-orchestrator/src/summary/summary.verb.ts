@@ -473,9 +473,9 @@ const NO_VIEWS: Views = new Map();
 /**
  * The runs of `all` that belong to some card's work: those started from a card (`from.inbox`), and each run a workflow node of one of
  * them started that carries no card of its own (`startedBy`), and so on.
- * @param all Every run the store lists.
+ * @param all Every run the store lists, or the rows the status memory holds of them.
  */
-const cardWorkRuns = <R extends { readonly id: string; readonly from?: unknown; readonly startedBy?: { readonly run: string } }>(
+export const cardWorkRuns = <R extends { readonly id: string; readonly from?: unknown; readonly startedBy?: { readonly run: string } }>(
   all: readonly R[],
 ) => {
   const inWork = new Set(all.filter((run) => run.from !== undefined).map((run) => run.id));
@@ -492,10 +492,9 @@ const cardWorkRuns = <R extends { readonly id: string; readonly from?: unknown; 
 
 /**
  * Each run of a card's work (`cardWork`): those started from it (`from.inbox`) and those its workflow nodes started, with its phase as
- * the list judges it, read through the informer `how.memo` as
- * `runsSummarized` reads it: the card's state once it has started (`cardState`). One listing gives both which runs name a card and their
- * phases, so a card whose run is listed always has its phase. A run that could not be judged reads `running`, as the list counts it
- * (`unjudgedFields`). Every listed run is kept in the informer, so a read of the inbox leaves the list's runs where they were.
+ * the list judges it now, read through the informer `how.memo` as `runsSummarized` reads it. It lists every run whole, so it is the read
+ * of a write that must judge now (resend), never of the cards list, which reads the status memory (`cardRunsObserved`). A run that could
+ * not be judged reads `running`, as the list counts it (`unjudgedFields`).
  */
 export const cardRuns = Effect.fn('cardRuns')(function* (e: Engine, { home, memo, verify }: SummaryHow) {
   const { git, read, all } = yield* listedThrough(e, memo, verify);

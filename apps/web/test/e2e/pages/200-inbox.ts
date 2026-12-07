@@ -67,7 +67,10 @@ async function searched(page: Page) {
 async function stated(page: Page) {
   const bar = page.getByRole('combobox', { name: 'Search the cards' });
   await bar.fill('state:');
-  const offered = page.getByRole('option').filter({ hasNotText: /\b0 cards$/ });
+  const offered = page
+    .getByRole('option')
+    .filter({ hasText: /^\s*state:/ })
+    .filter({ hasNotText: /\b0 cards$/ });
   await expectVisible(offered.first(), 'state: offers the phases that hold cards');
   const word = ((await offered.first().textContent()) ?? '')
     .replace(/^state:\s*/, '')

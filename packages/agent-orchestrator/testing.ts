@@ -53,7 +53,7 @@ import { agentFilesAt } from './src/agents/agents.store.ts';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile, type KeyTxn } from './src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { create } from './src/runs/marks.store.ts';
 import { openedRuns } from './src/runs/open-marks.store.ts';
 import { runsImported } from './src/runs/records.store.ts';
@@ -61,7 +61,9 @@ import { runFilesOf } from './src/runs/run-files.store.ts';
 import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
-import { frozenStepsAt, stepsFilesOf } from './src/frozen/steps.store.ts';
+import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
+import { frozenKey, frozenKeysOf, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
+import { frozenDir } from './src/record/places.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
@@ -590,6 +592,76 @@ export const freezeFolder = (root: string, dir: string) => {
  */
 export const stepsRecorded = (root: string, run: Pick<Run, 'stepsFiles'>) =>
   run.stepsFiles === undefined ? [] : [...frozenStepsAt(root, run.stepsFiles)];
+
+/** The keyspace compacted past everything written (two sweeps, no window) and its file rebuilt: whether it was. */
+const compactedThrough = (keyspace: Keyspace) =>
+  Effect.gen(function* () {
+    yield* keyspace.compact(0, Date.now());
+    yield* keyspace.compact(0, Date.now() + 1);
+    return yield* keyspace.shrink;
+  });
+
+/**
+ * The store `root`, a store of this release, written back as a store of the release before it: each record holds its steps inline
+ * (`workflow`) and names no digest of them, the frozen folders of the steps and the key that says the store was converted are gone,
+ * and the file is compacted and rebuilt so it is the size such a store was. What a measure of the conversion at open starts from.
+ * @param root The store's root folder.
+ */
+export const formerStore = (root: string) =>
+  Effect.runSync(
+    Effect.gen(function* () {
+      const keyspace = keyspaceNow(root);
+      const hexes = new Set<string>();
+      let written = 0;
+      for (const key of yield* keyspace.keys(RUNS_PREFIX)) {
+        const held = yield* keyspace.get(key);
+        const raw: Record<string, unknown> = JSON.parse(held?.value ?? '{}');
+        const { stepsFiles, ...rest } = raw;
+        if (held === undefined || typeof stepsFiles !== 'string') continue;
+        hexes.add(stepsFiles);
+        const workflow = JSON.parse(fs.readFileSync(path.join(frozenDir(root, stepsFiles), STEPS_FILE), 'utf8'));
+        const named = (field: string) => (typeof rest[field] === 'string' ? String(rest[field]) : undefined);
+        const agents = rest.agentFiles;
+        yield* keyspace.write(key, {
+          verb: 'update',
+          expected: held.revision,
+          value: JSON.stringify({ ...rest, workflow }),
+          points: frozenKeysOf({
+            workflow: named('workflowFiles'),
+            carried: named('carriedFiles'),
+            dependencies: named('dependencyFiles'),
+            steps: undefined,
+            agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
+          }),
+        });
+        written += 1;
+      }
+      for (const hex of hexes) {
+        yield* keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' });
+        fs.chmodSync(frozenDir(root, hex), 0o755);
+        fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
+      }
+      yield* keyspace.write(STEPS_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }).pipe(Effect.ignore);
+      fs.rmSync(path.join(root, 'db', 'state.db.before-steps'), { force: true });
+      yield* compactedThrough(keyspace);
+      return written;
+    }),
+  );
+
+/**
+ * The store `root` once the compaction has passed everything written and the file is rebuilt: whether it was, and how many records still
+ * hold their steps inline.
+ * @param root The store's root folder.
+ */
+export const compactedStore = (root: string) =>
+  Effect.runSync(
+    Effect.gen(function* () {
+      const keyspace = keyspaceNow(root);
+      const shrunk = yield* compactedThrough(keyspace);
+      const { records } = yield* keyspace.list(RUNS_PREFIX);
+      return { shrunk, inline: records.filter((record) => record.value.includes('"workflow":[')).length };
+    }),
+  );
 
 /**
  * The steps the run `id` froze, as its record at `root` names them (`stepsRecorded`).

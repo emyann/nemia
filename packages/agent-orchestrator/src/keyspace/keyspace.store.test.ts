@@ -522,6 +522,20 @@ describe('a copy of the file and its rebuilding', () => {
     assert.equal(await Effect.runPromise(held.get('/registry/runs/b')), undefined, 'the copy holds the keyspace as it was copied');
   });
 
+  test('compaction empties the text a row kept of the value it replaced, so a record made smaller gives back its first version', async () => {
+    const file = fileOf();
+    const ks = await Effect.runPromise(keyspaceAt(file));
+    const first = await Effect.runPromise(ks.write('/registry/runs/a', create('x'.repeat(5000))));
+    await Effect.runPromise(ks.write('/registry/runs/a', update('small', first.revision)));
+    await Effect.runPromise(ks.compact(0, T0));
+    await Effect.runPromise(ks.compact(0, T0 + 1));
+    const db = new DatabaseSync(file, { readOnly: true });
+    const kept = db.prepare('SELECT SUM(LENGTH(old_value)) AS bytes FROM kine').get();
+    db.close();
+    assert.equal(kept?.bytes, 0, 'no row keeps the replaced text');
+    assert.equal((await Effect.runPromise(ks.get('/registry/runs/a')))?.value, 'small');
+  });
+
   test('shrink rebuilds the file and every record reads as it did', async () => {
     const ks = await Effect.runPromise(keyspaceAt(fileOf()));
     await Effect.runPromise(ks.write('/registry/runs/a', create('1')));

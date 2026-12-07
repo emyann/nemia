@@ -328,7 +328,11 @@ const liveUnder = (prefix: string) =>
     return rows.map(recordOf).sort(byKey);
   });
 
-/** Kine's compaction of the rows in `(from, to]`: each row they supersede and each tombstone among them deleted. */
+/**
+ * Kine's compaction of the rows in `(from, to]`: each row they supersede and each tombstone among them deleted, and the text each row
+ * that is left kept of the value it replaced (`old_value`, which nothing reads) emptied, so a record rewritten smaller gives back what
+ * its first version took.
+ */
 const compactRange = (from: number, to: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -349,6 +353,7 @@ WHERE kv.id IN (
 		kd.id > ${from} AND
 		kd.id <= ${to}
 )`;
+    yield* sql`UPDATE kine SET old_value = '' WHERE id > ${from} AND id <= ${to} AND old_value != ''`;
     const held = yield* sql`SELECT 1 FROM kine WHERE name = ${COMPACT_KEY}`;
     if (held.length === 0)
       yield* sql`INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value)

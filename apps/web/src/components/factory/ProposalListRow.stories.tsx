@@ -53,6 +53,9 @@ export const ProposedByAnAgentFromARun: Story = {
     await expect(step?.textContent).toBe('implement');
     await expect(step?.getAttribute('href')).toBe(`/factories/${FACTORY}/runs/board-a-story-r2d2/steps/implement`);
     await expect(canvasElement.querySelector('[data-actor="agent"]')).not.toBeNull();
+    const labels = [...canvasElement.querySelectorAll('[data-who-label]')].map((label) => Math.round(label.getBoundingClientRect().left));
+    await expect(labels).toHaveLength(2);
+    await expect(new Set(labels).size).toBe(1);
   },
 };
 

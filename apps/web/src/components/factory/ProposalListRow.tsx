@@ -37,17 +37,23 @@ function Actor({ name, agent }: { name: string; agent: boolean }) {
 function ProposedBy({ factory, by }: { factory: string; by: ProposalListed['status']['proposedBy'] }) {
   const step = by.agent !== undefined && by.run !== undefined && by.step !== undefined ? { run: by.run, name: by.step } : undefined;
   return (
-    <span data-proposed-by className="inline-flex flex-col items-end gap-0.5">
+    <span data-proposed-by className="contents">
+      <span data-who-label className="text-on-surface-variant">
+        proposed
+      </span>
       <Actor name={by.agent ?? by.user ?? OWNER_USER} agent={by.agent !== undefined} />
       {step && (
-        <TextLink
-          to="/factories/$factory/runs/$runId/steps/$step"
-          params={{ factory, runId: step.run, step: step.name }}
-          className="inline-flex items-center gap-1.5 text-on-surface-variant"
-        >
-          <Glyph name="step" size={14} />
-          {step.name}
-        </TextLink>
+        <>
+          <span aria-hidden="true" />
+          <TextLink
+            to="/factories/$factory/runs/$runId/steps/$step"
+            params={{ factory, runId: step.run, step: step.name }}
+            className="inline-flex items-center gap-1.5 text-on-surface-variant"
+          >
+            <Glyph name="step" size={14} />
+            {step.name}
+          </TextLink>
+        </>
       )}
     </span>
   );
@@ -63,15 +69,19 @@ function Judged({ status }: { status: ProposalListed['status'] }) {
   const declined = status.declinedBy;
   if (approved)
     return (
-      <span data-judged="approved" className="inline-flex items-center gap-2">
-        <span className="text-on-surface-variant">approved</span>
+      <span data-judged="approved" className="contents">
+        <span data-who-label className="text-on-surface-variant">
+          approved
+        </span>
         <Actor name={approved.agent ?? approved.user ?? OWNER_USER} agent={approved.by === 'rule' && approved.agent !== undefined} />
       </span>
     );
   if (declined || DECLINED.includes(status.phase))
     return (
-      <span data-judged="declined" className="inline-flex items-center gap-2">
-        <span className="text-on-surface-variant">declined</span>
+      <span data-judged="declined" className="contents">
+        <span data-who-label className="text-on-surface-variant">
+          declined
+        </span>
         {declined ? (
           <Actor name={declined.agent ?? declined.user ?? OWNER_USER} agent={declined.agent !== undefined} />
         ) : (
@@ -146,10 +156,10 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
         <time dateTime={proposal.metadata.creationTimestamp} className="text-on-surface">
           {timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}
         </time>
-        <span className="inline-flex items-start gap-2">
-          proposed <ProposedBy factory={factory} by={proposal.status.proposedBy} />
-        </span>
-        <Judged status={proposal.status} />
+        <div data-proposal-who className="grid grid-cols-[auto_auto] items-center justify-items-start gap-x-2 gap-y-0.5">
+          <ProposedBy factory={factory} by={proposal.status.proposedBy} />
+          <Judged status={proposal.status} />
+        </div>
       </Body>
     </li>
   );

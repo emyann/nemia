@@ -81,6 +81,7 @@ import {
   McpServer,
   McpServerList,
   Proposal,
+  ProposalList,
   type McpServerWrite,
   Run,
   RunApproved,
@@ -880,6 +881,14 @@ export const proposals = {
       );
       return { metadata, columnDefinitions, items: rows };
     }),
+  /**
+   * Every proposal of the factory `namespace` as the JSON list serves it, every page: each without its objects' specs, with
+   * the lines its changes add and remove.
+   */
+  list: (namespace: string) =>
+    everyPage((asked) =>
+      call((c) => c.proposals.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(ProposalList)),
+    ),
   get: (namespace: string, name: string) => call((c) => c.proposals.get({ params: { namespace, name } }), read(Proposal)),
   /** The proposal `name` approved, the person's: answers it as it then reads, applied where it applies at approval. */
   approve: (namespace: string, name: string) =>

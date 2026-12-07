@@ -345,7 +345,7 @@ export const storeStep = Effect.fn('storeStep')(function* (
   const read = passRead(home, e, runs, config, standing, yield* passRevisions());
   const { counted, waiting } = yield* waitingJudged(e, ws, judging, read, ran.runs);
   kept(ws, judging);
-  if (waiting.length > 0) yield* observed(e, ws, waiting, judging, new Set());
+  if (waiting.length > 0) yield* observed(e, ws, waiting, judging, verify, new Set());
   const released = releasedThrough(e, passParents());
   yield* withinEffect('act', assigneesEnded(e, home, ws));
   const inbox = yield* inboxOfStep(ws, released);

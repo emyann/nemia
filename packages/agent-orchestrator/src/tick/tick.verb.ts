@@ -266,7 +266,7 @@ const steppedOnce = Effect.fn('pass')(function* (engine: Engine, ws: WorkingSet,
   const open = plan.ids === 'open' || plan.engine ? new Set([...(yield* door.opened()), ...ws.runs.keys()]) : new Set<string>();
   const named = plan.engine ? yield* followedEngine(e, ws, open) : [];
   const ids = [...new Set([...(plan.ids === 'open' ? open : plan.ids), ...named])];
-  const reconcile = yield* reconciled(e, ws, ids);
+  const reconcile = yield* reconciled(e, ws, ids, given.verify);
   const store: StoreStepped = plan.store || reconcile.signal ? yield* storeStep(e, ws, given) : {};
   ws.stood = undefined;
   const runs = [...ws.reported.values()].sort((a, b) => a.run.id.localeCompare(b.run.id));

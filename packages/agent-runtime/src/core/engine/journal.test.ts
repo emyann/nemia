@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Journal, type JournalError } from './journal.ts';
+import { Journal, journalReader, type JournalError } from './journal.ts';
 import { fold, type Event, type Usage } from '../domain.ts';
 import { HarnessArgsSchema, type StoredEvent } from '../event-schema.ts';
 import type { HarnessArgs } from '../../harness/args.ts';
@@ -153,6 +153,7 @@ describe('a board on files is read for what was appended alone: by a pass, a vie
       ),
     );
     const ops = Journal.filesOps(board);
+    ops.warm?.(['t1']);
     const file = path.join(board, 'tasks', 't1.jsonl');
     const first = await costOf(ops);
     assert.equal(first.bytes, sizeOf(file), 'the first read reads the whole journal');
@@ -817,6 +818,7 @@ test('the stored schema names every field of every event, of the harness argumen
 const cursorStore = async () => {
   const dir = root();
   const ops = Journal.filesOps(dir);
+  ops.warm?.(['t1']);
   await Effect.runPromise(ops.append('t1', filedAt('2026-01-01T00:00:00Z')));
   for (const at of ['2026-01-01T00:00:01Z', '2026-01-01T00:00:02Z']) await Effect.runPromise(ops.append('t1', ev('starting', at)));
   const file = path.join(dir, 'tasks', 't1.jsonl');
@@ -925,5 +927,52 @@ describe("the files store refuses by itself, under the feed's lock, a second fil
   test('an entry to a task with no journal is refused not-filed, and no journal is made', async () => {
     assert.equal(await appended('b', ev('starting', '2026-01-01T00:00:02Z')), 'not-filed');
     assert.equal(fs.existsSync(path.join(board, 'tasks', 'b.jsonl')), false);
+  });
+});
+
+describe('the files store keeps only the journals the engine names warm', () => {
+  const planted = () => {
+    const dir = root();
+    const files = ['a', 'b', 'c', 'd', 'e'].map((id) => path.join(dir, `${id}.jsonl`));
+    for (const f of files) fs.writeFileSync(f, JSON.stringify({ kind: 'filed' }) + '\n' + JSON.stringify({ kind: 'spawned' }) + '\n');
+    return files;
+  };
+  const sizeOf = (file: string) => fs.statSync(file).size;
+  const bytesOf = (read: () => unknown) => {
+    const before = ioCounts().bytesRead;
+    read();
+    return ioCounts().bytesRead - before;
+  };
+  test('with nothing warmed, no journal is kept and each read costs the whole file', () => {
+    const files = planted();
+    const reader = journalReader();
+    for (const f of files) reader.read(f);
+    assert.equal(reader.held(), 0);
+    const [first] = files;
+    assert.ok(first);
+    assert.equal(
+      bytesOf(() => reader.read(first)),
+      sizeOf(first),
+    );
+  });
+  test('a warm journal is read for what was appended alone, and warming none drops it', () => {
+    const [a] = planted();
+    assert.ok(a);
+    const reader = journalReader();
+    reader.warm([a]);
+    reader.read(a);
+    assert.equal(
+      bytesOf(() => reader.read(a)),
+      0,
+    );
+    const size = sizeOf(a);
+    fs.appendFileSync(a, JSON.stringify({ kind: 'input' }) + '\n');
+    assert.equal(
+      bytesOf(() => reader.read(a)),
+      sizeOf(a) - size,
+    );
+    assert.equal(reader.held(), 1);
+    reader.warm([]);
+    assert.equal(reader.held(), 0);
   });
 });

@@ -1,0 +1,91 @@
+/**
+ * What a run keeps of the frozen store (`contracts/frozen-keep.contract.ts` types each function here): the key of each frozen record a
+ * run's record points to, whether a run is at work, what the conversion does with a run written before the store, and what the sweep does
+ * with each thing it finds in it (`contracts/frozen-sweep.contract.ts`). Pure.
+ */
+import type { FrozenLetGo } from '../../contracts/frozen-sweep.contract.ts';
+import type { ConversionOf, FrozenKeysOf, FrozenNamed, RunAtWork, TaskSeen } from '../../contracts/frozen-keep.contract.ts';
+import type { Run } from '../record/record.ts';
+
+/** Where every frozen record is: a record's key is the hex of its content beneath it. */
+const FROZEN_PREFIX = '/registry/frozen/';
+
+/** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
+export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
+
+/**
+ * The key of the frozen record of the content under `hex`.
+ * @param hex The hex of the content's digest.
+ */
+export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
+
+/**
+ * The digests a run's record names, as `frozenKeysOf` reads them: none of its agents where it does not hold `agentFiles`, which is the
+ * mark of a record kept in the frozen store.
+ * @param run The run, or the fields of it that name frozen content.
+ */
+const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
+  ({
+    workflow: run.workflowFiles,
+    carried: run.carriedFiles,
+    dependencies: run.dependencyFiles,
+    agents: run.agentFiles === undefined ? undefined : Object.values(run.agentFiles),
+  }) satisfies FrozenNamed;
+
+/**
+ * The keys of the frozen records a run's record points to: each digest it names (a key named twice is pointed to once, by the
+ * keyspace), and none while its record is not converted.
+ * Written with a local `agents` read through `?? []`, which tsverify models, where a spread of the narrowed field it does not.
+ * @param named The digests the record names (`frozenNamedOf`).
+ * @public
+ */
+export const frozenKeysOf: FrozenKeysOf = (named) => {
+  if (named.agents === undefined) return [];
+  const agents = named.agents ?? [];
+  const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
+  return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
+};
+
+/**
+ * A write of a run's record given the keys of the frozen records it points to (`frozenKeysOf`): the keyspace replaces a key's pointers on
+ * each write, so every write of the record carries them all.
+ * @param write The write, as `create` or `overwrite` makes it.
+ * @param run The run whose record it is.
+ */
+export const pointing = <W extends object>(write: W, run: Run) => ({ ...write, points: frozenKeysOf(frozenNamedOf(run)) });
+
+/**
+ * Whether a run is at work: any task of it — a step's session or a check, its id the run's then a dash — has not settled.
+ * @param run The run's id.
+ * @param tasks The tasks the tick read on this pass.
+ */
+export const runAtWork: RunAtWork = (run, tasks) => tasks.some((t: TaskSeen) => t.id.startsWith(run + '-') && !t.settled);
+
+/**
+ * What the conversion does with a run on this pass.
+ * @param run Whether the run's record is converted, whether its own copies of before are left, and whether it is at work.
+ */
+export const conversionOf: ConversionOf = (run) => {
+  if (!run.converted) return 'convert';
+  if (!run.copiesLeft) return 'none';
+  return run.atWork ? 'wait' : 'aside';
+};
+
+/**
+ * How long content is kept after it was last kept, named by a run or not: a start writes its content before the run's record that
+ * points to it. A day, as the File door's.
+ */
+export const FROZEN_KEPT_FOR = 24 * 60 * 60 * 1000;
+
+/**
+ * What the sweep does with one thing it finds in the frozen store: a record past its grace is tried for deletion (the keyspace refuses
+ * while a run names it), a folder no record names is removed once past its grace, a folder moved aside at once.
+ * @param seen The thing found: a record and when it was last kept, a folder no record names and when it was written, or one moved aside.
+ * @param now The time now, in milliseconds.
+ * @param keptFor The grace, in milliseconds.
+ */
+export const frozenLetGo: FrozenLetGo = (seen, now, keptFor) => {
+  if (seen.kind === 'aside') return 'remove';
+  if (seen.kind === 'record') return now - seen.keptAt >= keptFor ? 'delete' : 'keep';
+  return now - seen.writtenAt >= keptFor ? 'remove' : 'keep';
+};

@@ -233,6 +233,14 @@ rm "$S"/node_modules; git worktree remove "$S"
   5. **To roll back,** `nemia upgrade <an older tag>`: a tag built already at the same commit is switched to without a rebuild. A tag
      moved since it was built is refused: tag the new commit with a new name.
   6. Old releases stay under `releases/` until removal by rule lands. Leave them.
+  7. **A release that moves what runs freeze** (`frozen/<hex>/`, shared by every run) converts the store on its first passes. Before the
+     upgrade copy the database and take the store's size (`du -sk ~/.agent-workflows`). The first pass after it converts every run
+     once, tens of seconds for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps
+     its own copies until the task settles. Once `/registry/conversions/frozen` is written (`nemia get` the key, or the log line
+     `frozen store: 0 runs converted, 0 moved aside, 0 waiting`), `imported/frozen/<id>/` holds the old copies, which you remove: they
+     are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
+     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
+     `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Nothing is published to npm.
   1. Every pull request into main carries one release label: `breaking`, `feature`, `fix`, `docs` or `internal`. The

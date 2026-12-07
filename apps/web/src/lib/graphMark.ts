@@ -6,8 +6,12 @@
  * The layout reads the graph alone, never a run's states, so a workflow and a run of it are drawn on one layout, whole and at its natural
  * width: nothing is folded. The columns are `layers`' (`lib/layout.ts`), a node standing right of every node it waits on.
  */
+import type { GraphColumnOf } from '../../contracts/graph-column.contract.ts';
 import type { MarkEdge, MarkLayout, MarkLayoutOf, MarkLineOf, MarkNode, MarkPoint, MarkSize } from '../../contracts/graph-mark.contract.ts';
+import type { ObjectGraph } from 'objects';
+import type { GraphEdge, RunGraph } from './api/graph.ts';
 import type { RunView } from './api/judged.ts';
+import type { Frozen } from './frozen.ts';
 import { columnsOf } from './markColumns.ts';
 import { loopLevels, loopPath, orderPath } from './markPaths.ts';
 import { stepState } from './status.ts';
@@ -35,14 +39,15 @@ export const flowSteps = (run: {
   }));
 
 /**
- * What each size draws by, in pixels: the column pitch `px`, the row pitch `py`, the node's scale `k` and its half-size in whole
- * pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its names
- * `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
+ * What each size draws by, in pixels: the column pitch `px` (at S it holds a step's name of nine letters, `implement`, and the gap of eight
+ * pixels between two names: `namesApart` in `contracts/graph-mark.contract.ts`), the row pitch `py`, the node's scale `k` and its
+ * half-size in whole pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its
+ * names `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
  * pitch where each row's names stand at its nodes' side.
  */
 export const GEOMETRY = {
   xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, gap: 4, near: 14 },
-  s: { px: 60, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
+  s: { px: 84, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
   m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40 },
 } as const satisfies Record<MarkSize, object>;
 
@@ -129,6 +134,43 @@ export const markLayout: MarkLayoutOf = (nodes, edges, size) => {
   const layout: MarkLayout = { points, lines: columns === null ? [] : lines, width: right, height, cycle };
   return layout;
 };
+
+/**
+ * The graph's edges a run draws or lays out: every kind but an input's, which no graph draws; null for a graph listed without them.
+ * @param graph The graph a run or a workflow serves.
+ */
+export const drawnEdges = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined) =>
+  Array.isArray((graph as { edges?: unknown } | undefined)?.edges)
+    ? ((graph as Frozen<ObjectGraph>).edges.filter((edge) => edge.kind !== 'input') as GraphEdge[])
+    : null;
+
+/**
+ * The nodes a graph is drawn from: the graph's own where it serves them, else a run's steps.
+ * @param graph The graph a run or a workflow serves.
+ * @param steps The run's steps, for a graph listed without nodes.
+ */
+export const markNodesOf = (graph: Frozen<ObjectGraph> | Frozen<RunGraph> | undefined, steps: ReadonlyArray<{ name: string }>) => {
+  const served = (graph as Partial<Frozen<ObjectGraph>> | undefined)?.nodes;
+  const nodes: Array<MarkNode & { forEach?: string }> = Array.isArray(served)
+    ? served.map((node) => ({ name: node.name, kind: node.kind, word: node.workflow ?? node.name, forEach: node.forEach }))
+    : steps.map((step) => ({ name: step.name, kind: 'step' as const, word: step.name }));
+  return nodes;
+};
+
+/**
+ * How wide a run's graph is drawn at `size`, in whole pixels: the width `GraphMark` lays it out at.
+ * @param run The run's graph and steps.
+ * @param size How large it is drawn.
+ */
+export const markWidthOf = (run: { graph: Frozen<RunGraph>; steps: ReadonlyArray<{ name: string }> }, size: MarkSize) =>
+  Math.ceil(markLayout(markNodesOf(run.graph, run.steps), drawnEdges(run.graph), size).width);
+
+/**
+ * How wide the runs table's graph column is: as wide as the widest graph, so every graph is whole and the columns line up. Proved by
+ * `contracts/graph-column.contract.ts`.
+ * @param widths Each row's graph width, in pixels.
+ */
+export const graphColumn: GraphColumnOf = (widths) => widths.find((one) => widths.every((other) => other <= one)) ?? 0;
 
 /**
  * How a line is drawn (rule C): ink alone without a run; with one, solid and in the walked ink where the run has gone, a loop gone

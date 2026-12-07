@@ -1,7 +1,8 @@
 /**
- * The one chip a runs-page row draws for what its run does now: where its step stands (`nowStandsOf`), the chip's colour by that and by
- * whether the row waits on a person (`chipTone`, proved by `contracts/now-chip.contract.ts`), the kit's tag each colour is drawn as
- * (`CHIP_TAG`), and how many runs of the page wait on a run or its checkout (`waitersOf`). Pure.
+ * The chip a line draws for what its run does now, and the tone a card takes its edge and ground in: where its step stands
+ * (`nowStandsOf`), the chip's colour by that and by whether the row waits on a person (`chipTone`, proved by
+ * `contracts/now-chip.contract.ts`), the kit's tag each colour is drawn as (`CHIP_TAG`), and how many runs of the page wait on a run or
+ * its checkout (`waitersOf`). Pure.
  */
 import type { WaitOn } from 'objects';
 import type { ChipTone, ChipToneOf, NowCase, NowStands } from '../../contracts/now-chip.contract.ts';

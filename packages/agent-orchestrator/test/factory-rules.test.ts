@@ -17,7 +17,7 @@ import type { Effect } from 'effect';
 import { clearFactories, runFolderNames } from '../testing.ts';
 import { factoriesNow, recordText } from '../testing.ts';
 import { factoryKey } from '../src/factory/door/index.ts';
-import { keysUnder, runRecord } from '../testing.ts';
+import { agentDirOf, keysUnder, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -33,7 +33,6 @@ import { FACTORY_WORDS, factoryInstruction, factoryRules, runWith as runEngine, 
 import { addFactoryAt, attachWorkflowAt, readFactoryAt, setInstructionAt } from '../testing.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { factoryTyped } from './factory-typed.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { WORKFLOWS_STEP } from '../src/workflows/workflows.verb.ts';
 import { clearRules, readRules, rulesAt, writeRules } from '../src/factory/rules/rules.store.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -80,8 +79,7 @@ const started = (here: { repo: string; dev: string }, brief: string, factory?: s
 const frozen = (id: string) => (runRecord(ROOT, id).workflow ?? []) satisfies readonly StepSpec[];
 
 /** The prompt rendered for a step of a run at its start. */
-const promptOf = (run: Parameters<typeof agentFilesDir>[1], step: string) =>
-  fs.readFileSync(path.join(agentFilesDir(ROOT, run, step), 'prompt.md'), 'utf8');
+const promptOf = (run: { id: string }, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, run.id, step), 'prompt.md'), 'utf8');
 
 /** The runs written under the store. */
 const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];

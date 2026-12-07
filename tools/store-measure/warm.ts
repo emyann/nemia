@@ -300,6 +300,10 @@ const DAEMON_ROWS: [string, (m: WarmMeasure) => string][] = [
         ? `${one(m.daemon.filled.ms)}, ${readsIn(m.daemon.filled.reads)}, ${one(m.daemon.filled.heapMb)}, ${one(m.daemon.filled.maxRssMb)}`
         : '—',
   ],
+  [
+    'frozen conversion: ms, disk reads',
+    (m) => (m.daemon?.converted ? `${one(m.daemon.converted.ms)}, ${readsIn(m.daemon.converted.reads)}` : '—'),
+  ],
   ['start: first answer, ms', (m) => (m.daemon?.firstAnswerMs == null ? '—' : one(m.daemon.firstAnswerMs))],
   [
     'sessions started (of wanted), ms',

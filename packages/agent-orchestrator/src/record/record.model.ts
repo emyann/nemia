@@ -328,18 +328,32 @@ const runFields = {
    */
   cards: Schema.optional(Schema.Array(Schema.String)),
   /**
-   * The digest's hex of the run's own copy of its workflow folder (`workflowFilesDir` in frozen.store.ts), which its next filings take:
-   * every check and session is told the folder as `WF_WORKFLOW_FILES`. Taken at `nemia start` (`freezeWorkflowFiles`) and again wherever
+   * The digest's hex of the run's workflow folder, kept once in the store (`frozenDir` in frozen.store.ts: `frozen/<hex>`, shared
+   * and read-only), which its next filings take:
+   * every check and session is told the folder as `WF_WORKFLOW_FILES`. Kept at `nemia start` (`FrozenDoor`) and again wherever
    * the run's pins move (`renderAgain`), so a check line and the scripts it runs are the one revision. Absent on a run started before
    * the copy was taken.
    */
   workflowFiles: Schema.optional(Schema.String),
   /**
-   * The digest's hex of the run's own copy of the carried folder beside its workflow's (`carriedFilesDir` in frozen.store.ts): every check
+   * The digest's hex of the carried folder beside its workflow's, kept once in the store (`frozenDir` in frozen.store.ts): every check
    * and session is told it as `WF_CARRIED_FILES`. Taken with `workflowFiles`, at `nemia start` and wherever the run's pins move
    * (`renderAgain`); absent where no `carried/` stands beside the workflow's folder.
    */
   carriedFiles: Schema.optional(Schema.String),
+  /**
+   * The digest's hex of the plugin of the skills the run's repository's dependencies ship, kept once in the store (`frozen/<hex>`): where
+   * no harness lists a skill that sits in `node_modules`, so `nemia start` copies them. Absent where the run has none.
+   */
+  dependencyFiles: Schema.optional(Schema.String),
+  /**
+   * The digest's hex of each step's rendered agent folder (its prompt and its plugin), by step name, kept once in the store
+   * (`frozen/<hex>`).
+   * `renderAgain` writes new content under a new digest and moves the step's hex here. Holding this field, `{}` where no step renders an
+   * agent, is what says the record is kept in the frozen store: the run's record then points to the key of each digest it names, and a
+   * record without it points to none (`frozenKeysOf`).
+   */
+  agentFiles: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /**
    * The digest's hex of the run's own copy of its factory's home (`homeFilesDir` in frozen.store.ts), the tree's `home/` taken at
    * `nemia start`: the folder each local session of the run starts in, its workspace added beside it (`sessionStart`).

@@ -856,6 +856,7 @@ test(
 
 /** The runs in flight, a table that ends its cut frame, and the interactive row at its foot. */
 const FLIGHT = 'run-flighttable--in-flight';
+const SCROLLING_FOOT = 'look-cutframe--table-of-rows-that-open';
 const FOOT_ROW = '[data-framed-end] tbody > tr[data-interactive]:last-child';
 
 /**
@@ -900,7 +901,7 @@ test(
   async () => {
     const page = await open(FLIGHT, 'dark', { still: true });
     const classic = await launch('classic');
-    const barred = await openStory(classic, served.at, 'dark', FLIGHT, { still: true });
+    const barred = await openStory(classic, served.at, 'dark', SCROLLING_FOOT, { still: true });
     try {
       await edgesOf(page, '[data-cut-frame]');
       litToTheCut(await footOf(page, 'foot-rest', true), await footOf(page, 'foot-lit', false), 'with no scroll bar');
@@ -911,9 +912,6 @@ test(
         return found;
       });
       assert.deepEqual(clipped, [], 'nothing from the row out to its frame is clipped, so its focus ring is drawn whole');
-      await barred.locator('[data-cut-frame]').evaluate((frame) => {
-        (frame.parentElement as HTMLElement).style.width = '700px';
-      });
       await edgesOf(barred, '[data-cut-frame]');
       await barred.locator('[data-framed-end]').evaluate((box) => {
         box.scrollLeft = 150;

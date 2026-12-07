@@ -187,6 +187,12 @@ const markLayoutSpec = spec<(nodes: readonly MarkNode[], edges: readonly MarkEdg
       description: 'At s and m every node is named',
       condition: ({ input: [, , size], output }) => size === 'xs' || output.points.every((point) => point.label !== 'none'),
     },
+    namesApart: {
+      description:
+        'At s two nodes of one row stand a column pitch of 84 pixels apart for each column between them: it holds a name of nine letters and the gap of eight pixels, so neighbouring names do not touch',
+      condition: ({ input: [, , size], output }) =>
+        size !== 's' || output.points.every((p) => output.points.every((q) => p.row !== q.row || p.column >= q.column || q.x - p.x >= 84)),
+    },
     aSideNameOnlyAtS: {
       description: 'Only at s is a node named at its side',
       condition: ({ input: [, , size], output }) => size === 's' || output.points.every((point) => point.label !== 'side'),

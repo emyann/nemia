@@ -145,7 +145,7 @@ describe('a long brief is kept once by the tasks that share it, read back key fo
       'in its place',
     );
   });
-  s.test('a cold read of a task that names a body counts the body read; a second read reads nothing', async () => {
+  s.test('a cold read of a task that names a body counts the body read; a second read reads the journal again and no body', async () => {
     const reading = Effect.flatMap(Journal, (j) =>
       Effect.gen(function* () {
         const before = ioCounts();
@@ -155,9 +155,9 @@ describe('a long brief is kept once by the tasks that share it, read back key fo
         return [between.reads - before.reads, ioCounts().reads - between.reads];
       }),
     );
-    const [cold, warm] = await run(Journal.files(dir), reading);
+    const [cold, again] = await run(Journal.files(dir), reading);
     assert.equal(cold, 1 + 3, 'the journal and its three bodies: two parts and the schema');
-    assert.equal(warm, 0);
+    assert.equal(again, 1, 'the journal again, no body: the resolver keeps each text once, by its sha256');
   });
   s.test('a nudge that repeats the answer beside it is one body, named by both lines', async () => {
     await run(

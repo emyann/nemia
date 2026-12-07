@@ -468,6 +468,7 @@ export function dropStoredRun(id: string) {
     'for (const name of t.askNames(root, input)) t.dropAsk(root, input, name); for (const marker of t.markerKeys(root, input)) t.dropMarker(root, input, marker); t.dropRecord(root, t.runKey(input));',
     id,
   );
+  takeBackFrozen();
 }
 
 /**
@@ -487,6 +488,23 @@ export function takeBackRuns(before: readonly string[]) {
   const runsDir = path.join(store!, 'runs');
   for (const file of fs.existsSync(runsDir) ? fs.readdirSync(runsDir) : [])
     if (made.some((id) => file === id || file.startsWith(`${id}.`))) fs.rmSync(path.join(runsDir, file), { recursive: true, force: true });
+  takeBackFrozen();
+}
+
+/**
+ * The frozen content no run names now taken back by hand: each record under `/registry/frozen/` the keyspace lets go of (it refuses one a
+ * run still names), and its folder under `frozen/`. What a run a page started froze, which the daemon's sweep removes only once
+ * a day has passed since it was last kept: the e2e drops it at once.
+ */
+function takeBackFrozen() {
+  const kept = JSON.parse(
+    inApi(
+      "for (const key of t.keysUnder(root, '/registry/frozen/')) t.dropRecord(root, key); return JSON.stringify(t.keysUnder(root, '/registry/frozen/').map((key) => key.slice('/registry/frozen/'.length)));",
+    ),
+  ) as string[];
+  const frozenDir = path.join(store!, 'frozen');
+  for (const hex of fs.existsSync(frozenDir) ? fs.readdirSync(frozenDir) : [])
+    if (!kept.includes(hex)) fs.rmSync(path.join(frozenDir, hex), { recursive: true, force: true });
 }
 
 /** The store's folders a link's claim and a pairing write: each file added is taken back, and a folder that was not there removed. */

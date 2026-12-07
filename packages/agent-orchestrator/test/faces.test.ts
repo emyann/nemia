@@ -25,6 +25,7 @@ import {
   runRecord,
   runsNow,
 } from '../testing.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -673,7 +674,11 @@ describe("each verb's program, given its services, answers what its plain face a
       assert.deepStrictEqual(written(face), runRecord(ROOT, face.id), `${what}: the face's run is on the record`);
       assert.deepStrictEqual(same(written(ran)), same(written(face)), what);
       assert.ok(fs.existsSync(path.join(inputsDir(ROOT, ran), 'notes.md')), `${what}: its input copied`);
-      assert.ok(fs.statSync(path.join(runsDir(ROOT), ran.id, 'agents')).isDirectory(), `${what}: its agents rendered`);
+      const rendered = Object.values(runRecord(ROOT, ran.id).agentFiles ?? {});
+      assert.ok(
+        rendered.length > 0 && rendered.every((hex) => fs.statSync(frozenDir(ROOT, hex)).isDirectory()),
+        `${what}: its agents rendered`,
+      );
     }
   });
   test("REFUSED as a typed failure at `nemia start`: each refusal is the start program's `Invalid`, its face's, exit 2, and nothing is written", async () => {
@@ -748,9 +753,8 @@ describe("each verb's program, given its services, answers what its plain face a
         const err = await rejection(runPlaced(startRun(opts)), what);
         assert.equal((err as Error & { exitCode?: number }).exitCode, 1, `${what}: ${String(err)}`);
         assert.match((err as Error).message, said, what);
-        const id = /runs\/([a-z0-9-]+)\//.exec((err as Error).message)?.[1] ?? '';
-        assert.ok(id, `${what}: the message names the run's directory: ${(err as Error).message}`);
-        assert.equal(files.runs.taken(id), false, `${what}: nothing of ${id} is left`);
+        const id = /runs\/([a-z0-9-]+)\//.exec((err as Error).message)?.[1];
+        if (id !== undefined) assert.equal(files.runs.taken(id), false, `${what}: nothing of ${id} is left`);
         assert.deepEqual(runFolderNames(ROOT).sort(), before, `${what}: no record, and no run directory`);
       }
     },

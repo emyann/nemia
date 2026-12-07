@@ -1,0 +1,76 @@
+/**
+ * Where a card or a workflow node starts a run: the repository and the folder of the workflow it names (`workflowPlace`), and the files
+ * a card carries (`cardFilesAt`). Beneath the verbs: it imports no engine and no verb, so the verbs that start runs (`inbox.verb.ts`,
+ * `send/send.verb.ts`) share it with no import between them.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { Effect } from 'effect';
+import { DEFAULT_NAMESPACE } from 'objects';
+import { StoreRoot } from '../config/root.store.ts';
+import { workflowDirAt, workflowFolder } from '../folder/folder.store.ts';
+import { unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
+import { inboxDir } from '../record/files.store.ts';
+import { Invalid } from '../refusal/refusal.ts';
+import { FileDoor, filesDir } from '../start/files.store.ts';
+import { WorkflowError } from '../step/step.ts';
+import type { InboxCard } from './inbox.ts';
+
+/**
+ * The repository and the folder a workflow named `name` starts in: the repository the factory's wiring names for it (`wiredRepo`), in the
+ * default factory `callerRepo`, and the workflow's folder, looked up as a factory looks a name up. Refused by name, `Invalid`: a workflow
+ * the factory does not offer (`unattachedRefusal`) or wires no repository for; and a folder that does not load, as a `WorkflowError`, in
+ * the words of `card`'s own `workflow:` line where it is one.
+ * @param place Where it is looked up: the factory (`filed`, undefined for the default), the workflow's `name`, the `callerRepo` of the
+ * default factory, and the `card` whose `workflow:` line names it, where one does.
+ */
+export const workflowPlace = Effect.fn('workflowPlace')(function* (place: {
+  filed: Factory | undefined;
+  name: string;
+  callerRepo: string;
+  card?: InboxCard | undefined;
+}) {
+  const home = yield* StoreRoot;
+  const { filed, name } = place;
+  const unattached = filed === undefined ? undefined : unattachedRefusal(filed, name);
+  if (unattached !== undefined) return yield* Effect.fail(new Invalid({ message: unattached }));
+  const wired = filed === undefined ? { repo: place.callerRepo } : wiredRepo(filed, name);
+  if (!('repo' in wired)) return yield* Effect.fail(new Invalid({ message: wired.message }));
+  const { repo } = wired;
+  const workflowDir = yield* Effect.try({
+    try: () => cardWorkflow(home, name, place.card, repo, filed?.tree),
+    catch: (err) => err as WorkflowError,
+  });
+  return { repo, workflowDir };
+});
+
+/**
+ * The folder of the workflow `name` for a card started on `repo`: in the factory's `tree`, then in the repository (`workflowFolder`), then
+ * in yours (`<home>/workflows`), as a factory looks a name up. Refused as a `WorkflowError`: where it is the card's own `workflow:`
+ * (`card`), in the card's file and line, then `workflowFolder`'s words.
+ */
+function cardWorkflow(home: string, name: string, card: InboxCard | undefined, repo: string, tree?: string) {
+  try {
+    return workflowFolder(name, inboxDir(home), repo, tree);
+  } catch (err) {
+    const yours = path.join(home, 'workflows', name);
+    if (fs.statSync(yours, { throwIfNoEntry: false })?.isDirectory()) return workflowDirAt(yours);
+    throw new WorkflowError(
+      card === undefined ? (err as Error).message : `${card.file}: \`workflow: ${name}\` — ${(err as Error).message}`,
+    );
+  }
+}
+
+/**
+ * The files `card` carries, each by its name in the card and the path of the File it names in its factory's files: a File no longer kept
+ * at the path it would have, which the start refuses as missing.
+ * @param home The store's root.
+ * @param card The card, its factory and its files.
+ */
+export const cardFilesAt = Effect.fnUntraced(function* (home: string, card: Pick<InboxCard, 'factory' | 'files'>) {
+  const at = card.factory ?? DEFAULT_NAMESPACE;
+  const door = yield* FileDoor;
+  return yield* Effect.forEach(card.files ?? [], (f) =>
+    Effect.map(door.files.read(at, f.file), (held) => ({ name: f.name, path: held?.path ?? path.join(filesDir(home, at), f.file) })),
+  );
+});

@@ -99,7 +99,7 @@ of its kind, never from an older file that looks alike:
   names an agent is read in every place that falls back to it (`repoUsers`).
 - **A team is whole with its `agents/` and `skills/`**: a test that copies a workflow folder copies both, as `teamCopy` copies the
   tests' team (`test/fixtures/team/`).
-- **A Claude Code step's instructions are in `runs/<id>/agents/<step>/prompt.md`** and its brief is its own note (`briefBody`); a step
+- **A Claude Code step's instructions are in `prompt.md` of its rendered folder, `frozen/<hex>/` (`agentFilesAt`)** and its brief is its own note (`briefBody`); a step
   whose rendered folder is gone is told its skills whole in the brief (`unrendered`, `toldOf`).
 - **A step's `body` opens with the heading of its agent's instructions** (`LAYER_HEADINGS`, one per layer `headedLayers` composes): a
   screen that quotes the step reads its own words, `ownNote` (`ending/ending.ts`), as `toDecide` does.

@@ -355,6 +355,7 @@ const PINNED: Record<string, string[]> = {
     'awaitingFirstPass',
     'dropInformed',
     'firstPassOver',
+    'frozenConverted',
     'Informer',
     'informerLayer',
     'informerMemo',
@@ -978,6 +979,7 @@ const PINNED: Record<string, string[]> = {
     'workspacePlan',
   ],
   'agent-orchestrator/testing': [
+    'agentDirOf',
     'BuiltinTemplates',
     'MEMORY_AGENTS',
     'agentDoorMemory',

@@ -244,6 +244,7 @@ const SAMPLED: Row[] = [
           { s: 'disk.bytes', l: { part: 'sessions', kind: 'harness-records', factory: 'nemia' }, v: 60 },
           { s: 'disk.unread', l: { part: 'worktrees' }, v: 3 },
           { s: 'disk.unread', l: { part: 'runs' }, v: 0 },
+          { s: 'disk.unread', l: { part: 'frozen' }, v: 0 },
           { s: 'disk.unread', l: { part: 'engine' }, v: 0 },
           { s: 'disk.unread', l: { part: 'sessions' }, v: 0 },
           { s: 'disk.unread', l: { part: 'checks' }, v: 0 },

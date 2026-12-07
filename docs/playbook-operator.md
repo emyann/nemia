@@ -239,8 +239,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      its own copies until the task settles. Once `/registry/conversions/frozen` is written (`nemia get` the key, or the log line
      `frozen store: 0 runs converted, 0 moved aside, 0 waiting`), `imported/frozen/<id>/` holds the old copies, which you remove: they
      are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
-     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Deleting a run leaves its
-     frozen content in `frozen/` until a sweep of what no run names.
+     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
+     `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
 - **Cut a product release** (`tools/release/README.md`). These are GitHub releases `v<x.y.z>`, apart from the local `nemia-*` tags
   above, which stay local and are never read as releases; nor is `v1-final` or a `legacy/*` tag. Nothing is published to npm.
   1. Every pull request into main carries one release label: `breaking`, `feature`, `fix`, `docs` or `internal`. The

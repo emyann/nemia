@@ -8,25 +8,26 @@
  * took at `nemia start`, or at the pass that last moved its pins (`renderAgain`), whatever the folder holds now.
  *
  * Written once per content and never again: into a sibling folder first, then renamed into place, so a reader never sees half a copy;
- * content the store holds is not written twice. Every file's write bits are cleared. Deleting a run leaves its frozen content behind until
- * the sweep of what no run names lands: it is about 10 MB of distinct content. The factory's home stays a copy of each run
- * (`homeFilesDir`).
+ * content the store holds is not written twice. Every file's write bits are cleared. Deleting a run leaves its frozen content for the
+ * daemon's sweep (`pruned`, `src/frozen/sweep.verb.ts`), which removes what no run names once a day has passed since it was last kept.
+ * The factory's home stays a copy of each run (`homeFilesDir`).
  */
 import { ADDED_FOLDER_READS } from 'agent-runtime/vocabulary';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import type { Run } from '../record/record.ts';
 import { appliesOf } from '../skills/index.ts';
-import { Context, Effect } from 'effect';
+import { Context, Effect, Option, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type KeyRecord, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { runsDir } from '../record/record.store.ts';
 import { frozenDir, homeFilesRoot } from '../record/places.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
-import { frozenKey } from './frozen-keys.ts';
-import type { Refusal } from '../refusal/refusal.ts';
+import { FROZEN_KEPT_FOR, frozenKey, frozenLetGo } from './frozen-keys.ts';
+import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
@@ -128,26 +129,175 @@ function freezeAt(parent: string, files: readonly WorkflowFile[]) {
 export type FrozenDoorShape = {
   readonly frozen: {
     readonly keep: (files: readonly WorkflowFile[]) => Effect.Effect<string, Refusal>;
+    readonly pruned: (now: number) => Effect.Effect<readonly string[], Refusal>;
   };
 };
 
+/** A content's record as the door writes it: when it was first kept and when last, as dates. */
+const FrozenRecord = Schema.Struct({ createdAt: Schema.optionalKey(Schema.String), keptAt: Schema.optionalKey(Schema.String) });
+
+/** A record's value decoded: none where it does not read. */
+const recordIn = Schema.decodeUnknownOption(Schema.fromJsonString(FrozenRecord));
+
+/** When a record's content was last kept, in milliseconds: its `keptAt`, else its `createdAt`, else 0 where it does not read. */
+function keptAtOf(value: string) {
+  const read = Option.getOrUndefined(recordIn(value));
+  for (const stamp of [read?.keptAt, read?.createdAt]) {
+    const time = stamp === undefined ? Number.NaN : Date.parse(stamp);
+    if (!Number.isNaN(time)) return time;
+  }
+  return 0;
+}
+
+/** A content's folder name: its digest, 64 hexadecimal digits. */
+const CONTENT = /^[0-9a-f]{64}$/;
+
+/** A folder a write left half done: a sibling of its content, `.<hex12>-<random>`. */
+const HALF_WRITTEN = /^\.[0-9a-f]{12}-/;
+
+/** A folder the sweep moved aside once it had deleted or found no record of its content. */
+const ASIDE = '.gone-';
+
+/** The names of the entries of `dir`, none where it is not there. */
+const entriesOf = (dir: string) => {
+  try {
+    return fs.readdirSync(dir);
+  } catch {
+    return [];
+  }
+};
+
+/** Moves the folder `name` of `parent` aside to a name of its own beside it and answers that path; undefined where it is not there. */
+function movedAside(parent: string, name: string) {
+  const to = path.join(parent, `${ASIDE}${name}-${crypto.randomBytes(6).toString('hex')}`);
+  try {
+    fs.renameSync(path.join(parent, name), to);
+    return to;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw err;
+  }
+}
+
+/** Removes folders off the event loop, whatever they hold. */
+const removed = (dirs: readonly string[]) =>
+  Effect.tryPromise({
+    try: () => Promise.all(dirs.map((dir) => fs.promises.rm(dir, { recursive: true, force: true }))),
+    catch: (err) =>
+      new Conflict({ message: `frozen content moved aside could not be removed: ${String(err)}; the next sweep tries again.` }),
+  });
+
+/** What a sweep did with the content it let go of: the digests, and the folders moved aside to remove. */
+type LetGo = { readonly gone: string[]; readonly aside: string[] };
+
+/**
+ * Each record past its grace deleted through the keyspace, which refuses while a run names it, and its folder moved aside in the same
+ * transaction: a refused one is kept, whole.
+ */
+const recordsLetGo = (keyspace: Keyspace, parent: string, records: readonly KeyRecord[], now: number) =>
+  Effect.gen(function* () {
+    const done: LetGo = { gone: [], aside: [] };
+    for (const record of records) {
+      const hex = record.key.slice(frozenKey('').length);
+      if (frozenLetGo({ kind: 'record', keptAt: keptAtOf(record.value) }, now, FROZEN_KEPT_FOR) !== 'delete') continue;
+      const moved = yield* Effect.result(
+        keyspace.within((tx) =>
+          Effect.gen(function* () {
+            yield* tx.write(record.key, { verb: 'delete', expected: record.revision, value: '' });
+            return yield* fromThrow(() => movedAside(parent, hex));
+          }),
+        ),
+      );
+      if (moved._tag === 'Failure') continue;
+      done.gone.push(hex);
+      if (moved.success !== undefined) done.aside.push(moved.success);
+    }
+    return done;
+  });
+
+/** A folder with no record, moved aside where no record has been made since: undefined where one has. */
+const strayAside = (keyspace: Keyspace, parent: string, hex: string) =>
+  keyspace
+    .within((tx) =>
+      Effect.gen(function* () {
+        if ((yield* tx.get(frozenKey(hex))) !== undefined) return undefined;
+        return yield* fromThrow(() => movedAside(parent, hex));
+      }),
+    )
+    .pipe(Effect.catchTag('KeyRefused', (err) => Effect.fail(raced(err))));
+
+/** What of a folder of the store is the sweep's to remove at `now`, none where a record names it or it is within its grace. */
+function removable(parent: string, name: string, named: ReadonlySet<string>, now: number) {
+  if (name.startsWith(ASIDE)) return true;
+  if (CONTENT.test(name) ? named.has(frozenKey(name)) : !HALF_WRITTEN.test(name)) return false;
+  const written = fs.statSync(path.join(parent, name), { throwIfNoEntry: false })?.mtimeMs;
+  return written !== undefined && frozenLetGo({ kind: 'stray', writtenAt: Math.floor(written) }, now, FROZEN_KEPT_FOR) === 'remove';
+}
+
+/** Each folder no record names removed once past its grace, one a record may be made for moved aside first; the aside ones removed. */
+const straysLetGo = (keyspace: Keyspace, parent: string, named: ReadonlySet<string>, now: number) =>
+  Effect.gen(function* () {
+    const done: LetGo = { gone: [], aside: [] };
+    for (const name of entriesOf(parent).filter((entry) => removable(parent, entry, named, now))) {
+      if (!CONTENT.test(name)) {
+        done.aside.push(path.join(parent, name));
+        continue;
+      }
+      const moved = yield* strayAside(keyspace, parent, name);
+      if (moved === undefined) continue;
+      done.gone.push(name);
+      done.aside.push(moved);
+    }
+    return done;
+  });
+
+/** Makes the record of the content `hex` or stamps it kept now, where its folder is there: whether it did, in one transaction. */
+const stamped = (keyspace: Keyspace, parent: string, hex: string) =>
+  keyspace.within((tx) =>
+    Effect.gen(function* () {
+      if (fs.statSync(path.join(parent, hex), { throwIfNoEntry: false })?.isDirectory() !== true) return false;
+      const at = new Date().toISOString();
+      const was = yield* tx.get(frozenKey(hex));
+      const created = was === undefined ? undefined : Option.getOrUndefined(recordIn(was.value))?.createdAt;
+      yield* tx.write(frozenKey(hex), {
+        verb: was === undefined ? 'create' : 'update',
+        expected: was === undefined ? null : was.revision,
+        value: JSON.stringify({ createdAt: created ?? at, keptAt: at }),
+      });
+      return true;
+    }),
+  );
+
 /**
  * The Frozen door's methods over the keyspace `open` opens, the bytes under `home`: `keep` writes the folder under its digest first
- * (`freezeAt`), then creates the record `/registry/frozen/<hex>` where it is absent, so a record that points to it never dangles.
+ * (`freezeAt`), then in one transaction makes the record `/registry/frozen/<hex>` or stamps it kept now, where the folder is there, so a
+ * record that points to it never dangles and a sweep (`pruned`) moving the folder aside is never missed; `pruned` lets go of what no
+ * run names.
  * @param open Opens the keyspace the records are held in.
  * @param home The store's root, whose `frozen/` holds the bytes.
+ * @public
  */
-function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
+export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
+  const parent = frozenDir(home);
   return {
     frozen: {
       keep: (files) =>
         Effect.gen(function* () {
-          const hex = yield* fromThrow(() => freezeAt(frozenDir(home), files));
           const keyspace = yield* open;
-          yield* keyspace
-            .write(frozenKey(hex), { verb: 'create', expected: null, value: JSON.stringify({ createdAt: new Date().toISOString() }) })
-            .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.fail(raced(err)))));
-          return hex;
+          for (let tries = 0; tries < 2; tries++) {
+            const hex = yield* fromThrow(() => freezeAt(parent, files));
+            if (yield* stamped(keyspace, parent, hex).pipe(Effect.mapError(raced))) return hex;
+          }
+          return yield* Effect.fail(new Conflict({ message: 'the frozen content was removed as it was kept, twice: start again.' }));
+        }),
+      pruned: (now) =>
+        Effect.gen(function* () {
+          const keyspace = yield* open;
+          const records = (yield* keyspace.list(frozenKey(''))).records;
+          const first = yield* recordsLetGo(keyspace, parent, records, now);
+          const second = yield* straysLetGo(keyspace, parent, new Set(records.map((r) => r.key)), now);
+          yield* removed([...first.aside, ...second.aside]);
+          return [...first.gone, ...second.gone];
         }),
     },
   } satisfies FrozenDoorShape;

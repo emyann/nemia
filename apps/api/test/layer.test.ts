@@ -3,7 +3,8 @@
  * was asked through, so an app built over a layer of a test's own answers from that layer and the process's app is untouched.
  */
 import { seatPerson } from './harness.ts';
-import { describe, test } from 'vitest';
+import { passing } from './passed.ts';
+import { describe, onTestFinished, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,6 +15,8 @@ import { app, appOf, liveOf, runtime } from '../src/app.ts';
 import { ReadMemo } from '../src/layer.ts';
 import { Engine, StoreRoot } from '../src/store.ts';
 import { engine, Informer } from 'agent-orchestrator';
+import { dropRecord, plantRecord, runKey, runStatusKey } from 'agent-orchestrator/testing';
+import { root } from './harness.ts';
 
 /** The board's list of the runs not finished: the RunList asked by state, which reads the tasks. */
 const OPEN = '/api/runs?fieldSelector=status.state!%3Dfinished';
@@ -33,9 +36,32 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
         return live.list(...args);
       },
     };
-    const { app: own } = appOf(Layer.merge(liveOf(), Layer.succeed(Engine)(counted)));
+    const id = 'r-layer-engine';
+    plantRecord(
+      root,
+      runKey(id),
+      JSON.stringify({
+        id,
+        repo: '/code/app',
+        workspace: '/code/app',
+        baseRef: 'abc123',
+        branch: 'main',
+        isolate: true,
+        brief: 'Be listed',
+        workflowDir: path.join(root, 'no-such-workflow'),
+        createdAt: '2026-11-02T06:00:00.000Z',
+        workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+        steps: { implement: { taskId: `t-${id}` } },
+      }),
+    );
+    onTestFinished(() => {
+      dropRecord(root, runKey(id));
+      dropRecord(root, runStatusKey(id));
+    });
+    const { app: served, runtime: ownRuntime } = appOf(Layer.merge(liveOf(), Layer.succeed(Engine)(counted)));
+    const own = passing(served, ownRuntime);
     assert.equal((await own.request(OPEN)).status, 200);
-    assert.ok(lists > 0, "the RunList by state listed the tasks through the layer's engine");
+    assert.ok(lists > 0, "the pass before the list judged the run through the layer's engine");
     const before = lists;
     assert.equal((await app.request(OPEN)).status, 200);
     assert.equal(lists, before, "the process's app reads through an engine of its own");

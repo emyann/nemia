@@ -320,8 +320,8 @@ row(GIT, 'a pass spends no git process more for more runs waiting on runs of the
   assert.equal(after.kinds.place.spawned, before.kinds.place.spawned, 'over one listing of branches per repository');
   assert.equal(
     after.records - before.records,
-    added + 1,
-    'each run waited on read once for the pass: the runs added cost their own records, and the one they newly wait on its, once',
+    2 * added + 1,
+    'each run added is read once to be advanced and once to record its status, which reads the run it waits on; the one they newly wait on is read once to advance them: reads grow with the runs, never with the git processes',
   );
 });
 

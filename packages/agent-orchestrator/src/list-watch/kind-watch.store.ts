@@ -1,6 +1,6 @@
 /**
  * A kind's watch from a revision, read off the keyspace (`Keyspace.since`) of the store `StoreRoot` names: the changes written after a
- * revision to the objects of a kind (`kindReplay`); the revision each of its objects stands at is `kindRevisions`, beside it, from the
+ * revision to the objects of a kind (`keyspaceReplay`); the revision each of its objects stands at is `kindRevisions`, beside it, from the
  * records `WATCHED_KINDS` says the kind is made of. A GET writes nothing here; nothing is kept between two reads.
  */
 import { Effect } from 'effect';
@@ -9,7 +9,7 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { changesOf, WATCHED_KINDS, type KindChange, type RowSeen, type WatchedKind } from './kind-watch.ts';
 
 /** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
-type KindReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
+export type KindReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
 
 /**
  * The prefixes of the keyspace a kind is made of, each once.
@@ -24,7 +24,7 @@ export const prefixesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind]
  * @param kind The kind watched.
  * @param after The revision the watch starts after.
  */
-export const kindReplay = Effect.fn('kindReplay')(function* (kind: WatchedKind, after: number) {
+export const keyspaceReplay = Effect.fn('keyspaceReplay')(function* (kind: WatchedKind, after: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const rows: (RowSeen & { readonly prefix: string })[] = [];

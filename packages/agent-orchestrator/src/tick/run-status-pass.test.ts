@@ -21,8 +21,9 @@ import { tickRun } from './tick.verb.ts';
 import { freshWorkingSet } from './working-set.verb.ts';
 import { dropInformed, Informer, informerMemo, type InformerMemo } from '../rest/informer.verb.ts';
 import { engineOf } from '../runtime-client.ts';
-import { keyspaceHead, kindReplay } from '../list-watch/kind-watch.store.ts';
+import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { runList } from '../run-list/run-list.verb.ts';
+import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 
@@ -78,7 +79,7 @@ const atWork = async (gates: string[] = []) => {
 const pass = (memo: InformerMemo) =>
   runWith(e(), tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }).pipe(Effect.provideService(Informer, memo)));
 
-test('a step finishing moves the run, and a watch from before it is handed the run once, MODIFIED', async () => {
+test('a step finishing moves the run: its status record is written at a revision past the one before', async () => {
   const run = await atWork();
   const memo = informerMemo();
   await pass(memo);
@@ -89,12 +90,7 @@ test('a step finishing moves the run, and a watch from before it is handed the r
   await pass(memo);
   const moved = (await runPlaced(runStatusesHeld())).get(run.id);
   assert.ok(moved !== undefined && moved.revision > before.revision, 'its status record moved');
-  const replay = await runPlaced(kindReplay('Run', head));
-  assert.ok('changes' in replay);
-  assert.deepEqual(
-    replay.changes.filter((c) => c.name === run.id).map((c) => c.change),
-    ['MODIFIED'],
-  );
+  assert.ok(head > 0 && moved.revision > head, "the run's status record moved after the head a watch would resume from");
 });
 
 test('a status unchanged across passes writes nothing, a run going measured at a later instant included', async () => {
@@ -122,8 +118,7 @@ test('a run waiting at its gate, unchanged across passes, keeps its record at th
 });
 
 /** The runs list as the api reads it, plain or asked by state, through `memo`. */
-const listed = (memo: InformerMemo, fieldSelector?: string) =>
-  runWith(e(), runList(e(), { home: ROOT, memo, verify: false }, { memo: { said: new Map() } }, { fieldSelector }));
+const listed = (fieldSelector?: string) => runWith(e(), Effect.andThen(runStatusesPassed(e()), runList({ fieldSelector })));
 
 /** `answer` without what a read measures or stamps: the instant, the clocks, and each run's revision. */
 const unstamped = (answer: object) =>
@@ -134,11 +129,21 @@ const unstamped = (answer: object) =>
 test('a run served from the record the pass wrote is the run judged on demand, in a plain list and in a list asked by state', async () => {
   await atWork(['work']);
   const memo = informerMemo();
-  const plain = unstamped(await listed(memo));
-  const byState = unstamped(await listed(memo, 'status.state=waiting'));
+  const plain = unstamped(await listed());
+  const byState = unstamped(await listed('status.state=waiting'));
   await pass(memo);
-  assert.deepEqual(unstamped(await listed(informerMemo())), plain);
-  assert.deepEqual(unstamped(await listed(informerMemo(), 'status.state=waiting')), byState);
+  assert.deepEqual(unstamped(await listed()), plain);
+  assert.deepEqual(unstamped(await listed('status.state=waiting')), byState);
+});
+
+test('a process with no informer records the status of the runs it reconciles, with their metadata', async () => {
+  const run = await atWork();
+  await runWith(e(), tickRun({ repo: ROOT, workingSet: freshWorkingSet(), verifyRest: false }));
+  const held = (await runPlaced(runStatusesHeld())).get(run.id);
+  assert.ok(held !== undefined, 'the status is recorded though the process keeps no informer');
+  assert.equal(held.record.metadata.name, run.id);
+  assert.equal(held.record.metadata.namespace, 'default');
+  assert.equal(held.record.metadata.labels.factory, 'default');
 });
 
 /** A run whose one step is signed and done, advanced until it is finished. */

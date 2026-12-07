@@ -64,6 +64,10 @@ export function setMeasuring(to: boolean) {
 /** Every line said to draft's session (SAYING), off its say file, in order: what the `say` page holds its words to. */
 export const heard: unknown[] = [];
 
+/** A pass's read of the runs' status, as the run controller judges and records it (`runStatusesPassed`): what the lists are served from. */
+const STATUS_PASS =
+  "import { engine, runStatusesPassed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); console.log(JSON.stringify(await runWith(e, builtin(Effect.provide(runStatusesPassed(e), storeConfigLayer(process.env))))));";
+
 /** A pass's read of where the store's branches stand, as the tick's pass reads it and writes it down (`passStanding`). */
 const PASS =
   "import { engine, passStanding, RunDoor, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; await runWith(engine(process.env), builtin(Effect.provide(Effect.flatMap(Effect.flatMap(RunDoor, (door) => door.runs.list()), (runs) => passStanding(runs)), storeConfigLayer(process.env))));";
@@ -352,13 +356,29 @@ export function numberedDefinitions() {
  * stands off that file alone. Throws, with what the process printed, where the pass failed.
  */
 export function standingPass() {
+  passOver(PASS, 'did not read where its branches stand');
+}
+
+/**
+ * Each run's observed status judged now and written to the store, as the run controller writes it, in a process of the api's package
+ * on the api's environment: the store the e2e serves holds each run's status before its api answers a list (`serveStore`). Throws, with
+ * what the process printed, where the pass failed.
+ */
+export function statusPass() {
+  passOver(STATUS_PASS, "did not record the runs' status");
+}
+
+/**
+ * `script` run in a process of the api's package on the api's environment.
+ * @param script The module's text.
+ * @param what What the pass was for, said where it fails.
+ */
+function passOver(script: string, what: string) {
   try {
-    execFileSync(process.execPath, ['--input-type=module', '--eval', PASS], { cwd: API, env: apiEnv, stdio: 'pipe' });
+    execFileSync(process.execPath, ['--input-type=module', '--eval', script], { cwd: API, env: apiEnv, stdio: 'pipe' });
   } catch (err) {
     const { stdout, stderr } = err as { stdout?: Buffer; stderr?: Buffer };
-    throw new Error(`a pass over the e2e's store did not read where its branches stand:\n${String(stdout ?? '')}${String(stderr ?? '')}`, {
-      cause: err,
-    });
+    throw new Error(`a pass over the e2e's store ${what}:\n${String(stdout ?? '')}${String(stderr ?? '')}`, { cause: err });
   }
 }
 

@@ -12,7 +12,7 @@ import {
   NEMIA_SKILLS,
   needsMemoryLayer,
   runningRelease,
-  statusIndexLayer,
+  statusCacheLayer,
   stampIndexLayer,
   proposalLinesLayer,
   proposalPhasesLayer,
@@ -60,8 +60,9 @@ export const answerError: ErrorHandler = (err, c) => {
  * (`QuotaAsker`), reads that have kept nothing yet (`ReadMemo`), the one permit an upgrade's start is filed under
  * (`UpgradeStarts`), an informer of each run's judgement holding none, which the
  * daemon's passes fill and every request reads (`informerLayer`: one per app, so the store's daemon and the board's reads judge a run
- * once), an index of each run's status record, which the lists and the pass share (`statusIndexLayer`), an index of each run's stamp,
- * brought up by the keyspace's changes (`stampIndexLayer`), an index of each proposal's phase (`proposalPhasesLayer`),
+ * once), the status cache, the memory of each run's status record that the runs' lists and their watch are answered from
+ * (`statusCacheLayer`, read again each second whatever a write woke), an index of each run's stamp, brought up by the keyspace's
+ * changes (`stampIndexLayer`), an index of each proposal's phase (`proposalPhasesLayer`),
  * a memo of each listed proposal's line counts (`proposalLinesLayer`), the steps followed live,
  * none yet (`Followings`), the tokens Forget cleared from a browser, none yet (`Forgotten`), the hub the feed's lines are published to as
  * the process's daemon writes them (`feedHubLayer`), the hub the store's writes are published to, which wakes the daemon's loops as the
@@ -85,7 +86,7 @@ export const liveOf = (env: NodeJS.ProcessEnv = process.env) =>
     ReadMemo.live,
     UpgradeStarts.live,
     informerLayer(),
-    statusIndexLayer(),
+    statusCacheLayer('1 second'),
     stampIndexLayer(),
     proposalPhasesLayer(),
     proposalLinesLayer(),

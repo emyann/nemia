@@ -29,7 +29,6 @@ import {
   RELEASE,
   RESEND,
   Informer,
-  informerMemo,
   LABEL_RUN,
   PRUNE,
   pruningBytes,
@@ -40,12 +39,12 @@ import {
   runIn,
   runLines,
   runList,
+  statusRevisionOf,
   runObject,
   runTable,
   runTimelineOf,
   SAY,
   recordOf,
-  verifiesRest,
 } from 'agent-orchestrator';
 import {
   Api,
@@ -80,13 +79,6 @@ import { partsOf } from './included.ts';
  */
 const informed = <A, E, R>({ informer }: Served, program: Effect.Effect<A, E, R>) => Effect.provideService(program, Informer, informer);
 
-/** How a list of the runs judges each: off the app's informer, verified as the env says. */
-const howOf = (s: Served) => ({
-  home: s.home,
-  memo: s.informer ?? informerMemo(),
-  verify: verifiesRest(s.env),
-});
-
 /** One selector, several, or none, as a list. */
 const listOf = (given: string | readonly string[] | undefined) =>
   given === undefined ? [] : typeof given === 'string' ? [given] : [...given];
@@ -110,16 +102,13 @@ const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
     const listed = yield* answered((s) =>
       s.inRequest(
-        informed(
-          s,
-          runList(s.e, howOf(s), s, {
-            namespace,
-            limit: query.limit === undefined ? null : Number(query.limit),
-            continue: query.continue,
-            labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
-            fieldSelector: query.fieldSelector,
-          }),
-        ),
+        runList({
+          namespace,
+          limit: query.limit === undefined ? null : Number(query.limit),
+          continue: query.continue,
+          labelSelector: [...listOf(query.labelSelector), ...listOf(query.selector)],
+          fieldSelector: query.fieldSelector,
+        }),
       ),
     );
     return query.watch !== 'true' && (yield* wantsTable) ? runTable(listed) : listed;
@@ -132,7 +121,10 @@ const one = (name: string, namespace?: string) =>
       const run = await findRun(s.home, name);
       if (!run) return null;
       if (namespace !== undefined) await Effect.runPromise(runIn(run, namespace));
-      return s.inRequest(informed(s, runObject(run, s)));
+      const object = await s.inRequest(informed(s, runObject(run, s)));
+      if ('unjudged' in object) return object;
+      const at = await s.inRequest(statusRevisionOf(run.id));
+      return at === undefined ? object : { ...object, metadata: { ...object.metadata, resourceVersion: String(at) } };
     }),
     (object) =>
       object === null

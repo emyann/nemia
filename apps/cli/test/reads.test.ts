@@ -16,6 +16,7 @@
  * its end, or for the line it says, never for a length of time.
  */
 import { credentialKeptNow, plantRecord, runKey, plantMarker } from 'agent-orchestrator/testing';
+import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -242,6 +243,7 @@ function nemia(argv: readonly string[], env: NodeJS.ProcessEnv = ENV) {
  * credential is put in the store first, as a daemon's start puts it (`credentialKept`), which `--no-tick` does not run.
  */
 async function startApi() {
+  statusPassOver(ENV);
   credentialKeptNow(root);
   const child = spawn(process.execPath, ['src/main.ts', '--no-tick'], { cwd: API, env: { ...ENV, PORT: '0' } });
   let said = '';

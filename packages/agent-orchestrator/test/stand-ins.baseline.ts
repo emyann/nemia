@@ -17,7 +17,6 @@ export const REAL_REACH: Baseline = {
   'apps/api/src/inbox/queue.test.ts': ['git', 'process', 'place', 'engine'],
   'apps/api/src/runs/actions.test.ts': ['git', 'process', 'place', 'engine'],
   'apps/api/src/runs/prune.test.ts': ['git', 'process', 'place', 'engine'],
-  'apps/api/src/runs/resting.test.ts': ['git', 'process', 'place', 'engine'],
   'apps/api/src/runs/unreadable-try.test.ts': ['git', 'process', 'place', 'engine'],
   'apps/api/src/runs/unreadable.test.ts': ['git', 'process', 'place', 'engine'],
   'apps/api/src/skills/skills.test.ts': ['git', 'process', 'place', 'engine'],

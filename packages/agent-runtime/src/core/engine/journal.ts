@@ -35,6 +35,7 @@ import {
 } from './feed.ts';
 import { BodyRefused, filesBodies, memoryBodies, resolver, split, type BodyOps, type BodyRef, type Resolved } from './bodies.ts';
 import { removeBody, sweep } from './sweep.ts';
+import { filesMarks, markOf, type SettledMark } from './settled-mark.ts';
 import { TaskId, taskIdRefusal } from '../model.ts';
 import { APPEND_REFUSALS, appendRefusal, type AppendRefusalReason } from './append-refusal.ts';
 
@@ -138,6 +139,19 @@ export type PlainJournalOps = {
    * memory, and keeps no other. Given whole after each pass, so a call missed is corrected by the next.
    */
   readonly warm?: (taskIds: readonly string[]) => void;
+  /**
+   * Optional: the settled marks the store holds (`SettledMark`), each of a task that settled and that the store vouches nothing was
+   * appended to since its mark was written: a mark of a task that has been appended to since, or whose journal is gone, is not
+   * answered. A store that answers a mark it did not check has a settled task skipped, until the feed names it, that is not settled.
+   * A fresh engine's first pass skips these tasks without reading their journals. A store that omits it has every task folded.
+   */
+  readonly marked?: Effect.Effect<readonly SettledMark[], JournalError>;
+  /**
+   * Optional: keep a mark for each of `marks`, the tasks the engine's passes have skipped as settled, so a fresh engine's first pass
+   * skips them. Given again on each pass that skips an unmarked task, so a write that failed is made by the next pass. A mark of a task
+   * the store has no journal of is left out. `forget` drops the marks of the tasks it forgets.
+   */
+  readonly mark?: (marks: readonly SettledMark[]) => Effect.Effect<void, JournalError>;
   readonly bodies?: undefined;
 };
 
@@ -625,6 +639,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
         list: ops.list.pipe(Effect.map((ids) => ids.map(TaskId.read))),
         ...(ops.subscribe ? { subscribe: ops.subscribe } : {}),
         ...(ops.warm ? { warm: ops.warm } : {}),
+        ...(ops.marked ? { marked: ops.marked } : {}),
+        ...(ops.mark ? { mark: ops.mark } : {}),
         ...(ops.forget ? { forget: ops.forget } : {}),
         ...(ops.feedLines ? { feedLines: ops.feedLines } : {}),
         append: appendSaid((taskId, given, briefParts) => {
@@ -683,6 +699,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
     const fail = (taskId: string) => (cause: unknown) =>
       new JournalError({ taskId, message: cause instanceof Error ? cause.message : String(cause) });
     const journals = journalReader();
+    const marks = filesMarks(root, file, lockWaitMs);
 
     return {
       bodies: filesBodies(root),
@@ -720,6 +737,8 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
         }).pipe(Effect.andThen(rotatedBySize(root, lockWaitMs, fileBytes))),
       read: (taskId) => Effect.try({ try: () => journals.read(file(taskId)), catch: fail(taskId) }),
       warm: (taskIds) => journals.warm(taskIds.map(file)),
+      marked: Effect.try({ try: () => marks.marked(), catch: fail('*') }),
+      mark: (taken) => Effect.try({ try: () => marks.mark(taken), catch: fail('*') }),
       list: Effect.try({
         try: () =>
           fs.existsSync(dir)
@@ -748,6 +767,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
               new Set(taskIds),
               () => {
                 for (const id of taskIds) fs.rmSync(file(id), { force: true });
+                marks.without(taskIds);
               },
               lockWaitMs,
               fileBytes,
@@ -781,6 +801,7 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
     const store = new Map<string, unknown[]>();
     const feed: ({ taskId: string; event: unknown } | undefined)[] = [];
     const kept: BodyOps = memoryBodies();
+    const marked = new Map<string, SettledMark & { bytes: number }>();
     const append = (taskId: string, event: unknown) =>
       Effect.sync(() => {
         store.set(taskId, [...(store.get(taskId) ?? []), event]);
@@ -803,13 +824,27 @@ export class Journal extends Context.Service<Journal, JournalShape>()('engine/Jo
       /** The tasks' journals gone, and each of their lines a hole: no bytes to say. */
       forget: (taskIds: readonly string[]) =>
         Effect.sync(() => {
-          for (const id of taskIds) store.delete(id);
+          for (const id of taskIds) {
+            store.delete(id);
+            marked.delete(id);
+          }
           feed.forEach((entry, i) => {
             if (entry && taskIds.includes(entry.taskId)) feed[i] = undefined;
           });
           return undefined;
         }),
     };
-    return Journal.layer(bodies ? { ...reads, append, bodies: kept } : { ...reads, append });
+    const marks = {
+      marked: Effect.sync(() => [...marked.values()].flatMap((line) => markOf(line, store.get(line.taskId)?.length) ?? [])),
+      mark: (taken: readonly SettledMark[]) =>
+        Effect.sync(() => {
+          for (const { taskId, attempts } of taken) {
+            const bytes = store.get(taskId)?.length;
+            if (bytes !== undefined) marked.set(taskId, { taskId, attempts, bytes });
+          }
+        }),
+    };
+    const ops = { ...reads, ...marks, append };
+    return Journal.layer(bodies ? { ...ops, bodies: kept } : ops);
   };
 }

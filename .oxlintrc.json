@@ -855,8 +855,8 @@
     {
       "files": ["packages/agent-runtime/src/core/engine/engine.ts"],
       "rules": {
-        "complexity": ["error", { "max": 30 }],
-        "sonarjs/cognitive-complexity": ["error", 52]
+        "complexity": ["error", { "max": 29 }],
+        "sonarjs/cognitive-complexity": ["error", 43]
       }
     },
     {

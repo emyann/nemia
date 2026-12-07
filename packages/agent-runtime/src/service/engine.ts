@@ -222,8 +222,9 @@ export type EngineShape = {
    *
    * An engine keeps, for as long as it lives, the settled tasks its passes have folded (`core/engine/memo.ts`): a pass reads the
    * feed on from where the last stopped, and reads the journal of a task only when it is not settled, the feed has named
-   * it since, or this engine has never folded it — so an engine's first pass reads every journal and the whole feed, and
-   * the passes after it read only what changed. A store (`StoreOps`) must therefore put every append on its feed.
+   * it since, or this engine has never folded it and its store holds no valid mark of it (`SettledMark`) — so an engine's first
+   * pass reads the journal of each task not marked settled, and none of the feed, and the passes after it read only what changed.
+   * A store (`StoreOps`) must therefore put every append on its feed.
    *
    * The report says how long until the engine's next move by its own clock (`TickReport.dueInMs`: a deadline, a grace window, a respawn
    * gap, a restart backoff), so the layer above ticks again at that moment and never on an interval; and an end the stream (`ended`) or
@@ -815,8 +816,8 @@ const writtenVerbsOf = (...given: Parameters<typeof sayVerbOf>) => ({
  *   agent is A2A already, spoken to by the SDK's client over HTTP, and wrapped in no seam of ours;
  * - every observe of a harness — a pass's, a view's, and an `observeFor`, an observe told what to look for — made through its
  *   runner and counted on the way (`ObserveCount`, `io`), where `spawned` says whether it asked a registry;
- * - one memo of the settled tasks its passes may skip (`core/engine/memo.ts`), which lives as long as this engine, so a new engine
- *   folds every task on its first pass;
+ * - one memo of the settled tasks its passes may skip (`core/engine/memo.ts`), which lives as long as this engine, and a new engine
+ *   starts from the store's settled marks, folding on its first pass every task it holds none of;
  * - what its passes admit under (`admissionOf`): `maxConcurrent`, `unschedulable`, and each harness's pool; and whether the sessions' drain
  *   stands, read off its store's file once per pass (`passReadsOf`).
  *

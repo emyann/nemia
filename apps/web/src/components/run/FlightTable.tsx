@@ -74,7 +74,7 @@ const RUN_ROOM = 320;
  * row (`Run`, `layout="row"`) — on the left its title, its id with its factory / workflow and labels, and its time at work at `asOf` and
  * its cost, each with its breakdown over it, beside the title what it waits on; on the right its steps' graph, each node a button that
  * opens its step's card, with how many of `among` wait on it. The right column is as wide as the widest graph of the list
- * (`nowColumnWidth`), never under its floor, so the columns line up. Narrower than its columns, the table scrolls sideways inside its
+ * (`nowColumnWidth`) and no wider, with its marks beside it, so the columns line up. Narrower than its columns, the table scrolls sideways inside its
  * frame. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
  * open by right-click, a long press or the keyboard's menu key (`RunActions`).
  */
@@ -87,7 +87,7 @@ export function FlightTable({
   among: readonly ListedRun[];
   asOf: Date;
 }) {
-  const graphWidth = nowColumnWidth(runs.filter(judged));
+  const graphWidth = nowColumnWidth(runs.filter(judged), among);
   return (
     <CutFrame size={24}>
       <TableAtCut data-table-box>

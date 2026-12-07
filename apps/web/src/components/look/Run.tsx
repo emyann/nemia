@@ -231,27 +231,41 @@ function RunLine({ run, asOf, still, className, look }: RunProps & { look: Look 
   );
 }
 
-/** The graph column's floor, in pixels: the least room the runs table gives a row's graph at S. */
-export const GRAPH_FLOOR = 400;
-
-/** The room at the graph column's right for the activity marks (who waits on the run, the step's budget ring), in pixels. */
-export const MARKS_ROOM = 40;
+/** The room between a row's graph and its marks, in pixels. */
+const MARKS_GAP = 12;
 
 /** The sides of a cell of the kit's table, in pixels: the column's width counts them. */
 const CELL_SIDES = 32;
 
+/** About how wide a character of the small body role stands, in pixels. */
+const CHAR = 7;
+
 /**
- * The width of the runs table's graph column, in pixels, its cell's sides counted: the floor and the marks' room, or where a run's graph
- * at S is wider, the widest graph's width and the marks' room, so no graph is cut or scrolled and the columns stay aligned down the list.
- * @param runs The runs the table draws a row for.
+ * About how wide a row's marks stand, in pixels: the fan and its count, or the budget's ring, which says its words once it is past its
+ * cap; the wider of the two, one over the other.
+ * @param run The run.
+ * @param among The runs of the surface, which say how many wait on it.
  */
-export function nowColumnWidth(runs: ReadonlyArray<Pick<RunView, 'graph' | 'steps'>>) {
+const marksWidthOf = (run: PartRun, among: readonly PartRun[]) => {
+  const waiters = waitersOf(among, run.id).length;
+  const budget = nowOf(run)?.budget;
+  const fan = waiters > 0 ? 16 + CHAR * String(waiters).length : 0;
+  const ring = budget ? (budget.over ? 18 + CHAR * `over its ${budget.capSaid}`.length : 14) : 0;
+  return fan > ring ? fan : ring;
+};
+
+/**
+ * The width of the runs table's graph column, in pixels, its cell's sides counted: the widest graph of the runs at S (`graphColumn`),
+ * and beside it the room for the widest marks, so no graph is cut or scrolled, no mark is clipped and the columns stay aligned down the
+ * list, the column no wider than they need.
+ * @param runs The runs the table draws a row for.
+ * @param among The runs of the surface, which say how many wait on each: the runs themselves by default.
+ */
+export function nowColumnWidth(runs: readonly PartRun[], among: readonly PartRun[] = runs) {
+  const marks = runs.map((run) => marksWidthOf(run, among)).reduce((most, one) => (one > most ? one : most), 0);
   return (
-    graphColumn(
-      GRAPH_FLOOR,
-      runs.map((run) => markWidthOf(run, 's')),
-    ) +
-    MARKS_ROOM +
+    graphColumn(runs.map((run) => markWidthOf(run, 's'))) +
+    (marks > 0 ? MARKS_GAP + marks : 0) +
     CELL_SIDES
   );
 }
@@ -280,12 +294,12 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
     >
       <Cell className="py-3 align-top">
         <span data-run-left data-now={look.now.tone} className="@container block min-w-0">
-          <span className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_18rem]">
+          <span className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 @xl:grid-cols-[minmax(0,1fr)_auto]">
             <span className="min-w-0 @xl:col-start-1">
               <Title run={run} look={look} still={still} />
             </span>
             {note && (
-              <span data-run-note className="flex min-w-0 flex-col gap-1 @xl:col-start-2 @xl:row-span-3 @xl:row-start-1">
+              <span data-run-note className="flex min-w-0 flex-col gap-1 @xl:max-w-[18rem] @xl:col-start-2 @xl:row-span-3 @xl:row-start-1">
                 <WordsSaid run={run} look={look} among={among} />
                 {run.holding && <HoldLine holding={run.holding} />}
                 {run.assignee && <AssigneeLine assignee={run.assignee} />}
@@ -307,11 +321,11 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
         </span>
       </Cell>
       <Cell className="py-3 align-top">
-        <span data-now={look.now.tone} className="flex min-w-0 items-start gap-0">
-          <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'flex-1')}>
+        <span data-now={look.now.tone} className="flex items-start gap-3">
+          <span {...saying('graph', 'state', 'step', 'round')} className={cn(look.s.steps(), 'shrink-0')}>
             <GraphMark size="s" run={run} wrap={wrap} />
           </span>
-          <span data-run-marks style={{ width: MARKS_ROOM }} className="flex shrink-0 flex-col items-end gap-1.5">
+          <span data-run-marks className="flex shrink-0 flex-col items-start gap-1.5">
             {waiters > 0 && (
               <span {...saying('waitedBy')} className="inline-flex">
                 <Fan count={waiters} />

@@ -58,7 +58,7 @@ export function RunMark({ id, run }: { id: string; run?: NamedRun }) {
         aria-label={`${id.slice(-4)}: ${said}`}
         className="inline-flex items-center gap-1 align-baseline font-mono whitespace-nowrap"
       >
-        <Body size="medium" component="span">
+        <Body size="medium" component="span" className="inline-flex items-center gap-1">
           <MarkDiamond mark={run ? nowMark(run) : 'rest'} />
           <span className="underline decoration-outline underline-offset-4">{id.slice(-4)}</span>
         </Body>

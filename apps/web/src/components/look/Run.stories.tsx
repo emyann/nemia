@@ -66,7 +66,7 @@ function Headed({ name, width, children }: { name: string; width?: number; child
 
 /** The runs at md as rows: the runs table's, which gives them its two columns, the second as wide as the widest graph. */
 function InTable({ run, runs = [run] }: { run: WaitingRun; runs?: WaitingRun[] }) {
-  const graph = nowColumnWidth(runs);
+  const graph = nowColumnWidth(runs, AMONG);
   return (
     <Table aria-label="Runs in flight" density="dense" style={{ minWidth: 320 + graph, tableLayout: 'fixed' }}>
       <TableHeader>

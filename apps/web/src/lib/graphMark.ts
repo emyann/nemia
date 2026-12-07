@@ -39,14 +39,15 @@ export const flowSteps = (run: {
   }));
 
 /**
- * What each size draws by, in pixels: the column pitch `px`, the row pitch `py`, the node's scale `k` and its half-size in whole
+ * What each size draws by, in pixels: the column pitch `px` (at S it holds a step's name of nine letters, `implement`, and the gap of eight
+ * pixels between two names: `namesApart` in `contracts/graph-mark.contract.ts`), the row pitch `py`, the node's scale `k` and its half-size in whole
  * pixels `h`, the room round the graph `pad`, how far a loop runs above its row `loopUp`, the room under a row for its names
  * `label`, the room before the first column for its names `lead`, and the steps between the heights of loops `gap`; `near` is the row
  * pitch where each row's names stand at its nodes' side.
  */
 export const GEOMETRY = {
   xs: { px: 32, py: 14, k: 0.7, h: 6, pad: 7, loopUp: 9, label: 0, lead: 0, gap: 4, near: 14 },
-  s: { px: 60, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
+  s: { px: 84, py: 34, k: 0.95, h: 8, pad: 10, loopUp: 22, label: 18, lead: 20, gap: 12, near: 21 },
   m: { px: 168, py: 76, k: 1.25, h: 10, pad: 14, loopUp: 30, label: 50, lead: 38, gap: 14, near: 40 },
 } as const satisfies Record<MarkSize, object>;
 
@@ -165,15 +166,11 @@ export const markWidthOf = (run: { graph: Frozen<RunGraph>; steps: ReadonlyArray
   Math.ceil(markLayout(markNodesOf(run.graph, run.steps), drawnEdges(run.graph), size).width);
 
 /**
- * How wide the runs table's graph column is: the floor, or the widest graph where one is wider, so every graph is whole and the columns
- * line up. Proved by `contracts/graph-column.contract.ts`.
- * @param floor The column's least width, in pixels.
+ * How wide the runs table's graph column is: as wide as the widest graph, so every graph is whole and the columns line up. Proved by
+ * `contracts/graph-column.contract.ts`.
  * @param widths Each row's graph width, in pixels.
  */
-export const graphColumn: GraphColumnOf = (floor, widths) => {
-  const widest = widths.find((one) => widths.every((other) => other <= one)) ?? 0;
-  return widest > floor ? widest : floor;
-};
+export const graphColumn: GraphColumnOf = (widths) => widths.find((one) => widths.every((other) => other <= one)) ?? 0;
 
 /**
  * How a line is drawn (rule C): ink alone without a run; with one, solid and in the walked ink where the run has gone, a loop gone

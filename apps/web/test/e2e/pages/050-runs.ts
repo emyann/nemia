@@ -1100,53 +1100,72 @@ async function flightAligned(page: Page) {
 }
 
 /**
- * The in-flight rows are two columns that line up down the list: every title at one left edge, every graph at one left edge, every note
- * (what the run waits on, or its hold) at one left edge, every set of marks at one right edge; no graph scrolls inside its box. Where
- * the left cell is under 36rem, each note stands under its title instead, and the page never scrolls sideways. At least two rows hold a
- * note, or the check would prove nothing.
+ * The in-flight rows are two columns that line up down the list: every title and every graph at one left edge; no graph scrolls inside
+ * its box; a row's marks stand right beside its graph and whole inside the cell, and the column is no wider than the widest graph with
+ * its marks (a few pixels over, since the marks' width is estimated); a note (what the run waits on, or its hold) stands inside the left
+ * cell, at most 18rem wide, beside its title, and where the left cell is under 36rem under it; and the page never scrolls sideways. At
+ * least two rows hold a note, or the check would prove nothing.
  */
 async function rowsAlign(page: Page) {
   const rows = await section(page, 'in-flight')
     .locator('tr[data-run]:not([data-unreadable])')
     .evaluateAll((all) =>
       all.map((row) => {
-        const left = (found: Element | null) => (found ? Math.round(found.getBoundingClientRect().left) : null);
-        const right = (found: Element | null) => (found ? Math.round(found.getBoundingClientRect().right) : null);
+        const box = (found: Element | null) => (found ? found.getBoundingClientRect() : null);
         const id = row.getAttribute('data-run') ?? '';
-        const title = row.querySelector(`a[href="/runs/${id}"]`);
+        const title = box(row.querySelector(`a[href="/runs/${id}"]`));
         const graph = row.querySelector('[data-run-steps]');
-        const note = row.querySelector('[data-now-words], [data-hold]');
-        const cell = row.querySelector('[data-run-left]');
+        const marks = box(row.querySelector('[data-run-marks]'));
+        const note = box(row.querySelector('[data-now-words], [data-hold]'));
+        const left = box(row.querySelector('[data-run-left]'));
+        const now = row.querySelector('[data-run-marks]')?.closest('td') ?? graph?.closest('td') ?? null;
+        const nowBox = box(now);
+        const room = nowBox && now ? nowBox.right - parseFloat(getComputedStyle(now).paddingRight) : 0;
         return {
           id,
-          title: left(title),
-          graph: left(graph),
-          note: left(note),
-          marks: right(row.querySelector('[data-run-marks]')),
+          title: title ? Math.round(title.left) : null,
+          titleBottom: title ? title.bottom : 0,
+          graph: graph ? Math.round(graph.getBoundingClientRect().left) : null,
+          graphRight: graph ? graph.getBoundingClientRect().right : 0,
           scrolls: graph ? graph.scrollWidth > graph.clientWidth + 1 : false,
-          under: cell ? cell.getBoundingClientRect().width < 576 : false,
+          marksLeft: marks ? marks.left : null,
+          marksRight: marks ? marks.right : null,
+          room,
+          note: note ? { left: Math.round(note.left), right: note.right, top: note.top, width: note.width } : null,
+          leftRight: left ? left.right : 0,
+          under: left ? left.width < 576 : false,
         };
       }),
     );
   if (rows.length < 2) throw new Refused(`the runs in flight hold at least two judged rows — found ${rows.length}`);
   const noted = rows.filter((row) => row.note !== null);
-  if (noted.length < 2) throw new Refused(`at least two rows in flight hold a note, or the notes' edges prove nothing — ${noted.length}`);
-  const lined = (edge: 'title' | 'graph' | 'marks', each: typeof rows) => {
-    const at = each.map((row) => row[edge]);
+  if (noted.length < 2) throw new Refused(`at least two rows in flight hold a note, or the notes prove nothing — ${noted.length}`);
+  for (const edge of ['title', 'graph'] as const) {
+    const at = rows.map((row) => row[edge]);
     if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
-      throw new Refused(`every ${edge} of a row in flight stands at one edge — ${each.map((row) => `${row.id} ${row[edge]}`).join(', ')}`);
-  };
-  for (const edge of ['title', 'graph', 'marks'] as const) lined(edge, rows);
-  const side = noted.filter((row) => !row.under);
-  const under = noted.filter((row) => row.under);
-  if (side.length > 1) {
-    const at = side.map((row) => row.note as number);
-    if (Math.max(...at) - Math.min(...at) > 1)
-      throw new Refused(`every note of a row in flight stands at one left edge — ${side.map((row) => `${row.id} ${row.note}`).join(', ')}`);
+      throw new Refused(`every ${edge} of a row in flight stands at one left edge — ${rows.map((row) => `${row.id} ${row[edge]}`).join(', ')}`);
   }
-  for (const row of under)
-    if (Math.abs((row.note as number) - (row.title as number)) > 1)
-      throw new Refused(`under 36rem the note of ${row.id} stands under its title — note ${row.note}, title ${row.title}`);
+  for (const row of rows) {
+    if (row.marksLeft !== null && row.marksLeft < row.graphRight - 1)
+      throw new Refused(`the marks of ${row.id} stand beside its graph, not over it — ${row.marksLeft} against ${row.graphRight}`);
+    if (row.marksRight !== null && row.marksRight > row.room + 1)
+      throw new Refused(`the marks of ${row.id} stand whole inside the cell — they end at ${row.marksRight}, the cell's room at ${row.room}`);
+  }
+  const ends = rows.map((row) => Math.max(row.graphRight, row.marksRight ?? 0));
+  const widest = Math.max(...ends);
+  const room = Math.max(...rows.map((row) => row.room));
+  if (room - widest > 24)
+    throw new Refused(`the Now column is no wider than its widest graph and marks — ${Math.round(room - widest)}px of it holds nothing`);
+  for (const row of noted) {
+    const note = row.note!;
+    if (note.width > 288 + 1) throw new Refused(`the note of ${row.id} is at most 18rem wide — ${Math.round(note.width)}px`);
+    if (note.right > row.leftRight + 1) throw new Refused(`the note of ${row.id} stands inside its cell`);
+    if (row.under) {
+      if (Math.abs(note.left - (row.title ?? 0)) > 1 || note.top < row.titleBottom - 1)
+        throw new Refused(`under 36rem the note of ${row.id} stands under its title — note ${note.left}, title ${row.title}`);
+    } else if (note.left <= (row.title ?? 0))
+      throw new Refused(`the note of ${row.id} stands beside its title, right of it`);
+  }
   const cut = rows.filter((row) => row.scrolls).map((row) => row.id);
   if (cut.length) throw new Refused(`no graph scrolls inside its box — ${cut.join(', ')}`);
   const past = await widthPast(page);

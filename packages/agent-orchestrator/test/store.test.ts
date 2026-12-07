@@ -239,7 +239,7 @@ test("REFUSED at shipped defaults: a run is never started under an id the store 
 
   const runs = path.join(ROOT, 'runs');
   dropRecord(ROOT, runKey(first.id));
-  fs.rmSync(path.join(runs, first.id), { recursive: true });
+  fs.rmSync(path.join(runs, first.id), { recursive: true, force: true });
   plantRecord(ROOT, askKeyOf(first.id, 'retry-implement-2'), '{}');
   draws = 0;
   const third = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));

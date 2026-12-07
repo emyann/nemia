@@ -97,6 +97,7 @@ export type DaemonLine =
       counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
     } & BoardsRead)
   | { kind: 'filled'; ms: number; reads: Totals; heapMb: number; maxRssMb: number }
+  | { kind: 'converted'; ms: number; reads: Totals }
   | { kind: 'sessions'; ms: number | null; spawned: number; wanted: number; why?: string }
   | { kind: 'idle'; seconds: IdleSecond[] }
   | ({ kind: 'probe' } & ProbeMove)
@@ -117,6 +118,8 @@ export type DaemonReport = {
   startReads: Totals | null;
   /** The status cache's fill alone, before the first pass: its time, its reads, the used heap it added and the resident peak. */
   filled: { ms: number; reads: Totals; heapMb: number; maxRssMb: number } | null;
+  /** The one-off conversion of the runs written before the frozen store, alone: its time and reads, counted apart from the start. */
+  converted: { ms: number; reads: Totals } | null;
   boards: BoardsRead | null;
   counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number } | null;
   peak: { heapMb: number; rssMb: number; rssAtMs: number | null };
@@ -223,11 +226,13 @@ function peakOf(samples: readonly Resident[]) {
 function startOf(lines: readonly DaemonLine[]) {
   const answered = of(lines, 'answered')[0];
   const filled = of(lines, 'filled')[0];
+  const converted = of(lines, 'converted')[0];
   return {
     heapLimitMb: of(lines, 'started')[0]?.heapLimitMb ?? null,
     firstAnswerMs: answered?.ms ?? null,
     startReads: answered?.startReads ?? null,
     filled: filled === undefined ? null : { ms: filled.ms, reads: filled.reads, heapMb: filled.heapMb, maxRssMb: filled.maxRssMb },
+    converted: converted === undefined ? null : { ms: converted.ms, reads: converted.reads },
     boards: answered ? { reads: answered.reads as never, unanswered: answered.unanswered } : null,
     counts: answered?.counts ?? null,
   };
@@ -427,6 +432,17 @@ async function fillPhase(c: Pick<Child, 'fence' | 's' | 'append'>) {
   });
 }
 
+/**
+ * The conversion phase: the runs written before the frozen store converted (`frozenConverted`), as the daemon's first pass does, apart
+ * from the start and the fill: its time and the reads it made, counted by class. A store already converted reads one key.
+ */
+async function convertedPhase(c: Pick<Child, 'fence' | 's' | 'append'>) {
+  const was = totalsOf(c.fence);
+  const t0 = performance.now();
+  await c.s.built.runtime.runPromise(c.s.orch.frozenConverted([]));
+  c.append({ kind: 'converted', ms: performance.now() - t0, reads: totalsSince(totalsOf(c.fence), was) });
+}
+
 /** The start phase: until the runs list first answers, the boards reading meanwhile; what was read is counted by class. */
 async function startPhase(c: Child) {
   const t0 = performance.now();
@@ -588,6 +604,7 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
     const s = await serving(root, fence, true);
     try {
       s.orch.awaitingFirstPass(s.informer);
+      await convertedPhase({ fence, s, append });
       await fillPhase({ fence, s, append });
       upExit = upRunning(s, root, control.signal);
       const failedEarly = upExit.then((exit) => {

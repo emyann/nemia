@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { statsRun as flowNumbers } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
@@ -109,6 +110,7 @@ plantMarker(root, 'r-home', 'labels', JSON.stringify({ team: 'core' }));
 
 /** A run of the review workflow on `/repos/home`, created at `createdAt`, its skill rendered as `text`: nothing of it ran. */
 function reviewed(id: string, createdAt: string, text: string) {
+  const hex = createHash('sha256').update(id).digest('hex');
   plantRecord(
     root,
     runKey(id),
@@ -131,10 +133,11 @@ function reviewed(id: string, createdAt: string, text: string) {
         },
       ],
       steps: {},
+      agentFiles: { review: hex },
     }),
   );
   write(
-    path.join(root, 'runs', id, 'agents', 'review', 'nemia-agora', 'skills', 'review-a-change', 'SKILL.md'),
+    path.join(root, 'frozen', hex, 'nemia-agora', 'skills', 'review-a-change', 'SKILL.md'),
     `---\nname: review-a-change\ndescription: Review a change.\n---\n${text}\n`,
   );
 }

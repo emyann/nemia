@@ -1,16 +1,19 @@
 /**
- * The agent files: where `nemia start` renders each step's agent for Claude Code (`agentFilesDir`), the render itself (`writeAgentFiles`),
+ * The agent files: the render of each step's agent for Claude Code (`agentFilesOf`), kept once in the frozen store (`agentFilesAt`),
  * the version of each skill it rendered (`renderedSkillVersions`), the rules each declares (`renderedSkillRules`) and the paths of its work
  * (`renderedSkillApplies`); and what the board's Agents page writes — an agent and the files beside it (`writeAgent`, `removeAgent`,
  * refused as `Missing`, `Conflict` or `Invalid`). What a folder holds is `agents.ts`'s; this writes and reads it, and the agents of the
  * two places the board lists them from are read in `roster.store.ts`.
  *
- * Beneath the verbs, beside `record.store.ts`, whose run folder holds the agent files: it imports neither the engine nor a
+ * Beneath the verbs, beside `record.store.ts`: it imports neither the engine nor a
  * verb, and no pure file imports it (`test/boundary.test.ts`). A run is changed by none of the writes: it froze its agents at
  * `nemia start`.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { workflowFilesOf } from '../frozen/files.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import type { Run } from '../record/record.ts';
 import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
@@ -42,7 +45,7 @@ import type { SkillApplies } from '../../contracts/due-applies.contract.ts';
 import { appliesOf, withoutAllowedTools, type SkillRule } from '../skills/index.ts';
 import { isWorkflowsHolderAt } from '../folder/write.store.ts';
 import { NO_KNOWN, type Known } from '../folder/known.store.ts';
-import { isDirectory, runsDir } from '../record/record.store.ts';
+import { isDirectory } from '../record/record.store.ts';
 import { Conflict, Missing } from '../refusal/refusal.ts';
 
 /**
@@ -71,40 +74,53 @@ function copiedWithoutAllows(name: string, from: string, to: string) {
 }
 
 /**
- * Copies the skills `found` (a volume's dependency skills, by name, `dependencySkillsOf`) into the run's plugin of them
- * folder `plugin`: its manifest naming it `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two
- * dependencies holding its name or a link that leaves, is left out. Answers the names copied, none where none is.
- * @param plugin The run's folder of them (`dependenciesDir`).
+ * The files of the plugin of the skills the run's repository's dependencies ship, as a folder to keep (`FrozenDoor`): its
+ * manifest naming it
+ * `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two dependencies holding its name or a link that
+ * leaves, is left out. Answers no files where none is found.
  * @param found The skills by name, each the folder it is or the refusal of its name.
  */
-export function freezeDependencySkills(plugin: string, found: ReadonlyMap<string, string | WorkflowError>) {
+export function dependencyFilesOf(found: ReadonlyMap<string, string | WorkflowError>) {
   const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
   if (!names.length) return undefined;
-  fs.rmSync(plugin, { recursive: true, force: true });
-  writePluginManifest(
-    plugin,
-    JSON.stringify(
-      { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
-      null,
-      2,
-    ) + '\n',
-  );
-  const copied: string[] = [];
-  for (const [name, dir] of names) {
-    copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
-    copied.push(name);
-  }
-  return copied.sort();
+  return renderedFiles((plugin) => {
+    writePluginManifest(
+      plugin,
+      JSON.stringify(
+        { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
+        null,
+        2,
+      ) + '\n',
+    );
+    for (const [name, dir] of names) copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
+  });
 }
 
 /**
- * Where `nemia start` renders a step's agent for Claude Code (`agents.ts`): `runs/<id>/agents/<step>`, beside the run's artifacts and
- * inputs, outside every workspace, and removed with them. The tick files the step with the flags that name it (`renderedFlags`).
+ * The files of a folder `render` writes into a scratch folder, read as a folder to keep (`workflowFilesOf`); the scratch folder is removed.
+ * @param render Writes the folder's files into the scratch folder it is given.
+ */
+function renderedFiles(render: (dir: string) => void) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-render-'));
+  try {
+    render(scratch);
+    return workflowFilesOf(scratch);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * The step's rendered folder `hex` names on the record: `frozen/<hex>` of the digest the run holds for it (`Run.agentFiles`); undefined
+ * where the record holds none for the step (a step whose agent is not rendered, or a record not yet converted).
  * @param home The store's root.
- * @param run The run, by its id.
+ * @param run The run, by its `agentFiles`.
  * @param step The step's name.
  */
-export const agentFilesDir = (home: string, run: Pick<Run, 'id'>, step: string) => path.join(runsDir(home), run.id, 'agents', step);
+export const agentFilesAt = (home: string, run: Pick<Run, 'agentFiles'>, step: string) => {
+  const hex = run.agentFiles?.[step];
+  return hex === undefined ? undefined : frozenDir(home, hex);
+};
 
 /**
  * Whether a step's rendered folder `dir` is there as its flags name it (`renderedFlags`): the folder, and the plugin in it where the flags
@@ -113,29 +129,28 @@ export const agentFilesDir = (home: string, run: Pick<Run, 'id'>, step: string) 
  * @param dir The step's rendered folder.
  * @param step The step, whose flags name the plugin looked for.
  */
-export const renderedIn = (dir: string, step: StepSpec) =>
-  isDirectory(dir) && (!namesPlugin(step) || (step.agent !== undefined && isDirectory(path.join(dir, pluginOf(step.agent.name)))));
+export const renderedIn = (dir: string | undefined, step: StepSpec) =>
+  dir !== undefined &&
+  isDirectory(dir) &&
+  (!namesPlugin(step) || (step.agent !== undefined && isDirectory(path.join(dir, pluginOf(step.agent.name)))));
 
 /**
- * Render every step of `steps` whose agent is rendered (`rendersAgent`) into its folder (`agentFilesDir`): its prompt, its skills copied
- * whole from where the load found them (`skills`), each under its bare name (`bareSkillOf`), as the prompt names it, and its style.
- * Written at `nemia start`, and again whenever the run takes the revisions of its kinds (`renderAgain`): at its first filing while it
- * has filed nothing, on `nemia refresh`, and, where its factory follows revisions, when a filing is due and the files have moved
- * (`followPass`). So in a pinned factory an edit of an agent or a skill after a run has filed reaches it no more than an edit of its
- * workflow does. A skill is copied as its files, never a link, and one holding a link that is not followed is refused
- * (`copySkillFiles`): the folder is the step's own.
- * @param home The store's root.
- * @param run The run, by its id.
- * @param steps The run's steps, each rendered where its agent is.
+ * The files of the step's rendered agent, as a folder to keep (`FrozenDoor`): its prompt, its skills copied whole from where the load
+ * found them (`skills`), each under its bare name (`bareSkillOf`), as the prompt names it, and its style. Rendered at `nemia start`, and
+ * again whenever the run takes the revisions of its kinds (`renderAgain`): at its first filing while it has filed nothing, on `nemia
+ * refresh`, and, where its factory follows revisions, when a filing is due and the files have moved (`followPass`); the new content is
+ * kept under a new digest and the record's moved to it, the old folder left as it was. So in a pinned factory an edit of an agent or a
+ * skill after a run has filed reaches it no more than an edit of its workflow does. A skill is copied as its files, never a link, and one
+ * holding a link that is not followed is refused (`copySkillFiles`): the folder is the step's own. Answers no files where the step's agent
+ * is not rendered (`rendersAgent`).
+ * @param step The step, rendered where its agent is.
  * @param skills The skills the load found, by name, and where it looked for them.
  */
-export function writeAgentFiles(home: string, run: Pick<Run, 'id'>, steps: readonly StepSpec[], skills: SkillsFound) {
-  for (const step of steps.filter(rendersAgent)) {
-    const agent = step.agent;
-    if (agent === undefined) continue;
-    const dir = agentFilesDir(home, run, step.name);
+export function agentFilesOf(step: StepSpec, skills: SkillsFound) {
+  const agent = step.agent;
+  if (agent === undefined || !rendersAgent(step)) return undefined;
+  return renderedFiles((dir) => {
     const plugin = path.join(dir, pluginOf(agent.name));
-    fs.mkdirSync(dir, { recursive: true });
     const told = (agent.skills ?? []).map((name) => {
       const from = skills.at.get(name);
       if (typeof from !== 'string')
@@ -148,29 +163,29 @@ export function writeAgentFiles(home: string, run: Pick<Run, 'id'>, steps: reado
         ? { name: bare, whole: splitFrontmatter(`${name}/SKILL.md`, fs.readFileSync(path.join(from, 'SKILL.md'), 'utf8')).body }
         : { name: bare };
     });
-    if (namesPlugin(step)) {
-      writePluginManifest(plugin, pluginManifest(agent.name));
-    }
+    if (namesPlugin(step)) writePluginManifest(plugin, pluginManifest(agent.name));
     if (agent.harnessPrompt === 'no-coding') {
       fs.mkdirSync(path.join(plugin, 'output-styles'), { recursive: true });
       fs.writeFileSync(path.join(plugin, 'output-styles', `${NO_CODING_STYLE}.md`), noCodingStyle(agent.name));
     }
     fs.writeFileSync(path.join(dir, PROMPT_FILE), renderedPrompt(step, told));
-  }
+  });
 }
 
 /**
- * The version (`skillVersion`) of each skill `nemia start` rendered for a step of `run` (`writeAgentFiles`), by the name its line writes,
- * read off its copy, filed under its bare name, in the step's folder (`agentFilesDir`): a skill whose copy is not there — a step whose
+ * The version (`skillVersion`) of each skill `nemia start` rendered for a step of `run` (`agentFilesOf`), by the name its line writes,
+ * read off its copy, filed under its bare name, in the step's folder (`agentFilesAt`): a skill whose copy is not there — a step whose
  * agent is not rendered, a folder gone — is left out.
  * @param home The store's root.
  * @param run The run, by its id.
  * @param step The step whose rendered skills are read.
  */
-export function renderedSkillVersions(home: string, run: Pick<Run, 'id'>, step: StepSpec) {
+export function renderedSkillVersions(home: string, run: Pick<Run, 'agentFiles'>, step: StepSpec) {
   const agent = step.agent;
   if (!agent?.skills) return new Map() satisfies Map<string, string> as Map<string, string>;
-  const skills = path.join(agentFilesDir(home, run, step.name), pluginOf(agent.name), 'skills');
+  const at = agentFilesAt(home, run, step.name);
+  if (at === undefined) return new Map() satisfies Map<string, string> as Map<string, string>;
+  const skills = path.join(at, pluginOf(agent.name), 'skills');
   return new Map(
     agent.skills.flatMap((name) => {
       const version = skillVersion(path.join(skills, bareSkillOf(name)));
@@ -181,16 +196,18 @@ export function renderedSkillVersions(home: string, run: Pick<Run, 'id'>, step: 
 
 /**
  * The rules (`readSkillRules`) each skill `nemia start` rendered for a step of `run` declares, by the name the skill's line writes, read
- * off its copy in the step's folder (`agentFilesDir`): a skill whose copy is not there, that declares none, or whose `rules.json` does not
+ * off its copy in the step's folder (`agentFilesAt`): a skill whose copy is not there, that declares none, or whose `rules.json` does not
  * read is left out.
  * @param home The store's root.
  * @param run The run, by its id.
  * @param step The step whose rendered skills are read.
  */
-export function renderedSkillRules(home: string, run: Pick<Run, 'id'>, step: StepSpec) {
+export function renderedSkillRules(home: string, run: Pick<Run, 'agentFiles'>, step: StepSpec) {
   const agent = step.agent;
   if (!agent?.skills) return new Map() satisfies Map<string, SkillRule[]> as Map<string, SkillRule[]>;
-  const skills = path.join(agentFilesDir(home, run, step.name), pluginOf(agent.name), 'skills');
+  const at = agentFilesAt(home, run, step.name);
+  if (at === undefined) return new Map() satisfies Map<string, SkillRule[]> as Map<string, SkillRule[]>;
+  const skills = path.join(at, pluginOf(agent.name), 'skills');
   return new Map(
     agent.skills.flatMap((name) => {
       try {
@@ -206,16 +223,18 @@ export function renderedSkillRules(home: string, run: Pick<Run, 'id'>, step: Ste
 
 /**
  * The paths of the work (`appliesOf`) each skill `nemia start` rendered for a step of `run` declares, in the order the agent's `skills:`
- * gives them, by the name the skill's line writes, read off its copy's SKILL.md in the step's folder (`agentFilesDir`): a skill whose
+ * gives them, by the name the skill's line writes, read off its copy's SKILL.md in the step's folder (`agentFilesAt`): a skill whose
  * copy is not there, or that declares none, is left out.
  * @param home The store's root.
  * @param run The run, by its id.
  * @param step The step whose rendered skills are read.
  */
-export function renderedSkillApplies(home: string, run: Pick<Run, 'id'>, step: StepSpec) {
+export function renderedSkillApplies(home: string, run: Pick<Run, 'agentFiles'>, step: StepSpec) {
   const agent = step.agent;
   if (!agent?.skills) return [] satisfies SkillApplies[] as SkillApplies[];
-  const skills = path.join(agentFilesDir(home, run, step.name), pluginOf(agent.name), 'skills');
+  const at = agentFilesAt(home, run, step.name);
+  if (at === undefined) return [] satisfies SkillApplies[] as SkillApplies[];
+  const skills = path.join(at, pluginOf(agent.name), 'skills');
   return agent.skills.flatMap((skill) => {
     const file = path.join(skills, bareSkillOf(skill), 'SKILL.md');
     const globs = fs.existsSync(file) ? appliesOf(fs.readFileSync(file, 'utf8')) : [];

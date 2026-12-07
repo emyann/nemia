@@ -12,7 +12,7 @@
  * pure `storeRootRefusal` (`src/start/store-root.test.ts`); an ending after a step starting under a root every rule carries is the
  * start of `mounts.test.ts`'s story.
  */
-import { keysUnder, plantFactory, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
+import { agentDirOf, keysUnder, plantFactory, recordText, runFolderNames, runKey, runsNow } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -29,11 +29,11 @@ import { StoreRoot } from '../src/config/root.store.ts';
 import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory } from '../src/agents/agent-memory.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { anAgent } from './agent-walks.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { configRefusal, engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = path.join(scratch('wf-start-judged-'), 'First (Last)');
@@ -355,7 +355,7 @@ describe("REFUSED at nemia start: a store whose path holds a `(`, which no permi
       }).pipe(Effect.provide(Layer.mergeAll(stage.place().layer, agentDoorMemory())), Effect.provideService(StoreRoot, ROOT)),
     );
     assert.equal(fs.existsSync(path.join(at.dir, 'scribe.md')), false, 'the agent is on no disk');
-    const prompt = fs.readFileSync(path.join(agentFilesDir(ROOT, run, 'implement'), 'prompt.md'), 'utf8');
+    const prompt = fs.readFileSync(path.join(agentDirOf(ROOT, run.id, 'implement'), 'prompt.md'), 'utf8');
     assert.ok(prompt.includes('Write the notes, scribe.'), 'its instructions are rendered from the memory');
     assert.deepEqual(run.pinned?.find((p) => p.kind === 'agent')?.hash, version, "its pin carries the Agent door's version of it");
   });
@@ -370,12 +370,13 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
     const id = await started(dir);
     const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as { workflowFiles?: string };
     assert.equal(typeof record.workflowFiles, 'string', 'the record names the copy');
-    const copy = path.join(ROOT, 'runs', id, 'workflow', String(record.workflowFiles));
+    const copy = frozenDir(ROOT, String(record.workflowFiles));
     for (const file of ['implement.md', 'helper.ts', path.join('sub', 'x.json')]) {
       assert.deepEqual(fs.readFileSync(path.join(copy, file)), fs.readFileSync(path.join(dir, file)), `${file}: byte-equal`);
       assert.equal(fs.statSync(path.join(copy, file)).mode & 0o222, 0, `${file}: no write bit`);
     }
-    assert.deepEqual(fs.readdirSync(path.join(ROOT, 'runs', id, 'workflow')), [record.workflowFiles], 'one copy, no sibling left');
+    assert.equal(fs.existsSync(path.join(ROOT, 'runs', id, 'workflow')), false, 'no copy of its own');
+    assert.ok(!fs.readdirSync(path.dirname(copy)).some((n) => n.startsWith('.')), 'no sibling left');
     rooted.runs.forget(id);
     assert.equal(
       fs.existsSync(path.join(ROOT, 'runs', id)),

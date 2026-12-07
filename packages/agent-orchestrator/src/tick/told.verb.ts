@@ -38,7 +38,7 @@ import { stepsOf } from '../steps/steps.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { splitFrontmatter, type StepSpec } from '../step/step.ts';
 import { realRepoOf } from '../workspace/worktree.store.ts';
-import { agentFilesDir, renderedIn } from '../agents/agents.store.ts';
+import { agentFilesAt, renderedIn } from '../agents/agents.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { addedOf } from '../library/library.store.ts';
 import { workflowBody, workflowDescription } from '../folder/folder.store.ts';
@@ -51,7 +51,8 @@ import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
 import { artifactsDir, filesUnder, foldersIn, inputsDir, isDirectory } from '../record/record.store.ts';
-import { carriedFilesDir, startFoundAt, workflowFilesDir } from '../frozen/frozen.store.ts';
+import { startFoundAt } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
 import { factoryOrNone, FactoryDoor } from '../factory/door/factories.store.ts';
 import { placedVolumes } from '../factory/volume/index.ts';
@@ -81,7 +82,7 @@ import { stepMeaningOf } from '../step-meaning/step-meaning.ts';
  */
 export const toldOf = Effect.fnUntraced(function* (run: Run, step: StepSpec) {
   const home = yield* StoreRoot;
-  const dir = agentFilesDir(home, run, step.name);
+  const dir = agentFilesAt(home, run, step.name);
   const told: StepSpec =
     rendersAgent(step) && !renderedIn(dir, step) ? unrendered(step, step.agent?.skills?.length ? yield* skillsTold(step, run) : []) : step;
   return {
@@ -251,8 +252,8 @@ export const inboxViewed = (home: string, run: Pick<Run, 'id'>, step: Pick<StepS
 /**
  * The folders a step of `run` is filed from (`filedFolders`): the run's artifacts folder, the run's view of the inbox, the run's inputs
  * folder (`inputsDir`) only when its record names an input or a card, so a run given none is filed and told as before, the folders of
- * each run it is handed (`handedRunsAt`), and the run's copy of its workflow folder (`workflowFilesDir`) and of its carried files
- * (`carriedFilesDir`), each only when its record names one. What a *brief* reads, which asks for no server; `filedAt` is what a filing
+ * each run it is handed (`handedRunsAt`), and the run's copy of its workflow folder (`frozenDir`) and of its carried files
+ * (`frozenDir`), each only when its record names one. What a *brief* reads, which asks for no server; `filedAt` is what a filing
  * takes.
  * @param home The store's root folder.
  * @param run The run, read down to what names its folders.
@@ -265,8 +266,8 @@ const filedFoldersAt = (
   inbox: inboxViewOf(home, run),
   ...(run.inputs?.length || run.cards?.length ? { inputs: inputsDir(home, run) } : {}),
   ...(run.context?.length ? { runs: handedRunsFor(home, run) } : {}),
-  ...(run.workflowFiles === undefined ? {} : { workflowFiles: workflowFilesDir(home, run, run.workflowFiles) }),
-  ...(run.carriedFiles === undefined ? {} : { carriedFiles: carriedFilesDir(home, run, run.carriedFiles) }),
+  ...(run.workflowFiles === undefined ? {} : { workflowFiles: frozenDir(home, run.workflowFiles) }),
+  ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
 });
 
 /**

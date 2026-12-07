@@ -1,12 +1,12 @@
 /**
  * A person hires an agent and its session is rendered, told as stories on the stage (`story.ts`): the start names each step's agent,
  * freezes its words, the person's custom instructions and its MCP servers, renders Claude Code's prompt and plugin under
- * `runs/<id>/agents/<step>/`, and the tick files the step with its flags and a brief that is its own note; a codex step is told its
+ * `frozen/<hex>/` (`agentFilesAt`), and the tick files the step with its flags and a brief that is its own note; a codex step is told its
  * instructions in its brief; an edit after the start reaches only a later run. Then a step whose rendered folder is gone, told its layers
  * and its skills whole in its brief. And a table: a start that cannot tell a step its agent stops, and writes no run. The pure renderers
  * are tables in `rendering.test.ts`; an agent file's rules, in `src/agents/agents.test.ts`.
  */
-import { runRecord } from '../testing.ts';
+import { agentDirOf, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -19,7 +19,6 @@ import { staged, story } from './story.ts';
 import { advanceRun, runWith as runEngine, startRun } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
-import { agentFilesDir } from '../src/agents/agents.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { noCodingStyle, pluginOf } from '../src/agents/agents.ts';
 import { BUILTIN_SKILLS, PLACE_SKILLS } from '../src/skills/read.store.ts';
@@ -164,17 +163,14 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
       "the agent's servers, then the step's, each once",
     );
   });
-  s.test(
-    "Claude Code's prompt is rendered under runs/<id>/agents/<step>/: instructions, custom instructions, skills by name, a preload whole",
-    () => {
-      at = agentFilesDir(ROOT, runRecord(ROOT, id), 'write');
-      prompt = fs.readFileSync(path.join(at, 'prompt.md'), 'utf8');
-      assert.equal(
-        prompt,
-        `${HEAD.instructions}\n\nYou write notes.\n\n${HEAD.custom}\n\nBefore: French.\n\nYour skills, each loaded with the Skill tool by its name when you need it: \`nemia-scribe:write-a-note\`.\n\n## Skill \`nemia-scribe:mind-the-tone\`\n\nHow to mind the tone.\n`,
-      );
-    },
-  );
+  s.test("Claude Code's prompt is rendered under frozen/<hex>/: instructions, custom instructions, skills by name, a preload whole", () => {
+    at = agentDirOf(ROOT, id, 'write');
+    prompt = fs.readFileSync(path.join(at, 'prompt.md'), 'utf8');
+    assert.equal(
+      prompt,
+      `${HEAD.instructions}\n\nYou write notes.\n\n${HEAD.custom}\n\nBefore: French.\n\nYour skills, each loaded with the Skill tool by its name when you need it: \`nemia-scribe:write-a-note\`.\n\n## Skill \`nemia-scribe:mind-the-tone\`\n\nHow to mind the tone.\n`,
+    );
+  });
   s.test('its plugin holds a copy of each skill whole, its manifest and its style; the codex step is not rendered', () => {
     copy = fs.readFileSync(path.join(at, 'nemia-scribe', 'skills', 'write-a-note', 'SKILL.md'), 'utf8');
     assert.equal(copy, SKILL('write-a-note'), "the store's skill, copied");
@@ -186,7 +182,7 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
     assert.ok(fs.existsSync(path.join(at, 'nemia-scribe', 'skills', 'mind-the-tone', 'SKILL.md')), "the repository's skill, copied");
     assert.equal(JSON.parse(fs.readFileSync(path.join(at, 'nemia-scribe', '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-scribe');
     assert.equal(fs.readFileSync(path.join(at, 'nemia-scribe', 'output-styles', 'no-coding.md'), 'utf8'), noCodingStyle('scribe'));
-    assert.equal(fs.existsSync(agentFilesDir(ROOT, runRecord(ROOT, id), 'code')), false);
+    assert.equal(fs.existsSync(agentDirOf(ROOT, id, 'code')), false);
   });
   s.test('the tick files the step with its flags, its skills as a closed list, its servers, and a brief that is its own note', async () => {
     const { filed, spec } = await tick(id);
@@ -235,9 +231,9 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
     const later = await stage.runPlaced(startRun({ brief: 'the later words', repo: HERE, workflowDir: dir }));
     const write = frozen(later.id, 'write');
     assert.deepEqual([write.agent?.instructions, write.agent?.customInstructions], ['Something else.', 'After: German.']);
-    assert.ok(fs.readFileSync(path.join(agentFilesDir(ROOT, later, 'write'), 'prompt.md'), 'utf8').includes('After: German.'));
+    assert.ok(fs.readFileSync(path.join(agentDirOf(ROOT, later.id, 'write'), 'prompt.md'), 'utf8').includes('After: German.'));
     assert.match(
-      fs.readFileSync(path.join(agentFilesDir(ROOT, later, 'write'), 'nemia-scribe', 'skills', 'write-a-note', 'SKILL.md'), 'utf8'),
+      fs.readFileSync(path.join(agentDirOf(ROOT, later.id, 'write'), 'nemia-scribe', 'skills', 'write-a-note', 'SKILL.md'), 'utf8'),
       /Edited later/,
     );
     fs.rmSync(CUSTOM, { recursive: true });
@@ -257,7 +253,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
   s.test('filed as before 2026-09-25: the instructions in its brief, no flag naming a file not there, each skill told whole', async () => {
     const dir = storeTeam('lost', { write: `---\nagent: scribe\n${FOLDER}---\nWrite about tides.\n` });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
-    fs.rmSync(agentFilesDir(ROOT, run, 'write'), { recursive: true });
+    fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
     const write = (await tick(run.id)).spec('write');
     assert.equal(write.config?.claude, undefined);
     assert.ok(
@@ -288,7 +284,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
         plain: `---\nagent: plain\n${FOLDER}---\nWrite plainly.\n`,
       });
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo: HERE, workflowDir: dir }));
-      const at = agentFilesDir(ROOT, run, 'write');
+      const at = agentDirOf(ROOT, run.id, 'write');
       fs.renameSync(path.join(at, pluginOf('scribe')), path.join(at, 'before-scribe'));
       const { spec } = await tick(run.id);
       const write = spec('write');
@@ -300,8 +296,8 @@ describe('a step whose rendered folder is gone is told its layers and its skills
       assert.match(write.brief, /\n## Skill `write-a-note`\n\nHow to write a note\./);
       assert.deepEqual(write.config?.enabledSkills, [], 'given no skill to load: none is there');
       const plain = spec('plain');
-      assert.deepEqual(plain.config?.claude, { appendSystemPromptFile: path.join(agentFilesDir(ROOT, run, 'plain'), 'prompt.md') });
-      assert.equal(fs.readdirSync(agentFilesDir(ROOT, run, 'plain')).join(), 'prompt.md', 'its folder holds no plugin');
+      assert.deepEqual(plain.config?.claude, { appendSystemPromptFile: path.join(agentDirOf(ROOT, run.id, 'plain'), 'prompt.md') });
+      assert.equal(fs.readdirSync(agentDirOf(ROOT, run.id, 'plain')).join(), 'prompt.md', 'its folder holds no plugin');
       assert.deepEqual(plain.config?.enabledSkills, [], 'a step that names no skill is given none');
     },
   );
@@ -313,7 +309,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     stage.place().world.repository(repo, { '.claude/skills/mind-the-tone/SKILL.md': tone });
     const dir = storeTeam('lost-git', { write: '---\nplace: git\nagent: scribe\n---\nWrite about tides.\n' });
     const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
-    fs.rmSync(agentFilesDir(ROOT, run, 'write'), { recursive: true });
+    fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
     const write = (await tick(run.id)).spec('write');
     assert.equal(write.config?.claude, undefined);
     assert.match(write.brief, /\n## Skill `mind-the-tone`\n\nIn this repository, how to mind the tone\.\n/);
@@ -333,7 +329,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
     const dir = storeTeam('lost-nested', { write: '---\nplace: git\nagent: scribe\nskills: app:y\n---\nWrite about tides.\n' });
     const told = async (gone?: () => void) => {
       const run = await stage.runPlaced(startRun({ brief: 'a note on tides', repo, workflowDir: dir, isolate: false }));
-      fs.rmSync(agentFilesDir(ROOT, run, 'write'), { recursive: true });
+      fs.rmSync(agentDirOf(ROOT, run.id, 'write'), { recursive: true });
       gone?.();
       return (await tick(run.id)).spec('write').brief;
     };

@@ -61,6 +61,7 @@ import {
 } from '../src/runner.ts';
 import { stepsNow as stepsOf } from './steps-now.ts';
 import { artifactsDir } from '../src/record/record.store.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { checkOutputFile } from '../src/check/check.store.ts';
 import { readToken } from '../src/token/token.store.ts';
 import { passStanding } from '../src/standing/standing.verb.ts';
@@ -619,7 +620,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
             WF_WORKSPACE: run.repo,
             WF_ARTIFACTS: path.join(ROOT, 'runs', id(), 'artifacts', 'implement'),
             WF_CLOSEOUT: path.join(ROOT, 'checks', `${check1()}.closeout.json`),
-            WF_WORKFLOW_FILES: path.join(ROOT, 'runs', id(), 'workflow', String(runRecord(ROOT, id()).workflowFiles)),
+            WF_WORKFLOW_FILES: frozenDir(ROOT, String(runRecord(ROOT, id()).workflowFiles)),
             WF_LABELS: '{"work":"fix"}',
           },
           niceness: 10,

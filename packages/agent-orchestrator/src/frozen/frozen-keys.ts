@@ -30,9 +30,7 @@ export const frozenKey = (hex: string) => FROZEN_PREFIX + hex;
  * mark of a record kept in the frozen store.
  * @param run The run, or the fields of it that name frozen content.
  */
-export const frozenNamedOf = (
-  run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>,
-) =>
+export const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'dependencyFiles' | 'agentFiles'>) =>
   ({
     workflow: run.workflowFiles,
     carried: run.carriedFiles,

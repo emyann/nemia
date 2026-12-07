@@ -33,6 +33,7 @@ import { anAgent } from './agent-walks.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { configRefusal, engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = path.join(scratch('wf-start-judged-'), 'First (Last)');
@@ -369,12 +370,13 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
     const id = await started(dir);
     const record = JSON.parse(recordText(ROOT, runKey(id)) ?? '') as { workflowFiles?: string };
     assert.equal(typeof record.workflowFiles, 'string', 'the record names the copy');
-    const copy = path.join(ROOT, 'runs', id, 'workflow', String(record.workflowFiles));
+    const copy = frozenDir(ROOT, String(record.workflowFiles));
     for (const file of ['implement.md', 'helper.ts', path.join('sub', 'x.json')]) {
       assert.deepEqual(fs.readFileSync(path.join(copy, file)), fs.readFileSync(path.join(dir, file)), `${file}: byte-equal`);
       assert.equal(fs.statSync(path.join(copy, file)).mode & 0o222, 0, `${file}: no write bit`);
     }
-    assert.deepEqual(fs.readdirSync(path.join(ROOT, 'runs', id, 'workflow')), [record.workflowFiles], 'one copy, no sibling left');
+    assert.equal(fs.existsSync(path.join(ROOT, 'runs', id, 'workflow')), false, 'no copy of its own');
+    assert.ok(!fs.readdirSync(path.dirname(copy)).some((n) => n.startsWith('.')), 'no sibling left');
     rooted.runs.forget(id);
     assert.equal(
       fs.existsSync(path.join(ROOT, 'runs', id)),

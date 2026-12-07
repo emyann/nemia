@@ -271,6 +271,7 @@ describe('a disk sweep: a store of known sizes across factories read by part, ki
       assert.deepEqual(await gauges(registry, 'disk.unread'), {
         'part=worktrees': 0,
         'part=runs': 0,
+        'part=frozen': 0,
         'part=engine': 0,
         'part=sessions': 0,
         'part=checks': 0,

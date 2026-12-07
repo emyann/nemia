@@ -79,8 +79,7 @@ const started = (here: { repo: string; dev: string }, brief: string, factory?: s
 const frozen = (id: string) => (runRecord(ROOT, id).workflow ?? []) satisfies readonly StepSpec[];
 
 /** The prompt rendered for a step of a run at its start. */
-const promptOf = (run: { id: string }, step: string) =>
-  fs.readFileSync(path.join(agentDirOf(ROOT, run.id, step), 'prompt.md'), 'utf8');
+const promptOf = (run: { id: string }, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, run.id, step), 'prompt.md'), 'utf8');
 
 /** The runs written under the store. */
 const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];

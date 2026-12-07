@@ -16,7 +16,7 @@ import type { StepSpec } from '../step/step.ts';
 import { MOMENTUM } from '../status/status.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { frozenDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';

@@ -37,7 +37,7 @@ import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { workflowVersion } from '../src/folder/version.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { skillsFor, skillVersion } from '../src/skills/read.store.ts';
-import { agentFilesOf, renderedSkillVersions } from '../src/agents/agents.store.ts';
+import { agentFilesAt, agentFilesOf, renderedSkillVersions } from '../src/agents/agents.store.ts';
 import { toldOf } from '../src/tick/told.verb.ts';
 import { SkillDoor } from '../src/skills/skill-door.store.ts';
 import { MEMORY_ROOT, skillDoorMemory } from '../src/skills/skill-memory.store.ts';
@@ -224,9 +224,9 @@ describe('a step given skills from four places: frozen as files under bare names
   });
   s.test('a step whose rendered folder is gone is told every skill whole in its brief, under the name its line writes', () => {
     const found = skillsFor(dev, { repo });
-    const gone = { ...runRecord(ROOT, run.id), id: 'told-gone-files' };
+    const gone = { ...runRecord(ROOT, run.id), id: 'told-gone-files', agentFiles: {} };
     for (const step of record.filter((s) => s.agent?.skills?.length)) {
-      assert.equal(fs.existsSync(agentDirOf(ROOT, gone.id, step.name)), false, `${step.name}: its rendered folder is not there`);
+      assert.equal(agentFilesAt(ROOT, gone, step.name), undefined, `${step.name}: its rendered folder is not named`);
       const told = Effect.runSync(toldOf(gone, step).pipe(Effect.provideService(StoreRoot, ROOT)));
       const brief = briefBody(told.step);
       assert.ok(brief.startsWith(headedLayers([['instructions', step.agent!.instructions!]])), `${step.name}: the instructions first`);
@@ -243,8 +243,8 @@ describe('a step given skills from four places: frozen as files under bare names
   s.test("the tick tells a step whose rendered folder is gone its skills as the Skill door holds them, not the disk's", () => {
     const implement = stepNamed(record, 'implement');
     const step = { ...implement, agent: { ...implement.agent!, skills: ['tidy-notes'] } };
-    const gone = { ...runRecord(ROOT, run.id), id: 'told-gone', workflowDir: `${MEMORY_ROOT}/workflows/dev` };
-    assert.equal(fs.existsSync(agentDirOf(ROOT, gone.id, 'implement')), false, 'its rendered folder is not there');
+    const gone = { ...runRecord(ROOT, run.id), id: 'told-gone', agentFiles: {}, workflowDir: `${MEMORY_ROOT}/workflows/dev` };
+    assert.equal(agentFilesAt(ROOT, { agentFiles: {} }, 'implement'), undefined, 'its rendered folder is not named');
     const told = Effect.runSync(
       Effect.gen(function* () {
         const door = yield* SkillDoor;
@@ -542,6 +542,9 @@ describe('REFUSED at a start and at the folder’s check: a skill no session can
       refusal(() => steps.map((step) => agentFilesOf(step, found))),
       'x is a link',
     );
-    assert.equal(fs.existsSync(path.join(ROOT, 'frozen')) && fs.readdirSync(path.join(ROOT, 'frozen')).some((n) => n.startsWith('.')), false);
+    assert.equal(
+      fs.existsSync(path.join(ROOT, 'frozen')) && fs.readdirSync(path.join(ROOT, 'frozen')).some((n) => n.startsWith('.')),
+      false,
+    );
   });
 });

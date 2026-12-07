@@ -42,7 +42,8 @@ import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
-import { carriedFilesOf, freezeHomeFiles, FrozenDoor, homeFilesOf, workflowFilesOf } from '../frozen/frozen.store.ts';
+import { carriedFilesOf, freezeHomeFiles, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
+import { workflowFilesOf } from '../frozen/files.store.ts';
 import { PlaceService, openPlace } from '../place/place.store.ts';
 import { parentRecord } from '../steps/steps.verb.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
@@ -679,7 +680,7 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
     const workflow = workflowFilesOf(run.workflowDir);
     what = 'the carried files could not be read';
     const carried = carriedFilesOf(run.workflowDir);
-    what = 'the skills the repository\'s dependencies ship could not be read';
+    what = "the skills the repository's dependencies ship could not be read";
     const dependencies = dependencyFilesOf(dependencySkillsOfRun(factory, run));
     what = `the factory's home could not be copied into ${path.join(runsDir(home), run.id, 'home')}`;
     const homeFiles = freezeHomeFiles(home, run, factory?.tree);

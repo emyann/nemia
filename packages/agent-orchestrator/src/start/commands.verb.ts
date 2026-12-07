@@ -14,7 +14,7 @@ import { WorkflowDir } from '../folder/folder.model.ts';
 import { requestReleased, startFromInbox } from '../inbox/inbox.verb.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { cardsDir, inputsDir } from '../record/record.store.ts';
-import { frozenDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { frozenStepsOf } from '../steps/steps.ts';
 import { gatesOf } from '../status/status.ts';
 import { leftOutMounts, leftOutVolumes, startRun, type StartedRun } from './start.verb.ts';

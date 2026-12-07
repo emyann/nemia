@@ -41,6 +41,14 @@ export const workRoot = (runs: string, id: string) => path.join(runs, id, 'work'
 export const inputsRoot = (runs: string, id: string) => path.join(runs, id, 'inputs');
 
 /**
+ * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
+ * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
+ * @param home The store's home folder.
+ * @param hex The digest of one content, or undefined for the folder of every one.
+ */
+export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
+
+/**
  * The run's own copies of its factory's home, `<runs>/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`).
  * @param runs The store's runs folder.
  * @param id The run's id.

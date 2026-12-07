@@ -27,6 +27,8 @@ import { engineOf, runWith } from '../src/runtime-client.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { dropRecord, plantRecord, runKey } from '../testing.ts';
+import { createHash } from 'node:crypto';
+import { frozenDir } from '../src/record/places.store.ts';
 
 const ROOT = scratch('wf-stats-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -107,6 +109,9 @@ const plantedFor = (t: Finishes) =>
       else fs.rmSync(file, { recursive: true, force: true });
   });
 
+/** The digest a step's rendered folder of the run `id` is kept under in the store's frozen folder: any, as long as it is the same each time. */
+const renderedHex = (id: string, step: string) => createHash('sha256').update(`${id}/${step}`).digest('hex');
+
 function writeRun(id: string, workflow: object[], steps: Record<string, object>, more: object = {}) {
   const file = runKey(id);
   planted.push(file, path.join(ROOT, 'runs', id));
@@ -125,6 +130,9 @@ function writeRun(id: string, workflow: object[], steps: Record<string, object>,
       workflowDir: '/repos/one/workflows/dev',
       workflow,
       steps,
+      agentFiles: Object.fromEntries(
+        (workflow as { name: string; agent?: object }[]).filter((s) => s.agent).map((s) => [s.name, renderedHex(id, s.name)]),
+      ),
       ...more,
     }),
   );
@@ -138,7 +146,8 @@ function rendered(
   name: string,
   more: { text?: string; rules?: string; applies?: string } = {},
 ) {
-  const dir = path.join(ROOT, 'runs', id, 'agents', step, `nemia-${agentName}`, 'skills', name);
+  const dir = path.join(frozenDir(ROOT, renderedHex(id, step)), `nemia-${agentName}`, 'skills', name);
+  planted.push(frozenDir(ROOT, renderedHex(id, step)));
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, 'SKILL.md'),

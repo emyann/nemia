@@ -17,7 +17,7 @@ import { MOMENTUM, stepStatus, type SpendOf } from '../status/status.ts';
 import { answeredRoute, routeSettled } from '../route/routed/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
-import { frozenDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { attemptIn, isScript, scriptRead } from './script.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 

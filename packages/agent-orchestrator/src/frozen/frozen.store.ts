@@ -22,19 +22,12 @@ import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { runsDir } from '../record/record.store.ts';
-import { homeFilesRoot } from '../record/places.store.ts';
+import { frozenDir, homeFilesRoot } from '../record/places.store.ts';
+import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { frozenKey } from './frozen-keys.ts';
 import type { Refusal } from '../refusal/refusal.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
-
-/**
- * The folder of the content under `hex` (`Run.workflowFiles`, `carriedFiles`, `dependencyFiles`, an entry of `agentFiles`), `frozen/<hex>`
- * in the store: shared by every run that froze it, and read-only. With no `hex`, the folder of all of it.
- * @param home The store's home folder.
- * @param hex The digest of one content, or undefined for the folder of every one.
- */
-export const frozenDir = (home: string, hex?: string) => (hex === undefined ? path.join(home, 'frozen') : path.join(home, 'frozen', hex));
 
 /**
  * The run's own copies of its factory's home, `runs/<id>/home`, and with `hex` the one copy under that digest (`Run.homeFiles`): the folder
@@ -89,50 +82,6 @@ export function freezeHomeFiles(home: string, run: Pick<Run, 'id'>, tree: string
  * @param workflowDir The workflow's folder.
  */
 export const carriedDirOf = (workflowDir: string) => path.join(path.dirname(path.resolve(workflowDir)), CARRIED_FOLDER);
-
-/** A file of a workflow folder: its path from the folder with `/` between parts, its permission bits, its bytes. */
-export type WorkflowFile = { path: string; mode: number; bytes: Uint8Array };
-
-/**
- * Every file of the workflow folder `dir`, at any depth, sorted by path in code-unit order. Refused (`Invalid`), naming the entry and the
- * fix: a symbolic link, which would hand the run what it points at as it is when read rather than as it was at the start, and anything
- * that is neither a file nor a folder.
- * @param dir The workflow folder to read.
- */
-export function workflowFilesOf(dir: string) {
-  const files: WorkflowFile[] = [];
-  const walk = (at: string, rel: string) => {
-    for (const name of fs.readdirSync(at).sort()) {
-      const full = path.join(at, name);
-      const relPath = rel ? `${rel}/${name}` : name;
-      const st = fs.lstatSync(full);
-      if (st.isDirectory()) walk(full, relPath);
-      else if (st.isFile()) files.push({ path: relPath, mode: st.mode & 0o777, bytes: fs.readFileSync(full) });
-      else
-        throw new Invalid({
-          message:
-            `${full}: ${st.isSymbolicLink() ? 'a symbolic link' : 'neither a file nor a folder'} in ${dir}, a folder a run ` +
-            `copies whole for its checks and sessions to read. ${st.isSymbolicLink() ? 'Copy what it points at here in its place' : 'Remove it'}, then start the run again.`,
-        });
-    }
-  };
-  walk(dir, '');
-  return files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-}
-
-/**
- * The hex of the digest of `files`' content: each file's path, its permission bits but the write ones, its size and its bytes, in order.
- * No bound on a path's length, as an archive's has: a folder any run can be started on has a digest.
- * @param files The folder's files, sorted by path (`workflowFilesOf`).
- */
-export function workflowFilesDigest(files: readonly WorkflowFile[]) {
-  const hash = createHash('sha256');
-  for (const file of files) {
-    hash.update(`${file.path}\0${(file.mode & 0o555).toString(8)}\0${file.bytes.length}\0`);
-    hash.update(file.bytes);
-  }
-  return hash.digest('hex');
-}
 
 /**
  * Every file of the carried folder beside the workflow at `workflowDir`, read and refused as `workflowFilesOf` reads and refuses them;

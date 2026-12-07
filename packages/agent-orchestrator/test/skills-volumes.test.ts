@@ -12,7 +12,9 @@ import { scratch } from 'test-kit/scratch';
 import { parseWorkflow } from '../src/workflow.ts';
 import { filedConfig } from '../src/filed/filed.ts';
 import { dependencyFilesOf } from '../src/agents/agents.store.ts';
-import { frozenDir, startFoundAt, workflowFilesDigest, type WorkflowFile } from '../src/frozen/frozen.store.ts';
+import { startFoundAt } from '../src/frozen/frozen.store.ts';
+import { workflowFilesDigest, type WorkflowFile } from '../src/frozen/files.store.ts';
+import { frozenDir } from '../src/record/places.store.ts';
 import { dependencySkillsOf, skillsFor } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';
 
@@ -72,7 +74,12 @@ function offered(repo: string, other: string, mounted: ReadonlyArray<{ path: str
       start: home,
     },
   );
-  return { enabled: config.enabledSkills, plugin: dependencyFiles === undefined ? undefined : frozenDir(store, dependencyFiles), names, config };
+  return {
+    enabled: config.enabledSkills,
+    plugin: dependencyFiles === undefined ? undefined : frozenDir(store, dependencyFiles),
+    names,
+    config,
+  };
 }
 
 describe('a factory of two repositories: the three layers a session is offered', () => {

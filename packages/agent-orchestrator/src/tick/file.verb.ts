@@ -49,7 +49,7 @@ import { heldLine, picturesFiled, type PicturesFiled } from '../filed/pictures/p
 import { closeoutSchemaOf, parseCloseout, type Closeout } from '../closeout/index.ts';
 import { modeWord, nextTry, sessionModel, tryWord, type Retry } from '../retry/index.ts';
 import { artifactsDir, inputsDir } from '../record/record.store.ts';
-import { frozenDir } from '../frozen/frozen.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout, writeCheckOutputs } from '../check/check.store.ts';
 import {
   cutNotes,

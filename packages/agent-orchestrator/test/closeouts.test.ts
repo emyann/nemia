@@ -10,6 +10,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds. No story leaves a run the tick of another would read: each passes only the runs it started.
  */
+import { frozenDir } from '../src/record/places.store.ts';
 import { askKeyOf, askNames, keysUnder, recordText, rewriteRun, runKey, runRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -402,7 +403,7 @@ describe('files a closeout names', () => {
   let gone = '';
   s.test("implement is filed its files directory, made outside the workspace, in its session's env and in its brief", async () => {
     ({ id, files, task } = await filed());
-    const frozen = path.join(ROOT, 'runs', id, 'workflow', String(runRecord(ROOT, id).workflowFiles));
+    const frozen = frozenDir(ROOT, String(runRecord(ROOT, id).workflowFiles));
     const { [SESSION_TOKEN]: token, ...env } = taskOf(task).spec.config?.env ?? {};
     assert.deepEqual(env, { [STEP_FILES]: files, WF_WORKFLOW_FILES: frozen, [RUN_LABELS]: '{}' });
     assert.match(token ?? '', /^[A-Za-z0-9_-]{43}$/, 'beside them its session token (session-token.test.ts)');

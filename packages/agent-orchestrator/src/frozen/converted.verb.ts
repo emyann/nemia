@@ -19,7 +19,9 @@ import { fromThrow } from '../door/door.store.ts';
 import type { Run } from '../record/record.ts';
 import { conversionOf, FROZEN_CONVERTED_KEY, runAtWork } from './frozen-keys.ts';
 import { formerAgentsOf, formerFilesOf, formerFoldersOf, formerMovedAside, formerRunsOf } from './former.store.ts';
-import { frozenDir, FrozenDoor, workflowFilesOf } from './frozen.store.ts';
+import { FrozenDoor } from './frozen.store.ts';
+import { workflowFilesOf } from './files.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 
 /** What this process knows of a store's conversion, by root: done, or the runs still waiting to be moved aside. */
 const KNOWN = new Map<string, { readonly done: true } | { readonly waiting: Set<string> }>();
@@ -91,7 +93,10 @@ const converting = Effect.fnUntraced(function* (home: string, id: string, views:
 /** The former folders of the run `id` moved aside, said in the log. */
 const movedAside = Effect.fnUntraced(function* (home: string, id: string) {
   const moved = yield* fromThrow(() => formerMovedAside(home, id));
-  if (moved.length > 0) yield* Effect.logInfo(`run ${id}: its own copies (${moved.join(', ')}) are in the frozen store now, and were moved under imported/frozen/${id}/`);
+  if (moved.length > 0)
+    yield* Effect.logInfo(
+      `run ${id}: its own copies (${moved.join(', ')}) are in the frozen store now, and were moved under imported/frozen/${id}/`,
+    );
   return 'aside' as const;
 });
 
@@ -108,7 +113,8 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
     KNOWN.set(home, { done: true });
     return { converted: 0, aside: 0, waiting: 0 } satisfies FrozenConversion;
   }
-  const ids = known !== undefined && 'waiting' in known ? [...known.waiting].sort() : yield* fromThrow(() => [...formerRunsOf(home)].sort());
+  const ids =
+    known !== undefined && 'waiting' in known ? [...known.waiting].sort() : yield* fromThrow(() => [...formerRunsOf(home)].sort());
   const waiting = new Set<string>();
   let converted = 0;
   let aside = 0;
@@ -127,8 +133,6 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
     KNOWN.set(home, { done: true });
   }
   if (converted + aside > 0 || waiting.size > 0)
-    yield* Effect.logInfo(
-      `frozen store: ${converted} runs converted, ${aside} moved aside, ${waiting.size} waiting for a task to settle`,
-    );
+    yield* Effect.logInfo(`frozen store: ${converted} runs converted, ${aside} moved aside, ${waiting.size} waiting for a task to settle`);
   return { converted, aside, waiting: waiting.size } satisfies FrozenConversion;
 });

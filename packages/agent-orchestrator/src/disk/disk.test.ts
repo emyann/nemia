@@ -211,7 +211,7 @@ describe("`readingOf` and `unreadByPart`: a walk's answers summed by part, facto
     );
     assert.deepEqual(
       unreadByPart(entries).map(({ part, unread }) => `${part} ${unread}`),
-      ['worktrees 0', 'runs 4', 'engine 1', 'sessions 0', 'checks 0', 'series 0', 'other 0'],
+      ['worktrees 0', 'runs 4', 'frozen 0', 'engine 1', 'sessions 0', 'checks 0', 'series 0', 'other 0'],
       'every part is said, zero where all read',
     );
   });

@@ -73,7 +73,7 @@ const EXCEPTIONS: Readonly<Record<string, Exception>> = {
     through: ['runFolder'],
     why:
       "the layout of before the frozen store, runs/<id>/{workflow,carried,dependencies,agents}, is the conversion's input alone: its folders " +
-      'are read once, kept in the store and moved under imported/frozen/, never written: neither its record, a person\'s file nor the inbox',
+      "are read once, kept in the store and moved under imported/frozen/, never written: neither its record, a person's file nor the inbox",
   },
 };
 

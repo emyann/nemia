@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runsDir } from '../record/record.store.ts';
-import { workflowFilesOf } from './frozen.store.ts';
+import { workflowFilesOf } from './files.store.ts';
 
 /**
  * A folder of the run `id` under `runs/`, the only way this file names one: what the conversion reads and moves.

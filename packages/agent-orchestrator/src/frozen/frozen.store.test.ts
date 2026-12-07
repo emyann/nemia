@@ -10,17 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect } from 'effect';
-import {
-  freezeHomeFiles,
-  frozenDir,
-  FrozenDoor,
-  homeFilesDir,
-  homeFilesOf,
-  homeSkillApplies,
-  startFoundAt,
-  workflowFilesOf,
-  type WorkflowFile,
-} from './frozen.store.ts';
+import { freezeHomeFiles, FrozenDoor, homeFilesDir, homeFilesOf, homeSkillApplies, startFoundAt } from './frozen.store.ts';
+import { workflowFilesOf, type WorkflowFile } from './files.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { frozenKey } from './frozen-keys.ts';
@@ -53,7 +45,10 @@ describe('FrozenDoor: content kept once under the digest of its files, its recor
     const was = fs.statSync(frozenDir(store, hex)).mtimeMs;
     assert.equal(await kept(store, files), hex);
     assert.equal(fs.statSync(frozenDir(store, hex)).mtimeMs, was, 'a content held is not written again');
-    assert.deepEqual(workflowFilesOf(frozenDir(store, hex)).map((f) => f.path), ['a/b.txt']);
+    assert.deepEqual(
+      workflowFilesOf(frozenDir(store, hex)).map((f) => f.path),
+      ['a/b.txt'],
+    );
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(store)));
     const record = await Effect.runPromise(keyspace.get(frozenKey(hex)));
     assert.ok(record !== undefined, 'its record is there');
@@ -102,7 +97,11 @@ describe("freezeHomeFiles: a run's copy of its factory's home, and what a filing
     fs.mkdirSync(path.join(volume, 'deps', 'q', 'skills', 'two'), { recursive: true });
     fs.writeFileSync(path.join(volume, 'deps', 'q', 'skills', 'two', 'SKILL.md'), '---\nname: two\n---\n');
     const files = dependencyFilesOf(dependencySkillsOf(volume, 'v', ['deps/*/skills/*'])) ?? assert.fail('a skill is found');
-    assert.deepEqual(files.map((f) => f.path), ['.claude-plugin/plugin.json', 'skills/one/SKILL.md'], 'two is held by two dependencies, so refused and left out');
+    assert.deepEqual(
+      files.map((f) => f.path),
+      ['.claude-plugin/plugin.json', 'skills/one/SKILL.md'],
+      'two is held by two dependencies, so refused and left out',
+    );
     const dependencyFiles = await kept(store, files);
     const plugin = frozenDir(store, dependencyFiles);
     assert.equal(JSON.parse(fs.readFileSync(path.join(plugin, '.claude-plugin', 'plugin.json'), 'utf8')).name, 'nemia-dependencies');

@@ -12,7 +12,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { frozenDir, workflowFilesOf } from '../frozen/frozen.store.ts';
+import { workflowFilesOf } from '../frozen/files.store.ts';
+import { frozenDir } from '../record/places.store.ts';
 import type { Run } from '../record/record.ts';
 import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
@@ -129,7 +130,8 @@ export const agentFilesAt = (home: string, run: Pick<Run, 'agentFiles'>, step: s
  */
 export const renderedIn = (dir: string | undefined, step: StepSpec) =>
   dir !== undefined &&
-  isDirectory(dir) && (!namesPlugin(step) || (step.agent !== undefined && isDirectory(path.join(dir, pluginOf(step.agent.name)))));
+  isDirectory(dir) &&
+  (!namesPlugin(step) || (step.agent !== undefined && isDirectory(path.join(dir, pluginOf(step.agent.name)))));
 
 /**
  * The files of the step's rendered agent, as a folder to keep (`FrozenDoor`): its prompt, its skills copied whole from where the load

@@ -1,18 +1,7 @@
-# front-door
+**Takes:** a card in the sprint and ready to work that names no workflow, queued by the factory's front-door trigger.
 
-Use front-door only as the entry for a raw card: a card filed with no workflow named, which the factory's trigger queues here once it is
-planned for the sprint and ready to work. A card that names its workflow never comes here.
+**Runs:** a read-only judge reads the card and picks one route, with no gate. Where two routes fit, it signs off blocked and a person answers. An answer replies to a question without changing the repository; backlog files the card back, unqueued.
 
-**Takes:** any raw card in the sprint that is ready to work.
-**Refuses:** nothing by itself; it chooses a route and changes nothing.
+**Costs:** one or two read-only sessions per card.
 
-**How it runs:** Iris reads the card and the repository as a read-only judge and chooses one route, with a reason the routed run carries:
-`intake` for a loose idea, `build` for a settled intent that leaves a decision, `quick` for a change the card settles, an answer for a
-question that asks for no change, or the backlog for a card too thin to route. Where she cannot tell between two routes, she signs off
-blocked with the question, and a person answers.
-
-**Gates:** none. The route is taken as chosen.
-
-**Costs:** one short read-only session.
-
-**Hands on:** a started run of the chosen workflow, briefed by the card; or an answer; or the card, back in the backlog.
+**Hands on:** a run of the chosen workflow, handed the card as given. A card routed wrong is sent on with `nemia inbox resend <card> [--workflow <name>]`.

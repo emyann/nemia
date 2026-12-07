@@ -99,6 +99,7 @@ const filedOn = (r: RepositoryRun) => stage.place().world.tip(r.repo, r.branch) 
 /** A workflow folder of one step `implement`, with the frontmatter lines it is given. */
 const implementOnly = (lines: string[] = []) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
   return dir;
 };
@@ -231,6 +232,7 @@ const where: Question = {
 const planned = (gate: boolean) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   const plan = ['place: git', 'output: plan.schema.json', ...(gate ? ['gate: true'] : [])];
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'plan.md'), `---\n${plan.join('\n')}\n---\nplan it\n`);
   fs.writeFileSync(
     path.join(dir, 'plan.schema.json'),
@@ -241,6 +243,7 @@ const planned = (gate: boolean) => {
       additionalProperties: false,
     }),
   );
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nafter: plan\nplace: git\n---\nimplement it\n');
   return dir;
 };
@@ -458,6 +461,7 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 /** A workflow folder: `implement`, with the frontmatter lines it is given, and `review` after it. */
 const implementThenReview = (lines: string[] = []) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${['place: git', ...lines].join('\n')}\n---\nimplement it\n`);
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -559,6 +563,7 @@ describe("a checked step, from its check's filing to `retries:` spent and the ru
   s.test('implement is filed, and a `check:` planted in the folder afterwards is planted after the run froze it', async () => {
     run = await startedRun(dir, ['work=fix']);
     await tick(id());
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: true\n---\nimplement it\n');
   });
   s.test("implement's session is told the run's labels as its check will be, by the pass that filed it", () => {
@@ -1087,6 +1092,7 @@ describe('a command node takes `retries:`, a failure policy by exit code and `ga
   const nodeRun = async (lines: string[]) => {
     const dir = path.join(teamCopy(), 'notes');
     fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: implementer\n---\nimplement it\n');
     const front = ['after: implement', 'place: git', 'agent: implementer', 'run: node notes.ts', ...lines].join('\n');
     fs.writeFileSync(path.join(dir, 'file-notes.md'), `---\n${front}\n---\n`);
@@ -1811,6 +1817,7 @@ describe("a claude step over its `budget:`, its cap raised by a person's `--budg
   s.test("the step's `budget:` is frozen on the run: the folder edited afterwards never raises it, nor takes it off", async () => {
     const dir = implementThenReview(['budget: 2.50']);
     const frozen = await startedRun(dir);
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nbudget: 500\n---\nimplement it\n');
     assert.deepEqual(
       stepsOf(runRecord(ROOT, frozen.id), ROOT).map((x) => [x.name, x.budget]),
@@ -2320,6 +2327,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       "a step named for another step's check",
       () => {
         const dir = implementThenReview(['check: npm test']);
+        fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
         fs.writeFileSync(path.join(dir, 'implement-check.md'), '---\nplace: git\n---\na step of its own\n');
         return dir;
       },
@@ -2329,6 +2337,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       "a step named for another step's try",
       () => {
         const dir = implementThenReview();
+        fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
         fs.writeFileSync(path.join(dir, 'implement-try2.md'), '---\nafter: implement\nplace: git\n---\na step of its own\n');
         return dir;
       },
@@ -2338,6 +2347,7 @@ describe("REFUSED at `nemia start`: a step named for what a run cuts under a ste
       "a step named `run`, whose cut would claim the run's own branch",
       () => {
         const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+        fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
         fs.writeFileSync(path.join(dir, `${LINE_NAME}.md`), '---\nplace: git\n---\nrun it\n');
         fs.writeFileSync(path.join(dir, 'review.md'), `---\nafter: ${LINE_NAME}\nplace: git\n---\nreview it\n`);
         return dir;

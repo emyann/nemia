@@ -48,6 +48,7 @@ import {
   workflowDescription,
   workflowDirAt,
   workflowBody,
+  workflowPageRefused,
   workflowsIn,
 } from '../folder/folder.store.ts';
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
@@ -184,12 +185,22 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
 
 /**
  * The page a draft writes, refused `Invalid` where it says no one-line description (`workflowPageRefusal`), in words that name the fix; a
- * draft with no page leaves the folder's own.
+ * draft with no page leaves the folder's own, which each layer judges (`leftPageChecked`).
  */
 const pageChecked = (dir: string, page: string | undefined) => {
   if (page === undefined) return Effect.void;
   const refused = workflowPageRefusal({ found: true, description: workflowPageParts(page).description });
   return refused === undefined ? Effect.void : Effect.fail(new Invalid({ message: workflowPageRefusalMessage(dir, refused.reason) }));
+};
+
+/**
+ * The page a draft of steps alone leaves, the folder's own on disk, refused `Invalid` where the folder has none or its description
+ * says no one line (`workflowPageRefused`): a write leaves no folder that cannot start.
+ * @param dir The workflow's folder.
+ */
+const leftPageChecked = (dir: string) => {
+  const unwritten = workflowPageRefused(dir);
+  return unwritten === undefined ? Effect.void : Effect.fail(new Invalid({ message: unwritten }));
 };
 
 /** The model's `Workflow`, refused `Invalid` in the words of the invariant it breaks. */
@@ -312,16 +323,18 @@ function workflowFiles(home: string) {
         return stat.isDirectory() ? { kind: 'folder', version: versionDigest(versionNamed(dir).files, gathered) } : { kind: 'file' };
       },
       write: (dir, draft, found, places, fills) =>
-        Effect.flatMap(knownIn(home), (known) =>
-          fromThrow(() =>
-            writeWorkflowAt(home, dir, draft.steps, draft.page, {
-              found,
-              known,
-              ...(fills !== undefined && { fills }),
-              ...(places !== undefined && { places }),
-              ...(draft.files !== undefined && { files: draft.files }),
-              ...(draft.whole !== undefined && { whole: draft.whole }),
-            }),
+        Effect.flatMap(draft.page === undefined ? leftPageChecked(dir) : Effect.void, () =>
+          Effect.flatMap(knownIn(home), (known) =>
+            fromThrow(() =>
+              writeWorkflowAt(home, dir, draft.steps, draft.page, {
+                found,
+                known,
+                ...(fills !== undefined && { fills }),
+                ...(places !== undefined && { places }),
+                ...(draft.files !== undefined && { files: draft.files }),
+                ...(draft.whole !== undefined && { whole: draft.whole }),
+              }),
+            ),
           ),
         ),
       remove: (dir, users) => removeWorkflowAt(home, dir, users),

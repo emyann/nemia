@@ -34,6 +34,7 @@ import {
   UNSET,
   bodySent,
   descriptionSent,
+  described,
   unsaved,
   unsavedSteps,
   type DraftStep,
@@ -478,4 +479,10 @@ test("a save's files, as the board says them: each step changed or added and eac
     kept: ['implement.md'],
     removed: ['review.md'],
   });
+});
+
+test('described: a draft whose description is blank, or only spaces, is not one a save can send', () => {
+  assert.equal(described('Plan and ship.'), true);
+  assert.equal(described(''), false);
+  assert.equal(described('   '), false);
 });

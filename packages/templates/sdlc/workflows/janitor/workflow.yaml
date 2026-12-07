@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: janitor
-  description: "Read how the factory's work went and propose corrections and card cleanups for a person to approve."
+  description: "Read how the factory's work went and propose corrections as cards, which a person approves."
 spec:
   steps:
     - name: argus

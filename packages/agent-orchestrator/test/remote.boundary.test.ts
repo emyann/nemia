@@ -91,6 +91,7 @@ const listedStep = async (e: Engine, id: string, step = 'ask') => {
 function team(name: string, harness: string, step = 'ask', told = 'Read the note and say whether it is right.') {
   const dir = path.join(ROOT, 'workflows', name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, `${step}.md`), `---\nworkspace: folder\nharness: ${harness}\n---\n${told}\n`);
   return dir;
 }

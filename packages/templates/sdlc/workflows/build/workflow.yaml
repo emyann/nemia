@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: build
-  description: "Build a change that needs a design: a spec a person approves, then build, review and landing on main."
+  description: "Build a settled intent that leaves a decision open: a spec a person approves, then implement, review and land."
 spec:
   needs:
     - name: gh

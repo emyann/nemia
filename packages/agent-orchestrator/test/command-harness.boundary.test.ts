@@ -82,6 +82,7 @@ test(
   async (t) => {
     const e = engine(ENV);
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     const write = (name: string, lines: string[]) =>
       fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
     write('pick', ['routes: [web, docs]', 'route: { script: pick.ts }']);

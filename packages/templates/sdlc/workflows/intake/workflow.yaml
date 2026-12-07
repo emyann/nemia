@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: intake
-  description: "Interview a loose idea into an intent a person approves, then route it to build, quick or nothing."
+  description: "Turn a loose idea into an intent someone can build from, by interviewing the person who had it."
 spec:
   steps:
     - name: intake

@@ -9,6 +9,7 @@ import {
   disconnect,
   draftGraph,
   draftOf,
+  described,
   filesSaved,
   listedWith,
   nameRefusal,
@@ -176,7 +177,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
         dirty={dirty}
         saving={save.isPending}
         adding={adding}
-        empty={!steps.length}
+        empty={!steps.length || !described(description)}
         onAdd={() => setAdding(true)}
         onDiscard={() => {
           startFrom(base);

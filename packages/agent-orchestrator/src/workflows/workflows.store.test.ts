@@ -140,7 +140,7 @@ test('a files workflow written naming an agent only the agent door holds is writ
       ),
     ),
   );
-  assert.deepEqual(saved.written, ['build.md']);
+  assert.deepEqual(saved.written, ['WORKFLOW.md', 'build.md']);
   assert.deepEqual(
     saved.steps.map((s) => [s.name, s.agent?.name, s.model]),
     [['build', 'scribe', 'sonnet']],
@@ -233,7 +233,10 @@ test("a draft's carried schema replaces the folder's own before the folder is ju
     saved.steps.map((s) => s.output?.schema.required),
     [['pages']],
   );
-  assert.deepEqual({ written: saved.written, kept: saved.kept }, { written: ['build.schema.json'], kept: ['build.md', 'check.ts'] });
+  assert.deepEqual(
+    { written: saved.written, kept: saved.kept },
+    { written: ['build.schema.json'], kept: ['WORKFLOW.md', 'build.md', 'check.ts'] },
+  );
   assert.equal(fs.readFileSync(path.join(dir, 'build.schema.json'), 'utf8'), schemaOf('pages'));
   assert.equal(fs.readFileSync(path.join(dir, 'landing.ts'), 'utf8'), 'process.exit(1);\n');
 });
@@ -254,6 +257,18 @@ test('REFUSED: a carried file whose name in the folder is a link, read at its ve
   assert.equal(fs.readFileSync(outside, 'utf8'), 'outside\n');
 });
 
+test('REFUSED: a write of steps alone to a folder with a README and no WORKFLOW.md is Invalid, naming the page to write, and the folder is as it was', () => {
+  const { root, side } = store();
+  const dir = path.join(root, 'workflows', 'dev');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'README.md'), '# dev\n');
+  fs.writeFileSync(path.join(dir, 'build.md'), 'Do it.\n');
+  const { version } = done(side.door.workflows.there(yoursOn(side, 'dev'))) as { version: string };
+  const before = bytes(dir);
+  assert.deepEqual(act(side.door.workflows.write(yoursOn(side, 'dev'), aWorkflow(undefined, null), version)), { refused: 'Invalid' });
+  assert.deepEqual(bytes(dir), before);
+});
+
 test("a whole write removes the folder's text files it does not carry, and leaves a picture's bytes and a folder inside", () => {
   const { root, side } = store();
   const { version } = done(side.door.workflows.write(yoursOn(side, 'dev'), carried()));
@@ -270,7 +285,7 @@ test("a whole write removes the folder's text files it does not carry, and leave
   assert.deepEqual(saved.removed, ['build.schema.json']);
   assert.deepEqual(
     fs.readdirSync(dir).sort(),
-    ['NOTES.MD', 'assets', 'build.md', 'check.ts', 'logo.png'],
+    ['NOTES.MD', 'WORKFLOW.md', 'assets', 'build.md', 'check.ts', 'logo.png'],
     'markdown in capitals is no other file',
   );
   assert.deepEqual(new Uint8Array(fs.readFileSync(path.join(dir, 'logo.png'))), picture);

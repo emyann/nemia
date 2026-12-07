@@ -1128,6 +1128,24 @@ describe('a factory whose workflow folder has a README and no WORKFLOW.md: a sta
   });
 });
 
+describe("a start with no factory of a folder with a README and no WORKFLOW.md is refused as a factory's is", () => {
+  let build!: string;
+  beforeAll(() => {
+    const t = teardowns();
+    ({ build } = aTeam());
+    fs.renameSync(path.join(build, 'WORKFLOW.md'), path.join(build, 'README.md'));
+    return t.end;
+  });
+  test('REFUSED: the start is Invalid, names WORKFLOW.md and its description, and writes no run', async () => {
+    await startRefused(
+      () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--no-worktree']),
+      'Invalid',
+      'WORKFLOW.md',
+      'description',
+    );
+  });
+});
+
 describe('a factory with no writable volume: a start refused naming the volume add, then one given a repository starts on it', () => {
   let build!: string;
   let notes!: string;

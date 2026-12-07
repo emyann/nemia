@@ -60,6 +60,7 @@ beforeEach(() => {
  */
 const atWork = async (gates: string[] = []) => {
   const dir = scratch('wf-run-status-team-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: folder\n---\nwork it\n');
   const repo = scratch('wf-run-status-repo-');
   stand().world.repository(repo, {});

@@ -58,8 +58,10 @@ const aRepo = () => {
 /** A workflow folder of these steps, each `place: git`, by name to its own keys. */
 const folderOf = (steps: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
-  for (const [name, own] of Object.entries(steps))
+  for (const [name, own] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\nplace: git\n${own}---\n${name} it\n`);
+  }
   return dir;
 };
 

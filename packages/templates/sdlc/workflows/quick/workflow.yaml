@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: quick
-  description: "Build a change a card fully settles, on main with no spec: one build session, a review, then the landing."
+  description: "Build a change its card settles, with nothing left to decide: implement, review and land on main, with no spec."
 spec:
   needs:
     - name: gh

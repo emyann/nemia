@@ -73,6 +73,7 @@ const aRepo = () => {
 /** The workflow folder `costed`: `design`, gated, then `implement`, reading `costs`. */
 const WORKFLOW = path.join(ROOT, 'costed');
 fs.mkdirSync(WORKFLOW);
+fs.writeFileSync(path.join(WORKFLOW, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(WORKFLOW, 'design.md'), '---\nplace: git\ngate: true\n---\nDesign it.\n');
 fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nafter: design\nplace: git\nreads: costs\n---\nBuild it.\n');
 
@@ -82,6 +83,7 @@ fs.writeFileSync(path.join(WORKFLOW, 'implement.md'), '---\nafter: design\nplace
  */
 const LOOPED = path.join(ROOT, 'looped', 'costed');
 fs.mkdirSync(LOOPED, { recursive: true });
+fs.writeFileSync(path.join(LOOPED, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(LOOPED, 'implement.md'), '---\nplace: git\nreads: costs\n---\nBuild it.\n');
 fs.writeFileSync(
   path.join(LOOPED, 'review.md'),

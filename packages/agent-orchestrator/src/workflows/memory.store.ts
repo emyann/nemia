@@ -17,7 +17,7 @@ import path from 'node:path';
 import { Layer } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { renderStep } from '../workflow/index.ts';
-import { hiredLineOut, parseFolder, textIn, workflowInUse } from '../folder/folder.ts';
+import { hiredLineOut, parseFolder, textIn, workflowInUse, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { WorkflowDoor, workflowDoorOver, type WorkflowDefs, type WorkflowDraft, type WorkflowLayer } from './workflows.store.ts';
 import type { Fills, Found } from '../folder/folder.ts';
 
@@ -26,6 +26,18 @@ export const MEMORY_ROOT = '/memory';
 
 /** Yours, under the stand-in's root: the folder a workflow of yours is directly in, as `<home>/workflows` is on disk. */
 const MEMORY_WORKFLOWS = path.posix.join(MEMORY_ROOT, 'workflows');
+
+/**
+ * The page a write leaves, as the memory layer holds it: the page the draft gives, else the one held, and whether the write writes it or
+ * keeps it. Refused `Invalid` where it leaves none.
+ * @param dir The workflow's folder.
+ * @param given The page the draft gives.
+ * @param held The page the layer holds.
+ */
+const pageLeft = (dir: string, given: string | undefined, held: string | undefined) => {
+  if (given === undefined && held === undefined) throw new Invalid({ message: workflowPageRefusalMessage(dir, 'no-page') });
+  return { text: given ?? held, written: given !== undefined && given !== held, kept: given !== undefined && given === held };
+};
 
 /**
  * A workflow held: each step's file, by its name, its WORKFLOW.md where one was written, and the other files its drafts carried, by name in
@@ -80,6 +92,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
       write: (dir, draft: WorkflowDraft, found, _places, fills) => {
         const files = new Map(draft.steps.map((step) => [step.name, hiredLineOut(step.name, renderStep(step), fills)] as const));
         const before = workflows.get(dir);
+        const page = pageLeft(dir, draft.page, before?.page);
         const given = new Map((draft.files ?? []).map((f) => [f.path, f.text] as const));
         const dropped = draft.whole
           ? [...(before?.carried ?? [])]
@@ -89,8 +102,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         const carried = new Map([...(before?.carried ?? [])].filter(([file]) => !dropped.includes(file)));
         for (const [file, text] of given) carried.set(file, text);
         const steps = parseFolder([...files], (file) => carried.get(file), found.agents, found.skills, fills);
-        const page = draft.page ?? before?.page;
-        const held: Held = { files, carried, ...(page !== undefined && { page }) };
+        const held: Held = { files, carried, ...(page.text !== undefined && { page: page.text }) };
         const carriedKept = (draft.files ?? []).filter((f) => before?.carried?.get(f.path) === f.text).map((f) => f.path);
         const carriedWritten = (draft.files ?? []).map((f) => f.path).filter((file) => !carriedKept.includes(file));
         workflows.set(dir, held);
@@ -103,9 +115,9 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
           written: [
             ...names(files).filter((file) => !kept.includes(file)),
             ...carriedWritten,
-            ...(draft.page !== undefined ? ['WORKFLOW.md'] : []),
+            ...(page.written ? ['WORKFLOW.md'] : []),
           ].sort(),
-          kept: [...kept, ...carriedKept].sort(),
+          kept: [...kept, ...carriedKept, ...(page.kept ? ['WORKFLOW.md'] : [])].sort(),
           removed: [...names(before?.files).filter((file) => !now.has(file)), ...dropped].sort(),
         };
       },

@@ -432,7 +432,7 @@ export const workflowPageRefusal: WorkflowPageRefusalOf = (page) => {
 export function workflowPageRefusalMessage(dir: string, reason: WorkflowPageRefusalReason) {
   const fix = 'Write it as a frontmatter with one line, `description: <what this workflow is for>`, above an optional body.';
   if (reason === 'no-page')
-    return `${dir} has no WORKFLOW.md, the page that says what the workflow is for, so no run starts from it. Write ${dir}/WORKFLOW.md: ${fix} A folder rendered by a factory's template gets its page from the template's upgrade: \`nemia factory upgrade <factory>\`.`;
+    return `${dir} has no WORKFLOW.md, the page that says what the workflow is for, so no run starts from it. Write ${dir}/WORKFLOW.md: ${fix} A folder rendered by a factory's template gets its page from the template's upgrade: \`nemia factory upgrade <factory> --to <version>\`.`;
   if (reason === 'no-description')
     return `${dir}/WORKFLOW.md says no description, so no run starts from it. Add the line to its frontmatter: \`description: <what this workflow is for>\`.`;
   return `${dir}/WORKFLOW.md's description runs over more than one line, so no run starts from it. Say it in one line, \`description: <what this workflow is for>\`; the longer text goes in the body below the frontmatter.`;

@@ -1,10 +1,10 @@
 /**
  * A LibraryAdd proposal applied (`objectWritten`, `write.verb.ts`): the factory's record of its adds written as the proposal says, and the
  * proposal's read of what is there now (`currentOf`) agreeing with it, an add made and then taken off. A Workflow proposal applied writes
- * its README as the api's write does: the spec read (`currentOf`, the api's GET) proposed back writes it byte for byte, a readme with a
- * frontmatter of its own is written as given, its needs with it, and an instruction alone under the README's own frontmatter; the spec it
- * will hold once written (`mergedSpec`) shows each so, beside what is there now; and an undo, which proposes the spec read before, writes
- * the README back byte for byte.
+ * its page, WORKFLOW.md, as the api's write does: the spec read (`currentOf`, the api's GET) proposed back writes it byte for byte, each
+ * of its `description`, `needs` and `body` given is written as given and each left out is kept; the spec it will hold once written
+ * (`mergedSpec`) shows each so, beside what is there now; and an undo, which proposes the spec read before, writes the page back byte
+ * for byte.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

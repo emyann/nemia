@@ -52,9 +52,6 @@ type Leaf = { readonly words: readonly string[]; readonly text: string; readonly
 /** The segments of a spec's path a person never needs to read: a step's `keys`, a file's `text`. */
 const SILENT = new Set(['keys', 'text', 'spec']);
 
-/** A field's name as a person reads it. */
-const fieldWord = (key: string) => key;
-
 /** What a list's item is called by the list's name: `steps` holds steps. */
 const singular = (key: string) => (key.endsWith('s') ? key.slice(0, -1) : key);
 
@@ -80,7 +77,7 @@ function flatten(value: unknown, words: readonly string[], key: string, opened: 
   if (value === undefined) return;
   const record = recordOf(value);
   if (record !== undefined && Object.keys(record).length > 0) {
-    for (const [k, v] of Object.entries(record)) flatten(v, SILENT.has(k) ? words : [...words, fieldWord(k)], `${key}.${k}`, opened, into);
+    for (const [k, v] of Object.entries(record)) flatten(v, SILENT.has(k) ? words : [...words, k], `${key}.${k}`, opened, into);
     return;
   }
   if (Array.isArray(value) && value.length > 0 && value.every((item) => itemName(item) !== undefined)) {

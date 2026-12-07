@@ -457,6 +457,12 @@ export const pageUnsaved = (description: string, body: string, workflow: Pick<Wo
   descriptionSent(description, workflow) !== undefined || bodySent(body, workflow) !== undefined;
 
 /**
+ * Whether the draft's description says a line, which a save needs: a workflow's page holds one, and the api refuses a save that blanks it.
+ * @param description The description as typed.
+ */
+export const described = (description: string) => description.trim() !== '';
+
+/**
  * The draft as a save puts it: each step in the listing's shape, a pasted schema's file named by its `output:`.
  * @param steps The draft's steps.
  */

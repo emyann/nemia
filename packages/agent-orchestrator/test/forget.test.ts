@@ -144,6 +144,8 @@ const aRepo = () => {
 /** A workflow folder: `implement`, with whatever frontmatter it is given, and `review` after it. */
 const folder = (implementKeys = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\nplace: git\n${implementKeys ? `${implementKeys}\n` : ''}---\nimplement it\n`);
   fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   return dir;
@@ -151,6 +153,7 @@ const folder = (implementKeys = '') => {
 /** A workflow of one step, `implement`, with the frontmatter lines it is given: its branch is the run's result. */
 const oneStep = (lines = '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(
     path.join(dir, 'implement.md'),
     `---\n${/^place:/m.test(lines) ? '' : 'place: git\n'}${lines ? `${lines}\n` : ''}---\nimplement it\n`,
@@ -417,6 +420,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     'a run whose tasks the engine no longer knows is forgotten; so is a record that froze no workflow and whose folder is gone; a run with no record is no such run, and what was left under its id removed',
     async () => {
       const legacyDir = fs.mkdtempSync(path.join(ROOT, 'legacy-'));
+      fs.writeFileSync(path.join(legacyDir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(legacyDir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
       const legacy: Run = {
         id: 'legacy-run-9z9z',

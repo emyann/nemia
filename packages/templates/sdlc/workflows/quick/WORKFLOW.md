@@ -1,17 +1,9 @@
-# quick
+**Takes:** a card that says what to change and leaves no decision (no taste call, no name, no choice between behaviours), whatever its size.
 
-Use quick when the card settles the change: it says what to change and leaves no decision, with no taste call, no name to pick and no
-choice between behaviours. Its size does not matter; the review reads every line of it.
+**Refuses:** a change with a decision open (build), an idea still loose (intake). Implement signs off blocked on a decision the card does not give.
 
-**Takes:** a change a card settles, or an intent from an intake run that needs no design.
-**Refuses:** a change that leaves a decision to make (that is `build`, with a spec a person approves), and an idea still loose (that is
-`intake`). The build step signs off blocked on a decision the card does not give, and never makes it.
+**Runs:** one engineer builds it in one session, a reviewer reads every line, and the landing lands it once the review passes. Nobody approves the landing unless the run was started with `--gate review`.
 
-**How it runs:** Grace plans and builds the change in one session. Agora reads it as a second engineer would. A review that passes files
-the landing, which merges to main with no further gate.
+**Costs:** no design and no gate, so less than build.
 
-**Gates:** none by default. A person who wants to read the change before it lands says so at the start (`--gate review`).
-
-**Costs:** less than build, since there is no design step and no spec to approve.
-
-**Hands on:** the change, merged on main.
+**Hands on:** a change merged on main.

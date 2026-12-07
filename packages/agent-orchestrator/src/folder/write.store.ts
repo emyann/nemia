@@ -195,7 +195,9 @@ function linkedRefusal(at: string, entries: readonly fs.Dirent[], withPage: bool
       path.join(at, carried.name),
       "a workflow's files are its own. Writing the file the draft carries would follow it and write into whatever it points at, outside the folder.",
     );
-  const linked = entries.find((e) => e.isSymbolicLink() && e.name.endsWith('.md') && (withPage || !isWorkflowPage(e.name)));
+  const linked = entries.find(
+    (e) => e.isSymbolicLink() && e.name.endsWith('.md') && !isReadme(e.name) && (withPage || !isWorkflowPage(e.name)),
+  );
   if (!linked) return undefined;
   return linkRefusal(
     path.join(at, linked.name),

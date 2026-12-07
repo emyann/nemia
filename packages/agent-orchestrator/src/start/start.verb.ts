@@ -111,9 +111,9 @@ const stepsIn = Effect.fnUntraced(function* (workflowDir: string, places: Places
   const home = yield* StoreRoot;
   const workflows = (yield* WorkflowDoor).workflows;
   const dir = yield* tried(() => workflowDirAt(workflowDir));
-  if (!factory) return yield* workflows.read(dir, places);
   const unwritten = workflowPageRefused(dir);
   if (unwritten !== undefined) return yield* Effect.fail(new Invalid({ message: `${unwritten} Nothing was started.` }));
+  if (!factory) return yield* workflows.read(dir, places);
   const workflow = path.basename(path.resolve(workflowDir));
   const unattached = unattachedRefusal(factory, workflow);
   if (unattached) return yield* Effect.fail(new Invalid({ message: unattached }));

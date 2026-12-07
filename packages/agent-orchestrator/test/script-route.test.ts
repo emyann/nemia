@@ -48,6 +48,7 @@ const SIGNED = { outcome: 'done', summary: 'the plan: a page', artifacts: [], ne
 /** plan, then the condition `pick` (a script over web and docs), then web and docs, each on its route. */
 const folder = () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const write = (name: string, lines: string[]) =>
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   write('plan', []);

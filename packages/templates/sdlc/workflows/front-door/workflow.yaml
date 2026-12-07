@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: front-door
-  description: "Route a raw card to intake, build, quick, an answer or back to the backlog, with no gate."
+  description: "Route a raw card to the workflow it needs: intake, build, quick, an answer, or back to the backlog."
 spec:
   steps:
     - name: door

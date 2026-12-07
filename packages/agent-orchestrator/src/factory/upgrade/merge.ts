@@ -7,6 +7,7 @@
  * for a hire, `<path>:<a>-<b>` for base lines. The person's choices are composed into the tree's files (`compose`), and the merge said as
  * `nemia factory upgrade --dry-run` prints it (`planLines`). Pure.
  */
+import { isWorkflowPage } from '../../step/step.ts';
 import { diff2Lines, diff3Lines, linesOf } from './lines.ts';
 import { waitKeyRefusal, waitRefused } from '../../workflow/index.ts';
 import type { BaseTemplateOf, MergeBaseOf, UnrelatedKey, UnrelatedSet } from '../../../contracts/switch.contract.ts';
@@ -135,10 +136,11 @@ function keyOrder(ours: readonly string[], theirs: readonly string[]) {
 
 /**
  * The path of a workflow's step file, `workflows/<workflow>/<step>.md`, its page and README apart: its step's name, or undefined
- * for any other file. */
+ * for any other file.
+ */
 function stepOf(path: string) {
   const [, name] = /^workflows\/[^/]+\/([^/]+)\.md$/.exec(path) ?? [];
-  return name === undefined || name === 'README' || name === 'WORKFLOW' ? undefined : name;
+  return name === undefined || name === 'README' || isWorkflowPage(`${name}.md`) ? undefined : name;
 }
 
 /**

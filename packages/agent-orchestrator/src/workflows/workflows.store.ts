@@ -58,7 +58,8 @@ import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../sk
 
 /**
  * A file a draft folder carries beside its steps and WORKFLOW.md — a script its check runs, a schema an `output:` names — by its
- * name in it. */
+ * name in it.
+ */
 export type CarriedFile = { readonly path: string; readonly text: string };
 
 /**

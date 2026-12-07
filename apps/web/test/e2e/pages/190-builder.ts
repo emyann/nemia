@@ -304,6 +304,7 @@ export default {
       fs.writeFileSync(path.join(agentsDir, `${agent}.md`), '---\nharness: claude\nmodel: opus\neffort: high\n---\nYou write code.\n');
       fs.writeFileSync(path.join(agentsDir, `${other}.md`), '---\nmodel: sonnet\n---\nYou review code.\n');
       fs.mkdirSync(crewDir, { recursive: true });
+      fs.writeFileSync(path.join(crewDir, 'WORKFLOW.md'), '---\ndescription: A crew that builds.\n---\n');
       fs.writeFileSync(
         path.join(crewDir, 'build.md'),
         `---\nplace: git\nagent: ${agent}\ncheck: npm test\ndisallowedTools: Bash(rm:*)\n---\nMind the cache.\n`,
@@ -431,7 +432,13 @@ export default {
       const [created] = await Promise.all([page.waitForResponse(puts(name), { timeout: WAIT_MS }), make.click()]);
       if (created.status() !== 200)
         throw new Refused(`the api makes the workflow — it answered ${created.status()}: ${await created.text()}`);
-      if (JSON.stringify(filesIn(made)) !== JSON.stringify([['plan.md', `---\nplace: git\n---\n${plan}\n`]]))
+      if (
+        JSON.stringify(filesIn(made)) !==
+        JSON.stringify([
+          ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
+          ['plan.md', `---\nplace: git\n---\n${plan}\n`],
+        ])
+      )
         throw new Refused(`the new folder is its first step — ${made} holds ${JSON.stringify(filesIn(made))}`);
 
       const builder = card(page, name).locator(`section[data-builder="${name}"]`);
@@ -510,6 +517,7 @@ export default {
           `GET /api/namespaces/default/workflows/${name} reads the folder as it was built, as a start would read it — it read ${JSON.stringify(read)}`,
         );
       const files = [
+        ['WORKFLOW.md', `---\ndescription: ${DESCRIBED}\n---\n`],
         ['implement.md', `---\nafter: plan\nplace: git\neffort: high\ncheck: npm test\noutput: implement.schema.json\n---\n${implement}\n`],
         ['implement.schema.json', `${PASTED}\n`],
         ['plan.md', `---\nplace: git\n---\n${plan}\n`],
@@ -520,7 +528,7 @@ export default {
         new URL(`/api/namespaces/default/workflows/${name}/steps/implement?origin=user`, page.url()).href,
       );
       const { source } = (await stepPage.json()) as { source?: string };
-      if (source !== files[0][1]) throw new Refused(`the step's page reads implement.md as written — it read ${JSON.stringify(source)}`);
+      if (source !== files[1][1]) throw new Refused(`the step's page reads implement.md as written — it read ${JSON.stringify(source)}`);
       await settled(page);
       await photograph(page, path.join(OUT, `builder-saved-${await themeOf(page)}.png`), { fullPage: true });
       await writesBody(page, builder, name, puts(name));

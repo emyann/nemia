@@ -168,11 +168,11 @@ front door routes it.
 
 ## Upgrading to 9.0.0
 
-Version 9.0.0 moves what a workflow says of itself from a `README.md` to a `WORKFLOW.md` page: a one-line `description`, its `needs`, and a
+Version 9.0.0 moves what a workflow says of itself from a `README.md` to a WORKFLOW.md page: a one-line `description`, its `needs`, and a
 short body. A factory still on an older version has folders with a README and no page, so it starts no run until you upgrade it. Runs
 already going finish on the folder they started with.
 
-1. Upgrade the server to the release that reads `WORKFLOW.md`. Each factory then lists its workflows with an error naming the fix.
+1. Upgrade the server to the release that reads WORKFLOW.md. Each factory then lists its workflows with an error naming the fix.
 2. Upgrade each factory onto 9.0.0: `nemia factory upgrade <factory> --to 9.0.0`.
 3. A factory whose record still sets a parameter 9.0.0 no longer declares (`landingCheckMemory`) does not render: remove it from the
    factory's `spec.template.params` first, then upgrade.

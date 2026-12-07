@@ -268,6 +268,7 @@ function WorkflowHeader({
         )}
         {removable && <RemoveWorkflow workflow={removable} onRemoved={onRemoved} />}
       </div>
+      {workflow.description && <p className="text-body-medium">{workflow.description}</p>}
       <p data-folder className="font-mono text-body-small break-all text-on-surface-variant">
         {dir}
       </p>

@@ -29,7 +29,8 @@ type StepSource = {
 
 /**
  * A workflow of the repository: its folder, what its page says (description, needs and body), its steps, and the other files of its
- * folder, by path in it. */
+ * folder, by path in it.
+ */
 export type WorkflowSource = {
   name: string;
   dir: string;

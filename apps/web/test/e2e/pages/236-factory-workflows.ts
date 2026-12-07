@@ -51,6 +51,7 @@ function written() {
   );
   put(path.join(workflows, good.name, 'WORKFLOW.md'), `---\ndescription: ${SHADOW.description}\n---\n`);
   put(path.join(workflows, good.name, `${SHADOW.step}.md`), stepFile('Draft it.'));
+  put(path.join(workflows, OWN.name, 'WORKFLOW.md'), '---\ndescription: A workflow only this factory has.\n---\n');
   put(path.join(workflows, OWN.name, `${OWN.step}.md`), `---\nagent: ${TREE_AGENT.name}\nplace: git\n---\nDo the one thing.\n`);
   put(path.join(workflows, OWN.name, `${OWN.hired}.md`), '---\nplace: git\n---\nDo the hired thing.\n');
   put(

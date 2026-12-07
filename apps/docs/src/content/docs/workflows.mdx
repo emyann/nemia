@@ -59,7 +59,7 @@ gate: true
 
 A key that takes a list, such as `after`, accepts both `plan, design` and `[plan, design]`.
 
-The folder's `WORKFLOW.md` is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
+The folder's WORKFLOW.md is not a step. Its frontmatter holds `description:`, one line saying what the workflow is for (required: a workflow without one does not start), and `needs:`, the machine needs it has; the markdown below is its body, which the board shows and a routing agent reads. A `README.md` is never read.
 
 **No key is control flow.** There are no conditions, no expressions, and no templating. "Is this good enough?" isn't something a
 workflow language can evaluate. It is a judgment, and a judgment belongs to a step with an agent in it. A workflow describes a team,

@@ -951,7 +951,7 @@
     },
     {
       "term": "Workflow page",
-      "meaning": "the file of a workflow's folder that says what it is for: `WORKFLOW.md` (`WORKFLOW_PAGE`, `packages/agent-orchestrator/src/step/step.ts`), a frontmatter with a one-line `description` and its machine `needs`, and below it a body written for an agent choosing a workflow; read by `workflowPageParts` (`packages/agent-orchestrator/src/folder/folder.ts`), never a step.",
+      "meaning": "the file of a workflow's folder that says what it is for: WORKFLOW.md (`WORKFLOW_PAGE`, `packages/agent-orchestrator/src/step/step.ts`), a frontmatter with a one-line `description` and its machine `needs`, and below it a body written for an agent choosing a workflow; read by `workflowPageParts` (`packages/agent-orchestrator/src/folder/folder.ts`), never a step.",
       "type": "WorkflowPageParts"
     },
     {

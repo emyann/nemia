@@ -21,7 +21,9 @@ const unprinted = (rel: string) =>
  * What the api writes into its store as it serves the board, whatever a page does: the runner's sightings of a session's transcript
  * (`quiet/` under the engine's root), the feed its passes write of the runs they judged (`feed.jsonl` beside `runs/`), and the index
  * of the definition files a pass keeps (`/registry/definitions/`) and the stats records of finished runs it writes as it reads or sweeps
- * (`/registry/runstats/`), which `liveRecords` leaves out, and the record of the writes (`db/audit.db`): every write a page makes adds an
+ * (`/registry/runstats/`), and the status the run controller records of each run (`/registry/runstatus/`, which the e2e's api takes a pass
+ * of before it answers a list: a page's action rewrites a record with the time its pass measured, so a take-back leaves the same status
+ * at another instant), which `liveRecords` leaves out, and the record of the writes (`db/audit.db`): every write a page makes adds an
  * entry, and the record is append-only by design, so it is never taken back.
  */
 const UNPRINTED: readonly RegExp[] = [/^engine\/quiet\//, /^feed\.jsonl$/, /^db\/state\.db-(wal|shm)$/, /^db\/audit\.db(-wal|-shm)?$/];
@@ -40,7 +42,7 @@ function liveRecords(file: string) {
   try {
     const rows = db
       .prepare(
-        "SELECT k.name, k.value FROM kine k JOIN (SELECT name, MAX(id) AS id FROM kine WHERE name != 'compact_rev_key' AND name NOT LIKE '/registry/definitions/%' AND name NOT LIKE '/registry/runstats/%' GROUP BY name) last ON last.id = k.id WHERE k.deleted = 0 ORDER BY k.name",
+        "SELECT k.name, k.value FROM kine k JOIN (SELECT name, MAX(id) AS id FROM kine WHERE name != 'compact_rev_key' AND name NOT LIKE '/registry/definitions/%' AND name NOT LIKE '/registry/runstats/%' AND name NOT LIKE '/registry/runstatus/%' GROUP BY name) last ON last.id = k.id WHERE k.deleted = 0 ORDER BY k.name",
       )
       .all();
     if (!rows.length) return undefined;

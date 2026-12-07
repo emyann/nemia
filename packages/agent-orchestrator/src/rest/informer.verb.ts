@@ -1,6 +1,6 @@
 /**
  * The informer: each run's judgement (`Judgement`, summary/judgement.verb.ts), kept in memory for a process that serves, so the tick's
- * pass judges a run once and the requests that read it — the run object, its sub-resources, the runs list — answer from that one
+ * pass judges a run once and the requests that read it — the run object and its sub-resources — answer from that one
  * judgement instead of judging it again. A daemon gives one (`informerLayer`), which its passes fill and its requests read; a process
  * that gives none (`nemia record`, `nemia get runs`, a test) judges each run on demand, as before.
  *
@@ -12,11 +12,8 @@
  * its judgement rests on sightings of its harnesses that no stamp or feed line announces. In memory alone: nothing is written for it, and
  * a process started again starts with none and judges every run afresh.
  *
- * Beside a run's judgement it keeps the run's listed object built on it (`keepObject`), for the RunList: served exactly while that
- * judgement is (`keptObject`), and gone with it. So is the mark of what the pass recorded of a run's observed status (`keepStatus`), which
- * lets the pass leave a finished run's status unbuilt and uncompared while its judgement holds (`statusKept`). The object's parts no stamp
- * watches — what is on disk, a folder run's step files, what the workflow folder says now — are read on every request instead
- * (`diskPartsOf`, object/run.verb.ts).
+ * The runs' lists are not served from it: they are answered from the status cache (`status-cache.verb.ts`), the memory of the status
+ * the run controller records of each run. The informer serves the run object and its sub-resources.
  *
  * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it
  * (`informerRead`) starts once that pass has ended, so a cold start reads the store and judges each run once, whatever the number of
@@ -46,14 +43,13 @@ import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
 import { followedFeed } from './rest.verb.ts';
 import { evictedBy, informedOf, type Watch } from './rest.ts';
-import type { Run as RunObject } from '../object/run.model.ts';
 import { NeedsMemory, needsVersionOf } from '../needs/needs.verb.ts';
 
 /**
  * One run's kept value and what it was judged on: the run as it was read, which `given` hands back in place of its record; whether it was
  * at rest; and the pass that judged it, none where no pass had started.
  */
-type Entry<T, O = unknown> = {
+type Entry<T> = {
   stamp: string;
   run: Run;
   tips: Readonly<Record<string, string | null>>;
@@ -65,27 +61,14 @@ type Entry<T, O = unknown> = {
    */
   needs?: number | undefined;
   value: T;
-  /**
-   * The run's listed object built on `value` (`keepObject`), before its disk parts (`runObjectCore`, its core `resourceVersion` on it),
-   * laid with them on every request (`withDiskParts`): served while `value` is.
-   */
-  object?: O;
-  /**
-   * What the daemon's pass recorded of the run's observed status on `value` (`keepStatus`): the revision the record was left at, the
-   * instant it was observed, and whether it says the run is finished. Served exactly while `value` is, and gone with it.
-   */
-  status?: StatusMark;
 };
-
-/** What the pass kept of a run's observed status: its record's revision, when it was observed (epoch ms), and whether it was finished. */
-export type StatusMark = { readonly revision: number; readonly at: number; readonly finished: boolean };
 
 /**
  * The informer's memory: each run's entry, where on the engine's feed it has read to (undefined until a read has read the feed), the
- * pass now running (none until a pass starts: `passStarted`), how many answers it gave from memory, how many of the RunList's
- * objects it served kept (`objectHits`), and the gate a request waits at while the process's first pass fills it (`firstPass`).
+ * pass now running (none until a pass starts: `passStarted`), how many answers it gave from memory, and the gate a request waits at
+ * while the process's first pass fills it (`firstPass`).
  */
-export type InformerMemo<T = Judgement, O = RunObject> = {
+export type InformerMemo<T = Judgement> = {
   /**
    * The inbox as it was last judged (`inboxJudged`) and what it was judged on: the keyspace head and the pass now running. A cache of a
    * pure function, never a source of truth: served only while its key holds, in memory alone, and empty after a restart.
@@ -94,69 +77,16 @@ export type InformerMemo<T = Judgement, O = RunObject> = {
   /** Each card's parse by its file and text, served while the text holds, swept to the cards listed; in memory alone. */
   cards: CardReads;
   cursor?: number;
-  runs: Map<string, Entry<T, O>>;
+  runs: Map<string, Entry<T>>;
   pass?: number;
   hits: number;
-  objectHits: number;
   /** Open unless the first pass of a process that ticks is still to end: `informerRead` waits at it, `informerReadNow` does not. */
   firstPass: Latch.Latch;
 };
 
 /** An informer that holds nothing: what a serving process starts with. */
-export const informerMemo = <T = Judgement, O = RunObject>() =>
-  ({ runs: new Map(), hits: 0, objectHits: 0, cards: cardReadsMemo(), firstPass: Latch.makeUnsafe(true) }) satisfies InformerMemo<
-    T,
-    O
-  > as InformerMemo<T, O>;
-
-/**
- * The listed object kept for the run `id` on the very entry that holds `judgement`, the one this read was served or judged: none where
- * the entry holds another judgement, since an object is served exactly while the judgement it was built on is.
- * @param memo The informer.
- * @param id The run's id.
- * @param judgement The judgement the read was served or judged on.
- */
-export const keptObject = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T) => {
-  const entry = memo.runs.get(id);
-  return entry !== undefined && entry.value === judgement ? entry.object : undefined;
-};
-
-/**
- * Keep `object`, the run `id`'s listed object built on `judgement`, on the entry that holds that judgement, and on no other: an entry a
- * request since replaced with a newer judgement is never given an older object. Its disk parts are read again on every request.
- * @param memo The informer.
- * @param id The run's id.
- * @param judgement The judgement the object was built on.
- * @param object The run's listed object.
- */
-export const keepObject = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T, object: O) => {
-  const entry = memo.runs.get(id);
-  if (entry !== undefined && entry.value === judgement) entry.object = object;
-};
-
-/**
- * The mark of the run `id`'s observed status kept on the very entry that holds `judgement`: none where the entry holds another
- * judgement, since a mark is served exactly while the judgement it was recorded on is.
- * @param memo The informer.
- * @param id The run's id.
- * @param judgement The judgement the read was served or judged on.
- */
-export const keptStatus = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T) => {
-  const entry = memo.runs.get(id);
-  return entry !== undefined && entry.value === judgement ? entry.status : undefined;
-};
-
-/**
- * Keep `mark`, what the pass recorded of the run `id`'s status on `judgement`, on the entry that holds that judgement and on no other.
- * @param memo The informer.
- * @param id The run's id.
- * @param judgement The judgement the status was observed on.
- * @param mark The revision the record stands at, when it was observed, and whether the run is finished.
- */
-export const keepStatus = <T, O>(memo: InformerMemo<T, O>, id: string, judgement: T, mark: StatusMark) => {
-  const entry = memo.runs.get(id);
-  if (entry !== undefined && entry.value === judgement) entry.status = mark;
-};
+export const informerMemo = <T = Judgement>() =>
+  ({ runs: new Map(), hits: 0, cards: cardReadsMemo(), firstPass: Latch.makeUnsafe(true) }) satisfies InformerMemo<T> as InformerMemo<T>;
 
 /**
  * This process's informer, a `Context.Reference` whose default is none: a daemon gives one (`informerLayer`) that its passes fill and its
@@ -266,7 +196,7 @@ const tipsOf = (run: Run, branches: readonly string[], heads: (repo: string) => 
  * to; otherwise each run no line of whose tasks is on the feed past `readTo`, read again from there; none where it cannot be read, or
  * went back, or where the store no longer keeps the lines after `readTo` (`expired`).
  */
-const committed = <T, O>(e: Engine, memo: InformerMemo<T, O>, held: ReadonlyMap<string, Entry<T, O>>, readTo: number | undefined) =>
+const committed = <T>(e: Engine, memo: InformerMemo<T>, held: ReadonlyMap<string, Entry<T>>, readTo: number | undefined) =>
   Effect.gen(function* () {
     if (!held.size || readTo === undefined) return;
     if (memo.cursor === readTo) {
@@ -302,7 +232,7 @@ const recordDigest = (run: Run) => {
  * Whether `entry` was judged on `run` as it is now: the run's `stamp`, the run itself, and, for a run that has filed nothing, where the
  * needs' readings stand (`needs`, `needsVersionOf`).
  */
-const judgedOn = <T, O>(entry: Entry<T, O>, run: Run, stamp: string | undefined, needs: number | undefined) =>
+const judgedOn = <T>(entry: Entry<T>, run: Run, stamp: string | undefined, needs: number | undefined) =>
   entry.stamp === stamp && (entry.run === run || recordDigest(entry.run) === recordDigest(run)) && entry.needs === needs;
 
 /**
@@ -353,9 +283,9 @@ const stampsOf = Effect.fnUntraced(function* <E, R>(
  * checked against are what `git` read, with no process, and `same` says whether a value from memory and one judged afresh agree. With
  * `ids`, only those runs are stamped, one read each, and no other run's stamp is read.
  */
-export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = unknown>(
+export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
   e: Engine,
-  memo: InformerMemo<T, O>,
+  memo: InformerMemo<T>,
   verify: boolean,
   git: BranchReader,
   same: (kept: T, fresh: T) => boolean = isDeepStrictEqual,
@@ -377,7 +307,7 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
     return found;
   };
   const gave = new Map<string, T>();
-  const held = new Map<string, Entry<T, O>>();
+  const held = new Map<string, Entry<T>>();
   const read: InformerRead<T> = {
     verify,
     kept(run) {
@@ -440,9 +370,9 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T, O = un
  * @param git Where the tips a kept value is checked against are read.
  * @param same Whether a value from memory and one judged afresh agree.
  */
-export const informerRead = <T, O = unknown>(
+export const informerRead = <T>(
   e: Engine,
-  memo: InformerMemo<T, O>,
+  memo: InformerMemo<T>,
   verify: boolean,
   git: BranchReader,
   same?: (kept: T, fresh: T) => boolean,

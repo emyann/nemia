@@ -6,7 +6,7 @@
  * person's own machine; a test that means a client with none removes `<root>/credential`. `nemia` runs the bin on it, waited on for its
  * end, never for a length of time.
  */
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
@@ -15,6 +15,22 @@ import { scratch } from 'test-kit/scratch';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const API = path.join(import.meta.dirname, '..', '..', 'api');
+
+/**
+ * One pass of the run controller over the seeded store (`runStatusesPassed`), in a process of the api's package on the environment `env`:
+ * the api these tests serve ticks nothing, and the runs' lists answer from the status records the controller writes.
+ * @param env The environment the store's root and its settings are read from.
+ */
+export const statusPassOver = (env: NodeJS.ProcessEnv) =>
+  execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '--eval',
+      "import { engine, runStatusesPassed, runWith, builtin, storeConfigLayer } from 'agent-orchestrator'; import { Effect } from 'effect'; const e = engine(process.env); await runWith(e, builtin(Effect.provide(runStatusesPassed(e), storeConfigLayer(process.env))));",
+    ],
+    { cwd: API, env, stdio: 'pipe' },
+  );
 
 /** How a child ended, and what it said on each stream. */
 export type Said = { code: number | null; out: string; err: string };
@@ -45,6 +61,7 @@ export async function servedStore(prefix: string, seed: (root: string) => void, 
     };
   })();
   seed(root);
+  statusPassOver(env);
   credentialKeptNow(root);
   const child = spawn(process.execPath, ['src/main.ts', '--no-tick'], { cwd: API, env: { ...env, PORT: '0' } });
   let said = '';

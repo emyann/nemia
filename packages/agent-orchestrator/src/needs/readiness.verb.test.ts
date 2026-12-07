@@ -465,6 +465,7 @@ test('the read finds the runs their needs may hold by their open marks: it lists
   await runs((door) =>
     readinessOf(facts({ PATH: '/usr/bin:/bin' })).pipe(
       Effect.provide(PlaceService.layer({ ...testPlace().place, declared: { ...declared, needs: [] } })),
+      Effect.provideService(StoreRoot, home),
       Effect.provideService(RunDoor, {
         ...door,
         runs: Object.fromEntries(

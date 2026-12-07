@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import type { Proposal, ProposalChange } from 'objects';
+import { useProposalFields } from '@/lib/useProposalFields';
 import { ProposalDiff } from './ProposalDiff';
 import {
   FACTORY,
@@ -18,11 +19,17 @@ import {
 /** A story's args: the proposal and its first change. */
 const argsOf = (p: Proposal) => ({ factory: FACTORY, proposal: p, change: p.status.changes[0] });
 
+/** The diff of one change of a proposal, read as its page reads it (`useProposalFields`). */
+function Diff({ factory, proposal, change }: { factory: string; proposal: Proposal; change: ProposalChange }) {
+  const entry = useProposalFields(factory, proposal).find((e) => e.change.resource === change.resource && e.change.name === change.name);
+  return entry ? <ProposalDiff proposal={proposal} entry={entry} /> : null;
+}
+
 /** The diff `args` asks for, the definitions it changes seeded as they stand unless `unread`. */
 const drawn = (args: { factory: string; proposal: Proposal; change: ProposalChange }, unread = false) => (
   <QueryClientProvider client={seeded(unread ? [] : definitionsNow)}>
     <div style={{ width: 520 }}>
-      <ProposalDiff {...args} />
+      <Diff {...args} />
     </div>
   </QueryClientProvider>
 );
@@ -35,15 +42,15 @@ const linesOf = (canvasElement: HTMLElement, kind: string) => canvasElement.quer
  * the step's body line by line with its context; one line of the factory's rules edited, against its rules as they stand; a hire made,
  * all added and edged as it widens access; a hire removed, all removed; and the definition as it stands still out.
  */
-const meta: Meta<typeof ProposalDiff> = {
+const meta: Meta<typeof Diff> = {
   title: 'Factory/ProposalDiff',
-  component: ProposalDiff,
+  component: Diff,
   args: argsOf(reviewGrown('grace-m2ml8', 'waiting')),
   render: (args) => drawn(args),
 };
 export default meta;
 
-type Story = StoryObj<typeof ProposalDiff>;
+type Story = StoryObj<typeof Diff>;
 
 /** build's review step grown by a paragraph and its implement step's model changed: each under its path. */
 export const Changed: Story = {
@@ -51,6 +58,9 @@ export const Changed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-diff-field]').length).toBe(2);
     await expect(linesOf(canvasElement, 'hunk')).toBe(1);
+    await expect(canvasElement.textContent).not.toContain('Set against');
+    const counts = [...canvasElement.querySelectorAll('[data-diff-field] [data-diff-count]')].map((c) => c.textContent);
+    await expect(counts).toEqual(['+1 −1', '+15 −0']);
   },
 };
 

@@ -10,7 +10,6 @@
  * is set as the proposal's own read, and the factory's list is read again; a decline is said in the frame's snackbar, and an undo opens
  * the proposal it made.
  */
-import type { ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { Undo2 } from 'lucide-react';
@@ -248,9 +247,7 @@ function Judge({
   judging,
   refused,
   onJudge,
-  trailing,
 }: {
-  trailing?: ReactNode;
   offers: ProposalOffers;
   count: number;
   judging: Judgement | undefined;
@@ -260,7 +257,7 @@ function Judge({
   const pending = judging !== undefined;
   return (
     <>
-      {(offers.approve || offers.decline || offers.undo || trailing) && (
+      {(offers.approve || offers.decline || offers.undo) && (
         <div className="flex flex-wrap items-center gap-2">
           {offers.approve && (
             <CutPress data-proposal-approve isDisabled={pending} pending={judging === 'approve'} onPress={() => onJudge('approve')}>
@@ -289,7 +286,6 @@ function Judge({
               Propose undo
             </Button>
           )}
-          {trailing && <span className="ml-auto">{trailing}</span>}
         </div>
       )}
       {offers.undo && (

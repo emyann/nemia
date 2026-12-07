@@ -380,12 +380,17 @@ async function stackedInOrder(page: Page, name: string) {
     const diffs = await part.locator('[data-proposal-section="diffs"]').boundingBox();
     if (decision === null || diffs === null || decision.x < diffs.x + diffs.width)
       throw new Refused('at 1600 px the decision stands right of the diffs');
-    await page.evaluate(() => document.querySelector('[data-frame-page]')?.scrollTo(0, 100000));
+    const scrolled = await page.evaluate(() => {
+      const column = document.querySelector('[data-frame-page]');
+      column?.scrollTo(0, 100000);
+      return column?.scrollTop ?? 0;
+    });
     await settled(page);
-    await expectVisible(
-      part.locator('[data-proposal-section="decision"] [data-proposal-undo]'),
-      'scrolled down, the decision stays in view',
-    );
+    if (scrolled <= 0) throw new Refused('at 1600 px and 400 px high the page scrolls, so the decision can be seen to stay');
+    const held = await part.locator('[data-proposal-section="decision"]').boundingBox();
+    const room = page.viewportSize();
+    if (held === null || room === null || held.y < 0 || held.y + held.height > room.height)
+      throw new Refused('scrolled down, the decision stays inside the viewport');
   } finally {
     await page.setViewportSize(was);
   }

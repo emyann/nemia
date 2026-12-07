@@ -302,6 +302,10 @@ describe("a person reads the workflows on the board, opens a step's page, and is
               { from: 'implement', to: 'review', kind: 'after' },
               { from: 'review', to: 'implement', kind: 'loop', rounds: 2 },
             ],
+            nodes: [
+              { name: 'implement', kind: 'step' },
+              { name: 'review', kind: 'step' },
+            ],
           },
           schemas: ['review.json'],
           files: [{ path: 'review.json', text: again }],

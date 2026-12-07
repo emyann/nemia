@@ -138,7 +138,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^skills\/([\w-]+)\/SKILL\.md$/, (file) => `name: ${file.split('/')[1]}\n`],
   [/^skills\/[\w-]+\/rules\.json$/, () => '"breaks"'],
   [/^skills\/[\w-]+\/traps\.md$/, () => '# Traps of a test\n'],
-  [/^workflows\/([\w-]+)\/WORKFLOW\.md$/, (file) => `# ${file.split('/')[1]}\n`],
+  [/^workflows\/[\w-]+\/WORKFLOW\.md$/, () => 'Takes'],
   [/^workflows\/[\w-]+\/workflow\.yaml$/, () => 'kind: Workflow'],
   [/^programs\/[\w-]+\/program\.yaml$/, () => 'kind: Program'],
   [/^roles\/[\w-]+\/role\.yaml$/, () => 'kind: Role\n'],

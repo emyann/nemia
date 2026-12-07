@@ -39,10 +39,15 @@ export type StatusRecord = {
 
 /**
  * A run the pass could not judge, as the keyspace holds it in place of a status: its metadata, why it has none, each step's word and the
- * state a list counts it in. A list serves it under `unjudged`, with no run read.
+ * state a list counts it in. A list serves it under `unjudged`, with no run read. It keeps the run's card links (`from`, `startedBy`)
+ * and the phase the run stood in, so the cards list finds the run and its phase without reading it; a record written before it did
+ * has none of the three, and the status memory patches its links from the run once, at its fill.
  */
-type UnjudgedRecord = {
+export type UnjudgedRecord = {
   readonly metadata: RecordMetadata;
+  readonly from?: RunObject['spec']['from'];
+  readonly startedBy?: RunObject['spec']['startedBy'];
+  readonly phase?: RunObject['status']['phase'];
   readonly unjudged: { readonly error: string; readonly steps: NonNullable<RunUnjudged['steps']>; readonly state: RunState };
 };
 

@@ -69,6 +69,7 @@ test('a status past what a record holds is recorded as a run left unjudged, and 
   assert.deepEqual([...(await s.run(runStatusesHeld())).keys()], ['small']);
   const left = recordIn((await s.text('big')) ?? '');
   assert.ok(left !== null && 'unjudged' in left, 'the oversize run is recorded as left unjudged');
+  assert.deepEqual([left.from, left.startedBy, left.phase], [undefined, undefined, 'running'], 'and keeps its phase and its card links');
   const head = await s.head();
   await s.run(runStatusesWritten(new Map([['big', recordOf('running', 'x'.repeat(RECORD_CEILING))]])));
   assert.equal(await s.head(), head, 'and observed again it is no new write');

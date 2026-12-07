@@ -14,6 +14,7 @@ import { heldUnasked } from '../../test/unasked.ts';
 import { Effect } from 'effect';
 import { cardsListed } from '../../test/cards-listed.ts';
 import { runWith as runEngine } from '../runtime-client.ts';
+import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
 import { cardKey, dropRecord, plantCard, plantRecord, runKey } from '../../testing.ts';
@@ -64,7 +65,7 @@ test("the cards in play by default — a card whose run ended left out and count
   own.settle('t-r-ended', 'failed', { exitCode: 1 });
   const listed = async (args: { all?: boolean; selector?: string[] }) => {
     const argv = [...(args.all ? ['--all'] : []), ...(args.selector ?? []).flatMap((s) => ['-l', s])];
-    const { cards } = await runWith(e, cardsListed(argv));
+    const { cards } = await runWith(e, Effect.andThen(runStatusesPassed(e), cardsListed(argv)));
     return cards.map((c) => [c.name, c.state]);
   };
   try {

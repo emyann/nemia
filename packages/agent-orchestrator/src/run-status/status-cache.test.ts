@@ -18,6 +18,8 @@ import type { StatusDoc } from './run-status.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 import { Effect } from 'effect';
+import { plantRecord, runKey } from '../../testing.ts';
+import { statusRowOf } from './status-cache.ts';
 import { cacheOf, statusCacheLayer, statusHead, statusReplay, statusSnapshot, tombstoned } from './status-cache.verb.ts';
 
 /** A cache over a store of its own, as a process that serves has one: `woken` says whether the store's writes wake it (a hub). */
@@ -43,6 +45,7 @@ const served = (backstop: '1 hour' | '100 millis', woken: boolean) => {
     return read satisfies StatusDoc;
   };
   return {
+    home,
     runtime,
     clock,
     doc,
@@ -150,6 +153,85 @@ test(
     const [first, second] = await Promise.all([s.ids(), s.ids()]);
     assert.deepEqual(first, runs);
     assert.deepEqual(second, runs);
+    await s.runtime.dispose();
+  },
+);
+
+const METADATA = { name: 'aaaa', namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: {} };
+
+test('a row holds the card a run was started from, the run that started it and its phase, off a status and off a run left unjudged', () => {
+  const started = { run: 'parent', node: 'build' };
+  const status = recordIn(
+    JSON.stringify({
+      metadata: METADATA,
+      spec: { steps: [], from: { inbox: 'idea' }, startedBy: started },
+      status: { phase: 'succeeded', state: 'finished' },
+    }),
+  );
+  assert.ok(status !== null);
+  assert.deepEqual(
+    [statusRowOf(status, 2, 1).from, statusRowOf(status, 2, 1).startedBy, statusRowOf(status, 2, 1).phase],
+    ['idea', started, 'succeeded'],
+  );
+  const bare = recordIn(
+    JSON.stringify({ metadata: METADATA, spec: { steps: [], from: null }, status: { phase: 'running', state: 'waiting' } }),
+  );
+  assert.ok(bare !== null);
+  assert.deepEqual([statusRowOf(bare, 2, 1).from, statusRowOf(bare, 2, 1).startedBy], [null, null]);
+  const left = recordIn(
+    JSON.stringify({
+      metadata: METADATA,
+      from: { inbox: 'idea' },
+      startedBy: started,
+      phase: 'running',
+      unjudged: { error: 'e', steps: [], state: 'inFlight' },
+    }),
+  );
+  assert.ok(left !== null);
+  assert.deepEqual(
+    [statusRowOf(left, 2, 1).from, statusRowOf(left, 2, 1).startedBy, statusRowOf(left, 2, 1).phase],
+    ['idea', started, 'running'],
+  );
+  const old = recordIn(JSON.stringify({ metadata: METADATA, unjudged: { error: 'e', steps: [], state: 'inFlight' } }));
+  assert.ok(old !== null);
+  assert.deepEqual([statusRowOf(old, 2, 1).from, statusRowOf(old, 2, 1).phase], [null, null], 'an old record says no phase');
+});
+
+test(
+  'a run left unjudged by a record written before records kept the card links is given them from its run, once, at the fill',
+  WAITED,
+  async () => {
+    const s = served('1 hour', false);
+    plantRecord(
+      s.home,
+      runKey('zzzz'),
+      JSON.stringify({
+        id: 'zzzz',
+        repo: '/code/app',
+        workspace: '/code/app',
+        baseRef: 'abc',
+        branch: 'main',
+        isolate: true,
+        brief: 'b',
+        workflowDir: '/none',
+        createdAt: '2026-11-04T06:00:00.000Z',
+        workflow: [],
+        steps: {},
+        from: { inbox: 'idea' },
+      }),
+    );
+    await s.runtime.runPromise(
+      Effect.gen(function* () {
+        const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot));
+        yield* keyspace.write(`${RUNSTATUS_PREFIX}zzzz`, {
+          verb: 'create',
+          expected: null,
+          value: JSON.stringify({ metadata: { ...METADATA, name: 'zzzz' }, unjudged: { error: 'e', steps: [], state: 'inFlight' } }),
+        });
+      }),
+    );
+    const { entries } = await s.runtime.runPromise(statusSnapshot());
+    assert.deepEqual([entries.get('zzzz')?.row.from, entries.get('zzzz')?.row.phase], ['idea', null]);
     await s.runtime.dispose();
   },
 );

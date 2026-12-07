@@ -44,8 +44,13 @@ const fitted = (id: string, doc: StatusDoc) =>
     yield* Effect.logWarning(
       `the observed status of run ${id} is larger than a record holds (${RECORD_CEILING} bytes): it is listed as a run left unjudged`,
     );
+    const links =
+      'unjudged' in doc
+        ? { from: doc.from, startedBy: doc.startedBy, phase: doc.phase }
+        : { from: doc.spec.from, startedBy: doc.spec.startedBy, phase: doc.status.phase };
     return {
       metadata: doc.metadata,
+      ...links,
       unjudged: {
         error: `its observed status is larger than a record holds (${RECORD_CEILING} bytes): read the run itself`,
         steps: [],

@@ -482,6 +482,9 @@ test('the start measure refuses what it cannot be called with, exit 2, before it
 const totals = (finished: number) =>
   ({
     finished: { reads: finished, rows: 0 },
+    journal: { reads: 0, rows: 0 },
+    status: { reads: 0, rows: 0 },
+    keys: { reads: 0, rows: 0 },
     open: { reads: 1, rows: 1 },
     probe: { reads: 0, rows: 0 },
     store: { reads: 5, rows: 5 },
@@ -543,7 +546,15 @@ test('the idle window, the probes and the lists a child wrote are reported by th
   const second = (store: number, cpuMs = 10) => ({
     cpuMs,
     rssMb: 400,
-    reads: { finished: { reads: 0, rows: 0 }, open: { reads: 1, rows: 0 }, probe: { reads: 0, rows: 0 }, store: { reads: store, rows: 0 } },
+    reads: {
+      finished: { reads: 0, rows: 0 },
+      journal: { reads: 0, rows: 0 },
+      status: { reads: 0, rows: 0 },
+      keys: { reads: 0, rows: 0 },
+      open: { reads: 1, rows: 0 },
+      probe: { reads: 0, rows: 0 },
+      store: { reads: store, rows: 0 },
+    },
   });
   const probe = (queued: number) =>
     ({
@@ -767,36 +778,44 @@ test("the fence counts content reads and the keyspace's rows by key, and classes
   const outside = path.join(scratch('store-measure-outside-'), 'two.json');
   fs.writeFileSync(outside, '{}');
   const db = new DatabaseSync(path.join(copy, 'state.db'));
-  db.exec('CREATE TABLE kine (name TEXT)');
+  db.exec('CREATE TABLE kine (name TEXT, value TEXT)');
   for (const name of ['/registry/runs/measure-done-00001', '/registry/runstatus/measure-open-01', '/registry/factories/x'])
-    db.prepare('INSERT INTO kine (name) VALUES (?)').run(name);
+    db.prepare("INSERT INTO kine (name, value) VALUES (?, 'v')").run(name);
   const fence = installFence([copy]);
   try {
     fs.readFileSync(file);
-    db.prepare('SELECT name FROM kine').all();
+    db.prepare('SELECT name, value FROM kine').all();
     fence.arm('read');
     fs.readFileSync(file);
     fs.readFileSync(outside);
-    db.prepare('SELECT name FROM kine').all();
-    db.prepare('SELECT name FROM kine WHERE name = ?').get('/registry/factories/x');
-    for (const _row of db.prepare('SELECT name FROM kine').iterate()) void _row;
+    db.prepare('SELECT name, value FROM kine').all();
+    db.prepare('SELECT name, value FROM kine WHERE name = ?').get('/registry/factories/x');
+    for (const _row of db.prepare('SELECT name, value FROM kine').iterate()) void _row;
+    db.prepare('SELECT name FROM kine WHERE name LIKE ?').all('%measure-done-%');
     fence.disarm();
     fs.readFileSync(file);
-    db.prepare('SELECT name FROM kine').all();
+    db.prepare('SELECT name, value FROM kine').all();
   } finally {
     fence.uninstall();
     db.close();
   }
   assert.equal(fence.reads.get(`read ${file}`), 1, 'the read made while armed is counted once');
-  assert.equal(fence.rows.get('/registry/runs/measure-done-00001'), 2, 'a row answered by all and by iterate, armed, is counted each time');
+  assert.equal(
+    fence.rows.get('/registry/runs/measure-done-00001'),
+    3,
+    'a row answered by all and by iterate, armed, is counted each time, and once more by a read of its key alone',
+  );
   assert.equal(fence.rows.get('/registry/factories/x'), 3, 'and one answered by get too');
   assert.equal(fence.reads.get(`read ${outside}`), 1, 'a read outside the copy is counted by path');
   const ofCopy = (fence.reads.get(`read ${file}`) ?? 0) + (fence.reads.get(`open ${file}`) ?? 0);
   assert.equal(fence.totals.store.reads, ofCopy, 'and is no read of the store: only the reads of the copy are');
   assert.equal(fence.totals.finished.rows, 2);
+  assert.equal(fence.totals.keys.rows, 1, "a finished run's row read without its value is a key row, apart");
   assert.equal(fence.totals.store.rows, 3);
   assert.equal(readClassOf('/registry/runs/measure-done-00001'), 'finished');
   assert.equal(readClassOf('/registry/runstatus/measure-open-01'), 'open');
+  assert.equal(readClassOf('ae/tasks/measure-done-00001-implement.jsonl'), 'journal');
+  assert.equal(readClassOf('/registry/runstatus/measure-done-00001'), 'status');
   assert.equal(readClassOf('ae/tasks/measure-probe-ab12-probe.jsonl'), 'probe');
   assert.equal(readClassOf('/x/volume/workflows/measure-probe/probe.md'), 'store', 'the probe workflow is not a probe run');
   assert.equal(readClassOf('/registry/factories/x'), 'store');
@@ -811,6 +830,7 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
     probes: { queuedToStartedP95Ms: 900, endedToActedP95Ms: 900 },
     lists: { p95Ms: 50 },
     startFinishedReads: 0,
+    startApart: { journal: 150_000, status: 20_000, keys: 20_000 },
   };
   const against: Figures = { ...whole, finishedRuns: 0, move: { cpuMs: 100, reads: 100 } };
   const states = (f: Figures, a?: Figures) => barsOf(f, a).map((b) => b.state);
@@ -831,7 +851,17 @@ test('barsOf judges each bar held, missed or unmeasured on the figures it is giv
   missed(5, { ...whole, probes: { queuedToStartedP95Ms: 100, endedToActedP95Ms: 1200 } });
   missed(6, { ...whole, lists: { p95Ms: 120 } });
   missed(7, { ...whole, startFinishedReads: 1 });
-  const none = barsOf({ ...whole, residentPeakMb: null, idle: null, move: null, probes: null, lists: null, startFinishedReads: null });
+  assert.match(barsOf(whole)[6]?.figure ?? '', /150000 journal, 20000 status, 20000 key rows/, 'bar 7 names what it counts apart');
+  const none = barsOf({
+    ...whole,
+    residentPeakMb: null,
+    idle: null,
+    move: null,
+    probes: null,
+    lists: null,
+    startFinishedReads: null,
+    startApart: null,
+  });
   assert.deepEqual(
     none.map((b) => b.state),
     Array(7).fill('unmeasured'),
@@ -914,7 +944,11 @@ test("on a small seed a start runs the daemon's own loop and classes what it rea
     assert.ok(Number.isFinite(written.startReads?.[c].rows), `${c} rows`);
   }
   assert.ok((written.startReads?.open.rows ?? 0) > 0, 'the keyspace rows of a run in flight are counted');
-  assert.ok((written.startReads?.finished.rows ?? 0) > 0, 'and those of a finished run, so a seed whose ids are not classed fails');
+  const apart = (c: 'finished' | 'journal' | 'status' | 'keys') => written.startReads?.[c].rows ?? 0;
+  assert.ok(
+    apart('finished') + apart('journal') + apart('status') + apart('keys') > 0,
+    'and those of a finished run, so a seed whose ids are not classed fails',
+  );
   assert.deepEqual(
     written.bars.map((b) => b.id),
     [1, 2, 3, 4, 5, 6, 7],

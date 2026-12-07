@@ -4,7 +4,7 @@
  * selects, counts, orders and pages by without decoding the record.
  */
 import { createHash } from 'node:crypto';
-import type { RunOutcome, RunState } from 'objects';
+import type { Run as RunObject, RunOutcome, RunState } from 'objects';
 import type { StatusChangeApplied } from '../../contracts/status-cache.contract.ts';
 import { comparedText, stateOfDoc, type StatusDoc } from './run-status.ts';
 
@@ -36,6 +36,12 @@ export type StatusRow = {
   readonly finishedAt: string | null;
   /** Whether the record is a run left unjudged, not a status. */
   readonly unjudged: boolean;
+  /** The name of the inbox card the run was started from, or null. */
+  readonly from: string | null;
+  /** The run and node that started the run, or null. */
+  readonly startedBy: NonNullable<RunObject['spec']['startedBy']> | null;
+  /** The run's judged phase as the record holds it, or null where an old record of a run left unjudged says none. */
+  readonly phase: RunObject['status']['phase'] | null;
 };
 
 /**
@@ -63,4 +69,7 @@ export const statusRowOf = (doc: StatusDoc, revision: number, createRevision: nu
     outcome: 'unjudged' in doc ? null : (doc.status.outcome ?? null),
     finishedAt: 'unjudged' in doc ? null : (doc.status.finishedAt ?? null),
     unjudged: 'unjudged' in doc,
+    from: ('unjudged' in doc ? doc.from?.inbox : doc.spec.from?.inbox) ?? null,
+    startedBy: ('unjudged' in doc ? doc.startedBy : doc.spec.startedBy) ?? null,
+    phase: ('unjudged' in doc ? doc.phase : doc.status.phase) ?? null,
   }) satisfies StatusRow;

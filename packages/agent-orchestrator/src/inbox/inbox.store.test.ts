@@ -45,6 +45,7 @@ import { selectorsIn } from '../command/entry.verb.ts';
 import { howOf } from '../summary/how.verb.ts';
 import { inboxJudged } from './inbox.verb.ts';
 import { EngineService } from '../runtime-client.ts';
+import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { RunDoor, type RunDoorShape } from '../runs/runs.store.ts';
 import { INBOX_ADD, INBOX_RM, type InboxAddInput } from './commands.verb.ts';
 import { inboxLines } from './inbox.ts';
@@ -136,11 +137,15 @@ const added = (input: InboxAddInput) => handled(INBOX_ADD, input, { e: noEngine(
  * `-l`, `--show-labels` and `-L` as given.
  */
 const listedLines = async (argv: readonly string[] = [], show: { showLabels?: boolean; columns?: string[] } = {}) => {
-  const { cards, defaultStarts } = await handled({ handler: () => cardsListed(argv) }, undefined, {
-    e: noEngine(),
-    place: stand().place,
-    env: ENV,
-  });
+  const { cards, defaultStarts } = await handled(
+    { handler: () => Effect.andThen(runStatusesPassed(noEngine()), cardsListed(argv)) },
+    undefined,
+    {
+      e: noEngine(),
+      place: stand().place,
+      env: ENV,
+    },
+  );
   return inboxLines(cards, defaultStarts, show);
 };
 
@@ -150,6 +155,7 @@ const judgedInbox = async (memo = informerMemo()) =>
     noEngine(),
     Effect.gen(function* () {
       const how = yield* howOf({ runs: memo });
+      yield* runStatusesPassed(yield* EngineService);
       return yield* inboxJudged(yield* EngineService, how);
     }),
   );

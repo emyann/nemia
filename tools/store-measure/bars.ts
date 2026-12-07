@@ -22,8 +22,10 @@ export type Figures = {
   probes: { queuedToStartedP95Ms: number | null; endedToActedP95Ms: number | null } | null;
   /** The 95th percentile, in ms, of the runs list's answer. */
   lists: { p95Ms: number | null } | null;
-  /** What the start read of finished runs. */
+  /** What the start read of finished runs, whole: records, asks, marks and files. */
   startFinishedReads: number | null;
+  /** What the start read of finished runs that bar 7 counts apart, by name: settled tasks' journals, status records, keyspace rows read without their value. */
+  startApart: { journal: number; status: number; keys: number } | null;
 };
 
 /** One bar: its number, its words, its limit as the owner says it, and how it reads `figures`, beside `against` where it needs one. */
@@ -104,7 +106,17 @@ export const BARS: readonly Bar[] = [
     id: 7,
     name: 'what a start reads of finished runs',
     limit: 'none',
-    judge: (f) => (f.startFinishedReads === null ? unmeasured : verdict(f.startFinishedReads === 0, `${f.startFinishedReads} reads`)),
+    judge: (f) =>
+      f.startFinishedReads === null
+        ? unmeasured
+        : verdict(
+            f.startFinishedReads === 0,
+            `${f.startFinishedReads} reads${
+              f.startApart === null
+                ? ''
+                : `; apart: ${f.startApart.journal} journal, ${f.startApart.status} status, ${f.startApart.keys} key rows`
+            }`,
+          ),
   },
 ];
 

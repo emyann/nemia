@@ -32,6 +32,7 @@ import {
   type InboxCard,
   type CardListing,
   type InboxListing,
+  type CardRun,
   type QueueStarted,
   type MissedStart,
   type Waiting,
@@ -47,11 +48,13 @@ import type { Run } from '../record/record.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
+import { RunId } from '../record/record.model.ts';
 import { CardName } from './inbox.model.ts';
 import { cardWork, workRuns, type Worked } from './card-work.ts';
 import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox.store.ts';
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
-import { cardRuns, type SummaryHow } from '../summary/summary.verb.ts';
+import { cardWorkRuns, judgedNow, type SummaryHow } from '../summary/summary.verb.ts';
+import { statusHead, statusSnapshot } from '../run-status/status-cache.verb.ts';
 import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, unattachedRefusal, wiredRepo, type Factory } from '../factory/factory.ts';
@@ -497,6 +500,52 @@ type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
  */
 const sentCard = (run: Pick<Run, 'steps'>) => Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent);
 
+/** The names of the cards the inbox folder holds, from its entries. */
+const inboxNamesOf = (files: readonly ReadFile[]) =>
+  new Set(files.filter((f) => f.file.endsWith('.md')).map((f) => f.file.slice(0, -'.md'.length)));
+
+/**
+ * The cards a run passed its work on to: the card each workflow node of its steps filed (`StepRecord.sent`) and the card it was sent on as
+ * (`resentCardName`), where the inbox has it.
+ * @param inInbox The names of the cards the inbox holds.
+ * @param run The run.
+ */
+const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps'>) => [
+  ...Object.values(run.steps).flatMap((s) => (s.sent === undefined || !('card' in s.sent) ? [] : [s.sent.card])),
+  ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
+];
+
+/**
+ * The runs the waits read (`waitingOf`), read by id and no others: those of the work of each card named in an `after:` of a card not yet
+ * started, and of each card those runs passed their work on to, found among `rows`, the runs the status memory knows with their card links.
+ * @param files The inbox folder's entries.
+ * @param rows Every run the status memory holds, with the card it was started from and the run that started it.
+ */
+const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], rows: readonly Worked[]) {
+  const work = workRuns(rows);
+  const started = new Set(rows.flatMap((row) => (row.from === undefined ? [] : [row.from.inbox])));
+  const inInbox = inboxNamesOf(files);
+  const door = (yield* RunDoor).runs;
+  const read = new Map<string, Run>();
+  const seen = new Set<string>();
+  const queue = namedAfter(files, (name) => started.has(name));
+  for (let i = 0; i < queue.length; i++) {
+    const name = queue[i];
+    if (name === undefined || seen.has(name)) continue;
+    seen.add(name);
+    for (const id of cardWork(name, work)) {
+      if (read.has(id)) continue;
+      const run = yield* door.find(RunId.read(id));
+      if (run !== undefined) read.set(id, run);
+    }
+    for (const id of cardWork(name, work)) {
+      const run = read.get(id);
+      if (run !== undefined) queue.push(...onwardCards(inInbox, run));
+    }
+  }
+  return { runs: [...read.values()], started } satisfies { runs: readonly Run[]; started: ReadonlySet<string> };
+});
+
 /**
  * What the listing reads of the cards a card waits on (`Waiting`), or undefined where no card not yet started names one in its `after:`,
  * which then costs nothing. From each card named, through the cards each run of it passed its work on to — the card each workflow node of
@@ -512,6 +561,7 @@ export const waitingOf = Effect.fnUntraced(function* (
   runs: readonly WaitedRuns[],
   released: RunReleased,
   phaseOf: (run: string) => RunPhase | undefined = () => undefined,
+  started: ReadonlySet<string> = new Set(),
 ) {
   const byCard = new Map<string, WaitedRuns[]>();
   const work = workRuns(runs);
@@ -522,13 +572,10 @@ export const waitingOf = Effect.fnUntraced(function* (
       cardWork(card, work).flatMap((id) => byId.get(id) ?? []),
     );
   }
-  const roots = namedAfter(files, (name) => byCard.has(name));
+  const roots = namedAfter(files, (name) => byCard.has(name) || started.has(name));
   if (!roots.length) return undefined;
-  const inInbox = new Set(files.filter((f) => f.file.endsWith('.md')).map((f) => f.file.slice(0, -'.md'.length)));
-  const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => [
-    ...Object.values(run.steps).flatMap((s) => (s.sent === undefined || !('card' in s.sent) ? [] : [s.sent.card])),
-    ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
-  ];
+  const inInbox = inboxNamesOf(files);
+  const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => onwardCards(inInbox, run);
   const looks = new Map<string, CardLook>();
   const queue = [...roots];
   for (let i = 0; i < queue.length; i++) {
@@ -675,20 +722,55 @@ export const startQueued = Effect.fn('startQueued')(function* (
 });
 
 /**
+ * Each run of a card's work (`cardWorkRuns`) with its phase, read from the status memory's rows alone (`statusSnapshot`): no run is listed
+ * or read whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
+ * Answers the rows too, which the waits walk.
+ * @param e The engine, which a phase judged now is read through.
+ * @param how The store's root, which a phase judged now is read at.
+ */
+const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
+  const { entries } = yield* statusSnapshot();
+  const rows = [...entries]
+    .map(([id, { row }]) => ({
+      id,
+      ...(row.from === null ? {} : { from: { inbox: row.from } }),
+      ...(row.startedBy === null ? {} : { startedBy: row.startedBy }),
+      createdAt: row.creationTimestamp,
+      phase: row.phase,
+    }))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const door = (yield* RunDoor).runs;
+  const runs: CardRun[] = [];
+  for (const row of cardWorkRuns(rows)) {
+    const { phase, ...rest } = row;
+    if (phase !== null) {
+      runs.push({ ...rest, phase });
+      continue;
+    }
+    const run = yield* door.find(RunId.read(row.id));
+    const [judged] = run === undefined ? [] : yield* judgedNow(e, how.home, [run]);
+    if (judged !== undefined) runs.push({ ...rest, phase: judged.phase });
+  }
+  return { runs, rows } satisfies { runs: readonly CardRun[]; rows: readonly Worked[] };
+});
+
+/**
  * `nemia get cards`'s listing, each entry with its state (`inboxListing`): its cards and the tick's tries read through the Card door, the
- * factories that read, and each run a card was started from with its phase as the list judges it, through the informer `how.memo`
- * (`cardRuns`) — so a started card reads its run's phase, read now and never stored on the card. Reading a phase takes the engine, which
- * `inbox.store.ts` does not import.
+ * factories that read, and each run a card was started from with its phase as the run controller recorded it (`cardRunsObserved`) — so a
+ * started card reads its run's phase, never stored on the card. Reading a phase takes the engine, which `inbox.store.ts` does not import.
  */
 const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
   const door = yield* CardDoor;
   const entries = yield* entriesRead(how.memo.cards, how.verify);
   const tries = yield* door.tries.list();
-  const runs = yield* cardRuns(e, how);
+  const { runs, rows } = yield* cardRunsObserved(e, how);
   const factories = yield* readableFactories();
   const started = new Set(runs.flatMap((r) => (r.from?.inbox === undefined ? [] : [r.from.inbox])));
   const waiting = namedAfter(entries, (name) => started.has(name)).length
-    ? yield* waitingOf(entries, yield* (yield* RunDoor).runs.list(), requestReleased(e))
+    ? yield* Effect.gen(function* () {
+        const read = yield* waitedRunsRead(entries, rows);
+        return yield* waitingOf(entries, read.runs, requestReleased(e), undefined, read.started);
+      })
     : undefined;
   return inboxListing(entries, runs, tries, factories, yield* triggeringOf(entries, factories.values()), waiting);
 });
@@ -699,7 +781,7 @@ const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHo
  * @param memo The informer.
  */
 const inboxKey = Effect.fnUntraced(function* (memo: SummaryHow['memo']) {
-  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}`;
+  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}|${yield* statusHead()}`;
 });
 
 /**

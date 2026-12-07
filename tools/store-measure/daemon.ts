@@ -30,7 +30,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Effect, Layer } from 'effect';
 import { boardsReading, type BoardsRead } from './board.ts';
 import type { Figures } from './bars.ts';
-import { emptyTotals, installFence, type ClassTotals, type Fence, type ReadClass, type Refusal } from './fence.ts';
+import { emptyTotals, FINISHED_CLASSES, installFence, type ClassTotals, type Fence, type ReadClass, type Refusal } from './fence.ts';
 import { spreadOf, type Spread } from './loop.ts';
 import { FINISHED, getJson } from './report.ts';
 import { gapOf, watchResident, type Resident } from './sample.ts';
@@ -49,7 +49,7 @@ const SPAWN_WAIT_MS = 60_000;
 /** How many disk reads and keyspace rows were counted for each class of read (`readClassOf`). */
 export type Totals = ClassTotals;
 
-const CLASSES = ['finished', 'open', 'probe', 'store'] as const satisfies readonly ReadClass[];
+const CLASSES = ['finished', 'journal', 'status', 'keys', 'open', 'probe', 'store'] as const satisfies readonly ReadClass[];
 
 /**
  * What the fence has counted so far, by class: each read of a path under the copy, and each row by its key. Reads of paths outside the
@@ -268,7 +268,8 @@ export function daemonReportOf(lines: readonly DaemonLine[], exit: DaemonExit) {
  */
 export function figuresOf(d: DaemonReport, finishedRuns: number) {
   const cost = d.probes?.move;
-  const swept = (t: Totals) => t.finished.reads + t.finished.rows;
+  const counted = (t: Totals, classes: readonly ReadClass[]) => classes.reduce((sum, c) => sum + t[c].reads + t[c].rows, 0);
+  const swept = (t: Totals) => counted(t, FINISHED_CLASSES);
   return {
     finishedRuns,
     residentPeakMb: d.samples.count === 0 ? null : d.peak.rssMb,
@@ -283,7 +284,10 @@ export function figuresOf(d: DaemonReport, finishedRuns: number) {
     move: cost && d.probes ? { cpuMs: cost.cpuMs.p50, reads: cost.reads.p50 } : null,
     probes: d.probes ? { queuedToStartedP95Ms: d.probes.queuedToStarted.p95, endedToActedP95Ms: d.probes.endedToActed.p95 } : null,
     lists: d.lists ? { p95Ms: d.lists.runList.ms.p95 } : null,
-    startFinishedReads: d.startReads ? swept(d.startReads) : null,
+    startFinishedReads: d.startReads ? counted(d.startReads, ['finished']) : null,
+    startApart: d.startReads
+      ? { journal: counted(d.startReads, ['journal']), status: counted(d.startReads, ['status']), keys: counted(d.startReads, ['keys']) }
+      : null,
   } satisfies Figures;
 }
 

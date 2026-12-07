@@ -569,7 +569,10 @@ function summaryRun() {
       edges: [after('implement', 'review'), after('review', 'respond'), after('implement', 'respond'), after('tokens', 'theme')],
       nodes: [
         { name: 'implement', kind: 'step' as const },
+        { name: 'review', kind: 'step' as const },
+        { name: 'respond', kind: 'step' as const },
         { name: 'tokens', kind: 'step' as const },
+        { name: 'theme', kind: 'step' as const },
       ],
     },
     waitingOnYou: ['theme'],

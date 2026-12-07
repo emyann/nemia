@@ -69,7 +69,7 @@ export const Narrow: StoryObj = {
     ).toBeVisible();
     await expect(canvasElement.querySelector('[title="Approve land"] [data-approve]'), 'and on hover').not.toBeNull();
     await expect(canvasElement.querySelectorAll('[data-step]').length, 'its four steps, laid out by their edges').toBe(4);
-    await expect(canvasElement.querySelector('[data-fold]'), 'none folded').toBeNull();
+    await expect(canvasElement.querySelectorAll('[data-run-steps] [data-step]').length, 'every step drawn, none folded').toBe(4);
     await expect(saidOnce(canvasElement), 'Approve says the wait alone, and both buttons are one height').toEqual({
       words: false,
       sameHeight: true,

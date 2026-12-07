@@ -8,7 +8,7 @@
 import type { ProposalPhase } from 'objects';
 import type { CardState } from './api/inbox.ts';
 import type { RunOutcome } from './api/runs.ts';
-import type { StepCheck, WaitOn } from 'objects';
+import type { NodeKind, StepCheck, WaitOn } from 'objects';
 
 /** A check's verdict: its result, and the code it exited with. */
 type CheckVerdict = NonNullable<StepCheck['verdict']>;
@@ -38,6 +38,19 @@ export interface PersonWords {
   readonly sentence: WaitWords['sentence'] | null;
   readonly open: WaitWords['open'] | null;
 }
+
+/** What a node of a workflow says under its name when it is drawn alone at M: what the kind of node does. */
+export const NODE_WORDS: Record<NodeKind, string> = {
+  step: '',
+  condition: 'routes',
+  workflow: 'hands off',
+  card: 'files a card',
+  command: 'runs a command',
+  wait: 'waits',
+};
+
+/** What a workflow node that starts one run for each item says under its name. */
+export const EACH_WORD = 'hands off, once each';
 
 /** What a waiting card's button says where the card names nothing to read: it opens the run's page. */
 export const OPENS = 'Open the run';

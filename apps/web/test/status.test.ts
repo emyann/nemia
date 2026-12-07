@@ -294,7 +294,7 @@ const STATE_DRAWERS = [
   'step/CanvasLegend.tsx',
   'step/MachineNode.tsx',
   'step/MachineEdge.tsx',
-  'look/StepGraph.tsx',
+  'look/GraphMark.tsx',
 ];
 
 describe("the meanings of a state's colour: one thing each, the look's meanings (meanings.test.ts), never a hand-picked hue", () => {

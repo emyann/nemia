@@ -222,10 +222,10 @@ describe("FEED_WORDS and versionWords: the feed's word and the version serving t
     assert.equal(FEED_WORDS.connecting.word, 'connecting');
     assert.equal(FEED_WORDS.down.word, 'polling');
   });
-  test("the version says the code serving the board: an install's tag, or checkout, and the folder in its hover; the version alone without", () => {
+  test('the version says the code serving the board: the version alone for an install of its own tag, another tag, or checkout, and the folder in its hover', () => {
     const install = { kind: 'install', root: '/home/me/.nemia/v1.2.0', tag: 'v1.2.0', commit: 'abcdef1234567890' } as const;
     assert.deepEqual(versionWords({ version: '1.2.0', release: install }), {
-      text: 'v1.2.0 · install',
+      text: 'v1.2.0',
       title: 'Nemia 1.2.0, the installed release v1.2.0 (abcdef1) at /home/me/.nemia/v1.2.0',
     });
     assert.equal(versionWords({ version: '1.3.0', release: install }).text, 'v1.3.0 · v1.2.0', 'an install of another tag names it');

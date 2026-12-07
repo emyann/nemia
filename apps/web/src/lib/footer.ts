@@ -51,9 +51,9 @@ export const atWorkWords = (work: AtWork) => ({
 });
 
 /**
- * The release's version and the code serving the board, in short — `v1.3.0 · install` for an install of its own tag (the tag where an
- * install's tag says another), `v1.3.0 · checkout` for a checkout, the version alone where the api says neither — and as a sentence
- * naming the folder it runs from.
+ * The release's version and the code serving the board, in short — the version alone for an install of its own tag, or where the api
+ * says nothing of the code; the tag beside it where an install's tag says another, `install` where it names none; `v1.3.0 · checkout`
+ * for a checkout — and as a sentence naming the folder it runs from.
  * @param version The api's version: the release's, and the code serving it where the api says it.
  */
 export function versionWords(version: Version) {
@@ -64,8 +64,8 @@ export function versionWords(version: Version) {
     return { text: `v${version.version} · checkout`, title: `${named}, run from the checkout at ${release.root}` };
   const tag = release.tag ?? 'install';
   const commit = release.commit ? ` (${release.commit.slice(0, 7)})` : '';
-  const short = tag === `v${version.version}` ? 'install' : tag;
-  return { text: `v${version.version} · ${short}`, title: `${named}, the installed release ${tag}${commit} at ${release.root}` };
+  const text = tag === `v${version.version}` ? `v${version.version}` : `v${version.version} · ${tag}`;
+  return { text, title: `${named}, the installed release ${tag}${commit} at ${release.root}` };
 }
 
 /** How the daemon's dot is drawn: it ticks, it may be taken over, nothing ticks, or nothing is read yet. */

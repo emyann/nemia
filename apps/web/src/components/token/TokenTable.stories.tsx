@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import type { Token } from '@/lib/api/tokens';
-import { atRest } from '../../../.storybook/play';
 import { TokensReading, TokenTable } from './TokenTable';
 import { saysReading } from '../../../.storybook/unread';
 
@@ -38,7 +37,7 @@ const TOKENS: Token[] = [
   },
 ];
 
-/** The tokens on Settings, one story a state: listed, and a Retire asked before it is sent. */
+/** The tokens on Settings, one story a state: listed, in a narrow frame and a wide one, and read. */
 const meta: Meta<typeof TokenTable> = {
   title: 'Store/TokenTable',
   component: TokenTable,
@@ -53,26 +52,50 @@ export default meta;
 
 type Story = StoryObj<typeof TokenTable>;
 
-/** Two tokens, each with the kit's outlined Retire; a token opens no page, so its row is not the kit's interactive row and has no hover. */
+/** Every row opens its token in the sheet, and none carries a Retire. */
 export const Listed: Story = {
   play: async ({ canvasElement }) => {
-    const retire = canvasElement.querySelector('[data-token-retire="laptop"]');
-    await expect(retire?.getAttribute('data-slot')).toBe('button');
-    const rows = canvasElement.querySelectorAll('tbody tr');
-    await expect(rows).toHaveLength(TOKENS.length);
-    await expect(canvasElement.querySelectorAll('tbody tr[data-interactive]'), 'no row opens anything').toHaveLength(0);
+    await expect(canvasElement.querySelector('[data-token-retire]')).toBeNull();
+    await expect(canvasElement.querySelectorAll('tbody tr')).toHaveLength(TOKENS.length);
+    await expect(canvasElement.querySelectorAll('tbody tr[data-interactive]')).toHaveLength(TOKENS.length);
   },
 };
 
-/** Retire pressed: the ask beside the table, the look's press that retires and the kit's Cancel, every Retire held while it asks. */
-export const Asking: Story = {
-  play: async ({ canvasElement, userEvent }) => {
-    const table = within(canvasElement);
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-token-retire="laptop"]')!);
-    await expect(canvasElement.querySelector('[data-token-confirm="laptop"]')).not.toBeNull();
-    await expect(table.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    await expect(canvasElement.querySelector('[data-token-retire="scribe"]')).toHaveAttribute('data-disabled');
-    atRest();
+/** A 360 frame: the name and when it expires, the columns it can hold whole. */
+export const Narrow: Story = {
+  render: (args) => (
+    <div style={{ width: 360 }}>
+      <TokenTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        within(canvasElement)
+          .getAllByRole('columnheader')
+          .map((each) => each.textContent),
+      ).toEqual(['Name', 'Expires']),
+    );
+  },
+};
+
+/** A 768 frame: every column, the minted time on one line. */
+export const Wide: Story = {
+  render: (args) => (
+    <div style={{ width: 768 }}>
+      <TokenTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(
+        within(canvasElement)
+          .getAllByRole('columnheader')
+          .map((each) => each.textContent),
+      ).toEqual(['Name', 'User', 'Roles', 'Minted', 'Expires']),
+    );
+    for (const cell of canvasElement.querySelectorAll<HTMLElement>('[data-token-minted]'))
+      await expect(cell.getClientRects().length).toBeLessThanOrEqual(1);
   },
 };
 

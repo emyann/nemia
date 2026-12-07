@@ -393,7 +393,9 @@ here.
   `components/<noun>/` (`RunsPage`, `InboxPage`, `WorkflowPage`, `AgentPage`, …), its two route files thin. A factory's bare address,
   `/factories/<name>`, has no page: its loader sends it to that factory's Runs (`routes/factories.$factory.tsx`), keeping the search; a name no
   factory has draws `NoSuchFactory`. A factory's Runs list is headed by one filled press, Start a run (`RunsStart`, in `FrameHeader`), which opens
-  the start in the side sheet (`?bar=start:<name>`).
+  the start in the side sheet (`?bar=start:<name>`). Settings' Tokens is headed by one filled press, Create token (`TokensCreate`, in
+  `FrameHeader`), which opens the new-token form in the side sheet (`?bar=token-new`); a token's row opens it there (`?bar=token:<name>`),
+  its Retire in the sheet.
 - How the frame stands around its one side sheet — what it shows (what the address's `?bar=` names, else Nemia's chat), the sidebar
   folded to its rail by the sheet under 1600, folded by the menu button or Ctrl+B, docked, or the drawer on a narrow screen — is `frameFold` (`lib/frameFold.ts`,
   proved by `contracts/frame-fold.contract.ts`), read through `useFrameFold`; only the person's fold is written to the `sidebar_state`

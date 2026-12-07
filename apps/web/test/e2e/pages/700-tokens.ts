@@ -1,6 +1,5 @@
-import path from 'node:path';
 import type { Page } from 'playwright';
-import { photograph, themeOf } from '../board.ts';
+import { photographBothWidths } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { mintStandingToken, SEAT_TOKEN } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
@@ -16,25 +15,37 @@ const OTHER = { name: 'e2e-ops', user: 'operator' } as const;
 const MADE = 'e2e-made';
 const LAPSED = 'e2e-lapsed';
 
-/** The form's token made: the user operator, 30 days. The token is shown once, then the row lists its user and an expiry. */
+/** The sheet of the token `name`: the frame's one side sheet at `?bar=token:<name>`. */
+const sheetOf = (page: Page, name: string) => page.locator(`[data-bar="token:${name}"]`);
+
+/** Closes the side sheet by its Close button, and refuses unless it is gone. */
+async function closes(page: Page) {
+  await page.locator('[data-bar]').getByRole('button', { name: 'Close' }).first().click();
+  await expectCount(page.locator('[data-bar]'), 0, 'Close closes the side sheet');
+}
+
+/** The head's Create token opens the form in the sheet: the token made there, the user operator, 30 days, shown once, then listed. */
 async function creates(page: Page) {
-  const form = page.locator('[data-new-token]');
+  await page.locator('[data-tokens-create]').click();
+  const form = page.locator('[data-bar="token-new"] [data-new-token]');
+  await expectVisible(form, 'Create token opens the new-token form in the side sheet');
   await form.getByRole('textbox', { name: 'Name' }).fill(MADE);
   await form.getByRole('textbox', { name: 'User' }).fill('operator');
   await settled(page);
-  await photograph(page, path.join(OUT, `tokens-new-${await themeOf(page)}.png`));
+  await photographBothWidths(page, OUT, 'tokens', 'new');
   const [answered] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/tokens', { timeout: WAIT_MS }),
     form.locator('[data-new-token-create]').click(),
   ]);
   if (answered.status() !== 201) throw new Refused(`the api creates ${MADE} — POST answered ${answered.status()}`);
   await expectVisible(page.locator(`[data-new-token-created="${MADE}"]`), 'the token is shown once');
+  await page.locator(`[data-new-token-created="${MADE}"]`).getByRole('button', { name: 'Done' }).click();
+  await expectCount(page.locator('[data-new-token-created]'), 0, 'Done clears the token');
+  await closes(page);
   const row = rowOf(page, MADE);
   await expectTexts(row.locator('[data-token-user]'), ['operator'], `${MADE} signs in operator`);
   await expectTexts(row.locator('[data-token-roles]'), ['none'], `${MADE} holds no role: nothing binds operator`);
   await expectCount(row.locator('[data-token-expires] time'), 1, `${MADE} says when it expires`);
-  await page.locator(`[data-new-token-created="${MADE}"]`).getByRole('button', { name: 'Done' }).click();
-  await expectCount(page.locator('[data-new-token-created]'), 0, 'Done clears the token');
 }
 
 /** The row of the token `name` in the page's table. */
@@ -50,16 +61,37 @@ async function rowSays(page: Page, name: string, [user, roles]: readonly [string
   await expectTexts(row.locator('[data-token-user]'), [user], `${name} signs in ${user}`);
   await expectTexts(row.locator('[data-token-roles]'), [roles], `${name} holds ${roles}`);
   await expectCount(row.locator('[data-token-minted] time'), 1, `${name} says when it was minted`);
+  const lines = await row.locator('[data-token-minted] time').evaluate((el) => el.getClientRects().length);
+  if (lines !== 1) throw new Refused(`${name}'s Minted time is on ${lines} lines: every column reads whole`);
 }
 
-/** The Retire of `name`, asked once and confirmed: `DELETE /api/tokens/{name}` answered 200, its row and its record gone. */
+/** Pressing a row opens its sheet: by pointer, by Enter and by Space, each showing the token's details. */
+async function opens(page: Page) {
+  await rowOf(page, OTHER.name).click();
+  const sheet = sheetOf(page, OTHER.name);
+  await expectVisible(sheet, 'a press on the row opens the token in the side sheet');
+  await expectTexts(sheet.locator('[data-token-sheet] dd').first(), [OTHER.user], `the sheet says ${OTHER.name} signs in ${OTHER.user}`);
+  await expectCount(sheet.locator('[data-token-sheet] time'), 2, 'the sheet says when it was minted and when it expires');
+  await expectCount(sheet.locator('[data-token-expired]'), 0, 'a token not past its expiry says nothing of it');
+  await rowOf(page, SEAT_TOKEN).focus();
+  await page.keyboard.press('Enter');
+  await expectVisible(sheetOf(page, SEAT_TOKEN), 'Enter on a row opens it');
+  await closes(page);
+  await rowOf(page, LAPSED).focus();
+  await page.keyboard.press('Space');
+  await expectCount(sheetOf(page, LAPSED).locator('[data-token-expired]'), 1, 'Space on a row opens it, and it says it has expired');
+  await closes(page);
+}
+
+/** The Retire of `name` in its sheet, asked once and confirmed: DELETE answered 200, the sheet closed, its row and record gone. */
 async function retires(page: Page, name: string) {
   const held = tokenFiles().size;
-  await rowOf(page, name).locator(`[data-token-retire="${name}"]`).click();
+  await rowOf(page, name).click();
+  await sheetOf(page, name).locator(`[data-token-retire="${name}"]`).click();
   const confirm = page.locator(`[data-token-confirm="${name}"]`);
   await expectVisible(confirm, 'Retire asks once before anything is sent');
   await settled(page);
-  await photograph(page, path.join(OUT, `tokens-confirm-${await themeOf(page)}.png`));
+  await photographBothWidths(page, OUT, 'tokens', 'confirm');
   const [answered] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/tokens/${encodeURIComponent(name)}`,
@@ -68,17 +100,35 @@ async function retires(page: Page, name: string) {
     confirm.locator('[data-token-confirm-press]').click(),
   ]);
   if (answered.status() !== 200) throw new Refused(`the api retires ${name} — DELETE answered ${answered.status()}`);
+  await expectCount(page.locator('[data-bar]'), 0, 'the sheet closes once the token is retired');
   await expectCount(rowOf(page, name), 0, `${name} is gone from the list, read again`);
-  await expectCount(confirm, 0, 'and the ask is closed');
   const gone = held - tokenFiles().size;
   if (gone !== 1) throw new Refused(`the store keeps no record of ${name} once retired — ${gone} records went, not one`);
+}
+
+/** At 390 wide a row press opens the token in the modal sheet, and the page never scrolls sideways. */
+async function onAPhone(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  try {
+    await settled(page);
+    await rowOf(page, OTHER.name).click();
+    await expectVisible(page.getByRole('dialog', { name: 'Token' }), 'at 390 the sheet is the drawer, named Token');
+    await closes(page);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    if (wide) throw new Refused('at 390 the page scrolls sideways');
+  } finally {
+    await page.setViewportSize(size);
+  }
 }
 
 export default {
   /**
    * Settings' Tokens lists the store's standing tokens: the seat's own, the owner's (`owner`, holding admin), and one of the user
-   * operator minted beside it by hand (holding no role), each with when it was minted. The owner's token minted
-   * for the page is retired from its row, asked once, and is gone from the list and the store; the other is taken back at the end.
+   * operator minted beside it by hand (holding no role), each with when it was minted on one line. The page holds no form and no
+   * Retire: a row opens its token in the side sheet, by pointer, Enter or Space, and the owner's token minted for the page is retired
+   * there, asked once, and is gone from the list and the store. The head's Create token makes one in the sheet; the other is taken
+   * back at the end.
    */
   name: 'tokens',
   route: '/tokens',
@@ -90,13 +140,23 @@ export default {
       mintStandingToken(store!, LAPSED, 'owner', false, '2020-01-01T00:00:00.000Z');
       await page.reload({ waitUntil: 'load' });
       await idle(page);
+      await expectCount(page.locator('[data-tokens-page] [data-new-token]'), 0, 'the page holds no form');
+      await expectCount(page.locator('[data-tokens-page] [data-token-retire]'), 0, 'the table holds no Retire');
+      const lead = (await page.locator('[data-tokens-page] header p').textContent()) ?? '';
+      if (lead.includes('Retire one here')) throw new Refused('the lead line still says Retire one here');
       await rowSays(page, SEAT_TOKEN, ['owner', 'admin']);
       await rowSays(page, RETIRED, ['owner', 'admin']);
       await rowSays(page, OTHER.name, [OTHER.user, 'none']);
       await expectCount(rowOf(page, LAPSED).locator('[data-token-expired]'), 1, `${LAPSED} says it has expired`);
-      await creates(page);
       await settled(page);
-      await photograph(page, path.join(OUT, `tokens-list-${await themeOf(page)}.png`));
+      await photographBothWidths(page, OUT, 'tokens', 'list');
+      await opens(page);
+      await rowOf(page, OTHER.name).click();
+      await settled(page);
+      await photographBothWidths(page, OUT, 'tokens', 'sheet');
+      await closes(page);
+      await onAPhone(page);
+      await creates(page);
       await retires(page, RETIRED);
       await expectVisible(rowOf(page, SEAT_TOKEN), "the seat's own token is still listed, and this browser still reads with it");
     } finally {

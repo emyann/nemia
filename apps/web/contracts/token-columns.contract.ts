@@ -32,16 +32,15 @@ const tokenColumnsOfSpec = spec<(width: number) => TokenColumns>({
     },
     userWhereItFits: {
       description: 'The user is drawn exactly where the frame holds it beside the name and Expires',
-      condition: ({ input: [width], output }) => unread(width) || output.user === (width >= ALWAYS + ROOM.user),
+      condition: ({ input: [width], output }) => unread(width) || output.user === width >= ALWAYS + ROOM.user,
     },
     rolesWhereTheyFit: {
       description: 'The roles are drawn exactly where the frame holds them beside the name, Expires and the user',
-      condition: ({ input: [width], output }) => unread(width) || output.roles === (width >= ALWAYS + ROOM.user + ROOM.roles),
+      condition: ({ input: [width], output }) => unread(width) || output.roles === width >= ALWAYS + ROOM.user + ROOM.roles,
     },
     mintedWhereItFits: {
       description: 'When it was minted is drawn exactly where the frame holds it beside every other column',
-      condition: ({ input: [width], output }) =>
-        unread(width) || output.minted === (width >= ALWAYS + ROOM.user + ROOM.roles + ROOM.minted),
+      condition: ({ input: [width], output }) => unread(width) || output.minted === width >= ALWAYS + ROOM.user + ROOM.roles + ROOM.minted,
     },
     mintedGoesFirst: {
       description: 'Where room is short Minted goes first, then Roles, then User: a column drawn means every column before it is drawn',

@@ -41,9 +41,9 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
     const state = fold(TASK, running({ deadlineSeconds: 60 }));
     const counts = (w: DueWorld, s = state) => clocksOf(s, none, w, { at: T0 + 10_000 }, GRACE).find((c) => c.leftMs === 50_001)?.counts;
     assert.equal(counts(world(true)), false, 'drained');
-    const held = fold(TASK, [...running({ deadlineSeconds: 60 }), { kind: 'held', at: at(1), attempt: 1 } as Event]);
+    const held = fold(TASK, [...running({ deadlineSeconds: 60 }), { kind: 'held', at: at(1), attempt: 1 }]);
     assert.equal(counts(world(), held), false, 'held at its hook');
-    const stopping = fold(TASK, [...running({ deadlineSeconds: 60 }), { kind: 'stop-requested', at: at(1) } as Event]);
+    const stopping = fold(TASK, [...running({ deadlineSeconds: 60 }), { kind: 'stop-requested', at: at(1) }]);
     assert.equal(counts(world(), stopping), false, 'a stop asked');
   });
 
@@ -56,7 +56,7 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
   });
 
   test('a session its harness is respawning has the respawn gap as a clock', () => {
-    const state = fold(TASK, [...running({ restartPolicy: 'Always' }), { kind: 'gap', at: at(1_000), attempt: 1 } as Event]);
+    const state = fold(TASK, [...running({ restartPolicy: 'Always' }), { kind: 'gap', at: at(1_000), attempt: 1 }]);
     const seen = new Map<string, Sighting>([[NAME, { sessionId: 's0', state: 'working', held: false }]]);
     assert.deepEqual(clocksOf(state, seen, world(), { at: T0 + 11_000 }, GRACE), [{ leftMs: RESPAWN_GAP_MS - 10_000, counts: true }]);
   });
@@ -69,7 +69,7 @@ describe('clocksOf: what each duration of observe reads, as a clock', () => {
     const settled = fold(TASK, [
       ...running({ restartPolicy: 'Always' }),
       ended(1_000),
-      { kind: 'settled', at: at(2_000), outcome: 'failed' } as Event,
+      { kind: 'settled', at: at(2_000), outcome: 'failed' },
     ]);
     assert.deepEqual(clocksOf(settled, none, world(), { at: T0 + 4_000 }, GRACE), [], 'settled');
   });

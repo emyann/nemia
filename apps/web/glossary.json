@@ -16,7 +16,7 @@
     },
     {
       "term": "Diff row",
-      "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts` and `apps/web/src/lib/proposalDiff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
+      "meaning": "one row of a diff as the look's `DiffLines` draws it: its kind (added, removed, kept, a hunk's header or a header), its number on each side it stands on, and its words, those that changed inside the line lit, from `apps/web/src/lib/diffRows.ts`, and a proposal's fields from `packages/objects/src/proposal-diff.ts`, its laws in `apps/web/contracts/diff-rows.contract.ts`.",
       "type": "DiffRow"
     },
     {

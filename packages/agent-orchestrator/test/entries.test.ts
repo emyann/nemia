@@ -362,6 +362,7 @@ const PINNED: Record<string, string[]> = {
     'statusIndexLayer',
     'stampIndexLayer',
     'proposalPhasesLayer',
+    'proposalLinesLayer',
     'dueNote',
     'durationWord',
     'endWords',

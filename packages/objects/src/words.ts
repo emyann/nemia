@@ -632,6 +632,12 @@ export const PROPOSAL_PHASES = ['waiting', 'approved', 'applying', 'applied', 'd
 /** One of `PROPOSAL_PHASES`. */
 export type ProposalPhase = (typeof PROPOSAL_PHASES)[number];
 
+/** The phases of a proposal put aside or failed: its objects were never written as proposed (`countedAgainst` counts none for them). */
+export const PROPOSAL_PUT_ASIDE: readonly ProposalPhase[] = ['declined', 'stale', 'dropped', 'failed'];
+
+/** The phases of a proposal that has not applied yet and may still: it waits, is approved, or is being written. */
+export const PROPOSAL_NOT_YET_APPLIED: readonly ProposalPhase[] = ['waiting', 'approved', 'applying'];
+
 /** What a person may do to a proposal in a phase: approve it, decline it, or undo it once applied. */
 export type ProposalOffers = { readonly approve: boolean; readonly decline: boolean; readonly undo: boolean };
 

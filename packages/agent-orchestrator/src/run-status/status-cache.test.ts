@@ -15,6 +15,9 @@ import { StoreRoot } from '../config/root.store.ts';
 import { storeWritesLayer } from '../pace/pace.store.ts';
 import { recordIn, runStatusesWritten } from './run-status.store.ts';
 import type { StatusDoc } from './run-status.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
+import { Effect } from 'effect';
 import { statusCacheLayer, statusHead, statusReplay, statusSnapshot } from './status-cache.verb.ts';
 
 /** A cache over a store of its own, as a process that serves has one: `woken` says whether the store's writes wake it (a hub). */
@@ -117,5 +120,22 @@ test('a replay from a revision before what the cache holds is refused gone, and 
   assert.deepEqual(ahead, { refused: 'ahead' });
   const here = await s.runtime.runPromise(statusReplay(head));
   assert.ok('changes' in here && here.changes.length === 0, 'from its head, nothing has changed');
+  await s.runtime.dispose();
+});
+
+test('a record written before records held metadata, of a run the store no longer has, is left out of the fill', WAITED, async () => {
+  const s = served('1 hour', false);
+  await s.write(['aaaa', s.doc('aaaa', 'waiting')]);
+  await s.runtime.runPromise(
+    Effect.gen(function* () {
+      const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot));
+      yield* keyspace.write(`${RUNSTATUS_PREFIX}zzzz`, {
+        verb: 'create',
+        expected: null,
+        value: JSON.stringify({ spec: { steps: [] }, status: { phase: 'running', state: 'waiting' } }),
+      });
+    }),
+  );
+  assert.deepEqual(await s.ids(), ['aaaa'], 'the legacy record has no run to take its metadata from, so it is not served');
   await s.runtime.dispose();
 });

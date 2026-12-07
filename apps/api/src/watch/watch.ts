@@ -53,10 +53,10 @@ const WATCH_SETTLE: Duration.Input = '500 millis';
 /** How often a watched list is read again though no feed line came: a change on disk no line says is sent this late at most. */
 const WATCH_RESYNC: Duration.Input = '5 seconds';
 
-/** A list's route: it answers the request given, the context's own where none is. */
 /** What brings a kind's records up to date before the watch looks at its head, in a process that runs no controller. */
 export type Viewed = (c: RequestContext<ApiEnv>) => Promise<void>;
 
+/** A list's route: it answers the request given, the context's own where none is. */
 export type Listed = (c: RequestContext<ApiEnv>, request?: Request) => Response | Promise<Response>;
 
 /** One event of a watch, encoded by the package's Schema. */

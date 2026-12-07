@@ -239,8 +239,8 @@ rm "$S"/node_modules; git worktree remove "$S"
      its own copies until the task settles. Once `/registry/conversions/frozen` is written (`nemia get` the key, or the log line
      `frozen store: 0 runs converted, 0 moved aside, 0 waiting`), `imported/frozen/<id>/` holds the old copies, which you remove: they
      are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
-     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Deleting a run leaves its
-     frozen content in `frozen/` until a sweep of what no run names.
+     `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
+     `frozen/` goes once the last run naming it is deleted and a day has passed since it was last kept.
   8. **A release that moves a run's steps out of its record** (`Run.stepsFiles`) converts the keyspace the first time a process opens
      it: it copies `db/state.db` to `db/state.db.before-steps` first, then rewrites each record with the digest of its steps. Say the
      copy's path and size in the release notes' upgrade line (`ls -l ~/.agent-workflows/db/state.db.before-steps`), and that the

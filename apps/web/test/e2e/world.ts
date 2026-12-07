@@ -509,7 +509,8 @@ export function takeBackRuns(before: readonly string[]) {
 
 /**
  * The frozen content no run names now taken back by hand: each record under `/registry/frozen/` the keyspace lets go of (it refuses one a
- * run still names), and its folder under `frozen/`. What a run a page started froze, which `nemia delete runs` leaves until a sweep.
+ * run still names), and its folder under `frozen/`. What a run a page started froze, which the daemon's sweep removes only once
+ * a day has passed since it was last kept: the e2e drops it at once.
  */
 function takeBackFrozen() {
   const kept = JSON.parse(

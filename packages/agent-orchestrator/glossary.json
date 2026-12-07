@@ -966,7 +966,7 @@
     },
     {
       "term": "Frozen content",
-      "meaning": "a folder a run froze (its workflow, its parsed steps, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of what it holds (`<root>/frozen/<hex>/`, `FrozenDoor` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`) with a record at `/registry/frozen/<hex>`: every run that froze the same content shares it, and a run's record points to it, so the keyspace refuses to delete what a run names; deleting a run leaves it until a sweep.",
+      "meaning": "a folder a run froze (its workflow, its parsed steps, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of what it holds (`<root>/frozen/<hex>/`, `FrozenDoor` in `packages/agent-orchestrator/src/frozen/frozen.store.ts`) with a record at `/registry/frozen/<hex>`: every run that froze the same content shares it, and a run's record points to it, so the keyspace refuses to delete what a run names; the daemon's sweep (`frozenSweep`, `packages/agent-orchestrator/src/frozen/sweep.verb.ts`) removes it once no run names it and a day has passed since it was last kept.",
       "type": "FrozenDoorShape"
     },
     {

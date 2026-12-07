@@ -17,7 +17,7 @@ import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.
 import { DEFAULT_NAMESPACE } from 'objects';
 import { CardName } from '../inbox/inbox.model.ts';
 import { parseInboxCard } from '../inbox/index.ts';
-import { cardFilesAt, workflowPlace } from '../inbox/inbox.verb.ts';
+import { cardFilesAt, workflowPlace } from '../inbox/place.store.ts';
 import { startRun } from '../start/start.verb.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';

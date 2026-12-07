@@ -245,3 +245,18 @@ export type ProposalList = typeof ProposalList.Type;
  */
 export const ProposalCreate = specOf(PROPOSAL_TITLE_MOST);
 export type ProposalCreate = typeof ProposalCreate.Type;
+
+/**
+ * An undo asked (`POST …/proposals/<name>/undo`) beside the proposal undone: the title and the body of the new proposal, each as a
+ * created proposal's, the title held to `PROPOSAL_TITLE_MOST`; the machinery builds its objects from the proposal undone.
+ */
+export const ProposalUndo = Schema.Struct({
+  title: Schema.optionalKey(titleHeld(PROPOSAL_TITLE_MOST)),
+  body: Schema.optionalKey(
+    Schema.String.annotate({ description: "Why it is undone, as Markdown, in the proposer's words; absent where the title says it." }),
+  ),
+}).annotate({
+  description:
+    "What an undo asks beside the proposal undone: the new proposal's one-line title (`Undo <proposal>` where absent) and its Markdown body.",
+});
+export type ProposalUndo = typeof ProposalUndo.Type;

@@ -1,15 +1,18 @@
 /**
- * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`, `Frame/Sidebar`):
- * proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`, `rulesEdited`), with the
- * definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails the typecheck here first; a factory
- * as the board views it (`factoryView`); a card not started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the
- * runs (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never
- * asked of the network, so the part draws the state the story names.
+ * A factory's proposals and the reads its pane and its pages draw from, for their stories (`Factory/ProposalCard`,
+ * `Frame/Sidebar`): proposals typed by `objects`' own `Proposal` (`proposal`, `reviewGrown`, `hireMade`, `hireRemoved`,
+ * `rulesEdited`), with the definitions they change as they stand now (`definitionsNow`), so a key the api adds or renames fails
+ * the typecheck here first; a factory as the board views it (`factoryView`); the list's own items (`listed`, `LISTED`), the
+ * factory's proposals modelled on the owner's list, with the instant and the zone its pictures are drawn at (`LIST_NOW`,
+ * `LIST_ZONE`); a card not started (`unstartedCard`) or queued (`queuedCard`); and the frame's light answer of the runs
+ * (`openRuns`). Each story seeds its own query client with them (`seeded`), its queries never asked of the network, so the part
+ * draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
 import { PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
+import type { ProposalListed } from '../../src/lib/proposals';
 
 /** The factory every fixture here is in. */
 export const FACTORY = 'nemia';
@@ -332,3 +335,134 @@ export const definitionsNow = [
   [definitionNowKey(FACTORY, 'Workflow', 'build'), BUILD_NOW],
   [definitionNowKey(FACTORY, 'Agent', 'implementer'), AGENT_NOW],
 ] as const;
+
+/** The instant the list's pictures are drawn at: noon in Paris on Sunday the 6th of December 2026. */
+export const LIST_NOW = new Date('2026-12-06T11:00:00.000Z');
+
+/** The zone the list's pictures say their days and hours in, so they draw the same on every machine. */
+export const LIST_ZONE = 'Europe/Paris';
+
+/** One object a listed proposal changes: its kind and name, what is done to it, and the lines its change adds and removes. */
+type ListedObject = {
+  readonly kind: ProposalListed['spec']['objects'][number]['kind'];
+  readonly name: string;
+  readonly verb?: 'create' | 'update' | 'delete';
+  readonly lines?: { added: number; removed: number };
+  readonly widens?: boolean;
+};
+
+/** What a listed proposal differs in from an applied one of the owner's. */
+type ListedMore = {
+  readonly by?: ProposalListed['status']['proposedBy'];
+  readonly approvedBy?: ProposalListed['status']['approvedBy'] | null;
+  readonly declinedBy?: ProposalListed['status']['declinedBy'];
+  readonly message?: string;
+};
+
+/** The phases a proposal the person approved stands in. */
+const JUDGED_YES: readonly ProposalPhase[] = ['approved', 'applying', 'applied'];
+
+const PLURAL = { Workflow: 'workflows', Agent: 'agents', Hire: 'hires', Skill: 'skills', McpServer: 'mcpservers', Factory: 'factories', LibraryAdd: 'libraryadds', Role: 'roles', RoleBinding: 'rolebindings' } as const;
+
+/**
+ * A proposal as the list serves it: named `name`, in `phase`, made at `at`, titled `title`, changing `objects`; by default proposed by the
+ * owner and, past waiting, approved by them.
+ * @param name The proposal's name.
+ * @param phase Where it stands.
+ * @param at When it was made, an ISO time.
+ * @param title Its title.
+ * @param objects The objects it changes.
+ * @param more Who proposed, approved or declined it, and the message of a failed one.
+ */
+export const listed = (name: string, phase: ProposalPhase, at: string, title: string, objects: readonly ListedObject[], more: ListedMore = {}) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Proposal',
+    metadata: { name, namespace: FACTORY, creationTimestamp: at, resourceVersion: `${name}-1` },
+    spec: {
+      title,
+      objects: objects.map((o) => ({ kind: o.kind, verb: o.verb ?? 'update', metadata: { name: o.name, namespace: FACTORY } })),
+    },
+    status: {
+      phase,
+      proposedBy: more.by ?? { user: 'owner' },
+      ...(more.approvedBy === null || !JUDGED_YES.includes(phase)
+        ? {}
+        : { approvedBy: more.approvedBy ?? { by: 'person' as const, user: 'owner', at } }),
+      ...(more.declinedBy === undefined ? {} : { declinedBy: more.declinedBy }),
+      ...(more.message === undefined ? {} : { message: more.message }),
+      changes: objects.map((o) => ({
+        resource: PLURAL[o.kind],
+        name: o.name,
+        verb: o.verb ?? 'update',
+        access: o.widens === true ? ('widens' as const) : ('same' as const),
+        ...(o.lines === undefined ? {} : { lines: o.lines }),
+      })),
+      widens: objects.some((o) => o.widens === true),
+    },
+  }) satisfies ProposalListed;
+
+/** The owner's list, as the pictures draw it: person-w14y1 waiting, then applied, declined and failed proposals across four days. */
+export const LISTED = [
+  listed(
+    'person-w14y1',
+    'waiting',
+    '2026-11-27T15:11:00.000Z',
+    'The owner chose "Allow named pages": implement may run the e2e pages its change touches, by name, never the whole e2e.',
+    [
+      { kind: 'Workflow', name: 'build', lines: { added: 17, removed: 9 }, widens: true },
+      { kind: 'Workflow', name: 'quick', lines: { added: 17, removed: 9 }, widens: true },
+    ],
+  ),
+  listed(
+    'person-r9k2c',
+    'applied',
+    '2026-12-06T01:12:00.000Z',
+    "The owner noticed that the factory's rules tell every agent things that concern only some. The rules are told to every step, so they should hold for every agent whichever it is.",
+    [
+      { kind: 'Factory', name: FACTORY, lines: { added: 1, removed: 15 } },
+      { kind: 'Workflow', name: 'build', lines: { added: 21, removed: 0 } },
+      { kind: 'Workflow', name: 'quick', lines: { added: 14, removed: 0 } },
+    ],
+  ),
+  listed(
+    'grace-m2ml8',
+    'applied',
+    '2026-12-05T19:35:00.000Z',
+    "Card team: Review runs code-review with its inputs said: the paragraph the adapt-a-skill builtin drafts for build's review step.",
+    [{ kind: 'Workflow', name: 'build', lines: { added: 14, removed: 0 } }],
+    { by: { agent: 'grace', run: 'board-a-story-r2d2', step: 'implement' } },
+  ),
+  listed(
+    'person-up2a1',
+    'applied',
+    '2026-12-04T18:37:00.000Z',
+    "The resolution of nemia's upgrade to 8.13.1: the Agent iris as the choices for its conflicts compose it",
+    [{ kind: 'Agent', name: 'iris', lines: { added: 2, removed: 0 } }],
+  ),
+  listed(
+    'person-up2a0',
+    'declined',
+    '2026-12-04T18:36:00.000Z',
+    "The resolution of nemia's upgrade to 8.13.1: the Agent iris as the choices for its conflicts compose it",
+    [{ kind: 'Agent', name: 'iris' }],
+  ),
+  listed(
+    'person-sd3a2',
+    'applied',
+    '2026-12-03T17:48:00.000Z',
+    "The resolution of nemia's upgrade to 8.11.0: the Agent seldon as the choices for its conflicts compose it",
+    [{ kind: 'Agent', name: 'seldon', lines: { added: 3, removed: 3 }, widens: true }],
+  ),
+  listed(
+    'person-fl4x9',
+    'failed',
+    '2026-11-30T22:55:00.000Z',
+    'Trial: implement runs in Claude Code Code Mode, so a wide mechanical change is one program and not hundreds of turns.',
+    [{ kind: 'Workflow', name: 'quick' }],
+    { message: 'build moved since it was proposed: propose it again.' },
+  ),
+] satisfies readonly ProposalListed[];
+
+/** A list that holds the owner's list less its waiting proposal: what the picture of the rows draws. */
+export const LISTED_AT_REST = LISTED.filter((proposal) => !PROPOSAL_OFFERS[proposal.status.phase].approve);

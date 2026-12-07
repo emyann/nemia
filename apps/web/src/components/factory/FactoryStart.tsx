@@ -8,7 +8,7 @@
 import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PlayIcon } from 'lucide-react';
-import { Button, Select, SelectItem, Skeleton, Tooltip, TooltipTrigger } from '@/components/ui/ds';
+import { Button, Select, SelectItem, Skeleton } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
 import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
@@ -33,8 +33,9 @@ function startIn(factories: readonly Factory[] | undefined, name: string) {
 /**
  * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
  * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which. On a
- * phone's window (under 480 px) it is the play icon alone in the same button, named and tooltipped Start a run, so the row holds beside
- * the menu button, her face and the page's name.
+ * phone's window (under 480 px) it is the play icon alone in the same button, named Start a run and titled so by the
+ * browser's own tip (the kit's tooltip stays open on the focus a closed sheet gives back, and takes the next Escape from the sheet that is
+ * open), so the row holds beside the menu button, her face and the page's name.
  */
 export function RunsStart({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);
@@ -49,10 +50,9 @@ export function RunsStart({ name }: { name: string }) {
   );
   if (!phone) return press;
   return (
-    <TooltipTrigger>
+    <span title="Start a run" className="inline-flex">
       {press}
-      <Tooltip>Start a run</Tooltip>
-    </TooltipTrigger>
+    </span>
   );
 }
 

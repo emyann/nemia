@@ -29,14 +29,17 @@ import path from 'node:path';
 const roots: string[] = [];
 
 /**
- * Gives write back to every directory under `root` and to `root`: a store keeps its frozen folders read-only, and a directory without
- * its write bit cannot have its entries removed.
+ * Gives write back to every directory of a store's frozen content under `root` (one with a `frozen` folder above it), which a store
+ * keeps read-only, so its entries can be removed. A folder a test locked on purpose elsewhere stays as the test left it.
  */
 export const unlocked = (root: string) => {
+  const inFrozen = (dir: string) => `${dir}${path.sep}`.includes(`${path.sep}frozen${path.sep}`) && !dir.endsWith(`${path.sep}frozen`);
   try {
-    for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true }))
-      if (entry.isDirectory()) fs.chmodSync(path.join(entry.parentPath, entry.name), 0o755);
-    fs.chmodSync(root, 0o755);
+    for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+      const dir = path.join(entry.parentPath, entry.name);
+      if (entry.isDirectory() && inFrozen(dir)) fs.chmodSync(dir, 0o755);
+    }
+    if (inFrozen(root)) fs.chmodSync(root, 0o755);
   } catch {
     return;
   }

@@ -42,6 +42,7 @@ import {
   setSeatToken,
   setStore,
   standingPass,
+  statusPass,
   store,
   storeRecordAt,
   storeTakenUp,
@@ -456,6 +457,7 @@ export async function serveStore(root: string, seat: Served, dist?: string) {
   });
   setApiEnv(apiEnvOf(root, bin));
   standingPass();
+  statusPass();
   storeTakenUp();
   return startServers(seat, dist);
 }

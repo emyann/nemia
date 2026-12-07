@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { atRest } from '../../../.storybook/play';
 import { NewWorkflow } from './NewWorkflow';
 
@@ -30,7 +30,7 @@ export const Opened: Story = {
   play: async ({ canvasElement, userEvent }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'New workflow' }));
     const part = within(document.body);
-    await expect(await part.findByRole('textbox', { name: 'Workflow name' })).toBeVisible();
+    await waitFor(() => expect(part.getByRole('textbox', { name: 'Workflow name' })).toBeVisible());
     await expect(part.getByRole('textbox', { name: 'What it is told' })).toBeVisible();
     await expect(part.getAllByRole('radio').filter((radio) => (radio as HTMLInputElement).checked)).toHaveLength(0);
     await expect(part.getByRole('button', { name: 'Make it' })).toBeDisabled();

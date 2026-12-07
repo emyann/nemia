@@ -21,9 +21,16 @@ const DECLINED: readonly ProposalPhase[] = ['declined'];
 function Actor({ name, agent }: { name: string; agent: boolean }) {
   const Mark = agent ? Bot : UserRound;
   return (
-    <Body size="small" component="span" data-actor={agent ? 'agent' : 'user'} className="inline-flex items-center gap-1.5 text-on-surface">
+    <Body
+      size="small"
+      component="span"
+      data-actor={agent ? 'agent' : 'user'}
+      className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-on-surface"
+    >
       <Mark aria-hidden="true" size={14} className="flex-none text-on-surface-variant" />
-      {name}
+      <span className="truncate" title={name}>
+        {name}
+      </span>
     </Body>
   );
 }
@@ -48,10 +55,12 @@ function ProposedBy({ factory, by }: { factory: string; by: ProposalListed['stat
           <TextLink
             to="/factories/$factory/runs/$runId/steps/$step"
             params={{ factory, runId: step.run, step: step.name }}
-            className="inline-flex items-center gap-1.5 text-on-surface-variant"
+            className="inline-flex max-w-full min-w-0 items-center gap-1.5 text-on-surface-variant"
           >
-            <Glyph name="step" size={14} />
-            {step.name}
+            <Glyph name="step" size={14} className="flex-none" />
+            <span className="truncate" title={step.name}>
+              {step.name}
+            </span>
           </TextLink>
         </>
       )}
@@ -134,7 +143,7 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
     <li
       data-factory-proposal={name}
       data-proposal-phase={proposal.status.phase}
-      className="grid grid-cols-[96px_minmax(0,1fr)_190px] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
+      className="grid grid-cols-[96px_minmax(0,1fr)_240px] items-start gap-x-4 gap-y-2 border-t border-outline-variant px-4 py-3 first:border-t-0"
     >
       <span className="justify-self-start">
         <OutcomeTag phase={proposal.status.phase} />
@@ -156,7 +165,7 @@ export function ProposalListRow({ factory, proposal, timeZone }: { factory: stri
         <time dateTime={proposal.metadata.creationTimestamp} className="text-on-surface">
           {timeOfDay(new Date(proposal.metadata.creationTimestamp), timeZone)}
         </time>
-        <div data-proposal-who className="grid grid-cols-[auto_auto] items-center justify-items-start gap-x-2 gap-y-0.5">
+        <div data-proposal-who className="grid w-[222px] grid-cols-[64px_150px] items-center justify-items-start gap-x-2 gap-y-0.5">
           <ProposedBy factory={factory} by={proposal.status.proposedBy} />
           <Judged status={proposal.status} />
         </div>

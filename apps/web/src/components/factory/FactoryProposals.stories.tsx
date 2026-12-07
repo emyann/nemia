@@ -53,6 +53,12 @@ export const Listed: Story = {
     await expect(days).toEqual(['2026-12-06', '2026-12-05', '2026-12-04', '2026-12-03', '2026-11-30']);
     await expect(canvasElement.querySelector('[data-proposals-day] h2')?.textContent).toContain('TODAY · SUN 6 DEC');
     await expect(canvasElement.querySelectorAll('[data-cut-button]')).toHaveLength(0);
+    const edges = (selector: string) =>
+      [...canvasElement.querySelectorAll('[data-factory-proposal]')].map((row) =>
+        Math.round(row.querySelector(selector)?.getBoundingClientRect().left ?? -1),
+      );
+    await expect(new Set(edges('[data-who-label]')).size).toBe(1);
+    await expect(new Set(edges('[data-actor]')).size).toBe(1);
   },
 };
 

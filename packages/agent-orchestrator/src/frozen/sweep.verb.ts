@@ -17,7 +17,7 @@ export const FROZEN_SWEEP_EVERY = '10 minutes' satisfies Duration.Input;
 export const frozenSweepOnce = Effect.fn('frozenSweepOnce')(function* () {
   const door = yield* FrozenDoor;
   const gone = yield* door.frozen.pruned(yield* Clock.currentTimeMillis);
-  if (gone.length > 0) yield* Effect.logInfo(`removed ${gone.length} frozen content no run names`);
+  if (gone.length > 0) yield* Effect.logInfo(`removed ${gone.length} frozen folders no run names`);
   return gone;
 });
 

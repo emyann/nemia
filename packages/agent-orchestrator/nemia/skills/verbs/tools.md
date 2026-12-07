@@ -1073,7 +1073,7 @@ Its arguments:
     while a run is not over, owes a hand-off, is a folder run, or has
     a worktree held, on no branch, or with changes no commit has;
     and a finished run not merged unless --unmerged, with --artifacts
-    as without: its files are what a person reads to decide it
+    as without: its files are what a person reads to decide it.
     A pruned run keeps what it froze, which goes only once the run is
     deleted (nemia delete runs) and no other run names it.
 ```

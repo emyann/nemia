@@ -275,8 +275,9 @@ const stamped = (keyspace: Keyspace, parent: string, hex: string) =>
  * run names.
  * @param open Opens the keyspace the records are held in.
  * @param home The store's root, whose `frozen/` holds the bytes.
+ * @public
  */
-function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
+export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: string) {
   const parent = frozenDir(home);
   return {
     frozen: {

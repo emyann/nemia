@@ -10,7 +10,7 @@ import { until, WAITED } from 'agent-runtime/testing';
 import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
-import { FrozenDoor } from '../src/frozen/frozen.store.ts';
+import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
 import { FROZEN_KEPT_FOR } from '../src/frozen/frozen-keys.ts';
 import { frozenSweep } from '../src/frozen/sweep.verb.ts';
 import { FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
@@ -248,6 +248,41 @@ describe('the sweep removes frozen content no run names', () => {
     await pruned(Date.now());
     assert.equal(fs.existsSync(aside), false, 'what was moved aside is removed');
   });
+  test('a sweep that commits between a keep finding its folder and stamping it: the keep writes the folder again and makes its record', async () => {
+    const files = [{ path: 'b.txt', bytes: Buffer.from('kept two'), mode: 0o644 }];
+    const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
+    let swept = false;
+    const interleaved: typeof keyspace = {
+      ...keyspace,
+      within: (body) =>
+        Effect.suspend(() => {
+          if (swept) return keyspace.within(body);
+          swept = true;
+          return Effect.andThen(Effect.orDie(door.frozen.pruned(Date.now() + 2 * FROZEN_KEPT_FOR)), keyspace.within(body));
+        }),
+    };
+    const door = frozenRecords(Effect.succeed(interleaved), ROOT);
+    swept = true;
+    const hex = await Effect.runPromise(door.frozen.keep(files));
+    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    assert.ok(old);
+    const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
+    await Effect.runPromise(
+      keyspace.write(frozenKey(hex), {
+        verb: 'update',
+        expected: old.revision,
+        value: JSON.stringify({ createdAt: stale, keptAt: stale }),
+      }),
+    );
+    swept = false;
+    assert.equal(await Effect.runPromise(door.frozen.keep(files)), hex);
+    assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'b.txt')), 'the folder is there');
+    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record');
+    assert.deepEqual(
+      heldNames().filter((name) => name.startsWith('.gone-')),
+      [],
+    );
+  });
   test('a run deleted wakes a pass before the backstop, a run written does not', WAITED, async (t) => {
     const hub = Effect.runSync(PubSub.sliding<string>(16));
     const clock = steeredClock();
@@ -257,6 +292,8 @@ describe('the sweep removes frozen content no run names', () => {
     t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(loop)));
     await until(t, () => clock.asked.length === 1, 'the first pass done', { bell: clock.bell });
     Effect.runSync(PubSub.publish(hub, runKey('someone')));
+    await clock.adjust(0);
+    assert.equal(clock.asked.includes(1_000), false, 'a run written wakes no pass');
     Effect.runSync(PubSub.publish(hub, `${FORGETTING_PREFIX}someone`));
     await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
     await clock.adjust(1_000);

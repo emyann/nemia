@@ -4558,7 +4558,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `runs/<id>/inputs/` | files given with `wf start --input` | `wf start` | removed |
 | `runs/<id>/work/<step>/given/` | a folder step's copy of the run's inputs and of the folders it waits on | the tick, as it makes the folder | removed with the run |
 | `runs/<id>/artifacts/<step>/` | a step's files | the step; the tick collects into it | removed |
-| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it a day after its last run is deleted |
+| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |

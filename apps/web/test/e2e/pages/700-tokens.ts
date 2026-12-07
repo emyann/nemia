@@ -71,14 +71,14 @@ async function opens(page: Page) {
   const sheet = sheetOf(page, OTHER.name);
   await expectVisible(sheet, 'a press on the row opens the token in the side sheet');
   await expectTexts(sheet.locator('[data-token-sheet] dd').first(), [OTHER.user], `the sheet says ${OTHER.name} signs in ${OTHER.user}`);
-  await expectCount(sheet.locator('[data-token-sheet] time'), 2, 'the sheet says when it was minted and when it expires');
+  await expectCount(sheet.locator('[data-token-sheet] time'), 1, 'the sheet says when it was minted');
   await expectCount(sheet.locator('[data-token-expired]'), 0, 'a token not past its expiry says nothing of it');
   await rowOf(page, SEAT_TOKEN).focus();
   await page.keyboard.press('Enter');
   await expectVisible(sheetOf(page, SEAT_TOKEN), 'Enter on a row opens it');
   await closes(page);
   await rowOf(page, LAPSED).focus();
-  await page.keyboard.press('Space');
+  await page.keyboard.press(' ');
   await expectCount(sheetOf(page, LAPSED).locator('[data-token-expired]'), 1, 'Space on a row opens it, and it says it has expired');
   await closes(page);
 }

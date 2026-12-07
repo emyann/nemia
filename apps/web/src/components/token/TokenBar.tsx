@@ -146,7 +146,7 @@ export function TokenBar({ name }: { name: string }) {
         <Refusal error={read.error} not="Not listed" />
       ) : !read.data ? (
         <Reading label="Reading the token…">
-          <ReadingLines widths={['w-40', 'w-48', 'w-36']} className="gap-1.5 text-body-medium" />
+          <ReadingLines widths={['w-40', 'w-48', 'w-36']} className="gap-1.5" />
         </Reading>
       ) : token ? (
         <Shown token={token} />

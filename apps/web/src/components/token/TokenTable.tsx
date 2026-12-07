@@ -89,8 +89,9 @@ function TokenRow({
 /**
  * The standing tokens in a table framed by the look's cut, one row each: its name, and, where the frame has the room (`tokenColumnsOf`),
  * the user it signs in, the roles bound to that user and when it was minted, then when it expires, or that it never does. Pressing a row
- * (pointer, Enter or Space) opens the token in the frame's side sheet (`TokenBar`), where the rest of it is read and where it is
- * retired; the row of the token the sheet shows is marked. A token is created from the page's head (`TokensCreate`).
+ * (pointer, Enter or Space; the kit's row acts on Enter alone, so the table's own key handler takes Space) opens the token in the
+ * frame's side sheet (`TokenBar`), where the rest of it is read and where it is retired;
+ * the row of the token the sheet shows is marked. A token is created from the page's head (`TokensCreate`).
  * @param props.tokens The tokens to list.
  */
 export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
@@ -99,7 +100,14 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
   const { width } = useFrameSize(room, true);
   const columns = tokenColumnsOf(width);
   return (
-    <div ref={room} className="flex flex-col gap-4">
+    <div
+      ref={room}
+      className="flex flex-col gap-4"
+      onKeyUpCapture={(event) => {
+        const row = event.target instanceof HTMLElement && event.target.matches('tr[data-token]') ? event.target : null;
+        if (event.key === ' ' && row?.dataset.token !== undefined) show({ kind: 'token', name: row.dataset.token });
+      }}
+    >
       <CutFrame size={24}>
         <TableAtCut data-table-box>
           <Table aria-label="Tokens" density="dense" className={cn('min-w-[21rem] table-fixed', FRAMED_TABLE)}>

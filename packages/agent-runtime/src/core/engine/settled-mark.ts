@@ -19,7 +19,7 @@ import { countRead, countWrite } from './tally.ts';
 export type { SettledMark };
 
 /** The file of the files store's marks, one line each, under the store's folder. */
-export const MARKS_FILE = 'settled.jsonl';
+const MARKS_FILE = 'settled.jsonl';
 
 /**
  * The mark a store honours for a task, or none: its last line, only where the journal is still the size it was then.
@@ -116,16 +116,16 @@ export const filesMarks = (root: string, journalFile: (taskId: string) => string
   return {
     /** The marks of tasks whose journal is the size it was when the mark was written; the file read once, a stat for each task. */
     marked: () => [...lastLines(textOf(file)).values()].flatMap((line) => markOf(line, sizeOf(journalFile(line.taskId))) ?? []),
-    /** One line for each of `marks` whose journal exists, with its size now, appended in one write under the feed's lock. */
+    /** One line for each of `marks` whose journal exists, with its size now, appended in one write; each journal is stat'd under the feed's lock, where `forget` cannot run between. */
     mark: (marks: readonly SettledMark[]) => {
-      const lines = marks.flatMap(({ taskId, attempts }) => {
-        const bytes = sizeOf(journalFile(taskId));
-        return bytes === undefined ? [] : JSON.stringify({ taskId, attempts, bytes } satisfies MarkLine) + '\n';
-      });
-      if (!lines.length) return;
       withFeedLock(
         root,
         () => {
+          const lines = marks.flatMap(({ taskId, attempts }) => {
+            const bytes = sizeOf(journalFile(taskId));
+            return bytes === undefined ? [] : JSON.stringify({ taskId, attempts, bytes } satisfies MarkLine) + '\n';
+          });
+          if (!lines.length) return;
           fs.appendFileSync(file, (endsCut(file) ? '\n' : '') + lines.join(''));
           countWrite();
         },

@@ -675,9 +675,15 @@ and one of them on a pass:
 - **`ae feed` from the start** (`src/cli/main.ts`), as asked.
 - ~~**An engine's first pass folds every journal** (76 MB here)~~ — fixed 2026-12-07: the store keeps a settled mark of each settled
   task a pass skipped (`settled.jsonl`, `src/core/engine/settled-mark.ts`), and a fresh engine's first pass skips the tasks whose marks hold
-  (their journals unchanged in size) without opening them (`test/tick-memo.test.ts`). On a seed of 1,000 runs (`tools/store-measure/start.ts`): the first pass 1.23 s to 0.68 s, the peak resident
-  memory 535 MB to 481 MB, and the journal class 20,000 reads to 5,000 stats, no open. What is left: a stat per marked task, and the first
-  start after the upgrade, which holds no marks yet and folds everything once.
+  (their journals unchanged in size) without opening them (`test/tick-memo.test.ts`). On a seed of 1,000 runs (`tools/store-measure/start.ts`,
+  the same store with and without `settled.jsonl`): the first pass 1.09 s to 0.58 s, the peak resident memory 578 MB to 534 MB, the used heap
+  308 MB to 294 MB, and the journal class 20,000 reads to 5,000 stats, no open. So the journals were about 45 MB of the peak at 1,000 runs, and
+  most of it is not theirs: what still holds it is the rest of the start, by the fence's counts the orchestrator's first-pass reads of the finished runs
+  (1,000 rows, 1,000 status rows, 4,000 key rows, 1,012 other reads) and the process's own baseline; the figure at 10,000 runs is the operator's.
+  What is left: a stat per marked task, and the first start after the upgrade, which holds no marks yet and folds everything once.
+  **How `settled.jsonl` stays sized:** one line per marked task, and a line more each time a task is marked again (an append to a settled
+  task, or an expired feed cursor, which marks every kept task once more); `forget` rewrites the file without the forgotten tasks and without
+  the duplicates, so it is one line per task after each `forget`, and between them at most one more per such re-mark.
 
 Age is not a bound: a size alone bounds the disk and every read.
 

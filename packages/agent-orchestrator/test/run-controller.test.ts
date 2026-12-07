@@ -17,13 +17,14 @@ import { staged } from './story.ts';
 import { steeredClock } from './steered.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { RunDoor } from '../src/runs/runs.store.ts';
 import { runController } from '../src/controller/run.verb.ts';
 import type { TickOptions } from '../src/tick/tick.verb.ts';
 import { Invalid } from '../src/refusal/refusal.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { startRun, tickRun } from '../src/runner.ts';
-import { emptyRuns } from '../testing.ts';
+import { emptyRuns, rewriteRun, runRecord } from '../testing.ts';
 
 const ROOT = scratch('wf-run-controller-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined };
@@ -56,8 +57,9 @@ const plantedRuns = async () => {
 };
 
 /**
- * The controller run on a steered clock in a store of its own, handed to `drive`: the clock, how many passes were made, and the hub the
- * store's writes are published to. `reports` is what the engine's passes report, one each pass, the last repeating.
+ * The controller run on a steered clock in a store of its own, handed to `drive`: the clock, how many passes were made, the hub the
+ * store's writes are published to, the runs each pass was handed (those it read from the store, by id) and the briefs it read.
+ * `reports` is what the engine's passes report, one each pass, the last repeating.
  * @param t The test.
  * @param reports What each engine pass reports beside the quiet one, one each pass, the last repeating.
  * @param drive What the test does while the controller runs.
@@ -69,6 +71,8 @@ const controlled = (
     clock: ReturnType<typeof steeredClock>;
     passes: () => number;
     seen: () => readonly (readonly string[])[];
+    handed: () => readonly (readonly string[])[];
+    found: () => readonly string[];
     publish: (name: string) => void;
   }) => Promise<void>,
   options: Omit<TickOptions, 'repo' | 'workingSet'> = {},
@@ -82,21 +86,47 @@ const controlled = (
   });
   let passes = 0;
   const seen: string[][] = [];
+  const handed: string[][] = [];
+  const found: string[] = [];
+  let read: string[] = [];
   const hub = Effect.runSync(PubSub.sliding<string>(16));
   const clock = steeredClock();
   return stage.runWith(
     e,
     Effect.gen(function* () {
+      const real = yield* RunDoor;
+      const door = {
+        ...real,
+        runs: {
+          ...real.runs,
+          stamp: (...args: Parameters<typeof real.runs.stamp>) =>
+            Effect.tap(
+              real.runs.stamp(...args),
+              Effect.sync(() => void read.push(String(args[0]))),
+            ),
+          find: (...args: Parameters<typeof real.runs.find>) =>
+            Effect.tap(real.runs.find(...args), (run) => Effect.sync(() => void (run !== undefined && found.push(run.brief)))),
+        },
+      };
       yield* Effect.forkChild(
         runController('4 seconds', { repo: ROOT, ...options }, Effect.void, (pass) =>
           Effect.sync(() => {
             passes++;
             seen.push(pass.runs.map((a) => a.run.id));
+            handed.push(read);
+            read = [];
           }),
-        ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub)),
+        ).pipe(Effect.provide(clock.layer), Effect.provideService(StoreWrites, hub), Effect.provideService(RunDoor, door)),
       );
       yield* Effect.promise(() =>
-        drive({ clock, passes: () => passes, seen: () => seen, publish: (name) => void Effect.runSync(PubSub.publish(hub, name)) }),
+        drive({
+          clock,
+          passes: () => passes,
+          seen: () => seen,
+          handed: () => handed,
+          found: () => found,
+          publish: (name) => void Effect.runSync(PubSub.publish(hub, name)),
+        }),
       );
     }),
   );
@@ -135,40 +165,42 @@ test('a write of the status the controller alone writes wakes nothing', WAITED, 
 });
 
 test(
-  'with nothing written, nothing is read for twenty-nine seconds, and the backstop at thirty names every open run once',
+  'with nothing written, no pass is made for twenty-nine seconds, and the backstop at thirty hands every open run to a pass',
   WAITED,
   async (t) => {
     const planted = await plantedRuns();
-    await controlled(t, [{}], async ({ clock, passes, seen }) => {
+    await controlled(t, [{}], async ({ clock, passes, handed }) => {
       await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
-      assert.deepEqual([...(seen()[0] ?? [])].sort(), [...planted].sort(), 'the first pass reconciles every open run');
-      const before = seen().length;
+      const before = passes();
       await clock.adjust(29_000);
-      const clocked = seen().slice(before).flat();
-      assert.ok(
-        clocked.every((id) => id === planted[0] || id === planted[1]),
-        'only runs a clock keeps from rest are looked at before the backstop',
-      );
+      assert.equal(passes(), before, 'nothing written, nothing unsettled: no pass before the backstop');
       await clock.adjust(1_000);
-      const named = () =>
-        seen()
-          .slice(before)
-          .some((ids) => planted.every((id) => ids.includes(id)));
-      let moved = 0;
+      const handedSince = () => new Set(handed().slice(before).flat());
       await until(
         t,
-        async () => {
-          if (named()) return true;
-          if (moved++ < 3) await clock.adjust(1_000);
-          return named();
+        () => planted.every((id) => handedSince().has(id)),
+        () => `the backstop hands both runs: ${JSON.stringify(handed().slice(before))}`,
+        {
+          bell: clock.bell,
         },
-        () =>
-          `the backstop names both runs: passes named ${JSON.stringify(seen().slice(before))}, the clock was asked ${JSON.stringify(clock.asked)} and woke ${JSON.stringify(clock.woken)}`,
-        { bell: clock.bell, everyMs: 50 },
       );
     });
   },
 );
+
+test('a record changed with no write announced is read at the backstop and not before', WAITED, async (t) => {
+  const [first] = await plantedRuns();
+  await controlled(t, [{}], async ({ clock, passes, found }) => {
+    await until(t, () => passes() >= 1 && clock.asked.includes(1_000), 'the first pass done, its floor asked', { bell: clock.bell });
+    const before = passes();
+    assert.ok(rewriteRun(ROOT, { ...runRecord(ROOT, first), brief: 'changed behind the hub' }), 'the record is written over');
+    await clock.adjust(29_000);
+    assert.equal(passes(), before, 'no pass at twenty-nine seconds');
+    assert.ok(!found().includes('changed behind the hub'), 'the change is not read before the backstop');
+    await clock.adjust(1_000);
+    await until(t, () => found().includes('changed behind the hub'), 'the backstop reads the changed record', { bell: clock.bell });
+  });
+});
 
 test('with no run and nothing unsettled, the loop reads nothing between backstops', WAITED, async (t) => {
   await controlled(t, [{}], async ({ clock, passes }) => {

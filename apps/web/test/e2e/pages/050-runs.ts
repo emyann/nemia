@@ -1106,6 +1106,60 @@ async function flightAligned(page: Page) {
   }
 }
 
+/**
+ * The in-flight rows are two columns that line up down the list: every title at one left edge, every graph at one left edge, every note
+ * (what the run waits on, or its hold) at one left edge, every set of marks at one right edge; no graph scrolls inside its box. Where
+ * the left cell is under 36rem, each note stands under its title instead, and the page never scrolls sideways. At least two rows hold a
+ * note, or the check would prove nothing.
+ */
+async function rowsAlign(page: Page) {
+  const rows = await section(page, 'in-flight')
+    .locator('tr[data-run]:not([data-unreadable])')
+    .evaluateAll((all) =>
+      all.map((row) => {
+        const left = (found: Element | null) => (found ? Math.round(found.getBoundingClientRect().left) : null);
+        const right = (found: Element | null) => (found ? Math.round(found.getBoundingClientRect().right) : null);
+        const id = row.getAttribute('data-run') ?? '';
+        const title = row.querySelector(`a[href="/runs/${id}"]`);
+        const graph = row.querySelector('[data-run-steps]');
+        const note = row.querySelector('[data-now-words], [data-hold]');
+        const cell = row.querySelector('[data-run-left]');
+        return {
+          id,
+          title: left(title),
+          graph: left(graph),
+          note: left(note),
+          marks: right(row.querySelector('[data-run-marks]')),
+          scrolls: graph ? graph.scrollWidth > graph.clientWidth + 1 : false,
+          under: cell ? cell.getBoundingClientRect().width < 576 : false,
+        };
+      }),
+    );
+  if (rows.length < 2) throw new Refused(`the runs in flight hold at least two judged rows — found ${rows.length}`);
+  const noted = rows.filter((row) => row.note !== null);
+  if (noted.length < 2) throw new Refused(`at least two rows in flight hold a note, or the notes' edges prove nothing — ${noted.length}`);
+  const lined = (edge: 'title' | 'graph' | 'marks', each: typeof rows) => {
+    const at = each.map((row) => row[edge]);
+    if (at.some((one) => one === null) || Math.max(...(at as number[])) - Math.min(...(at as number[])) > 1)
+      throw new Refused(`every ${edge} of a row in flight stands at one edge — ${each.map((row) => `${row.id} ${row[edge]}`).join(', ')}`);
+  };
+  for (const edge of ['title', 'graph', 'marks'] as const) lined(edge, rows);
+  const side = noted.filter((row) => !row.under);
+  const under = noted.filter((row) => row.under);
+  if (side.length > 1) {
+    const at = side.map((row) => row.note as number);
+    if (Math.max(...at) - Math.min(...at) > 1)
+      throw new Refused(`every note of a row in flight stands at one left edge — ${side.map((row) => `${row.id} ${row.note}`).join(', ')}`);
+  }
+  for (const row of under)
+    if (Math.abs((row.note as number) - (row.title as number)) > 1)
+      throw new Refused(`under 36rem the note of ${row.id} stands under its title — note ${row.note}, title ${row.title}`);
+  const cut = rows.filter((row) => row.scrolls).map((row) => row.id);
+  if (cut.length) throw new Refused(`no graph scrolls inside its box — ${cut.join(', ')}`);
+  const past = await widthPast(page);
+  if (past > 0) throw new Refused(`the page runs ${past}px past its window`);
+}
+
 /** Each row in flight's second line inside its cell, its factory under no copy control's target. */
 async function flightWhole(page: Page) {
   for (const line of await flightLines(page)) {
@@ -1138,6 +1192,7 @@ async function narrow(page: Page) {
     if (boxes.length !== 2 || boxes.some(([wide, shown, how]) => wide <= shown || how !== 'auto'))
       throw new Refused(`at 390 wide each table scrolls sideways inside its frame — ${JSON.stringify(boxes)}`);
     await flightWhole(page);
+    await rowsAlign(page);
   } finally {
     await page.setViewportSize(size);
   }
@@ -1181,6 +1236,7 @@ async function withRegated(page: Page, drawn: () => Given) {
   await secondGate(page, open);
   await tableByKeyboard(page, finished);
   await finger(page, open, finished);
+  await rowsAlign(page);
   await rowsSay(page, open, finished, drawn);
   await clocksSay(page, finished, drawn);
   await costsSay(page);

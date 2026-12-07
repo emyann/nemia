@@ -575,6 +575,8 @@ export const DIAMOND = {
   landed: { id: 'one-side-landed-e2e5', title: 'One side, landed', after: ['lay-the-diamond-top-e2e4'] },
   running: { id: 'the-other-side-runs-e2e6', title: 'The other side, still running', after: ['lay-the-diamond-top-e2e4'] },
   bottom: { id: 'the-diamond-bottom-e2e7', title: 'The diamond bottom', after: ['one-side-landed-e2e5', 'the-other-side-runs-e2e6'] },
+  /** A second run that waits on `running`, so the runs page has two rows in flight with a note: its columns line up with the first's. */
+  beside: { id: 'the-diamond-beside-e2e16', title: 'Beside the diamond bottom', after: ['the-other-side-runs-e2e6'] },
   cancelled: { id: 'called-off-e2e8', title: 'Called off', after: [] },
   orphan: { id: 'waits-on-a-called-off-run-e2e9', title: 'Waits on a called-off run', after: ['called-off-e2e8'] },
   /** What `wf get runs` says of each waiting run's root, and the card with it. */
@@ -1015,7 +1017,15 @@ export function onSeveralRepos(root: string) {
 }
 
 /** The diamond's runs, oldest first. */
-export const DIAMOND_RUNS = [DIAMOND.top, DIAMOND.landed, DIAMOND.running, DIAMOND.bottom, DIAMOND.cancelled, DIAMOND.orphan] as const;
+export const DIAMOND_RUNS = [
+  DIAMOND.top,
+  DIAMOND.landed,
+  DIAMOND.running,
+  DIAMOND.bottom,
+  DIAMOND.beside,
+  DIAMOND.cancelled,
+  DIAMOND.orphan,
+] as const;
 
 /**
  * Write DIAMOND into the checkout at `repo` — made a git repository here, its files the base on `main` — and the store at `root`. `top`'s
@@ -1105,7 +1115,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
       ]),
     );
 
-  const { top, landed, running, bottom, cancelled, orphan } = DIAMOND;
+  const { top, landed, running, bottom, beside, cancelled, orphan } = DIAMOND;
   work(top.id, true);
   signedOff(top, 2.6, 2.5);
   record(top, 2.6, { taskId: task(top), workspace: repo, branch: branchOf(top.id) });
@@ -1131,6 +1141,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   );
   record(running, 2.2, { taskId: task(running), workspace: repo, branch: branchOf(running.id) });
   record(bottom, 2.0, { taskId: null });
+  record(beside, 1.9, { taskId: null });
   record(cancelled, 1.8, { taskId: null });
   write(path.join(root, 'runs', `${cancelled.id}.cancelled`), ago(1.7));
   record(orphan, 1.6, { taskId: null });

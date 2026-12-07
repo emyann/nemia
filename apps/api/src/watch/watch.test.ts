@@ -33,6 +33,7 @@ import {
   plantRecord,
   runKey,
   runStatusKey,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 
 /** Waits for `ok`, read every 20 ms, said as `what` if it never comes. */
@@ -330,10 +331,10 @@ const gatedRun = (t: TestContext, id: string, createdAt = '2026-11-05T06:00:00.0
       brief: 'Design it.',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt,
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'design', after: [], body: 'Design it.', harness: 'codex' },
         { name: 'implement', after: ['design'], body: 'Implement it.', harness: 'codex' },
-      ],
+      ]),
       gates: ['design'],
       steps: { design: { taskId: `t-${id}` }, implement: { taskId: null } },
     }),

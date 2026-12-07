@@ -24,7 +24,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { SKILLS_EXTENSION_ID, SkillsClient } from '@modelcontextprotocol/client/ext/skills';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import { testEngine } from 'agent-runtime/testing';
-import { approvalKey, plantRecord, recordText, runKey, testPlace, markerText } from 'agent-orchestrator/testing';
+import { approvalKey, plantRecord, recordText, runKey, testPlace, markerText, keepSteps } from 'agent-orchestrator/testing';
 import { CLI_VERBS, NEMIA_SKILLS, storeConfigLayer, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { userToken } from '../../test/harness.ts';
@@ -79,7 +79,7 @@ const planted = (id: string) => {
       brief: 'Hold me',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-11T09:00:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
       steps: { implement: { taskId: null } },
     }),
   );
@@ -113,10 +113,10 @@ const askingAtGate = (id: string) => {
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-11T09:00:00.000Z',
       gates: ['design'],
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { ...design, after: [] },
         { name: 'implement', after: ['design'], body: 'Implement it.' },
-      ],
+      ]),
       steps: { design: { taskId: `${id}-design`, branch: `wf/${id}/design` }, implement: { taskId: null } },
     }),
   );

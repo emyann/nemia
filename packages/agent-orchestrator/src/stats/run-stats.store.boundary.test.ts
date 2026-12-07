@@ -8,7 +8,7 @@
  * Walked through the runtime itself, `plainEngine` over an in-memory journal, and the engine's `view` counted by task id. A file of its
  * own, since `stats` reads every run of its store, at `ROOT`.
  */
-import { dropRecord, plantRecord, runKey, runStatsKey, dropMarker, plantMarker, recordText } from '../../testing.ts';
+import { dropRecord, plantRecord, runKey, runStatsKey, dropMarker, plantMarker, recordText, keepSteps } from '../../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import { story } from 'test-kit/checkpoints';
@@ -161,7 +161,7 @@ async function aRun(id: string, costUsd: number, settled = true, unfrozen?: stri
       brief: `The brief of ${id}`,
       createdAt: at,
       workflowDir: unfrozen ?? '/repos/home/workflows/dev',
-      ...(unfrozen ? {} : { workflow }),
+      ...(unfrozen ? {} : { stepsFiles: keepSteps(ROOT, workflow) }),
       steps: { implement: { taskId: `${id}-implement` } },
     }),
   );

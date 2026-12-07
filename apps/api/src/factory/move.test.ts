@@ -35,6 +35,7 @@ import {
   recordText,
   runKey,
   testPlace,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
@@ -206,7 +207,7 @@ function runFrom(s: Store, id: string, card: string, repo: string) {
       brief: 'Press it',
       workflowDir: path.join(s.home, 'factories', 'mill', 'tree', 'workflows', 'press'),
       createdAt: SINCE,
-      workflow: [{ name: 'draft', after: [], body: 'Draft the page.' }],
+      stepsFiles: keepSteps(s.home, [{ name: 'draft', after: [], body: 'Draft the page.' }]),
       steps: { draft: { taskId: null } },
       factory: 'mill',
       from: { inbox: card },

@@ -20,7 +20,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { TOKEN_COOKIE } from 'objects';
 import { appOf, liveOf } from '../src/app.ts';
 import { withHer } from './her.ts';
-import { plantRecord, runKey, markerText } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, markerText, keepSteps } from 'agent-orchestrator/testing';
 
 /** The app of the upgraded release over the harness's store, marked exposed as a server bound to a shared address is. */
 const { app: exposed } = appOf(liveOf({ ...process.env, WF_ROOT: root, WF_EXPOSED: '1' }));
@@ -56,7 +56,7 @@ function planted(id: string) {
       brief: 'Hold me',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-11T09:00:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
       steps: { implement: { taskId: null } },
     }),
   );

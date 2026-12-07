@@ -8,7 +8,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its cards name no factory.
  */
-import { cardNames, plantCard, plantRecord, runKey, runRecord, plantMarker } from '../testing.ts';
+import { cardNames, plantCard, plantRecord, runKey, runRecord, plantMarker, keepSteps } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -237,7 +237,7 @@ describe('a card of a factory sent on to a workflow its factory does not offer i
         brief: 'Tidy the docs.',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         from: { inbox: 'tidy-the-docs-m3n8' },
       }),

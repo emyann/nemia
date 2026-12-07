@@ -16,7 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { captured } from '../src/local.ts';
 import { servedStore } from './served.ts';
-import { askNames, plantRecord, runKey } from 'agent-orchestrator/testing';
+import { askNames, plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 
 const BIN = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const SCRATCH = scratch('nemia-local-');
@@ -73,10 +73,10 @@ function seedGated(root: string) {
     isolate: true,
     brief: 'Read the plan first\n\nA run that waits at its gate.',
     workflowDir: folder,
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'plan', after: [], body: 'Plan it.', harness: 'claude' },
       { name: 'implement', after: ['plan'], body: 'Implement the plan.', harness: 'claude' },
-    ],
+    ]),
     gates: [GATED.step],
     createdAt: at,
     steps: { plan: { taskId: task, workspace: lane, branch: `wf/${GATED.id}/plan` }, implement: { taskId: null } },

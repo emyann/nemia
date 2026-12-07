@@ -6,7 +6,7 @@
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */
 import { root } from '../../test/harness.ts';
-import { plantRecord, recordText, runKey, runStatsKey, plantMarker } from 'agent-orchestrator/testing';
+import { plantRecord, recordText, runKey, runStatsKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
@@ -97,7 +97,7 @@ function finished(id: string, repo: string, costUsd: number, factory?: string, s
       brief: `The brief of ${id}`,
       createdAt: at,
       workflowDir: path.join(repo, 'workflows', 'build'),
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'codex' }]),
       steps: { implement: { taskId: `${id}-implement` } },
       ...(factory ? { factory } : {}),
     }),
@@ -124,14 +124,14 @@ function reviewed(id: string, createdAt: string, text: string) {
       brief: `The brief of ${id}`,
       createdAt,
       workflowDir: '/repos/home/workflows/review',
-      workflow: [
+      stepsFiles: keepSteps(root, [
         {
           name: 'review',
           after: [],
           body: 'You are Agora.\n\nReview it.',
           agent: { name: 'agora', keys: [], body: 'Review it.', given: {}, instructions: 'You are Agora.', skills: ['review-a-change'] },
         },
-      ],
+      ]),
       steps: {},
       agentFiles: { review: hex },
     }),
@@ -181,7 +181,7 @@ function tallied(id: string, issues?: object[]) {
       brief: `The brief of ${id}`,
       createdAt: day(9),
       workflowDir: '/repos/triage/workflows/triage',
-      workflow: [{ name: 'triage', after: [], body: 'Sort them.', harness: 'codex', tally: ['issues', 'issues.open'] }],
+      stepsFiles: keepSteps(root, [{ name: 'triage', after: [], body: 'Sort them.', harness: 'codex', tally: ['issues', 'issues.open'] }]),
       steps: { triage: { taskId: `${id}-triage` } },
       factory: 'tallies',
     }),

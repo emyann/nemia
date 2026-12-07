@@ -4,7 +4,7 @@ import { photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { lines, NEIGHBOUR } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storedRecord, storeRecord } from '../world.ts';
+import { dropStoredRun, OUT, store, storedRecord, storeRecord, keptSteps } from '../world.ts';
 
 /** The run the page writes: one step, `implement`, at work in a `claude -p` job whose words come in pieces. */
 const STREAMING = {
@@ -74,7 +74,7 @@ function written(f: ReturnType<typeof files>) {
     ...neighbour,
     id: STREAMING.id,
     brief: 'Streams its words\n\nA run written by the streaming page: its step says its message in pieces.',
-    workflow: [{ name: STREAMING.step, after: [], body: STREAMING.prompt, harness: 'claude' }],
+    stepsFiles: keptSteps([{ name: STREAMING.step, after: [], body: STREAMING.prompt, harness: 'claude' }]),
     createdAt: at,
     steps: { [STREAMING.step]: { taskId: TASK } },
   };

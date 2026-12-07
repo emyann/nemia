@@ -19,10 +19,6 @@ const entry = (name: string) => {
 test("runLines answers each frozen step's approve, retry and say, and the run's decide and refresh, off the table", () => {
   const run = {
     ...aRun('r-lines'),
-    workflow: [
-      { name: 'a', after: [], body: 'do it', harness: 'claude' as const },
-      { name: 'b', after: ['a'], body: 'read it', harness: 'claude' as const },
-    ],
     steps: { a: { taskId: null }, b: { taskId: null } },
   };
   const lines = runLines(run);

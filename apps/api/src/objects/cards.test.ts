@@ -14,6 +14,7 @@ import {
   plantMarker,
   plantRecord,
   runKey,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -181,7 +182,7 @@ test('PUT a card whole: spec.from set and answered; REFUSED: a stale resourceVer
         brief: 'A brief',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         ...(from !== undefined ? { from: { inbox: from } } : {}),
       }),
@@ -236,7 +237,7 @@ test("a card filed from runs that disagree on a label says the key it left out, 
         brief: 'A brief',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
       }),
     );
@@ -325,7 +326,7 @@ test('POST a started card to resend: filed as <run>-resent in its namespace, han
         brief: 'A brief',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         from: { inbox: from },
       }),
@@ -378,7 +379,7 @@ test('POST a run no card started to resend: filed as <run>-resent from its brief
         brief: 'A loose brief',
         workflowDir: '/code/app/workflows',
         createdAt: '2026-11-05T00:00:00.000Z',
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId: null } },
         ...more,
       }),

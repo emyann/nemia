@@ -8,7 +8,7 @@
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
  */
-import { bindNemia, plantRecord, recordText, runKey, subscriptionKey } from 'agent-orchestrator/testing';
+import { bindNemia, plantRecord, recordText, runKey, subscriptionKey, keepSteps } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,10 +36,10 @@ const store = await servedStore('nemia-rest-', (root) => {
       brief: 'Say what was concluded.',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: at(0),
-      workflow: [
+      stepsFiles: keepSteps(root, [
         { name: 'build', after: [], body: 'Build it.', workspace: 'folder', harness: 'codex' },
         { name: 'review', after: ['build'], body: 'Review it.', workspace: 'folder', harness: 'codex' },
-      ],
+      ]),
       steps: { build: { taskId: 't-build' }, review: { taskId: null } },
     }),
   );

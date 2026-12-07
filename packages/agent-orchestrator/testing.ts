@@ -62,7 +62,7 @@ import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFI
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
-import { frozenKey, frozenKeysOf, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
+import { frozenKey, frozenKeysOf, pointing, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
 import { stepsConvertedOf } from './src/frozen/steps-converted.store.ts';
 import { shrunkOnce } from './src/keyspace/compact.verb.ts';
 import { frozenDir } from './src/record/places.store.ts';
@@ -763,21 +763,62 @@ export const keysUnder = (root: string, prefix: string) => {
 
 /**
  * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
- * record with its open mark, as the Run door writes the two together.
+ * record with its open mark, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
+ * that holds them in `workflow` is refused.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRecord = (root: string, key: string, text: string) => plantRawRecord(root, key, steppedAsKept(root, key, text));
+export const plantRecord = (root: string, key: string, text: string) => planted(root, key, unsteppedRecord(key, text), pointsOf(key, text));
 
 /**
- * A run's record with the steps it names in `workflow` (a list, as a record before steps were kept by digest held them) kept once in the
- * frozen store and the record naming them by `stepsFiles`, as the Run door writes it; any other text as it is.
- * @param root The store's root folder.
+ * The keys of the frozen records a run's record planted at `key` names (its steps, and its workflow, carried files, dependencies, home
+ * and agents where it names them), which it points to as the Run door writes it (`pointing`), so the keyspace refuses to let go of
+ * kept content a planted run names (`planted` keeps the pointers to the keys it holds); none for any other key, or a record that names
+ * none.
  * @param key The key the text is planted at.
  * @param text The text planted.
  */
-const steppedAsKept = (root: string, key: string, text: string) => {
+const pointsOf = (key: string, text: string) => {
+  if (!key.startsWith(RUNS_PREFIX)) return undefined;
+  const parsed: unknown = (() => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  })();
+  if (typeof parsed !== 'object' || parsed === null) return undefined;
+  const named = (field: string) => {
+    const value: unknown = (parsed as Record<string, unknown>)[field];
+    return typeof value === 'string' ? value : undefined;
+  };
+  const agents: unknown = (parsed as Record<string, unknown>).agentFiles;
+  const agentFiles =
+    typeof agents === 'object' && agents !== null
+      ? Object.fromEntries(Object.entries(agents).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+      : undefined;
+  const points = pointing(
+    {},
+    {
+      stepsFiles: named('stepsFiles'),
+      workflowFiles: named('workflowFiles'),
+      carriedFiles: named('carriedFiles'),
+      dependencyFiles: named('dependencyFiles'),
+      frozenHome: named('frozenHome'),
+      agentFiles,
+    },
+  ).points;
+  return points.length === 0 ? undefined : points;
+};
+
+/**
+ * The text planted, refused where it is a run's record that holds its steps in `workflow`: a record names its steps by `stepsFiles`,
+ * kept by `keepSteps`, and a record as an older version wrote it is planted by `plantRawRecord`.
+ * @param key The key the text is planted at.
+ * @param text The text planted.
+ */
+const unsteppedRecord = (key: string, text: string) => {
   if (!key.startsWith(RUNS_PREFIX)) return text;
   const parsed: unknown = (() => {
     try {
@@ -786,10 +827,11 @@ const steppedAsKept = (root: string, key: string, text: string) => {
       return null;
     }
   })();
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed) || !('workflow' in parsed) || !Array.isArray(parsed.workflow))
-    return text;
-  const { workflow, ...rest } = parsed;
-  return JSON.stringify({ ...rest, stepsFiles: keepSteps(root, workflow) });
+  if (typeof parsed === 'object' && parsed !== null && 'workflow' in parsed)
+    throw new Error(
+      `plantRecord: the record at ${key} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\`, or plant a record as an older version wrote it with plantRawRecord`,
+    );
+  return text;
 };
 
 /**
@@ -799,15 +841,28 @@ const steppedAsKept = (root: string, key: string, text: string) => {
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRawRecord = (root: string, key: string, text: string) =>
+export const plantRawRecord = (root: string, key: string, text: string) => planted(root, key, text, undefined);
+
+/**
+ * Text written at a key of the store `root` with its run's open mark, pointing to each of `points` the keyspace holds: a digest a fixture
+ * names whose folder it wrote by hand, with no record of it kept, is no kept content and is left unpointed.
+ */
+const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
   Effect.runSync(
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
-        Effect.flatMap(tx.get(key), (there) =>
-          tx
-            .write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text })
-            .pipe(Effect.andThen(() => openedByHand(tx, key))),
-        ),
+        Effect.gen(function* () {
+          const there = yield* tx.get(key);
+          const held: string[] = [];
+          for (const point of points ?? []) if ((yield* tx.get(point)) !== undefined) held.push(point);
+          yield* tx.write(key, {
+            verb: there === undefined ? 'create' : 'update',
+            expected: null,
+            value: text,
+            ...(held.length === 0 ? {} : { points: held }),
+          });
+          yield* openedByHand(tx, key);
+        }),
       ),
     ),
   );

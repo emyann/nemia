@@ -17,7 +17,7 @@ import { runWith as runEngine } from '../runtime-client.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
-import { cardKey, dropRecord, plantCard, plantRecord, recordText, runKey } from '../../testing.ts';
+import { cardKey, dropRecord, plantCard, plantRecord, recordText, runKey, keepSteps } from '../../testing.ts';
 import { runStatusKey } from '../runs/run-keys.ts';
 
 const ROOT = scratch('wf-inbox-card-');
@@ -46,7 +46,7 @@ const runFrom = (id: string, card: string) =>
       brief: 'From a card',
       workflowDir: path.join(ROOT, 'no-such-workflow'),
       createdAt: '2026-11-04T06:00:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+      stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
       steps: { implement: { taskId: `t-${id}` } },
       from: { inbox: card },
     }),

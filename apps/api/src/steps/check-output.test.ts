@@ -14,7 +14,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { type CheckOutput, ReadFailed } from 'objects';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -40,7 +40,7 @@ const seeded = (id: string, check: string) =>
       brief: 'Check output',
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-21T06:00:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude', check: 'npm test' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude', check: 'npm test' }]),
       steps: { implement: { taskId: 't-co', check: { taskId: check } } },
     }),
   );

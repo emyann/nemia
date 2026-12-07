@@ -103,10 +103,7 @@ const RADIUS = {
 /** The factory every run here is filed in, which sets the radius its decision flags files by. */
 const FACTORY = 'radiused';
 
-function writeRun({
-  workflow: own = workflow,
-  ...run
-}: { id: string; repo: string; baseRef: string; workflow?: readonly unknown[] } & Record<string, unknown>) {
+function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
   plantRecord(
@@ -120,7 +117,7 @@ function writeRun({
       brief: 'Decide it',
       createdAt: at,
       workflowDir: path.join(root, 'no-such-workflow'),
-      stepsFiles: keepSteps(root, own),
+      stepsFiles: keepSteps(root, workflow),
       ...run,
     }),
   );
@@ -277,7 +274,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
         id: 'r-d9',
         repo,
         baseRef: base,
-        workflow: looping,
+        stepsFiles: keepSteps(root, looping),
         steps: {
           implement: { taskId: 't-d9-implement-2', branch, tries: tries('implement') },
           review: { taskId: 't-d9-review-2', branch, tries: tries('review') },
@@ -348,7 +345,7 @@ describe("a run's decision on the api, and the run object beside it: one reading
         id: 'r-d11',
         repo,
         baseRef: base,
-        workflow: denying,
+        stepsFiles: keepSteps(root, denying),
         steps: { implement: { taskId: 't-d11-implement', branch }, review: { taskId: null } },
       });
       const detail = await detailOf('r-d11');

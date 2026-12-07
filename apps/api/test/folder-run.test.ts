@@ -31,6 +31,7 @@ import {
   plantRecord,
   runKey,
   testPlace,
+  keepSteps,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 import { linesOf, listedOf, listedRuns, objectOf, specOf, stepOf } from './run-reads.ts';
@@ -84,7 +85,7 @@ plantRecord(
     brief: 'Write a note.',
     createdAt: at,
     workflowDir: path.join(root, 'no-such-workflow'),
-    workflow: [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }],
+    stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }]),
     steps: { write: { taskId: 't-write', workspace: path.join(work, 'write') } },
   }),
 );
@@ -139,7 +140,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
           brief: 'Make the change.',
           createdAt: at,
           workflowDir: onRepo,
-          workflow: [{ name: 'implement', after: [], body: 'Make the change.' }],
+          stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Make the change.' }]),
           steps: { implement: { taskId: null } },
         }),
       );
@@ -256,10 +257,10 @@ describe("a folder run read on the board: listed by its kind and place, its page
         brief: 'Write a note.',
         createdAt: at,
         workflowDir: path.join(root, 'no-such-workflow'),
-        workflow: [
+        stepsFiles: keepSteps(root, [
           { name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' },
           { name: 'review', after: ['write'], body: 'Read it.', harness: 'claude', workspace: 'folder' },
-        ],
+        ]),
         steps: {
           /**
            * A regular file where a folder should be, which `readdirSync` refuses with ENOTDIR as a folder removed under the run or one
@@ -344,7 +345,7 @@ describe("a folder run read on the board: listed by its kind and place, its page
           brief: 'Write a note.',
           createdAt: at,
           workflowDir: path.join(root, 'no-such-workflow'),
-          workflow: [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }],
+          stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'claude', workspace: 'folder' }]),
           steps: { write: { taskId: 't-given-write', workspace: folder } },
         }),
       );

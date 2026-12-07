@@ -33,6 +33,7 @@ import {
   runKey,
   runRecord,
   markCancelled,
+  keepSteps,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { heldDate, teardowns } from 'test-kit/checkpoints';
@@ -422,7 +423,7 @@ test("a warm read of what a pause at once would stop reads the live runs' record
         createdAt: '2026-10-04T12:00:00.000Z',
         workflowDir: path.join(ROOT, 'no-such-workflow'),
         place: { kind: 'folder' },
-        workflow: [{ name: 'implement', after: [], body: 'Implement it.' }],
+        stepsFiles: keepSteps(ROOT, [{ name: 'implement', after: [], body: 'Implement it.' }]),
         steps: { implement: { taskId } },
       }),
     );

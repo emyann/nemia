@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, JsonSchema, Schema, SchemaRepresentation } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, runsNow, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, runsNow, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { runObject } from 'agent-orchestrator';
 import { OpenApi } from 'effect/http-api';
 import { Api, KINDS } from 'objects';
@@ -39,10 +39,10 @@ plantRecord(
     brief: 'The document',
     workflowDir: path.join(root, 'no-such-workflow'),
     createdAt: '2026-11-02T06:00:00.000Z',
-    workflow: [
+    stepsFiles: keepSteps(root, [
       { name: 'design', after: [], body: 'Design it.', harness: 'claude' },
       { name: 'implement', after: ['design'], input: ['design'], body: 'Implement it.', harness: 'claude' },
-    ],
+    ]),
     steps: { design: { taskId: 't-design' } },
   }),
 );

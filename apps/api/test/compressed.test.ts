@@ -14,7 +14,7 @@ import { Layer } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { app, appOf, liveOf } from '../src/app.ts';
 import { ApiConfig } from '../src/layer.ts';
-import { plantRecord, runKey } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
 
 const RUNS = Array.from({ length: 5 }, (_, i) => `r-gz-${i}`);
 for (const id of RUNS) {
@@ -32,7 +32,7 @@ for (const id of RUNS) {
       brief: `Compress ${id}`,
       workflowDir: path.join(root, 'no-such-workflow'),
       createdAt: '2026-11-14T22:10:00.000Z',
-      workflow: [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }],
+      stepsFiles: keepSteps(root, [{ name: 'implement', after: [], body: 'Implement it.', harness: 'claude' }]),
       steps: { implement: { taskId: null } },
     }),
   );

@@ -12,7 +12,7 @@ import path from 'node:path';
 import type { RunList } from 'objects';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -53,7 +53,7 @@ function aRun(id: string, created: string, factory?: string) {
       brief: `List ${id}.`,
       createdAt: created,
       workflowDir: path.join(root, 'no-such-workflow'),
-      workflow: [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }],
+      stepsFiles: keepSteps(root, [{ name: 'write', after: [], body: 'Write it.', harness: 'codex', workspace: 'folder' }]),
       steps: { write: { taskId: `${id}-write` } },
       ...(factory ? { factory } : {}),
     }),

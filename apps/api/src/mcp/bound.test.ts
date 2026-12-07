@@ -17,7 +17,7 @@ import path from 'node:path';
 import { Effect, Layer } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { testEngine } from 'agent-runtime/testing';
-import { addFactoryAt, plantRecord, runKey, testPlace } from 'agent-orchestrator/testing';
+import { addFactoryAt, plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
 import { CLI_VERBS, Informer, informerMemo, TABLE, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { Api } from 'objects';
 import { appOver, eachTest, engineFor } from '../../test/placed.ts';
@@ -50,6 +50,15 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 
+/** The `steps` steps of the run `id`, one after another, each with `bodySize` characters of instructions. */
+const chain = (id: string, steps: number, bodySize: number) =>
+  Array.from({ length: steps }, (_, i) => ({
+    name: `step-${i}`,
+    after: i === 0 ? [] : [`step-${i - 1}`],
+    body: words(bodySize, `step ${i} of ${id}`),
+    harness: 'claude',
+  }));
+
 /** A run's record: `steps` steps of `bodySize`-character instructions, each step's task its own where `tasked`, from `card` where given. */
 const record = (id: string, steps: number, bodySize: number, tasked: boolean, card?: string) => ({
   id,
@@ -61,12 +70,7 @@ const record = (id: string, steps: number, bodySize: number, tasked: boolean, ca
   brief: words(2_000, `brief of ${id}`),
   workflowDir: path.join(root, 'no-such-workflow'),
   createdAt: '2026-11-11T09:00:00.000Z',
-  workflow: Array.from({ length: steps }, (_, i) => ({
-    name: `step-${i}`,
-    after: i === 0 ? [] : [`step-${i - 1}`],
-    body: words(bodySize, `step ${i} of ${id}`),
-    harness: 'claude',
-  })),
+  stepsFiles: keepSteps(root, chain(id, steps, bodySize)),
   steps: Object.fromEntries(Array.from({ length: steps }, (_, i) => [`step-${i}`, { taskId: tasked ? `t-${id}-${i}` : null }])),
   ...(card === undefined ? {} : { from: { inbox: card } }),
 });
@@ -80,7 +84,7 @@ const WIDE_CLOSEOUT = 'r-wide-closeout';
 
 for (const id of BIG_RUNS) plantRecord(root, runKey(id), JSON.stringify(record(id, 8, 20_000, false)));
 for (const name of [...PARKED, ...ENDED]) write(path.join(root, 'inbox', `${name}.md`), `# ${name}\n\n${CARD_BODY(name)}\n`);
-for (const name of ENDED) write(path.join(root, 'runs', `r-${name}.json`), JSON.stringify(record(`r-${name}`, 1, 100, true, name)));
+for (const name of ENDED) plantRecord(root, runKey(`r-${name}`), JSON.stringify(record(`r-${name}`, 1, 100, true, name)));
 plantRecord(root, runKey(LONG_CLOSEOUT), JSON.stringify(record(LONG_CLOSEOUT, 1, 100, true)));
 /** A step whose output declares two fields, `plan` long and `budget` short, as a design's closeout carries them. */
 const wide = record(WIDE_CLOSEOUT, 1, 100, true);
@@ -89,18 +93,21 @@ plantRecord(
   runKey(WIDE_CLOSEOUT),
   JSON.stringify({
     ...wide,
-    workflow: wide.workflow.map((step) => ({
-      ...step,
-      output: {
-        file: 'design.json',
-        schema: {
-          type: 'object',
-          properties: { plan: { type: 'string' }, budget: { type: 'number' } },
-          required: ['plan', 'budget'],
-          additionalProperties: false,
+    stepsFiles: keepSteps(
+      root,
+      chain(WIDE_CLOSEOUT, 1, 100).map((step) => ({
+        ...step,
+        output: {
+          file: 'design.json',
+          schema: {
+            type: 'object',
+            properties: { plan: { type: 'string' }, budget: { type: 'number' } },
+            required: ['plan', 'budget'],
+            additionalProperties: false,
+          },
         },
-      },
-    })),
+      })),
+    ),
   }),
 );
 /** How long each planted agent's one-line description is: a page of `PORT_PAGE` of their lines is past the bound. */

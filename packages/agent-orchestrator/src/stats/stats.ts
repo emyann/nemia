@@ -57,7 +57,8 @@ export type ByKey = (typeof BY_KEYS)[number];
 /**
  * What a person asks of the stats: the UTC days `from` and `to` (`YYYY-MM-DD`, both included; the first fact's day and today's by
  * default), the key the rows go by, a value per key the facts must have, and `selectors` (`-l`, parsed), which keep the facts of the
- * runs whose whole map of labels (`metadataLabels`, as each run's stats record keeps them) one of them takes, every run's where none is given.
+ * runs whose whole map of labels (`metadataLabels`, as each run's stats record keeps them) one of them
+ * takes, every run's where none is given.
  */
 export type StatsQuery = { from?: string; to?: string; by?: ByKey; selectors?: Selectors } & Partial<Record<ByKey, string>>;
 

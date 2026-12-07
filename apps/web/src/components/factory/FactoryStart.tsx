@@ -7,7 +7,8 @@
  */
 import { lazy, Suspense, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Select, SelectItem, Skeleton } from '@/components/ui/ds';
+import { PlayIcon } from 'lucide-react';
+import { Button, Select, SelectItem, Skeleton, Tooltip, TooltipTrigger } from '@/components/ui/ds';
 import { factoriesQuery, type Factory } from '@/lib/api/factories';
 import { factoryWorkflowsQuery, type Place, type WorkflowRow } from '@/lib/api/workflows';
 import { startPlace, startRepo, whyNotStarted } from '@/lib/factories';
@@ -32,7 +33,8 @@ function startIn(factories: readonly Factory[] | undefined, name: string) {
 /**
  * The Start a run at the right of a factory's Runs head: the page's one filled press (`CutPress`). A press opens the bar on the start of a
  * run in the factory `name`, the one whose Runs the page is, or, where it starts none (the default factory), on the question which. On a
- * phone's window (under 480 px) its label is the one word, its name still Start a run, so the row holds beside the page's name.
+ * phone's window (under 480 px) it is the play icon alone in the same button, named and tooltipped Start a run, so the row holds beside
+ * the menu button, her face and the page's name.
  */
 export function RunsStart({ name }: { name: string }) {
   const factories = useQuery(factoriesQuery);
@@ -40,10 +42,17 @@ export function RunsStart({ name }: { name: string }) {
   const factory = startIn(factories.data, name);
   const expanded = open?.kind === 'start' && open.factory === factory;
   const phone = useMedia('(max-width: 479px)', false);
-  return (
+  const press = (
     <CutPress data-runs-start="" aria-label="Start a run" aria-expanded={expanded} onPress={() => show({ kind: 'start', factory })}>
-      {phone ? 'Start' : 'Start a run'}
+      {phone ? <PlayIcon aria-hidden="true" className="size-4.5" /> : 'Start a run'}
     </CutPress>
+  );
+  if (!phone) return press;
+  return (
+    <TooltipTrigger>
+      {press}
+      <Tooltip>Start a run</Tooltip>
+    </TooltipTrigger>
   );
 }
 

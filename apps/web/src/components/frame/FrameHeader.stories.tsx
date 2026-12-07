@@ -170,7 +170,8 @@ const phone = (args: Args) => (
 
 /**
  * At a real 360 px window (`useIsMobile` is true, which a narrow div in a wide window never makes it): the menu button leads, her face
- * and the crumb are not drawn, and the page's name and Start a run both end inside the screen, clear of each other. The head fills the
+ * follows it, the crumb is not drawn, and the page's name and Start a run (the play icon alone, named Start a run) all end inside the
+ * screen, clear of each other. The head fills the
  * room the story's ground leaves, as the frame's does the window, so the story's own margin is not counted as the row's overflow.
  */
 export const OnAPhone: Story = {
@@ -191,7 +192,14 @@ export const OnAPhone: Story = {
     const press = within(canvasElement).getByRole('button', { name: 'Start a run' }).getBoundingClientRect();
     await expect(press.right, boxesOf(canvasElement)).toBeLessThanOrEqual(window.innerWidth);
     await expect(press.left).toBeGreaterThanOrEqual(0);
-    await expect(canvasElement.querySelector('[data-nemia-face]')?.getClientRects().length ?? 0).toBe(0);
+    const face = canvasElement.querySelector('[data-nemia-face]')!.getBoundingClientRect();
+    const menu = canvasElement.querySelector('[data-menu-button]')!.getBoundingClientRect();
+    await expect(face.width, boxesOf(canvasElement)).toBeGreaterThan(0);
+    await expect(menu.right, boxesOf(canvasElement)).toBeLessThanOrEqual(face.left + 1);
+    await expect(face.right, boxesOf(canvasElement)).toBeLessThanOrEqual(
+      canvasElement.querySelector('[data-page-name]')!.getBoundingClientRect().left + 1,
+    );
+    await expect(press.width, boxesOf(canvasElement)).toBeLessThan(100);
   },
 };
 

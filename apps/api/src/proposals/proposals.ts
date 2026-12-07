@@ -1,8 +1,9 @@
 /**
  * The proposals group's handlers (`objects`' `Api`): a factory's Proposals, in its namespace, each a named action over its definitions and
  * wiring. Listed (those in one phase by `?fieldSelector=status.phase=<phase>`), at the keyspace's revision they were read at
- * (`proposalsListed`), and read by anyone; made by any caller of the factory (`proposeProgram`, 201), the caller read off the request
- * (`caller`, caller/caller.ts) and never off the body; approved by the person,
+ * (`proposalsListed`), and read by anyone; made by any caller of the factory (`proposeProgram`, 201), undone by a new proposal of any
+ * caller of the factory, refused while the proposal has not applied (`undoProgram`, 201), the caller read off the request (`caller`,
+ * caller/caller.ts) and never off the body; approved by the person,
  * or by an agent at auto whose roles grant the approval and every change, under a confirmed rule, then applied at once where it is due
  * (`approveProgram`);
  * declined by the person alone (`declineProgram`). Every judgement is the package's: a handler hands it the caller and the place, and
@@ -12,7 +13,15 @@
  * `Api`'s 403 with its reason, as every refusal is answered by its kind (`refusedAs`); a write the disk refused is `Failed`, a 500 in its
  * own words.
  */
-import { approveProgram, declineProgram, proposalGet, proposalsListed, proposalTable, proposeProgram } from 'agent-orchestrator';
+import {
+  approveProgram,
+  declineProgram,
+  proposalGet,
+  proposalsListed,
+  proposalTable,
+  proposeProgram,
+  undoProgram,
+} from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { Api } from 'objects';
 import type { Served } from '../layer.ts';
@@ -43,6 +52,9 @@ export const proposalsHandlers = readsBounded(Api, 'proposals', (handlers) =>
     .handle('get', ({ params: { namespace, name } }) => answeredWriteIn(namespace, (s) => s.inRequest(proposalGet(namespace, name))))
     .handle('create', ({ params: { namespace }, payload }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(proposeProgram(s.caller, namespace, payload, placeOf(s)))),
+    )
+    .handle('undo', ({ params: { namespace, name }, payload }) =>
+      answeredWriteIn(namespace, (s) => s.inRequest(undoProgram(s.caller, namespace, name, placeOf(s), payload))),
     )
     .handle('approve', ({ params: { namespace, name } }) =>
       answeredWriteIn(namespace, (s) => s.inRequest(approveProgram(s.caller, namespace, name, placeOf(s)))),

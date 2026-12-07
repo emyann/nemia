@@ -9,6 +9,7 @@ export {
   ProposalList,
   ProposalSpec,
   ProposalStatus,
+  ProposalUndo,
   ProposedBy,
   ProposedObject,
 } from './proposal.ts';

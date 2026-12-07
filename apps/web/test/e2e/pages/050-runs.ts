@@ -269,8 +269,8 @@ const footOf = (card: Locator) =>
 const WIDE = 1680;
 
 /**
- * The buttons of every card stand on a row of their own under its rail, at the card's right, in the window the visit is in and in one `WIDE` across. The
- * foot of `run`'s card is photographed at each width, and the window put back.
+ * The buttons of every card stand on a row of their own under its rail, at the card's right, in the window the visit is in and in one
+ * `WIDE` across. The foot of `run`'s card is photographed at each width, and the window put back.
  */
 async function footAtRight(page: Page, open: OpenRuns, run: WaitingRun) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };

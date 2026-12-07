@@ -83,8 +83,9 @@ export const Narrow: StoryObj = {
 };
 
 /**
- * The card where the page is wide: its buttons on a row of their own under the graph, at the card's right, and the title under the meta line, raised over the copy control's
- * target, so its highest pixels under the control answer the title's link: a press there opens the run, and copies nothing.
+ * The card where the page is wide: its buttons on a row of their own under the graph, at the card's right, and the title under the meta
+ * line, raised over the copy control's target, so its highest pixels under the control answer the title's link: a press there opens the
+ * run, and copies nothing.
  */
 export const Wide: StoryObj = {
   play: async ({ canvasElement, userEvent }) => {

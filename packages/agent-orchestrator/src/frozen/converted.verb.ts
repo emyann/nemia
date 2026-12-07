@@ -119,7 +119,13 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
   let converted = 0;
   let aside = 0;
   for (const id of ids) {
-    const { did, newly } = yield* converting(home, id, views);
+    const { did, newly } = yield* converting(home, id, views).pipe(
+      Effect.catch((err) =>
+        Effect.logWarning(
+          `run ${id}: its own copies could not be converted to the frozen store — ${err.message}. Mend or remove what it names under runs/${id}/; the next pass tries this run again and no other is held back.`,
+        ).pipe(Effect.as({ did: 'wait', newly: false } as const)),
+      ),
+    );
     if (did === 'wait') waiting.add(id);
     if (did === 'aside') aside += 1;
     if (newly) converted += 1;

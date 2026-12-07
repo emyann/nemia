@@ -38,9 +38,8 @@ const frozenNamedOf = (run: Pick<Run, 'workflowFiles' | 'carriedFiles' | 'depend
  */
 export const frozenKeysOf: FrozenKeysOf = (named) => {
   if (named.agents === undefined) return [];
-  const agents = named.agents ?? [];
   const fixed = [named.workflow, named.carried, named.dependencies].flatMap((hex) => (hex === undefined ? [] : [hex]));
-  return [...fixed, ...agents].map((hex) => FROZEN_PREFIX + hex);
+  return [...fixed, ...named.agents].map((hex) => FROZEN_PREFIX + hex);
 };
 
 /**

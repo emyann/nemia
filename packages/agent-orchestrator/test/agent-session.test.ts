@@ -1,7 +1,7 @@
 /**
  * A person hires an agent and its session is rendered, told as stories on the stage (`story.ts`): the start names each step's agent,
  * freezes its words, the person's custom instructions and its MCP servers, renders Claude Code's prompt and plugin under
- * `runs/<id>/agents/<step>/`, and the tick files the step with its flags and a brief that is its own note; a codex step is told its
+ * `frozen/<hex>/` (`agentFilesAt`), and the tick files the step with its flags and a brief that is its own note; a codex step is told its
  * instructions in its brief; an edit after the start reaches only a later run. Then a step whose rendered folder is gone, told its layers
  * and its skills whole in its brief. And a table: a start that cannot tell a step its agent stops, and writes no run. The pure renderers
  * are tables in `rendering.test.ts`; an agent file's rules, in `src/agents/agents.test.ts`.
@@ -163,17 +163,14 @@ describe('hire an agent and render its session: frozen at the start, rendered fo
       "the agent's servers, then the step's, each once",
     );
   });
-  s.test(
-    "Claude Code's prompt is rendered under runs/<id>/agents/<step>/: instructions, custom instructions, skills by name, a preload whole",
-    () => {
-      at = agentDirOf(ROOT, id, 'write');
-      prompt = fs.readFileSync(path.join(at, 'prompt.md'), 'utf8');
-      assert.equal(
-        prompt,
-        `${HEAD.instructions}\n\nYou write notes.\n\n${HEAD.custom}\n\nBefore: French.\n\nYour skills, each loaded with the Skill tool by its name when you need it: \`nemia-scribe:write-a-note\`.\n\n## Skill \`nemia-scribe:mind-the-tone\`\n\nHow to mind the tone.\n`,
-      );
-    },
-  );
+  s.test("Claude Code's prompt is rendered under frozen/<hex>/: instructions, custom instructions, skills by name, a preload whole", () => {
+    at = agentDirOf(ROOT, id, 'write');
+    prompt = fs.readFileSync(path.join(at, 'prompt.md'), 'utf8');
+    assert.equal(
+      prompt,
+      `${HEAD.instructions}\n\nYou write notes.\n\n${HEAD.custom}\n\nBefore: French.\n\nYour skills, each loaded with the Skill tool by its name when you need it: \`nemia-scribe:write-a-note\`.\n\n## Skill \`nemia-scribe:mind-the-tone\`\n\nHow to mind the tone.\n`,
+    );
+  });
   s.test('its plugin holds a copy of each skill whole, its manifest and its style; the codex step is not rendered', () => {
     copy = fs.readFileSync(path.join(at, 'nemia-scribe', 'skills', 'write-a-note', 'SKILL.md'), 'utf8');
     assert.equal(copy, SKILL('write-a-note'), "the store's skill, copied");

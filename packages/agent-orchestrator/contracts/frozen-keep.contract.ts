@@ -70,10 +70,12 @@ const frozenKeysSpec = spec<(named: FrozenNamed) => readonly string[]>({
 });
 
 /**
- * A key may be named twice where steps share content: the keyspace points to a key once however often a write names it
- * (`keyspaceWrite` reads `new Set(points)`), so no law asks the list to hold each once.
+ * `frozenKeysOf`'s type, which `src/frozen/frozen-keys.ts` takes. Design's law `eachKeyOnce` is not here: a key may be named
+ * twice where steps
+ * share content, and the keyspace points to a key once however often a write names it (`keyspaceWrite` reads `new Set(points)`),
+ * so no law asks
+ * the list to hold each once.
  */
-/** `frozenKeysOf`'s type, which `src/frozen/frozen-keys.ts` takes. */
 export type FrozenKeysOf = Implementation<typeof frozenKeysSpec>;
 
 /** A task of the engine as the tick read it on this pass: its id, and whether it has settled (succeeded, failed or stopped). */

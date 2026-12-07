@@ -11,7 +11,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { agentDirOf, runRecord } from '../testing.ts';
+import { agentDirOf, attachWorkflowAt, plantFactory, runRecord } from '../testing.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -106,6 +106,30 @@ describe('frozen content is kept once, and a run points to it', () => {
     for (const hex of [a.workflowFiles, a.carriedFiles, a.agentFiles?.build])
       assert.equal(await deleting(frozenKey(hex ?? assert.fail('named'))), 'referenced', 'a live run names it');
     assert.ok(fs.readdirSync(frozenDir(ROOT)).length >= 3, 'each content has its folder');
+  });
+  test('a run on a volume whose dependencies ship skills keeps their plugin once in the store, and its folder holds no copy of it', async () => {
+    const t = team();
+    const repo = aRepo();
+    fs.mkdirSync(path.join(repo, 'deps', 'pkg', 'skills', 'dep-x'), { recursive: true });
+    fs.writeFileSync(path.join(repo, 'deps', 'pkg', 'skills', 'dep-x', 'SKILL.md'), '---\nname: dep-x\ndescription: Does x.\n---\nBody.\n');
+    plantFactory(
+      ROOT,
+      'depfac',
+      JSON.stringify({
+        name: 'depfac',
+        volumes: [{ path: repo, readOnly: false, dependencySkills: ['deps/*/skills/*'] }],
+        workflows: [],
+        hires: {},
+        schedules: {},
+        instruction: { store: true },
+      }),
+    );
+    attachWorkflowAt(ROOT, { factory: 'depfac', workflow: path.basename(t.dir) });
+    const run = await runPlaced(startRun({ brief: 'build a thing', repo, workflowDir: t.dir, factory: 'depfac', isolate: false }));
+    const kept = runRecord(ROOT, run.id).dependencyFiles ?? assert.fail('the record names the dependencies plugin');
+    assert.ok(fs.existsSync(path.join(frozenDir(ROOT, kept), 'skills', 'dep-x', 'SKILL.md')), 'the plugin is kept in the store');
+    assert.equal(await deleting(frozenKey(kept)), 'referenced', 'the record points to it');
+    assert.equal(fs.existsSync(path.join(ROOT, 'runs', run.id, 'dependencies')), false, 'no copy under the run');
   });
   test('a refresh keeps new content under a new digest and leaves the old as it was; the pointers move with it', async () => {
     const t = team();

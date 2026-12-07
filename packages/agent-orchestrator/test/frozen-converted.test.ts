@@ -129,6 +129,16 @@ describe('the conversion of a run written before the frozen store', () => {
     );
     assert.ok((await Effect.runPromise(old.keyspace.get(FROZEN_CONVERTED_KEY))) !== undefined);
   });
+  test('a run whose copies cannot be read is left waiting, and the pass still converts the healthy run beside it and returns', async () => {
+    const bad = await oldRun();
+    const good = await oldRun();
+    fs.symlinkSync(path.join(bad.own, 'agents', 'build', 'prompt.md'), path.join(bad.own, 'agents', 'build', 'link'));
+    assert.deepEqual(await good.pass(), { converted: 1, aside: 1, waiting: 1 });
+    assert.equal(runRecord(good.root, good.id).agentFiles?.build, good.hexes.agent, 'the healthy run is converted');
+    assert.equal(runRecord(bad.root, bad.id).agentFiles, undefined, 'the other keeps its record as it was');
+    assert.equal(await Effect.runPromise(good.keyspace.get(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
+    fs.rmSync(bad.own, { recursive: true, force: true });
+  });
   test('content the store already holds is not written again', async () => {
     const old = await oldRun(true);
     const was = fs.statSync(frozenDir(old.root, old.hexes.workflow)).mtimeMs;

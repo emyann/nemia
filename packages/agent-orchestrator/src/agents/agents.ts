@@ -5,7 +5,7 @@
  * skills or a harness prompt other than `keep` (`harnessPrompt:`), and what the tick hands Claude Code to read it. Pure: the layout, the
  * prompt's text and the flags; `agentFilesOf` in agents.store.ts renders it.
  *
- * Under `runs/<id>/agents/<step>/`, frozen with the run as its workflow is:
+ * Kept in the store's frozen folder (`frozen/<hex>/`, `agentFilesAt`), once for every run that renders the same folder:
  *
  * - `prompt.md`, the agent's instructions, then the person's custom instructions for it (`customInstructions`), then the rules of the
  *   factory the run was started in (`factoryRules`), each under the heading of its layer's number and owner (`headedLayers`), then a

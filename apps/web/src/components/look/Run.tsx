@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Clock as ClockGlyph } from 'lucide-react';
 import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
@@ -47,6 +47,7 @@ export type RunProps = {
   pick?: StepPick;
   ringed?: 'focus' | 'yours';
   still?: string;
+  noteWidth?: number;
   children?: ReactNode;
   className?: string;
 };
@@ -266,18 +267,42 @@ export function nowColumnWidth(runs: readonly PartRun[], among: readonly PartRun
   return graphColumn(runs.map((run) => markWidthOf(run, 's'))) + (marks > 0 ? MARKS_GAP + marks : 0) + CELL_SIDES;
 }
 
+/** The widest a row's note stands, in pixels (18rem). */
+const NOTE_MOST = 288;
+
+/** About how wide a character of the medium body role stands, in pixels. */
+const CHAR_MEDIUM = 8;
+
+/**
+ * How wide the runs table's notes stand, in pixels: one width down the whole list, the widest note's, at most 18rem, so every note
+ * starts at one left edge. A note is the words of the run's wait, a hold's line, or who has the run in hand.
+ * @param runs The runs the table draws a row for.
+ */
+export function noteColumnWidth(runs: readonly PartRun[]) {
+  const widths = runs.map((run) => {
+    const words = (nowOf(run) ?? endedOf(run)).words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
+    if (run.holding) return NOTE_MOST;
+    return Math.max(run.assignee ? 200 : 0, words.length * CHAR_MEDIUM + 24);
+  });
+  return Math.min(
+    NOTE_MOST,
+    widths.reduce((most, one) => (one > most ? one : most), 0),
+  );
+}
+
 /**
  * The run as a row of the runs table, two columns. Its first cell holds three lines — the title; the id, factory / workflow and labels;
  * the clock glyph with the time at work, then the cost — and beside the title, unboxed, what the run waits on (its words, or a hold's
  * note, then who has it in hand) in a sub-column of its own, so it adds no height. Where the cell is narrow (under 36rem) the note stands
- * under the title. Its second cell is the run's graph at S with its marks (who waits on it, the step's budget ring) at its top right.
+ * under the title. The note is `noteWidth` wide where given (`noteColumnWidth`), the same for every row. Its second cell is the run's
+ * graph at S with its marks (who waits on it, the step's budget ring) beside it.
  * The row opens the run's page, as its title does, on a press or Enter, through the board's router (the kit's interactive row, with its
  * hover, pressed and focus states); a control inside it does its own thing.
  *
  * Departures from the design system: the first cell's two-part grid and its third line are hand markup, since the kit has no list row
  * with a sub-column, and the clock glyph (lucide's `Clock`, 14 px, in the ink of a meta line) is hand-placed beside kit text.
  */
-function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look: Look }) {
+function RunRow({ run, asOf, among = [], wrap, still, noteWidth, look }: RunProps & { look: Look }) {
   const waiters = waitersOf(among, run.id).length;
   const navigate = useNavigate();
   const note = look.now.words.length > 0 || run.holding || run.assignee;
@@ -295,7 +320,11 @@ function RunRow({ run, asOf, among = [], wrap, still, look }: RunProps & { look:
               <Title run={run} look={look} still={still} />
             </span>
             {note && (
-              <span data-run-note className="flex min-w-0 flex-col gap-1 @xl:max-w-[18rem] @xl:col-start-2 @xl:row-span-3 @xl:row-start-1">
+              <span
+                data-run-note
+                style={noteWidth === undefined ? undefined : ({ '--note': `${noteWidth}px` } as CSSProperties)}
+                className="flex min-w-0 flex-col gap-1 @xl:col-start-2 @xl:row-span-3 @xl:row-start-1 @xl:w-(--note)"
+              >
                 <WordsSaid run={run} look={look} among={among} />
                 {run.holding && <HoldLine holding={run.holding} />}
                 {run.assignee && <AssigneeLine assignee={run.assignee} />}

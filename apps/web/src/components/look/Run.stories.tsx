@@ -12,7 +12,7 @@ import { READS, TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { rowOpens } from '../../../.storybook/play';
 import { AS_OF as APPROVAL_AS_OF, RUN as APPROVAL } from '../run/approve.fixture';
 import { CutPress } from './CutButton';
-import { nowColumnWidth, Run } from './Run';
+import { noteColumnWidth, nowColumnWidth, Run } from './Run';
 
 /** The instant the stories' answer was read at. */
 const AS_OF = new Date('2026-11-15T18:00:00.000Z');
@@ -79,7 +79,7 @@ function InTable({ run, runs = [run] }: { run: WaitingRun; runs?: WaitingRun[] }
       </TableHeader>
       <TableBody>
         {runs.map((one) => (
-          <Run key={one.id} run={one} size="md" layout="row" asOf={AS_OF} among={AMONG} />
+          <Run key={one.id} run={one} size="md" layout="row" asOf={AS_OF} among={AMONG} noteWidth={noteColumnWidth(runs)} />
         ))}
       </TableBody>
     </Table>

@@ -6,7 +6,7 @@ import type { Run as RunObject } from 'objects';
 import { Column, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { runViewOf, type RunView } from '@/lib/api/judged';
 import type { ListedRun } from '@/lib/api/runs';
-import { nowColumnWidth, Run } from '@/components/look';
+import { noteColumnWidth, nowColumnWidth, Run } from '@/components/look';
 import { TARGET_RUNS } from '../../../.storybook/fixtures/runs';
 import { menuKey } from '../../../.storybook/play';
 import { LONG_PRESS_MS, RunActions } from './RunActions';
@@ -67,7 +67,7 @@ function Rows({ runs }: { runs: readonly ListedRun[] }) {
         </TableHeader>
         <TableBody>
           {runs.map((run) => (
-            <Run key={run.id} run={run} size="md" layout="row" asOf={AS_OF} among={runs} />
+            <Run key={run.id} run={run} size="md" layout="row" asOf={AS_OF} among={runs} noteWidth={noteColumnWidth(runs)} />
           ))}
         </TableBody>
       </Table>

@@ -1161,6 +1161,12 @@ async function rowsAlign(page: Page) {
   const room = Math.max(...rows.map((row) => row.room));
   if (room - widest > 24)
     throw new Refused(`the Now column is no wider than its widest graph and marks — ${Math.round(room - widest)}px of it holds nothing`);
+  const wide = rows.filter((row) => row.note !== null && !row.under);
+  const edges = wide.map((row) => Math.round(row.note!.left));
+  if (edges.length > 1 && Math.max(...edges) - Math.min(...edges) > 1)
+    throw new Refused(
+      `every note of a row in flight starts at one left edge — ${wide.map((row) => `${row.id} ${Math.round(row.note!.left)}`).join(', ')}`,
+    );
   for (const row of noted) {
     const note = row.note!;
     if (note.width > 288 + 1) throw new Refused(`the note of ${row.id} is at most 18rem wide — ${Math.round(note.width)}px`);

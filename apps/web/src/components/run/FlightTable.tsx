@@ -7,7 +7,18 @@ import { ink } from '@/lib/meaning';
 import { cn } from '@/components/ui/ds/utils';
 import { previewBar } from '../step/StepPreview';
 import { RunActions } from './RunActions';
-import { CopyId, CutFrame, FRAMED_ROW, FRAMED_TABLE, HeldTooltip, nowColumnWidth, Run, TableAtCut, TextLink } from '../look';
+import {
+  CopyId,
+  CutFrame,
+  FRAMED_ROW,
+  FRAMED_TABLE,
+  HeldTooltip,
+  noteColumnWidth,
+  nowColumnWidth,
+  Run,
+  TableAtCut,
+  TextLink,
+} from '../look';
 
 /** A column's heading, in the look's small caps. */
 const HEAD = 'uppercase';
@@ -72,9 +83,10 @@ const RUN_ROOM = 320;
 /**
  * The runs in flight, as the kit's dense table in the look's cut frame, quiet, in two columns: each judged run the run part at md as a
  * row (`Run`, `layout="row"`) — on the left its title, its id with its factory / workflow and labels, and its time at work at `asOf` and
- * its cost, each with its breakdown over it, beside the title what it waits on; on the right its steps' graph, each node a button that
- * opens its step's card, with how many of `among` wait on it. The right column is as wide as the widest graph of the list
- * (`nowColumnWidth`) and no wider, with its marks beside it, so the columns line up. Narrower than its columns, the table scrolls
+ * its cost, each with its breakdown over it, beside the title what it waits on, in a column as wide as the widest note
+ * (`noteColumnWidth`); on the right its steps' graph, each node a button that opens its step's card, with how many of `among` wait on it.
+ * The right column is as wide as the widest graph of the list (`nowColumnWidth`) and no wider, with its marks beside it, so the columns
+ * line up. Narrower than its columns, the table scrolls
  * sideways inside its frame. A run the list could not judge is a row of its own (`UnjudgedRow`). A judged row's actions
  * open by right-click, a long press or the keyboard's menu key (`RunActions`).
  */
@@ -87,7 +99,9 @@ export function FlightTable({
   among: readonly ListedRun[];
   asOf: Date;
 }) {
-  const graphWidth = nowColumnWidth(runs.filter(judged), among);
+  const shown = runs.filter(judged);
+  const graphWidth = nowColumnWidth(shown, among);
+  const noteWidth = noteColumnWidth(shown);
   return (
     <CutFrame size={24}>
       <TableAtCut data-table-box>
@@ -113,7 +127,16 @@ export function FlightTable({
             <TableBody>
               {runs.map((run) =>
                 judged(run) ? (
-                  <Run key={run.id} run={run} size="md" layout="row" asOf={asOf} among={among} wrap={previewBar(run, asOf)} />
+                  <Run
+                    key={run.id}
+                    run={run}
+                    size="md"
+                    layout="row"
+                    asOf={asOf}
+                    among={among}
+                    noteWidth={noteWidth}
+                    wrap={previewBar(run, asOf)}
+                  />
                 ) : (
                   <UnjudgedRow key={run.id} run={run} />
                 ),

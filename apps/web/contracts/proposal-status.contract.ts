@@ -1,8 +1,8 @@
 /**
  * What a proposal's page says of where it stands (apps/web, src/lib/proposalStatus.ts), in its Status box beside the diffs and above
  * them where the page is narrow: `statusBoxOf`, the box's heading and its hue, and whether it says the proposal applies when the run
- * that proposed it ends well; and `foldedOpen`, whether an object's fold in the short list of changes stands open as the narrow page or her chat first draws it. Which of
- * Approve, Decline and Propose undo the box holds is objects' `PROPOSAL_OFFERS`, not this.
+ * that proposed it ends well; and `foldedOpen`, whether an object's fold in the short list of changes stands open as the narrow
+ * page or her chat first draws it. Which of Approve, Decline and Propose undo the box holds is objects' `PROPOSAL_OFFERS`, not this.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { AccessChange, ApplyAt, ProposalPhase } from 'objects';
@@ -57,7 +57,7 @@ const foldedOpenSpec = spec<(facts: FoldFacts) => boolean>({
     },
     foldsEveryOther: {
       description: 'Every other object stands folded: one that does not widen access, and any object once the proposal no longer waits',
-      condition: ({ input: [facts], output }) => facts.phase === 'waiting' && facts.access === 'widens' ? true : !output,
+      condition: ({ input: [facts], output }) => (facts.phase === 'waiting' && facts.access === 'widens' ? true : !output),
     },
   },
 });

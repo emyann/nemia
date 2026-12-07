@@ -7,7 +7,7 @@
  * asked of the network, so the part draws the state the story names.
  */
 import { QueryClient } from '@tanstack/react-query';
-import { PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
+import { OWNER_USER, PROPOSAL_OFFERS, type Proposal, type ProposalPhase } from 'objects';
 import type { InboxEntry } from '../../src/lib/api/inbox';
 import { definitionNowKey } from '../../src/lib/api/proposals';
 
@@ -42,7 +42,8 @@ export const proposal = (name: string, phase: ProposalPhase, widens = false) => 
   status: {
     phase,
     proposedBy: { agent: 'nemia' },
-    ...(PROPOSAL_OFFERS[phase].approve ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
+    ...(PROPOSAL_OFFERS[phase].approve || phase === 'declined' ? {} : { approvedBy: { by: 'person' as const, at: AT } }),
+    ...(phase === 'declined' ? { declinedBy: { user: OWNER_USER, at: AT } } : {}),
     changes: [{ resource: 'hires', name: 'build.plan', verb: 'update', access: widens ? 'widens' : 'same' }],
     widens,
   },
@@ -332,3 +333,143 @@ export const definitionsNow = [
   [definitionNowKey(FACTORY, 'Workflow', 'build'), BUILD_NOW],
   [definitionNowKey(FACTORY, 'Agent', 'implementer'), AGENT_NOW],
 ] as const;
+
+/**
+ * A proposal that applies when the run that proposed it ends well, approved and not yet applied: Decline is all it offers, and its box
+ * links the run.
+ * @param name The proposal's name.
+ */
+export const runEnds = (name: string) => {
+  const base = proposal(name, 'approved');
+  return {
+    ...base,
+    spec: { ...base.spec, applyAt: 'run-end' },
+    status: { ...base.status, proposedBy: { agent: 'grace', run: 'board-a-story-r2d2', step: 'implement' } },
+  } satisfies Proposal;
+};
+
+/**
+ * A proposal that failed to apply, with the machinery's sentence.
+ * @param name The proposal's name.
+ */
+export const failedToApply = (name: string) => {
+  const base = proposal(name, 'failed');
+  return { ...base, status: { ...base.status, message: 'build moved to revision 9 while this applied: nothing was written.' } } satisfies Proposal;
+};
+
+/** Fifteen lines of the factory's rules as they stand. */
+const RULES_LONG = Array.from({ length: 15 }, (_, i) => `Rule ${i + 1}: keep to what the change is for.`).join('\n');
+
+/**
+ * A workflow whose steps carry `bodies`, each a step named for its place.
+ * @param names The steps' names.
+ * @param bodies Each step's body.
+ * @param keys The keys of the step `implement`, where it has some.
+ */
+const stepsSpec = (names: readonly string[], bodies: readonly string[], keys: Record<string, unknown> = {}) => ({
+  steps: names.map((name, at) => ({ name, keys: name === 'implement' ? { agent: 'grace', ...keys } : { agent: 'seldon' }, body: bodies[at] ?? '' })),
+});
+
+/** Seven lines a step body grows by. */
+const SEVEN = Array.from({ length: 7 }, (_, i) => `Read it again: step ${i + 1}.`).join('\n');
+
+/** Build's and quick's steps as `rulesMoved` found them. */
+const MOVED_NOW = {
+  build: stepsSpec(['plan', 'implement', 'review'], ['Write the plan.', 'Build the change.', 'Review the change.']),
+  quick: stepsSpec(['implement', 'review'], ['Build the change.', 'Review the change.']),
+};
+
+/**
+ * A proposal like person-dplyg, applied: the factory's rules cut from fifteen lines to one, build's three step bodies and quick's two
+ * grown by seven lines, each kept as it stood (`status.before`) with its revisions, so it offers its undo.
+ * @param name The proposal's name.
+ */
+export const rulesMoved = (name: string) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Proposal',
+    metadata: { name, namespace: FACTORY, creationTimestamp: AT, resourceVersion: `${name}-1` },
+    spec: {
+      objects: [
+        { kind: 'Factory', verb: 'update', metadata: { name: FACTORY, resourceVersion: 'factory-3' }, spec: { rules: 'Read RULES.md before you start.' } },
+        {
+          kind: 'Workflow',
+          verb: 'update',
+          metadata: { name: 'build', namespace: FACTORY, resourceVersion: 'build-7' },
+          spec: stepsSpec(['plan', 'implement', 'review'], ['Write the plan.', 'Build the change.', 'Review the change.'].map((b) => `${b}\n${SEVEN}`)),
+        },
+        {
+          kind: 'Workflow',
+          verb: 'update',
+          metadata: { name: 'quick', namespace: FACTORY, resourceVersion: 'quick-2' },
+          spec: stepsSpec(['implement', 'review'], ['Build the change.', 'Review the change.'].map((b) => `${b}\n${SEVEN}`)),
+        },
+      ],
+      title: 'The rules live in RULES.md, and each step reads it first',
+      body: 'Every step was told the rules in its own words, and they drifted.\n\n- The rules are one file now.\n- Each step reads it before it starts.',
+    },
+    status: {
+      phase: 'applied',
+      proposedBy: { agent: 'nemia' },
+      approvedBy: { by: 'person' as const, user: OWNER_USER, at: AT },
+      changes: [
+        { resource: 'factories', name: FACTORY, verb: 'update', access: 'same' },
+        { resource: 'workflows', name: 'build', verb: 'update', access: 'same' },
+        { resource: 'workflows', name: 'quick', verb: 'update', access: 'same' },
+      ],
+      widens: false,
+      before: [
+        { kind: 'Factory' as const, metadata: { name: FACTORY, resourceVersion: 'factory-3' }, spec: { rules: RULES_LONG } },
+        { kind: 'Workflow' as const, metadata: { name: 'build', resourceVersion: 'build-7' }, spec: MOVED_NOW.build },
+        { kind: 'Workflow' as const, metadata: { name: 'quick', resourceVersion: 'quick-2' }, spec: MOVED_NOW.quick },
+      ],
+      revisions: ['factories/nemia@4', 'workflows/build@8', 'workflows/quick@3'],
+    },
+  }) satisfies Proposal;
+
+/** Six tools a step may not use, and the seven that replace them. */
+const DENIED_NOW = ['Bash(git push *)', 'Bash(gh *)', 'WebFetch', 'WebSearch', 'Task', 'NotebookEdit'];
+const DENIED_NEXT = ['Bash(git push *)', 'Bash(git merge *)', 'Bash(rm -rf *)', 'Bash(curl *)', 'Bash(ssh *)', 'WebFetch', 'Task'];
+
+/** An implement step's body as it stands: four lines. */
+const IMPLEMENT_NOW = 'Build the change.\nRead the spec.\nSay what you did.\nSign off.';
+
+/** The same body with its last three lines replaced by ten. */
+const IMPLEMENT_NEXT = `Build the change.\n${Array.from({ length: 10 }, (_, i) => `Check ${i + 1} before you sign off.`).join('\n')}`;
+
+/**
+ * A proposal like person-w14y1, waiting and widening access: the implement step of build and of quick, its refused tools six out and
+ * seven in, its body ten lines added and three removed.
+ * @param name The proposal's name.
+ */
+export const implementWidened = (name: string) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'Proposal',
+    metadata: { name, namespace: FACTORY, creationTimestamp: AT, resourceVersion: `${name}-1` },
+    spec: {
+      objects: ['build', 'quick'].map((workflow) => ({
+        kind: 'Workflow' as const,
+        verb: 'update' as const,
+        metadata: { name: workflow, namespace: FACTORY, resourceVersion: `${workflow}-5` },
+        spec: stepsSpec(['implement'], [IMPLEMENT_NEXT], { disallowedTools: DENIED_NEXT }),
+      })),
+      title: 'The implement step refuses what it never needed, and checks before it signs off',
+      body: 'It refused six tools and needed none of them.\n\n- Seven others are refused instead.\n- It checks its work before it signs off.',
+    },
+    status: {
+      phase: 'waiting',
+      proposedBy: { agent: 'grace', run: 'board-a-story-r2d2', step: 'implement' },
+      changes: [
+        { resource: 'workflows', name: 'build', verb: 'update', access: 'widens' },
+        { resource: 'workflows', name: 'quick', verb: 'update', access: 'widens' },
+      ],
+      widens: true,
+    },
+  }) satisfies Proposal;
+
+/** The definitions `implementWidened` changes as they stand now, which replace `definitionsNow`' build where seeded after it. */
+export const widenedNow = ['build', 'quick'].map(
+  (workflow) =>
+    [definitionNowKey(FACTORY, 'Workflow', workflow), stepsSpec(['implement'], [IMPLEMENT_NOW], { disallowedTools: DENIED_NOW })] as const,
+);

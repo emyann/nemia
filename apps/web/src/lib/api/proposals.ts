@@ -1,9 +1,9 @@
 /**
  * A factory's proposals, as the board reads and judges them (`apps/api/src/proposals/`): the factory's proposals
  * (`proposalsQuery`) and those that wait (`waitingProposalsQuery`), each a row of the list's `Table` (`ProposalRow`), none of its objects,
- * so the list reads whatever their number and size; one proposal whole (`proposalQuery`), its approval and its decline, the
- * person's; and a definition a proposal changes as it stands now (`definitionNowQuery`), which its diff reads until it applies. The
- * board sends no session token, so every write is the person's.
+ * so the list reads whatever their number and size; one proposal whole (`proposalQuery`), its approval, its decline and the
+ * proposal of its undo, the person's; and a definition a proposal changes as it stands now (`definitionNowQuery`), which its diff
+ * reads until it applies. The board sends no session token, so every write is the person's.
  */
 import { queryOptions } from '@tanstack/react-query';
 import { Schema } from 'effect';
@@ -129,6 +129,13 @@ export const approveProposal = (factory: string, name: string) => proposals.appr
  * @param name The proposal's name.
  */
 export const declineProposal = (factory: string, name: string) => proposals.decline(factory, name);
+
+/**
+ * Propose the undo of the applied proposal `name` of `factory`, the person's: the new proposal, waiting. Rejects with a `WriteRefusal`.
+ * @param factory The factory's name.
+ * @param name The applied proposal's name.
+ */
+export const undoProposal = (factory: string, name: string) => proposals.undo(factory, name);
 
 /**
  * The parts of the factory `name` a proposal of it may change, as they stand now, in the shape the proposal carries them: its workflows

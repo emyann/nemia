@@ -17,6 +17,7 @@ export {
   CONTEXT_LINES,
   countedAgainst,
   fieldChanges,
+  fieldLines,
   listItems,
   objectLines,
   proposedOf,

@@ -637,11 +637,8 @@ export const proposalIn = (phase: import('objects').ProposalPhase, widens: boole
   }) satisfies import('objects').Proposal;
 
 /** `element` rendered with the proposal `proposal` read already, as the page's loader leaves it. */
-export async function withProposal(proposal: import('objects').Proposal, element: Parameters<typeof renderToStaticMarkup>[0]) {
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const client = new QueryClient();
-  client.setQueryData(['proposal', 'acme', 'nemia-ab12c'], proposal);
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client }, element));
+export async function withProposal(proposal: import('objects').Proposal, element: Parameters<typeof routedWith>[0]) {
+  return routedWith(element, [[['proposal', 'acme', 'nemia-ab12c'], proposal]]);
 }
 
 /**

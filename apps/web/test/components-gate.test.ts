@@ -995,15 +995,17 @@ test('a proposal the api says is not there (404) is said so, and one it could no
   const { ProposalCard } = await import('../src/components/gate/ProposalCard.tsx');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { ReadRefusal } = await import('../src/lib/api/read.ts');
+  const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } = await import('@tanstack/react-router');
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const failed = (error: Error) => {
     const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
     client
       .getQueryCache()
       .build(client, { queryKey: ['proposal', 'acme', 'nemia-ab12c'] })
       .setState({ status: 'error', error, fetchStatus: 'idle' });
-    return renderToStaticMarkup(
-      createElement(QueryClientProvider, { client }, createElement(ProposalCard, { factory: 'acme', name: 'nemia-ab12c' })),
-    );
+    const view = createElement(QueryClientProvider, { client }, createElement(ProposalCard, { factory: 'acme', name: 'nemia-ab12c' }));
+    // oxlint-disable-next-line react/no-children-prop -- createElement's type wants `children` among the props; a .ts file has no JSX.
+    return renderToStaticMarkup(createElement(RouterContextProvider, { router, children: view }));
   };
   assert.match(failed(new ReadRefusal('no such proposal', 404)), /data-no-proposal="nemia-ab12c"/);
   const down = failed(new ReadRefusal('the api is down', 502));
@@ -1014,7 +1016,14 @@ test('a proposal the api says is not there (404) is said so, and one it could no
 test('a proposal shows its phase, its widens mark, its changes and the buttons its phase takes', async () => {
   const { ProposalCard } = await import('../src/components/gate/ProposalCard.tsx');
   const card = createElement(ProposalCard, { factory: 'acme', name: 'nemia-ab12c' });
-  const waiting = await withProposal(proposalIn('waiting', true), card);
+  const hire = {
+    kind: 'Hire' as const,
+    verb: 'update' as const,
+    metadata: { name: 'build.plan', namespace: 'acme' },
+    spec: { workflow: 'build', step: 'plan', agent: 'seldon' },
+  };
+  const waitingProposal = proposalIn('waiting', true);
+  const waiting = await withProposal({ ...waitingProposal, spec: { ...waitingProposal.spec, objects: [hire] } }, card);
   assert.match(waiting, /data-proposal-phase="waiting"/);
   assert.match(waiting, /data-proposal-widens/);
   assert.match(waiting, /data-proposal-change="hires\/build.plan"/);
@@ -1028,8 +1037,25 @@ test('a proposal shows its phase, its widens mark, its changes and the buttons i
   assert.doesNotMatch(applied, /data-proposal-approve=|data-proposal-decline=/);
   assert.match(applied, />applied</);
   assert.match(applied, /data-proposal-approver/);
-  assert.match(waiting, /data-proposal-widens[^>]*ring-yours/, 'waiting, the mark says it is yours to judge');
-  assert.doesNotMatch(applied, /yours/, 'judged, nothing of it says it waits on you');
+  assert.match(applied, /data-proposal-undo/, 'an applied proposal offers its undo');
+  assert.doesNotMatch(waiting, /data-proposal-undo/);
+  assert.match(
+    waiting,
+    /data-proposal-widens[^>]*data-meaning="yours"|data-meaning="yours"[^>]*data-proposal-widens/,
+    'waiting, the mark says it is yours to judge',
+  );
+  assert.doesNotMatch(applied, /data-meaning="yours"/, 'judged, nothing of it says it waits on you');
+});
+
+test('a declined proposal names who declined it, and offers nothing to press', async () => {
+  const { ProposalCard } = await import('../src/components/gate/ProposalCard.tsx');
+  const declined = {
+    ...proposalIn('declined', false),
+    status: { ...proposalIn('declined', false).status, declinedBy: { user: 'operator', at: '2026-11-06T10:05:00Z' } },
+  };
+  const html = await withProposal(declined, createElement(ProposalCard, { factory: 'acme', name: 'nemia-ab12c' }));
+  assert.match(html, /data-proposal-decliner[^>]*>operator</);
+  assert.doesNotMatch(html, /data-proposal-approve=|data-proposal-decline=|data-proposal-undo/);
 });
 
 test('a proposal one user proposed and approved shows both by that user, outright: proposed by operator, approved by operator', async () => {

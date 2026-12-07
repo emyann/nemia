@@ -1,60 +1,62 @@
 /**
- * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a copy.
- * Its phase in the person's words (`PROPOSAL_WORDS`), a *Widens access* mark where the machinery says it widens, each object it changes
- * (resource, name, verb, and what it does to access) over the diff of its fields (`ProposalDiff`), its title and body,
- * who proposed it and who approved
- * it, the machinery's message as it comes, and Approve and Decline wherever the api takes them (`PROPOSAL_OFFERS`). The board sends no
- * session token, so a click is the person's: the answer is set as the proposal's own read, and the factory's list is read again; a
- * decline, which takes the proposal out of what waits, is said in the frame's snackbar.
+ * A factory's proposal, as its page draws it and as her chat draws it under her words (`ChatProposal`): one part, read live, never a
+ * copy, in the `form` it is given. The page (`page`) is the trail's, then one line of who proposed and who judged it, its title, its
+ * body as Markdown and its objects as chips, then two columns of the part's own width: each object's diff (`ProposalDiff`), and a sticky
+ * aside of the Status box, the contents of the changes, its revisions and its name. Under 960 px of its own width it stacks: who
+ * proposed it, the text, the changes folded, the decision, each diff, and the facts. The chat (`chat`) is that stack at its narrowest in a
+ * frame the Status box's hue edges: the title, each object folded, the decision, and a link to the whole diff. The Status box says only
+ * what the record holds (`statusBoxOf`, `PROPOSAL_WORDS`, the machinery's message), with Approve and Decline wherever the api takes
+ * them (`PROPOSAL_OFFERS`) and Propose undo once it applied. The board sends no session token, so a click is the person's: the answer
+ * is set as the proposal's own read, and the factory's list is read again; a decline is said in the frame's snackbar, and an undo opens
+ * the proposal it made.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  OWNER_USER,
-  PROPOSAL_OFFERS,
-  type AccessChange,
-  type ChangeVerb,
-  type Proposal,
-  type ProposalChange,
-  type ProposalOffers,
-} from 'objects';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useNavigate } from '@tanstack/react-router';
+import { Undo2 } from 'lucide-react';
+import { OWNER_USER, PROPOSAL_OFFERS, countedAgainst, type Proposal, type ProposalOffers } from 'objects';
 import { Instant } from '@/components/time/Instant';
-import { Pending, CutPress } from '@/components/look';
-import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey } from '@/lib/api/proposals';
-import { readGone } from '@/lib/api/gone';
-import { ink } from '@/lib/meaning';
-import { widensHue } from '@/lib/proposals';
-import { cn } from '@/lib/utils';
-import { sayWritten } from '@/lib/written';
-import { ProposalDiff } from './ProposalDiff';
-import { ProposalTags } from './ProposalTags';
-import { Reading, ReadingLines } from '@/components/look';
-import { Button, Card, CardContent, Skeleton, Title } from '@/components/ui/ds';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { CutFrame, CutPress, Glyph, ObjectChip, OutcomeTag, Pending, Reading, ReadingLines, TextLink, WidensMark } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-
-/** What a change does to its object, in the person's words. */
-const VERB_WORDS: Record<ChangeVerb, string> = { create: 'makes', update: 'changes', delete: 'removes' };
-
-/** What a change does to access, in the person's words. */
-const ACCESS_WORDS: Record<AccessChange, string> = {
-  widens: 'widens access',
-  narrows: 'narrows access',
-  same: 'access unchanged',
-};
+import { Markdown } from '@/components/markdown/Markdown';
+import { Body, Button, Label, Skeleton, Title } from '@/components/ui/ds';
+import { approveProposal, declineProposal, proposalKey, proposalQuery, proposalsKey, undoProposal } from '@/lib/api/proposals';
+import { readGone } from '@/lib/api/gone';
+import { statusBoxOf } from '@/lib/proposalStatus';
+import { useProposalFields, type ProposalFields } from '@/lib/useProposalFields';
+import { PROPOSAL_WORDS } from '@/lib/words';
+import { sayWritten } from '@/lib/written';
+import { ChangesContents, ChangesFolded } from './ProposalChanges';
+import { ProposalDiff } from './ProposalDiff';
 
 /** Which judgement a click asked for. */
-type Judgement = 'approve' | 'decline';
+type Judgement = 'approve' | 'decline' | 'undo';
 
-/** The proposal `name` of the factory `factory`, read live, with Approve and Decline where its phase takes them. */
-export function ProposalCard({ factory, name }: { factory: string; name: string }) {
+/** The form the part is drawn in: the proposal's page, or her chat's narrow card. */
+export type ProposalForm = 'page' | 'chat';
+
+/**
+ * The proposal `name` of the factory `factory`, read live, in `form`, with Approve, Decline and Propose undo where its phase takes them.
+ * @param props.factory The factory's name.
+ * @param props.name The proposal's name.
+ * @param props.form The page's form by default, or the chat's.
+ */
+export function ProposalCard({ factory, name, form = 'page' }: { factory: string; name: string; form?: ProposalForm }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: proposal, error } = useQuery(proposalQuery(factory, name));
   const judge = useMutation({
-    mutationFn: (asked: Judgement) => (asked === 'approve' ? approveProposal(factory, name) : declineProposal(factory, name)),
+    mutationFn: (asked: Judgement) =>
+      asked === 'approve'
+        ? approveProposal(factory, name)
+        : asked === 'decline'
+          ? declineProposal(factory, name)
+          : undoProposal(factory, name),
     onSuccess: (now, asked) => {
-      queryClient.setQueryData(proposalKey(factory, name), now);
+      queryClient.setQueryData(proposalKey(factory, now.metadata.name), now);
       if (asked === 'decline') sayWritten('declined', name);
       void queryClient.invalidateQueries({ queryKey: proposalsKey(factory) });
+      if (asked === 'undo') void navigate({ to: '/factories/$factory/proposals/$name', params: { factory, name: now.metadata.name } });
     },
   });
   if (!proposal) {
@@ -95,6 +97,7 @@ export function ProposalCard({ factory, name }: { factory: string; name: string 
     <ProposalView
       factory={factory}
       proposal={proposal}
+      form={form}
       judging={judge.isPending ? judge.variables : undefined}
       refused={judge.error?.message ?? null}
       onJudge={ask}
@@ -102,45 +105,76 @@ export function ProposalCard({ factory, name }: { factory: string; name: string 
   );
 }
 
-/** One change of a proposal: its object, what it does to it and what it does to access, over the diff of its fields (`ProposalDiff`). */
-function ChangeRow({ factory, change, proposal }: { factory: string; change: ProposalChange; proposal: Proposal }) {
-  const phase = proposal.status.phase;
-  return (
-    <li data-proposal-change={`${change.resource}/${change.name}`} data-access={change.access} className="flex min-w-0 flex-col gap-2">
-      <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body-medium">
-        <span>{VERB_WORDS[change.verb]}</span>
-        <code className="font-mono break-all">
-          {change.resource}/{change.name}
-        </code>
-        <span className={cn('text-body-small', change.access === 'widens' ? ink[widensHue(phase)] : 'text-on-surface-variant')}>
-          {ACCESS_WORDS[change.access]}
-        </span>
-      </p>
-      <ProposalDiff factory={factory} proposal={proposal} change={change} />
-    </li>
-  );
-}
+/** Who did something, and when: a label and a name in two columns that every row of the block shares, a step under its agent. */
+type Actor = { label: string; who: string; at: string; step?: { run: string; name: string } };
 
-/** Who proposed `proposal`, in words: the agent, of a run's step where one made it, else the user (`owner` where the record names none). */
+/** The agent, user or owner that proposed `proposal`, with the step of the run that it was, where a run's. */
 const proposerOf = (proposal: Proposal) => {
   const by = proposal.status.proposedBy;
-  const who = by.agent ?? by.user ?? OWNER_USER;
-  return by.run ? `${who}, in ${by.step ? `${by.step} of ` : ''}${by.run}` : who;
+  const step = by.run && by.step ? { run: by.run, name: by.step } : undefined;
+  return { label: 'Proposed', who: by.agent ?? by.user ?? OWNER_USER, at: proposal.metadata.creationTimestamp, step };
 };
 
-/** Who approved `proposal`, in words, or null while none has. */
-const approverOf = (proposal: Proposal) => {
-  const by = proposal.status.approvedBy;
-  if (!by) return null;
-  if (by.by === 'person') return by.user ?? OWNER_USER;
-  return `${by.agent ?? by.user ?? 'an agent'}, under ${by.rule ? `the rule ${by.rule}` : 'a rule you confirmed'}`;
+/** Who approved or declined `proposal`, when it has been judged. */
+const judgeOf = (proposal: Proposal) => {
+  const { approvedBy, declinedBy } = proposal.status;
+  if (declinedBy) return { label: 'Declined', who: declinedBy.agent ?? declinedBy.user ?? OWNER_USER, at: declinedBy.at };
+  if (!approvedBy) return null;
+  const who = approvedBy.by === 'person' ? (approvedBy.user ?? OWNER_USER) : (approvedBy.agent ?? approvedBy.user ?? 'an agent');
+  return { label: 'Approved', who, at: approvedBy.at };
 };
 
 /**
- * A proposal of the factory `factory` as it reads, each change over its diff, with the buttons its phase offers, `judging` the judgement
- * still out; a refusal of the last click in the api's words.
+ * Who proposed and who approved or declined, in one block: the labels share one left edge and the names another, and an agent's step
+ * stands on a line of its own under the agent, a link to the step of its run.
+ * @param props.factory The factory's name, for the step's link.
+ * @param props.proposal The proposal.
  */
-function ProposalView({
+function Who({ factory, proposal }: { factory: string; proposal: Proposal }) {
+  const rows: Actor[] = [proposerOf(proposal), judgeOf(proposal)].filter((row) => row !== null);
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+      {rows.map((row) => (
+        <div key={row.label} className="col-span-full grid grid-cols-subgrid items-baseline">
+          <Label size="small" component="dt" className="text-on-surface-variant uppercase">
+            {row.label}
+          </Label>
+          <Body size="small" component="dd" className="m-0 flex min-w-0 flex-col">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span
+                data-proposal-by={row.label === 'Proposed' ? '' : undefined}
+                data-proposal-approver={row.label === 'Approved' ? '' : undefined}
+                data-proposal-decliner={row.label === 'Declined' ? '' : undefined}
+                className="font-mono break-all"
+              >
+                {row.who}
+              </span>
+              <Instant at={row.at} className="text-on-surface-variant" />
+            </span>
+            {row.step && (
+              <span className="flex items-center gap-1 text-on-surface-variant">
+                <Glyph name="step" size={12} />
+                <TextLink
+                  to="/factories/$factory/runs/$runId/steps/$step"
+                  params={{ factory, runId: row.step.run, step: row.step.name }}
+                  className="underline underline-offset-2"
+                >
+                  {row.step.name}
+                </TextLink>
+              </span>
+            )}
+          </Body>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * The Status box: what happened, in the machinery's words, and what the person may do. Waiting and failed are edged in their hue; the run
+ * that proposes it is linked where it applies when that run ends well.
+ */
+function StatusBox({
   factory,
   proposal,
   judging,
@@ -153,66 +187,64 @@ function ProposalView({
   refused: string | null;
   onJudge: (asked: Judgement) => void;
 }) {
-  const { phase, widens, changes, message } = proposal.status;
+  const { phase, message, changes, proposedBy } = proposal.status;
+  const box = statusBoxOf({ phase, applyAt: proposal.spec.applyAt ?? 'approval' });
   const offers = PROPOSAL_OFFERS[phase];
-  const approver = approverOf(proposal);
   return (
-    <Card variant="outlined" data-proposal={proposal.metadata.name} data-proposal-phase={phase} classNames={{ content: 'gap-3' }}>
-      <CardContent
-        headline={
-          <Title size="medium" component="div" className="flex flex-wrap items-center gap-2">
-            <span className="font-mono break-all">{proposal.metadata.name}</span>
-            <ProposalTags phase={phase} widens={widens} size="medium" />
-          </Title>
-        }
-        supportingText={
-          <>
-            Proposed by <span data-proposal-by>{proposerOf(proposal)}</span>, <Instant at={proposal.metadata.creationTimestamp} />
-            {proposal.spec.applyAt === 'run-end' ? ' · applies when its run ends well' : ''}
-            {approver !== null && (
-              <>
-                {' · approved by '}
-                <span data-proposal-approver>{approver}</span>
-              </>
-            )}
-          </>
-        }
-        classNames={{ header: 'mb-0' }}
-      />
-      <p data-proposal-title className="text-body-medium">
-        {proposal.spec.title}
-      </p>
-      {proposal.spec.body && (
-        <p data-proposal-body className="text-body-medium whitespace-pre-line">
-          {proposal.spec.body}
-        </p>
-      )}
-      <ul className="flex flex-col gap-4" aria-label="What it changes">
-        {changes.map((change) => (
-          <ChangeRow key={`${change.resource}/${change.name}`} factory={factory} change={change} proposal={proposal} />
-        ))}
-      </ul>
-      {message && (
-        <p data-proposal-message className="text-body-small break-words text-on-surface-variant">
-          {message}
-        </p>
-      )}
-      <Judge offers={offers} judging={judging} refused={refused} onJudge={onJudge} />
-    </Card>
+    <CutFrame hue={box.hue} size={24}>
+      <div data-proposal-status={box.head} className="flex flex-col gap-3 p-4">
+        <Label
+          size="medium"
+          component="h2"
+          className={box.hue === 'none' ? 'text-on-surface-variant uppercase' : 'uppercase'}
+          data-meaning={box.hue === 'none' ? undefined : box.hue}
+        >
+          {box.head}
+        </Label>
+        <Body size="medium" component="p">
+          {PROPOSAL_WORDS[phase].title}
+        </Body>
+        {message && (
+          <Body
+            size="small"
+            component="p"
+            data-proposal-message
+            className={phase === 'failed' ? 'break-words text-failure' : 'break-words text-on-surface-variant'}
+          >
+            {message}
+          </Body>
+        )}
+        {box.runEnd && proposedBy.run && (
+          <Body size="small" component="p" data-proposal-run-end className="text-on-surface-variant">
+            When its run ends well:{' '}
+            <TextLink
+              to="/factories/$factory/runs/$runId"
+              params={{ factory, runId: proposedBy.run }}
+              className="underline underline-offset-2"
+            >
+              {proposedBy.run}
+            </TextLink>
+          </Body>
+        )}
+        <Judge offers={offers} count={changes.length} judging={judging} refused={refused} onJudge={onJudge} />
+      </div>
+    </CutFrame>
   );
 }
 
 /**
- * Approve and Decline as `offers` says, both off while a judgement is out (`judging`) and the one it is drawing the kit's small
- * ProgressIndicator, and a refusal of the last click in the api's words.
+ * Approve (filled) and Decline as `offers` says, and Propose undo, which proposes `count` objects back; each off while a judgement is
+ * out (`judging`), the one pressed drawing the kit's small ProgressIndicator; and a refusal of the last click in the api's words.
  */
 function Judge({
   offers,
+  count,
   judging,
   refused,
   onJudge,
 }: {
   offers: ProposalOffers;
+  count: number;
   judging: Judgement | undefined;
   refused: string | null;
   onJudge: (asked: Judgement) => void;
@@ -220,7 +252,7 @@ function Judge({
   const pending = judging !== undefined;
   return (
     <>
-      {(offers.approve || offers.decline) && (
+      {(offers.approve || offers.decline || offers.undo) && (
         <div className="flex flex-wrap gap-2">
           {offers.approve && (
             <CutPress data-proposal-approve isDisabled={pending} pending={judging === 'approve'} onPress={() => onJudge('approve')}>
@@ -238,7 +270,23 @@ function Judge({
               Decline
             </Button>
           )}
+          {offers.undo && (
+            <Button
+              data-proposal-undo
+              variant="outlined"
+              icon={judging === 'undo' ? Pending : Undo2}
+              isDisabled={pending}
+              onPress={() => onJudge('undo')}
+            >
+              Propose undo
+            </Button>
+          )}
         </div>
+      )}
+      {offers.undo && (
+        <Body size="small" colorRole="on-surface-variant" component="p">
+          Proposes {count} {count === 1 ? 'object' : 'objects'} back as they stood.
+        </Body>
       )}
       {refused !== null && (
         <Alert variant="destructive" data-proposal-refused>
@@ -247,5 +295,186 @@ function Judge({
         </Alert>
       )}
     </>
+  );
+}
+
+/** The revisions it made and its name, as a list of facts. */
+function Facts({ proposal }: { proposal: Proposal }) {
+  const revisions = proposal.status.revisions ?? [];
+  return (
+    <dl data-proposal-facts className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+      <Label size="small" component="dt" className="text-on-surface-variant uppercase">
+        Revisions
+      </Label>
+      <Body size="small" component="dd" className="m-0 font-mono break-all">
+        {revisions.length > 0 ? revisions.join(', ') : 'none'}
+      </Body>
+      <Label size="small" component="dt" className="text-on-surface-variant uppercase">
+        Name
+      </Label>
+      <Body size="small" component="dd" className="m-0 font-mono break-all">
+        {proposal.metadata.name}
+      </Body>
+    </dl>
+  );
+}
+
+/** The chips of the objects the proposal changes, with counts where the list carries them for its phase (`countedAgainst`). */
+function Chips({ proposal, entries }: { proposal: Proposal; entries: readonly ProposalFields[] }) {
+  const { phase, before } = proposal.status;
+  const counted = countedAgainst({ phase, beforeKept: before !== undefined }) !== 'none';
+  return (
+    <div data-proposal-chips className="flex flex-wrap gap-2">
+      {entries.map(({ change, object, lines, read }) =>
+        object ? (
+          <span
+            key={`${change.resource}/${change.name}`}
+            data-proposal-change={`${change.resource}/${change.name}`}
+            data-access={change.access}
+          >
+            <ObjectChip
+              kind={object.kind}
+              name={change.name}
+              phase={phase}
+              verb={change.verb}
+              access={change.access}
+              counts={counted && read === 'ready' ? lines : undefined}
+            />
+          </span>
+        ) : null,
+      )}
+    </div>
+  );
+}
+
+/** A section's heading: its word, small and quiet. */
+const sectionHead = (word: string) => (
+  <Label size="medium" component="h2" className="text-on-surface-variant uppercase">
+    {word}
+  </Label>
+);
+
+type ViewProps = {
+  factory: string;
+  proposal: Proposal;
+  judging: Judgement | undefined;
+  refused: string | null;
+  onJudge: (asked: Judgement) => void;
+};
+
+/** The chat's form: its Status box's hue edges a frame holding the title, the folds, the decision and a link to the page. */
+function ProposalChat({ factory, proposal, judging, refused, onJudge, entries }: ViewProps & { entries: readonly ProposalFields[] }) {
+  const { phase } = proposal.status;
+  const box = statusBoxOf({ phase, applyAt: proposal.spec.applyAt ?? 'approval' });
+  return (
+    <div
+      className="@container/proposal min-w-0"
+      data-proposal={proposal.metadata.name}
+      data-proposal-phase={phase}
+      data-proposal-form="chat"
+    >
+      <CutFrame hue={box.hue} size={24}>
+        <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <OutcomeTag phase={phase} />
+            {proposal.status.widens && <WidensMark phase={phase} data-proposal-widens="" />}
+          </div>
+          <Body size="medium" component="p" data-proposal-title className="line-clamp-3">
+            {proposal.spec.title}
+          </Body>
+          <ChangesFolded proposal={proposal} entries={entries} />
+          <Judge
+            offers={PROPOSAL_OFFERS[phase]}
+            count={proposal.status.changes.length}
+            judging={judging}
+            refused={refused}
+            onJudge={onJudge}
+          />
+          <TextLink
+            to="/factories/$factory/proposals/$name"
+            params={{ factory, name: proposal.metadata.name }}
+            data-proposal-whole
+            className="underline underline-offset-2"
+          >
+            Read the whole diff
+          </TextLink>
+        </div>
+      </CutFrame>
+    </div>
+  );
+}
+
+/** The page's head and text: its outcome and who judged it, then its title and its body as Markdown. */
+function ProposalText({ factory, proposal }: { factory: string; proposal: Proposal }) {
+  const { phase, widens } = proposal.status;
+  return (
+    <>
+      <header data-proposal-section="head" className="order-1 col-span-full flex min-w-0 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <OutcomeTag phase={phase} />
+          {widens && <WidensMark phase={phase} data-proposal-widens="" />}
+        </div>
+        <Who factory={factory} proposal={proposal} />
+      </header>
+      <section data-proposal-section="text" className="order-2 col-span-full flex min-w-0 flex-col gap-3">
+        <Title size="large" component="h1" data-proposal-title>
+          {proposal.spec.title}
+        </Title>
+        {proposal.spec.body && (
+          <div data-proposal-body>
+            <Markdown>{proposal.spec.body}</Markdown>
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
+/**
+ * A proposal as `form` draws it: the chat's card, or the page, whose `data-proposal-section` blocks (head, text, changes, decision,
+ * diffs, facts) stack in the order the narrow page lists them, and stand in two columns of a grid of the part's own width,
+ * `@container/proposal`, from 960 px.
+ */
+function ProposalView({ form, ...props }: ViewProps & { form: ProposalForm }) {
+  const { factory, proposal } = props;
+  const entries = useProposalFields(factory, proposal);
+  if (form === 'chat') return <ProposalChat {...props} entries={entries} />;
+  const { phase } = proposal.status;
+  return (
+    <div
+      data-proposal={proposal.metadata.name}
+      data-proposal-phase={phase}
+      data-proposal-form="page"
+      className="@container/proposal grid min-w-0 grid-cols-1 gap-x-8 gap-y-6 @min-[960px]/proposal:grid-cols-[minmax(0,1fr)_300px]"
+    >
+      <ProposalText factory={factory} proposal={proposal} />
+      <section data-proposal-section="changes" className="order-3 col-span-full flex min-w-0 flex-col gap-3">
+        {sectionHead('Changes')}
+        <Chips proposal={proposal} entries={entries} />
+        <div className="@min-[960px]/proposal:hidden">
+          <ChangesFolded proposal={proposal} entries={entries} />
+        </div>
+      </section>
+      <div
+        data-proposal-section="diffs"
+        className="order-5 flex min-w-0 flex-col gap-4 @min-[960px]/proposal:col-start-1 @min-[960px]/proposal:row-start-4"
+      >
+        {entries.map((entry) => (
+          <ProposalDiff key={`${entry.change.resource}/${entry.change.name}`} proposal={proposal} entry={entry} />
+        ))}
+      </div>
+      <aside className="contents @min-[960px]/proposal:sticky @min-[960px]/proposal:top-4 @min-[960px]/proposal:col-start-2 @min-[960px]/proposal:row-start-4 @min-[960px]/proposal:flex @min-[960px]/proposal:flex-col @min-[960px]/proposal:gap-6 @min-[960px]/proposal:self-start">
+        <div data-proposal-section="decision" className="order-4">
+          <StatusBox {...props} />
+        </div>
+        <div className="hidden flex-col gap-2 @min-[960px]/proposal:flex">
+          {sectionHead('Changes')}
+          <ChangesContents proposal={proposal} entries={entries} />
+        </div>
+        <div data-proposal-section="facts" className="order-6">
+          <Facts proposal={proposal} />
+        </div>
+      </aside>
+    </div>
   );
 }

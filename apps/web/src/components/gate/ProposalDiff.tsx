@@ -1,149 +1,139 @@
 /**
- * What a proposal changes in one definition, drawn under the line its card gives it (`ProposalCard`): each field that differs under its
- * path in words, its lines diffed with a few lines of context (`fieldChanges`), drawn by the look's `DiffLines` in green and rose, the
- * words that changed inside a line on a stronger band. A list of tools is read as a set, what entered and what left, with its lines a
- * press away. The side it is set against is the definition as it stood before the proposal applied (`status.before`) once it has, and
- * until then the definition as it stands now, read live (`definitionNowQuery`); one the proposal makes is all added, one it removes all
- * removed. A change that widens access is edged in the proposal's widening hue (`widensHue`).
+ * What a proposal changes in one definition, drawn on the proposal's page (`ProposalCard`): the object in a frame of its own, its kind,
+ * name and counts over each field that differs under its path in words, its lines diffed with a few lines of context (`fieldChanges`)
+ * and drawn by the look's `DiffLines` in green and rose, the words that changed inside a line on a stronger band. A list of tools is
+ * read as a set, what entered and what left, with its lines a press away. What it is set against, and when the read is out, is
+ * `useProposalFields`'s. Each object and each field has an id (`diffId`) the page's contents list jumps to. A change that widens access
+ * says so with the look's mark, in the proposal's widening hue (`widensHue`); a stale proposal says at its diffs that they are against
+ * what the object was.
  */
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import {
-  RESOURCE_PLURALS,
-  fieldChanges,
-  proposedOf,
-  type ChangeVerb,
-  type FieldChange,
-  type Proposal,
-  type ProposalChange,
-  type ProposedObject,
-} from 'objects';
+import type { FieldChange, Proposal, ProposalChange } from 'objects';
+import { fieldLines } from 'objects';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
-import { DiffCount, DiffLines, ReadingLines, Reading } from '@/components/look';
-import { Body, Button } from '@/components/ui/ds';
-import { definitionNowQuery } from '@/lib/api/proposals';
-import { edged } from '@/lib/meaning';
+import { CutFrame, DiffCount, DiffLines, Reading, ReadingLines, WidensMark } from '@/components/look';
+import { Body, Button, Disclosure, DisclosurePanel, DisclosureTrigger, Label } from '@/components/ui/ds';
 import { markedRows } from '@/lib/diffRows';
-import { widensHue } from '@/lib/proposals';
-import { cn } from '@/lib/utils';
+import type { ProposalFields } from '@/lib/useProposalFields';
 
-/** How many lines of `kind` a field's diff holds. */
-const countOf = (field: FieldChange, kind: 'added' | 'removed') => field.lines.filter((line) => line.kind === kind).length;
+/**
+ * The id of the diff of `change`, or of its field number `field` where one is given: where the page's contents list jumps to.
+ * @param change The change.
+ * @param field The field's place among the change's fields; none for the object.
+ */
+export const diffId = (change: ProposalChange, field?: number) =>
+  `diff-${change.resource}-${change.name}${field === undefined ? '' : `-${field}`}`;
 
 /** The words over a set: how many tools entered, how many left, how many stayed. */
 const setWords = (set: NonNullable<FieldChange['set']>) => `${set.entered.length} in, ${set.left.length} out, ${set.kept} kept`;
 
-/** One field's diff: its path with its counts, then its lines; a list of tools as a set, its lines a press away. */
-function FieldDiff({ field }: { field: FieldChange }) {
+/** One field's diff: its path with its counts as a fold, open at first; a list of tools as a set, its lines a press away. */
+function FieldDiff({ change, field, at }: { change: ProposalChange; field: FieldChange; at: number }) {
   const [lines, setLines] = useState(false);
   const set = field.set;
+  const counts = fieldLines(field);
   return (
-    <section data-diff-field={field.path} className="border border-outline-variant">
-      <Body size="small" component="h3" className="flex items-baseline justify-between gap-2 px-2 py-1">
-        <span className="min-w-0 break-all font-mono">{field.path}</span>
-        <DiffCount added={set ? set.entered.length : countOf(field, 'added')} removed={set ? set.left.length : countOf(field, 'removed')} />
-      </Body>
-      {set && (
-        <Body
-          size="small"
-          colorRole="on-surface-variant"
-          component="div"
-          className="flex items-center justify-between gap-2 border-t border-outline-variant px-2 py-1"
-        >
-          <span data-diff-set>{setWords(set)}</span>
-          <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
-            {lines ? 'Hide the lines' : 'Show it as lines'}
-          </Button>
-        </Body>
-      )}
-      {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={markedRows(field.lines)} />}
+    <section id={diffId(change, at)} data-diff-field={field.path} className="scroll-mt-4 border-t border-outline-variant">
+      <Disclosure defaultExpanded>
+        <DisclosureTrigger className="min-h-9 px-3" trailing={<DiffCount added={counts.added} removed={counts.removed} />}>
+          <Body size="small" component="span" className="font-mono break-all">
+            {field.path}
+          </Body>
+        </DisclosureTrigger>
+        <DisclosurePanel isUnstyled>
+          {set && (
+            <Body
+              size="small"
+              colorRole="on-surface-variant"
+              component="div"
+              className="flex items-center justify-between gap-2 border-t border-outline-variant px-3 py-1"
+            >
+              <span data-diff-set>{setWords(set)}</span>
+              <Button variant="text" size="xsmall" onPress={() => setLines(!lines)}>
+                {lines ? 'Hide the lines' : 'Show it as lines'}
+              </Button>
+            </Body>
+          )}
+          {set && !lines ? <DiffLines rows={set.rows} numbered={false} /> : <DiffLines rows={markedRows(field.lines)} />}
+        </DisclosurePanel>
+      </Disclosure>
     </section>
   );
 }
 
-/** The words over the diff of a change by `verb`: what it is set against, `kept` where the proposal kept it as it stood. */
-const againstOf = (verb: ChangeVerb, kept: boolean, empty: boolean) => {
-  if (verb === 'create') return 'It is new: every field is added.';
-  if (verb === 'delete') return 'It is removed: every field goes.';
-  if (empty) return 'No field differs.';
-  return kept ? 'Set against it as it stood before this applied.' : 'Set against it as it stands now.';
-};
-
-/** The proposal's object `object`, as `change` names it, diffed against `before`, its spec as it stood (`kept`) or stands. */
-function Fields({
-  proposal,
-  change,
-  object,
-  before,
-  kept,
-}: {
-  proposal: Proposal;
-  change: ProposalChange;
-  object: ProposedObject;
-  before: unknown;
-  kept: boolean;
-}) {
-  const after = change.verb === 'delete' ? undefined : proposedOf(object.kind, before, object.spec);
-  const fields = fieldChanges(object.kind, change.name, before, after);
-  const widens = change.access === 'widens';
-  return (
-    <div
-      data-proposal-diff={`${change.resource}/${change.name}`}
-      data-diff-widens={widens ? '' : undefined}
-      className={cn('flex flex-col gap-2', widens && ['border-l-2 pl-3', edged[widensHue(proposal.status.phase)]])}
-    >
-      <Body size="small" colorRole="on-surface-variant">
-        {againstOf(change.verb, kept, fields.length === 0)}
-      </Body>
-      {fields.map((field) => (
-        <FieldDiff key={field.path} field={field} />
-      ))}
-    </div>
-  );
-}
-
-/** The diff of `object` against the definition as it stands now, read live in `factory`, while that read is out or refused. */
-function LiveFields({
-  factory,
-  proposal,
-  change,
-  object,
-}: {
-  factory: string;
-  proposal: Proposal;
-  change: ProposalChange;
-  object: ProposedObject;
-}) {
-  const now = useQuery(definitionNowQuery(factory, object.kind, change.name));
-  if (now.data !== undefined)
-    return <Fields proposal={proposal} change={change} object={object} before={now.data ?? undefined} kept={false} />;
-  return (
-    <div data-proposal-diff={`${change.resource}/${change.name}`} data-diff-reading>
-      {now.error ? (
-        <ReadTrouble what={`${object.kind} ${change.name} as it stands`} error={now.error} className="text-on-surface-variant" />
-      ) : (
-        <Reading label="Reading the definition as it stands…">
-          <Body size="small" component="div">
-            <ReadingLines widths={['w-1/3', 'w-full', 'w-5/6']} />
-          </Body>
-        </Reading>
-      )}
-    </div>
-  );
-}
+/** What the object's diff says where it has no field to draw. */
+const emptyWords = (verb: ProposalChange['verb']) =>
+  verb === 'create' ? 'It is new: every field is added.' : verb === 'delete' ? 'It is removed: every field goes.' : 'No field differs.';
 
 /**
- * The fields `change` of `proposal` changes, in the factory `factory`: against the definition as it stood before the proposal applied,
- * which it keeps, or as it stands now until then; nothing to set a definition it makes against.
+ * One change of `proposal` as `entry` reads it (`useProposalFields`), in a frame of its own: its kind, name, field count and lines,
+ * a Fold that hides its fields, and each field under its path. While its definition is read, or where that read fails, it says so.
+ * @param props.proposal The proposal, whose phase colours WIDENS and says a stale one's diffs are against what it was.
+ * @param props.entry The change, its object and its fields.
  */
-export function ProposalDiff({ factory, proposal, change }: { factory: string; proposal: Proposal; change: ProposalChange }) {
-  const object = proposal.spec.objects.find((o) => RESOURCE_PLURALS[o.kind] === change.resource && o.metadata.name === change.name);
+export function ProposalDiff({ proposal, entry }: { proposal: Proposal; entry: ProposalFields }) {
+  const [open, setOpen] = useState(true);
+  const { change, object, fields } = entry;
   if (object === undefined) return null;
-  const kept = proposal.status.before;
-  if (kept !== undefined) {
-    const before = kept.find((b) => b.kind === object.kind && b.metadata.name === change.name)?.spec;
-    return <Fields proposal={proposal} change={change} object={object} before={before} kept />;
-  }
-  if (change.verb === 'create') return <Fields proposal={proposal} change={change} object={object} before={undefined} kept={false} />;
-  return <LiveFields factory={factory} proposal={proposal} change={change} object={object} />;
+  const phase = proposal.status.phase;
+  return (
+    <div
+      id={diffId(change)}
+      className="scroll-mt-4"
+      data-proposal-diff={`${change.resource}/${change.name}`}
+      data-diff-widens={change.access === 'widens' ? '' : undefined}
+    >
+      <CutFrame size={16}>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
+          <Label size="small" component="span" className="text-on-surface-variant uppercase">
+            {object.kind}
+          </Label>
+          <Body size="medium" component="h2" className="min-w-0 font-mono break-all">
+            {change.name}
+          </Body>
+          <Body size="small" colorRole="on-surface-variant" component="span">
+            {fields.length} {fields.length === 1 ? 'field' : 'fields'}
+          </Body>
+          <DiffCount added={entry.lines.added} removed={entry.lines.removed} />
+          {change.access === 'widens' && <WidensMark phase={phase} />}
+          <span className="ml-auto">
+            <Button variant="text" size="xsmall" onPress={() => setOpen(!open)}>
+              {open ? 'Fold' : 'Open'}
+            </Button>
+          </span>
+        </div>
+        {open && phase === 'stale' && (
+          <Body
+            size="small"
+            colorRole="on-surface-variant"
+            component="p"
+            data-diff-stale
+            className="border-t border-outline-variant px-3 py-2"
+          >
+            Stale: the object changed after this was proposed, so these lines may no longer apply.
+          </Body>
+        )}
+        {open && entry.read === 'trouble' && (
+          <div className="border-t border-outline-variant px-3 py-2" data-diff-reading>
+            <ReadTrouble what={`${object.kind} ${change.name} as it stands`} error={entry.error} className="text-on-surface-variant" />
+          </div>
+        )}
+        {open && entry.read === 'reading' && (
+          <div className="border-t border-outline-variant px-3 py-2" data-diff-reading>
+            <Reading label="Reading the definition as it stands…">
+              <Body size="small" component="div">
+                <ReadingLines widths={['w-1/3', 'w-full', 'w-5/6']} />
+              </Body>
+            </Reading>
+          </div>
+        )}
+        {open && entry.read === 'ready' && fields.length === 0 && (
+          <Body size="small" colorRole="on-surface-variant" component="p" className="border-t border-outline-variant px-3 py-2">
+            {emptyWords(change.verb)}
+          </Body>
+        )}
+        {open && entry.read === 'ready' && fields.map((field, at) => <FieldDiff key={field.path} change={change} field={field} at={at} />)}
+      </CutFrame>
+    </div>
+  );
 }

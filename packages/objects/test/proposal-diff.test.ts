@@ -12,6 +12,7 @@ import {
   CONTEXT_LINES,
   countedAgainst,
   fieldChanges,
+  fieldLines,
   listItems,
   objectLines,
   proposedOf,
@@ -228,4 +229,18 @@ test('a proposal counts against what its phase says: the objects before it appli
   assert.equal(countedAgainst({ phase: 'applied', beforeKept: true }), 'before');
   assert.equal(countedAgainst({ phase: 'applied', beforeKept: false }), 'none');
   for (const phase of ['waiting', 'approved', 'applying'] as const) assert.equal(countedAgainst({ phase, beforeKept: false }), 'now');
+});
+
+test('a field counts a set by what entered and left, and any other by its added and removed lines; an object sums its fields', () => {
+  const was = { steps: [{ name: 'a', keys: { disallowedTools: ['x', 'y'] }, body: 'one\ntwo' }] };
+  const now = { steps: [{ name: 'a', keys: { disallowedTools: ['y', 'z', 'w'] }, body: 'one\ntwo\nthree' }] };
+  const fields = fieldChanges('Workflow', 'w', was, now);
+  const counts = fields.map(fieldLines);
+  assert.ok(fields.some((field) => field.set !== undefined));
+  assert.deepEqual(
+    counts.reduce((sum, c) => ({ added: sum.added + c.added, removed: sum.removed + c.removed }), { added: 0, removed: 0 }),
+    objectLines('Workflow', 'w', 'update', was, now),
+  );
+  const set = fields.find((field) => field.set !== undefined);
+  assert.deepEqual(set && fieldLines(set), { added: 2, removed: 1 });
 });

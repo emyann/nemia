@@ -5,6 +5,7 @@
  * `contracts/run-stats.contract.ts` proves. Pure.
  */
 import type { HeldStats, StatsSourceOf } from '../../contracts/run-stats.contract.ts';
+import type { Labels } from '../labels/labels.ts';
 import type { RunFrozen } from './marks.ts';
 import type { RunFact, RunKeys, TryFact } from './stats.ts';
 
@@ -12,7 +13,7 @@ import type { RunFact, RunKeys, TryFact } from './stats.ts';
  * The shape of a run's stats record. A change of a fact's fields (`TryFact`, `RunFact`, `RunFrozen`) is a change of this number, so a
  * record of the former shape is read again and rewritten (`statsSourceOf`); `test` holds the field list beside it.
  */
-export const RUN_STATS_VERSION = 1;
+export const RUN_STATS_VERSION = 2;
 
 /** The start of the stamp of a partial record, which no run's stamp starts with. */
 const PARTIAL = 'partial:';
@@ -24,13 +25,14 @@ type Own = Pick<RunKeys, 'factory' | 'workflow' | 'repo'>;
 export type RunStatsFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
 
 /**
- * What the keyspace keeps of a run's stats: the stamp of its files it was recorded under, the shape's `version`, the run's keys once, and
- * its facts, each without the keys they share.
+ * What the keyspace keeps of a run's stats: the stamp of its files it was recorded under, the shape's `version`, the run's keys once, the
+ * labels a person put on it (`labels`, so a selector is judged with no read of the run), and its facts, each without the keys they share.
  */
 export type RunStatsRecord = {
   version: number;
   stamp: string;
   keys: Own;
+  labels: Labels;
   frozen: Omit<RunFrozen, keyof RunKeys>;
   tries: Array<Omit<TryFact, keyof RunKeys>>;
   runs: Array<Omit<RunFact, keyof RunKeys>>;
@@ -43,12 +45,14 @@ const bare = <T extends RunKeys>({ run: _run, factory: _factory, workflow: _work
  * The record of a run's facts.
  * @param stamp The stamp of the run's files the facts were read under.
  * @param facts The run's facts, as `factsRead` gives them.
+ * @param labels The labels a person put on the run, `{}` where it has none.
  */
-export const recordOf = (stamp: string, facts: RunStatsFacts) =>
+export const recordOf = (stamp: string, facts: RunStatsFacts, labels: Labels) =>
   ({
     version: RUN_STATS_VERSION,
     stamp,
     keys: { factory: facts.frozen.factory, workflow: facts.frozen.workflow, repo: facts.frozen.repo },
+    labels,
     frozen: bare(facts.frozen),
     tries: facts.tries.map(bare),
     runs: facts.runs.map(bare),
@@ -74,8 +78,10 @@ export const factsOfRecord = (id: string, record: RunStatsRecord) => {
  * `frozen` from it, where its key is still the run's, rather than hash the run's rendered skills again.
  * @param frozen What the run froze, as `frozenOf` gives it.
  * @param key What `frozen` was read from (`frozenKey`): the steps and pins the run's record holds.
+ * @param labels The labels a person put on the run.
  */
-export const partialOf = (frozen: RunFrozen, key: string) => recordOf(`${PARTIAL}${key}`, { frozen, tries: [], runs: [] });
+export const partialOf = (frozen: RunFrozen, key: string, labels: Labels) =>
+  recordOf(`${PARTIAL}${key}`, { frozen, tries: [], runs: [] }, labels);
 
 /**
  * Whether a record holds what a run froze alone (`partialOf`).

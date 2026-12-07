@@ -162,7 +162,9 @@ export function marksOf(runs: readonly RunFrozen[]) {
   const series = new Map<string, RunFrozen[]>();
   for (const r of runs) {
     const key = JSON.stringify([r.factory, r.workflowDir]);
-    series.set(key, [...(series.get(key) ?? []), r]);
+    const was = series.get(key);
+    if (was) was.push(r);
+    else series.set(key, [r]);
   }
   return [...series.values()].flatMap(seriesMarks).sort(byMark);
 }

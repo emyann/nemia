@@ -1,8 +1,9 @@
 /**
  * The keyspace's records of the runs' stats (`/registry/runstats/<id>`, `run-stats.ts`) in the store `StoreRoot` names: what the stats
  * aggregate of a run whose tasks have all settled, written by the stats read and the daemon's sweep alone (`runStatsWritten`), one
- * transaction a run, read by whoever reads the stats (`runStatsHeld`). A record points at its run's key, so the keyspace refuses a record
- * of no run, and the run's forgetting removes the record first.
+ * transaction a run, read by whoever reads the stats: one run's by its key (`runStatsHeldOf`, which the stats read and the recording
+ * sweep use), every run's at once only by a session's measure (`runStatsHeld`). A record points at its run's key, so the keyspace
+ * refuses a record of no run, and the run's forgetting removes the record first.
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
@@ -25,12 +26,32 @@ export const recordIn = (value: string) => {
   if (Option.isNone(decoded)) return null;
   const read = decoded.value;
   if (!isObject(read) || typeof read['version'] !== 'number' || typeof read['stamp'] !== 'string') return null;
-  if (!isObject(read['keys']) || !isObject(read['frozen']) || !Array.isArray(read['tries']) || !Array.isArray(read['runs'])) return null;
+  if (
+    !isObject(read['keys']) ||
+    !isObject(read['frozen']) ||
+    !isObject(read['labels']) ||
+    !Array.isArray(read['tries']) ||
+    !Array.isArray(read['runs'])
+  )
+    return null;
   return read as unknown as RunStatsRecord;
 };
 
 /** A run's stats record as the keyspace holds it: the record, the text it was written as, and the revision it is at. */
 export type StatsHeld = { readonly record: RunStatsRecord; readonly text: string; readonly revision: number };
+
+/**
+ * One run's stats record as the keyspace holds it, by its key: undefined where none is held or the value reads as no record.
+ * @param id The run's id.
+ */
+export const runStatsHeldOf = Effect.fn('runStatsHeldOf')(function* (id: string) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const got = yield* keyspace.get(runStatsKey(id));
+  if (got === undefined) return undefined;
+  const record = recordIn(got.value);
+  return record === null ? undefined : ({ record, text: got.value, revision: got.revision } satisfies StatsHeld);
+});
 
 /** Every run's stats record the keyspace holds, by the run's id: a value that reads as no record is left out. */
 export const runStatsHeld = Effect.fn('runStatsHeld')(function* () {

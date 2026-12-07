@@ -6,9 +6,11 @@
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
- * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses and stats as a
- * daemon that has run on the store leaves them, and a finished run's open mark is closed where its stamp is still the one read, as
- * the daemon closes it (a finished run holds none, so a start reads none of them). A finished run is a build run's shape: four
+ * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
+ * daemon that has run on the store leaves them, a finished run's open mark is closed where its stamp is still the one read, as
+ * the daemon closes it (a finished run holds none, so a start reads none of them), and one `GET /api/stats` records the batch's finished
+ * runs as the daemon's sweep does (`/registry/runstats/`; `seed.json`'s `statsRecords` counts them), so every read and start measured
+ * after it finds the records a daemon leaves. A finished run is a build run's shape: four
  * session steps in a chain (`plan`, `make`, `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run
  * in flight has one command node, `sleep 3600`, written after the last pass, so only a daemon files and starts it. `--finished 0`
  * gives the same runs in flight and none finished: the store bar 3 of `bars.ts` compares against.
@@ -21,7 +23,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
-import { commitHere, copyEnvOf, machineNow } from './report.ts';
+import { commitHere, copyEnvOf, getJson, machineNow, statsRecordsOf } from './report.ts';
 import { passOf, serving } from './served.ts';
 
 /** What the seed was asked. */
@@ -239,6 +241,7 @@ export type SeedRecord = {
   seconds: number;
   bytes: { wf: number; engine: number; volume: number; db: number; frozen: number };
   perFinishedRun: { record: number; wf: number; engine: number } | null;
+  statsRecords: Awaited<ReturnType<typeof statsRecordsOf>>;
 };
 
 /** Create the seeded factory, through the Factory door.
@@ -341,6 +344,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
           throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
         }
         for (let n = from; n <= to; n++) await closed(orch, rootLayer, finishedId(n));
+        await getJson(served.built.app, '/api/stats', served.token);
         progress(`finished ${to} of ${asked.finished}`);
       }
       const open: string[] = [];
@@ -362,6 +366,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         bytes: { ...sizes, db: bytesUnder(path.join(wf, 'db')), frozen: bytesUnder(path.join(wf, 'frozen')) },
         perFinishedRun:
           asked.finished === 0 ? null : perRun(sizes, asked.finished, finishedRecord(finishedId(1), now, wf, volume, finishedFiles)),
+        statsRecords: await statsRecordsOf(wf),
       };
       fs.writeFileSync(path.join(root, 'seed.json'), `${JSON.stringify(record, null, 2)}\n`);
       return record;

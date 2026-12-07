@@ -28,10 +28,10 @@ export const MEMORY_ROOT = '/memory';
 const MEMORY_WORKFLOWS = path.posix.join(MEMORY_ROOT, 'workflows');
 
 /**
- * A workflow held: each step's file, by its name, its README where one was written, and the other files its drafts carried, by name in
+ * A workflow held: each step's file, by its name, its WORKFLOW.md where one was written, and the other files its drafts carried, by name in
  * the folder (`carried`), each kept until a draft carries it again.
  */
-type Held = { readonly files: ReadonlyMap<string, string>; readonly readme?: string; readonly carried?: ReadonlyMap<string, string> };
+type Held = { readonly files: ReadonlyMap<string, string>; readonly page?: string; readonly carried?: ReadonlyMap<string, string> };
 
 /** The version of what is held: a digest of every file, as `workflowVersion` digests a folder's. */
 const versionOf = (held: Held) =>
@@ -39,7 +39,7 @@ const versionOf = (held: Held) =>
     .update(
       JSON.stringify([
         ...[held.files, held.carried ?? new Map()].map((m) => [...m].sort(([a], [b]) => (a < b ? -1 : 1))),
-        held.readme ?? null,
+        held.page ?? null,
       ]),
     )
     .digest('hex')
@@ -55,7 +55,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
   const read = (dir: string, found: Found, fills?: Fills) =>
     parseFolder(
       [...(workflows.get(dir)?.files ?? new Map<string, string>())],
-      (file) => (file === 'README.md' ? workflows.get(dir)?.readme : workflows.get(dir)?.carried?.get(file)),
+      (file) => (file === 'WORKFLOW.md' ? workflows.get(dir)?.page : workflows.get(dir)?.carried?.get(file)),
       found.agents,
       found.skills,
       fills,
@@ -89,8 +89,8 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
         const carried = new Map([...(before?.carried ?? [])].filter(([file]) => !dropped.includes(file)));
         for (const [file, text] of given) carried.set(file, text);
         const steps = parseFolder([...files], (file) => carried.get(file), found.agents, found.skills, fills);
-        const readme = draft.readme ?? before?.readme;
-        const held: Held = { files, carried, ...(readme !== undefined && { readme }) };
+        const page = draft.page ?? before?.page;
+        const held: Held = { files, carried, ...(page !== undefined && { page }) };
         const carriedKept = (draft.files ?? []).filter((f) => before?.carried?.get(f.path) === f.text).map((f) => f.path);
         const carriedWritten = (draft.files ?? []).map((f) => f.path).filter((file) => !carriedKept.includes(file));
         workflows.set(dir, held);
@@ -103,7 +103,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
           written: [
             ...names(files).filter((file) => !kept.includes(file)),
             ...carriedWritten,
-            ...(draft.readme !== undefined ? ['README.md'] : []),
+            ...(draft.page !== undefined ? ['WORKFLOW.md'] : []),
           ].sort(),
           kept: [...kept, ...carriedKept].sort(),
           removed: [...names(before?.files).filter((file) => !now.has(file)), ...dropped].sort(),
@@ -121,7 +121,7 @@ export function workflowDoorMemory(defs?: WorkflowDefs) {
           removed: [
             ...[...held.files.keys()].map((name) => `${name}.md`),
             ...(held.carried?.keys() ?? []),
-            ...(held.readme !== undefined ? ['README.md'] : []),
+            ...(held.page !== undefined ? ['WORKFLOW.md'] : []),
           ].sort(),
         };
       },

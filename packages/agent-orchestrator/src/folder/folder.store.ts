@@ -20,6 +20,7 @@ import {
   CARRIED_FOLDER,
   FRONTMATTER,
   isReadme,
+  isWorkflowPage,
   NODE_BRIEFS,
   NODE_CARDS,
   SKILLS_FOLDER,
@@ -46,9 +47,11 @@ import {
   agentsDir,
   agentsFolderRefusal,
   parseFolder,
-  readmeComposed,
-  readmeDescription,
   stepFiles,
+  workflowPageComposed,
+  workflowPageParts,
+  workflowPageRefusal,
+  workflowPageRefusalMessage,
   workflowDirRefusal,
   type Fills,
   type Found,
@@ -62,7 +65,7 @@ import { entriesOf } from '../skills/read.store.ts';
 /**
  * Read a folder of steps and check that they form a workflow rather than a wish, against the agents and skills already `found`: what the
  * Workflow door's files read with, having found them through the Agent and Skill doors (`loadWorkflows`, `workflows.store.ts`). A
- * `README.md` in the folder describes the workflow (`workflowDescription`) and is not a step. The steps come back in the order they run
+ * `WORKFLOW.md` in the folder describes the workflow (`workflowDescription`) and is not a step. The steps come back in the order they run
  * (`orderSteps`), not the folder's, each resolved against the agent it names, and each skill that agent gives found. A step `fills` hires
  * an agent into is resolved against that agent, found the same way (`Fills`).
  * @param dir The workflow's folder.
@@ -191,8 +194,8 @@ function stepTexts(dir: string) {
  * other — `<repo>/workflows/`, which holds a repository's workflows, rather than one of them.
  */
 function noStepsBecause(dir: string, entries: readonly string[]) {
-  const readme = entries.find(isReadme);
-  if (readme) return ` — ${readme} describes the workflow, and is not a step. Write the first step beside it: implement.md, say.`;
+  const page = entries.find((e) => isReadme(e) || isWorkflowPage(e));
+  if (page) return ` — ${page} is not a step. Write the first step beside it: implement.md, say.`;
   const workflows = workflowsIn(dir, entries);
   const [first] = workflows;
   return first !== undefined
@@ -284,52 +287,57 @@ export function agentUsers(workflowsDir: string, name: string) {
 }
 
 /**
- * What a workflow is for, in its author's words: the first paragraph of its folder's README, its lines joined into one.
- *
- * Null when the folder has no README, or the README has nothing else (`readmeDescription`, which reads its text). Never throws: a README
- * that cannot be read describes nothing, and the steps beside it are `loadWorkflows`' (`workflows/workflows.store.ts`) to judge.
+ * What a workflow is for, in its author's words: the one line of its page's frontmatter (`description:`). Null when the folder has no
+ * page, or its page says none. Never throws: a page that cannot be read describes nothing, and `workflowPageRefused` says why.
  * @param dir The workflow's folder.
  */
 export function workflowDescription(dir: string) {
-  const text = workflowReadme(dir);
-  return text === null ? null : readmeDescription(text);
+  const text = workflowPageText(dir);
+  return text === null ? null : workflowPageParts(text).description;
 }
 
 /**
- * A workflow's README in full, the workflow level's instruction: the text of the first README of its folder by name, any case, without a
- * leading byte order mark and without its frontmatter, which declares the workflow's machine needs (`workflowNeeds`) and is no
- * instruction.
- *
- * Null when the folder has no README or it cannot be read. Never throws: the steps beside it are `loadWorkflows`'
- * (`workflows/workflows.store.ts`) to judge.
+ * A workflow's body: the markdown of its page below the frontmatter, written for a reader choosing a workflow. Null when the folder has no
+ * page or its page has no body. Never throws.
  * @param dir The workflow's folder.
  */
-export function workflowReadme(dir: string) {
-  const text = readmeText(dir);
-  return text === null ? null : text.replace(/\r\n/g, '\n').replace(FRONTMATTER, '');
+export function workflowBody(dir: string) {
+  const text = workflowPageText(dir);
+  return text === null ? null : workflowPageParts(text).body;
 }
 
-/** The text of the first README of the folder `dir` by name, any case, frontmatter and all, without a leading byte order mark; or null. */
-function readmeText(dir: string) {
+/** The text of the page `WORKFLOW.md` of the folder `dir`, any case, frontmatter and all, without a leading byte order mark; or null. */
+function workflowPageText(dir: string) {
   try {
-    const readme = fs.readdirSync(dir).filter(isReadme).sort()[0];
-    if (!readme) return null;
-    return fs.readFileSync(path.join(dir, readme), 'utf8').replace(/^\uFEFF/, '');
+    const page = fs.readdirSync(dir).filter(isWorkflowPage).sort()[0];
+    if (!page) return null;
+    return fs.readFileSync(path.join(dir, page), 'utf8').replace(/^\u{FEFF}/u, '');
   } catch {
     return null;
   }
 }
 
-/** The needs a README's frontmatter declares, as a Schema reads them. */
+/**
+ * Why the folder `dir` cannot start a run for want of its page — none, no description, or one over more than one line
+ * (`workflowPageRefusal`) — worded with the fix; undefined where its page holds.
+ * @param dir The workflow's folder.
+ */
+export function workflowPageRefused(dir: string) {
+  const text = workflowPageText(dir);
+  const refused = workflowPageRefusal({ found: text !== null, description: text === null ? null : workflowPageParts(text).description });
+  return refused === undefined ? undefined : workflowPageRefusalMessage(dir, refused.reason);
+}
+
+/** The needs a page's frontmatter declares, as a Schema reads them. */
 const NeedsDeclared = Schema.Struct({ needs: Schema.optionalKey(Schema.Array(Need)) });
 
 /**
- * The machine needs a README's `text` declares in its frontmatter (`needs:`), none where it has no frontmatter or names none; and why they
+ * The machine needs a page's `text` declares in its frontmatter (`needs:`), none where it has no frontmatter or names none; and why they
  * do not read (`why`, the decoder's words), none then. Pure.
- * @param text The README's text, frontmatter and all.
+ * @param text The page's text, frontmatter and all.
  */
 export function needsDeclaredIn(text: string) {
-  const block = FRONTMATTER.exec(text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'))?.[1];
+  const block = FRONTMATTER.exec(text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n'))?.[1];
   if (block === undefined) return { needs: [] };
   try {
     return { needs: Schema.decodeUnknownSync(NeedsDeclared)(frontmatterValues(block) ?? {}).needs ?? [] };
@@ -339,48 +347,40 @@ export function needsDeclaredIn(text: string) {
 }
 
 /**
- * The machine needs the workflow of the folder `dir` declares, read off its README's frontmatter (`needs:`, each a `Need`: its name, what
+ * The machine needs the workflow of the folder `dir` declares, read off its page's frontmatter (`needs:`, each a `Need`: its name, what
  * it is, the shell command whose exit 0 says it is in place, its fixes and the place need it `fills`), and why they could not be read
- * (`error`, naming the file and what to mend), none then. None for a folder with no README, one with no frontmatter, and one whose
+ * (`error`, naming the file and what to mend), none then. None for a folder with no page, one with no frontmatter, and one whose
  * frontmatter names no needs. Never throws: a run whose needs cannot be read waits on none of them, and the readiness read says why.
  * @param dir The workflow's folder.
  */
 export function workflowNeedsRead(dir: string) {
-  const text = readmeText(dir);
+  const text = workflowPageText(dir);
   if (text === null) return { needs: [] };
   const { needs, why } = needsDeclaredIn(text);
   if (why === undefined) return { needs };
   return {
     needs: [],
-    error: `${path.join(dir, 'README.md')}'s frontmatter declares no needs that read (${firstPiece(why, '\n')}): mend its \`needs:\` list — each a name, a message and a check.`,
+    error: `${path.join(dir, 'WORKFLOW.md')}'s frontmatter declares no needs that read (${firstPiece(why, '\n')}): mend its \`needs:\` list — each a name, a message and a check.`,
   };
 }
 
 /**
- * The machine needs the workflow of the folder `dir` declares in its README's frontmatter (`workflowNeedsRead`), none where none read.
+ * The machine needs the workflow of the folder `dir` declares in its page's frontmatter (`workflowNeedsRead`), none where none read.
  * @param dir The workflow's folder.
  */
 export const workflowNeeds = (dir: string) => workflowNeedsRead(dir).needs;
 
 /**
- * The README a writer of the workflow of the folder `dir` hands `writeWorkflow` as `readme` (`write.store.ts`): `body` as given where it
- * opens with a frontmatter of its own, so the README a read served is written back byte for byte, otherwise `body` as the instruction
- * under the README's own frontmatter (`readmeComposed`). Undefined where none is given: the README is left as it is.
- * @param dir The workflow's folder, whose README on disk gives the frontmatter a bare instruction is written under.
- * @param body The README to write, whole or its instruction alone, or undefined to keep the README's own.
+ * The page a Workflow's `spec` writes into the folder `dir`, whichever writer writes it — the api's `PUT` and a proposal's apply alike:
+ * each of its `description`, `needs` and `body` as given, each left out kept (`workflowPageComposed`). Undefined where it changes
+ * nothing, the page left as it is.
+ * @param dir The workflow's folder, whose page on disk the parts left out are kept from.
+ * @param spec The Workflow's spec, of which its `description`, `needs` and `body` are read.
  */
-export function workflowReadmeWith(dir: string, body: string | undefined) {
-  return readmeComposed(readmeText(dir) ?? '', body);
-}
-
-/**
- * The README a Workflow's `spec` writes into the folder `dir`, whichever writer writes it — the api's `PUT` and a proposal's apply alike:
- * its `readme` as `workflowReadmeWith` writes it; undefined where it gives none (null or left out), the README left as it is.
- * @param dir The workflow's folder.
- * @param spec The Workflow's spec, of which its `readme` is read.
- */
-export const workflowSpecReadme = (dir: string, spec: { readonly readme?: string | null }) =>
-  workflowReadmeWith(dir, spec.readme ?? undefined);
+export const workflowPageOf = (
+  dir: string,
+  spec: { readonly description?: string | null; readonly needs?: readonly unknown[]; readonly body?: string | null },
+) => workflowPageComposed(workflowPageText(dir) ?? '', spec);
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 

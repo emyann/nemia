@@ -22,7 +22,7 @@ type Leaf = { readonly words: readonly string[]; readonly text: string; readonly
 const SILENT = new Set(['keys', 'text', 'spec']);
 
 /** A field's name as a person reads it. */
-const fieldWord = (key: string) => (key === 'readme' ? 'README' : key);
+const fieldWord = (key: string) => key;
 
 /** What a list's item is called by the list's name: `steps` holds steps. */
 const singular = (key: string) => (key.endsWith('s') ? key.slice(0, -1) : key);
@@ -170,20 +170,10 @@ export function fieldChanges(kind: string, name: string, before: unknown, after:
   });
 }
 
-/** A README's frontmatter block at its head, as apply reads one. */
-const FRONTMATTER = /^---[ \t]*\n([\s\S]*?\n)?---[ \t]*(?:\n|$)/;
-
-/** `text` as apply reads it for a frontmatter: no byte order mark, each line ending a line feed. */
-const normal = (text: string) => text.replace(/^\u{feff}/u, '').replace(/\r\n/g, '\n');
-
-/** The README apply writes for `given` over `onDisk`: `given` whole where it opens with a frontmatter, else under `onDisk`'s. */
-const readmeOver = (onDisk: string, given: string) =>
-  FRONTMATTER.test(normal(given)) ? given : (FRONTMATTER.exec(normal(onDisk))?.[0] ?? '') + given;
-
 /**
  * The spec the definition `kind` will hold once a proposal's `spec` is applied over `before`, as apply merges it: a Factory's parts it
- * names over those it holds; a Workflow's README and other files, and an Agent's `overridable:`, kept where the proposal leaves them out,
- * and a Workflow's README given without a frontmatter written under the one it has; any other spec as proposed. Undefined where the
+ * names over those it holds; a Workflow's description, needs, body and other files, and an Agent's `overridable:`, kept where the proposal leaves them out;
+ * any other spec as proposed. Undefined where the
  * proposal removes the definition.
  * @param kind The definition's kind.
  * @param before Its spec as it stood; undefined where there was none.
@@ -194,11 +184,7 @@ export function proposedOf(kind: string, before: unknown, spec: unknown) {
   const was = recordOf(before);
   if (now === undefined || was === undefined) return spec;
   if (kind === 'Factory') return { ...was, ...now };
-  const keptOut = kind === 'Workflow' ? ['readme', 'files'] : kind === 'Agent' ? ['overridable'] : [];
+  const keptOut = kind === 'Workflow' ? ['description', 'needs', 'body', 'files'] : kind === 'Agent' ? ['overridable'] : [];
   const kept = Object.fromEntries(keptOut.filter((k) => now[k] === undefined && was[k] !== undefined).map((k) => [k, was[k]]));
-  const composed =
-    kind === 'Workflow' && typeof now.readme === 'string' && typeof was.readme === 'string'
-      ? { readme: readmeOver(was.readme, now.readme) }
-      : {};
-  return { ...now, ...kept, ...composed };
+  return { ...now, ...kept };
 }

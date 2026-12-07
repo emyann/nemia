@@ -170,13 +170,13 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
   const asked = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : null) as Record<string, unknown> | null;
   let sent = typeof body === 'string' ? body : JSON.stringify(body);
   if (asked) {
-    const { name, version, step, steps, readme, schemas, from: _from, ...rest } = asked;
+    const { name, version, step, steps, description, body: page, schemas, from: _from, ...rest } = asked;
     const all = step !== undefined ? [step] : steps;
     const written = Array.isArray(all) ? all.map((s) => (typeof s === 'object' && s !== null ? writtenOf(s as SentStep) : s)) : all;
     sent = JSON.stringify({
       ...rest,
       metadata: { ...(name !== undefined && { name }), ...(version !== undefined && { resourceVersion: version }) },
-      spec: { steps: written, ...(readme !== undefined && { readme }) },
+      spec: { steps: written, ...(description !== undefined && { description }), ...(page !== undefined && { body: page }) },
       ...(schemas !== undefined && { schemas }),
     });
   }
@@ -487,18 +487,19 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
     },
   );
   s.test(
-    'POST /api/workflows/yours makes a folder with its first step, and a README when given one, answered read back from disk',
+    'POST /api/workflows/yours makes a folder with its first step, and a description and body when given, answered read back from disk',
     async () => {
       const res = await post({
         name: 'fresh',
         step: { name: 'plan', spec: spec({ harness: 'codex', check: 'test -f PLAN.md' }), body: 'Write PLAN.md.' },
-        readme: '# fresh\n\nA plan.\n',
+        description: 'Plan it.',
+        body: '# fresh\n',
       });
       assert.equal(res.status, 200, await res.clone().text());
       const saved = (await res.json()) as WorkflowSaved;
       const dir = path.join(STORE, 'fresh');
       assert.deepEqual(snapshot(dir), {
-        'README.md': '# fresh\n\nA plan.\n',
+        'WORKFLOW.md': '---\ndescription: Plan it.\n---\n# fresh\n',
         'plan.md': '---\nplace: git\nharness: codex\ncheck: test -f PLAN.md\n---\nWrite PLAN.md.\n',
       });
       const read = (
@@ -573,7 +574,8 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       };
       const res = await put('drawn', {
         steps: [plan, { ...build, spec: { ...build.spec, retries: 1 } }, review],
-        readme: '# drawn\n\nPlan, build, review.\n',
+        description: 'Plan, build, review.',
+        body: '# drawn\n',
       });
       assert.equal(res.status, 200, await res.clone().text());
       const saved = (await res.json()) as WorkflowSaved;
@@ -590,7 +592,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         fs.readFileSync(path.join(dir, 'review.md'), 'utf8'),
         '---\nafter: build\nplace: git\nmodel: opus\noutput: build.schema.json\nloop: build\nrounds: 2\n---\nReview the build.\n',
       );
-      assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), '# drawn\n\nPlan, build, review.\n');
+      assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8'), '---\ndescription: Plan, build, review.\n---\n# drawn\n');
       assert.deepEqual(
         saved.workflow.steps.map((s) => s.name),
         ['plan', 'build', 'review'],
@@ -601,7 +603,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         { from: 'review', to: 'build', kind: 'loop', rounds: 2 },
       ]);
       assert.equal(saved.workflow.description, 'Plan, build, review.');
-      assert.equal(saved.workflow.readme, '# drawn\n\nPlan, build, review.\n', 'the README it wrote, whole');
+      assert.equal(saved.workflow.body, '# drawn\n', 'the body it wrote');
       const listing = (
         await listWorkflows(
           engine(process.env),
@@ -1162,7 +1164,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       [{ steps: [{ ...plan, spec: { gate: 'true' } }] }, /`gate` is true or false/],
       [{ steps: [{ ...plan, spec: { output: { file: 'x.json' } } }] }, /`output` is a string, the schema file's name/],
       [{ steps: [{ ...plan, spec: { tools: ['Read', 3] } }] }, /`tools` is a list of strings/],
-      [{ steps: [plan], readme: 42 }, /`readme` is the README's text, a string, or left out/],
+      [{ steps: [plan], body: 42 }, /body/],
       [{ steps: [plan], schemas: 'plan.schema.json' }, /`schemas` is the schemas to write beside the steps, a list, or left out for none/],
       [{ steps: [plan], schemas: [{ file: 'plan.schema.json' }] }, /schema 1 is \{"file":"plan\.schema\.json"\}, and a schema is/],
     ];
@@ -1266,7 +1268,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       '`gate: false` is no word of `gate`: refused at the door',
     );
     assert.equal((await post({ name: 'unmade', step: 'plan' })).status, 400);
-    assert.equal((await post({ name: 'unmade', step, readme: ['#'] })).status, 400);
+    assert.equal((await post({ name: 'unmade', step, body: ['#'] })).status, 400);
     assert.equal(fs.existsSync(path.join(STORE, 'unmade')), false, 'nothing made');
     assert.deepEqual(snapshot(STORE), listing);
   });

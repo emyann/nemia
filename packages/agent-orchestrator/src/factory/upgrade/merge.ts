@@ -133,10 +133,10 @@ function keyOrder(ours: readonly string[], theirs: readonly string[]) {
   return order;
 }
 
-/** The path of a workflow's step file, `workflows/<workflow>/<step>.md`, README apart: its step's name, or undefined for any other file. */
+/** The path of a workflow's step file, `workflows/<workflow>/<step>.md`, its page and README apart: its step's name, or undefined for any other file. */
 function stepOf(path: string) {
   const [, name] = /^workflows\/[^/]+\/([^/]+)\.md$/.exec(path) ?? [];
-  return name === undefined || name === 'README' ? undefined : name;
+  return name === undefined || name === 'README' || name === 'WORKFLOW' ? undefined : name;
 }
 
 /**

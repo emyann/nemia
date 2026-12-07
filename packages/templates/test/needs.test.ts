@@ -1,6 +1,6 @@
 /**
  * sdlc's machine needs (`spec.needs` of `build` and `quick`), as a factory gets them: rendered each way of landing into each workflow's
- * README frontmatter, where the daemon reads them, and run as the sweep runs a check (`sh -c`). Where `github` is true a run needs gh on
+ * WORKFLOW.md frontmatter, where the daemon reads them, and run as the sweep runs a check (`sh -c`). Where `github` is true a run needs gh on
  * the PATH, signed in with the `workflow` scope, and a git identity, which the account fills; where it is false nothing of GitHub holds
  * a run: the two gh checks are met, whatever the machine has. Either way a run needs the Chromium the steps' browser tools open
  * (`browser`), checked and fixed in the factory's repository (`scope: repository`) by the carried `needs.ts`, whose fix the server runs.
@@ -16,7 +16,7 @@ import yaml from 'js-yaml';
 import { scratch } from 'test-kit/scratch';
 import { renderedSdlc } from './template.ts';
 
-/** A need as the README's frontmatter holds it, as far as this test reads it. */
+/** A need as the page's frontmatter holds it, as far as this test reads it. */
 type Need = {
   name: string;
   check: string;
@@ -28,9 +28,9 @@ type Need = {
 /** The two workflows that land a change, and so need what landing on GitHub takes. */
 const LANDING = ['build', 'quick'];
 
-/** The needs a rendered workflow's README declares in its frontmatter (`needs:`), none where it has no frontmatter. */
+/** The needs a rendered workflow's WORKFLOW.md declares in its frontmatter (`needs:`), none where it has no frontmatter. */
 function needsOf(tree: string, workflow: string) {
-  const text = fs.readFileSync(path.join(tree, 'workflows', workflow, 'README.md'), 'utf8');
+  const text = fs.readFileSync(path.join(tree, 'workflows', workflow, 'WORKFLOW.md'), 'utf8');
   const block = /^---\n([\s\S]*?)\n---\n/.exec(text);
   return block?.[1] === undefined ? [] : ((yaml.load(block[1]) as { needs?: Need[] }).needs ?? []);
 }
@@ -49,7 +49,7 @@ function checked(check: string, carried: string) {
 }
 
 for (const github of [true, false]) {
-  test(`with github=${github}, build and quick declare gh, its sign-in and the git identity it fills, in their README`, async () => {
+  test(`with github=${github}, build and quick declare gh, its sign-in and the git identity it fills, in their WORKFLOW.md`, async () => {
     const { tree } = await renderedSdlc(github ? ['github=true'] : []);
     const carried = path.join(tree, 'workflows', 'carried');
     for (const workflow of LANDING) {

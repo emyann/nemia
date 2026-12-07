@@ -493,7 +493,7 @@ test("each step that writes its own output has its schema beside it, the templat
   const owned = ['build', 'quick', 'intake', 'janitor', 'front-door'].flatMap((workflow) =>
     fs
       .readdirSync(path.join(tree, 'workflows', workflow))
-      .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md')
+      .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
       .flatMap((leaf) => {
         const output = stepIn(tree, workflow, leaf.slice(0, -'.md'.length)).front.output;
         return typeof output === 'string' ? [`workflows/${workflow}/${output}`] : [];
@@ -524,7 +524,7 @@ const intakeOf = (name: string) => {
   const folder = path.join(treeOf(name), 'workflows', 'intake');
   const files = fs
     .readdirSync(folder)
-    .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md')
+    .filter((leaf) => leaf.endsWith('.md') && leaf !== 'README.md' && leaf !== 'WORKFLOW.md')
     .map((leaf) => [leaf.slice(0, -'.md'.length), fs.readFileSync(path.join(folder, leaf), 'utf8')] as const);
   const readIn = (dir: string) => (file: string) => {
     const at = path.join(dir, file);

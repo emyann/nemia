@@ -138,7 +138,7 @@ const HOLDS: Array<[RegExp, (file: string) => string]> = [
   [/^skills\/([\w-]+)\/SKILL\.md$/, (file) => `name: ${file.split('/')[1]}\n`],
   [/^skills\/[\w-]+\/rules\.json$/, () => '"breaks"'],
   [/^skills\/[\w-]+\/traps\.md$/, () => '# Traps of a test\n'],
-  [/^workflows\/([\w-]+)\/README\.md$/, (file) => `# ${file.split('/')[1]}\n`],
+  [/^workflows\/([\w-]+)\/WORKFLOW\.md$/, (file) => `# ${file.split('/')[1]}\n`],
   [/^workflows\/[\w-]+\/workflow\.yaml$/, () => 'kind: Workflow'],
   [/^programs\/[\w-]+\/program\.yaml$/, () => 'kind: Program'],
   [/^roles\/[\w-]+\/role\.yaml$/, () => 'kind: Role\n'],
@@ -198,7 +198,7 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
   const link = 'https://code.claude.com/docs/en/agent-sdk/overview';
   const files = new Map([
     ['workflows/w/s.md', `Read ${link}, then docs/architecture.md. Read https://example.test/docs/architecture.md.`],
-    ['workflows/w/README.md', 'path: workflows/w/s.schema.json'],
+    ['workflows/w/WORKFLOW.md', 'path: workflows/w/s.schema.json'],
     ['workflows/w/workflow.yaml', 'check: node workflows/w/x.ts'],
     ['agents/x/instructions.md', 'never write ${{ parameters.storeRoot }}/workflows/x'],
     ['carried/landing.ts', ' * a TypeScript error, as tsc prints it, and oxlint'],
@@ -208,7 +208,7 @@ test('REFUSED: each allowance outside its place lets nothing through', () => {
   ]);
   assert.deepEqual(oursIn(files), [
     'workflows/w/s.md: docs/',
-    'workflows/w/README.md: workflows/',
+    'workflows/w/WORKFLOW.md: workflows/',
     'workflows/w/workflow.yaml: workflows/',
     'agents/x/instructions.md: workflows/',
     'carried/landing.ts: oxlint',

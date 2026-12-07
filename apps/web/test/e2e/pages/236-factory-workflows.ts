@@ -49,7 +49,7 @@ function written() {
     path.join(folder, 'tree', 'factory.json'),
     `${JSON.stringify({ workflows: [good.name, OWN.name, yours.name], hires: { [`${yours.name}/${yours.steps[0]}`]: AGENTS.seeded.name, [`${OWN.name}/${OWN.hired}`]: TREE_AGENT.name } }, null, 2)}\n`,
   );
-  put(path.join(workflows, good.name, 'README.md'), `${SHADOW.description}\n`);
+  put(path.join(workflows, good.name, 'WORKFLOW.md'), `---\ndescription: ${SHADOW.description}\n---\n`);
   put(path.join(workflows, good.name, `${SHADOW.step}.md`), stepFile('Draft it.'));
   put(path.join(workflows, OWN.name, `${OWN.step}.md`), `---\nagent: ${TREE_AGENT.name}\nplace: git\n---\nDo the one thing.\n`);
   put(path.join(workflows, OWN.name, `${OWN.hired}.md`), '---\nplace: git\n---\nDo the hired thing.\n');

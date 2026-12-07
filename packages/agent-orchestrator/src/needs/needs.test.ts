@@ -1,7 +1,7 @@
 /**
  * The needs read: a check that answers past its time or whose shell does not start reads `unknown` and holds nothing (`checkRan`, on a
- * shortened bound and a shell that is not there); a workflow's needs read off its README's frontmatter, which its instruction no longer
- * shows (`workflowNeeds`, `workflowReadme`); a workflow need that fills a place's goes before it (`needsOfRun`); and the sweep reads the
+ * shortened bound and a shell that is not there); a workflow's needs read off its WORKFLOW.md's frontmatter, which its body no longer
+ * shows (`workflowNeeds`, `workflowBody`); a workflow need that fills a place's goes before it (`needsOfRun`); and the sweep reads the
  * places' needs, every declared harness's, every trusted factory's workflows' and the places' repository needs in each trusted factory's
  * repository (`needsOnce`), a workflow's own need of `scope: repository` read in its factory's first repository and never where it has
  * none (`ownCheckOf`, `workflowCheckOf`). The laws of `needStateOf`, `needsHolding` and `fixRefusal` are proved by
@@ -26,7 +26,7 @@ import {
   workflowCheckOf,
 } from './needs.verb.ts';
 import { needsHolding, needsOfRun, needStateOf } from './needs.ts';
-import { workflowNeeds, workflowNeedsRead, workflowReadme } from '../folder/folder.store.ts';
+import { workflowBody, workflowNeeds, workflowNeedsRead } from '../folder/folder.store.ts';
 import { toolsDir } from '../config/root.store.ts';
 import { createFactoryAt } from '../../testing.ts';
 import { carriedDirOf } from '../frozen/frozen.store.ts';
@@ -64,27 +64,27 @@ describe('a check reads met on exit 0, missing on any other exit, and unknown pa
   });
 });
 
-/** A workflow folder whose README holds `readme`. */
-const withReadme = (readme: string) => {
+/** A workflow folder whose WORKFLOW.md holds `page`. */
+const withPage = (page: string) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
-  fs.writeFileSync(path.join(dir, 'README.md'), readme);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), page);
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   return dir;
 };
 
-describe("a workflow's needs are its README's frontmatter, which its instruction leaves out", () => {
-  test('the needs read, and the README text without the frontmatter', () => {
-    const dir = withReadme('---\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\n---\n# Build\n\nBuilds it.\n');
+describe("a workflow's needs are its page's frontmatter, which its body leaves out", () => {
+  test('the needs read, and the body without the frontmatter', () => {
+    const dir = withPage('---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\n---\n# Build\n\nBuilds it.\n');
     assert.deepEqual(workflowNeeds(dir), [{ name: 'tool', message: 'the tool', check: 'command -v tool' }]);
-    assert.equal(workflowReadme(dir), '# Build\n\nBuilds it.\n');
+    assert.equal(workflowBody(dir), '# Build\n\nBuilds it.\n');
   });
-  test('a README with no frontmatter declares none, and reads whole', () => {
-    const dir = withReadme('# Build\n');
+  test('a page with no frontmatter declares none, and is a body alone', () => {
+    const dir = withPage('# Build\n');
     assert.deepEqual(workflowNeeds(dir), []);
-    assert.equal(workflowReadme(dir), '# Build\n');
+    assert.equal(workflowBody(dir), '# Build\n');
   });
   test('needs that do not read are none, and say why', () => {
-    const read = workflowNeedsRead(withReadme('---\nneeds:\n  - name: tool\n---\n'));
+    const read = workflowNeedsRead(withPage('---\nneeds:\n  - name: tool\n---\n'));
     assert.deepEqual(read.needs, []);
     assert.equal(typeof read.error, 'string');
   });
@@ -124,12 +124,12 @@ test("a workflow's need that fills a place's goes before the place's own fixes, 
   );
 });
 
-/** A workflow `dev` of a factory's own repository, under `home`, its README declaring one need checked by `check`. */
+/** A workflow `dev` of a factory's own repository, under `home`, its WORKFLOW.md declaring one need checked by `check`. */
 const devRepo = (home: string, check: string) => {
   const repo = fs.mkdtempSync(path.join(home, 'repo-'));
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'README.md'), `---\nneeds:\n  - name: tool\n    message: the tool\n    check: ${check}\n---\n`);
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), `---\ndescription: A workflow.\nneeds:\n  - name: tool\n    message: the tool\n    check: ${check}\n---\n`);
   fs.writeFileSync(path.join(dir, 'implement.md'), 'implement it\n');
   return { repo, dir };
 };
@@ -176,9 +176,10 @@ test("a workflow's need of scope repository is swept in its factory's repository
   const dir = path.join(repo, 'workflows', 'dev');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
-    path.join(dir, 'README.md'),
+    path.join(dir, 'WORKFLOW.md'),
     [
       '---',
+      'description: A workflow.',
       'needs:',
       '  - name: inside',
       '    message: met inside the repository',

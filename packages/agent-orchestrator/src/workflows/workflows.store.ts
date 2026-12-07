@@ -1,5 +1,5 @@
 /**
- * The Workflow door: the one way a program reads and writes a workflow — its folder of markdown, its steps and its README — an Effect
+ * The Workflow door: the one way a program reads and writes a workflow — its folder of markdown, its steps and its WORKFLOW.md page — an Effect
  * service, `WorkflowDoor`, whose methods take a workflow's folder as `WorkflowDir` and answer an Effect failing with a refusal. Its pattern
  * is the Factory door's (`src/door/door.store.ts`, `src/factory/door/factories.store.ts`).
  *
@@ -30,14 +30,14 @@ import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts'
 import { WorkflowError, type StepSpec as Step } from '../step/step.ts';
 import type { StepDraft } from '../workflow/index.ts';
 import type { Places } from '../skills/read.store.ts';
-import { isMarkdown, textIn, workflowVersionRefusal, type Fills, type Found, type WorkflowThere } from '../folder/folder.ts';
+import { isMarkdown, textIn, workflowPageParts, workflowPageRefusal, workflowPageRefusalMessage, workflowVersionRefusal, type Fills, type Found, type WorkflowThere } from '../folder/folder.ts';
 import { StepName, Workflow, WorkflowDir, WorkflowName } from '../folder/folder.model.ts';
 import {
   formerKeyLines,
   loadWorkflowsWith,
   workflowDescription,
   workflowDirAt,
-  workflowReadme,
+  workflowBody,
   workflowsIn,
 } from '../folder/folder.store.ts';
 import { versionDigest, versionGathered, versionNamed, type VersionGathered } from '../folder/version.store.ts';
@@ -46,18 +46,18 @@ import { placesAroundAt, removeWorkflowAt, writeWorkflowAt, type WorkflowRemoved
 import { AgentDoor, agentDoorOver, agentFiles, type AgentDoorShape } from '../agents/agent-door.store.ts';
 import { SkillDoor, skillDoorOver, skillFiles, type SkillDoorShape } from '../skills/skill-door.store.ts';
 
-/** A file a draft folder carries beside its steps and README — a script its check runs, a schema an `output:` names — by its name in it. */
+/** A file a draft folder carries beside its steps and WORKFLOW.md — a script its check runs, a schema an `output:` names — by its name in it. */
 export type CarriedFile = { readonly path: string; readonly text: string };
 
 /**
- * What a workflow is written from: its steps as the builder sends them, its README where one is given, and the other files its draft
+ * What a workflow is written from: its steps as the builder sends them, its WORKFLOW.md page where one is given, and the other files its draft
  * folder carries where given (`files`), which the command line reads off `--folder` and a Workflow's `spec.files` gives. Where `whole`,
  * the files are the whole set of the folder's other text files: one it does not carry is removed (`writeWorkflowAt`), as a spec's
  * `files` says; the command line's `--folder` never sets it.
  */
 export type WorkflowDraft = {
   readonly steps: readonly StepDraft[];
-  readonly readme?: string;
+  readonly page?: string;
   readonly files?: readonly CarriedFile[];
   readonly whole?: boolean;
 };
@@ -145,14 +145,14 @@ const stepChecked = inWritersWords(StepName.OnCreate);
 
 /**
  * Why a draft may not carry the file named `name`, or undefined where it may: a name in the folder, never a path, and no markdown, which
- * the folder reads as a step or its README. Pure, and asked by the door before either layer, so both refuse the same names.
+ * the folder reads as a step or its page, WORKFLOW.md. Pure, and asked by the door before either layer, so both refuse the same names.
  * @param name The name of the file the draft carries.
  */
 function carriedNameRefusal(name: string) {
   if (name === '' || name === '.' || name === '..' || name.includes('/') || name.includes('\\'))
     return `${JSON.stringify(name)} is not a file's name in the workflow's folder: a draft carries the files directly in it. Move the file up into the draft folder, or leave it out.`;
   if (name.toLowerCase().endsWith('.md'))
-    return `${name} is markdown, which a workflow's folder reads as a step or its README: write a step as a step of the draft, its README as the README, and carry no other .md.`;
+    return `${name} is markdown, which a workflow's folder reads as a step or its page: write a step as a step of the draft, the page as the page, and carry no other .md.`;
   return undefined;
 }
 
@@ -167,6 +167,16 @@ const carriedChecked = (files: readonly CarriedFile[] = []) => {
     if (why) return Effect.fail(new Invalid({ message: why }));
   }
   return Effect.void;
+};
+
+/**
+ * The page a draft writes, refused `Invalid` where it says no one-line description (`workflowPageRefusal`), in words that name the fix; a
+ * draft with no page leaves the folder's own.
+ */
+const pageChecked = (dir: string, page: string | undefined) => {
+  if (page === undefined) return Effect.void;
+  const refused = workflowPageRefusal({ found: true, description: workflowPageParts(page).description });
+  return refused === undefined ? Effect.void : Effect.fail(new Invalid({ message: workflowPageRefusalMessage(dir, refused.reason) }));
 };
 
 /** The model's `Workflow`, refused `Invalid` in the words of the invariant it breaks. */
@@ -188,7 +198,6 @@ const draftedWorkflow = (dir: string, draft: WorkflowDraft) => ({
     ...(step?.gate != null && { gate: step.gate }),
     ...(step?.check != null && { check: step.check }),
   })),
-  ...(draft.readme !== undefined && { readme: draft.readme }),
 });
 
 /** The refusal `workflowVersionRefusal` chose, as the refusal of its kind. */
@@ -247,6 +256,7 @@ export function workflowDoorOver(layer: WorkflowLayer, defs?: WorkflowDefs) {
           yield* nameChecked(path.basename(dir));
           for (const step of draft.steps) yield* stepChecked(step?.name);
           yield* workflowChecked(draftedWorkflow(dir, draft));
+          yield* pageChecked(dir, draft.page);
           yield* carriedChecked(draft.files);
           yield* judged(dir, 'write', version, places);
           const found = yield* foundIn(dir, yield* door.around(dir, places));
@@ -291,7 +301,7 @@ function workflowFiles(home: string) {
       write: (dir, draft, found, places, fills) =>
         Effect.flatMap(knownIn(home), (known) =>
           fromThrow(() =>
-            writeWorkflowAt(home, dir, draft.steps, draft.readme, {
+            writeWorkflowAt(home, dir, draft.steps, draft.page, {
               found,
               known,
               ...(fills !== undefined && { fills }),
@@ -358,10 +368,10 @@ const writeWorkflowOnDisk = (
   home: string,
   dir: string,
   steps: readonly StepDraft[],
-  readme?: string,
+  page?: string,
   { anywhere, places, known = NO_KNOWN }: { anywhere?: boolean; places?: Places; known?: Known } = {},
 ) =>
-  writeWorkflowAt(home, dir, steps, readme, {
+  writeWorkflowAt(home, dir, steps, page, {
     ...(anywhere !== undefined && { anywhere }),
     ...(places !== undefined && { places }),
     known,
@@ -383,14 +393,14 @@ export const draftSteps = Effect.fn('draftSteps')(function* (folder: string, pla
 });
 
 /**
- * What a workflow's folder, given as its files, says: its steps loaded as a start loads them, its README in full and its description, and
+ * What a workflow's folder, given as its files, says: its steps loaded as a start loads them, its description and its body, and
  * its other text files (`files`, no markdown, sorted by name), each null or none where the folder has none. What the api answers a read of
  * the files a person keeps (`POST /api/workflows/read`), so its steps are the loader's and never another reader's.
  */
 export type WorkflowFilesRead = {
   readonly steps: Step[];
-  readonly readme: string | null;
   readonly description: string | null;
+  readonly body: string | null;
   readonly files: readonly CarriedFile[];
 };
 
@@ -446,8 +456,8 @@ export const workflowDraftOfFiles = Effect.fn('workflowDraftOfFiles')(function* 
           .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
         return {
           steps,
-          readme: workflowReadme(folder),
           description: workflowDescription(folder),
+          body: workflowBody(folder),
           files: carried,
         } satisfies WorkflowFilesRead;
       }),

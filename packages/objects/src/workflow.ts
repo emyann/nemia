@@ -1,8 +1,8 @@
 /**
  * The Workflow: a folder of steps a factory resolves, served as an object in the factory's namespace (`default` for the api's repository
- * and your library). Its `spec` is what its files hold, the shape a proposal carries: its README whole, its steps in their files' order,
+ * and your library). Its `spec` is what its files hold, the shape a proposal carries: its description, its machine needs and its body (`WORKFLOW.md`), its steps in their files' order,
  * each with the keys its own file writes and its own note, and its other files. Its `status` is what Nemia works out of it: where it was
- * found (`origin`), its description, its needs and its README's instruction, its typed graph (every node with its kind, decision 12),
+ * found (`origin`), its typed graph (every node with its kind, decision 12),
  * each step resolved — its keys with its agent's, what its agent is told, the agent the factory hires into it,
  * its told layers and MCP servers — the schemas beside it, and why a run of it cannot start in the factory.
  *
@@ -455,18 +455,29 @@ export const Need = Schema.Struct({
 export type Need = typeof Need.Type;
 
 /**
- * A workflow as its files hold it, the shape a proposal carries: its README whole, frontmatter and all (null for none), each step's file
- * in file-name order, and the folder's other text files (`files`, sorted by name). Proposing back what is read changes nothing. A README
- * given with a frontmatter of its own is written as given; one given without is the instruction alone, written under the README's own
- * frontmatter (`readme-written`, the orchestrator's contract). Given on a write, `files` is their
+ * A workflow as its files hold it, the shape a proposal carries: the three parts of its page, `WORKFLOW.md` (its `description`, one line
+ * saying what it is for; its machine `needs`; and its `body`, markdown written for a reader choosing a workflow), each step's file
+ * in file-name order, and the folder's other text files (`files`, sorted by name). Proposing back what is read changes nothing. A part
+ * a write gives is written as given and a part it leaves out is kept (`workflow-page-written`, the orchestrator's contract). Given on a write, `files` is their
  * whole set, as a Kubernetes replace is: a text file of the folder that is no markdown and is not named is removed, a file that is not
  * text is never touched; left out, the folder's other files stay.
  */
 export const WorkflowSpec = Schema.Struct({
-  readme: Schema.optionalKey(
+  description: Schema.optionalKey(
     Text.annotate({
       description:
-        "The workflow's README as its file holds it, frontmatter and all; null for none. Given without a frontmatter, it is written under the README's own.",
+        "What the workflow is for, in one line: the `description:` of its WORKFLOW.md's frontmatter. A workflow with none does not start; null takes it away on a write, and the write is refused.",
+    }),
+  ),
+  needs: Schema.optionalKey(
+    Schema.Array(Need).annotate({
+      description: "The machine needs its WORKFLOW.md's frontmatter declares (`needs:`); given on a write, their whole list, an empty one taking them away.",
+    }),
+  ),
+  body: Schema.optionalKey(
+    Text.annotate({
+      description:
+        "The markdown below its WORKFLOW.md's frontmatter, written for a reader choosing a workflow: what it takes and refuses, what it costs and what it hands on; null for none.",
     }),
   ),
   steps: Schema.Array(WorkflowStep).annotate({
@@ -479,7 +490,7 @@ export const WorkflowSpec = Schema.Struct({
   ),
 }).annotate({
   description:
-    "The workflow as its files hold it, the shape a proposal carries: its README whole, each step's file in file-name order, and the folder's other text files.",
+    "The workflow as its files hold it, the shape a proposal carries: its description, needs and body, each step's file in file-name order, and the folder's other text files.",
 });
 export type WorkflowSpec = typeof WorkflowSpec.Type;
 
@@ -527,17 +538,13 @@ export const WorkflowStepStatus = Schema.Struct({
 export type WorkflowStepStatus = typeof WorkflowStepStatus.Type;
 
 /**
- * What Nemia reads of a workflow: its origin and what shadows it, its folder (`dir`), its description, the machine needs its README's
- * frontmatter declares (`needs`), its README without its frontmatter (`readmeBody`), its typed graph, each step resolved in graph order,
+ * What Nemia reads of a workflow: its origin and what shadows it, its folder (`dir`), its typed graph, each step resolved in graph order,
  * the schema files beside its steps, whether every step works in a folder (`folderTeam`), why it does not load (`error`, null where it
  * does) and why a run of it cannot start in the factory (`unfilled`, null where it can), and its revision.
  */
 export const WorkflowStatus = Schema.Struct({
   ...definitionStatus,
   dir: Schema.String.annotate({ description: "The workflow's folder." }),
-  description: Text.annotate({ description: "The workflow's description, its README's first paragraph; null where it has none." }),
-  needs: Schema.Array(Need).annotate({ description: "The machine needs its README's frontmatter declares; none where it declares none." }),
-  readmeBody: Text.annotate({ description: "The workflow's README without its frontmatter, its instruction; null for none." }),
   graph: TypedGraph.annotate({ description: "The workflow's typed graph: every node with its kind." }),
   steps: Schema.Array(WorkflowStepStatus).annotate({ description: "Each step resolved, in the workflow's order." }),
   schemas: Strings.annotate({ description: 'The schema files beside its steps.' }),
@@ -574,10 +581,12 @@ const ListedStepStatus = WorkflowStepStatus.mapFields((fields) => ({
   }),
 }));
 
-/** A workflow as a list serves it: its object without its README, its steps' notes or its files' text, which a read of it answers. */
+/** A workflow as a list serves it: its object without its body, its steps' notes or its files' text, which a read of it answers. */
 export const WorkflowListed = Schema.Struct({
   ...Workflow.fields,
-  spec: WorkflowSpec.mapFields(() => ({
+  spec: WorkflowSpec.mapFields((fields) => ({
+    description: fields.description,
+    needs: fields.needs,
     steps: Schema.Array(ListedStep).annotate({
       description: "Each step's file, in file-name order, by its name and the keys it writes, without its note.",
     }),
@@ -588,16 +597,16 @@ export const WorkflowListed = Schema.Struct({
     ),
   })).annotate({
     description:
-      "The workflow as its files hold it, without its README, its steps' notes or its files' text, which a read of the workflow answers.",
+      "The workflow as its files hold it, without its body, its steps' notes or its files' text, which a read of the workflow answers.",
   }),
   status: WorkflowStatus.mapFields((fields) => ({
-    ...Struct.omit(fields, ['readmeBody', 'steps']),
+    ...Struct.omit(fields, ['steps']),
     steps: Schema.Array(ListedStepStatus).annotate({
       description: "Each step resolved, in the workflow's order, without what it is told, which a read of the workflow answers.",
     }),
   })).annotate({
     description:
-      'What Nemia reads of the workflow, without its README or what its steps are told: where it was found, its folder, its graph, its steps, why it does not load or cannot start in the factory, and its revision.',
+      'What Nemia reads of the workflow, without what its steps are told: where it was found, its folder, its graph, its steps, why it does not load or cannot start in the factory, and its revision.',
   }),
 }).annotate({ description: "A workflow as a list serves it, without its files' content (LISTED_WITHOUT)." });
 type WorkflowListed = typeof WorkflowListed.Type;

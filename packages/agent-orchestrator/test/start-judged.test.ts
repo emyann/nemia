@@ -50,6 +50,7 @@ function folder(name: string, steps: Record<string, string>, agents: Record<stri
   const dir = path.join(ROOT, 'trees', name, 'workflows', name);
   fs.mkdirSync(path.join(dir, '..', 'agents'), { recursive: true });
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [step, text] of Object.entries(steps)) fs.writeFileSync(path.join(dir, `${step}.md`), text);
   for (const [agent, text] of Object.entries(agents)) fs.writeFileSync(path.join(dir, '..', 'agents', `${agent}.md`), text);
   return dir;

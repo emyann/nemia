@@ -59,18 +59,20 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
   const [step, setStep] = useState('');
   const [body, setBody] = useState('');
   const [place, setPlace] = useState<WorkflowStepSpec['place']>(null);
   const first = firstStep(step, body, place);
   const create = useMutation({
-    mutationFn: (made: NonNullable<typeof first>) => createWorkflow(name, made),
+    mutationFn: (made: NonNullable<typeof first>) => createWorkflow(name, made, description),
     onSuccess: (made) => {
       onCreated(made.name);
       queryClient.setQueryData(workflowsQuery.queryKey, (list) => listedWith(list, made));
       void rereadWorkflows(queryClient);
       setOpen(false);
       setName('');
+      setDescription('');
       setStep('');
       setBody('');
       setPlace(null);
@@ -96,9 +98,10 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
       <div className="space-y-0.5">
         <h2 className="text-title-small">New workflow</h2>
         <p className="text-body-small text-on-surface-variant">
-          A folder of yours, under <code className="font-mono">{folder}/</code>, with its first step. Its page opens in its builder.
+          A folder of yours, under <code className="font-mono">{folder}/</code>, with its first step and a line saying what it is for. Its page opens in its builder.
         </p>
       </div>
+      <TextField label="Description" value={description} onChange={setDescription} placeholder="What this workflow is for, in one line" />
       <div className="grid gap-3 @md/page:grid-cols-2">
         <TextField label="Workflow name" value={name} onChange={setName} placeholder="triage" inputClassName="font-mono" />
         <TextField label="First step" value={step} onChange={setStep} placeholder="plan" inputClassName="font-mono" />
@@ -106,7 +109,7 @@ export function NewWorkflow({ folder, onCreated }: { folder: string; onCreated: 
       <TextField label="What it is told" multiline value={body} onChange={setBody} />
       <PlaceChoice place={place} onChange={setPlace} />
       <div className="flex flex-wrap items-center gap-2">
-        <CutPress pending={create.isPending} type="submit" isDisabled={!name.trim() || !first || create.isPending}>
+        <CutPress pending={create.isPending} type="submit" isDisabled={!name.trim() || !description.trim() || !first || create.isPending}>
           {create.isPending ? 'Making…' : 'Make it'}
         </CutPress>
         <Button

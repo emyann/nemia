@@ -34,17 +34,17 @@ import { FENCE_KEYS, headedLayers, ownDenies, type ComposedLayer } from '../work
 import { handedFilesLines, INPUTS_HEADING, inputsLine, mountsLine, namedInText } from '../start/index.ts';
 import { costsSection, type WorkflowCosts } from '../costs/index.ts';
 import { sayFilled, skillSaid, type PlaceSay } from '../place/place.ts';
-import { judgeSection } from '../route/index.ts';
+import { judgeSection, type JudgeTargets } from '../route/index.ts';
 import type { RetryAsk } from '../retry/index.ts';
 import type { ToldVia } from 'objects';
 
 /**
  * What a step's place says to it: the place's commands (`say`), and, for a judge, what each workflow a
- * node after it routes to says it is for (`targets`, by the workflow's name).
+ * node after it routes to says it is for, and its body (`targets`, by the workflow's name).
  */
 export type BriefPlace = {
   readonly say?: PlaceSay;
-  readonly targets?: Readonly<Record<string, string>>;
+  readonly targets?: JudgeTargets;
   /** The step's workspace, absolute, which a session that starts in its factory's home is told to work in (`mountsLine`). */
   readonly workspace?: string;
 };

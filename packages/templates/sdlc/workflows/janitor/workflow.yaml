@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: janitor
-  description: "Read how the factory's work went and say what to correct. Argus, the janitor, reads `nemia stats` since the janitor's last run, against the same length of time before it, writes a short report, and proposes one correction per card: an allow or a deny by name, a line in an agent's body or a skill, or a refusal kept on purpose, each with the numbers behind it, and a new skill or a skill to retire, held to the numbers of a skill window. Argus also reads each card in play against the repository and says it done, replaced, stale or standing, and the check writes the report. Argus proposes and changes no card: a person reads the report at his gate, and once they approve it the run files the correction cards and removes the cards done or replaced and amends the stale ones."
+  description: "Read how the factory's work went and propose corrections and card cleanups for a person to approve."
 spec:
   steps:
     - name: argus

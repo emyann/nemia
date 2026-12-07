@@ -611,6 +611,7 @@ describe('a pinned run whose files moved past its pins says `revisions behind` o
     dir = path.join(ROOT, 'workflows', name);
     step = path.join(dir, 'plan.md');
     fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
     fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'planner.md'), '---\ndescription: plans\n---\nYou plan.\n');
     fs.writeFileSync(step, first);

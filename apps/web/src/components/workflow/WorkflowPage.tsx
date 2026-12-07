@@ -76,7 +76,7 @@ function Everywhere({ from, name, address, building, factories }: Asked & { fact
   return <EverywhereWhole from={listed.from} name={name} address={address} building={building} factories={factories} />;
 }
 
-/** The workflow `name` listed with no factory, read whole (`workflowQuery`): its README and each step's body and layers. */
+/** The workflow `name` listed with no factory, read whole (`workflowQuery`): its body and each step's body and layers. */
 function EverywhereWhole({ from, name, address, building, factories }: Asked & { factories: readonly Factory[] | undefined }) {
   const { data: workflow } = useSuspenseQuery(workflowQuery(from, name));
   const tags = workflowFactories(workflow, factories ?? []);
@@ -153,10 +153,10 @@ function InFactoryWhole({ from, name, address, place, building }: Asked & { plac
 }
 
 /**
- * The page of `workflow`: what it is, the factories in `tags`, its README whole — the workflow level's instruction — then, for
+ * The page of `workflow`: what it is, the factories in `tags`, its body — what it takes and refuses, for a reader choosing a workflow — then, for
  * one that reads, its graph, `children`, its steps a row each, and `start`; for one that does not, the loader's refusal in their
  * place. `own` is the folder as the list read with no factory has it, which the board writes: where it is one of yours that reads, it is
- * built here, its builder in place of the README, the graph, the rows and the start while `building` — the README is edited there — and
+ * built here, its builder in place of the body, the graph, the rows and the start while `building` — the body is edited there — and
  * removed, which leaves for the Workflows page; any other says why it has neither. `factory` is the named factory it is read in, none
  * with none.
  */
@@ -206,7 +206,7 @@ function Workflow({
         onRemoved={() => navigate(workflowsLink(address))}
         removable={own !== undefined && own.from === 'user' && !open ? own : undefined}
       />
-      {!open && <Readme text={workflow.readme} />}
+      {!open && <Body text={workflow.body} />}
       {workflow.error ? (
         <Refused error={workflow.error} />
       ) : open ? (
@@ -311,19 +311,13 @@ function NotOffered({
   );
 }
 
-/** The README whole, as the markdown it is written in, or that there is none. */
-function Readme({ text }: { text: string | null }) {
+/** The body whole, as the markdown it is written in; nothing where the workflow has none. */
+function Body({ text }: { text: string | null }) {
+  if (!text?.trim()) return null;
   return (
-    <section aria-label="README" className="space-y-2 border border-outline-variant bg-surface-container-low p-4">
-      <h2 className="text-label-medium text-on-surface-variant uppercase">README</h2>
-      {text?.trim() ? (
-        <Markdown className="text-body-medium">{text}</Markdown>
-      ) : (
-        <p className="text-body-medium text-on-surface-variant">
-          No README: a <code className="font-mono text-body-small">README.md</code> in the folder says what the workflow is for, its first
-          paragraph its description.
-        </p>
-      )}
+    <section aria-label="About" className="space-y-2 border border-outline-variant bg-surface-container-low p-4">
+      <h2 className="text-label-medium text-on-surface-variant uppercase">About</h2>
+      <Markdown className="text-body-medium">{text}</Markdown>
     </section>
   );
 }

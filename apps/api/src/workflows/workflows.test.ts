@@ -69,9 +69,9 @@ const again = JSON.stringify({
   additionalProperties: false,
 });
 
-/** implement ⇄ review, described by its README. */
+/** implement ⇄ review, described by its WORKFLOW.md. */
 const good = path.join(repo, 'workflows', 'good');
-write(path.join(good, 'README.md'), '# good\n\nImplement it, then review it,\ntwo rounds at most.\n\nMore about it.\n');
+write(path.join(good, 'WORKFLOW.md'), '---\ndescription: Implement it, then review it, two rounds at most.\n---\n# good\n\nMore about it.\n');
 write(path.join(good, 'implement.md'), '---\nplace: git\nharness: claude\nmodel: opus\ncheck: npm test\n---\nImplement it.\n');
 write(
   path.join(good, 'review.md'),
@@ -81,7 +81,7 @@ write(path.join(good, 'review.json'), again);
 
 /** A reviewer whose `after` is misspelt, which the loader refuses by name. */
 const broken = path.join(repo, 'workflows', 'broken');
-write(path.join(broken, 'README.md'), '# broken\n\nA reviewer with a misspelt key.\n');
+write(path.join(broken, 'WORKFLOW.md'), '---\ndescription: A reviewer with a misspelt key.\n---\n');
 write(path.join(broken, 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
 write(path.join(broken, 'review.md'), '---\nplace: git\nafer: implement\n---\nReview it.\n');
 
@@ -101,9 +101,10 @@ const benchHires = () => {
   for (const step of ['implement', 'review']) hireAgent({ factory: 'bench', agent: 'implementer', step: `good/${step}` });
 };
 
-/** Yours, in the store: one step, and no README — kept in git, as a person's own workflows may be. */
+/** Yours, in the store: one step and a one-line page — kept in git, as a person's own workflows may be. */
 const mine = path.join(root, 'workflows', 'mine');
 write(path.join(mine, 'plan.md'), '---\nplace: git\nharness: codex\ncheck: test -f PLAN.md\nretries: 1\n---\nWrite PLAN.md.\n');
+write(path.join(mine, 'WORKFLOW.md'), '---\ndescription: Write PLAN.md.\n---\n');
 write(path.join(root, 'workflows', '.git', 'HEAD'), 'ref: refs/heads/main\n');
 
 /** A spec with every key unset but `fields` and the `place: git` every step says. */
@@ -244,8 +245,7 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           from: 'repo',
           dir: broken,
           description: 'A reviewer with a misspelt key.',
-          /** A folder the loader refuses still has its README. */
-          readme: '# broken\n\nA reviewer with a misspelt key.\n',
+          body: null,
           steps: [],
           graph: { roots: [], edges: [] },
           schemas: [],
@@ -260,9 +260,9 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           from: 'repo',
           dir: good,
           description: 'Implement it, then review it, two rounds at most.',
-          /** Whole: the paragraphs past the description too. */
-          readme: '# good\n\nImplement it, then review it,\ntwo rounds at most.\n\nMore about it.\n',
-          /** The README is not among the steps. */
+          /** Whole: the body below the frontmatter. */
+          body: '# good\n\nMore about it.\n',
+          /** The WORKFLOW.md is not among the steps. */
           steps: [
             {
               name: 'implement',
@@ -313,8 +313,8 @@ describe("a person reads the workflows on the board, opens a step's page, and is
           name: 'mine',
           from: 'user',
           dir: mine,
-          description: null,
-          readme: null,
+          description: 'Write PLAN.md.',
+          body: null,
           steps: [
             {
               name: 'plan',
@@ -1023,15 +1023,15 @@ describe("a Workflow's spec carries its folder's other text files: served sorted
   });
 });
 
-describe("a Workflow's spec carries its README whole, its needs and instruction read under status, and a read then a write changes nothing", () => {
-  const README = '---\nneeds:\n  - name: tool\n    message: the tool is installed\n    check: command -v tool\n---\n# Needful\n';
+describe("a Workflow's spec carries its page's description, needs and body, and a read then a write changes nothing", () => {
+  const PAGE = '---\ndescription: Builds it.\nneeds:\n  - name: tool\n    message: the tool is installed\n    check: command -v tool\n---\n# Needful\n';
   let dir!: string;
   let read!: Awaited<ReturnType<typeof got>>;
   beforeAll(async () => {
     const t = teardowns();
     dir = path.join(root, 'workflows', 'needful');
     write(path.join(dir, 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
-    write(path.join(dir, 'README.md'), README);
+    write(path.join(dir, 'WORKFLOW.md'), PAGE);
     t.onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
     read = await got();
     return t.end;
@@ -1045,33 +1045,45 @@ describe("a Workflow's spec carries its README whole, its needs and instruction 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-  test('GET serves the README whole in spec.readme, its needs in status.needs and its instruction in status.readmeBody', () => {
-    assert.equal(read.spec.readme, README);
-    assert.equal('needs' in read.spec, false, 'no needs apart in the spec');
-    assert.deepEqual(read.status.needs, [tool]);
-    assert.equal(read.status.readmeBody, '# Needful\n');
+  test('GET serves the description, needs and body in spec, and no readme', () => {
+    assert.equal(read.spec.description, 'Builds it.');
+    assert.deepEqual(read.spec.needs, [tool]);
+    assert.equal(read.spec.body, '# Needful\n');
+    assert.equal('readme' in read.spec, false);
+    assert.equal('readmeBody' in read.status, false);
   });
-  test('PUT of the Workflow as it was read writes the README byte for byte', async () => {
+  test('PUT of the Workflow as it was read writes the page byte for byte', async () => {
     const res = await put({ metadata: { resourceVersion: read.metadata.resourceVersion }, spec: read.spec });
     assert.equal(res.status, 200, await res.clone().text());
-    assert.deepEqual(((await res.json()) as import('objects').Workflow).status.needs, [tool]);
-    assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), README, 'the README as it was');
+    assert.deepEqual(((await res.json()) as import('objects').Workflow).spec.needs, [tool]);
+    assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8'), PAGE, 'the page as it was');
   });
-  test("PUT of an instruction alone keeps the README's frontmatter; a README with a frontmatter of its own writes its needs", async () => {
+  test('PUT of a body alone keeps the description and the needs; a description and needs given are written', async () => {
     const now = await got();
     const res = await put({
       metadata: { resourceVersion: now.metadata.resourceVersion },
-      spec: { steps: now.spec.steps, readme: '# Needful, again\n' },
+      spec: { steps: now.spec.steps, body: '# Needful, again\n' },
     });
     assert.equal(res.status, 200, await res.clone().text());
     const kept = (await res.json()) as import('objects').Workflow;
-    assert.deepEqual(kept.status.needs, [tool], 'an instruction alone: the README keeps its own needs');
-    assert.equal(kept.status.readmeBody, '# Needful, again\n');
+    assert.deepEqual(kept.spec.needs, [tool], 'a body alone: the page keeps its own needs');
+    assert.equal(kept.spec.description, 'Builds it.');
+    assert.equal(kept.spec.body, '# Needful, again\n');
     const other = { name: 'other', message: 'another tool', check: 'command -v other' };
-    const readme = `---\nneeds:\n  - name: ${other.name}\n    message: ${other.message}\n    check: ${other.check}\n---\n# Needful\n`;
-    const replaced = await put({ metadata: { resourceVersion: kept.metadata.resourceVersion }, spec: { ...kept.spec, readme } });
+    const replaced = await put({
+      metadata: { resourceVersion: kept.metadata.resourceVersion },
+      spec: { ...kept.spec, description: 'Builds it again.', needs: [other] },
+    });
     assert.equal(replaced.status, 200, await replaced.clone().text());
-    assert.deepEqual(((await replaced.json()) as import('objects').Workflow).status.needs, [other]);
+    const now2 = (await replaced.json()) as import('objects').Workflow;
+    assert.deepEqual(now2.spec.needs, [other]);
+    assert.equal(now2.spec.description, 'Builds it again.');
+  });
+  test('PUT of a description over more than one line is refused, and nothing is written', async () => {
+    const now = await got();
+    const res = await put({ metadata: { resourceVersion: now.metadata.resourceVersion }, spec: { steps: now.spec.steps, description: 'a\nb' } });
+    assert.equal(res.status, 400);
+    assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8').includes('Builds it.'), true);
   });
 });
 

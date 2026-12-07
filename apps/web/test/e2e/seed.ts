@@ -1267,16 +1267,16 @@ export function seedCheckout(repo: string, mcpServer: string) {
 }
 
 /**
- * The workflows the Workflows page lists. In the checkout's `workflows/`, `dev`: implement ⇄ review, described by its README,
+ * The workflows the Workflows page lists. In the checkout's `workflows/`, `dev`: implement ⇄ review, described by its WORKFLOW.md,
  * each step with what the page draws on its node — implement's harness and model given by its agent, `implementer`, in `workflows/agents/`,
  * whose name its node shows first; and `broken`, whose reviewer misspells `after`, which the loader refuses.
- * In the store's `workflows/`, yours: `mine`, one step and no README.
+ * In the store's `workflows/`, yours: `mine`, one step and a one-line page.
  */
 export const WORKFLOWS = {
   good: {
     name: 'dev',
     description: 'Implement what was asked, then a second engineer reviews it, three rounds at most.',
-    /** The README's paragraph past the description: on the workflow's page, which shows the README whole, and not on its card. */
+    /** The body below the description: on the workflow's page, which shows the body, and not on its card. */
     more: 'A second paragraph, which only its own page shows.',
     steps: ['implement', 'review'],
     runsOn: 'claude · opus',
@@ -1383,7 +1383,7 @@ export const AGENTS = {
 export function seedWorkflows(repo: string, root: string) {
   const { good, broken, yours } = WORKFLOWS;
   const dev = path.join(repo, 'workflows', good.name);
-  write(path.join(dev, 'README.md'), `# ${good.name}\n\n${good.description}\n\n${good.more}\n`);
+  write(path.join(dev, 'WORKFLOW.md'), `---\ndescription: ${good.description}\n---\n# ${good.name}\n\n${good.more}\n`);
   write(
     path.join(repo, 'workflows', 'agents', `${good.agent.name}.md`),
     `---\nrole: ${good.agent.role}\nskills: ${good.agent.skill.id}\nmcp: ${good.agent.mcp}\nharness: claude\nmodel: opus\n---\n${good.agent.body}`,
@@ -1406,9 +1406,10 @@ export function seedWorkflows(repo: string, root: string) {
     ),
   );
   const bad = path.join(repo, 'workflows', broken.name);
-  write(path.join(bad, 'README.md'), `# ${broken.name}\n\nA reviewer whose after is misspelt.\n`);
+  write(path.join(bad, 'WORKFLOW.md'), `---\ndescription: A reviewer whose after is misspelt.\n---\n`);
   write(path.join(bad, 'implement.md'), '---\nplace: git\n---\nImplement what was asked.\n');
   write(path.join(bad, 'review.md'), '---\nplace: git\nafer: implement\n---\nReview the change.\n');
+  write(path.join(root, 'workflows', yours.name, 'WORKFLOW.md'), '---\ndescription: Write PLAN.md.\n---\n');
   write(path.join(root, 'workflows', yours.name, 'plan.md'), '---\nplace: git\nharness: codex\n---\nWrite PLAN.md.\n');
   const { seeded } = AGENTS;
   const keys = Object.entries(seeded.keys)

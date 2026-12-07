@@ -103,6 +103,7 @@ function aTeam() {
   const team = teamCopy();
   const build = path.join(team, 'build');
   fs.mkdirSync(build);
+  fs.writeFileSync(path.join(build, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(build, 'implement.md'), '---\nplace: git\n---\nBuild what was asked.\n');
   fs.writeFileSync(path.join(build, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
   fs.writeFileSync(path.join(build, 'named.md'), '---\nafter: review\nplace: git\nagent: reviewer\n---\nSay what you found.\n');
@@ -599,6 +600,7 @@ describe('a factory from nothing to a run: filed, given workflows, hires and a s
   s.test('a folder team started in the factory names it and works on no repository', async () => {
     const notes = path.join(path.dirname(build), 'notes');
     fs.mkdirSync(notes);
+    fs.writeFileSync(path.join(notes, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(notes, 'write.md'), '---\nworkspace: folder\nagent: implementer\n---\nWrite it.\n');
     const folder = await runPlaced(startRun({ brief: 'a note', repo: ROOT, workflowDir: notes, factory: 'pipao' }));
     assert.deepEqual([folder.place?.kind, folder.factory, runRecord(ROOT, folder.id).repo], ['folder', 'pipao', undefined]);
@@ -881,6 +883,7 @@ describe('an inbox card started in its factory, or refused with the card kept', 
     async () => {
       const skilled = path.join(repo, 'workflows', 'skilled');
       fs.mkdirSync(skilled);
+      fs.writeFileSync(path.join(skilled, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(skilled, 'implement.md'), '---\nplace: git\nskills: review-a-change\n---\nBuild what was asked.\n');
       fs.writeFileSync(path.join(skilled, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
       addFactoryAt(ROOT, { name: 'acme', volumes: [repo].map((r) => `${r}:rw`) });
@@ -1103,6 +1106,25 @@ describe("a card and a brief work on the repository the factory's wiring names, 
     } finally {
       fs.rmSync(yours, { recursive: true, force: true });
     }
+  });
+});
+
+describe('a factory whose workflow folder has a README and no WORKFLOW.md: a start refused naming the page to write, and nothing written', () => {
+  let build!: string;
+  beforeAll(() => {
+    const t = teardowns();
+    ({ build } = aTeam());
+    fs.renameSync(path.join(build, 'WORKFLOW.md'), path.join(build, 'README.md'));
+    filed('unpaged', aRepo());
+    return t.end;
+  });
+  test('REFUSED: the start is Invalid, names WORKFLOW.md and its description, and writes no run', async () => {
+    await startRefused(
+      () => startTypedFrom(ROOT, ['start', 'build it', '--workflows', build, '--factory', 'unpaged', '--no-worktree']),
+      'Invalid',
+      'WORKFLOW.md',
+      'description',
+    );
   });
 });
 

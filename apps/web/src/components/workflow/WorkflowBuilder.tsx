@@ -14,7 +14,8 @@ import {
   nameRefusal,
   orderOf,
   placesOf,
-  readmeSent,
+  bodySent,
+  descriptionSent,
   schemasOf,
   toPut,
   unsaved,
@@ -50,7 +51,7 @@ const UNDER_ROOM = 100;
  * A folder of yours, built on the board: its steps as blocks with handles, drawn left to right by `after`. Drag from a block's right-hand
  * dot to another's left-hand dot and that one waits on it; from the violet dot underneath, and the block runs the other again (`loop:`,
  * with its rounds). An edge's button takes its key away. A block is added with a name and what it is told, and a block clicked opens its
- * form. Above them, its README: the workflow level's instruction, sent with a save only where it changed (`readmeSent`).
+ * form. Above them, its description, one line, and its body, sent with a save only where they changed (`descriptionSent`, `bodySent`).
  *
  * Nothing is written until Save, which puts the whole folder with any schema pasted for an `output:` (a `PUT` of
  * `/api/namespaces/default/workflows/:name`) in one write, judged whole by the api before any of it is written, at the version the draft
@@ -70,7 +71,8 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   const form = useQuery(keyFormQuery);
   const [base, setBase] = useState(workflow);
   const [steps, setSteps] = useState<DraftStep[]>(() => draftOf(workflow));
-  const [readme, setReadme] = useState(workflow.readme ?? '');
+  const [description, setDescription] = useState(workflow.description ?? '');
+  const [body, setBody] = useState(workflow.body ?? '');
   const [selected, setSelected] = useState<string | null>(workflow.steps[0]?.name ?? null);
   const [version, setVersion] = useState(0);
   const [adding, setAdding] = useState(false);
@@ -85,12 +87,13 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
   const startFrom = (listing: WorkflowListing) => {
     setBase(listing);
     setSteps(draftOf(listing));
-    setReadme(listing.readme ?? '');
+    setDescription(listing.description ?? '');
+    setBody(listing.body ?? '');
     setVersion((v) => v + 1);
   };
 
   const save = useMutation({
-    mutationFn: (draft: { steps: DraftStep[]; readme: string }) => savedOf(base, draft),
+    mutationFn: (draft: { steps: DraftStep[]; description: string; body: string }) => savedOf(base, draft),
     onMutate: () => {
       setRefusal(null);
       setSaved(null);
@@ -120,7 +123,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
     onError: (err) => setRefusal((was) => new BuildRefusal(troubleLine('the folder again', err), [], was?.status ?? null)),
   });
 
-  const dirty = unsaved(steps, base) || readmeSent(readme, base) !== undefined;
+  const dirty = unsaved(steps, base) || descriptionSent(description, base) !== undefined || bodySent(body, base) !== undefined;
   const changedSteps = new Set(unsavedSteps(steps, base));
   const order = orderOf(steps);
   const { at, cycle } = placesOf(steps);
@@ -181,7 +184,7 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
           setRefusal(null);
         }}
         onClose={onClose}
-        onSave={() => save.mutate({ steps, readme })}
+        onSave={() => save.mutate({ steps, description, body })}
       />
 
       {refusal && <SaveRefused refusal={refusal} rereading={reread.isPending} onReread={() => reread.mutate()} />}
@@ -203,11 +206,24 @@ export function WorkflowBuilder({ workflow, onClose }: { workflow: WorkflowListi
         />
       )}
 
-      <ReadmeField
-        text={readme}
-        changed={readmeSent(readme, base) !== undefined}
+      <PageField
+        label="Description"
+        help="One line: what this workflow is for."
+        text={description}
+        changed={descriptionSent(description, base) !== undefined}
         onChange={(text) => {
-          setReadme(text);
+          setDescription(text.replace(/\n/g, ' '));
+          setSaved(null);
+        }}
+      />
+      <PageField
+        label="Body"
+        help="Optional, in markdown: what it takes and refuses, what it costs and what it hands on."
+        multiline
+        text={body}
+        changed={bodySent(body, base) !== undefined}
+        onChange={(text) => {
+          setBody(text);
           setSaved(null);
         }}
       />
@@ -316,29 +332,43 @@ function BuilderToolbar(props: {
 }
 
 /**
- * The README in the builder: the workflow level's instruction, as markdown, written with the steps by Save. `changed` marks it not as the
- * folder was read.
+ * A part of the workflow's page in the builder, `label`ed: its description or its body, written with the steps by Save. `changed` marks
+ * it not as the folder was read.
  */
-function ReadmeField({ text, changed, onChange }: { text: string; changed: boolean; onChange: (text: string) => void }) {
+function PageField({
+  label,
+  help,
+  text,
+  changed,
+  multiline = false,
+  onChange,
+}: {
+  label: string;
+  help: string;
+  text: string;
+  changed: boolean;
+  multiline?: boolean;
+  onChange: (text: string) => void;
+}) {
   return (
     <div className="space-y-1">
       <p className="flex items-baseline gap-2 text-body-small font-medium text-on-surface">
-        README
-        <span className="font-normal text-on-surface-variant">what the workflow is for, its first paragraph its description</span>
+        {label}
+        <span className="font-normal text-on-surface-variant">{help}</span>
         {changed && (
-          <span data-readme-unsaved className="font-normal text-yours">
+          <span data-page-unsaved className="font-normal text-yours">
             unsaved
           </span>
         )}
       </p>
       <TextField
-        aria-label="README"
-        multiline
+        aria-label={label}
+        multiline={multiline}
         value={text}
         onChange={onChange}
-        placeholder="What this workflow is for, in markdown."
-        supportingText="What this workflow is for, in markdown."
-        inputClassName="font-mono text-body-small"
+        placeholder={help}
+        supportingText={help}
+        inputClassName={multiline ? 'font-mono text-body-small' : 'text-body-small'}
       />
     </div>
   );
@@ -348,15 +378,17 @@ function ReadmeField({ text, changed, onChange }: { text: string; changed: boole
  * The draft saved over `base`, the folder it was drafted from, at the version `base` was read at: the folder read back, and the files the
  * save wrote, left and removed (`filesSaved`).
  */
-async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; readme: string }) {
-  const readme = readmeSent(draft.readme, base);
+async function savedOf(base: WorkflowListing, draft: { steps: DraftStep[]; description: string; body: string }) {
+  const description = descriptionSent(draft.description, base);
+  const body = bodySent(draft.body, base);
   const workflow = await saveWorkflow(base.name, {
     version: base.version,
     steps: toPut(draft.steps),
     schemas: schemasOf(draft.steps),
-    readme,
+    ...(description === undefined ? {} : { description }),
+    ...(body === undefined ? {} : { body }),
   });
-  return { workflow, ...filesSaved(draft.steps, readme, base) };
+  return { workflow, ...filesSaved(draft.steps, description !== undefined || body !== undefined, base) };
 }
 
 /** The step's form while the keys a step may set are read: its fields, each a label over its box. */

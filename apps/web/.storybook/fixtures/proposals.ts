@@ -171,7 +171,8 @@ const PARAGRAPH = [
 
 /** Build's workflow, its implement step on `model` and its review step's body `review`. */
 const buildSpec = (model: string, review: string) => ({
-  readme: '---\ndescription: An intent to main.\n---\nBuild the change the spec describes.',
+  description: 'An intent to main.',
+  body: 'Build the change the spec describes.',
   steps: [
     { name: 'plan', keys: { agent: 'seldon' }, body: 'Write the plan.' },
     { name: 'implement', keys: { agent: 'grace', model }, body: 'Build the change.' },

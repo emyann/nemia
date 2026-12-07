@@ -36,27 +36,30 @@ export function judgeRefusal(s: StepSpec, fence: JudgeFence, hireable: boolean) 
   return `${s.name}: \`route: judge\` is a read-only session, and ${whose} lets it write. Run it on a fence that writes nothing — its harness's narrowest mode, one that asks before an edit and allows none, or a tool list with no tool that writes — or hire a read-only agent into it: nemia apply -f hire.yaml -n <factory>/${s.name}.`;
 }
 
+/** What a workflow a judge routes to says of itself: its one-line description, and its body where it has one (`WORKFLOW.md`). */
+export type JudgeTargets = Readonly<Record<string, { readonly description: string; readonly body: string | null }>>;
+
 /**
  * What a target says it is for: a step's own note's first line; or, for a workflow node, the run it starts and what its workflow says it is
  * for (`targets`, the workflow's description), else the node's own note.
  */
-function described(target: StepSpec, targets: Readonly<Record<string, string>>) {
+function described(target: StepSpec, targets: JudgeTargets) {
   const note = firstLine(target.agent ? target.agent.body : target.body) || firstLine(target.body);
   if (target.card === 'backlog') return `files the card back to the inbox, unqueued (${target.name}${note ? `: ${note}` : ''})`;
   if (target.workflow === undefined) return `the step ${target.name}${note ? `: ${note}` : ''}`;
-  const about = targets[target.workflow] ?? note;
+  const about = targets[target.workflow]?.description ?? note;
   return `a run of the workflow ${target.workflow} (${target.name}${about ? `: ${about}` : ''})`;
 }
 
 /**
  * What a judge's brief says of its routes: each with what it reaches — each node after the judge that takes it, by its first line, a
- * workflow node by its workflow's description (`targets`) — or that it ends the run (`ends:`), and the field its closeout owes. Empty for
- * any other step.
+ * workflow node by its workflow's description (`targets`) — or that it ends the run (`ends:`), then each workflow reached by its
+ * body, under its name, where it has one, and the field its closeout owes. Empty for any other step.
  * @param step The step whose brief is written: a judge, or any other, which gets nothing.
  * @param steps The workflow's steps: the nodes after the judge that take each route.
- * @param targets Each workflow node's workflow description, by the node's name, which says what it reaches. Left out, none.
+ * @param targets Each workflow node's workflow description and body, by the workflow's name, which say what it reaches. Left out, none.
  */
-export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets: Readonly<Record<string, string>> = {}) {
+export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets: JudgeTargets = {}) {
   if (!isJudge(step)) return '';
   const followers = steps.filter((s) => s.after.includes(step.name));
   const lines = (step.routes ?? []).map((route) => {
@@ -64,6 +67,12 @@ export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets
     const reached = followers.filter((f) => f.when === undefined || f.when.includes(route)).map((f) => described(f, targets));
     return `- \`${route}\`: ${reached.join('; ')}.`;
   });
+  const bodies = [...new Set(followers.flatMap((f) => (f.workflow !== undefined && targets[f.workflow]?.body ? [f.workflow] : [])))].flatMap((workflow) => [
+    `### ${workflow}`,
+    '',
+    (targets[workflow]?.body ?? '').trim(),
+    '',
+  ]);
   return [
     '',
     '## The routes you choose between',
@@ -72,6 +81,7 @@ export function judgeSection(step: StepSpec, steps: readonly StepSpec[], targets
     '',
     ...lines,
     '',
+    ...(bodies.length > 0 ? ['## What each workflow says of itself', '', ...bodies] : []),
     `Give the one you choose as \`${JUDGE_ROUTE}\` in your closeout, one of ${(step.routes ?? []).map((r) => `\`${r}\``).join(', ')}. A closeout without it is unsigned, and nothing after ${step.name} starts. Change nothing: you only choose.`,
     '',
   ].join('\n');

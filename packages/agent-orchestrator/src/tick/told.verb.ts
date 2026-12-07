@@ -41,7 +41,8 @@ import { realRepoOf } from '../workspace/worktree.store.ts';
 import { agentFilesDir, renderedIn } from '../agents/agents.store.ts';
 import { placesOf } from '../folder/lookup.store.ts';
 import { addedOf } from '../library/library.store.ts';
-import { workflowDescription } from '../folder/folder.store.ts';
+import { workflowBody, workflowDescription } from '../folder/folder.store.ts';
+import type { JudgeTargets } from '../route/index.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAgain } from '../agents/agents.ts';
@@ -177,7 +178,7 @@ export const ownOf = (
  */
 export type PlaceTold = {
   readonly say: PlaceSay | undefined;
-  readonly targets?: Readonly<Record<string, string>>;
+  readonly targets?: JudgeTargets;
 };
 
 /**
@@ -193,7 +194,7 @@ export type StepTold = {
 export type Told = StepTold & PlaceTold;
 
 /**
- * For a judge (`route: judge`), what each workflow a node after it routes to says it is for: its README's description, read from the
+ * For a judge (`route: judge`), what each workflow a node after it routes to says it is for: its page's description and body (`WORKFLOW.md`), read from the
  * folder beside the run's own workflow, where a team keeps its workflows. Empty for any other step, and for a workflow with no description.
  * @param run The run, whose workflow folder's siblings are read.
  * @param steps The steps the run is judged by.
@@ -204,8 +205,9 @@ export function workflowTargets(run: Run, steps: readonly StepSpec[], step: Step
   const named = steps.filter((s) => s.after.includes(step.name)).flatMap((s) => (s.workflow === undefined ? [] : [s.workflow]));
   return Object.fromEntries(
     named.flatMap((w) => {
-      const about = workflowDescription(path.join(path.dirname(run.workflowDir), w));
-      return about ? [[w, about]] : [];
+      const dir = path.join(path.dirname(run.workflowDir), w);
+      const description = workflowDescription(dir);
+      return description ? [[w, { description, body: workflowBody(dir) }]] : [];
     }),
   );
 }

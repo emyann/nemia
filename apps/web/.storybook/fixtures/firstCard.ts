@@ -113,9 +113,6 @@ const workflowFixture = (name: string) => ({
   status: {
     origin: 'factory',
     dir: `/home/you/.agent-workflows/factories/${ACME}/tree/workflows/${name}`,
-    description: null,
-    needs: [],
-    readmeBody: null,
     graph: {
       roots: ['implement'],
       edges: [{ from: 'implement', to: 'land', kind: 'after' }],

@@ -434,10 +434,11 @@ Where the YAML reader lands on a machine, its operator restarts the daemon, then
 `nemia frontmatter rewrite` on the store, and `nemia frontmatter rewrite ~/nemia-templates` on their templates' folder, then packs each
 template again (`nemia template pack <folder>`).
 
-Every `.md` in the folder is a step but its `README.md` (in any case), which says what the workflow is
-for: its first paragraph, past a heading, is the description the board lists the workflow with
-(`workflowDescription`), and the whole of it is the workflow level's instruction, which the board shows on the workflow's
-page (`workflowReadme`). A folder with a README and no step is refused as a folder with no step is.
+Every `.md` in the folder is a step but its page, `WORKFLOW.md` (in any case), and a `README.md`, which is people's documentation and never
+read. The page says what the workflow is for: the frontmatter's `description:` is one line (required: a folder without one is refused at
+start, and listed with its error), its `needs:` are the workflow's machine needs, and the markdown below is its body, written for an agent
+choosing a workflow (`workflowDescription`, `workflowNeeds`, `workflowBody`). No session is told the page but a judge, which is told
+each workflow it routes to by its description and body. A folder with a page and no step is refused as a folder with no step is.
 A repository carries its workflows checked in, one folder each under `<repo>/workflows/`, as
 `.github/workflows/` holds a repository's CI, and
 `wf start <brief> --workflows dev` picks one: a bare name is a folder under `<repo>/workflows/`, and a path to any
@@ -445,7 +446,7 @@ workflow folder works too, looked at first. The board lists them, and the folder
 `~/.agent-workflows/workflows/` as yours, draws each, and starts a run of one (`apps/api`,
 `GET /api/namespaces/<factory>/workflows` and `POST /api/namespaces/<factory>/runs`).
 
-A folder can be written as well as read, and the board's builder saves through that write: `writeWorkflow(dir, steps, readme?)`
+A folder can be written as well as read, and the board's builder saves through that write: `writeWorkflow(dir, steps, page?)`
 in folder/write.store.ts. Each step is rendered by `renderStep` (workflow/step-file.ts), which is the parser run backwards: the keys the step sets, in
 the order listed below, each written as the parser reads it (a list as `a, b`, a count as its number, `output:` as the file it
 names), as YAML through the one writer (`renderFrontmatter`) — plain where plain reads back the same, quoted where it would not, and a
@@ -458,7 +459,7 @@ link — a write would follow it out of the folder, and would not remove it when
 Then the file of each step no longer in the set is removed, before a byte of the new ones is written: where the filesystem does
 not tell case apart, `Plan.md` and `plan.md` are one file, and a step renamed by case would otherwise be written and then removed
 under its old name. After that each step's `<name>.md` is written; a file that already reads as its step is left alone, with its
-comments, since a render has none. Schemas are never written, and the README only when one is given. The write goes
+comments, since a render has none. Schemas are never written, and the page only when one is given. The write goes
 to a workflow in the store's `workflows/` or a repository's, and anywhere else only with `{ anywhere: true }`, since it removes
 files. A run is not changed by it: a run froze its folder at `wf start`.
 
@@ -2924,7 +2925,7 @@ Watch this repository's runs, and put what needs a person in front of the person
 
 **What it is.** A session whose loop is `wf get runs`: a run at its result to decide, a step that signed off
 `blocked` with a question, a session that has stalled — idle after a lost connection, `unsigned`, or held by
-a background shell of its own. For a run to decide it reads that run's workflow folder first — the README
+a background shell of its own. For a run to decide it reads that run's workflow folder first — its WORKFLOW.md
 and the last step's file, which say what *that* workflow's last step is — then `wf decide`, the diff, and the
 screenshots through the look skill, and prepares the brief a person decides from. **It decides nothing
 itself, and it never types git for a run**: on a yes it says `wf approve <run> <step>`, and the run's own
@@ -4073,7 +4074,7 @@ task is never refused, however many passes read it.
 
 ## A machine's needs: what a run waits on before its first session
 
-A workflow declares the machine needs it has in its README's frontmatter (`needs:`; a template's `spec.needs` in its `workflow.yaml`,
+A workflow declares the machine needs it has in its WORKFLOW.md's frontmatter (`needs:`; a template's `spec.needs` in its `workflow.yaml`,
 rendered there), and a builtin place declares its own (`PlaceDeclared.needs`: the git place's `git-identity`). A need is a shell
 `check`, exit 0 met, any other exit missing, no answer in its time `unknown`; its `fixes`, each a command, the answers it `asks`
 (given to it as `NEMIA_ANSWER_<NAME>`) and the pattern of a `code` its output shows; and `fills`, a place need whose fixes its own go
@@ -4925,7 +4926,7 @@ The package's contract is its `exports`: `agent-orchestrator` (`src/runner.ts`),
 and `agent-orchestrator/workflow` (`src/workflow.ts`); the root exports the refusals by kind, which the api answers by kind:
 `Missing` 404, `Conflict` 409, `Invalid` 422. Since 2026-09-23 `./workflow` is the format alone, pure, and what reads a
 folder from disk — `loadWorkflows`, `loadAgents`, `agentUsers`, `agentVersion`, `workflowDescription`, `workflowFolder`,
-`workflowReadme`, `workflowsIn` — is exported from `agent-orchestrator`, where the api's imports of them moved (`docs/architecture.md`).
+`workflowBody`, `workflowsIn` — is exported from `agent-orchestrator`, where the api's imports of them moved (`docs/architecture.md`).
 
 The store, under `WF_ROOT` (`~/.agent-workflows` unless it is set). It is read once, as the package loads (`wfRoot`), and must be an
 absolute path: a relative or empty one is refused by name, exit 2, since each process would read a store under its own working directory.

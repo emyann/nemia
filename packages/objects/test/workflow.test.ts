@@ -22,13 +22,10 @@ const workflow = {
   apiVersion: API_VERSION,
   kind: 'Workflow',
   metadata: { name: 'dev', namespace: 'acme', creationTimestamp: '2026-11-05T00:00:00.000Z', resourceVersion: 'sha256:1' },
-  spec: { readme: null, steps: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
+  spec: { description: 'An intent to main.', needs: [], body: null, steps: [{ name: 'design', keys: { agent: 'architect' }, body: '' }] },
   status: {
     origin: 'factory',
     dir: '/store/factories/acme/tree/workflows/dev',
-    description: 'An intent to main.',
-    needs: [],
-    readmeBody: null,
     graph: {
       roots: ['triage'],
       edges: [{ from: 'triage', to: 'design', kind: 'route', route: 'dev' }],

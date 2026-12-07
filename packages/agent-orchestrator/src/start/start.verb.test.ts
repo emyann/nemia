@@ -146,6 +146,7 @@ describe("a start's own --label is judged against its factory's label values; a 
     const team = scratch('wf-start-labels-dev-');
     const dev = path.join(team, 'dev');
     fs.mkdirSync(dev);
+    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.mkdirSync(path.join(team, 'agents'));
     fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
     fs.writeFileSync(path.join(dev, 'work.md'), '---\nplace: git\nagent: implementer\n---\nwork it\n');
@@ -164,6 +165,7 @@ describe("a run freezes the skills its factory turned off at its start: a later 
     const team = scratch('wf-start-skills-off-');
     const dev = path.join(team, 'dev');
     fs.mkdirSync(dev);
+    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.mkdirSync(path.join(team, 'agents'));
     fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
     fs.writeFileSync(path.join(dev, 'work.md'), '---\nplace: git\nagent: implementer\n---\nwork it\n');

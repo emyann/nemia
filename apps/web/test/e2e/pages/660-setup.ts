@@ -15,21 +15,23 @@ const NEED = 'e2e-device-sign-in';
 /** The link and the code the fix prints, and the pattern its need declares for the code. */
 const PRINTED = { link: 'https://example.com/login/device', code: 'K7QM-3XRP', pattern: '[A-Z0-9]{4}-[A-Z0-9]{4}' } as const;
 
-/** The README of the checkout's `dev` with NEED declared in its frontmatter, over the README as the seed wrote it. */
-const plantedReadme = (found: string) =>
-  [
-    '---',
-    'needs:',
-    `  - name: ${NEED}`,
-    '    message: a sign-in the e2e plants, never in place',
-    '    check: "false"',
-    '    fixes:',
-    '      - message: sign in with a device code',
-    `        command: printf 'Open ${PRINTED.link} and type ${PRINTED.code}\\n'`,
-    `        code: "${PRINTED.pattern}"`,
-    '---',
-    found,
-  ].join('\n');
+/** The WORKFLOW.md of the checkout's `dev` with NEED declared in its frontmatter, over the page as the seed wrote it. */
+const plantedPage = (found: string) =>
+  found.replace(
+    '---\n',
+    [
+      '---',
+      'needs:',
+      `  - name: ${NEED}`,
+      '    message: a sign-in the e2e plants, never in place',
+      '    check: "false"',
+      '    fixes:',
+      '      - message: sign in with a device code',
+      `        command: printf 'Open ${PRINTED.link} and type ${PRINTED.code}\\n'`,
+      `        code: "${PRINTED.pattern}"`,
+      '',
+    ].join('\n'),
+  );
 
 /** The client name the page's pairing is asked under. */
 const CLIENT = 'e2e-laptop';
@@ -617,10 +619,10 @@ export default {
   name: 'setup',
   route: '/setup',
   expect: async (page) => {
-    const readme = path.join(store!, 'checkout', 'workflows', WORKFLOWS.good.name, 'README.md');
+    const readme = path.join(store!, 'checkout', 'workflows', WORKFLOWS.good.name, 'WORKFLOW.md');
     const found = fs.readFileSync(readme, 'utf8');
     const before = heldIn();
-    fs.writeFileSync(readme, plantedReadme(found));
+    fs.writeFileSync(readme, plantedPage(found));
     const ownRead = (route: Route) => route.continue();
     await page.route(READINESS_ROUTE, ownRead);
     try {

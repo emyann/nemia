@@ -109,10 +109,10 @@ function foldersOf(args: Args, home: string) {
 }
 
 /**
- * Whether `file` may be a step or an agent, whose top-level fence keys move into its harness's block: no skill, no README, nothing under a
+ * Whether `file` may be a step or an agent, whose top-level fence keys move into its harness's block: no skill, no README or WORKFLOW.md, nothing under a
  * `skills/` folder, whose frontmatter is the harness's own.
  */
-const fenced = (file: string) => !['SKILL.md', 'README.md'].includes(path.basename(file)) && !file.split(path.sep).includes(SKILLS_FOLDER);
+const fenced = (file: string) => !['SKILL.md', 'README.md', 'WORKFLOW.md'].includes(path.basename(file)) && !file.split(path.sep).includes(SKILLS_FOLDER);
 
 /**
  * The harness `file` runs on, for the block its fence moves into: its own `harness:` line, else the agent its `agent:` line names, read

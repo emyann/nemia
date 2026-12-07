@@ -10,8 +10,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fansOut, parseWorkflow, WorkflowError } from '../src/workflow.ts';
-import { workflowDescription, workflowFolder, workflowNeeds, workflowReadme, workflowReadmeWith } from '../src/folder/folder.store.ts';
+import { workflowBody, workflowDescription, workflowFolder, workflowNeeds, workflowPageRefused } from '../src/folder/folder.store.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
+import { stepNameRefusal, workflowPageComposed, workflowPageParts, workflowPageRefusal } from '../src/folder/folder.ts';
 import { stepSetRefusal } from '../src/workflow/index.ts';
 import { CLOSEOUT_FIELDS, outputFields, STEP_KEY_MEANINGS, STEP_KEYS, type StepKey } from '../src/workflow.ts';
 import { agentsDir, parseFolder, renderStep, type StepDraft } from '../src/workflow.ts';
@@ -103,9 +104,10 @@ const folderRefusal = (dir: string) => {
   return assert.fail(`${dir} loaded, and should have been refused`) satisfies WorkflowError;
 };
 
-test("a README in a workflow folder is not a step, and its first paragraph is the workflow's description", () => {
+test("a README or a WORKFLOW.md in a workflow folder is not a step, and the page's description is the workflow's", () => {
   const dir = folder({
-    'README.md': '# dev\n\nImplement what was asked,\nthen review it.\n\nA second paragraph.\n',
+    'WORKFLOW.md': '---\ndescription: Implement what was asked, then review it.\n---\n# dev\n\nA body.\n',
+    'README.md': '# dev\n\nPeople read this.\n',
     'implement.md': '---\nplace: git\nharness: claude\n---\nImplement it.\n',
     'review.md': '---\nafter: implement\nplace: git\n---\nReview it.\n',
   });
@@ -113,85 +115,71 @@ test("a README in a workflow folder is not a step, and its first paragraph is th
     loadWorkflows(dir).map((s) => s.name),
     ['implement', 'review'],
   );
-  assert.equal(
-    workflowDescription(dir),
-    'Implement what was asked, then review it.',
-    'the paragraph after the title, and not the one after it',
-  );
+  assert.equal(workflowDescription(dir), 'Implement what was asked, then review it.');
+  assert.equal(workflowBody(dir), '# dev\n\nA body.\n');
 
   const lower = folder({
-    'readme.md': '---\ntitle: ui\n---\nA change a person will see.\n',
+    'workflow.md': '---\ndescription: A change a person will see.\nowner: ui\n---\n',
     'implement.md': '---\nplace: git\n---\nImplement it.\n',
   });
   assert.deepEqual(
     loadWorkflows(lower).map((s) => s.name),
     ['implement'],
-    'a readme in any case, with frontmatter a step would be refused for, is skipped, not parsed',
+    'a page in any case, with frontmatter a step would be refused for, is skipped, not parsed',
   );
-  assert.equal(workflowDescription(lower), 'A change a person will see.', 'and its frontmatter is not the description');
+  assert.equal(workflowDescription(lower), 'A change a person will see.');
+  assert.equal(workflowBody(lower), null, 'a page with no body has none');
 
-  assert.equal(workflowDescription(folder({ 'implement.md': '---\nplace: git\n---\nImplement it.\n' })), null, 'no README: no description');
+  assert.equal(workflowDescription(folder({ 'implement.md': '---\nplace: git\n---\nImplement it.\n' })), null, 'no page: no description');
   assert.equal(
-    workflowDescription(folder({ 'README.md': '# dev\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' })),
+    workflowDescription(folder({ 'README.md': '# dev\n\nA README is not read.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' })),
     null,
-    'a README with only a title: no description',
+    'a README says nothing of the workflow',
   );
   assert.equal(workflowDescription(path.join(scratch('wf-none-'), 'no-such-folder')), null);
+
+  const frozen = folder({ 'README.md': '# dev\n\nA run began on this folder.\n', 'implement.md': '---\nplace: git\n---\nImplement it.\n' });
+  assert.deepEqual(
+    loadWorkflows(frozen).map((s) => s.name),
+    ['implement'],
+    'a run already going on a folder that holds a README and no page still reads its steps, and no step is named README',
+  );
 });
 
-test('a workflow README is read whole, in any case, and none is null', () => {
-  const whole = '# dev\n\nImplement what was asked, then review it.\n\nMore about it.\n';
-  assert.equal(
-    workflowReadme(folder({ 'README.md': whole, 'implement.md': '---\nplace: git\n---\nImplement it.\n' })),
-    whole,
-    'every paragraph, the title too',
-  );
-  const bom = String.fromCharCode(0xfeff);
-  assert.equal(
-    workflowReadme(folder({ 'readme.md': `${bom}A change a person will see.\n`, 'implement.md': '---\nplace: git\n---\nImplement it.\n' })),
-    'A change a person will see.\n',
-    'a lowercase readme, without its byte order mark',
-  );
-  assert.equal(workflowReadme(folder({ 'implement.md': '---\nplace: git\n---\nImplement it.\n' })), null, 'no README: null');
-  assert.equal(workflowReadme(path.join(scratch('wf-none-'), 'no-such-folder')), null, 'no folder: null');
+test('a folder with no page, no description or a description over two lines says so, naming the fix', () => {
+  const step = { 'implement.md': '---\nplace: git\n---\nImplement it.\n' };
+  assert.match(workflowPageRefused(folder({ 'README.md': '# dev\n', ...step })) ?? '', /WORKFLOW\.md/);
+  assert.match(workflowPageRefused(folder({ 'WORKFLOW.md': '# dev\n', ...step })) ?? '', /description/);
+  assert.match(workflowPageRefused(folder({ 'WORKFLOW.md': '---\ndescription: "a\\nb"\n---\n', ...step })) ?? '', /one line/);
+  assert.equal(workflowPageRefused(folder({ 'WORKFLOW.md': '---\ndescription: Plan.\n---\n', ...step })), undefined);
 });
 
-test("a README to write is written as given with a frontmatter of its own, and under the disk's frontmatter without one", () => {
+test('the parts of a page, read and written: a part given is written, a part left out kept, nothing changed writes nothing', () => {
   const tool = { name: 'tool', message: 'the tool', check: 'command -v tool' };
-  const other = { name: 'other', message: 'another tool', check: 'command -v other' };
-  const onDisk = '---\nowner: ops\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\n---\n# dev\n';
-  const dir = folder({ 'README.md': onDisk });
-  const writtenAs = (text: string | undefined) => {
-    const at = folder({ 'implement.md': 'Implement it.\n' });
-    if (text !== undefined) fs.writeFileSync(path.join(at, 'README.md'), text);
-    return at;
-  };
-
-  assert.equal(workflowReadmeWith(dir, undefined), undefined, 'none given: nothing to write');
-  assert.equal(workflowReadmeWith(dir, onDisk), onDisk, 'the README read whole and written back: byte for byte');
-  const crlf = onDisk.replace(/\n/g, '\r\n');
-  assert.equal(workflowReadmeWith(dir, crlf), crlf, 'with its own line ends');
-
-  const bodyOnly = writtenAs(workflowReadmeWith(dir, '# dev, again\n'));
-  assert.deepEqual(workflowNeeds(bodyOnly), [tool], "an instruction alone: the README's own frontmatter is kept");
-  assert.equal(workflowReadme(bodyOnly), '# dev, again\n', 'under the instruction given');
-  assert.match(fs.readFileSync(path.join(bodyOnly, 'README.md'), 'utf8'), /owner: ops/, "the frontmatter's other keys with it");
-
-  const others = writtenAs(
-    workflowReadmeWith(dir, '---\nneeds:\n  - name: other\n    message: another tool\n    check: command -v other\n---\n# dev\n'),
-  );
-  assert.deepEqual(workflowNeeds(others), [other], "a frontmatter of its own: its needs replace the README's");
-
-  const fresh = writtenAs(workflowReadmeWith(folder({ 'implement.md': 'Implement it.\n' }), '# new\n'));
-  assert.equal(fs.readFileSync(path.join(fresh, 'README.md'), 'utf8'), '# new\n', 'a folder with no README yet: the instruction alone');
+  const onDisk = '---\ndescription: Plan.\nneeds:\n  - name: tool\n    message: the tool\n    check: command -v tool\nowner: ops\n---\n# dev\n';
+  assert.deepEqual(workflowPageParts(onDisk).others, { owner: 'ops' });
+  assert.equal(workflowPageComposed(onDisk, {}), undefined, 'none given: nothing to write');
+  assert.equal(workflowPageComposed(onDisk, { description: 'Plan.', needs: [tool], body: '# dev\n' }), undefined, 'the parts read and given back: nothing to write');
+  const bodyOnly = workflowPageComposed(onDisk, { body: '# again\n' }) ?? '';
+  assert.equal(bodyOnly, onDisk.replace('# dev', '# again'), "a body alone: the page's frontmatter is kept, in its order");
+  const none = workflowPageComposed(onDisk, { needs: [] }) ?? '';
+  assert.doesNotMatch(none, /needs/, 'an empty list takes the needs away');
+  assert.match(none, /owner: ops/, "and keeps the other keys");
+  assert.equal(workflowPageComposed('', { description: 'New.', body: null }), '---\ndescription: New.\n---\n', 'a folder with no page yet: the given parts');
+  assert.equal(workflowPageRefusal({ found: true, description: 'a\nb' })?.reason, 'description-lines');
 });
 
-test('REFUSED: a folder with a README and no step, as a folder with no step is — saying the README is not one', () => {
-  for (const readme of ['README.md', 'Readme.md']) {
-    const e = folderRefusal(folder({ [readme]: '# dev\n\nImplement, then review.\n' }));
+test("a README or a WORKFLOW.md is never a step's name", () => {
+  assert.ok(stepNameRefusal('README'));
+  assert.ok(stepNameRefusal('workflow'));
+});
+
+test('REFUSED: a folder with a page and no step, as a folder with no step is — saying the page is not one', () => {
+  for (const file of ['README.md', 'Readme.md', 'WORKFLOW.md']) {
+    const e = folderRefusal(folder({ [file]: '# dev\n\nImplement, then review.\n' }));
     assert.equal(e.exitCode, 2);
     assert.match(e.message, /has no \.md steps in it/);
-    assert.ok(e.message.includes(`${readme} describes the workflow, and is not a step`), e.message);
+    assert.ok(e.message.includes(`${file} is not a step`), e.message);
   }
 });
 

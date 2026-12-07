@@ -26,7 +26,7 @@ McpServer, a Role or a RoleBinding (who may do what, see below), and the Factory
 or deleted, in Kubernetes' terms. An object with a `resourceVersion` is an update at that version. One without is created. One marked
 `verb: delete` is removed.
 
-A Workflow's spec carries its steps, its README, and the folder's other text files (`spec.files`), so a proposal can change a script
+A Workflow's spec carries its description, needs and body (the three parts of its `WORKFLOW.md`), its steps, and the folder's other text files (`spec.files`), so a proposal can change a script
 next to the steps. When given, `spec.files` is the complete set, so any text file it leaves out is removed. A file that isn't text is
 never touched. The Workflow's `resourceVersion` covers every file in the folder, so if a script is edited after the proposal read it,
 the proposal becomes stale. A Skill's spec carries its folder's other text files the same way (`spec.files`, at any depth). An

@@ -75,7 +75,7 @@ function factory(name: string) {
   fs.mkdirSync(path.join(tree, 'workflows', 'dev'), { recursive: true });
   fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'factory.json'), JSON.stringify({ workflows: ['dev'], hires: {} }));
-  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'README.md'), '# dev\n\nPlan.\n');
+  fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: Plan.\n---\n# dev\n');
   fs.writeFileSync(path.join(tree, 'workflows', 'dev', 'plan.md'), STEP);
   fs.writeFileSync(
     path.join(tree, 'workflows', 'agents', 'implementer.md'),
@@ -126,7 +126,7 @@ const agentOf = (agent: string, factoryName: string, runId?: string) => {
 /** The `dev` workflow of `factory` as it is, its plan step's body replaced by `body`, at the version it was read. */
 async function devChanged(factoryName: string, body: string) {
   const now = await run(currentOf(PLACE, factoryName, 'Workflow', 'dev'));
-  const spec = now.spec as { readme?: string; steps: { name: string; keys: Record<string, unknown>; body: string }[] };
+  const spec = now.spec as { steps: { name: string; keys: Record<string, unknown>; body: string }[] };
   return {
     kind: 'Workflow',
     metadata: { name: 'dev', resourceVersion: now.version ?? undefined },
@@ -969,11 +969,11 @@ test("REFUSED at propose: another factory's session (Forbidden), the person's se
   assert.ok(costLines.message?.includes('nemia edit factories/'), costLines.message);
   const shapeless: ProposedObject = { ...object, spec: { steps: 'none' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [shapeless] }, PLACE)))._tag, 'Invalid');
-  for (const apart of [{ needs: [] }, { description: 'Build it.' }]) {
+  for (const apart of [{ readme: '# dev\n' }, { description: 'one\ntwo' }]) {
     const resolved: ProposedObject = { ...object, spec: { ...(object.spec as object), ...apart } };
     const refused = await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [resolved] }, PLACE));
-    assert.equal(refused._tag, 'Invalid', `a Workflow's spec with ${Object.keys(apart).join()} apart, which its README says`);
-    assert.ok(refused.message?.includes('nemia get workflows'), refused.message);
+    assert.equal(refused._tag, 'Invalid', `a Workflow's spec with ${Object.keys(apart).join()}, which its page does not take so`);
+    assert.ok(refused.message?.includes('WORKFLOW.md') || refused.message?.includes('nemia explain workflows'), refused.message);
   }
   const moved: ProposedObject = { ...object, metadata: { ...object.metadata, resourceVersion: 'not-it' } };
   assert.equal((await refusalOf(proposeProgram(OWNER, 'refuse', { objects: [moved] }, PLACE)))._tag, 'Conflict');

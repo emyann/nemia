@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: Workflow
 metadata:
   name: quick
-  description: "Build a change a card settles, on main, with no spec: Grace plans and builds it in one session, Agora reads it as a second engineer would, and the landing program lands it once that review passes. Nobody is asked to approve the landing — the review is what stands between the work and the base branch."
+  description: "Build a change a card fully settles, on main with no spec: one build session, a review, then the landing."
 spec:
   needs:
     - name: gh

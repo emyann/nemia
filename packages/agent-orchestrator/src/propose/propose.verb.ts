@@ -32,7 +32,7 @@ import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { brokenBy } from '../door/door.store.ts';
 import { mayPropose } from '../approval/index.ts';
 import { accessChange, accessOf } from './access.ts';
-import { readmeComposed } from '../folder/folder.ts';
+import { workflowPageRefusal, workflowPageRefusalMessage } from '../folder/folder.ts';
 import { currentOf, readFresh, workflowStepsWritten, type ProposalPlace } from './current.verb.ts';
 import { ProposalDoor, type ProposalMade } from '../proposal/proposal.store.ts';
 import { proposerOf, type ProposalCaller } from '../caller/index.ts';
@@ -109,18 +109,19 @@ function verbRefusal(object: ProposedObject, label: string, verb: ChangeVerb, fa
 }
 
 /**
- * Why a Workflow's spec is not its files' form, or undefined where it is: one that still carries `needs` or `description` apart, which its
- * README's frontmatter and first paragraph say and the read serves under `status`, so that a proposal sending them loses none unsaid.
+ * Why a Workflow's spec is not one a folder can hold, or undefined where it is: a key a Workflow does not read, which the schema's decode
+ * drops and a proposal that sent it would apply with its change left out, unsaid (`readme` among them: a workflow's text is its
+ * `description`, `needs` and `body`); and a description given that says no line or runs over more than one (`workflowPageRefusal`).
  */
 function workflowSpecRefusal(object: ProposedObject, label: string) {
-  const spec = recordOf(object.spec);
-  const apart = ['needs', 'description'].filter((key) => spec !== undefined && key in spec);
-  if (apart.length === 0) return undefined;
-  return (
-    `${label}: its spec carries ${apart.join(' and ')}, which a Workflow's files say in its README (spec.readme, frontmatter and all) and ` +
-    `its read serves under status: read it as its files hold it (nemia get workflows ${object.metadata.name}) and propose that spec, ` +
-    "with the needs in the README's frontmatter."
-  );
+  const spec = recordOf(object.spec) ?? {};
+  const unread = Object.keys(spec).filter((key) => !Object.hasOwn(WorkflowSpec.fields, key));
+  if (unread.length > 0)
+    return `${label}: its spec carries ${unread.map((key) => `\`${key}\``).join(', ')}, which a Workflow does not read: its keys are ${Object.keys(WorkflowSpec.fields).join(', ')} (nemia explain workflows.spec).`;
+  if (spec.description === undefined) return undefined;
+  const description = typeof spec.description === 'string' && spec.description.trim() !== '' ? spec.description : null;
+  const refused = workflowPageRefusal({ found: true, description });
+  return refused === undefined ? undefined : `${label}: ${workflowPageRefusalMessage(`workflows/${object.metadata.name}`, refused.reason)}`;
 }
 
 /**
@@ -137,7 +138,7 @@ function agentSpecRefusal(object: ProposedObject, label: string) {
 /**
  * Why `object`'s spec is not its kind's, or undefined where it is: the kind's schema, an Agent's key it does not read
  * (`agentSpecRefusal`), a Skill's file at a path out of its folder or given
- * twice (`skillFilesRefusal`), a Workflow's needs or description apart (`workflowSpecRefusal`), and a Hire named after its step.
+ * twice (`skillFilesRefusal`), a Workflow's unread key or description (`workflowSpecRefusal`), and a Hire named after its step.
  */
 function specRefusal(object: ProposedObject, label: string) {
   const broken = brokenBy(SPECS[object.kind], object.spec);
@@ -257,20 +258,19 @@ const recordOf = (value: unknown) =>
   typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
 /**
- * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`), in `now`'s shape: its `readme` the
- * README the write writes (`readmeComposed`), as given where it opens with a frontmatter of its own, under `now`'s frontmatter where it
- * does not, `now`'s own where none is given.
+ * A Workflow's `spec` as its apply writes it over `now`, the spec its folder holds (`currentOf`): each of its `description`, `needs` and
+ * `body` as given, null or an empty list taking the part away, and each left out `now`'s own (`workflow-page-written`).
  */
 const workflowAsWritten = (spec: Readonly<Record<string, unknown>>, now: Readonly<Record<string, unknown>> | undefined) => {
-  const was = typeof now?.readme === 'string' ? now.readme : undefined;
-  const body = typeof spec.readme === 'string' ? spec.readme : undefined;
-  const readme = readmeComposed(was ?? '', body) ?? was;
-  const { readme: _readme, ...rest } = spec;
-  return readme === undefined ? rest : { ...rest, readme };
+  const { description, needs, body, ...rest } = spec;
+  const kept = (given: unknown, was: unknown) => (given === undefined ? was : given);
+  const parts = { description: kept(description, now?.description), needs: kept(needs, now?.needs), body: kept(body, now?.body) };
+  const present = Object.entries(parts).filter(([, value]) => value !== undefined && value !== null && !(Array.isArray(value) && value.length === 0));
+  return { ...rest, ...Object.fromEntries(present) };
 };
 
 /**
- * The spec an object will hold once written: a Factory's parts it names over what it holds; a Workflow's README as its apply
+ * The spec an object will hold once written: a Factory's parts it names over what it holds; a Workflow's page parts as its apply
  * writes them (`workflowAsWritten`); any other kind's spec whole.
  * @param object The object proposed.
  * @param now The spec the object holds now; undefined where nothing is there.

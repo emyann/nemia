@@ -10,7 +10,7 @@ const LISTING: WorkflowListing = {
   from: 'repo',
   dir: '/code/app/flow',
   description: 'Build a card.',
-  readme: null,
+  body: null,
   steps: [],
   graph: { roots: [], edges: [] },
   schemas: [],

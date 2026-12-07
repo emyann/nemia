@@ -34,6 +34,7 @@ describe('a workflow node whose workflow the factory does not offer refuses the 
     const team = fs.mkdtempSync(path.join(ROOT, 'team-'));
     courier = path.join(team, 'courier');
     fs.mkdirSync(courier);
+    fs.writeFileSync(path.join(courier, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(courier, 'hand-on.md'), '---\nplace: git\nworkflow: waybill\n---\nHand it on.\n');
     attachWorkflowAt(ROOT, { factory: 'acme', workflow: 'courier' });
     return t.end;

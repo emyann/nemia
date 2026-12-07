@@ -91,6 +91,7 @@ const aRepo = () => {
 /** A workflow of one step, `implement` — with a `budget:`, when given one. */
 const oneStep = (budget?: number) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'one-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(
     path.join(dir, 'implement.md'),
     `---\nplace: git\n${budget === undefined ? '' : `budget: ${budget}\n`}---\nimplement it\n`,
@@ -214,6 +215,7 @@ const followed = async (e: Engine, refusal: string) => {
 /** A run of the gated folder: `implement` at its gate, signed off and handed off; `review` after it. */
 const atItsGate = async (b: Board) => {
   const gated = fs.mkdtempSync(path.join(ROOT, 'gated-'));
+  fs.writeFileSync(path.join(gated, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(gated, 'implement.md'), '---\nplace: git\ngate: true\n---\nimplement it\n');
   fs.writeFileSync(path.join(gated, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
   const run = await runPlaced(startRun({ brief: 'at its gate', repo: aRepo(), workflowDir: gated }));
@@ -227,6 +229,7 @@ const atItsGate = async (b: Board) => {
 /** A folder run whose one step signed off and was handed off. */
 const aFolderRun = async (b: Board) => {
   const team = fs.mkdtempSync(path.join(ROOT, 'team-'));
+  fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(team, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\n---\nwrite the note\n');
   const run = await runPlaced(startRun({ brief: 'a note', repo: fs.mkdtempSync(path.join(ROOT, 'not-a-repo-')), workflowDir: team }));
   await runWith(b.e, advanceRun(runRecord(ROOT, run.id)));
@@ -683,6 +686,7 @@ describe('`nemia prune` refused, then let through: what holds it is named with t
       kept(atGate.run.id, gateShot);
 
       const dirty = await aFinished(b, { merged: true });
+      fs.writeFileSync(path.join(dirty.wt, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(dirty.wt, 'notes.md'), 'notes\n');
       const dirtyShot = aShot(dirty.run.id);
       names((await runWith(b.e, prune(dirty.run.id, { artifacts: true, yes: true }))).refusal, dirty.wt, 'notes.md');
@@ -831,6 +835,7 @@ describe('after a prune: a retry, a round, an approval and an acceptance are ref
 test('a script condition that answered a route no pass has copied yet: prune reads the route as the pass does, and keeps the run that files it', async () => {
   const b = board();
   const dir = fs.mkdtempSync(path.join(ROOT, 'routed-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const write = (name: string, lines: string[]) =>
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${['place: git', ...lines].join('\n')}\n---\n${name} it\n`);
   write('implement', []);

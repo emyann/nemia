@@ -25,7 +25,7 @@ const STORE = path.join(ROOT, 'workflows');
 fs.cpSync(path.join(TEAM, 'agents'), path.join(STORE, 'agents'), { recursive: true });
 fs.cpSync(path.join(TEAM, 'skills'), path.join(STORE, 'skills'), { recursive: true });
 
-/** A copy of the tests' team's `dev` — README, comments and all — as a workflow of the store's, named `name`. */
+/** A copy of the tests' team's `dev` — page, comments and all — as a workflow of the store's, named `name`. */
 function devIn(name: string) {
   const dir = path.join(STORE, name);
   fs.mkdirSync(dir, { recursive: true });
@@ -77,7 +77,7 @@ test("a workflow's steps written back as they were leave every file as it was �
   assert.match(fs.readFileSync(path.join(dir, 'review.md'), 'utf8'), /^# /m, 'the comments are still there');
 });
 
-test('a step changed is rendered and written, a step unchanged keeps its file, a step gone loses its file — and the schema and the README stay as they are', () => {
+test('a step changed is rendered and written, a step unchanged keeps its file, a step gone loses its file — and the schema and the page stay as they are', () => {
   const dir = devIn('changed');
   fs.copyFileSync(path.join(STORE, 'agents', 'review.schema.json'), path.join(dir, 'review.schema.json'));
   const before = snapshot(dir);
@@ -98,8 +98,8 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
     [['docs.md'], ['implement.md'], ['review.md', 'ship.md']],
     'implement and docs, review and ship gone: docs.md written, their files removed',
   );
-  assert.deepEqual(Object.keys(snapshot(dir)), ['README.md', 'docs.md', 'implement.md', 'review.schema.json']);
-  assert.equal(snapshot(dir)['README.md'], before['README.md'], 'the README untouched');
+  assert.deepEqual(Object.keys(snapshot(dir)), ['WORKFLOW.md', 'docs.md', 'implement.md', 'review.schema.json']);
+  assert.equal(snapshot(dir)['WORKFLOW.md'], before['WORKFLOW.md'], 'the page untouched');
   assert.equal(
     snapshot(dir)['review.schema.json'],
     before['review.schema.json'],
@@ -121,24 +121,24 @@ test('a step changed is rendered and written, a step unchanged keeps its file, a
   );
   assert.deepEqual(
     Object.keys(snapshot(dir)),
-    ['README.md', 'implement.md', 'notes.txt', 'review.schema.json', path.join('schemas', 'old.md')],
+    ['WORKFLOW.md', 'implement.md', 'notes.txt', 'review.schema.json', path.join('schemas', 'old.md')],
     "a folder's other files stay",
   );
 });
 
-test('the README is written only when it is given, to the name the README already has', () => {
-  const dir = devIn('readme');
+test('the page is written only when it is given, to the name the page already has', () => {
+  const dir = devIn('page-name');
   const steps = loadWorkflows(dir);
-  fs.renameSync(path.join(dir, 'README.md'), path.join(dir, 'readme.md'));
-  const done = writeWorkflow(ROOT, dir, steps, '# readme\n\nWhat it is for, now.\n');
-  assert.deepEqual([done.written, done.kept], [['readme.md'], ['implement.md', 'review.md', 'ship.md']]);
+  fs.renameSync(path.join(dir, 'WORKFLOW.md'), path.join(dir, 'workflow.md'));
+  const done = writeWorkflow(ROOT, dir, steps, '---\ndescription: What it is for, now.\n---\n');
+  assert.deepEqual([done.written, done.kept], [['workflow.md'], ['implement.md', 'review.md', 'ship.md']]);
   assert.deepEqual(
-    Object.keys(snapshot(dir)).filter((f) => /readme/i.test(f)),
-    ['readme.md'],
-    'no second README beside it',
+    Object.keys(snapshot(dir)).filter((f) => /workflow\.md/i.test(f)),
+    ['workflow.md'],
+    'no second page beside it',
   );
   assert.equal(
-    writeWorkflow(ROOT, dir, steps, '# readme\n\nWhat it is for, now.\n').kept.includes('readme.md'),
+    writeWorkflow(ROOT, dir, steps, '---\ndescription: What it is for, now.\n---\n').kept.includes('workflow.md'),
     true,
     'the same text is left as it is',
   );
@@ -359,14 +359,14 @@ describe('REFUSED at shipped defaults, with the folder as it was, before a byte 
       naming: [path.join(STORE, 'linked-gone', 'review.md'), 'is a link'],
     },
     {
-      row: 'a README that is a link, when a README is given',
+      row: 'a page that is a link, when a page is given',
       dir: () => {
-        const dir = devIn('linked-readme');
-        linked(dir, 'README.md');
+        const dir = devIn('linked-page');
+        linked(dir, 'WORKFLOW.md');
         return dir;
       },
-      write: (dir) => writeWorkflow(ROOT, dir, devSteps(dir), '# theirs\n'),
-      naming: [path.join(STORE, 'linked-readme', 'README.md'), 'is a link'],
+      write: (dir) => writeWorkflow(ROOT, dir, devSteps(dir), '---\ndescription: Theirs.\n---\n'),
+      naming: [path.join(STORE, 'linked-page', 'WORKFLOW.md'), 'is a link'],
     },
     {
       row: 'a tally the closeout cannot hold, in the words of a folder on disk',
@@ -416,10 +416,10 @@ test("a schema given with a step is not what is written or read: the folder's fi
   assert.deepEqual(written.steps.find((s) => s.name === 'review')?.output, review.output);
 });
 
-test('a link a write does not touch is no refusal: with no README given, a linked README is left as it is', () => {
+test('a link a write does not touch is no refusal: with no page given, a linked page is left as it is', () => {
   const dir = devIn('linked-kept');
   const steps = devSteps(dir);
-  linked(dir, 'README.md');
+  linked(dir, 'WORKFLOW.md');
   assert.deepEqual(writeWorkflow(ROOT, dir, steps).kept, ['implement.md', 'review.md', 'ship.md']);
 });
 
@@ -484,7 +484,7 @@ test.skipIf(caseSensitive && 'this filesystem tells implement.md from Implement.
     assert.deepEqual([done.written, done.removed], [['Implement.md'], ['implement.md', 'review.md', 'ship.md']]);
     assert.deepEqual(
       Object.keys(snapshot(dir)),
-      ['Implement.md', 'README.md', 'review.schema.json'],
+      ['Implement.md', 'WORKFLOW.md', 'review.schema.json'],
       'the step it was given is there, under its new name',
     );
     assert.deepEqual(

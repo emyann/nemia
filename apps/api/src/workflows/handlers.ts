@@ -6,18 +6,17 @@
  * Each folder is read where it is (`heldIn`, no folder loaded), the one served of each name chosen by `definitionServed` (served.ts), and
  * only those served are loaded, as a start on the repository loads them (`loadedOf`, with the factory's hires), into the object
  * (`workflowObject`): its spec the folder as its files hold it (`workflowSpecAt`), its status what the store works out of it — the
- * description, the README's needs and its instruction, the steps resolved in graph order, the typed graph (`typedGraphOf`), and
+ * steps resolved in graph order, the typed graph (`typedGraphOf`), and
  * its revision, which a run started on it pins.
  *
  * The store's library, in no namespace (`/api/workflows`): the person's workflows beside the builtins, each with the factories that attach
  * it. Writes are the person's, at the library alone (`writeGoes`), a write sent to a namespace refused naming its way: made with its steps
  * (the builder's `write`, builder.ts), written whole at the `metadata.resourceVersion` it was read at, its `spec.files` — served as the
- * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.readme` written as given
- * where it opens with a frontmatter of its own, and under the README's own frontmatter where it is the instruction alone
- * (`workflowSpecReadme`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
+ * folder's other text files — the whole set of them where given, so one it leaves out is removed; its `spec.description`, `needs`
+ * and `body` written into WORKFLOW.md as given, a part left out kept
+ * (`workflowPageOf`, which a proposal's apply writes by too); — a stale one is a 409 — and removed at
  * the `?resourceVersion=` it was read at (`nemia delete workflows/<name>`), unless a factory attaches it. The builder's
- * refusal of a step is an `Invalid`
- * naming the steps (`steps`).
+ * refusal of a step is an `Invalid` naming the steps (`steps`).
  *
  * A step of one is read for its page (`step`, step/step.ts) in the namespace's factory, its folder the one the namespace serves of that
  * name (from `?origin=`, where one is asked); and the builder's form (`keys`), in no namespace, is read from the library's agents.
@@ -33,10 +32,9 @@ import {
   unattachedRefusal,
   WORKFLOWS_REMOVE,
   workflowDraftOfFiles,
-  workflowNeeds,
   workflowSpecAt,
   workflowSpecOf,
-  workflowSpecReadme,
+  workflowPageOf,
   type FolderLoaded,
   workflowTable,
 } from 'agent-orchestrator';
@@ -88,7 +86,7 @@ type Folder = { from: WorkflowSource; dir: string };
 
 /** What a write sends, said by its refusals. */
 const SHAPE =
-  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "steps": [{ "name", "keys", "body" }], "readme"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
+  '`{ "metadata": { "resourceVersion": "<as the Workflow was read>" }, "spec": { "steps": [{ "name", "keys", "body" }], "description"?, "needs"?, "body"?, "files"?: [{ "path", "text" }] }, "schemas"?: [{ "file", "text" }] }`';
 
 /**
  * A write's `spec.files`, refused 400 where one names a file `schemas` pastes too: a file holds one text, and either says it. Given, they
@@ -211,9 +209,6 @@ const workflowObject = (
       origin,
       ...(shadowedBy !== null && { shadowedBy }),
       dir: listing.dir,
-      description: listing.description,
-      needs: workflowNeeds(listing.dir),
-      readmeBody: listing.readme,
       graph: typedGraphOf('error' in loaded ? [] : loaded.steps),
       steps: listing.steps.map((step) => ({ ...step, spec: keysOf(step.spec) })),
       schemas: listing.schemas,
@@ -341,7 +336,7 @@ async function libraryReplaced(s: Served, name: string, payload: WorkflowWrite) 
       error: `${route} takes the \`metadata.resourceVersion\` the Workflow was read at, so a folder changed since is not written over: ${SHAPE}.`,
     });
   const at = writing(s, name, given);
-  builderRefused(await write(at, steps, workflowSpecReadme(at.dir, payload.spec), schemas, files));
+  builderRefused(await write(at, steps, workflowPageOf(at.dir, payload.spec), schemas, files));
   return libraryAt(s, name, 'user');
 }
 

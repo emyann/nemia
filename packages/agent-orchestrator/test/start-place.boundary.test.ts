@@ -36,9 +36,10 @@ const RUNNER = path.join(import.meta.dirname, '..', 'src', 'runner.ts');
 function workflow(name: string, landing: boolean) {
   const dir = path.join(ROOT, 'workflows', name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\neffort: high\n---\nBuild it.\n');
-  if (landing)
-    fs.writeFileSync(path.join(dir, 'ship.md'), '---\nafter: implement\nplace: git\ngate: true\ncheck: npm test\n---\nShip it.\n');
+  if (landing) fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+  fs.writeFileSync(path.join(dir, 'ship.md'), '---\nafter: implement\nplace: git\ngate: true\ncheck: npm test\n---\nShip it.\n');
   return dir;
 }
 

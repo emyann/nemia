@@ -13,7 +13,7 @@ import { plantStepOutput, STEP_OUTPUT_SCHEMA, teamCopy } from '../../../test/tea
 import { templated } from '../../../test/templated.ts';
 import { loadWorkflows } from '../../workflows/workflows.store.ts';
 import { renderFactory, resolveParams } from './index.ts';
-import { workflowNeeds, workflowReadme } from '../../folder/folder.store.ts';
+import { workflowBody, workflowDescription, workflowNeeds } from '../../folder/folder.store.ts';
 import { parseAgent } from '../../agents/agents.ts';
 
 const ROOT = scratch('wf-render-');
@@ -106,8 +106,8 @@ describe("what a render writes into a factory's tree, read back as today's folde
       fs.readFileSync(path.join(repo, 'workflows/skills/review-a-change/SKILL.md'), 'utf8'),
     );
     assert.equal(
-      fs.readFileSync(path.join(tree, 'workflows/dev/README.md'), 'utf8'),
-      fs.readFileSync(path.join(repo, 'workflows/dev/README.md'), 'utf8'),
+      fs.readFileSync(path.join(tree, 'workflows/dev/WORKFLOW.md'), 'utf8'),
+      fs.readFileSync(path.join(repo, 'workflows/dev/WORKFLOW.md'), 'utf8'),
     );
   });
   test("a step's own closeout schema is rendered back as its output: line, the schema beside it, and loads as it did", () => {
@@ -321,7 +321,7 @@ describe("what a render writes into a factory's tree, read back as today's folde
     const { tree: other } = rendered(dir, ['budget=9', 'model=haiku']);
     assert.match(fs.readFileSync(path.join(other, 'workflows/agents/reviewer.md'), 'utf8'), /^model: haiku$/m);
   });
-  test("a workflow's needs are written as its README's frontmatter, a parameter given its value, the README kept below", () => {
+  test("a workflow's needs are written as its page's frontmatter with its description, a parameter given its value, the body kept below", () => {
     const { repo, dir } = exported();
     edit(dir, 'nemia.yaml', (spec) => {
       spec.parameters = { tool: { type: 'string', description: 'the tool', default: 'make' } };
@@ -333,7 +333,9 @@ describe("what a render writes into a factory's tree, read back as today's folde
     assert.deepEqual(out.refusals, []);
     const folder = path.join(tree, 'workflows', 'dev');
     assert.deepEqual(workflowNeeds(folder), [{ name: 'tool', message: 'the tool is installed', check: 'command -v just' }]);
-    assert.equal(workflowReadme(folder), fs.readFileSync(path.join(repo, 'workflows/dev/README.md'), 'utf8'));
+    assert.equal(workflowDescription(folder), workflowDescription(path.join(repo, 'workflows/dev')));
+    assert.equal(workflowBody(folder), workflowBody(path.join(repo, 'workflows/dev')));
+    assert.equal(fs.existsSync(path.join(folder, 'README.md')), false, 'no README is rendered');
   });
   test('a ${{ parameters.<name> }} is written with its value in a check, a step, an agent, NEMIA.md and RULES.md, and a carried file is left as it is', () => {
     const { dir } = exported();

@@ -110,6 +110,7 @@ const aRepo = () => {
 /** A workflow folder of these files, by name. */
 const folderOf = (prefix: string, files: Record<string, string>) => {
   const dir = fs.mkdtempSync(path.join(ROOT, prefix));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [file, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, file), text);
   return dir;
 };

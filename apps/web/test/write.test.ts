@@ -347,7 +347,7 @@ describe("each family of writes: its answer decoded, an answer unread refused wi
       ],
       'a step with an agent sends its agent, the keys it sets itself and its own note; one with none, every key it sets and its body',
     );
-    assert.equal(Object.hasOwn(spec, 'readme'), false, 'a README unchanged is not sent');
+    assert.equal(Object.hasOwn(spec, 'body'), false, 'a body unchanged is not sent');
     answering(t, { error: 'a and b wait on each other.', steps: ['a', 'b'] }, 422);
     const cycle = await rejection(saveWorkflow('w', save));
     assert.ok(cycle instanceof BuildRefusal, String(cycle));

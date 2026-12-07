@@ -49,7 +49,7 @@ Each prints <plural>/<name> created, configured or unchanged.
 
 /**
  * A value as JSON with its keys in order and a key that holds null left out, so two objects that say the same compare equal: a file
- * that leaves out a key the api serves as null (a workflow's `readme`) says what it says.
+ * that leaves out a key the api serves as null (a workflow's `body`) says what it says.
  * @param value The value to write as JSON.
  */
 const canonical = (value: unknown) =>

@@ -64,8 +64,10 @@ const statusOf = async (id: string, step: string) => {
 /** A workflow folder of the steps named, each after those `after` gives it. */
 const folder = (steps: Record<string, string | null>) => {
   const dir = scratch('wf-run-object-team-');
-  for (const [name, after] of Object.entries(steps))
+  for (const [name, after] of Object.entries(steps)) {
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${after ? `after: ${after}\n` : ''}place: git\n---\n${name} it\n`);
+  }
   return dir;
 };
 
@@ -239,6 +241,7 @@ test("a git run's step lists every file of its artifacts folder, named or not, u
 
 test("a run's spec says each step's declared fields in order, with their shapes, and the closeout serves the shapes", async () => {
   const dir = scratch('wf-run-object-shaped-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\noutput: work.schema.json\n---\nwork it\n');
   const properties = { pr: { 'x-shape': 'link' }, notes: { type: 'string' }, head: { 'x-shape': 'commit' } };
   const schema = { type: 'object', properties, required: Object.keys(properties), additionalProperties: false };

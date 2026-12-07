@@ -27,7 +27,7 @@ import {
   textIn,
   unfilledRefusal,
   workflowDescription,
-  workflowReadme,
+  workflowPageRefused,
   type Factory,
   type FolderLoaded,
 } from 'agent-orchestrator';
@@ -74,8 +74,6 @@ export type WorkflowListing = {
   from: WorkflowSource;
   dir: string;
   description: string | null;
-  /** The folder's README in full, the workflow level's instruction (`workflowReadme`); null for a folder with none. */
-  readme: string | null;
   steps: ListedStep[];
   graph: RunGraph;
   schemas: string[];
@@ -277,7 +275,6 @@ export const placesOf = (repo: string | undefined, home: string) => (repo === un
  */
 export function listed(name: string, from: WorkflowSource, dir: string, loaded: FolderLoaded, version: string, factory?: Factory) {
   const description = workflowDescription(dir);
-  const readme = workflowReadme(dir);
   const schemas = schemasIn(dir);
   const files = filesIn(dir);
   if ('error' in loaded) {
@@ -286,7 +283,6 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
       from,
       dir,
       description,
-      readme,
       steps: [],
       graph: graphOf([]),
       schemas,
@@ -303,14 +299,13 @@ export function listed(name: string, from: WorkflowSource, dir: string, loaded: 
     from,
     dir,
     description,
-    readme,
     steps: steps.map(listedStep(new Map(factory ? Object.entries(fillsOf(factory.hires, name)) : []))),
     graph: graphOf(steps),
     schemas,
     files,
     folderTeam: isFolderTeam(steps),
     version,
-    error: null,
+    error: workflowPageRefused(dir) ?? null,
     unfilled: (factory && unfilledRefusal(steps, factory.name, name)) ?? null,
   };
 }

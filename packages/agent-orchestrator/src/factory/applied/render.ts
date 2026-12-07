@@ -15,8 +15,8 @@ import type { HarnessPassed, PassedOption } from '../../step/step.ts';
 import { DEFAULT_HARNESS } from '../../harness/harness.ts';
 import { REVISIONS_POLICIES, type RevisionsPolicy } from '../factory.ts';
 import { FACTORY_RULES_FILE, factoryRulesRefusal } from '../rules/rules.ts';
-import { frontmatterOfValues, frontmatterValues } from '../../frontmatter/frontmatter.ts';
-import { AGENTS_FOLDER, CARRIED_FOLDER, FRONTMATTER, HOME_FOLDER, SKILLS_FOLDER, type RouteEval } from '../../step/step.ts';
+import { frontmatterOfValues } from '../../frontmatter/frontmatter.ts';
+import { AGENTS_FOLDER, CARRIED_FOLDER, HOME_FOLDER, SKILLS_FOLDER, type RouteEval } from '../../step/step.ts';
 import { isMap, listItemsOf, withSharedLines, type ReadFolder } from '../../template/index.ts';
 import { renderStep } from '../../workflow/index.ts';
 import { interpolated, substitute, type Params } from './params.ts';
@@ -411,8 +411,8 @@ function agentHarness(specs: ReadonlyMap<string, Spec>, name: string | undefined
 }
 
 /**
- * The workflow `name`'s step files and carried files, into `out`, and its machine needs (`spec.needs`) as its README's frontmatter
- * (`readmeWithNeeds`), since `workflow.yaml` is not carried into a factory.
+ * The workflow `name`'s step files and carried files, into `out`, and its page, `WORKFLOW.md` (`pageOf`), since `workflow.yaml` is
+ * not carried into a factory: its one-line description and machine needs as the frontmatter, the template's own body below.
  */
 function renderWorkflow(
   name: string,
@@ -423,51 +423,53 @@ function renderWorkflow(
   out: Rendered,
 ) {
   const folder = `${WORKFLOWS}/${name}`;
-  const spec = (read.folder.documents.get(`${folder}/workflow.yaml`) as { spec?: { steps?: Spec[] } } | null)?.spec;
+  const document = read.folder.documents.get(`${folder}/workflow.yaml`) as {
+    metadata?: { description?: unknown };
+    spec?: { steps?: Spec[] };
+  } | null;
+  const spec = document?.spec;
   for (const step of spec?.steps ?? []) {
     const overrides = isMap(step.overrides) ? step.overrides : {};
     const harness = typeof overrides.harness === 'string' ? overrides.harness : agentHarness(specs, hires[`${name}/${String(step.name)}`]);
     const text = stepFile(name, step, harness, read, params, out.refusals);
     if (text !== undefined) out.files.push({ path: `${folder}/${String(step.name)}.md`, text });
   }
+  carryWorkflowFiles(folder, read, out);
   const needs = (spec as { needs?: unknown } | undefined)?.needs;
-  const declares = Array.isArray(needs) && needs.length > 0;
-  carryWorkflowFiles(folder, read, declares, out);
-  if (declares) out.files.push({ path: `${folder}/README.md`, text: readmeWithNeeds(folder, needs, read) });
+  const description = document?.metadata?.description;
+  out.files.push({
+    path: `${folder}/WORKFLOW.md`,
+    text: pageOf(folder, typeof description === 'string' ? description : undefined, needs, read),
+  });
 }
 
-/**
- * The files of the workflow at `folder` a render carries as they are, into `out`: every file that is no .md or .yaml, and its README
- * unless its needs are written into one (`declares`).
- */
-function carryWorkflowFiles(folder: string, read: TemplateRead, declares: boolean, out: Rendered) {
+/** The files of the workflow at `folder` a render carries as they are, into `out`: every file that is no .md or .yaml. */
+function carryWorkflowFiles(folder: string, read: TemplateRead, out: Rendered) {
   for (const file of read.folder.files) {
     const rest = file.slice(folder.length + 1);
     if (!file.startsWith(`${folder}/`) || rest === 'workflow.yaml') continue;
-    const readme = /^readme\.md$/i.test(rest);
-    if (readme ? !declares : !/\.(md|yaml)$/.test(rest)) out.copies.push({ path: file, from: file });
+    if (!/\.(md|yaml)$/.test(rest)) out.copies.push({ path: file, from: file });
   }
 }
 
 /**
- * The README of the workflow at `folder` with `needs` (its `spec.needs`, each `${{ parameters.<name> }}` already written with its value)
- * as its frontmatter (`needs:`), which `workflowNeeds` reads back: the template's own README below it, its own frontmatter's other keys
- * kept and its `needs` replaced, or only the frontmatter where the template has none.
+ * The page of the workflow at `folder`: its `description` (the document's `metadata.description`) and `needs` (its `spec.needs`, each
+ * `${{ parameters.<name> }}` already written with its value) as the frontmatter, which `workflowDescription` and `workflowNeeds` read back,
+ * and the template's own `WORKFLOW.md` below it, its body.
  */
-function readmeWithNeeds(folder: string, needs: readonly unknown[], read: TemplateRead) {
-  const own = read.folder.files.find((file) => file.startsWith(`${folder}/`) && /^readme\.md$/i.test(file.slice(folder.length + 1)));
-  const text =
+function pageOf(folder: string, description: string | undefined, needs: unknown, read: TemplateRead) {
+  const own = read.folder.files.find((file) => file.startsWith(`${folder}/`) && /^workflow\.md$/i.test(file.slice(folder.length + 1)));
+  const body =
     own === undefined
       ? ''
       : read
           .text(own)
-          .replace(/^\uFEFF/, '')
+          .replace(/^\u{FEFF}/u, '')
           .replace(/\r\n/g, '\n');
-  const block = FRONTMATTER.exec(text);
-  const kept: unknown = block?.[1] === undefined ? {} : frontmatterValues(block[1]);
-  const keys = isMap(kept) ? kept : {};
-  const body = block ? text.slice(block[0].length) : text;
-  return `---\n${frontmatterOfValues({ ...keys, needs })}---\n${body}`;
+  const keys: Record<string, unknown> = {};
+  if (description !== undefined) keys.description = description;
+  if (Array.isArray(needs) && needs.length > 0) keys.needs = needs;
+  return Object.keys(keys).length > 0 ? `---\n${frontmatterOfValues(keys)}---\n${body}` : body;
 }
 
 /** The agent `name` as its file, and its output schema beside it, into `out`. */
@@ -535,11 +537,10 @@ function renderRules(rules: string | undefined, out: Rendered) {
  * The template `read`, which passes its check, rendered with `params` into the files of a factory's tree: each workflow's steps, each
  * agent, each skill carried whole (a `skill.yaml` left behind: what it fetches is refused by the check), `factory.json` holding every
  * workflow, the manifest's hires, its revisions policy, its card triggers whose selector renders non-empty, its label values and its
- * programs, the
- * template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's root, the
- * template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or the template's
- * own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what `renderStep`,
- * `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
+ * programs, the template's access (`roles/`, `rolebindings/`, `clusterrolebindings/`) copied as it is to the same paths at the tree's
+ * root, the template's `home/` carried whole into the tree's `home/` (`HOME_FOLDER`), `NEMIA.md` from the manifest's instruction or
+ * the template's own, and `RULES.md` from its rules, as `renderRules` writes them. Refused, each by name, nothing to write: what
+ * `renderStep`, `renderAgent` or `renderRules` refuses, and a block of a harness the step or agent does not run on.
  * @param read The template as read, which passes its check.
  * @param params The parameters' values to render with, by name.
  */

@@ -79,10 +79,13 @@ const startedFrom = (id: string, card: string) =>
 
 /** The repository's `dev`, yours `mine`, and `both`, which each has. */
 const dev = path.join(repo, 'workflows', 'dev');
+write(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(dev, 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
 const mine = path.join(root, 'workflows', 'mine');
 write(path.join(mine, 'plan.md'), '---\nplace: git\n---\nWrite PLAN.md.\n');
+write(path.join(repo, 'workflows', 'both', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(repo, 'workflows', 'both', 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+write(path.join(root, 'workflows', 'both', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(root, 'workflows', 'both', 'implement.md'), '---\nplace: git\n---\nImplement it my way.\n');
 write(path.join(repo, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
 addFactory({ name: 'desk', volumes: [repo].map((r) => `${r}:rw`) });
@@ -193,6 +196,7 @@ const onFolder = (about: string) => {
     .basename(about)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')}`;
+  write(path.join(about, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(about, 'workflows', 'dev', 'implement.md'), '---\nplace: git\nharness: claude\nagent: implementer\n---\nImplement it.\n');
   write(path.join(about, 'workflows', 'agents', 'implementer.md'), '---\nharness: claude\n---\nYou implement what you are asked.\n');
   addFactory({ name, volumes: [about].map((r) => `${r}:rw`) });
@@ -475,7 +479,10 @@ test("a card whose start fails without a refusal — its repository's `.worktree
 const first = scratch('nemia-api-inbox-first-');
 const second = scratch('nemia-api-inbox-second-');
 for (const cwd of [first, second]) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd });
+write(path.join(first, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(first, 'workflows', 'dev', 'implement.md'), '---\nplace: git\n---\nImplement it here.\n');
+write(path.join(second, 'workflows', 'dev', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
+write(path.join(second, 'workflows', 'solo', 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 write(path.join(second, 'workflows', 'dev', 'implement.md'), '---\nplace: git\n---\nImplement it there.\n');
 write(path.join(second, 'workflows', 'solo', 'implement.md'), '---\nplace: git\n---\nImplement it alone.\n');
 for (const at of [first, second]) {

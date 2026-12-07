@@ -308,7 +308,7 @@ async function startMarkup(folderTeam: boolean, repo?: string) {
     from: 'user' as const,
     dir: '/home/me/.agent-workflows/workflows/note',
     description: null,
-    readme: null,
+    body: null,
     steps: [],
     graph: { roots: [], edges: [] },
     schemas: [],

@@ -1,6 +1,6 @@
 /**
  * What a list never carries: a file's content. Each kind says here, by path, the fields of its object that are a file's text — an
- * agent's instructions and source, a skill's body, a workflow's README and its steps' notes, a template's instruction and rules, a
+ * agent's instructions and source, a skill's body, a workflow's body and its steps' notes, a template's instruction and rules, a
  * proposal's objects' specs, a card's idea — and its `<Kind>List` serves its items without them (each kind's `<Kind>Listed`, beside its
  * object). A read of one object answers it whole, and each file is reached by a path of its own. Typed over every kind, as `READS` is, so a
  * kind the api gains does not compile until it says what it leaves out. A path is dotted from the object's root, `[]` standing for each
@@ -20,10 +20,9 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   LibraryAdd: [],
   Volume: [],
   Workflow: [
-    'spec.readme',
+    'spec.body',
     'spec.steps[].body',
     'spec.files[].text',
-    'status.readmeBody',
     'status.steps[].body',
     'status.steps[].own.body',
     'status.steps[].layers',

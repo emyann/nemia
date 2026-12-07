@@ -113,7 +113,9 @@ function devIn(name: string) {
 /** A workflow of yours, `plan` then `build`, with a schema `build` does not name yet. */
 function planned(name: string) {
   const dir = path.join(STORE, name);
+  write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(dir, 'plan.md'), '---\nplace: git\n# Plans first.\nharness: claude\n---\nWrite PLAN.md.\n');
+  write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(dir, 'build.md'), '---\nafter: plan\nplace: git\ncheck: npm test\n---\nBuild what PLAN.md says.\n');
   write(path.join(dir, 'build.schema.json'), again);
   return dir;
@@ -170,13 +172,13 @@ async function sentTo(method: 'POST' | 'PUT', url: string, body: unknown, header
   const asked = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : null) as Record<string, unknown> | null;
   let sent = typeof body === 'string' ? body : JSON.stringify(body);
   if (asked) {
-    const { name, version, step, steps, readme, schemas, from: _from, ...rest } = asked;
+    const { name, version, step, steps, description, body: page, schemas, from: _from, ...rest } = asked;
     const all = step !== undefined ? [step] : steps;
     const written = Array.isArray(all) ? all.map((s) => (typeof s === 'object' && s !== null ? writtenOf(s as SentStep) : s)) : all;
     sent = JSON.stringify({
       ...rest,
       metadata: { ...(name !== undefined && { name }), ...(version !== undefined && { resourceVersion: version }) },
-      spec: { steps: written, ...(readme !== undefined && { readme }) },
+      spec: { steps: written, ...(description !== undefined && { description }), ...(page !== undefined && { body: page }) },
       ...(schemas !== undefined && { schemas }),
     });
   }
@@ -466,6 +468,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       write(declared, JSON.stringify({ reviewer: { url: 'https://agents.example.com/reviewer' } }));
 
       const dir = path.join(STORE, 'asked');
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'ask.md'), '---\nworkspace: folder\n---\nAsk it.\n');
       const [ask] = (await listedSteps('asked')) as [ListedStep];
       const saved = await put('asked', { steps: [{ ...ask, spec: { ...ask.spec, harness: 'a2a:reviewer' } }] });
@@ -487,18 +490,19 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
     },
   );
   s.test(
-    'POST /api/workflows/yours makes a folder with its first step, and a README when given one, answered read back from disk',
+    'POST /api/workflows/yours makes a folder with its first step, and a description and body when given, answered read back from disk',
     async () => {
       const res = await post({
         name: 'fresh',
         step: { name: 'plan', spec: spec({ harness: 'codex', check: 'test -f PLAN.md' }), body: 'Write PLAN.md.' },
-        readme: '# fresh\n\nA plan.\n',
+        description: 'Plan it.',
+        body: '# fresh\n',
       });
       assert.equal(res.status, 200, await res.clone().text());
       const saved = (await res.json()) as WorkflowSaved;
       const dir = path.join(STORE, 'fresh');
       assert.deepEqual(snapshot(dir), {
-        'README.md': '# fresh\n\nA plan.\n',
+        'WORKFLOW.md': '---\ndescription: Plan it.\n---\n# fresh\n',
         'plan.md': '---\nplace: git\nharness: codex\ncheck: test -f PLAN.md\n---\nWrite PLAN.md.\n',
       });
       const read = (
@@ -510,7 +514,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'fresh');
-      assert.deepEqual(saved.workflow, read && { ...read, version: saved.workflow.version });
+      assert.deepEqual(saved.workflow, read && { ...read, body: '# fresh\n', version: saved.workflow.version });
       assert.equal(saved.workflow.version, await revisionOf('fresh'), 'at the revision the api serves it at');
       assert.equal(saved.workflow.from, 'user');
       assert.deepEqual(
@@ -519,13 +523,16 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         'the step as a start would read it',
       );
 
-      const same = await post({ name: 'good', step: { name: 'implement', spec: spec(), body: 'Implement it.' } });
+      const same = await post({ name: 'good', description: 'Good.', step: { name: 'implement', spec: spec(), body: 'Implement it.' } });
       assert.equal(
         same.status,
         200,
         `a name the repository has too is yours to make, and the board starts it with \`from\`: ${await same.clone().text()}`,
       );
-      assert.deepEqual(snapshot(path.join(STORE, 'good')), { 'implement.md': '---\nplace: git\n---\nImplement it.\n' });
+      assert.deepEqual(snapshot(path.join(STORE, 'good')), {
+        'WORKFLOW.md': '---\ndescription: Good.\n---\n',
+        'implement.md': '---\nplace: git\n---\nImplement it.\n',
+      });
       fs.rmSync(path.join(STORE, 'good'), { recursive: true });
     },
   );
@@ -553,7 +560,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'as-listed' && w.from === 'user');
-      assert.deepEqual(saved.workflow, listing && { ...listing, version: saved.workflow.version }, 'answered as the listing reads it');
+      assert.deepEqual(
+        { ...saved.workflow, body: undefined },
+        listing && { ...listing, body: undefined, version: saved.workflow.version },
+        'answered as the listing reads it, its body aside: the listing carries none',
+      );
       assert.equal(saved.workflow.version, await revisionOf('as-listed'), 'at the revision the api serves it at');
     },
   );
@@ -573,7 +584,8 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
       };
       const res = await put('drawn', {
         steps: [plan, { ...build, spec: { ...build.spec, retries: 1 } }, review],
-        readme: '# drawn\n\nPlan, build, review.\n',
+        description: 'Plan, build, review.',
+        body: '# drawn\n',
       });
       assert.equal(res.status, 200, await res.clone().text());
       const saved = (await res.json()) as WorkflowSaved;
@@ -590,7 +602,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         fs.readFileSync(path.join(dir, 'review.md'), 'utf8'),
         '---\nafter: build\nplace: git\nmodel: opus\noutput: build.schema.json\nloop: build\nrounds: 2\n---\nReview the build.\n',
       );
-      assert.equal(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), '# drawn\n\nPlan, build, review.\n');
+      assert.equal(fs.readFileSync(path.join(dir, 'WORKFLOW.md'), 'utf8'), '---\ndescription: Plan, build, review.\n---\n# drawn\n');
       assert.deepEqual(
         saved.workflow.steps.map((s) => s.name),
         ['plan', 'build', 'review'],
@@ -601,7 +613,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
         { from: 'review', to: 'build', kind: 'loop', rounds: 2 },
       ]);
       assert.equal(saved.workflow.description, 'Plan, build, review.');
-      assert.equal(saved.workflow.readme, '# drawn\n\nPlan, build, review.\n', 'the README it wrote, whole');
+      assert.match(fs.readFileSync(path.join(saved.workflow.dir, 'WORKFLOW.md'), 'utf8'), /\n# drawn\n$/, 'the body it wrote');
       const listing = (
         await listWorkflows(
           engine(process.env),
@@ -611,7 +623,11 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
           inRoot,
         )
       ).find((w) => w.name === 'drawn');
-      assert.deepEqual(saved.workflow, listing && { ...listing, version: saved.workflow.version }, 'answered as the listing reads it');
+      assert.deepEqual(
+        { ...saved.workflow, body: undefined },
+        listing && { ...listing, body: undefined, version: saved.workflow.version },
+        'answered as the listing reads it, its body aside: the listing carries none',
+      );
       assert.equal(saved.workflow.version, await revisionOf('drawn'), 'at the revision the api serves it at');
 
       const windowed = await put('drawn', { steps: [plan, { ...build, spec: { ...build.spec, retries: 1, context: 150_000 } }, review] });
@@ -710,6 +726,7 @@ describe('a person builds a workflow of theirs on the board: the form, a new fol
 function attached(name: string) {
   const dir = path.join(STORE, name);
   write(path.join(STORE, 'agents', 'coder.md'), '---\nharness: claude\nmodel: opus\neffort: high\n---\nYou write code.\n');
+  write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(dir, 'build.md'), '---\nplace: git\nagent: coder\ncheck: npm test\n---\nAnd mind the cache.\n');
   return dir;
 }
@@ -811,6 +828,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
         path.join(dir, 'note.md'),
         '---\nplace: git\nagent: scribe\nmodel: sonnet\ndisallowedTools: Bash(rm:*)\n---\nNote the decisions.\n',
       );
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'tidy.md'), '---\nafter: note\nplace: git\n---\nTidy up.\n');
       try {
         const before = snapshot(dir);
@@ -843,6 +861,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       write(skill, '---\nname: mind-the-cache\ndescription: Use this when a change touches the cache.\n---\nRead the cache first.\n');
       write(path.join(STORE, 'agents', 'cacher.md'), '---\ntools: Read, Skill\nskills: mind-the-cache\n---\nYou mind the cache.\n');
       const dir = path.join(STORE, 'skilled');
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'build.md'), '---\nplace: git\nagent: cacher\n---\n');
       try {
         assert.throws(
@@ -902,6 +921,7 @@ describe('a step with an agent on the board: listed resolved, with its layers an
       );
       const dir = path.join(STORE, 'typeset');
       write(path.join(STORE, 'agents', 'typesetter.md'), '---\ntools: Read, Skill\n---\nYou set type.\n');
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'compose.md'), '---\nplace: git\nagent: typesetter\n---\nCompose.\n');
       try {
         const [compose] = await listedSteps('typeset');
@@ -961,6 +981,7 @@ describe("versionOf: what moves a folder's version — the agents its steps name
           additionalProperties: false,
         }),
       );
+      write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       write(path.join(dir, 'judge.md'), `---\nplace: git\n${line}\n---\n`);
       const listing = (
         await listWorkflows(
@@ -999,6 +1020,7 @@ describe("versionOf: what moves a folder's version — the agents its steps name
     write(added, '---\nname: mind-the-index\ndescription: Use this when a change touches the index.\n---\nRead the index first.\n');
     write(other, '---\nname: mind-nothing\ndescription: Use this never.\n---\nNothing.\n');
     write(path.join(STORE, 'agents', 'indexer.md'), '---\ntools: Read, Skill\n---\nYou mind the index.\n');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'build.md'), '---\nplace: git\nagent: indexer\nskills: mind-the-index\n---\n');
     try {
       assert.equal(
@@ -1024,6 +1046,7 @@ describe("versionOf: what moves a folder's version — the agents its steps name
 describe('a former key on the board: listed and saved under the name it has now, and refused when a page sends it', () => {
   test('a folder that writes a list under its former name — `disallow:`, `allow:` — is listed under the name it has now, and a save of the step writes that name; a page from before, which sends the former name, is refused and nothing written', async () => {
     const dir = path.join(STORE, 'former');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(
       path.join(dir, 'write.md'),
       '---\nplace: git\npermissionMode: dontAsk\ndisallow: SendMessage\nallow: Edit(**)\n---\nWrite the note.\n',
@@ -1054,6 +1077,7 @@ describe('a former key on the board: listed and saved under the name it has now,
   });
   test('a folder that says `workspace: folder` is listed with `place: folder`, a folder team, and a save writes `place:`; REFUSED: a place that is not `git` or `folder` — nothing written', async () => {
     const dir = path.join(STORE, 'placed');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\n---\nWrite the note.\n');
     const listed = await listedIn<{ name: string; from: string; folderTeam: boolean }>(app, 'workflows', `origin=user&${ON_REPO}`);
     const folder = listed.find((w) => w.name === 'placed' && w.from === 'user');
@@ -1081,6 +1105,7 @@ describe('a former key on the board: listed and saved under the name it has now,
   });
   test('a codex step that names its sandbox under the former key `permissionMode:` is listed with its `sandbox`, and a save writes `sandbox:`; REFUSED: a page that sends `permissionMode` for it, and `sandbox` on a Claude Code step — nothing written', async () => {
     const dir = path.join(STORE, 'fenced');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'review.md'), '---\nplace: git\nharness: codex\npermissionMode: read-only\n---\nReview it.\n');
     const [step] = (await listedSteps('fenced')) as [ListedStep];
     assert.deepEqual(
@@ -1162,7 +1187,7 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       [{ steps: [{ ...plan, spec: { gate: 'true' } }] }, /`gate` is true or false/],
       [{ steps: [{ ...plan, spec: { output: { file: 'x.json' } } }] }, /`output` is a string, the schema file's name/],
       [{ steps: [{ ...plan, spec: { tools: ['Read', 3] } }] }, /`tools` is a list of strings/],
-      [{ steps: [plan], readme: 42 }, /`readme` is the README's text, a string, or left out/],
+      [{ steps: [plan], body: 42 }, /body/],
       [{ steps: [plan], schemas: 'plan.schema.json' }, /`schemas` is the schemas to write beside the steps, a list, or left out for none/],
       [{ steps: [plan], schemas: [{ file: 'plan.schema.json' }] }, /schema 1 is \{"file":"plan\.schema\.json"\}, and a schema is/],
     ];
@@ -1255,18 +1280,24 @@ describe("the builder's routes: a body not in its shape, a source not yours, a f
       [{ name: 'plan', spec: spec({ after: ['nope'] }), body: 'Plan it.' }, ['plan']],
       [{ name: 'README', spec: spec(), body: 'Plan it.' }, ['README']],
     ] as const) {
-      const res = await post({ name: 'unmade', step: first });
+      const res = await post({ name: 'unmade', description: 'Unmade.', step: first });
       assert.equal(res.status, 422, JSON.stringify(first));
       const { error, steps } = (await res.json()) as BuildRefused;
       assert.deepEqual(steps, named, error);
     }
     assert.equal(
-      (await post({ name: 'unmade', step: { name: 'plan', spec: spec({ gate: false as never }), body: 'Plan it.' } })).status,
+      (
+        await post({
+          name: 'unmade',
+          description: 'Unmade.',
+          step: { name: 'plan', spec: spec({ gate: false as never }), body: 'Plan it.' },
+        })
+      ).status,
       400,
       '`gate: false` is no word of `gate`: refused at the door',
     );
     assert.equal((await post({ name: 'unmade', step: 'plan' })).status, 400);
-    assert.equal((await post({ name: 'unmade', step, readme: ['#'] })).status, 400);
+    assert.equal((await post({ name: 'unmade', step, body: ['#'] })).status, 400);
     assert.equal(fs.existsSync(path.join(STORE, 'unmade')), false, 'nothing made');
     assert.deepEqual(snapshot(STORE), listing);
   });
@@ -1304,6 +1335,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
     write(path.join(STORE, 'agents', 'judger.md'), '---\noutput: judger.schema.json\n---\nYou judge.\n');
     write(path.join(STORE, 'agents', 'judger.schema.json'), fields('findings'));
     const dir = path.join(STORE, 'owned-twice');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'judge.md'), '---\nplace: git\nagent: judger\n---\n');
     const before = snapshot(dir);
     const res = await put('owned-twice', {
@@ -1366,7 +1398,9 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
   });
   test("a pasted schema is judged with the steps before a byte of either is written — not JSON, not an object, not strict, a loop's schema without `again`, and a schema beside steps refused for something else, a cycle or a name — 422 or the package's refusal, naming the steps, and no schema written or replaced", async () => {
     const dir = path.join(STORE, 'pasted');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'implement.md'), '---\nplace: git\n---\nImplement it.\n');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\noutput: review.schema.json\nloop: implement\n---\nReview it.\n');
     write(path.join(dir, 'review.schema.json'), again);
     const before = snapshot(dir);
@@ -1544,6 +1578,7 @@ describe('PUT /api/workflows/yours/:name: a save the package refuses, or of a fo
 
 test('a write the package does not refuse but the disk does puts each pasted schema back as it was: a step file that is a folder', async () => {
   const dir = path.join(STORE, 'blocked');
+  write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   write(path.join(dir, 'build.md'), '---\nplace: git\n---\nBuild it.\n');
   fs.mkdirSync(path.join(dir, 'plan.md'));
   write(path.join(dir, 'kept.schema.json'), again);
@@ -1567,7 +1602,9 @@ test.skipIf(process.getuid?.() === 0 ? 'root writes a read-only file all the sam
   'a pasted schema the disk refuses at the open puts back every schema written before it: one of two read-only',
   async () => {
     const dir = path.join(STORE, 'read-only');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'plan.md'), '---\nplace: git\n---\nPlan it.\n');
+    write(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     write(path.join(dir, 'build.md'), '---\nafter: plan\nplace: git\n---\nBuild it.\n');
     write(path.join(dir, 'kept.schema.json'), again);
     fs.chmodSync(path.join(dir, 'kept.schema.json'), 0o444);

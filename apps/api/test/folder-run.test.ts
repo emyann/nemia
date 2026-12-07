@@ -46,6 +46,7 @@ const notARepo = scratch('nemia-api-folder-here-');
 /** A folder team of the store's own, as workflows/note is: every step says `workspace: folder`, so it looks at no repository. */
 const team = path.join(root, 'workflows', 'notes');
 fs.mkdirSync(team, { recursive: true });
+fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(
   path.join(team, 'write.md'),
   '---\nworkspace: folder\npermissionMode: dontAsk\nallowedTools: Edit(**)\n---\nWrite the note.\n',
@@ -53,6 +54,7 @@ fs.writeFileSync(
 /** A team of the store's own that works on a repository, to hold the two apart. */
 const onRepo = path.join(root, 'workflows', 'change');
 fs.mkdirSync(onRepo, { recursive: true });
+fs.writeFileSync(path.join(onRepo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(onRepo, 'implement.md'), '---\nplace: git\n---\nMake the change.\n');
 
 const at = '2026-09-19T00:10:00.000Z';

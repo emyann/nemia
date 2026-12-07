@@ -14,8 +14,8 @@ const FACTORY = FACTORIES.hiring.name;
 const WORDS = 'Run the checks before every commit, and say in the message why the change is made.';
 /** The rules the page writes for the factory. */
 const RULES = 'Never push on a Friday. A change comes with the test that proves it.';
-/** A file of the checkout the page points the instruction at: the README of the workflow `dev`. */
-const README = path.join('workflows', WORKFLOWS.good.name, 'README.md');
+/** A file of the checkout the page points the instruction at: the WORKFLOW.md of the workflow `dev`. */
+const README = path.join('workflows', WORKFLOWS.good.name, 'WORKFLOW.md');
 
 /** The workflow the factory offers, whose cost line the page sets and clears, and the line it sets. */
 const LINED = { workflow: WORKFLOWS.good.name, usd: 80 } as const;

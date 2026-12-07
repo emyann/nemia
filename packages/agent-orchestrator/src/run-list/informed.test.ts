@@ -71,6 +71,7 @@ beforeEach(() => {
 /** A workflow folder of the one step `work`, with the frontmatter `front`. */
 const team = (front: string) => {
   const dir = scratch('wf-runlist-team-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), `---\n${front}\n---\nwork it\n`);
   return dir;
 };

@@ -1,3 +1,6 @@
+---
+description: Implement what was asked, then a second engineer reviews it, three rounds at most.
+---
 # dev
 
 Implement what was asked, then a second engineer reviews it, round again while the review asks for another round, three

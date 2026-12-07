@@ -72,6 +72,7 @@ beforeEach(() => {
 /** A run of one step, `work`, started in a repository of its own and advanced one pass, so its step is filed; gated where asked. */
 const started = async (gates: string[] = []) => {
   const dir = scratch('wf-informer-team-');
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'work.md'), '---\nplace: git\n---\nwork it\n');
   const repo = scratch('wf-informer-repo-');
   stand().world.repository(repo, {});

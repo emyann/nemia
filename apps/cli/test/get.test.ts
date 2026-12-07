@@ -18,6 +18,7 @@ const store = await servedStore('nemia-cli-get-', (root) => {
   write(path.join(root, 'inbox', 'paint-the-harbour.md'), '---\nfactory: harbour\n---\nPaint the harbour.\n');
   write(path.join(root, 'inbox', 'sweep-the-quay.md'), '---\nfactory: harbour\n---\nSweep the quay.\n');
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
+  write(path.join(root, 'workflows', 'errand', 'WORKFLOW.md'), '---\ndescription: Runs an errand.\n---\n');
   write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
 });
 afterAll(() => store.stop());
@@ -117,7 +118,7 @@ test("`-A` reads the store's library of a definition kind: a list with no NAMESP
   const listed = await store.nemia(['get', 'workflows', '-A']);
   assert.equal(listed.code, 0, listed.err);
   assert.match(listed.out, /^NAME +ORIGIN +STEPS +DESCRIPTION +NOTE +FACTORIES/m);
-  assert.match(listed.out, /^errand +user +1 +dock$/m, 'the library list names the factory that attaches it');
+  assert.match(listed.out, /^errand +user +1 +Runs an errand\. +dock$/m, 'the library list names the factory that attaches it');
   const item = await store.nemia(['get', 'agents', 'archivist', '-A', '-o', 'yaml']);
   assert.equal(item.code, 0, item.err);
   assert.match(item.out, /name: archivist/);
@@ -129,7 +130,7 @@ test('with neither -n nor -A a definition kind is read in default as before, and
   assert.equal(workflows.code, 0, workflows.err);
   assert.match(
     workflows.out,
-    /^errand +user +1$/m,
+    /^errand +user +1 +Runs an errand\.\s*$/m,
     'default holds the library, with no factory named: a namespace list, not the library route',
   );
   const factories = await store.nemia(['get', 'factories']);

@@ -51,6 +51,7 @@ const aRepo = () => {
 /** A workflow folder of one step, `implement`, with the frontmatter lines it is given. */
 const oneStep = (lines: string) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), `---\n${/^place:/m.test(lines) ? '' : 'place: git\n'}${lines}\n---\nimplement it\n`);
   return dir;
 };

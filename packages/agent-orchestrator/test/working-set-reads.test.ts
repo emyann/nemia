@@ -28,6 +28,7 @@ const ROOT = scratch('wf-working-set-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_CONCURRENT: '50', WF_VERIFY_REST: undefined, WF_MAX_RUNS: undefined };
 const FOLDER = path.join(ROOT, 'wf-at-rest');
 fs.mkdirSync(FOLDER, { recursive: true });
+fs.writeFileSync(path.join(FOLDER, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(FOLDER, 'work.md'), '---\nplace: git\nharness: codex\n---\nwork it\n');
 const REPO = path.join(ROOT, 'repo');
 fs.mkdirSync(REPO, { recursive: true });

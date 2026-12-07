@@ -225,6 +225,7 @@ test("REFUSED before the fix, now kept: a `nemia retry --model` session is conti
 
 test("a loop's target that declares an `output:` of its own keeps one schema too: its fields, then `replies`, on every try", async () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const notes = { type: 'object', properties: { notes: { type: 'string' } }, required: ['notes'], additionalProperties: false };
   const looping = {
     type: 'object',
@@ -253,12 +254,14 @@ test("a loop's target that declares an `output:` of its own keeps one schema too
 
 test("a loop's target with a context window keeps it on every try — a nudge, an answer, a `--model` session and the rounds after it", async () => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   const looping = {
     type: 'object',
     properties: { findings: { type: 'array', items: { type: 'string' } }, again: { type: 'boolean' } },
     required: ['findings', 'again'],
     additionalProperties: false,
   };
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\ncheck: npm test\nmodel: opus\ncontext: 200k\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'review.md'),

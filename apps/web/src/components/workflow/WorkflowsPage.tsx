@@ -148,7 +148,7 @@ function InFactory({ place, address, filter }: { place: Place; address: PagePlac
 }
 
 /**
- * A workflow's card, compact: its name, linked to its page at `address`, which holds the rest — its README, its graph, its steps and a
+ * A workflow's card, compact: its name, linked to its page at `address`, which holds the rest — its body, its graph, its steps and a
  * start, and for one of yours its builder; where it is
  * read from, in `factory` when the list is a named factory's; the factories in `tags`, each linked to its Runs; its step count and its
  * description; or, for one that does not read, a line saying so.
@@ -191,9 +191,7 @@ function WorkflowCard({
       {description ? (
         <Markdown className="text-body-medium">{description}</Markdown>
       ) : (
-        <p className="text-body-medium text-on-surface-variant">
-          No description: the first paragraph of a <code className="font-mono text-body-small">README.md</code> in the folder is one.
-        </p>
+        <p className="text-body-medium text-on-surface-variant">No description: its page says why it cannot start.</p>
       )}
       {error && (
         <p data-refusal className="text-body-small text-failure">

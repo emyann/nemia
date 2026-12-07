@@ -100,18 +100,22 @@ test("a judge's brief names each route's targets, and the route it ends on", () 
   assert.doesNotMatch(composeBrief(plan, run({ plan: null }), JUDGED), /routes you choose between/);
 });
 
-test("a judge's brief describes a workflow it routes to by that workflow's README, read beside the run's own", () => {
+test("a judge's brief describes a workflow it routes to by that workflow's description and body, read beside the run's own", () => {
   const [, triage] = JUDGED;
   assert.ok(triage);
   const team = scratch('judge-targets');
   fs.mkdirSync(path.join(team, 'backend'), { recursive: true });
-  fs.writeFileSync(path.join(team, 'backend', 'README.md'), '# backend\n\nBuild a backend change to main.\n');
+  fs.writeFileSync(
+    path.join(team, 'backend', 'WORKFLOW.md'),
+    '---\ndescription: Build a backend change to main.\n---\nFor a change to the backend alone.\n',
+  );
   const r = { ...run({ plan: 't-plan', triage: null }), workflowDir: path.join(team, 'triage') };
   const targets = workflowTargets(r, JUDGED, triage);
   assert.deepEqual(Object.keys(targets), ['backend']);
   const none = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined] as const;
   const brief = composeBrief(triage, r, JUDGED, ...none, { targets });
   assert.match(brief, /a run of the workflow backend \(to-backend: Build a backend change to main\.\)/);
+  assert.match(brief, /### backend\n\nFor a change to the backend alone\./, 'its body, under its name');
 });
 
 test('a judge load left to a hire is refused at start while nothing hired it, and taken once a read-only agent is', () => {

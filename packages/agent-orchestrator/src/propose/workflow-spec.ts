@@ -1,14 +1,15 @@
 /**
  * A workflow folder's files read as the spec a Workflow object carries (`WorkflowSpec` of objects): each step, a `.md` file that is not
- * its README, by its name, its frontmatter's keys in the form the spec carries them (`servedKeys`) and its body, in the order of their
- * names; its README; and the folder's other text files (`files`), sorted by name. One reading for the folder on disk (`workflowSpecAt`,
+ * its page or a README, by its name, its frontmatter's keys in the form the spec carries them (`servedKeys`) and its body, in the
+ * order of their names; its page, WORKFLOW.md, as `description`, `needs` and `body`; and the folder's other text files (`files`),
+ * sorted by name. One reading for the folder on disk (`workflowSpecAt`,
  * `current.verb.ts`) and for a folder composed from an upgrade's merge (`nemia factory resolve`); and the other way, a step of the spec as
  * the draft a write takes (`stepDraftOf`). Pure.
  */
-import { isReadme, splitFrontmatter } from '../step/step.ts';
-import { isMarkdown } from '../folder/folder.ts';
+import { isReadme, isWorkflowPage, splitFrontmatter } from '../step/step.ts';
+import { isMarkdown, workflowPageParts } from '../folder/folder.ts';
 import { frontmatterValues, MAP_KEYS, readFrontmatter } from '../frontmatter/frontmatter.ts';
-import { STEP_KEY_FORM, type WorkflowStep } from 'objects';
+import { STEP_KEY_FORM, type Need, type WorkflowStep } from 'objects';
 import type { StepDraft } from '../workflow/index.ts';
 import { tokensOf } from '../keys/index.ts';
 import { isHarnessBlock, keptAsJson } from '../former/former.ts';
@@ -19,7 +20,9 @@ export type FolderText = { readonly name: string; readonly text: string };
 
 /** A workflow's spec as a proposal carries it. */
 export type WorkflowSpecRead = {
-  readme?: string;
+  description?: string;
+  needs?: Need[];
+  body?: string;
   steps: { name: string; keys: Record<string, unknown>; body: string }[];
   files?: { path: string; text: string }[];
 };
@@ -100,22 +103,29 @@ const spelledNow = (keys: Record<string, unknown>) => {
 };
 
 /**
- * The spec `files`, the text files of a workflow's folder, say: its steps, its README where it has one, and its other files where it
+ * The spec `files`, the text files of a workflow's folder, say: its steps, its page's parts where it has one, and its other files where it
  * has any, so a Workflow written with neither reads back as it was written.
  * @param files The text files directly in the workflow's folder, in any order.
  */
 export function workflowSpecOf(files: readonly FolderText[]) {
   const byName = [...files].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const readme = byName.find((f) => isReadme(f.name));
+  const page = byName.find((f) => isWorkflowPage(f.name));
+  const parts = page === undefined ? undefined : workflowPageParts(page.text);
   const steps = byName
-    .filter((f) => f.name.endsWith('.md') && !isReadme(f.name))
+    .filter((f) => f.name.endsWith('.md') && !isReadme(f.name) && !isWorkflowPage(f.name))
     .map((f) => {
       const name = f.name.slice(0, -'.md'.length);
       const { keys, body } = fileParts(name, f.text);
       return { name, keys: { ...spelledNow(servedKeys(fenceRead(keys))), ...mapTexts(name, splitFrontmatter(name, f.text).block) }, body };
     });
   const others = byName.filter((f) => !isMarkdown(f.name)).map((f) => ({ path: f.name, text: f.text }));
-  return { ...(readme !== undefined && { readme: readme.text }), steps, ...(others.length > 0 && { files: others }) };
+  return {
+    ...(parts?.description != null && { description: parts.description }),
+    ...(Array.isArray(parts?.needs) && parts.needs.length > 0 && { needs: parts.needs as Need[] }),
+    ...(parts?.body != null && { body: parts.body }),
+    steps,
+    ...(others.length > 0 && { files: others }),
+  };
 }
 
 /**

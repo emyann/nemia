@@ -152,6 +152,7 @@ describe('copy an agent into the library: hired and run under its new name, copi
   s.test('hired into a step, it runs as its new name on the frozen run', async () => {
     const build = path.join(team, 'build');
     fs.mkdirSync(build);
+    fs.writeFileSync(path.join(build, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(build, 'implement.md'), '---\nplace: git\n---\nBuild what was asked.\n');
     fs.writeFileSync(path.join(build, 'review.md'), '---\nafter: implement\nplace: git\n---\nReview it.\n');
     const repo = scratch('wf-agents-copy-repo-');

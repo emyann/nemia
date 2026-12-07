@@ -85,6 +85,7 @@ const GIT_ASKED = path.join(ROOT, 'git-asked');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
 fs.mkdirSync(NOT_A_REPO, { recursive: true });
 fs.mkdirSync(TEAM, { recursive: true });
+fs.writeFileSync(path.join(TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(TEAM, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
 fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nafter: write\n---\nreview the note\n');
 /**
@@ -94,6 +95,7 @@ fs.writeFileSync(path.join(TEAM, 'review.md'), '---\nworkspace: folder\npermissi
  */
 const FAN = path.join(ROOT, 'workflows', 'fan');
 fs.mkdirSync(FAN, { recursive: true });
+fs.writeFileSync(path.join(FAN, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(FAN, 'a.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side a\n');
 fs.writeFileSync(path.join(FAN, 'b.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite side b\n');
 fs.writeFileSync(
@@ -117,6 +119,7 @@ fs.writeFileSync(path.join(GIVEN_FILES, 'brief notes.md'), '# what the tides do\
 /** A team that works on a repository, to hold the refusals apart: a card for it keeps the repository it names. */
 const GIT_TEAM = path.join(ROOT, 'workflows', 'change');
 fs.mkdirSync(GIT_TEAM, { recursive: true });
+fs.writeFileSync(path.join(GIT_TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
 fs.writeFileSync(path.join(GIT_TEAM, 'implement.md'), '---\nplace: git\n---\nmake the change\n');
 /** The teams by name where a card started from `NOT_A_REPO` looks: a card names its workflow, never its folder's path. */
 const BY_NAME = path.join(NOT_A_REPO, 'workflows');
@@ -263,6 +266,7 @@ test('a folder team refuses --repo, --no-worktree and --after a run that is not 
 test("REFUSED: a folder team whose agent is given the git place's skill, which has no repository to act on — before anything is written", async () => {
   const team = path.join(ROOT, 'workflows', 'gitted-note');
   fs.mkdirSync(team, { recursive: true });
+  fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'clerk.md'), '---\ndescription: Writes notes.\nskills: git\n---\nWrite.\n');
   fs.writeFileSync(path.join(team, 'write.md'), '---\nworkspace: folder\nagent: clerk\n---\nwrite the note\n');
@@ -279,6 +283,7 @@ test("REFUSED: a folder team whose agent is given the git place's skill, which h
 test("a folder team whose agent is given one of Nemia's builtin skills starts: it acts on no repository, and is found by name", async () => {
   const team = path.join(ROOT, 'workflows', 'grilled-note');
   fs.mkdirSync(team, { recursive: true });
+  fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
   fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'asker.md'), '---\ndescription: Asks.\nskills: grilling\n---\nAsk.\n');
   fs.writeFileSync(path.join(team, 'ask.md'), '---\nworkspace: folder\nagent: asker\n---\nask about the note\n');
@@ -290,6 +295,7 @@ test("a folder team whose agent is given one of Nemia's builtin skills starts: i
 test('a folder run started --after another folder run waits for it, and files its roots once that run has succeeded, with no git asked', async () => {
   const solo = path.join(ROOT, 'workflows', 'solo');
   fs.mkdirSync(solo, { recursive: true });
+  fs.writeFileSync(path.join(solo, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(solo, 'write.md'), '---\nworkspace: folder\npermissionMode: dontAsk\nallow: Edit(**)\n---\nwrite the note\n');
   const parent = await runPlaced(startRun({ brief: 'the first note', repo: NOT_A_REPO, workflowDir: solo }));
   const child = await runPlaced(startRun({ brief: 'the second note', repo: NOT_A_REPO, workflowDir: solo, after: [parent.id] }));
@@ -314,6 +320,7 @@ test('a folder run started --after another folder run waits for it, and files it
 test('a git team is still a repository run: from a directory that is no repository, it is refused by git', async () => {
   const GIT_TEAM = path.join(ROOT, 'workflows', 'plain');
   fs.mkdirSync(GIT_TEAM, { recursive: true });
+  fs.writeFileSync(path.join(GIT_TEAM, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(GIT_TEAM, 'write.md'), '---\nplace: git\n---\nwrite the note\n');
   await assert.rejects(async () => await runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: GIT_TEAM })));
   assert.ok(gitAsked().length > 0, 'a git team asks git');
@@ -335,6 +342,7 @@ test('a folder run advances, is decided and is forgotten with no git: each step 
     'a run given no inputs whose steps are a chain is given nothing: nothing to copy, nothing made',
   );
   assert.doesNotMatch(write.brief, /\bgit\b|branch|commit/i);
+  fs.writeFileSync(path.join(writeFolder, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(writeFolder, 'note.md'), '# Tides\n');
 
   settle(`${run.id}-write`, 'succeeded', SIGNED);
@@ -387,6 +395,7 @@ test("a folder run's folder outlives its end: a run that ended blocked is tried 
   const { e, tasks, settle } = board();
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).filed, ['write']);
   const writeFolder = path.join(ROOT, 'runs', run.id, 'work', 'write');
+  fs.writeFileSync(path.join(writeFolder, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(writeFolder, 'note.md'), '# Tides\n');
 
   settle(`${run.id}-write`, 'succeeded', { ...SIGNED, outcome: 'blocked', needs: 'which tides?' });

@@ -431,13 +431,36 @@ export const unsaved = (steps: readonly DraftStep[], workflow: Pick<WorkflowList
   unsavedSteps(steps, workflow).length > 0 || workflow.steps.some((listed) => !steps.some((s) => s.name === listed.name));
 
 /**
- * The README a save sends: the draft when it is not the README as listed, and nothing when it is — a blank draft over a folder with no
- * README included, so a save writes no empty README of its own accord.
- * @param draft The README as typed.
- * @param workflow The folder as listed, its README read, null or absent where it has none.
+ * The description a save sends: the draft when it is not the description as listed, and nothing when it is.
+ * @param draft The description as typed.
+ * @param workflow The folder as listed, its description read, null where it has none.
  */
-export const readmeSent = (draft: string, workflow: Pick<WorkflowListing, 'readme'>) =>
-  draft === (workflow.readme ?? '') ? undefined : draft;
+export const descriptionSent = (draft: string, workflow: Pick<WorkflowListing, 'description'>) =>
+  draft === (workflow.description ?? '') ? undefined : draft;
+
+/**
+ * The body a save sends: the draft when it is not the body as listed, and nothing when it is — a blank draft over a folder with no body
+ * included, so a save writes no empty body of its own accord.
+ * @param draft The body as typed.
+ * @param workflow The folder as listed, its body read, null or absent where it has none.
+ */
+export const bodySent = (draft: string, workflow: Pick<WorkflowListing, 'body'>) => (draft === (workflow.body ?? '') ? undefined : draft);
+
+/**
+ * Whether the page's description or body, as the draft has them, differ from the folder as it was listed.
+ *
+ * @param description The draft's description.
+ * @param body The draft's body.
+ * @param workflow The workflow as it was last read.
+ */
+export const pageUnsaved = (description: string, body: string, workflow: Pick<WorkflowListing, 'description' | 'body'>) =>
+  descriptionSent(description, workflow) !== undefined || bodySent(body, workflow) !== undefined;
+
+/**
+ * Whether the draft's description says a line, which a save needs: a workflow's page holds one, and the api refuses a save that blanks it.
+ * @param description The description as typed.
+ */
+export const described = (description: string) => description.trim() !== '';
 
 /**
  * The draft as a save puts it: each step in the listing's shape, a pasted schema's file named by its `output:`.
@@ -453,17 +476,18 @@ export const toPut = (steps: readonly DraftStep[]) =>
 export type WorkflowSaved = { workflow: WorkflowListing; written: string[]; kept: string[]; removed: string[] };
 
 /**
- * The files a save of `steps` and `readme` (sent, `readmeSent`) writes over the folder `base` was listed as: each step changed or added
- * and each schema pasted written, the README when it was sent, each step as it was left, and each step listed and gone removed.
+ * The files a save of `steps` and the page's parts (sent, `descriptionSent`, `bodySent`) writes over the folder `base` was listed
+ * as: each step changed or added and each schema pasted written, WORKFLOW.md when a part was sent, each step as it was left, and each
+ * step listed and gone removed.
  * @param steps The draft's steps, as saved.
- * @param readme The README the save sent (`readmeSent`), or undefined where it sent none.
+ * @param pageSent Whether the save sent a description or a body.
  * @param base The folder as listed when the draft was drawn, its steps read.
  */
-export function filesSaved(steps: readonly DraftStep[], readme: string | undefined, base: Pick<WorkflowListing, 'steps'>) {
+export function filesSaved(steps: readonly DraftStep[], pageSent: boolean, base: Pick<WorkflowListing, 'steps'>) {
   const changed = new Set(unsavedSteps(steps, base));
   return {
     written: [
-      ...(readme === undefined ? [] : ['README.md']),
+      ...(pageSent ? ['WORKFLOW.md'] : []),
       ...steps.filter((s) => changed.has(s.name)).map((s) => `${s.name}.md`),
       ...schemasOf(steps).map((s) => s.file),
     ],

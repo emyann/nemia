@@ -57,6 +57,7 @@ const planned = (keys: { plan?: string; implement?: string; review?: string } = 
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
   const write = (name: string, after: string | null, lines = 'model: opus') => {
     const front = [...(after ? [`after: ${after}`] : []), 'place: git', lines];
+    fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\n${front.join('\n')}\n---\n${name} it\n`);
   };
   write('plan', null, keys.plan);

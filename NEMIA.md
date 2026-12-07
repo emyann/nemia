@@ -9,7 +9,7 @@ team that works it is the `sdlc` template's, `packages/templates/sdlc/agents/`, 
 - An idea that changes the model or needs more than one card goes to `intake` first (Iris interviews the person), and its build is
   started `--after` the intake run: `nemia start "<brief>" --workflows build --factory nemia --after <intake run>`.
 - A change its card settles, needing no design whatever its size, goes to `quick` (`--workflows quick`, or `workflow: quick` on its card): implement, then a review,
-  then a landing nobody is asked to approve — Agora's pass files it. `packages/templates/sdlc/workflows/quick/README.md` says what goes through it; a card that
+  then a landing nobody is asked to approve — Agora's pass files it. `packages/templates/sdlc/workflows/quick/WORKFLOW.md` says what goes through it; a card that
   leaves a decision open goes straight to `build`.
 - A quick or build run's change is read by Agora, not by the person (build's spec is the person's, at the design step's gate): there is
   nothing to bring you for its landing, and `nemia approve` is refused

@@ -20,7 +20,7 @@ const NOTE: WorkflowListing = {
   from: 'user',
   dir: '/home/me/teams/note',
   description: null,
-  readme: null,
+  body: null,
   steps: [],
   graph: { roots: [], edges: [] },
   schemas: [],

@@ -109,6 +109,7 @@ const board = () => {
 /** `implement ⇄ review`: the loop a person merges the base into once it has handed on. */
 const loopingFolder = (rounds = 3) => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-loop-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\n---\nimplement it\n');
   fs.writeFileSync(
     path.join(dir, 'review.md'),

@@ -113,6 +113,7 @@ const aRepo = () => {
 /** A workflow folder of the steps given, each `after` the one before it, with the frontmatter lines `more` gives each. */
 const folder = (steps: readonly string[], more: (name: string) => string = () => '') => {
   const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   steps.forEach((name, k) =>
     fs.writeFileSync(path.join(dir, `${name}.md`), `---\nplace: git\n${k ? `after: ${steps[k - 1]}\n` : ''}${more(name)}---\n${name} it\n`),
   );
@@ -185,6 +186,7 @@ describe("the store paused, then paused at once, then resumed: nothing new start
       assert.deepEqual([readPause(ROOT)?.why, readPause(ROOT)?.by, readPause(ROOT)?.timeoutMs, stops], ['quiet', 'ann', 0, []]);
       assert.deepEqual(b.sessionDrains.at(-1), { graceMs: 0 }, "the sessions' drain put at no timeout: every call in flight is cut");
       const team = fs.mkdtempSync(path.join(ROOT, 'wf-'));
+      fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
       fs.writeFileSync(path.join(team, 'work.md'), '---\nplace: folder\n---\nwork it\n');
       const loose = await begun(team, { isolate: true });
       assert.equal(loose.place?.kind, 'folder');

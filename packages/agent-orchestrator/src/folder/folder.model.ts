@@ -43,7 +43,7 @@ export type WorkflowStep = typeof WorkflowStep.Type;
 const folderName = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1);
 
 /**
- * A workflow, the aggregate: its folder, its name, its steps and its README. Its checks are its invariants, refused by the door before a
+ * A workflow, the aggregate: its folder, its name, its steps. Its checks are its invariants, refused by the door before a
  * byte is written: one step at least, no name twice (a step is its file), the folder named as the workflow is, every `after:` naming a
  * step of it and none its own (`afterRefusal`), and no steps waiting on each other (`cycleRefusal`) — the rules `validate` reads too.
  */
@@ -51,7 +51,6 @@ export const Workflow = Schema.Struct({
   dir: WorkflowDir.OnRead,
   name: WorkflowName.OnRead,
   steps: Schema.Array(WorkflowStep),
-  readme: Schema.optional(Schema.String),
 })
   .check(
     Schema.makeFilter((w) => w.steps.length > 0 || noStepsRefusal(w.dir)),

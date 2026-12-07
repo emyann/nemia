@@ -113,6 +113,7 @@ const agentsOf = (files: Record<string, string>) => new Map(Object.entries(files
 function team(name: string, steps: Record<string, string>) {
   const dir = path.join(ROOT, 'workflows', name);
   fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
   for (const [step, text] of Object.entries(steps)) fs.writeFileSync(path.join(dir, `${step}.md`), text);
   return dir;
 }

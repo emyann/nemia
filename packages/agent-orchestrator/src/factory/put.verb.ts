@@ -14,7 +14,6 @@ import { StoreRoot } from '../config/root.store.ts';
 import { requiredLabelsRefusal } from '../label-spelling/label-spelling.ts';
 import { harnessSettingsRefusal } from '../harness-settings/harness-settings.ts';
 import { costLineRefusal } from './cost-line/cost-line.ts';
-import { skillNameRefusal } from '../agents/agents.ts';
 import { factoryObject } from './object/factory.verb.ts';
 import { factoryApplyRefusal } from './apply/factory-apply.ts';
 
@@ -55,7 +54,6 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
       harnessSettings: _s,
       revisions: _r,
       costLines: _c,
-      skillOverrides: _o,
       labelValues: _l,
       requiredLabels: _q,
       radius: _d,
@@ -77,20 +75,6 @@ const wired = (was: Factory, spec: FactorySpec, lines: ReadonlyArray<readonly [s
     }
     return next;
   });
-
-/**
- * The refusal of a `skillOverrides` entry that is no skill name, saying the fix; undefined where each is a name.
- * @param name The factory's name.
- * @param overrides The entries of `skillOverrides`.
- */
-const skillOverridesRefusal = (name: string, overrides: readonly (readonly [string, unknown])[]) => {
-  for (const [skill] of overrides) {
-    const wrong = skillNameRefusal(skill);
-    if (wrong !== undefined)
-      return `skillOverrides names \`${skill}\`, which is no skill name: ${wrong} Write the name of a skill (nemia get skills -n ${name} lists them). Nothing was changed.`;
-  }
-  return undefined;
-};
 
 /**
  * A factory written whole (`PUT /api/factories/<name>`): its workflows and the repository each works on, its harness settings,
@@ -117,16 +101,12 @@ export const FACTORY_PUT: Handled<{ file: string; was: RevisionsPolicy | null },
         const refused = costLineRefusal(base, workflow, usd);
         if (refused !== undefined) return yield* Effect.fail(new Invalid({ message: refused }));
       }
-      const overrides = Object.entries(spec.skillOverrides ?? {});
-      const wrongSkill = skillOverridesRefusal(name, overrides);
-      if (wrongSkill !== undefined) return yield* Effect.fail(new Invalid({ message: wrongSkill }));
       const harnessSettings = spec.harnessSettings;
       const refusedSettings = harnessSettings === undefined ? undefined : harnessSettingsRefusal(harnessSettings, name);
       if (refusedSettings) return yield* Effect.fail(new Invalid({ message: `${refusedSettings}. Nothing was changed.` }));
       const next: Factory = {
         ...base,
         ...(lines.length ? { costLines: Object.fromEntries(lines) } : {}),
-        ...(overrides.length ? { skillOverrides: Object.fromEntries(overrides) } : {}),
         ...(harnessSettings === undefined || Object.keys(harnessSettings).length === 0 ? {} : { harnessSettings }),
         ...(spec.revisions === undefined ? {} : { revisions: spec.revisions }),
         ...(spec.labelValues === undefined ? {} : { labelValues: spec.labelValues }),

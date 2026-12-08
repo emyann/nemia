@@ -3,13 +3,13 @@
  * each add a LibraryAdd of the
  * factory's namespace, `<kind>.<name>`. The library is read with `nemia get <kind> -A`.
  */
-import { LIBRARY_KINDS } from './words.ts';
+import { LIBRARY_ADD_KINDS } from './words.ts';
 import type { Args, CommandWords, Flag, Spec } from './command.ts';
 
 const CLI = 'nemia';
 
 /** What `library add` and `library rm` take. */
-const ADD_USAGE = `<${LIBRARY_KINDS.join('|')}> <name> --factory <factory>`;
+const ADD_USAGE = `<${LIBRARY_ADD_KINDS.join('|')}> <name> --factory <factory>`;
 
 /** The factory a library add or removal names, refused in the words of `verb` where it is left out. */
 const factoryFlag = (verb: string) =>
@@ -40,9 +40,9 @@ const addSpec = (verb: string) =>
 const addCheck = (verb: string) => (args: Args) => {
   if (typeof args.factory !== 'string')
     return `${CLI} library ${verb} names the factory with --factory: ${CLI} library ${verb} ${ADD_USAGE}.`;
-  return (LIBRARY_KINDS as readonly unknown[]).includes(args.kind)
+  return (LIBRARY_ADD_KINDS as readonly unknown[]).includes(args.kind)
     ? null
-    : `${CLI} library ${verb} takes a kind the library holds, ${LIBRARY_KINDS.join(', ')}, not ${String(args.kind)}: ${CLI} library ${verb} ${ADD_USAGE}.`;
+    : `${CLI} library ${verb} takes a kind the library holds, ${LIBRARY_ADD_KINDS.join(', ')}, not ${String(args.kind)}: ${CLI} library ${verb} ${ADD_USAGE}.`;
 };
 
 /** `nemia library add <kind> <name> --factory <factory>`: a library item added to a factory, which resolves it from then on. */

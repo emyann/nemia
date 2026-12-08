@@ -32,12 +32,13 @@ import { FactoryPermissions } from './factory-permissions.ts';
 import { FactoryExport, FactoryImported, FactoryImportWrite, MOVE_CARDS } from './factory-move.ts';
 import { Hire, HireList, HireWrite } from './hire.ts';
 import { LibraryAdd, LibraryAddList } from './library.ts';
+import { SkillUse, SkillUseList, SkillUseSpec } from './skill-use.ts';
 import { McpServer, McpServerList, McpServerWrite, SignInCallback, SignInStarted, SignInState, SignedOut } from './mcp-server.ts';
 import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList } from './program.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
-import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams } from './api-params.ts';
+import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams, skillUseParams } from './api-params.ts';
 import { Forbidden, listQuery, objectErrors } from './api-errors.ts';
 import { DRY_RUN_ALL } from './commands-flags.ts';
 import { UngrantedRow } from './server-api.ts';
@@ -91,6 +92,8 @@ const HireObject = Hire.annotate({ identifier: 'Hire' });
 const HireListObject = HireList.annotate({ identifier: 'HireList' });
 const LibraryAddObject = LibraryAdd.annotate({ identifier: 'LibraryAdd' });
 const LibraryAddListObject = LibraryAddList.annotate({ identifier: 'LibraryAddList' });
+const SkillUseObject = SkillUse.annotate({ identifier: 'SkillUse' });
+const SkillUseListObject = SkillUseList.annotate({ identifier: 'SkillUseList' });
 const VolumeObject = Volume.annotate({ identifier: 'Volume' });
 const VolumeListObject = VolumeList.annotate({ identifier: 'VolumeList' });
 /** The factories and a factory's MCP servers, each a page or the same page as a `Table` where the request asks for one, as the cards. */
@@ -501,6 +504,44 @@ export class LibraryAddsGroup extends HttpApiGroup.make('libraryadds').add(
   }).annotate(
     OpenApi.Description,
     'Takes an add off a factory, missing from the library or not; refused as Missing where it was not added.',
+  ),
+) {}
+
+/**
+ * A factory's list of the skills it uses, in its namespace, each row named by its skill: who gets it, where it is stored and who names it.
+ * The skills of the factory's folders are in it by themselves; a library or Nemia's own skill is in it once put.
+ */
+export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
+  HttpApiEndpoint.get('list', '/api/namespaces/:namespace/skilluses', {
+    params: namespaceParams,
+    query: listQuery,
+    success: [SkillUseListObject, Table],
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Lists the skills a factory uses, a page at a time: the skills of its folders and those it added, each with where it is stored, who gets it and who names it. Answers a SkillUseList, or the same page as a Table where the request asks for one.",
+  ),
+  HttpApiEndpoint.get('get', '/api/namespaces/:namespace/skilluses/:name', {
+    params: skillUseParams,
+    success: SkillUseObject,
+    error: objectErrors,
+  }).annotate(OpenApi.Description, "Reads one row of a factory's skill list by its skill's name. Answers the SkillUse."),
+  HttpApiEndpoint.put('put', '/api/namespaces/:namespace/skilluses/:name', {
+    params: skillUseParams,
+    payload: SkillUseSpec,
+    success: SkillUseObject,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    'Says who gets a skill in a factory, adding a library or Nemia\'s own skill to its list; refused as Missing where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory\'s. Idempotent.',
+  ),
+  HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/skilluses/:name', {
+    params: skillUseParams,
+    success: SkillUseObject,
+    error: objectErrors,
+  }).annotate(
+    OpenApi.Description,
+    "Forgets a factory's row of a skill: an added skill leaves the list, and a skill of its folders goes back to its starting value. Refused as Missing where the list holds no row of it.",
   ),
 ) {}
 

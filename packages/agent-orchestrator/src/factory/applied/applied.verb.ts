@@ -71,6 +71,7 @@ import {
 import type { ProposalPhase } from 'objects';
 import { ProposalDoor } from '../../proposal/proposal.store.ts';
 import { addTemplateBuiltins } from '../../library/library.verb.ts';
+import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import { accessKept, accessSwept } from '../../role/applied.store.ts';
 
 /**
@@ -763,6 +764,7 @@ const applied = Effect.fn('applied')(function* (args: Args, given: string) {
   yield* writableRooted(volumes, 'Nothing was filed.');
   const factory: Factory = { name, volumes, workflows: [], hires: {}, schedules: {}, template, tree };
   const file = yield* (yield* FactoryDoor).factories.create(factory);
+  yield* skillListsWritten(home, name);
   const place = builtinPlace(source, yield* BuiltinTemplates);
   return { name, volumes, file, template, place, tree } satisfies Applied;
 });

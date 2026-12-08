@@ -12,10 +12,19 @@ import { frozenDir } from '../record/places.store.ts';
 import { runsDir } from '../record/record.store.ts';
 import { skillFolderOf } from '../stats/stats.verb.ts';
 import type { Run } from '../record/record.ts';
-import type { StepSpec } from '../step/step.ts';
+import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';
 import { skillOriginOf } from './loaded.ts';
 import type { SkillHeldIn } from 'objects';
 import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from './read.store.ts';
+
+/** Where each skill the run's factory gave it is held, as its copy in the run's plugin of given skills says: a root of its own, deeper than the plugin's folder. */
+const givenRootsOf = (home: string, run: Run) =>
+  run.dependencyFiles === undefined
+    ? []
+    : Object.entries(run.skillsGiven ?? {}).map(([skill, heldIn]) => ({
+        path: path.join(frozenDir(home, run.dependencyFiles ?? ''), GIVEN_FOLDER, 'skills', skill),
+        heldIn,
+      }));
 
 /**
  * The places a run reads skills from, each ending in `/`: its frozen home (home), its dependencies' copy (dependency), each step's
@@ -28,6 +37,7 @@ export function originRootsOf(home: string, run: Run) {
   const library = libraryRootOf({ home });
   const roots: OriginRoot[] = [
     ...[runHomeAt(home, run)].flatMap((path) => (path === undefined ? [] : [{ path, heldIn: 'home' as const }])),
+    ...givenRootsOf(home, run),
     ...(run.dependencyFiles === undefined ? [] : [{ path: frozenDir(home, run.dependencyFiles), heldIn: 'dependency' as const }]),
     ...Object.values(run.steps).flatMap((s) => (s.workspace ? [{ path: s.workspace, heldIn: 'repository' as const }] : [])),
     ...(run.repo === undefined ? [] : [{ path: run.repo, heldIn: 'repository' as const }]),

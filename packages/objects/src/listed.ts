@@ -18,6 +18,7 @@ export const LISTED_WITHOUT: { readonly [K in Kind]: readonly string[] } = {
   Trigger: [],
   Hire: [],
   LibraryAdd: [],
+  SkillUse: [],
   Volume: [],
   Workflow: [
     'spec.body',

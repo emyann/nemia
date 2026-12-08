@@ -42,6 +42,7 @@ import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
 import { artifactsDir, cardsDir, inputsDir, runId, runsDir } from '../record/record.store.ts';
 import { agentFilesOf, dependencyFilesOf } from '../agents/agents.store.ts';
+import { skillsOfRun } from '../skills/given.store.ts';
 import { carriedFilesOf, FrozenDoor, homeFilesOf } from '../frozen/frozen.store.ts';
 import { stepsFilesOf } from '../frozen/steps.store.ts';
 import { workflowFilesOf } from '../frozen/files.store.ts';
@@ -532,11 +533,11 @@ const leftOut = Effect.fnUntraced(function* (run: Run) {
 const frozenModels = (models: RunModels | undefined) =>
   models !== undefined && Object.keys(models).length ? { models: { ...models } } : {};
 
-/** The skills the factory turns off, as the run's record freezes them, sorted: none where it turns none off. */
-const frozenSkillsOff = (factory: Factory | undefined) => {
-  const skillsOff = Object.keys(factory?.skillOverrides ?? {}).sort();
-  return skillsOff.length ? { skillsOff } : {};
-};
+/** The skills the factory's list withholds from the run and those it gives that no offered folder holds, as the run's record freezes them: none of either where the list changes nothing. */
+const frozenSkills = ({ skillsOff, skillsGiven }: ReturnType<typeof skillsOfRun>) => ({
+  ...(skillsOff.length ? { skillsOff } : {}),
+  ...(Object.keys(skillsGiven).length ? { skillsGiven } : {}),
+});
 
 /**
  * What `opts` tells the run, with `inputs` by name, `factory` the one it is started in, `mounts`
@@ -554,6 +555,7 @@ function toldOf(
   mounts: Mount[],
   volumes: Mount[],
   harnessSettings: HarnessSettings | undefined,
+  skills: ReturnType<typeof skillsOfRun>,
 ) {
   const after = opts.after ?? [];
   const context = opts.context ?? [];
@@ -578,7 +580,7 @@ function toldOf(
     ...(volumes.length ? { volumes } : {}),
     ...(harnessSettings ? { harnessSettings } : {}),
     ...(costLine === undefined ? {} : { costLine }),
-    ...frozenSkillsOff(factory),
+    ...frozenSkills(skills),
     gatesTimed: [],
     deniedCounted: [],
     settlesCounted: [],
@@ -667,7 +669,14 @@ function copyInputs(home: string, run: Run, inputs: readonly InputFile[], cards:
  * exit 1 when one cannot be read or written. A link or a file of another kind in either folder is refused before the run has an id
  * (`workflowFilesOf`), so what fails here is a write.
  */
-function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], found: SkillsFound, factory: Factory | undefined) {
+function renderedFolders(
+  home: string,
+  run: Run,
+  steps: readonly StepSpec[],
+  found: SkillsFound,
+  factory: Factory | undefined,
+  given: ReadonlyMap<string, string>,
+) {
   let what = "the steps' agents could not be rendered";
   try {
     const agents = steps.flatMap((step) => {
@@ -679,7 +688,7 @@ function renderedFolders(home: string, run: Run, steps: readonly StepSpec[], fou
     what = 'the carried files could not be read';
     const carried = carriedFilesOf(run.workflowDir);
     what = "the skills the repository's dependencies ship could not be read";
-    const dependencies = dependencyFilesOf(dependencySkillsOfRun(factory, run));
+    const dependencies = dependencyFilesOf(dependencySkillsOfRun(factory, run), given);
     what = "the factory's home could not be read";
     const homeFiles = homeFilesOf(factory?.tree);
     return { agents, workflow, carried, dependencies, homeFiles };
@@ -703,8 +712,9 @@ const renderAgents = Effect.fn('renderAgents')(function* (
   steps: readonly StepSpec[],
   found: SkillsFound,
   factory: Factory | undefined,
+  given: ReadonlyMap<string, string>,
 ) {
-  const folders = yield* tried(() => renderedFolders(home, run, steps, found, factory));
+  const folders = yield* tried(() => renderedFolders(home, run, steps, found, factory, given));
   const door = yield* FrozenDoor;
   const stepsFiles = yield* door.frozen.keep(stepsFilesOf(steps));
   const agentFiles: Record<string, string> = {};
@@ -924,8 +934,9 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
     harnessSettings,
   });
   if (unmounted) return yield* Effect.fail(new Invalid({ message: unmounted }));
+  const skills = yield* tried(() => skillsOfRun(home, factory, folder ? undefined : opts.repo));
   const told = {
-    ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings),
+    ...toldOf(opts, inputs, factory, mounts, volumes, harnessSettings, skills),
     ...handedSaved(handedThrough),
   };
   const stepRecords = Object.fromEntries(steps.map((s) => [s.name, { taskId: null }]));
@@ -933,7 +944,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const forgotten = <A>(effect: Effect.Effect<A, Refusal>) =>
     Effect.onError(effect, () => Effect.ignore(door.runs.forget(RunId.read(run.id))));
   yield* forgotten(tried(() => copyInputs(home, run, inputs, cards)));
-  Object.assign(run, yield* forgotten(renderAgents(home, run, steps, found, factory)));
+  Object.assign(run, yield* forgotten(renderAgents(home, run, steps, found, factory, skills.given)));
   Object.assign(run, workedSwitches(factory, run));
   const pinned = yield* pinsOf(run, steps);
   if (pinned.length) run.pinned = pinned;

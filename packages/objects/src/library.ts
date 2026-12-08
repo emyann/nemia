@@ -1,5 +1,5 @@
 /**
- * The LibraryAdd: one item of the store's library — an Agent, a Skill or an McpServer — that a factory has added, served as an object in
+ * The LibraryAdd: one item of the store's library — an Agent or an McpServer — that a factory has added, served as an object in
  * the factory's namespace and named `<kind>.<name>`, as a Hire is named `<workflow>.<step>`. A factory resolves a library item once it
  * has added it, and the add is a live reference: its kind and its name, never a copy. Its `status` says what the add is in the factory
  * (`resolved`, `shadowed` by the factory's own, or `missing` from the library), and where the item is read from.
@@ -9,11 +9,11 @@
  */
 import { Schema } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { DEFINITION_ORIGINS, LIBRARY_ADD_STATES, LIBRARY_KINDS } from './words.ts';
+import { DEFINITION_ORIGINS, LIBRARY_ADD_KINDS, LIBRARY_ADD_STATES } from './words.ts';
 
 /** The library item added, by its kind and its name. */
 export const LibraryAddSpec = Schema.Struct({
-  kind: Schema.Literals(LIBRARY_KINDS).annotate({ description: 'The kind of the library item added: an Agent, a Skill or an McpServer.' }),
+  kind: Schema.Literals(LIBRARY_ADD_KINDS).annotate({ description: 'The kind of the library item added: an Agent or an McpServer.' }),
   name: Schema.String.annotate({ description: "The library item's name." }),
 }).annotate({ description: 'The library item added, by its kind and its name.' });
 export type LibraryAddSpec = typeof LibraryAddSpec.Type;

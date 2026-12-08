@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor } from 'objects';
+import { Actor, SKILL_HELD_IN } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -441,11 +441,18 @@ const runFields = {
    */
   costLine: Schema.optional(Schema.Finite),
   /**
-   * The names of the skills the factory had turned off (`skillOverrides`), frozen at start so a later change to the factory changes no run
-   * started. The filing leaves each out of what a session is offered (`offeredNamesOf`); what a step or its agent names is never
-   * left out. Absent: none, and in the default factory.
+   * The names of the skills the factory's list of skills does not give this run, among those its folders hold, frozen at start so a later
+   * change to the list changes no run started. The filing leaves each out of what a session is offered (`offeredNamesOf`); what a step or
+   * its agent names is never left out. The field keeps its name from when a factory turned skills off by name: a run in flight holds it.
+   * Absent: none.
    */
   skillsOff: Schema.optional(Schema.Array(Schema.String)),
+  /**
+   * The skills the factory's list gives this run that no folder offered to its sessions holds, by name, each with where it is stored,
+   * frozen at start: another repository's, the library's, Nemia's own, the factory's own files', a switched-off volume's. Their files are
+   * copied into the run's plugin of given skills (`GIVEN_PLUGIN`, in the folder `dependencyFiles` names). Absent: none.
+   */
+  skillsGiven: Schema.optional(Schema.Record(Schema.String, Schema.Literals(SKILL_HELD_IN))),
   /**
    * Each result branch's commit, as this run's own tick last saw it once the run had finished (`tipsSeen`): what `nemia decide` offers to
    * land. Kept so that once a person has deleted the branch after the merge, git can still be asked whether that commit is on the base

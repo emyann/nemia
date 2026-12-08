@@ -7,7 +7,7 @@ import { CLI, type Args, type CommandWords, type Spec } from './command.ts';
 import { AGENTS_CARD_WORDS, AGENTS_CUSTOM_WORDS, AGENTS_RUN_WORDS, AGENTS_SOURCES_WORDS } from './commands-definitions-agents.ts';
 import { CATALOGS_ADD_WORDS, CATALOGS_TRUST_WORDS, CATALOGS_UPDATE_WORDS } from './commands-definitions-catalogs.ts';
 import { PLUGINS_ADD_WORDS, PLUGINS_UPDATE_WORDS } from './commands-definitions-plugins.ts';
-import { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS } from './commands-definitions-skills.ts';
+import { SKILLS_ADD_WORDS, SKILLS_DROP_WORDS, SKILLS_UPDATE_WORDS, SKILLS_USE_WORDS } from './commands-definitions-skills.ts';
 import { answerSpec } from './commands-flags.ts';
 
 /** The text `args` holds under `key`, or the empty text. */
@@ -178,6 +178,8 @@ export const DEFINITION_WORDS = [
   AGENTS_RUN_WORDS,
   SKILLS_ADD_WORDS,
   SKILLS_UPDATE_WORDS,
+  SKILLS_USE_WORDS,
+  SKILLS_DROP_WORDS,
   CATALOGS_ADD_WORDS,
   CATALOGS_UPDATE_WORDS,
   CATALOGS_TRUST_WORDS,

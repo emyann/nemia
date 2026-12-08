@@ -53,6 +53,7 @@ import { frozenSweep } from '../frozen/sweep.verb.ts';
 import { retain } from '../retention/retention.verb.ts';
 import { raiseStoreFloor } from '../release/archive.store.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
+import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { credentialKept } from '../token/token.store.ts';
 import { usersMoved } from '../token/users.verb.ts';
 import { releaseCheck } from '../release/check.verb.ts';
@@ -414,9 +415,20 @@ export const up = (e: Engine, options: UpOptions) =>
  * (a file left reads as one that does not, naming `nemia up`, until it is fixed by hand).
  */
 const volumesMoved = Effect.gen(function* () {
-  const { moved, left } = yield* (yield* FactoryDoor).factories.moveVolumes();
+  const { moved, left, skillOverrides } = yield* (yield* FactoryDoor).factories.moveVolumes();
+  for (const file of skillOverrides) yield* Effect.logInfo(`${file}: the skills it turned off are rows of the factory's list of skills now, each only named.`);
   for (const file of moved) yield* Effect.logInfo(`${file} moved into one list of volumes: its repositories are its writable volumes.`);
   for (const { file, why } of left) yield* Effect.logWarning(`${file} was left in the shape an earlier release wrote: ${why}.`);
+});
+
+/**
+ * The first list of each factory's skills written where it has none, at every start (`skillListsWritten`): each factory logged that it
+ * wrote one, and each that could not, with the fix its message names, the daemon going on.
+ */
+const skillListsKept = Effect.gen(function* () {
+  const { written, problems } = yield* skillListsWritten(yield* StoreRoot);
+  for (const factory of written) yield* Effect.logInfo(`${factory}: its list of skills was written from what it uses.`);
+  for (const { factory, message } of problems) yield* Effect.logWarning(`${factory}: its list of skills was not written: ${message}`);
 });
 
 /** Fails, saying who took the store, where `held` is no longer the lease of `home`: the check before each pass. */
@@ -441,6 +453,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
       }),
       ({ held }) => Effect.sync(() => releaseStore(home, held)),
     );
+    yield* skillListsKept;
     yield* volumesMoved;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));

@@ -64,6 +64,7 @@ import {
   McpServersGroup,
   ProgramsGroup,
   SchedulesGroup,
+  SkillUsesGroup,
   TriggersGroup,
   VolumesGroup,
 } from './factory-api.ts';
@@ -260,6 +261,7 @@ export const RESOURCE_PLURALS = {
   Trigger: TriggersGroup.identifier,
   Hire: HiresGroup.identifier,
   LibraryAdd: LibraryAddsGroup.identifier,
+  SkillUse: SkillUsesGroup.identifier,
   Volume: VolumesGroup.identifier,
   Workflow: WorkflowsGroup.identifier,
   Agent: AgentsGroup.identifier,
@@ -288,6 +290,7 @@ export const Api = HttpApi.make('nemia')
   .add(TriggersGroup)
   .add(HiresGroup)
   .add(LibraryAddsGroup)
+  .add(SkillUsesGroup)
   .add(VolumesGroup)
   .add(WorkflowsGroup)
   .add(AgentsGroup)

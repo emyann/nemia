@@ -110,6 +110,8 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'hires.get': ONE,
   'libraryadds.list': LIST,
   'libraryadds.get': ONE,
+  'skilluses.list': LIST,
+  'skilluses.get': ONE,
   'volumes.list': LIST,
   'volumes.get': ONE,
   'programs.list': LIST,

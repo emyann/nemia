@@ -124,7 +124,6 @@ const FactoryFileSchema = Schema.StructWithRest(
     revisions: Schema.optionalKey(Schema.Literals(REVISIONS_POLICIES)),
     harnessSettings: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
     costLines: Schema.optionalKey(Schema.Record(Schema.String, Schema.Number)),
-    skillOverrides: Schema.optionalKey(Schema.Record(Schema.String, Schema.Literal('off'))),
     workflowRepos: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
     triggers: Schema.optionalKey(Schema.Record(Schema.String, CardTriggerSchema)),
     labelValues: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
@@ -246,7 +245,6 @@ function factoryOf(home: string, name: string, content: FactoryFile) {
     ...(template === undefined ? {} : { template, tree: treeDir(home, name) }),
     ...(content.harnessSettings === undefined ? {} : { harnessSettings: content.harnessSettings }),
     ...(content.costLines === undefined ? {} : { costLines: content.costLines }),
-    ...(content.skillOverrides === undefined ? {} : { skillOverrides: content.skillOverrides }),
     ...(content.triggers === undefined ? {} : { triggers: content.triggers }),
     ...(content.generation === undefined ? {} : { generation: content.generation }),
   } satisfies Factory | { error: string } as Factory | { error: string };
@@ -386,7 +384,6 @@ function fileContentOf(content: FactoryFile | undefined, factory: Factory) {
   kept('instruction', factory.instruction);
   kept('harnessSettings', factory.harnessSettings);
   kept('costLines', factory.costLines);
-  kept('skillOverrides', factory.skillOverrides);
   kept('triggers', factory.triggers !== undefined && Object.keys(factory.triggers).length ? factory.triggers : undefined);
   kept('template', factory.template === undefined ? undefined : { ...content?.template, ...factory.template });
   if (factory.generation !== undefined) next.generation = factory.generation;
@@ -667,7 +664,12 @@ export function scheduleRefused(factory: Factory, opts: { workflow: string; cron
 }
 
 /** What the move of a store's factory files did: each file it moved, and each it left as it was, with why. */
-export type VolumesMoved = { readonly moved: readonly string[]; readonly left: readonly { file: string; why: string }[] };
+export type VolumesMoved = {
+  readonly moved: readonly string[];
+  readonly left: readonly { file: string; why: string }[];
+  /** The keys of the records whose `skillOverrides`, which a factory no longer has, were taken into the factory's list of skills. */
+  readonly skillOverrides: readonly string[];
+};
 
 /** The keys of a factory's file the move reads, as an earlier release wrote them, each of the shape `volumesFromRepos` reads. */
 const FormerKeysSchema = Schema.Struct({
@@ -724,4 +726,29 @@ export function volumesMovedAt(held: FactoryHeld) {
     moved.push(file);
   }
   return { moved, left, writes };
+}
+
+/**
+ * The records of `held` that still hold a `skillOverrides` key, which a factory no longer has since its list of skills says who gets each:
+ * for each, the skills it turned off, and its text without the key, every other key kept. A record that does not read as JSON, or whose
+ * key holds anything but a map of `off`, is left as it is. The daemon takes them into the list at its start (`skillOverridesFolded`).
+ * @param held What the store holds of its factories.
+ * @param except The names whose record is written otherwise in the same pass.
+ */
+export function skillOverridesTakenAt(held: FactoryHeld, except: ReadonlySet<string>) {
+  const taken: { name: string; file: string; skills: string[]; text: string }[] = [];
+  for (const name of [...held.texts.keys()].sort()) {
+    if (except.has(name)) continue;
+    const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(held.texts.get(name)?.text ?? '');
+    if (Option.isNone(json)) continue;
+    const raw = json.value;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw) || !('skillOverrides' in raw)) continue;
+    const { skillOverrides, ...rest } = raw as Record<string, unknown>;
+    const skills =
+      typeof skillOverrides === 'object' && skillOverrides !== null && !Array.isArray(skillOverrides)
+        ? Object.entries(skillOverrides).flatMap(([skill, word]) => (word === 'off' ? [skill] : []))
+        : [];
+    taken.push({ name, file: factoryKey(name), skills, text: `${JSON.stringify(rest, null, 2)}\n` });
+  }
+  return taken;
 }

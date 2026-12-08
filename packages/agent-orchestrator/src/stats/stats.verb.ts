@@ -18,7 +18,7 @@ import { EngineService, denialText, over, unreadableJournal, type Engine, type T
 import type { Run } from '../record/record.ts';
 import { checkEndingOfView } from '../check/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
-import type { StepSpec } from '../step/step.ts';
+import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';
 import { timeline } from '../timeline/index.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -115,7 +115,9 @@ export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: str
   const rendered = step.agent === undefined ? undefined : agentFilesAt(home, run, step.name);
   const under = [
     ...(step.agent === undefined || rendered === undefined ? [] : [path.join(rendered, pluginOf(step.agent.name), 'skills')]),
-    ...(run.dependencyFiles === undefined ? [] : [path.join(frozenDir(home, run.dependencyFiles), 'skills')]),
+    ...(run.dependencyFiles === undefined
+      ? []
+      : [path.join(frozenDir(home, run.dependencyFiles), 'skills'), path.join(frozenDir(home, run.dependencyFiles), GIVEN_FOLDER, 'skills')]),
   ];
   const folders = [
     ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),

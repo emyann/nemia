@@ -10,7 +10,7 @@ export {
   proposalTable,
   skillTable,
 } from './kind-table.ts';
-export { eventTable, hireTable, libraryAddTable, scheduleTable, subscriptionTable, triggerTable, volumeTable } from './wiring-table.ts';
+export { eventTable, hireTable, libraryAddTable, scheduleTable, skillUseTable, subscriptionTable, triggerTable, volumeTable } from './wiring-table.ts';
 export { partialOf } from './table-of.ts';
 export { roleBindingTable, roleTable } from './role-table.ts';
 export { catalogTable } from './catalog-table.ts';

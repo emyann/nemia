@@ -31,7 +31,7 @@ import { formerHomeOf } from './former.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
 import { FROZEN_KEPT_FOR, frozenKey, frozenLetGo } from './frozen-keys.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
-import { CARRIED_FOLDER, HOME_FOLDER } from '../step/step.ts';
+import { CARRIED_FOLDER, GIVEN_FOLDER, HOME_FOLDER } from '../step/step.ts';
 
 /**
  * The home folder of a factory's tree (`tree`), `home/` in it, where its template gave one.
@@ -359,7 +359,11 @@ export const startFoundAt = (
 ) => {
   const at = runHomeAt(home, run);
   const plugin = run.dependencyFiles === undefined ? undefined : frozenDir(home, run.dependencyFiles);
-  const names = plugin !== undefined && fs.existsSync(plugin) ? fs.readdirSync(path.join(plugin, 'skills')).sort() : [];
+  const listed = (dir: string | undefined) =>
+    dir !== undefined && fs.existsSync(path.join(dir, 'skills')) ? fs.readdirSync(path.join(dir, 'skills')).sort() : [];
+  const names = listed(plugin);
+  const givenPlugin = plugin === undefined ? undefined : path.join(plugin, GIVEN_FOLDER);
+  const givenNames = listed(givenPlugin);
   const folders = [...(at === undefined ? [] : [at]), workspace, ...(run.volumes ?? []).map((m) => m.path)];
   return {
     start: {
@@ -367,6 +371,7 @@ export const startFoundAt = (
       mcp: at !== undefined && fs.statSync(path.join(at, '.mcp.json'), { throwIfNoEntry: false })?.isFile() === true,
       skills: Object.fromEntries(folders.map((folder) => [folder, projectSkillsIn(folder)])),
       ...(plugin !== undefined && names.length ? { dependencies: { plugin, names } } : {}),
+      ...(givenPlugin !== undefined && givenNames.length ? { given: { plugin: givenPlugin, names: givenNames } } : {}),
     },
   };
 };

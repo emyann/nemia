@@ -15,7 +15,7 @@ import path from 'node:path';
 import { workflowFilesOf } from '../frozen/files.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import type { Run } from '../record/record.ts';
-import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
+import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, GIVEN_FOLDER, GIVEN_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
 import {
   agentNameRefusal,
   parseAgent,
@@ -74,25 +74,28 @@ function copiedWithoutAllows(name: string, from: string, to: string) {
 }
 
 /**
- * The files of the plugin of the skills the run's repository's dependencies ship, as a folder to keep (`FrozenDoor`): its
- * manifest naming it
- * `DEPENDENCY_PLUGIN`, and `skills/<name>/` as files (`copySkillFiles`). A skill refused, two dependencies holding its name or a link that
- * leaves, is left out. Answers no files where none is found.
- * @param found The skills by name, each the folder it is or the refusal of its name.
+ * The files of the run's plugins of skills, as a folder to keep (`FrozenDoor`): the plugin of the skills the run's repository's
+ * dependencies ship, its manifest naming `DEPENDENCY_PLUGIN` and `skills/<name>/` as files (`copySkillFiles`), and in its `given/`
+ * folder the plugin of the skills the factory gives the run that no offered folder holds (`GIVEN_PLUGIN`), laid out the same. A dependency
+ * skill refused, two dependencies holding its name or a link that leaves, is left out. Answers no files where there is nothing to copy.
+ * @param found The dependency skills by name, each the folder it is or the refusal of its name.
+ * @param given The skills the factory gives the run, by name, each its folder.
  */
-export function dependencyFilesOf(found: ReadonlyMap<string, string | WorkflowError>) {
+export function dependencyFilesOf(found: ReadonlyMap<string, string | WorkflowError>, given: ReadonlyMap<string, string> = new Map()) {
   const names = [...found].filter((entry): entry is [string, string] => typeof entry[1] === 'string');
-  if (!names.length) return undefined;
-  return renderedFiles((plugin) => {
-    writePluginManifest(
-      plugin,
-      JSON.stringify(
-        { name: DEPENDENCY_PLUGIN, version: '0.0.0', description: "The skills the run's repository's dependencies ship." },
-        null,
-        2,
-      ) + '\n',
-    );
-    for (const [name, dir] of names) copiedWithoutAllows(name, dir, path.join(plugin, 'skills', name));
+  if (!names.length && !given.size) return undefined;
+  const plugin = (dir: string, name: string, description: string) =>
+    writePluginManifest(dir, JSON.stringify({ name, version: '0.0.0', description }, null, 2) + '\n');
+  return renderedFiles((root) => {
+    if (names.length) {
+      plugin(root, DEPENDENCY_PLUGIN, "The skills the run's repository's dependencies ship.");
+      for (const [name, dir] of names) copiedWithoutAllows(name, dir, path.join(root, 'skills', name));
+    }
+    if (given.size) {
+      const at = path.join(root, GIVEN_FOLDER);
+      plugin(at, GIVEN_PLUGIN, 'The skills the factory gives the run.');
+      for (const [name, dir] of given) copiedWithoutAllows(name, dir, path.join(at, 'skills', name));
+    }
   });
 }
 

@@ -23,14 +23,7 @@
  * Each spec exports its type under the function's name, and the code takes it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { SkillHeldIn } from 'objects';
-
-/**
- * Who gets a skill: every run (`every-run`), the runs that work in one repository (`one-repository`), or only a step or an agent that
- * names it (`named`). `objects` holds the words as `SKILL_GETS`, which implement adds there; this alias then becomes `import type {
- * SkillGets } from 'objects'`, which changes no law.
- */
-export type SkillGets = 'every-run' | 'one-repository' | 'named';
+import type { SkillGets, SkillHeldIn } from 'objects';
 
 /** A skill as who gets it is judged: where it is stored, its volume's skills switch, the list's row, and the home's own settings. */
 export type SkillGetsInput = {

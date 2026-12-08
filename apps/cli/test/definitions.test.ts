@@ -34,6 +34,7 @@ write(path.join(LOOSE, 'critic.md'), '---\ndescription: Critiques it.\n---\nCrit
 const seed = (root: string) => {
   write(path.join(root, 'workflows', 'agents', 'archivist.md'), '---\ndescription: Files it away.\n---\nFile it away.\n');
   write(path.join(root, 'workflows', 'errand', 'go.md'), '---\nplace: git\n---\nGo.\n');
+  write(path.join(root, 'workflows', 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it.\n');
   write(path.join(root, 'factories', 'elsewhere.json'), JSON.stringify({ volumes: [{ path: THEIRS, readOnly: false }] }));
 };
 
@@ -240,4 +241,14 @@ test("`nemia get -A` lists the library with who adds each item, prints one item 
   const wrong = await store.nemia(['library', 'add', 'Gadget', 'x', '--factory', 'elsewhere']);
   assert.equal(wrong.code, 2, 'a kind the library does not hold is refused before anything is asked');
   assert.match(wrong.err, /nemia library add/);
+});
+
+test("`nemia skills use` says who gets a library skill in a factory and `skills drop` forgets the row, read back with `get skilluses`; a word for who that is none of the three exits 2", async () => {
+  const used = ok(await store.nemia(['skills', 'use', 'tidy', '--gets', 'named', '--factory', 'elsewhere']), 'skills use');
+  assert.match(used, /^tidy in elsewhere: named, stored in library, listed/);
+  assert.match(ok(await store.nemia(['get', 'skilluses', '-n', 'elsewhere']), 'get skilluses'), /^tidy +named +library/m);
+  assert.match(ok(await store.nemia(['skills', 'drop', 'tidy', '--factory', 'elsewhere']), 'skills drop'), /^tidy dropped/);
+  assert.doesNotMatch(ok(await store.nemia(['get', 'skilluses', '-n', 'elsewhere']), 'get skilluses again'), /^tidy /m);
+  const wrong = await store.nemia(['skills', 'use', 'tidy', '--gets', 'sometimes', '--factory', 'elsewhere']);
+  assert.equal(wrong.code, 2, 'a word for who gets it that is none of the three is refused before anything is asked');
 });

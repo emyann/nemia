@@ -4,7 +4,7 @@ import type { SelfSubjectReview, TokenMint, TokenMinted } from 'objects';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { seeded } from '../../../.storybook/fixtures/proposals';
-import { NewToken } from './NewToken';
+import { NewTokenBar } from './NewToken';
 
 /** The token the api answers once, as the story's mint is made. */
 const MADE: TokenMinted = {
@@ -18,22 +18,22 @@ const MADE: TokenMinted = {
   token: 'the-token-shown-once',
 };
 
-/** The form that creates a token, one story a state: empty, filled, made and shown once, and refused. */
-const meta: Meta<typeof NewToken> = {
+/** The sheet of the form that creates a token, one story a state: empty, filled, made and shown once, and refused. */
+const meta: Meta<typeof NewTokenBar> = {
   title: 'Store/NewToken',
-  component: NewToken,
-  args: { about: "for a caller outside Nemia's runs" },
-  render: (args) => (
+  component: NewTokenBar,
+  args: {},
+  render: () => (
     <QueryClientProvider client={seeded([])}>
-      <div style={{ width: 720 }}>
-        <NewToken {...args} />
+      <div style={{ width: 400 }}>
+        <NewTokenBar />
       </div>
     </QueryClientProvider>
   ),
 };
 export default meta;
 
-type Story = StoryObj<typeof NewToken>;
+type Story = StoryObj<typeof NewTokenBar>;
 
 /** The review the api answers for a signed-in user other than the owner. */
 const SIGNED_IN: SelfSubjectReview = {
@@ -118,10 +118,10 @@ export const Refused: Story = {
 
 /** Signed in as another user than the owner: the User field starts as that user, never `owner`. */
 export const SignedIn: Story = {
-  render: (args) => (
+  render: () => (
     <QueryClientProvider client={seeded([[['whoami'], SIGNED_IN]])}>
-      <div style={{ width: 720 }}>
-        <NewToken {...args} />
+      <div style={{ width: 400 }}>
+        <NewTokenBar />
       </div>
     </QueryClientProvider>
   ),

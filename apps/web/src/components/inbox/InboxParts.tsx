@@ -56,6 +56,23 @@ export function StartedAs({ startedAs, state, after }: { startedAs: readonly str
   );
 }
 
+/** The runs that sent a card back to the inbox, each linked to its page, whose page says why: the card's history, beside its runs. */
+export function SentBackBy({ runs }: { runs: readonly string[] }) {
+  return (
+    <Body size="medium" colorRole="on-surface-variant" data-sent-back-by className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      <span>Sent back by</span>
+      {runs.map((id, i) => (
+        <span key={id}>
+          <Link to="/runs/$runId" params={{ runId: id }} className="font-mono break-all underline underline-offset-2">
+            {id}
+          </Link>
+          {i < runs.length - 1 && ','}
+        </span>
+      ))}
+    </Body>
+  );
+}
+
 /**
  * The tick's last try of a queued card's start, which did not start it (`triedLine`): refused, in amber — it stays queued and waits for
  * you; failed otherwise, muted — the tick tries it again on the next pass.

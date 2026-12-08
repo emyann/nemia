@@ -7,7 +7,8 @@
  * cancellation kept as first written; a run forgotten; the markers of what `nemia delete runs` forgets. And the write check: a
  * new run or one
  * written back that breaks an invariant of the model's `Run` is refused `Invalid` and nothing is written, and a new run at an id already
- * made is refused `Conflict`, the first left as it was, as is a second run from one card while the first stands.
+ * made is refused `Conflict`, the first left as it was, as is a second run from one card while the first holds its claim; a card node
+ * releases that claim (`release`), and the next run from the card takes it over.
  *
  * Each row's ids are its own: the files side is one store for the whole file.
  */
@@ -372,6 +373,46 @@ const RUNS: Record<string, Walk[]> = {
         return found.map((run) => run.id);
       },
       says: ['w-from-card'],
+    },
+  ],
+  'runs.release': [
+    {
+      name: "a card's claim is released once by the run that holds it, and a start from the card then takes it over; a second start while it is held is refused",
+      walk: ({ door }) => {
+        act(door.runs.create(fromCard('w-sent-1', 'w-card-sent')));
+        const refusedWhileHeld = act(door.runs.create(fromCard('w-sent-2', 'w-card-sent')));
+        const first = act(door.runs.release(idOf('w-sent-1')));
+        const again = act(door.runs.release(idOf('w-sent-1')));
+        const released = (act(door.runs.claims()) as ReadonlyMap<string, unknown>).get('w-card-sent');
+        act(door.runs.create(fromCard('w-sent-2', 'w-card-sent')));
+        const taken = (act(door.runs.claims()) as ReadonlyMap<string, unknown>).get('w-card-sent');
+        return [refusedWhileHeld, first, again, released, taken];
+      },
+      says: [{ refused: 'Conflict' }, true, false, { run: 'w-sent-1', released: true }, { run: 'w-sent-2', released: false }],
+    },
+    {
+      name: 'forgetting the run a claim names removes the claim, and forgetting an earlier run that sent the card back leaves it',
+      walk: ({ door }) => {
+        act(door.runs.create(fromCard('w-gone-1', 'w-card-gone')));
+        act(door.runs.release(idOf('w-gone-1')));
+        act(door.runs.create(fromCard('w-gone-2', 'w-card-gone')));
+        act(door.runs.forget(idOf('w-gone-1')));
+        const kept = (act(door.runs.claims()) as ReadonlyMap<string, { run: string }>).get('w-card-gone')?.run;
+        act(door.runs.forget(idOf('w-gone-2')));
+        return [kept, (act(door.runs.claims()) as ReadonlyMap<string, unknown>).has('w-card-gone')];
+      },
+      says: ['w-gone-2', false],
+    },
+  ],
+  'runs.claims': [
+    {
+      name: 'every card a run was started from has its claim, naming the run, unreleased; a card nothing was started from has none',
+      walk: ({ door }) => {
+        act(door.runs.create(fromCard('w-claims-run', 'w-claims-card')));
+        const claims = act(door.runs.claims()) as ReadonlyMap<string, unknown>;
+        return [claims.get('w-claims-card'), claims.has('w-claims-none')];
+      },
+      says: [{ run: 'w-claims-run', released: false }, false],
     },
   ],
   'runs.opened': [

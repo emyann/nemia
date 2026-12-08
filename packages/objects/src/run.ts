@@ -312,12 +312,12 @@ export const RunStepStatus = Schema.Struct({
         ).annotate({ description: 'The runs the workflow node started, one for each part of its list, in the list order.' }),
       }),
       Schema.Struct({
-        card: Schema.String.annotate({ description: 'The name of the card the backlog node filed.' }),
-        at: Schema.String.annotate({ description: 'When the card was filed, ISO.' }),
+        card: Schema.String.annotate({ description: "The name of the run's own card, which the card node sent back." }),
+        at: Schema.String.annotate({ description: 'When the card was sent back, ISO.' }),
       }),
     ]).annotate({
       description:
-        'What a workflow node started (a run, or a run for each part of its list) or a backlog node filed (a card), and when; absent on any other step.',
+        "What a workflow node started (a run, or a run for each part of its list) or a card node sent back (the run's own card), and when; absent on any other step.",
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({

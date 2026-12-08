@@ -2,12 +2,13 @@
  * A workflow node starts its run (`sendCards`): each node due (`Assessment.send`) starts a run of the workflow it names, directly, with no
  * card filed, handed the run as context and briefed by its title (`brief: title`) or the run's own card (`brief: card`), and its record
  * keeps `sent` once; a `forEach:` node starts one run for each part of a list a step signed off with, in order, each after the runs of the
- * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node files the run's card back to the inbox, unqueued,
- * under a name its run and node derive.
+ * parts it needs, and keeps `sent` once every part has its run; a `card: backlog` node sends the run's own card back to the inbox: it
+ * edits the card's labels as its `relabel:` lists, then releases the card's claim, and keeps `sent` naming the card.
  * A verb.
  */
 import { Effect } from 'effect';
 import type { StepSpec } from '../workflow.ts';
+import { FRONTMATTER } from '../step/step.ts';
 import { isRepositoryRun, type CloseoutAsked, type Run, type StepRecord, type TaskPhase } from '../record/record.ts';
 import { stepStatus, type SpendOf } from '../status/status.ts';
 import { CardDoor, type CardDoorShape } from '../cards/cards.store.ts';
@@ -16,7 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { CardName } from '../inbox/inbox.model.ts';
-import { parseInboxCard } from '../inbox/index.ts';
+import { parseInboxCard, sendBackStep } from '../inbox/index.ts';
 import { cardFilesAt, workflowPlace } from '../inbox/place.store.ts';
 import { startRun } from '../start/start.verb.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
@@ -26,7 +27,7 @@ import { answeredRoute } from '../route/routed/index.ts';
 import { conditionOf } from '../route/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { found } from '../tick/told.verb.ts';
-import { renderFrontmatter, type FrontmatterPair } from '../frontmatter/frontmatter.ts';
+import { withKey } from '../frontmatter/frontmatter.ts';
 import type { Verdict } from '../check/index.ts';
 import { partsOf, partsProblem, type Part } from '../parts/parts.ts';
 
@@ -54,13 +55,6 @@ export const wordReader = (run: Run, reads: SendReads) => (name: string) => {
 };
 
 /**
- * The card a backlog node files: `<run>-<node>-backlog`.
- * @param run The id of the run the node is in.
- * @param node The backlog node's name.
- */
-const backlogCardName = (run: string, node: string) => `${run}-${node}-backlog`;
-
-/**
  * The step whose closeout a condition's route was read from: a table's producer (`route: { from: <producer>.<field> }`), else the
  * condition itself, a judge or a script whose own closeout said the route.
  * @param condition The condition whose route was read.
@@ -80,7 +74,7 @@ function sentCardTitle(run: Run, producer: Closeout | undefined) {
 }
 
 /**
- * The run's own card as it was given, which a `brief: card` or `card: backlog` node carries on: its body, its labels, its files and the
+ * The run's own card as it was given, which a `brief: card` node carries on: its body, its labels, its files and the
  * namespace that keeps them (its factory, `default` for none).
  */
 export type GivenCard = {
@@ -96,10 +90,7 @@ type Why = { readonly condition: string; readonly route: string | undefined; rea
 /** The line a run or a card says it came from, and the producer's reason where it gave one. */
 function whyLines(run: Run, node: StepSpec, why: Why, part?: string) {
   const took = `its condition \`${why.condition}\`${why.route ? ` took the route \`${why.route}\`, which` : ''}`;
-  const where =
-    node.card === 'backlog'
-      ? `Filed back to the backlog from run ${run.id}: ${took} files this card back to the inbox, unqueued (its node \`${node.name}\`).`
-      : `Started from run ${run.id}: ${took} starts this run of the workflow \`${node.workflow ?? ''}\` (its node \`${node.name}\`${part === undefined ? '' : `, as its part \`${part}\``}). What the condition read is handed to this run under \`## From run ${run.id}\`.`;
+  const where = `Started from run ${run.id}: ${took} starts this run of the workflow \`${node.workflow ?? ''}\` (its node \`${node.name}\`${part === undefined ? '' : `, as its part \`${part}\``}). What the condition read is handed to this run under \`## From run ${run.id}\`.`;
   const reason = why.reason?.trim();
   return [where, ...(reason ? ['', `Its reason: ${reason}`] : [])];
 }
@@ -113,38 +104,6 @@ const relabelled = (labels: Labels, relabel: readonly string[]) => {
 /** Whether the given card's Files are kept by the run's factory, whose inbox the onward card is filed in. */
 const sameFactory = (run: Run, given: GivenCard | undefined) =>
   (given?.namespace ?? DEFAULT_NAMESPACE) === (run.factory ?? DEFAULT_NAMESPACE);
-
-/** The `files:` pair a backlog card carries: the given card's files, kept in the run's factory. */
-const filesCarried = (run: Run, given: GivenCard | undefined) => {
-  const files = given?.files ?? [];
-  const pairs: FrontmatterPair[] =
-    files.length && sameFactory(run, given) ? [['files', Object.fromEntries(files.map((f) => [f.name, f.file]))]] : [];
-  return pairs;
-};
-
-/**
- * The text of the card a `card: backlog` node files: the run's own card filed back to the inbox naming no workflow and unqueued, its
- * body (else the run's brief) and its labels after the edits the node's `relabel:` lists, its factory and the given card's files
- * (`files:`), the same Files by id, where the card's namespace is the run's factory, whose inbox the card is filed in: a File of
- * another namespace is none that factory keeps, so it is left off.
- * @param run The run the card is filed back from: its id, repository and factory.
- * @param node The backlog node: its name, `card:` and `relabel:`.
- * @param why The name of the condition whose route filed the card, the route it took where one is said, and the producer's reason.
- * @param labels The run's labels, which a card of a run with no card of its own takes.
- * @param given The run's own card, where it was started from one that reads; undefined otherwise.
- */
-export function sentCardText(run: Run, node: StepSpec, why: Why, labels: Labels, given: GivenCard | undefined) {
-  const carried = relabelled(given?.labels ?? labels, node.relabel ?? []);
-  const keys: FrontmatterPair[] = [
-    ...(isRepositoryRun(run) ? [['repo', run.repo] as const] : []),
-    ...(run.factory ? [['factory', run.factory] as const] : []),
-    ['from', run.id],
-    ...(Object.keys(carried).length ? [['labels', carried] as const] : []),
-    ...filesCarried(run, given),
-  ];
-  const head = ['---', renderFrontmatter(keys).replace(/\n$/, ''), '---', ''];
-  return [...head, (given?.body ?? run.brief).trim(), '', ...whyLines(run, node, why), ''].join('\n');
-}
 
 /**
  * The brief of the run a `workflow:` node starts: by default (`brief: title`) the title its condition's producer gave, then why the run
@@ -163,15 +122,14 @@ export function childBrief(run: Run, node: StepSpec, why: Why, title: string, gi
 }
 
 /**
- * The names of the given card's files the onward card or run does not carry, since the given card is of another namespace than the run's
- * factory, whose inbox keeps none of its Files; none where it carries them all, or where the node carries none (`brief: title`).
+ * The names of the given card's files the run a `brief: card` node starts does not carry, since the given card is of another namespace
+ * than the run's factory, whose inbox keeps none of its Files; none where it carries them all, or where the node carries none.
  * @param run The run the node is in: its factory.
- * @param node The node: its `card:` and `brief:`.
+ * @param node The node: its `brief:`.
  * @param given The run's own card, where it was started from one that reads; undefined otherwise.
  */
-export function filesLeftOff(run: Run, node: Pick<StepSpec, 'card' | 'brief'>, given: GivenCard | undefined) {
-  const carries = node.card === 'backlog' || node.brief === 'card';
-  return !carries || sameFactory(run, given) ? [] : (given?.files ?? []).map((f) => f.name);
+export function filesLeftOff(run: Run, node: Pick<StepSpec, 'brief'>, given: GivenCard | undefined) {
+  return node.brief !== 'card' || sameFactory(run, given) ? [] : (given?.files ?? []).map((f) => f.name);
 }
 
 /**
@@ -272,33 +230,58 @@ const startChild = Effect.fnUntraced(function* (
 
 type Sending = { run: Run; reads: SendReads; notes: string[] };
 
-/** File a `card: backlog` node's card back to the inbox and write `sent` on the node; false where the card could not be filed this pass. */
-const fileBacklog = Effect.fnUntraced(function* (
-  f: Sending,
-  door: CardDoorShape,
-  node: StepSpec,
-  at: StepRecord,
-  wordOf: ReturnType<typeof wordReader>,
-) {
-  const { run, reads } = f;
-  const card = backlogCardName(run.id, node.name);
-  const { why } = whyOf(run, reads, node, wordOf);
-  const given = yield* givenCard(door, run);
-  const text = sentCardText(run, node, why, yield* storedLabels(run), given);
-  const filed = yield* Effect.result(door.cards.add(CardName.read(card), text));
-  if (filed._tag === 'Failure' && filed.failure._tag !== 'Conflict') {
-    f.notes.push(`${node.name}: its card ${card} could not be filed — ${filed.failure.message}. The next pass files it again.`);
-    return false;
+/**
+ * The card's text after the edits of `relabel`, its other lines as they are: the `labels:` of its frontmatter rewritten, taken off where
+ * none is left. Undefined where the text does not read as a card.
+ * @param name The card's name.
+ * @param text The card's text as it stands.
+ * @param relabel The node's label edits.
+ */
+const labelledText = (name: string, text: string, relabel: readonly string[]) => {
+  try {
+    const labels = relabelled(parseInboxCard(`${name}.md`, text).labels ?? {}, relabel);
+    const value = Object.keys(labels).length ? labels : undefined;
+    const kept = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
+    const m = FRONTMATTER.exec(kept);
+    const block = withKey(`${name}.md`, m?.[1] ?? '', 'labels', value);
+    return `---\n${block}---\n${m ? kept.slice(m[0].length) : kept}`;
+  } catch {
+    return undefined;
   }
-  const filedAt =
-    filed._tag === 'Failure' ? ((yield* door.cards.filedAt(CardName.read(card))) ?? new Date().toISOString()) : new Date().toISOString();
-  run.steps[node.name] = { ...at, sent: { card, at: filedAt } };
-  f.notes.push(`${node.name}: filed the card ${card} back to the inbox, unqueued.`);
-  const leftOff = filesLeftOff(run, node, given);
-  if (leftOff.length)
-    f.notes.push(
-      `${node.name}: its card ${card} carries none of ${leftOff.join(', ')}: the card it was given from is of another factory than the run's, ${run.factory ?? DEFAULT_NAMESPACE}, which keeps none of its Files. Attach them to ${card} with nemia inbox attach ${card} <path>.`,
-    );
+};
+
+/**
+ * Send a `card: backlog` node's own card back and write `sent` on the node; false where nothing could be written this pass. A run with no
+ * card is written `refused`. The step is read from the card's claim on every pass (`sendBackStep`): while the run holds it the card's
+ * labels are edited as `relabel:` lists (skipped where the text already reads so) and the claim released, in that order; once it is
+ * released only `sent` is written, so a pass that died between never edits a label twice.
+ */
+const sendBack = Effect.fnUntraced(function* (f: Sending, door: CardDoorShape, node: StepSpec, at: StepRecord) {
+  const { run } = f;
+  const card = run.from?.inbox;
+  if (card === undefined) {
+    const message = `${node.name}: this run was started from no card, so it has none to send back: file the idea as a card (nemia inbox add) and start the card`;
+    if (run.steps[node.name]?.refused?.message === message) return false;
+    run.steps[node.name] = { ...at, refused: { message, at: new Date().toISOString() } };
+    f.notes.push(`${message}.`);
+    return true;
+  }
+  const runs = (yield* RunDoor).runs;
+  const held = (yield* runs.claims()).get(card) ?? null;
+  if (sendBackStep(run.id, held) === 'send') {
+    const text = yield* Effect.orElseSucceed(door.cards.read(CardName.read(card)), () => null);
+    const edited = text === null ? undefined : labelledText(card, text, node.relabel ?? []);
+    if (text !== null && edited !== undefined && edited !== text) {
+      const written = yield* Effect.result(door.cards.rewrite(CardName.read(card), edited));
+      if (written._tag === 'Failure') {
+        f.notes.push(`${node.name}: its card ${card} could not be relabelled — ${written.failure.message}. The next pass tries again.`);
+        return false;
+      }
+    }
+    yield* runs.release(RunId.read(run.id));
+  }
+  run.steps[node.name] = { ...at, sent: { card, at: new Date().toISOString() } };
+  f.notes.push(`${node.name}: sent the card ${card} back to the inbox, unqueued.`);
   return true;
 });
 
@@ -460,11 +443,11 @@ const startParts = Effect.fnUntraced(function* (f: Sending, node: StepSpec, at: 
 });
 
 /**
- * Send each workflow node in `send`: start its run (`startChild`) or, on a `card: backlog` node, file the card back to the inbox,
- * exclusively, and write `sent` on its record — `sent: { run, at }`, `sent: { runs }` for a `forEach:` node, or `sent: { card, at }` —
+ * Send each workflow node in `send`: start its run (`startChild`) or, on a `card: backlog` node, send the run's own card back to the inbox
+ * (`sendBack`), and write `sent` on its record — `sent: { run, at }`, `sent: { runs }` for a `forEach:` node, or `sent: { card, at }` —
  * answering with the nodes written.
- * A run already claimed by the node, or a card already at its name — a pass that started or filed it and died before the record was
- * written — is adopted, dated when it was made, so a pass never sends twice. A node already `sent` is left as it is. A start the factory
+ * A run already claimed by the node, or a card whose claim is already released — a pass that started or sent it and died before the
+ * record was written — is adopted, so a pass never sends twice. A node already `sent` is left as it is. A start the factory
  * refuses is written on the node as `refused` and tried again on each pass, so a factory that is fixed is picked up.
  */
 export const sendCards = Effect.fn('sendCards')(function* (f: Sending, send: readonly string[]) {
@@ -481,7 +464,7 @@ export const sendCards = Effect.fn('sendCards')(function* (f: Sending, send: rea
     delete at.refused;
     const written =
       node.card === 'backlog'
-        ? yield* fileBacklog(f, door, node, at, wordOf)
+        ? yield* sendBack(f, door, node, at)
         : node.forEach !== undefined
           ? yield* startParts(f, node, at, wordOf)
           : yield* startNode(f, door, node, at, wordOf);

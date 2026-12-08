@@ -30,8 +30,13 @@ const AT = { a: '2026-11-19T10:00:00.000Z', b: '2026-11-19T09:00:00.000Z' };
 const READY = triggering(AT, ['f', 'ready', 'ready', 'door']);
 
 /** What the listing says of each card: its state, its queue record and its clash. */
-const said = (files: ReturnType<typeof card>[], t: Triggering | undefined, runs: Parameters<typeof inboxListing>[1] = []) =>
-  inboxListing(files, runs, new Map(), new Map(), t).map((l) => ({
+const said = (
+  files: ReturnType<typeof card>[],
+  t: Triggering | undefined,
+  runs: Parameters<typeof inboxListing>[1] = [],
+  claims: Parameters<typeof inboxListing>[6] = new Map(),
+) =>
+  inboxListing(files, runs, new Map(), new Map(), t, undefined, claims).map((l) => ({
     name: l.name,
     state: l.state,
     ...(l.queued ? { queued: l.queued } : {}),
@@ -72,6 +77,15 @@ describe('a card trigger queues the cards of its factory it selects', () => {
   test('a card already started is queued no more', () => {
     const run: Parameters<typeof inboxListing>[1][number] = { id: 'r-1', from: { inbox: 'a' }, phase: 'running' };
     assert.equal(said([card('a', 'f', 'ready: yes')], READY, [run])[0]?.queued, undefined);
+  });
+  test('a card its run sent back is queued again by the trigger that selects its labels, and not while a run holds its claim', () => {
+    const run: Parameters<typeof inboxListing>[1][number] = { id: 'r-1', from: { inbox: 'a' }, phase: 'succeeded' };
+    const held = new Map([['a', { run: 'r-1', released: false }]]);
+    const sentBack = new Map([['a', { run: 'r-1', released: true }]]);
+    assert.equal(said([card('a', 'f', 'ready: yes')], READY, [run], held)[0]?.queued, undefined, 'started: no trigger queues it');
+    assert.deepEqual(said([card('a', 'f', 'ready: yes')], READY, [run], sentBack), [
+      { name: 'a', state: 'queued', queued: { at: AT.a, place: 1, by: ['ready'], workflow: 'door' } },
+    ]);
   });
   test('with no triggering handed, nothing is queued by a trigger', () => {
     assert.deepEqual(said([card('a', 'f', 'ready: yes')], undefined), [{ name: 'a', state: 'filed' }]);

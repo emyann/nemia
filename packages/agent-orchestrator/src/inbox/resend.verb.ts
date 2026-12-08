@@ -71,7 +71,8 @@ export const resendCard = Effect.fn('resendCard')(function* (asked: ResendAsked,
   }
   const card = yield* Effect.try({ try: () => parseInboxCard(`${name}.md`, text), catch: (err) => err as WorkflowError });
   const all = yield* cardRuns(yield* EngineService, how);
-  const runs = cardWork(card.name, workRuns(all)).flatMap((id) => all.find((r) => r.id === id) ?? []);
+  const claims = yield* (yield* RunDoor).runs.claims();
+  const runs = cardWork(card.name, workRuns(all, claims)).flatMap((id) => all.find((r) => r.id === id) ?? []);
   return yield* sentOn({ name, card, runs, workflow, actor });
 });
 

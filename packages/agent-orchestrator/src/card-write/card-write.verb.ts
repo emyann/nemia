@@ -23,6 +23,7 @@ import {
   cardWorkflowRefusal,
   afterLine,
   fromLine,
+  holdsItsCard,
   inboxNameRefusal,
   parseInboxCard,
   startedRefusal,
@@ -104,7 +105,9 @@ const cardToWrite = Effect.fn('cardToWrite')(function* (name: string, namespace:
         message: `no card ${name} in the namespace ${namespace}: list the cards with nemia get cards, a card's namespace being its factory, default for one that names none; file a new one with nemia inbox add "<idea>"`,
       }),
     );
-  const started = (yield* (yield* RunDoor).runs.list()).filter((r) => r.from?.inbox === card.name).map((r) => r.id);
+  const door$ = (yield* RunDoor).runs;
+  const claims = yield* door$.claims();
+  const started = (yield* door$.list()).filter((r) => r.from?.inbox === card.name && holdsItsCard(r, claims)).map((r) => r.id);
   return { card, card$, file, started, text };
 });
 

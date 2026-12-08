@@ -37,6 +37,8 @@ import { childClaimKey, askDoneKey, askKeyOf, askName, claimKey, forgettingKey, 
 import type { Labels } from '../labels/labels.ts';
 import type { Actor } from 'objects';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
+import type { CardClaim } from '../../contracts/card-claim.contract.ts';
+import { claimOnStart } from '../inbox/index.ts';
 import { RunDoor, cardStartedTwice, childStartedTwice, runDoorOver, runTaken, type RunsLayer } from './runs.store.ts';
 
 /** Where the stand-in says a run's files are: the root its paths are named under, as the files' are under `WF_ROOT`. */
@@ -94,6 +96,7 @@ type State = {
   conditions: Map<string, Map<string, ConditionWritten>>;
   versions: Map<string, number>;
   open: Set<string>;
+  claims: Map<string, CardClaim>;
 };
 
 const stateOf = () =>
@@ -116,6 +119,7 @@ const stateOf = () =>
     conditions: new Map(),
     versions: new Map(),
     open: new Set(),
+    claims: new Map(),
   }) satisfies State;
 
 /** The marks the stand-in holds of `id` (`runMarkOf`), which each writer of one asks the machine with, as the files' writers do. */
@@ -161,20 +165,37 @@ function readOf(st: State, id: string) {
   } as Run;
 }
 
+/** The card's claim taken out of the stand-in, answered as the key the keyspace removes it by. */
+const claimRemoved = (st: State, card: string) => {
+  st.claims.delete(card);
+  return [claimKey(card)];
+};
+
+/** The run's record taken out of the stand-in with the keys it held: its claim of a card while it names the run, and its node's claim. */
+const recordRemoved = (st: State, id: string, card: string | undefined, by: Run['startedBy']) => {
+  if (!st.records.delete(id)) return [];
+  return [
+    runKey(id),
+    ...(by === undefined ? [] : [childClaimKey(by.run, by.node, by.part)]),
+    ...(card !== undefined && st.claims.get(card)?.run === id ? claimRemoved(st, card) : []),
+  ];
+};
+
+/** Refuse a start from `card` while a run holds its claim (`claimOnStart`): a released claim is taken over, none is made. */
+const claimFree = (st: State, card: string) => {
+  const held = st.claims.get(card);
+  if (claimOnStart(held ?? null) === 'refused') throw cardStartedTwice(card, held?.run ?? 'another run');
+};
+
 /**
  * Remove what the stand-in holds of `id`, answering each key and name removed as the keyspace and the files name them: the record, its
- * claim of a card (which the stand-in holds as the record itself, a run created only while no other from its card stands) and its asks,
- * then each marker under the run's marks key.
+ * claim of a card while the claim names the run (released or not; another run's claim is left), its node's claim and its asks, then each
+ * marker under the run's marks key.
  */
 function forgetOf(st: State, id: string) {
   const card = st.records.get(id)?.from?.inbox;
   const by = st.records.get(id)?.startedBy;
-  const removed: string[] = [];
-  if (st.records.delete(id)) {
-    removed.push(runKey(id));
-    if (by !== undefined) removed.push(childClaimKey(by.run, by.node, by.part));
-    if (card !== undefined) removed.push(claimKey(card));
-  }
+  const removed: string[] = recordRemoved(st, id, card, by);
   for (const [name, held] of asksOf(st, id)) removed.push(held.done ? askDoneKey(id, name) : askKeyOf(id, name));
   for (const name of st.routes.get(id)?.keys() ?? []) removed.push(askKeyOf(id, name));
   for (const name of st.conditions.get(id)?.keys() ?? []) removed.push(askKeyOf(id, name));
@@ -203,6 +224,21 @@ function forgetOf(st: State, id: string) {
   return removed;
 }
 
+/** The stand-in's release of a run's card claim and its list of every claim, as the keyspace's (`releasedClaim`, `claimsHeld`). */
+function claimsOf(st: State) {
+  return {
+    release: (id) => {
+      const card = st.records.get(id)?.from?.inbox;
+      if (card === undefined) return false;
+      const held = st.claims.get(card);
+      if (held !== undefined && (held.released || held.run !== id)) return false;
+      st.claims.set(card, { run: id, released: true });
+      return true;
+    },
+    claims: () => new Map(st.claims),
+  } satisfies Pick<RunsLayer['runs'], 'release' | 'claims'>;
+}
+
 function runsOf(st: State) {
   const read = (id: string) => readOf(st, id);
   const ids = () => [...st.records.keys()].sort();
@@ -213,8 +249,7 @@ function runsOf(st: State) {
     create: (run) => {
       if (st.records.has(run.id)) throw runTaken(run.id);
       const card = run.from?.inbox;
-      const other = card === undefined ? undefined : [...st.records.values()].find((r) => r.from?.inbox === card);
-      if (card !== undefined && other) throw cardStartedTwice(card, other.id);
+      if (card !== undefined) claimFree(st, card);
       const by = run.startedBy;
       const sibling =
         by === undefined
@@ -224,8 +259,10 @@ function runsOf(st: State) {
             );
       if (by !== undefined && sibling) throw childStartedTwice(by.run, by.node, sibling.id, by.part);
       st.records.set(run.id, recordOf(run));
+      if (card !== undefined) st.claims.set(card, { run: run.id, released: false });
       touch(st, run.id);
     },
+    ...claimsOf(st),
     rewrite: (run) => {
       if (!st.records.has(run.id)) return false;
       st.records.set(run.id, recordOf(run));

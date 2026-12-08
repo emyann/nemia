@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { AsWritten, KeyTable } from '../field/FilePage';
 import { Instant } from '../time/Instant';
-import { StartedAs } from './InboxParts';
+import { SentBackBy, StartedAs } from './InboxParts';
 import { Markdown } from '../markdown/Markdown';
 import { Labels } from '../field/Labels';
 import { attachToCard, cardFileUrl, cardQuery, detachFromCard } from '@/lib/api/inbox';
@@ -75,6 +75,7 @@ export function CardPage({ name }: { name: string }) {
       )}
 
       {startedCard(card) && <StartedAs startedAs={card.startedAs} state={card.state} />}
+      {card.sentBackBy !== undefined && <SentBackBy runs={card.sentBackBy} />}
 
       {card.error !== null && (
         <div className="space-y-1 border border-failure bg-failure-container px-3 py-2">

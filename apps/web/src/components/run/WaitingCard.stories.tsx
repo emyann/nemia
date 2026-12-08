@@ -83,13 +83,14 @@ export const Narrow: StoryObj = {
 };
 
 /**
- * The card where the page is wide: the button at the card's right, and the title under the meta line, raised over the copy control's
- * target, so its highest pixels under the control answer the title's link: a press there opens the run, and copies nothing.
+ * The card where the page is wide: its buttons on a row of their own under the graph, at the card's right, and the title under the meta
+ * line, raised over the copy control's target, so its highest pixels under the control answer the title's link: a press there opens the
+ * run, and copies nothing.
  */
 export const Wide: StoryObj = {
   play: async ({ canvasElement, userEvent }) => {
     await document.fonts.ready;
-    await expect(footOf(canvasElement), 'the button beside the rail, at the right').toEqual({ beside: true, fromRight: 0 });
+    await expect(footOf(canvasElement), 'the buttons under the rail, at the right').toEqual({ beside: false, fromRight: 0 });
     await expect(saidOnce(canvasElement), 'Approve says the wait alone, and both buttons are one height').toEqual({
       words: false,
       sameHeight: true,

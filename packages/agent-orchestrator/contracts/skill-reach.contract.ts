@@ -1,68 +1,240 @@
 /**
- * What a skill of a factory's library reaches (agent-orchestrator): which sessions it is offered to, by where it is held and the switches
- * over it (`skillReachOf`), read by the factory's skills page; and the names a step's session is offered once the factory has turned some
- * off (`offeredNamesOf`), read by the filing. A skill turned off is offered to no session, and a step that names it still gets it: what a
- * step or its agent names rides its own plugin, which neither function reads.
+ * Who gets a skill of a factory (agent-orchestrator, src/skills/skills.ts): the factory's one written list of the skills it uses
+ * (`factories/<name>/skills.json`), each row a skill's name and who gets it, read with where the skill is stored.
  *
- * Each spec exports its type under the function's name, and the code takes it. The two words are served on the Skill object, and
- * `objects` holds them (`SKILL_HELD_IN`, `SKILL_REACHES` in its words).
+ * `skillGetsOf`: who gets a skill, the row's choice where the list has one, else the starting value of where it is stored — the home's and
+ * a shared folder's (its switch on) every run, a repository's and its dependencies' (its switch on) the runs in that repository, any other
+ * only where named. The home's own settings (`skillOverrides`) turning it off win over both, since Claude Code reads them in every session
+ * that starts in the home. Read by the factory's Skills page and by a run's start.
+ *
+ * `givenToRunOf`: whether a skill reaches the sessions of one run, by who gets it and the repository the run works in. A run's start
+ * withholds a skill an offered folder holds and the run is not given (`skillsOff`, then `offeredNamesOf`), and copies a skill the run is
+ * given and no offered folder holds into the run's plugin of given skills. What a step or its agent names rides its own plugin, which
+ * neither reads: it is given whoever else is.
+ *
+ * `skillUseStateOf`: whether a skill is a row of the list, and whether that row is missing. Folder skills appear by themselves; a library
+ * or Nemia's own skill is in the list once added; a row someone wrote, or a name an agent or a step gives, whose skill is found nowhere
+ * reads missing.
+ *
+ * `skillUseRefusal`: what a write of a row is refused as. Its kind is the api's answer; its words are nobody's law.
+ *
+ * `offeredNamesOf`: the names a step's session is offered, without those its run withholds.
+ *
+ * Each spec exports its type under the function's name, and the code takes it.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { SkillHeldIn, SkillReach } from 'objects';
+import type { SkillHeldIn } from 'objects';
 
-/** A skill as its reach is judged: where it is held, its volume's skills switch, and whether the factory turned it off. */
-export type SkillReachInput = {
-  /** Where it is held. */
-  readonly heldIn: SkillHeldIn;
+/**
+ * Who gets a skill: every run (`every-run`), the runs that work in one repository (`one-repository`), or only a step or an agent that
+ * names it (`named`). `objects` holds the words as `SKILL_GETS`, which implement adds there; this alias then becomes `import type {
+ * SkillGets } from 'objects'`, which changes no law.
+ */
+export type SkillGets = 'every-run' | 'one-repository' | 'named';
+
+/** A skill as who gets it is judged: where it is stored, its volume's skills switch, the list's row, and the home's own settings. */
+export type SkillGetsInput = {
+  /** Where it is stored. */
+  readonly storedIn: SkillHeldIn;
   /** Whether its volume's skills switch is on; read only for a skill a volume holds. */
   readonly switchedOn: boolean;
-  /** Whether the factory turned it off. */
-  readonly off: boolean;
+  /** Who gets it by the factory's list, or null where the list has no row of it. */
+  readonly chosen: SkillGets | null;
+  /** Whether the home's own settings turn it off. */
+  readonly homeOff: boolean;
 };
 
-/** Whether a skill is held by a volume, whose switch decides whether it is offered. */
+/** Whether a skill is stored by a volume, whose switch gives its starting value. */
 const byVolume = (h: SkillHeldIn) => h === 'repository' || h === 'dependency' || h === 'shared';
 
-/** Whether a skill is held where nothing offers it: it is only ever named. */
+/** Whether a skill is stored where nothing offers it to start with: it is only ever named until its row says otherwise. */
 const onlyNamed = (h: SkillHeldIn) => h === 'factory' || h === 'library' || h === 'builtin';
 
-const skillReachSpec = spec<(skill: SkillReachInput) => SkillReach>({
+/** Whether a skill is stored outside the factory's folders: it is a row of the list only once added. */
+const outside = (h: SkillHeldIn) => h === 'library' || h === 'builtin';
+
+const skillGetsSpec = spec<(skill: SkillGetsInput) => SkillGets>({
   ensures: {
-    offIsNamed: {
-      description: 'A skill the factory turned off is offered to no session: only a step or an agent that names it gets it',
-      condition: ({ input: [s], output }) => !s.off || output === 'named',
+    homeOffNamed: {
+      description: "A skill the home's own settings turn off is given to no session: only a step or an agent that names it gets it",
+      condition: ({ input: [s], output }) => !s.homeOff || output === 'named',
+    },
+    chosenWins: {
+      description: "The list's row says who gets a skill, wherever it is stored",
+      condition: ({ input: [s], output }) => s.homeOff || s.chosen === null || output === s.chosen,
     },
     homeEveryRun: {
-      description: "The factory's home's skills are offered to every run, with no switch",
-      condition: ({ input: [s], output }) => s.heldIn !== 'home' || s.off || output === 'every-run',
+      description: "With no row, the factory's home's skills are given to every run",
+      condition: ({ input: [s], output }) => s.homeOff || s.chosen !== null || s.storedIn !== 'home' || output === 'every-run',
     },
     sharedEveryRun: {
-      description: "A shared read-only volume's skills are offered to every run where its switch is on",
-      condition: ({ input: [s], output }) => s.heldIn !== 'shared' || !s.switchedOn || s.off || output === 'every-run',
+      description: "With no row, a shared read-only volume's skills are given to every run where its switch is on",
+      condition: ({ input: [s], output }) =>
+        s.homeOff || s.chosen !== null || s.storedIn !== 'shared' || !s.switchedOn || output === 'every-run',
     },
     repositoryItsRuns: {
-      description: "A repository's skills, and those its dependencies ship, are offered to the runs that work in it where its switch is on",
+      description: "With no row, a repository's skills, and those its dependencies ship, are given to the runs in it where its switch is on",
       condition: ({ input: [s], output }) =>
-        (s.heldIn !== 'repository' && s.heldIn !== 'dependency') || !s.switchedOn || s.off || output === 'its-repository',
+        s.homeOff ||
+        s.chosen !== null ||
+        (s.storedIn !== 'repository' && s.storedIn !== 'dependency') ||
+        !s.switchedOn ||
+        output === 'one-repository',
     },
     switchedOffNamed: {
-      description: "A volume's skills are offered to no session where its switch is off",
-      condition: ({ input: [s], output }) => !byVolume(s.heldIn) || s.switchedOn || output === 'named',
+      description: "With no row, a volume's skills are only named where its switch is off",
+      condition: ({ input: [s], output }) => s.chosen !== null || !byVolume(s.storedIn) || s.switchedOn || output === 'named',
     },
     elsewhereNamed: {
-      description: "The factory's tree's, the library's and Nemia's own skills are never offered: they are named",
-      condition: ({ input: [s], output }) => !onlyNamed(s.heldIn) || output === 'named',
+      description: "With no row, the factory's own files', the library's and Nemia's own skills are only named",
+      condition: ({ input: [s], output }) => s.chosen !== null || !onlyNamed(s.storedIn) || output === 'named',
     },
   },
 });
 
 /** The function's type, which the code takes: it then imports nothing of tsverify. */
-export type SkillReachOf = Implementation<typeof skillReachSpec>;
+export type SkillGetsOf = Implementation<typeof skillGetsSpec>;
+
+/** A skill as whether one run gets it is judged. */
+export type GivenToRunInput = {
+  /** Who gets it (`skillGetsOf`). */
+  readonly gets: SkillGets;
+  /** The repository it is given to: its row's, else the volume that stores it where a repository does; null where neither names one. */
+  readonly repository: string | null;
+  /** The volume the run works in, by name; null where it works in none. */
+  readonly runRepository: string | null;
+};
+
+const givenToRunSpec = spec<(skill: GivenToRunInput) => boolean>({
+  ensures: {
+    everyRunGiven: {
+      description: 'A skill given to every run reaches the sessions of each run, whatever repository it works in',
+      condition: ({ input: [s], output }) => s.gets !== 'every-run' || output,
+    },
+    namedNotGiven: {
+      description: 'A skill only named reaches no run by the list: only a step or an agent that names it gets it',
+      condition: ({ input: [s], output }) => s.gets !== 'named' || !output,
+    },
+    oneRepositoryItsRuns: {
+      description: 'A skill given to one repository reaches exactly the runs that work in that repository',
+      condition: ({ input: [s], output }) =>
+        s.gets !== 'one-repository' || output === (s.repository !== null && s.repository === s.runRepository),
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type GivenToRunOf = Implementation<typeof givenToRunSpec>;
+
+/**
+ * A skill's name as the list is drawn: where the factory's lookup finds it (a library or Nemia's own skill whether added or not), or null
+ * where it finds it nowhere; whether the list has a row of it; and whether an agent or a step of the factory gives it.
+ */
+export type SkillUseInput = {
+  readonly storedIn: SkillHeldIn | null;
+  readonly remembered: boolean;
+  readonly named: boolean;
+};
+
+/** Whether a name is a row of the list (`listed`), a row whose skill is missing (`missing`), or no row (`absent`). */
+export type SkillUseShown = 'listed' | 'missing' | 'absent';
+
+const skillUseStateSpec = spec<(skill: SkillUseInput) => SkillUseShown>({
+  ensures: {
+    folderListed: {
+      description: "A skill of the factory's folders is in its list by itself",
+      condition: ({ input: [s], output }) => s.storedIn === null || outside(s.storedIn) || output === 'listed',
+    },
+    outsideListedOnceAdded: {
+      description: "A library or Nemia's own skill the list has a row of is listed",
+      condition: ({ input: [s], output }) => s.storedIn === null || !outside(s.storedIn) || !s.remembered || output === 'listed',
+    },
+    outsideNamedUnaddedMissing: {
+      description: "A library or Nemia's own skill an agent or a step gives, with no row, is missing from the list",
+      condition: ({ input: [s], output }) =>
+        s.storedIn === null || !outside(s.storedIn) || s.remembered || !s.named || output === 'missing',
+    },
+    outsideUnaddedAbsent: {
+      description: "A library or Nemia's own skill nobody added or names is no row",
+      condition: ({ input: [s], output }) =>
+        s.storedIn === null || !outside(s.storedIn) || s.remembered || s.named || output === 'absent',
+    },
+    goneRememberedMissing: {
+      description: 'A name the list has a row of, or that an agent or a step gives, whose skill is found nowhere, is missing',
+      condition: ({ input: [s], output }) => s.storedIn !== null || !(s.remembered || s.named) || output === 'missing',
+    },
+    goneForgottenAbsent: {
+      description: 'A skill found nowhere that nobody wrote a row of or names is no row: it leaves the list without a word',
+      condition: ({ input: [s], output }) => s.storedIn !== null || s.remembered || s.named || output === 'absent',
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type SkillUseStateOf = Implementation<typeof skillUseStateSpec>;
+
+/**
+ * A write of a row of the list as it is judged: a put or a delete; where the factory's lookup finds the skill, or null where nowhere;
+ * whether the list has a row of it; and, for a put, who gets it, the repository it names or null, and whether that repository is one the
+ * factory works on.
+ */
+export type SkillUseWrite = {
+  readonly does: 'put' | 'delete';
+  readonly storedIn: SkillHeldIn | null;
+  readonly remembered: boolean;
+  readonly gets: SkillGets | null;
+  readonly repository: string | null;
+  readonly repositoryKnown: boolean;
+};
+
+/** A refusal of a write of a row: its kind, and its words. */
+export type SkillUseRefused = { readonly kind: 'Missing' | 'Invalid'; readonly message: string };
+
+/** Whether a put names a repository the factory works on, where it names one, and names one only to give the skill to it. */
+const repositoryHolds = (w: SkillUseWrite) => w.repository === null || (w.repositoryKnown && w.gets === 'one-repository');
+
+/** Whether a put of `one-repository` says which repository: by naming one, or by the skill being stored by one. */
+const repositorySaid = (w: SkillUseWrite) =>
+  w.gets !== 'one-repository' || w.repository !== null || w.storedIn === 'repository' || w.storedIn === 'dependency';
+
+const skillUseRefusalSpec = spec<(write: SkillUseWrite) => SkillUseRefused | null>({
+  ensures: {
+    putOfNothingIsMissing: {
+      description: 'A row of a skill found nowhere, in the factory or the library, is refused as Missing',
+      condition: ({ input: [w], output }) => !(w.does === 'put' && w.storedIn === null) || output?.kind === 'Missing',
+    },
+    oneRepositorySaysWhich: {
+      description: 'A row that gives a skill to one repository, of a skill no repository stores, names the repository or is Invalid',
+      condition: ({ input: [w], output }) => !(w.does === 'put' && w.storedIn !== null && !repositorySaid(w)) || output?.kind === 'Invalid',
+    },
+    repositoryIsTheFactorys: {
+      description: 'A row that names a repository the factory does not work on, or names one while not giving the skill to one, is Invalid',
+      condition: ({ input: [w], output }) =>
+        !(w.does === 'put' && w.storedIn !== null && !repositoryHolds(w)) || output?.kind === 'Invalid',
+    },
+    putGoes: {
+      description: 'A row of a skill found, that says its repository where it gives it to one, is written, a row of it held already or not',
+      condition: ({ input: [w], output }) =>
+        !(w.does === 'put' && w.storedIn !== null && repositorySaid(w) && repositoryHolds(w)) || output === null,
+    },
+    deleteOfNoRowIsMissing: {
+      description: 'A removal of a name the list has no row of is Missing',
+      condition: ({ input: [w], output }) => !(w.does === 'delete' && !w.remembered) || output?.kind === 'Missing',
+    },
+    deleteOfARowGoes: {
+      description: 'A removal of a row goes on, whether its skill is still found or not, so a missing row can always be taken out',
+      condition: ({ input: [w], output }) => !(w.does === 'delete' && w.remembered) || output === null,
+    },
+  },
+});
+
+/** The function's type, which the code takes: it then imports nothing of tsverify. */
+export type SkillUseRefusal = Implementation<typeof skillUseRefusalSpec>;
 
 const offeredNamesSpec = spec<(names: readonly string[], off: readonly string[]) => readonly string[]>({
   ensures: {
     noneOff: {
-      description: 'No skill the factory turned off is offered',
+      description: 'No skill the run withholds is offered',
       condition: ({ input: [, off], output }) => output.every((n) => !off.includes(n)),
     },
     onlyListed: {
@@ -70,7 +242,7 @@ const offeredNamesSpec = spec<(names: readonly string[], off: readonly string[])
       condition: ({ input: [names], output }) => output.every((n) => names.includes(n)),
     },
     restOffered: {
-      description: 'Every skill the offered folders list and the factory did not turn off is offered',
+      description: 'Every skill the offered folders list and the run does not withhold is offered',
       condition: ({ input: [names, off], output }) => names.every((n) => off.includes(n) || output.includes(n)),
     },
     once: {

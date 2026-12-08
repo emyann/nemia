@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
-import { photographBothWidths } from '../board.ts';
+import path from 'node:path';
+import { photograph, themeOf, widthPast } from '../board.ts';
 import { expectCount, expectTexts, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { mintStandingToken, SEAT_TOKEN } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
@@ -24,13 +25,36 @@ async function closes(page: Page) {
   await expectCount(page.locator('[data-bar]'), 0, 'Close closes the side sheet');
 }
 
+/**
+ * Photographs the page as `tokens-<what>-<theme>.png` at 1440 and `tokens-<what>-phone-<theme>.png` at 390, each from the page as `open`
+ * leaves it, opened afresh at that width and closed after: the sheet changes from docked to drawer across the widths and remounts, so a
+ * state local to it never crosses one. The window is put back.
+ */
+async function pictured(page: Page, what: string, open: () => Promise<void>) {
+  const size = page.viewportSize() ?? { width: 1280, height: 800 };
+  const theme = await themeOf(page);
+  try {
+    for (const [width, height, tag] of [
+      [1440, 900, ''],
+      [390, 844, 'phone-'],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await settled(page);
+      await open();
+      await settled(page);
+      await photograph(page, path.join(OUT, `tokens-${what}-${tag}${theme}.png`), { fullPage: true });
+      if ((await page.locator('[data-bar]').count()) > 0) await closes(page);
+    }
+  } finally {
+    await page.setViewportSize(size);
+  }
+}
+
 /** The head's Create token opens the form in the sheet: the token made there, the user operator, 30 days, shown once, then listed. */
 async function creates(page: Page) {
   await page.locator('[data-tokens-create]').click();
   const form = page.locator('[data-bar="token-new"] [data-new-token]');
   await expectVisible(form, 'Create token opens the new-token form in the side sheet');
-  await settled(page);
-  await photographBothWidths(page, OUT, 'tokens', 'new');
   await form.getByRole('textbox', { name: 'Name' }).fill(MADE);
   await form.getByRole('textbox', { name: 'User' }).fill('operator');
   const [answered] = await Promise.all([
@@ -91,10 +115,6 @@ async function retires(page: Page, name: string) {
   await retire.click();
   const confirm = page.locator(`[data-token-confirm="${name}"]`);
   await expectVisible(confirm, 'Retire asks once before anything is sent');
-  await settled(page);
-  await photographBothWidths(page, OUT, 'tokens', 'confirm');
-  if ((await confirm.count()) === 0) await retire.click();
-  await expectVisible(confirm, 'the ask is there to be confirmed');
   const [answered] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/tokens/${encodeURIComponent(name)}`,
@@ -118,8 +138,8 @@ async function onAPhone(page: Page) {
     await rowOf(page, OTHER.name).click();
     await expectVisible(page.getByRole('dialog', { name: 'Token' }), 'at 390 the sheet is the drawer, named Token');
     await closes(page);
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
-    if (wide) throw new Refused('at 390 the page scrolls sideways');
+    const past = await widthPast(page);
+    if (past > 0) throw new Refused(`at 390 the page scrolls sideways, ${past} px past the window`);
   } finally {
     await page.setViewportSize(size);
   }
@@ -152,12 +172,21 @@ export default {
       await rowSays(page, OTHER.name, [OTHER.user, 'none']);
       await expectCount(rowOf(page, LAPSED).locator('[data-token-expired]'), 1, `${LAPSED} says it has expired`);
       await settled(page);
-      await photographBothWidths(page, OUT, 'tokens', 'list');
+      await pictured(page, 'list', async () => {});
+      await pictured(page, 'new', async () => {
+        await page.locator('[data-tokens-create]').click();
+        await expectVisible(page.locator('[data-bar="token-new"] [data-new-token]'), 'the form is open to be pictured');
+      });
+      await pictured(page, 'confirm', async () => {
+        await rowOf(page, RETIRED).click();
+        await sheetOf(page, RETIRED).locator(`[data-token-retire="${RETIRED}"]`).click();
+        await expectVisible(page.locator(`[data-token-confirm="${RETIRED}"]`), 'the ask is open to be pictured');
+      });
       await opens(page);
-      await rowOf(page, OTHER.name).click();
-      await settled(page);
-      await photographBothWidths(page, OUT, 'tokens', 'sheet');
-      await closes(page);
+      await pictured(page, 'sheet', async () => {
+        await rowOf(page, OTHER.name).click();
+        await expectVisible(sheetOf(page, OTHER.name), 'the sheet is open to be pictured');
+      });
       await onAPhone(page);
       await creates(page);
       await retires(page, RETIRED);

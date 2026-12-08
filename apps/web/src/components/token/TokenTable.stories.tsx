@@ -94,7 +94,7 @@ export const Wide: Story = {
           .map((each) => each.textContent),
       ).toEqual(['Name', 'User', 'Roles', 'Minted', 'Expires']),
     );
-    for (const cell of canvasElement.querySelectorAll<HTMLElement>('[data-token-minted]'))
+    for (const cell of canvasElement.querySelectorAll<HTMLElement>('[data-token-minted] time'))
       await expect(cell.getClientRects().length).toBeLessThanOrEqual(1);
   },
 };

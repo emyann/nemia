@@ -177,7 +177,8 @@ const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
 /**
  * The page the bar's Open visits for `bar`: a run's page for a run, the step's session for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
- * gauges the runs waiting on you or a token, which have no page of their own: each row of those opens its run's.
+ * gauges, the runs waiting on you, a token and the new-token form, which have no page of their own: each row of the waiting runs opens its
+ * run's.
  * @param bar What the bar shows.
  * @param place The place the page under the bar is read in; empty by default.
  */
@@ -214,8 +215,9 @@ export const specStep = (open: Bar | undefined, from: string, workflow: string) 
   open?.kind === 'spec' && open.from === from && open.workflow === workflow ? open.step : null;
 
 /**
- * Whether `open` is something a canvas inspects — everything the bar shows but the start of a run — which a press on the empty canvas
- * closes; never the start of a run, whose half-typed brief a press beside it would lose, and nothing for a bar already closed.
+ * Whether `open` is something a canvas inspects — everything the bar shows but the start of a run and the new-token form —
+ * which a press on the empty canvas closes; never those two, whose half-typed brief or form a press beside them would lose, and nothing
+ * for a bar already closed.
  * @param open What the bar shows, or undefined while it is closed.
  */
 export const inspects = (open: Bar | undefined) => open !== undefined && open.kind !== 'start' && open.kind !== 'newToken';

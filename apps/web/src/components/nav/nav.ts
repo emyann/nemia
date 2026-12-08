@@ -133,6 +133,14 @@ export function runsListOf(path: string) {
 }
 
 /**
+ * Whether the page at `path` is Settings' Tokens, the page that creates a token from its head.
+ * @param path The address of the page.
+ */
+export function tokensPageOf(path: string) {
+  return /^\/tokens\/?$/.test(path);
+}
+
+/**
  * Whether the page at `path` is a Workflows list, the library's or a factory's, and the factory it is of: the page that makes a workflow
  * from its head. None for a workflow's page and every other page.
  * @param path The address of the page.

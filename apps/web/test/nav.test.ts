@@ -5,7 +5,17 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { FACTORY_PLACES, pageNameOf, placeHref, runsListOf, seatOf, STORE_LINES, storeLitOf, tabsOf } from '../src/components/nav/nav.ts';
+import {
+  FACTORY_PLACES,
+  pageNameOf,
+  placeHref,
+  runsListOf,
+  tokensPageOf,
+  seatOf,
+  STORE_LINES,
+  storeLitOf,
+  tabsOf,
+} from '../src/components/nav/nav.ts';
 
 describe("STORE_LINES and FACTORY_PLACES: the sidebar's store lines and an open factory's places, in their order", () => {
   test('Home and Waiting above the factories, Library and Stats at the foot, each leading to its page', () => {
@@ -196,6 +206,11 @@ test("tabsOf: a tab's page has the strip of its place, in its order, and any oth
     '/factories/kit/settings',
   ])
     assert.equal(tabsOf(path), undefined, `refused: ${path} is no tab's page`);
+});
+
+test('tokensPageOf: only Settings > Tokens', () => {
+  for (const path of ['/tokens', '/tokens/']) assert.equal(tokensPageOf(path), true);
+  for (const path of ['/tokensx', '/roles', '/factories/x/tokens']) assert.equal(tokensPageOf(path), false);
 });
 
 test("runsListOf: a factory's Runs list names its factory, decoded; a run's page, the store's runs and any other page none", () => {

@@ -1,131 +1,137 @@
-import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { UserRound } from 'lucide-react';
-import { Button, Cell, Column, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
+import { Body, Cell, Column, Label, Row, Skeleton, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, CutPress, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Reading, TableAtCut } from '@/components/look';
-import { Refusal } from '@/components/gate/Ask';
+import { CutFrame, FRAMED_ROW, FRAMED_TABLE, MeaningTag, Reading, TableAtCut } from '@/components/look';
 import { Instant } from '@/components/time/Instant';
-import { retireToken, tokensQuery, type Token } from '@/lib/api/tokens';
-import { rolesWord } from '@/lib/tokens';
+import type { Token } from '@/lib/api/tokens';
+import { rolesWord, tokenColumnsOf } from '@/lib/tokens';
+import { useBar } from '@/lib/useBar';
+import { useFrameSize } from '@/lib/useFrameSize';
 
 /** A column's heading, in the look's small caps. */
-const HEAD = 'text-label-small uppercase';
-
-/** One token's row: its name, who holds it, where it reaches, its roles, when it was minted and when it expires, and its Retire. */
-function TokenRow({ token, onRetire, busy }: { token: Token; onRetire: (name: string) => void; busy: boolean }) {
+function Head({ children }: { children: string }) {
   return (
-    <Row id={token.name} data-token={token.name} data-user={token.user} className={FRAMED_ROW}>
-      <Cell className="font-mono text-body-medium break-all">{token.name}</Cell>
-      <Cell data-token-user className="text-body-medium">
-        <span className="inline-flex items-center gap-1">
-          <UserRound aria-hidden className="size-3.5 shrink-0 text-on-surface-variant" />
-          {token.user}
-        </span>
+    <Label size="small" component="span" className="uppercase">
+      {children}
+    </Label>
+  );
+}
+
+/** One token's row: the columns the frame holds, a press opening its sheet. */
+function TokenRow({
+  token,
+  columns,
+  isOpen,
+  onOpen,
+}: {
+  token: Token;
+  columns: ReturnType<typeof tokenColumnsOf>;
+  isOpen: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <Row
+      id={token.name}
+      data-token={token.name}
+      data-user={token.user}
+      data-token-open={isOpen ? '' : undefined}
+      className={FRAMED_ROW}
+      onAction={onOpen}
+    >
+      <Cell className="break-all">
+        <Body size="medium" component="span" className="font-mono">
+          {token.name}
+        </Body>
       </Cell>
-      <Cell data-token-roles className="text-body-medium break-words">
-        {rolesWord(token)}
-      </Cell>
-      <Cell data-token-minted-by className="text-body-medium break-words">
-        {token.mintedBy}
-      </Cell>
-      <Cell data-token-minted className="text-body-small">
-        <Instant at={token.createdAt} about="Minted" />
-      </Cell>
-      <Cell data-token-expires className="text-body-small">
-        {token.expiresAt === undefined ? (
-          'never'
-        ) : (
-          <span className="inline-flex flex-wrap items-center gap-1">
-            <Instant at={token.expiresAt} about="Expires" />
-            {token.expired && (
-              <MeaningTag hue="failure" data-token-expired>
-                expired
-              </MeaningTag>
-            )}
-          </span>
-        )}
-      </Cell>
-      <Cell>
-        <Button variant="outlined" size="xsmall" data-token-retire={token.name} isDisabled={busy} onPress={() => onRetire(token.name)}>
-          Retire
-        </Button>
+      {columns.user && (
+        <Cell data-token-user>
+          <Body size="medium" component="span" className="inline-flex items-center gap-1">
+            <UserRound aria-hidden className="size-3.5 shrink-0 text-on-surface-variant" />
+            {token.user}
+          </Body>
+        </Cell>
+      )}
+      {columns.roles && (
+        <Cell data-token-roles>
+          <Body size="medium" component="span" className="break-words">
+            {rolesWord(token)}
+          </Body>
+        </Cell>
+      )}
+      {columns.minted && (
+        <Cell data-token-minted>
+          <Body size="small" component="span" className="whitespace-nowrap">
+            <Instant at={token.createdAt} about="Minted" />
+          </Body>
+        </Cell>
+      )}
+      <Cell data-token-expires>
+        <Body size="small" component="span">
+          {token.expiresAt === undefined ? (
+            'never'
+          ) : (
+            <span className="inline-flex flex-wrap items-center gap-1">
+              <Instant at={token.expiresAt} about="Expires" className="whitespace-nowrap" />
+              {token.expired && (
+                <MeaningTag hue="failure" data-token-expired>
+                  expired
+                </MeaningTag>
+              )}
+            </span>
+          )}
+        </Body>
       </Cell>
     </Row>
   );
 }
 
-/** The ask before a token is retired: what retiring it does, the press that does it, and Cancel. */
-function ConfirmRetire({
-  name,
-  pending,
-  onConfirm,
-  onCancel,
-}: {
-  name: string;
-  pending: boolean;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <div data-token-confirm={name} role="group" aria-label="Confirm" className="flex flex-col gap-2 border-l-2 border-yours pl-3">
-      <p className="text-body-medium break-words text-on-surface">
-        Retire {name}? Every browser, agent or program that presents it is refused from then on, this browser too where it is the one it
-        keeps. It cannot be taken back: create another above.
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <CutPress pending={pending} data-token-confirm-press isDisabled={pending} onPress={onConfirm}>
-          {pending ? 'Retiring…' : `Retire ${name}`}
-        </CutPress>
-        <Button variant="outlined" size="xsmall" isDisabled={pending} onPress={onCancel}>
-          Cancel
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 /**
- * The store's standing tokens in a table framed by the look's cut, one row each (`TokenRow`), and a Retire on each, which asks once
- * (`ConfirmRetire`) before it sends `DELETE /api/tokens/{name}`; once answered the list is read again. A retire the api refuses is said
- * in its words (`Refusal`), the list kept. Each row says the user it signs in, the roles bound to that user and when it expires, or
- * that it has; a token is created
- * by `NewToken`, above the table.
+ * The standing tokens in a table framed by the look's cut, one row each: its name, and, where the frame has the room (`tokenColumnsOf`),
+ * the user it signs in, the roles bound to that user and when it was minted, then when it expires, or that it never does. Pressing a row
+ * (pointer, Enter or Space; the kit's row acts on Enter alone, so the table's own key handler takes Space) opens the token in the
+ * frame's side sheet (`TokenBar`), where the rest of it is read and where it is retired;
+ * the row of the token the sheet shows is marked. A token is created from the page's head (`TokensCreate`).
+ * @param props.tokens The tokens to list.
  */
 export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
-  const queryClient = useQueryClient();
-  const [confirming, setConfirming] = useState<string>();
-  const retire = useMutation({
-    mutationFn: retireToken,
-    onSuccess: () => setConfirming(undefined),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: tokensQuery.queryKey, exact: true }),
-  });
+  const { open, show } = useBar();
+  const room = useRef<HTMLDivElement>(null);
+  const { width } = useFrameSize(room, true);
+  const columns = tokenColumnsOf(width);
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      ref={room}
+      className="flex flex-col gap-4"
+      onKeyUpCapture={(event) => {
+        const row = event.target instanceof HTMLElement && event.target.matches('tr[data-token]') ? event.target : null;
+        if (event.key === ' ' && row?.dataset.token !== undefined) show({ kind: 'token', name: row.dataset.token });
+      }}
+    >
       <CutFrame size={24}>
         <TableAtCut data-table-box>
-          <Table aria-label="Tokens" density="dense" className={cn('min-w-[900px] table-fixed', FRAMED_TABLE)}>
+          <Table aria-label="Tokens" density="dense" className={cn('min-w-[21rem] table-fixed', FRAMED_TABLE)}>
             <TableHeader>
-              <Column id="name" isRowHeader className={HEAD}>
-                Name
+              <Column id="name" isRowHeader>
+                <Head>Name</Head>
               </Column>
-              <Column id="user" className={cn(HEAD, 'w-32')}>
-                User
-              </Column>
-              <Column id="roles" className={cn(HEAD, 'w-40')}>
-                Roles
-              </Column>
-              <Column id="mintedBy" className={cn(HEAD, 'w-28')}>
-                Minted by
-              </Column>
-              <Column id="minted" className={cn(HEAD, 'w-28')}>
-                Minted
-              </Column>
-              <Column id="expires" className={cn(HEAD, 'w-36')}>
-                Expires
-              </Column>
-              <Column id="retire" className={cn(HEAD, 'w-28')}>
-                <span className="sr-only">Retire</span>
+              {columns.user && (
+                <Column id="user" className="w-28">
+                  <Head>User</Head>
+                </Column>
+              )}
+              {columns.roles && (
+                <Column id="roles" className="w-36">
+                  <Head>Roles</Head>
+                </Column>
+              )}
+              {columns.minted && (
+                <Column id="minted" className="w-38">
+                  <Head>Minted</Head>
+                </Column>
+              )}
+              <Column id="expires" className="w-44">
+                <Head>Expires</Head>
               </Column>
             </TableHeader>
             <TableBody>
@@ -133,29 +139,15 @@ export function TokenTable({ tokens }: { tokens: readonly Token[] }) {
                 <TokenRow
                   key={token.name}
                   token={token}
-                  busy={confirming !== undefined || retire.isPending}
-                  onRetire={(name) => {
-                    retire.reset();
-                    setConfirming(name);
-                  }}
+                  columns={columns}
+                  isOpen={open?.kind === 'token' && open.name === token.name}
+                  onOpen={() => show({ kind: 'token', name: token.name })}
                 />
               ))}
             </TableBody>
           </Table>
         </TableAtCut>
       </CutFrame>
-      {confirming !== undefined && (
-        <ConfirmRetire
-          name={confirming}
-          pending={retire.isPending}
-          onConfirm={() => retire.mutate(confirming)}
-          onCancel={() => {
-            retire.reset();
-            setConfirming(undefined);
-          }}
-        />
-      )}
-      {retire.isError && <Refusal error={retire.error} not="Not retired" />}
     </div>
   );
 }

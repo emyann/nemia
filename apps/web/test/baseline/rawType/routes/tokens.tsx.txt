@@ -1,2 +1,0 @@
-apps/web/src/routes/tokens.tsx#text-body-medium
-apps/web/src/routes/tokens.tsx#text-title-large

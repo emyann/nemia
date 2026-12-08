@@ -233,8 +233,13 @@ export const CardStatus = Schema.Struct({
   }),
   runs: Schema.Array(Schema.String).annotate({
     description:
-      "The ids of the runs the card's work went through, in the order they were started: the run started from the card, then each run a workflow node of those started.",
+      "The ids of the runs the card's work went through, in the order they were started: the run that holds the card, then each run a workflow node of those started. None for a card a run sent back to the inbox.",
   }),
+  sentBackBy: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'The ids of the runs that sent this card back to the inbox, oldest first; absent where none did.',
+    }),
+  ),
   lastStart: Schema.optionalKey(CardLastStart.annotate({ description: "The tick's last start of the card that did not happen." })),
   title: Schema.optionalKey(Schema.String.annotate({ description: "The first line of the card's body; absent where it has none." })),
   error: Schema.optionalKey(Schema.String.annotate({ description: 'Why the entry does not read as a card; absent on a card.' })),

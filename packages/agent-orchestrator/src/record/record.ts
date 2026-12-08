@@ -5,6 +5,7 @@
  * judgement shares (`andList`, `fenced`, `oneLine`, `prunedWords`, …); and the store's interface a run is read and written through
  * (`RunStore`). Pure: `record.store.ts` reads and writes the record.
  */
+import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { PictureHeld } from '../filed/pictures/pictures.ts';
 import type { Verdict } from '../check/index.ts';
 import type { StepSpec } from '../step/step.ts';
@@ -642,9 +643,17 @@ export type RunStore = {
     readonly find: (id: string, said?: (line: string) => void) => Run | undefined;
     /**
      * Make a new run's record: `nemia start`'s, the one writer that makes one. A run from a card (`from.inbox`) is refused while another
-     * run from it stands.
+     * run holds the card's claim, and takes over a claim a card node released (`release`), in the same transaction.
      */
     readonly create: (run: Run) => void;
+    /**
+     * A card node's release of the claim the run `id` holds on the card it was started from, the claim left naming the run and written
+     * `released`: true where it was written; false, nothing written, where the run has no card or its claim is released already or another
+     * run's.
+     */
+    readonly release: (id: string) => boolean;
+    /** Every card's claim, by card: the run it names and whether that run sent the card back. A card with no claim is not listed. */
+    readonly claims: () => ReadonlyMap<string, CardClaim>;
     /**
      * Write back the record a pass read, without the person's files composed onto it, and only while it is there: false when it is not,
      * and no record is made again.

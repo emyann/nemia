@@ -48,7 +48,8 @@ import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { CardName } from './inbox.model.ts';
-import { cardWork, workRuns, type Worked } from './card-work.ts';
+import type { CardClaim } from '../../contracts/card-claim.contract.ts';
+import { cardWork, holdsItsCard, workRuns, type Worked } from './card-work.ts';
 import { cardFilesAt, workflowPlace } from './place.store.ts';
 import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox.store.ts';
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
@@ -215,7 +216,8 @@ export const startFromInbox = Effect.fn('startFromInbox')(function* (opts: Inbox
     );
   }
   const card = parseInboxCard(`${opts.name}.md`, text);
-  const started = (yield* runs.runs.list()).filter((r) => r.from?.inbox === card.name).map((r) => r.id);
+  const claims = yield* runs.runs.claims();
+  const started = (yield* runs.runs.list()).filter((r) => r.from?.inbox === card.name && holdsItsCard(r, claims)).map((r) => r.id);
   if (started.length) return yield* Effect.fail(new Conflict({ message: startedRefusal(card, file, started) }));
 
   const factory = yield* cardFactory(opts, card.factory, file);
@@ -434,10 +436,12 @@ const namedAfter = (files: readonly ReadFile[], started: (name: string) => boole
 type WaitedRuns = Pick<Run, 'id' | 'from' | 'steps'> & Worked;
 
 /**
- * Whether a run passed its work on to a card (`StepRecord.sent` of a backlog node): its own success then releases no waiter; the card it
- * filed is judged instead. A run whose node started runs is not: those runs are its work (`cardWork`), judged beside it.
+ * Whether a run passed its work on to another card (`StepRecord.sent` of a card node that filed a copy): its own success then releases no
+ * waiter; the card it filed is judged instead. A run whose node started runs is not: those runs are its work (`cardWork`), judged beside
+ * it. A card node that sent the run's own card back passed nothing on: the card is judged by the runs that hold it.
  */
-const sentCard = (run: Pick<Run, 'steps'>) => Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent);
+const sentCard = (run: Pick<Run, 'steps' | 'from'>) =>
+  Object.values(run.steps).some((s) => s.sent !== undefined && 'card' in s.sent && s.sent.card !== run.from?.inbox);
 
 /** The names of the cards the inbox folder holds, from its entries. */
 const inboxNamesOf = (files: readonly ReadFile[]) =>
@@ -449,8 +453,10 @@ const inboxNamesOf = (files: readonly ReadFile[]) =>
  * @param inInbox The names of the cards the inbox holds.
  * @param run The run.
  */
-const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps'>) => [
-  ...Object.values(run.steps).flatMap((s) => (s.sent === undefined || !('card' in s.sent) ? [] : [s.sent.card])),
+const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps' | 'from'>) => [
+  ...Object.values(run.steps).flatMap((s) =>
+    s.sent === undefined || !('card' in s.sent) || s.sent.card === run.from?.inbox ? [] : [s.sent.card],
+  ),
   ...(inInbox.has(resentCardName(run.id)) ? [resentCardName(run.id)] : []),
 ];
 
@@ -461,10 +467,11 @@ const onwardCards = (inInbox: ReadonlySet<string>, run: Pick<Run, 'id' | 'steps'
  * @param rows Every run the status memory holds, with the card it was started from and the run that started it.
  */
 const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], rows: readonly Worked[]) {
-  const work = workRuns(rows);
-  const started = new Set(rows.flatMap((row) => (row.from === undefined ? [] : [row.from.inbox])));
-  const inInbox = inboxNamesOf(files);
   const door = (yield* RunDoor).runs;
+  const claims = yield* door.claims();
+  const work = workRuns(rows, claims);
+  const started = new Set(rows.flatMap((row) => (row.from === undefined || !holdsItsCard(row, claims) ? [] : [row.from.inbox])));
+  const inInbox = inboxNamesOf(files);
   const read = new Map<string, Run>();
   const seen = new Set<string>();
   const queue = namedAfter(files, (name) => started.has(name));
@@ -479,7 +486,11 @@ const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], 
     }
     queue.push(...own.flatMap((id) => onwardCards(inInbox, read.get(id) ?? { id, steps: {} })));
   }
-  return { runs: [...read.values()], started } satisfies { runs: readonly Run[]; started: ReadonlySet<string> };
+  return { runs: [...read.values()], started, claims } satisfies {
+    runs: readonly Run[];
+    started: ReadonlySet<string>;
+    claims: ReadonlyMap<string, CardClaim>;
+  };
 });
 
 /**
@@ -492,8 +503,9 @@ const waitedRunsRead = Effect.fnUntraced(function* (files: readonly ReadFile[], 
  * (`waitedRunsRead`), or the store's whole list where a caller has it.
  * @param released Whether a run has succeeded or been released, read once for the pass.
  * @param phaseOf A run's phase as read now, by id; undefined where it was not read.
- * @param started The cards a run was started from, as the status memory says, which count as started though `runs` holds none of
- * their runs.
+ * @param started The cards a run that holds them was started from, as the status memory says, which count as started though `runs`
+ * holds none of their runs.
+ * @param claims The card claims the Run door holds, by card (`workRuns`): a card its run sent back reads as not started.
  */
 export const waitingOf = Effect.fnUntraced(function* (
   files: readonly ReadFile[],
@@ -501,9 +513,10 @@ export const waitingOf = Effect.fnUntraced(function* (
   released: RunReleased,
   phaseOf: (run: string) => RunPhase | undefined = () => undefined,
   started: ReadonlySet<string> = new Set(),
+  claims: ReadonlyMap<string, CardClaim> = new Map(),
 ) {
   const byCard = new Map<string, WaitedRuns[]>();
-  const work = workRuns(runs);
+  const work = workRuns(runs, claims);
   const byId = new Map(runs.map((run) => [run.id, run]));
   for (const card of new Set(runs.flatMap((run) => (run.from === undefined ? [] : [run.from.inbox])))) {
     byCard.set(
@@ -511,7 +524,7 @@ export const waitingOf = Effect.fnUntraced(function* (
       cardWork(card, work).flatMap((id) => byId.get(id) ?? []),
     );
   }
-  const roots = namedAfter(files, (name) => byCard.has(name) || started.has(name));
+  const roots = namedAfter(files, (name) => (byCard.get(name)?.length ?? 0) > 0 || started.has(name));
   if (!roots.length) return undefined;
   const inInbox = inboxNamesOf(files);
   const onwardOf = (run: Pick<Run, 'id' | 'steps'>) => onwardCards(inInbox, run);
@@ -543,8 +556,18 @@ export const waitingOf = Effect.fnUntraced(function* (
 const waitedOnNow = Effect.fnUntraced(function* (card: InboxCard, released: RunReleased | undefined) {
   if (released === undefined || !card.after?.length) return [];
   const files = yield* entriesNow();
-  const runs = yield* (yield* RunDoor).runs.list();
-  const listed = cardsListed(files, runs, new Map(), new Map(), undefined, yield* waitingOf(files, runs, released));
+  const door = (yield* RunDoor).runs;
+  const runs = yield* door.list();
+  const claims = yield* door.claims();
+  const listed = cardsListed(
+    files,
+    runs,
+    new Map(),
+    new Map(),
+    undefined,
+    yield* waitingOf(files, runs, released, undefined, undefined, claims),
+    claims,
+  );
   return (listed.find((l) => l.name === card.name)?.waits ?? []).map((w) => w.card);
 });
 
@@ -578,9 +601,10 @@ export const inboxNow = Effect.fn('inboxNow')(function* (
   const runs: readonly WaitedRuns[] = yield* withCardRuns(files, held, kept);
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());
-  const waiting = yield* waitingOf(files, runs, released, phaseOf);
+  const claims = yield* (yield* RunDoor).runs.claims();
+  const waiting = yield* waitingOf(files, runs, released, phaseOf, undefined, claims);
   if (triggering === undefined && waiting === undefined) return { clashes: [], stalled: [] };
-  const listed = cardsListed(files, runs, yield* door.tries.list(), factories, triggering, waiting);
+  const listed = cardsListed(files, runs, yield* door.tries.list(), factories, triggering, waiting, claims);
   const clashes = listed.flatMap((l) =>
     l.clash !== undefined && l.factory !== null ? [{ factory: l.factory, card: l.name, by: [...l.clash] }] : [],
   ) satisfies Array<{ factory: string; card: string; by: string[] }>;
@@ -623,7 +647,16 @@ export const startQueued = Effect.fn('startQueued')(function* (
   const tries = yield* door.tries.list();
   const factories = yield* readableFactories();
   const triggering = yield* triggeringOf(files, factories.values());
-  const listing = cardsListed(files, runs, tries, factories, triggering, yield* waitingOf(files, runs, released));
+  const claims = yield* (yield* RunDoor).runs.claims();
+  const listing = cardsListed(
+    files,
+    runs,
+    tries,
+    factories,
+    triggering,
+    yield* waitingOf(files, runs, released, undefined, undefined, claims),
+    claims,
+  );
   yield* dropStaleTries(tries.keys(), listing);
   if (!queueOrder(listing).length) return undefined;
   const next = nextQueued(listing, repo, factories);
@@ -704,14 +737,15 @@ const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHo
   const tries = yield* door.tries.list();
   const { runs, rows } = yield* cardRunsObserved(e, how);
   const factories = yield* readableFactories();
-  const started = new Set(runs.flatMap((r) => (r.from?.inbox === undefined ? [] : [r.from.inbox])));
+  const claims = yield* (yield* RunDoor).runs.claims();
+  const started = new Set(runs.flatMap((r) => (r.from?.inbox === undefined || !holdsItsCard(r, claims) ? [] : [r.from.inbox])));
   const waiting = namedAfter(entries, (name) => started.has(name)).length
     ? yield* Effect.gen(function* () {
         const read = yield* waitedRunsRead(entries, rows);
-        return yield* waitingOf(entries, read.runs, requestReleased(e), undefined, read.started);
+        return yield* waitingOf(entries, read.runs, requestReleased(e), undefined, read.started, read.claims);
       })
     : undefined;
-  return inboxListing(entries, runs, tries, factories, yield* triggeringOf(entries, factories.values()), waiting);
+  return inboxListing(entries, runs, tries, factories, yield* triggeringOf(entries, factories.values()), waiting, claims);
 });
 
 /**

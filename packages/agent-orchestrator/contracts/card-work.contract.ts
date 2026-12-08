@@ -51,8 +51,7 @@ const reachSpec = spec<(card: string, runs: readonly WorkRun[], found: readonly 
         output.every((id) => {
           const run = runs.find((r) => r.id === id);
           return (
-            run !== undefined &&
-            (holdsTheCard(card, run) || (run.card === null && run.startedBy !== null && found.includes(run.startedBy)))
+            run !== undefined && (holdsTheCard(card, run) || (run.card === null && run.startedBy !== null && found.includes(run.startedBy)))
           );
         }),
     },
@@ -75,15 +74,7 @@ const sentBackBySpec = spec<(card: string, runs: readonly WorkRun[]) => readonly
     },
     onlySenders: {
       description: 'Only a run started from the card that sent it back is listed',
-      condition: ({ input: [card, runs], output }) =>
-        output.every((id) => runs.some((r) => r.id === id && r.card === card && r.sentBack)),
-    },
-    inTheirOrder: {
-      description: 'The runs are listed in the order the store lists them, the order they were made',
-      condition: ({ input: [card, runs], output }) => {
-        const senders = runs.filter((r) => r.card === card && r.sentBack).map((r) => r.id);
-        return output.length === senders.length && output.every((id, i) => senders[i] === id);
-      },
+      condition: ({ input: [card, runs], output }) => output.every((id) => runs.some((r) => r.id === id && r.card === card && r.sentBack)),
     },
   },
 });

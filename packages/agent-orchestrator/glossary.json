@@ -1364,7 +1364,7 @@
     },
     {
       "term": "Card node",
-      "meaning": "a node of a workflow that files the run's card back to the inbox and runs no agent, by its `card: backlog`: the card names no workflow and is unqueued, its labels after the label edits its `relabel:` lists, kubectl's: `key=value` sets a key, `key-` removes it (`NodeCard`, `packages/agent-orchestrator/src/step/step.ts`).",
+      "meaning": "a node of a workflow that sends the run's own card back to the inbox and runs no agent, by its `card: backlog`: it edits the card's labels as its `relabel:` lists and releases the card's claim, so the card reads not started, and the run stays in the card's history; the label edits are kubectl's: `key=value` sets a key, `key-` removes it (`NodeCard`, `packages/agent-orchestrator/src/step/step.ts`).",
       "type": "NodeCard",
       "retired": [
         {
@@ -1372,6 +1372,11 @@
           "card": "front-door: sdlc ships its own labels and the trigger that reads them"
         }
       ]
+    },
+    {
+      "term": "Sent back",
+      "meaning": "a run whose card node released its card's claim: the card reads not started again, and the run stays in the card's history (`status.sentBackBy`) and is no longer the card's work. Read from the claim by `sentBack` (`packages/agent-orchestrator/contracts/card-claim.contract.ts`).",
+      "type": "SentBack"
     },
     {
       "term": "Run mark",

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { FACTORY, queuedCard } from '../../../.storybook/fixtures/proposals';
-import { CardStateChip, Refused, StartedAs, Tried } from './InboxParts';
+import { CardStateChip, Refused, SentBackBy, StartedAs, Tried } from './InboxParts';
 
 /** The small parts a card and its page share: the word of a card's state, where it started, the tick's last try, and a refusal. */
 const meta: Meta<typeof CardStateChip> = {
@@ -42,6 +42,32 @@ export const Started: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('link', { name: 'ship-it-k2rq' })).toBeVisible();
+  },
+};
+
+/** The run that sent a card back to the inbox, linked, at a wide width. */
+export const SentBack: Story = {
+  render: () => (
+    <div style={{ width: 560 }}>
+      <SentBackBy runs={['route-the-idea-k2rq']} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('link', { name: 'route-the-idea-k2rq' })).toBeVisible();
+  },
+};
+
+/** Three runs that sent a card back, in a narrow column (about 360 px): the line wraps and nothing is clipped. */
+export const SentBackThreeNarrow: Story = {
+  render: () => (
+    <div style={{ width: 360 }}>
+      <SentBackBy runs={['route-the-idea-k2rq', 'route-the-idea-m4xz', 'route-the-idea-p9tc']} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const line = canvasElement.querySelector('[data-sent-back-by]');
+    await expect(line).not.toBeNull();
+    await expect((line as HTMLElement).scrollWidth).toBeLessThanOrEqual((line as HTMLElement).clientWidth);
   },
 };
 

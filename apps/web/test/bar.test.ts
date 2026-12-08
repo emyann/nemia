@@ -72,6 +72,21 @@ describe("barOf, barValue and barSearch: a bar's address, read and written", () 
     assert.equal(nextBar(WAITING, WAITING), undefined, 'pressing the bell again closes it');
     assert.deepEqual(nextBar(WAITING, { kind: 'gauges' }), { kind: 'gauges' });
   });
+  test('a token is token:<name> with its whole name, and token-new is the new-token form', () => {
+    for (const name of ['owner-operator', 'a:b/c']) {
+      const TOKEN: Bar = { kind: 'token', name };
+      assert.equal(barValue(TOKEN), `token:${name}`);
+      assert.deepEqual(barOf(barValue(TOKEN)), TOKEN);
+      assert.equal(barOpens(TOKEN), null, 'it has no page');
+      assert.equal(inspects(TOKEN), true);
+    }
+    const NEW: Bar = { kind: 'newToken' };
+    assert.deepEqual(barOf('token-new'), NEW);
+    assert.equal(barValue(NEW), 'token-new');
+    assert.equal(barOpens(NEW), null);
+    assert.equal(inspects(NEW), false, 'a press beside the form closes it not');
+    for (const value of ['token:', 'token', 'token-new:x', 'Token-new']) assert.equal(barOf(value), undefined, `${value} opens no bar`);
+  });
   test("a run's address names the run, and a step's names its run up to the first slash and the step after it", () => {
     assert.deepEqual(barOf('run:abc'), RUN);
     assert.deepEqual(barOf('step:abc/review'), REVIEW);
@@ -206,7 +221,7 @@ describe('escapeDoes and focusGoesBack: how the bar closes, and where the focus 
 describe("BAR_NAMES: the sheet's name for each kind of bar", () => {
   test('each kind of bar names its modal sheet, each by a name of its own', () => {
     const names = Object.values(BAR_NAMES);
-    assert.equal(names.length, 6, 'start, run, step, spec, gauges and waiting');
+    assert.equal(names.length, 8, 'start, run, step, spec, gauges, waiting, token and newToken');
     assert.ok(
       names.every((name) => name.trim() !== ''),
       'no kind is named by nothing',

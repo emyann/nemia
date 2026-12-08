@@ -12,6 +12,8 @@ import { StartBar } from './FactoryStart';
 const RunBar = lazy(() => import('../run/RunBar').then((m) => ({ default: m.RunBar })));
 const SpecBar = lazy(() => import('../step/SpecBar').then((m) => ({ default: m.SpecBar })));
 const StepBar = lazy(() => import('../step/StepBar').then((m) => ({ default: m.StepBar })));
+const TokenBar = lazy(() => import('../token/TokenBar').then((m) => ({ default: m.TokenBar })));
+const NewTokenBar = lazy(() => import('../token/NewToken').then((m) => ({ default: m.NewTokenBar })));
 const WaitingBar = lazy(() => import('../run/WaitingBar').then((m) => ({ default: m.WaitingBar })));
 
 /**
@@ -45,5 +47,9 @@ function Chosen({ open, feed }: { open: NonNullable<ReturnType<typeof useBar>['o
       return <GaugesBar feed={feed} />;
     case 'waiting':
       return <WaitingBar />;
+    case 'token':
+      return <TokenBar key={barValue(open)} name={open.name} />;
+    case 'newToken':
+      return <NewTokenBar />;
   }
 }

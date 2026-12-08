@@ -341,7 +341,7 @@ the record `/registry/persontokens/<digest>` of the keyspace under the name of t
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
 (`credentialKept`) and the owner's `nemia` on that machine presents. A token of any other user (`--user`, with `--expires`) holds what the
 bindings that name the user give (`nemia get rolebindings`, `clusterrolebindings`), and nothing the owner holds. `nemia auth whoami` (`GET /api/selfsubjectreview`) says
-which user a token signs in. The board's Tokens page creates one too (`POST /api/tokens`, the `NewToken` form), shown once. Every other caller's call (a session's, a command node's, a program's, a user's) is judged after the same two
+which user a token signs in. The board's Tokens page creates one too (`POST /api/tokens`, the new-token sheet its Create token opens), shown once. Every other caller's call (a session's, a command node's, a program's, a user's) is judged after the same two
 deciders, before any handler runs: the roles bound to it first (`callVerdictOf`), where a call the owner keeps (classed `ask` or
 `none`, `heldBy`) is refused unless a role grants it, at every access mode; a user other than the owner is held to its bindings alone
 (`grantAnswered`), whatever its factory's access mode, the built-in bindings judged first with no read of the store; and a session's write into a factory other than its own, which needs a role even where the factory's access mode only records

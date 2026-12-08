@@ -52,7 +52,7 @@ const isNodeCard = (word: string): word is NodeCard => (NODE_CARDS as readonly s
 const isNodeBrief = (word: string): word is NodeBrief => (NODE_BRIEFS as readonly string[]).includes(word);
 
 /**
- * `card:`, what card a node files: `backlog`, on a node with no `workflow:`. A `workflow:` node starts a run and files no card, so the
+ * `card:`, what card a node sends: `backlog`, on a node with no `workflow:`. A `workflow:` node starts a run and files no card, so the
  * retired `card: given` and `card: routed` are refused with what to write now.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `card:` line, or undefined where it has none.
@@ -68,10 +68,10 @@ function cardOf(step: string, written: string | undefined, workflow: string | un
   if (card === 'routed')
     refuse(`${step}: \`card: routed\` is retired: a \`workflow:\` node starts its run and files no card. Delete the line.`);
   if (!isNodeCard(card))
-    refuse(`${step}: \`card: ${card}\` is no card a node files. Write one of ${NODE_CARDS.join(', ')}: \`card: backlog\`.`);
+    refuse(`${step}: \`card: ${card}\` is no card a node sends. Write one of ${NODE_CARDS.join(', ')}: \`card: backlog\`.`);
   if (workflow !== undefined)
     refuse(
-      `${step}: \`card: backlog\` files the run's card back to the inbox, naming no workflow, and this node names \`workflow: ${workflow}\`. Delete one of the two lines.`,
+      `${step}: \`card: backlog\` sends the run's card back to the inbox, naming no workflow, and this node names \`workflow: ${workflow}\`. Delete one of the two lines.`,
     );
   return card;
 }
@@ -95,7 +95,7 @@ function briefOf(step: string, written: string | undefined, workflow: string | u
 }
 
 /**
- * `relabel:`, the label edits a backlog node files its card back with, kubectl's (`key=value` sets a key, `key-` removes it), on a
+ * `relabel:`, the label edits a backlog node sends its card back with, kubectl's (`key=value` sets a key, `key-` removes it), on a
  * `card: backlog` node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
  * parameter left empty renders it, edits none.
  * @param step The step's name, which a refusal names.
@@ -106,7 +106,7 @@ function relabelOf(step: string, written: string | undefined, card: NodeCard | u
   if (written === undefined) return undefined;
   if (card !== 'backlog')
     refuse(
-      `${step}: \`relabel:\` lists the label edits a backlog node files its card back with, and this step is no \`card: backlog\` node. Add \`card: backlog\`, or delete the line.`,
+      `${step}: \`relabel:\` lists the label edits a backlog node sends its card back with, and this step is no \`card: backlog\` node. Add \`card: backlog\`, or delete the line.`,
     );
   const edits = written
     .split(',')

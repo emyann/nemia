@@ -21,6 +21,8 @@ export {
   startedRefusal,
 } from './inbox.ts';
 export { cardOrWhy } from './inbox.ts';
+export { sentBack, claimOnStart, sendBackStep, cardNodeRefusal } from './card-claim.ts';
+export { holdsItsCard } from './card-work.ts';
 export { cardReadsMemo, cardReadThrough } from './card-reads.ts';
 export type { CardReads } from './card-reads.ts';
 /**

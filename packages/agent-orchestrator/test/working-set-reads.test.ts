@@ -50,8 +50,11 @@ const stage = staged({ runWith, main: typed, engineOf, env: ENV });
 /** What the engine's own pass reports when nothing is moved. */
 const QUIET = { tasks: 0, actions: 0, running: {}, views: [] as unknown[], refused: [] as unknown[], unreadable: [], unobserved: [] };
 
-/** The door's key-only listings: they read one row of the keyspace for each run, and no record, which bar 7 counts apart as `keys`. */
-const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids']);
+/**
+ * The door's key-only listings: they read one row of the keyspace for each run (`claims`: for each card claim), and no record, which bar 7
+ * counts apart as `keys`.
+ */
+const KEY_ONLY: ReadonlySet<string> = new Set(['stamps', 'ids', 'claims']);
 
 /**
  * The other calls that name no run: the controller's `opened` and `settle` (open marks, which finished runs have closed), and

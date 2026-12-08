@@ -138,6 +138,7 @@ const cardOf = (
     status: {
       state: l.state,
       runs: [...l.startedAs],
+      ...(l.sentBackBy !== undefined ? { sentBackBy: [...l.sentBackBy] } : {}),
       ...(l.tried !== undefined ? { lastStart: { ...l.tried } } : {}),
       ...(l.title !== null ? { title: l.title } : {}),
       ...(error !== undefined ? { error } : {}),

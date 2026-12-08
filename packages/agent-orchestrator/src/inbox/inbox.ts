@@ -70,7 +70,8 @@ import { labelRefusal, labelsText, type Labels } from '../labels/labels.ts';
 import { labelsMissing } from '../label-spelling/label-spelling.ts';
 import { FILE_ID_PREFIX } from 'objects';
 import { cardTriggered, matchingTriggers, triggerCardOf, type SelectingTrigger } from './triggered.ts';
-import { cardWork, workRuns, type Worked } from './card-work.ts';
+import type { CardClaim } from '../../contracts/card-claim.contract.ts';
+import { cardWork, sentBackBy, workRuns, type Worked } from './card-work.ts';
 import { afterCycle, cardWaitsOf, waitStalled, type CardLook } from './waits.ts';
 
 export type InboxCard = {
@@ -451,8 +452,10 @@ export type InboxListing = {
    * of it while any is listed (`queueOrder`).
    */
   waits?: ListedWait[];
-  /** The runs whose record's `from` names this card: the runs it was started as. */
+  /** The run that holds this card and the runs its nodes started: the runs it was started as. A card sent back reads none. */
   startedAs: string[];
+  /** The runs that sent this card back to the inbox, oldest first: absent on a card none sent back. */
+  sentBackBy?: string[];
   /** A person's labels on the card (`labels:`): none, `{}`, on a card that carries none and on an entry that does not read as a card. */
   labels: Labels;
   /** The files the card carries (`files:`): absent on a card that carries none and on an entry that does not read as a card. */
@@ -622,14 +625,17 @@ function triggeredOf(
  *   its clash (`cardTriggered`); none where none is handed.
  * @param waiting What the store and git say of the cards a card waits on: a card not started whose `after:` names one not released is
  *   listed with its `waits`, queued by no trigger and started by no tick; none where none is handed, and then no card waits.
+ * @param claims The card claims the Run door holds, by card: a card is started while the run that holds its claim has not sent it back
+ *   (`cardWork`); a card with no claim keeps every run from it, as a store from before claims reads.
  */
 export function cardsListed(
   files: readonly ReadFile[],
   runs: readonly Worked[],
   tries: ReadonlyMap<string, MissedStart> = new Map(),
   factories: ReadonlyMap<string, WiredFactory> = new Map(),
-  triggering?: Triggering,
-  waiting?: Waiting,
+  triggering: Triggering | undefined,
+  waiting: Waiting | undefined,
+  claims: ReadonlyMap<string, CardClaim>,
 ) {
   const triedOf = (name: string, text: string) => {
     const t = tries.get(name);
@@ -646,7 +652,7 @@ export function cardsListed(
     const read = reads.get(name);
     return (read !== undefined && 'card' in read ? read.card.after : undefined) ?? [];
   };
-  const work = workRuns(runs);
+  const work = workRuns(runs, claims);
   const listed = shown.map<CardListing>(({ file, text }) => {
     if (!file.endsWith('.md'))
       return unread(
@@ -657,6 +663,7 @@ export function cardsListed(
       );
     const name = file.slice(0, -'.md'.length);
     const startedAs = [...cardWork(name, work)];
+    const sentBackRuns = sentBackBy(name, work);
     const read = reads.get(name) ?? cardOrWhy(file, text);
     if ('card' in read) {
       const { card } = read;
@@ -672,6 +679,7 @@ export function cardsListed(
         from: card.from ?? [],
         after: card.after ?? [],
         startedAs,
+        ...(sentBackRuns.length ? { sentBackBy: [...sentBackRuns] } : {}),
         labels: card.labels ?? {},
         ...(card.files !== undefined ? { files: card.files } : {}),
         factoryRepo: factoryRepoOf({ workflow: card.workflow ?? null, factory: card.factory ?? null }, factories),
@@ -685,7 +693,7 @@ export function cardsListed(
     }
     return unread(name, file, startedAs, read.why);
   });
-  if (waiting !== undefined) statesOfWaits(listed, runs, waiting.phaseOf);
+  if (waiting !== undefined) statesOfWaits(listed, runs, waiting.phaseOf, claims);
   queueOrder(listed).forEach((l, i) => {
     if (l.queued) l.queued.place = i + 1;
   });
@@ -739,8 +747,13 @@ function waitsOf(
  * as `phaseOf` read them), or off the runs started from it where the inbox no longer has it, none where a phase was not read — and
  * whether only a person can release it (`waitStalled`). Writes the waits in place, as the queue's places are written.
  */
-function statesOfWaits(listed: readonly CardListing[], runs: readonly Worked[], phaseOf: Waiting['phaseOf']) {
-  const work = workRuns(runs);
+function statesOfWaits(
+  listed: readonly CardListing[],
+  runs: readonly Worked[],
+  phaseOf: Waiting['phaseOf'],
+  claims: ReadonlyMap<string, CardClaim>,
+) {
+  const work = workRuns(runs, claims);
   const byName = new Map(listed.map((l) => [l.name, l]));
   const stateOf = (name: string) => {
     const l = byName.get(name);
@@ -770,19 +783,21 @@ function statesOfWaits(listed: readonly CardListing[], runs: readonly Worked[], 
  * @param triggering The card triggers of every factory and when each card was filed; none where none is handed.
  * @param waiting What the store and git say of the cards a card waits on, each run's phase read off `runs` before its own; none where
  *   none is handed.
+ * @param claims The card claims the Run door holds, by card (`cardsListed`).
  */
 export function inboxListing(
   files: readonly (ReadFile & { filedAt?: string })[],
   runs: readonly CardRun[],
   tries: ReadonlyMap<string, MissedStart> = new Map(),
   factories: ReadonlyMap<string, WiredFactory> = new Map(),
-  triggering?: Triggering,
-  waiting?: Waiting,
+  triggering: Triggering | undefined,
+  waiting: Waiting | undefined,
+  claims: ReadonlyMap<string, CardClaim>,
 ) {
   const phases = new Map(runs.map((r) => [r.id, r.phase] as const));
   const phased = waiting && { look: waiting.look, phaseOf: (id: string) => phases.get(id) ?? waiting.phaseOf(id) };
   const filed = new Map(files.map((f) => [f.file, f.filedAt ?? ''] as const));
-  const stated = cardsListed(files, runs, tries, factories, triggering, phased).map((l) => {
+  const stated = cardsListed(files, runs, tries, factories, triggering, phased, claims).map((l) => {
     const state: CardState = cardState({
       queued: l.queued !== undefined,
       refused: l.tried?.refused === true,

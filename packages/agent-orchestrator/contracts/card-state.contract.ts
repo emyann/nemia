@@ -2,14 +2,16 @@
  * Where a card is in its life (agent-orchestrator, src/inbox/inbox.ts, `cardState`), from the phases of the runs of its work, read now,
  * in the order they were started (`cardWork`): the first still in play while one is; once none is, the first that ended without
  * succeeding, so a card whose work a workflow node cut into several runs reads `succeeded` only when every one of them did; and its own
- * word before any run of it stands — `refused`, `queued` or `filed`. Pure, read on every listing, stored nowhere.
+ * word before any run of it stands — `refused`, `queued` or `filed`. A run that sent the card back is no run of its work
+ * (contracts/card-work.contract.ts, `sentBackIsHistory`): a card sent back reads its own word again, `filed` or `queued`, however its
+ * earlier run ended, until a run is started from it again. Pure, read on every listing, stored nowhere.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { CardState, RunPhase } from 'objects';
 
 /**
  * A card as its state is read: whether it is queued, whether the tick's last try of its start as it stands was refused, and the phases of
- * the runs of its work, in the order they were started.
+ * the runs of its work (`cardWork`: the run that holds its claim and the runs its nodes started), in the order they were started.
  */
 export type CardStateRead = { readonly queued: boolean; readonly refused: boolean; readonly phases: readonly RunPhase[] };
 

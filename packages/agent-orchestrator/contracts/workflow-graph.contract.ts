@@ -23,7 +23,7 @@ const routes = (step: GraphStep) => step.routes !== undefined;
 /** Whether a step that does not route starts a run of another workflow. */
 const startsARun = (step: GraphStep) => !routes(step) && step.workflow !== undefined;
 
-/** Whether a step that neither routes nor starts a run files the run's card back to the inbox. */
+/** Whether a step that neither routes nor starts a run sends the run's card back to the inbox. */
 const filesTheCard = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card !== undefined;
 
 /** Whether a step that neither routes, starts a run nor files the card runs a command with no session. */

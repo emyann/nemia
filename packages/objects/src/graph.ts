@@ -44,7 +44,7 @@ export const GraphNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The node's name, its step's." }),
   kind: Schema.Literals(NODE_KINDS).annotate({
     description:
-      "What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that files the run's card back to the inbox, a command run with no session, or a wait node.",
+      "What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that sends the run's card back to the inbox, a command run with no session, or a wait node.",
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition on which the run ends.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),

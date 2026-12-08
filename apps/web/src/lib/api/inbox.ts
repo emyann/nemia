@@ -54,6 +54,8 @@ export type InboxEntry = {
   gate?: string;
   /** The runs a record says it was started as, each linked from the card: a started card keeps its file, and stays in the inbox. */
   startedAs: string[];
+  /** The runs that sent the card back to the inbox, oldest first: absent on a card none sent back. */
+  sentBackBy?: string[];
   /** Its life, closed (`CardState`): what the page offers on it and how it draws it. */
   state: CardState;
   /** Where the card stands as the Inbox's chips say it (`CardPhase`), closed. */
@@ -98,6 +100,10 @@ export type InboxEntry = {
   labelsMissing?: CardLabelMissing[];
 };
 
+/** The history a card serves: the runs that sent it back, where any did. */
+const sentBackOf = (status: { readonly sentBackBy?: readonly string[] | undefined }) =>
+  status.sentBackBy?.length ? { sentBackBy: [...status.sentBackBy] } : {};
+
 /**
  * `card` as the board's entry (`InboxEntry`), its queued place the one the api answers (`status.place`): its file its name's markdown,
  * as every card listed is; its factory its namespace, none for `default`; `null` where the card says nothing. `factoryRepo` is null:
@@ -117,6 +123,7 @@ export const entryOf = (card: CardList['items'][number]) => {
     from: [...(spec.from ?? [])],
     ...(spec.gate !== undefined ? { gate: spec.gate } : {}),
     startedAs: [...status.runs],
+    ...sentBackOf(status),
     state: status.state,
     phase: status.phase,
     ...(spec.after?.length ? { after: [...spec.after] } : {}),

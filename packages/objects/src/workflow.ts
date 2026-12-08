@@ -362,12 +362,12 @@ const stepKeyFields = {
   ),
   card: Schema.optionalKey(
     Text.annotate({
-      description: "What card this node files: backlog, the run's card back to the inbox, unqueued.",
+      description: "What card this node sends: backlog, the run's own card back to the inbox, unqueued.",
     }),
   ),
   relabel: Schema.optionalKey(
     Schema.NullOr(Strings).annotate({
-      description: 'The label edits a backlog node files the card back with: key=value sets a key, key- removes it.',
+      description: "The label edits a backlog node sends the run's card back with: key=value sets a key, key- removes it.",
     }),
   ),
   waitsFor: Schema.optionalKey(

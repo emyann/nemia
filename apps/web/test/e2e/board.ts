@@ -135,6 +135,17 @@ export async function nextVisit(page: Page, check: (again: Page) => Promise<void
 }
 
 /**
+ * A list of the runs read from Node in `page`'s browser context, under its token, and answered: the e2e's api takes a pass of the run
+ * controller before it answers one, after every pass in flight (`served-api.ts`), so the store as it is when this is called is what
+ * every list reads from then on. Read outside the page, so the page's watch sees none of it.
+ * @param page The page whose context the list is read in.
+ */
+export async function passTaken(page: Page) {
+  const answer = await page.request.get(new URL('/api/runs', page.url()).href);
+  if (!answer.ok()) throw new Refused(`the list of the runs, read for a pass of the run controller, answers ${answer.status()}`);
+}
+
+/**
  * One line appended to the workflow feed, `$store/feed.jsonl`, in the shape the package's tick writes it (`FeedLine`:
  * `{ at, run, step?, word }`): for a page that edits the store by hand, where no tick runs to say so, and a board that reads the feed must
  * see the edit. `word` is what `wf get runs` says of the step after the edit — or of the run, given no step. A report and never an input,

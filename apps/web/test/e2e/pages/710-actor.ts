@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { fed, openFold, partOf, photograph, themeOf } from '../board.ts';
+import { fed, openFold, partOf, passTaken, photograph, themeOf } from '../board.ts';
 import { expectTexts, idle, settled } from '../checks.ts';
-import { HELD, REGATED, regatedFiles, writeRegated } from '../seed.ts';
+import { HELD, REGATED, takeBackRegated, writeRegated } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredMarker, dropStoredRun, OUT, plantStoredMarker, store, storeAsk, storedAsks } from '../world.ts';
+import { dropStoredMarker, OUT, plantStoredMarker, store, storeAsk, storedAsks } from '../world.ts';
 
 /** Who approved REGATED's plan, as the approval's file says it: the person, under the token named `laptop`. */
 const APPROVER = { kind: 'user', user: 'owner', token: 'laptop' } as const;
@@ -19,8 +18,8 @@ export default {
    * Who made a write is drawn beside it, in objects' words of the actor: REGATED is written with plan's approval made by the user owner on
    * the token `laptop`, and held until HELD by the user `operator` on its token `ops`, each as its file keeps the actor. The run's page
    * says each under the write — plan's approval, in its part's Detail, `owner, on laptop`, and the hold, `operator, on
-   * ops` — then both files are taken back, from the runs page so no read finds the run gone, and the feed told: every page after reads
-   * the store as seeded.
+   * ops` — then both files are taken back, from the runs page so no read finds the run gone, its record before its files
+   * (`takeBackRegated`), and the feed told: every page after reads the store as seeded.
    */
   name: 'actor',
   route: '/runs',
@@ -50,8 +49,7 @@ export default {
     } finally {
       dropStoredMarker(REGATED.id, 'hold');
       dropStoredMarker(REGATED.id, 'unheld');
-      for (const file of regatedFiles(store!)) fs.rmSync(file, { recursive: true, force: true });
-      dropStoredRun(REGATED.id);
+      await takeBackRegated(store!, () => passTaken(page));
       fed(REGATED.id, 'gone');
     }
   },

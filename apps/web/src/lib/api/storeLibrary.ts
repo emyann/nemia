@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AgentList, AgentSource, LibraryAdd, McpServer, SkillList, WorkflowList } from 'objects';
-import { library, libraryAdds } from './objects.ts';
+import type { AgentList, AgentSource, McpServer, SkillList, WorkflowList } from 'objects';
+import { library, libraryAdds, skillUses } from './objects.ts';
 
 /** The kinds the store's library holds, in the order its page draws them. */
 export const LIBRARY_KINDS = ['Skill', 'Agent', 'McpServer', 'Workflow'] as const;
@@ -141,12 +141,43 @@ export const importAgent = async (file: string) => {
 };
 
 /**
- * What the factory `factory` has added from the library, each add with its state.
+ * One thing a factory has added from the library, named `<kind>.<name>`: whether it resolves, is shadowed by the factory's own or is
+ * missing, with the words that say why.
+ */
+export type FactoryAdd = { name: string; state: 'resolved' | 'shadowed' | 'missing'; shadowedBy: string | null; message: string | null };
+
+/** The state an add is said in, for the state of a skill's row. */
+const SKILL_ADD_STATE = { listed: 'resolved', missing: 'missing' } as const;
+
+/**
+ * What the factory `factory` has added from the library: its agents and MCP servers from its adds, and its library and Nemia's own skills
+ * from its skill list, each with its state.
  *
  * @param factory the factory's name
  */
 export const libraryAddsQuery = (factory: string) =>
-  queryOptions({ queryKey: ['library-adds', factory], queryFn: () => libraryAdds.list(factory) });
+  queryOptions({
+    queryKey: ['library-adds', factory],
+    queryFn: async () => {
+      const [adds, uses] = await Promise.all([libraryAdds.list(factory), skillUses.list(factory)]);
+      return [
+        ...adds.map((one) => ({
+          name: one.metadata.name,
+          state: one.status.state,
+          shadowedBy: one.status.shadowedBy ?? null,
+          message: one.status.message ?? null,
+        })),
+        ...uses
+          .filter((one) => one.status.chosen && (one.status.storedIn === 'library' || one.status.storedIn === 'builtin' || one.status.storedIn === null))
+          .map((one) => ({
+            name: `Skill.${one.metadata.name}`,
+            state: SKILL_ADD_STATE[one.status.state],
+            shadowedBy: null,
+            message: one.status.message ?? null,
+          })),
+      ] satisfies FactoryAdd[];
+    },
+  });
 
 /** An item of the library a factory adds: an agent, a skill or an MCP server; a workflow is attached, never added. */
 export type AddableItem = LibraryItem & { kind: Exclude<LibraryKind, 'Workflow'> };
@@ -160,18 +191,20 @@ const isAddable = (item: LibraryItem): item is AddableItem => item.kind !== 'Wor
  * @param items the store's library
  * @param adds what the factory has added
  */
-export const addable = (items: readonly LibraryItem[], adds: readonly LibraryAdd[]) => {
-  const added = new Set(adds.map((one) => one.metadata.name));
+export const addable = (items: readonly LibraryItem[], adds: readonly FactoryAdd[]) => {
+  const added = new Set(adds.map((one) => one.name));
   return items.filter(isAddable).filter((item) => !added.has(`${item.kind}.${item.name}`));
 };
 
 /**
- * The add of `item` to `factory`, named as the api names it, `<kind>.<name>`: a workflow is attached to a factory, never added.
+ * The add of `item` to `factory`: a skill is a row of its skill list that only a step or an agent that names it gets, the rest an add
+ * named `<kind>.<name>`; a workflow is attached to a factory, never added.
  *
  * @param factory the factory the item is added to
  * @param item the library item added
  */
-export const addToFactory = (factory: string, item: AddableItem) => libraryAdds.add(factory, `${item.kind}.${item.name}`);
+export const addToFactory = (factory: string, item: AddableItem) =>
+  item.kind === 'Skill' ? skillUses.put(factory, item.name, { gets: 'named' }) : libraryAdds.add(factory, `${item.kind}.${item.name}`);
 
 /**
  * The add `name` taken off the factory `factory`.
@@ -179,4 +212,5 @@ export const addToFactory = (factory: string, item: AddableItem) => libraryAdds.
  * @param factory the factory the add is taken off
  * @param name the add's name, `<kind>.<name>`
  */
-export const removeFromFactory = (factory: string, name: string) => libraryAdds.remove(factory, name);
+export const removeFromFactory = (factory: string, name: string) =>
+  name.startsWith('Skill.') ? skillUses.remove(factory, name.slice('Skill.'.length)) : libraryAdds.remove(factory, name);

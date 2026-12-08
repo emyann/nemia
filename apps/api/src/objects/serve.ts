@@ -30,6 +30,7 @@ import { type ApiEnv, type ApiRuntime, served } from '../layer.ts';
 import { cardsHandlers } from './cards.ts';
 import {
   libraryAddsHandlers,
+  skillUsesHandlers,
   factoriesHandlers,
   hiresHandlers,
   mcpServersHandlers,
@@ -197,6 +198,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
         factoriesHandlers,
         mcpServersHandlers,
         libraryAddsHandlers,
+        skillUsesHandlers,
         schedulesHandlers,
         triggersHandlers,
         hiresHandlers,

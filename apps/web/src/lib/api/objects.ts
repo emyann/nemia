@@ -76,6 +76,9 @@ import {
   ProgramList,
   LibraryAdd,
   LibraryAddList,
+  SkillUse,
+  SkillUseList,
+  type SkillUseSpec,
   type LabelEdit,
   Labelled,
   McpServer,
@@ -774,6 +777,21 @@ export const libraryAdds = {
   add: (namespace: string, name: string) => call((c) => c.libraryadds.put({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
   remove: (namespace: string, name: string) =>
     call((c) => c.libraryadds.delete({ params: { namespace, name } }), write(LibraryAdd, ADD_WRITTEN)),
+};
+
+/** What a skill's row may have done, and what to look at before sending it again. */
+const SKILL_USE_WRITTEN = "The change may be written: read the factory's skills again before sending it again.";
+
+/** A factory's list of the skills it uses, each a SkillUse named by its skill, with who gets it. */
+export const skillUses = {
+  list: (namespace: string) =>
+    everyPage((asked) =>
+      call((c) => c.skilluses.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(SkillUseList)),
+    ).then((l) => [...l.items]),
+  put: (namespace: string, name: string, spec: SkillUseSpec) =>
+    call((c) => c.skilluses.put({ params: { namespace, name }, payload: spec }), write(SkillUse, SKILL_USE_WRITTEN)),
+  remove: (namespace: string, name: string) =>
+    call((c) => c.skilluses.delete({ params: { namespace, name } }), write(SkillUse, SKILL_USE_WRITTEN)),
 };
 
 /** A factory's schedules, each named by its workflow. */

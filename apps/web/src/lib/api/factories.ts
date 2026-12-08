@@ -429,30 +429,6 @@ async function costed(name: string, change: (lines: Readonly<Record<string, numb
 export const clearCostLine = (name: string, workflow: string) =>
   costed(name, (lines) => Object.fromEntries(Object.entries(lines).filter(([key]) => key !== workflow)));
 
-/**
- * Turn the skill `skill` off for the factory `name`, or on again: the factory as it then reads. A run started from then on is offered it
- * to no session, and a step or an agent that names it still gets it. Rejects with a `WriteRefusal` in the package's words: no such factory,
- * a name that is no skill's, the default factory.
- * @param name The factory's name.
- * @param skill The skill's name.
- * @param off Whether it is turned off.
- */
-export const setSkillOff = (name: string, skill: string, off: boolean) =>
-  overridden(name, (was) =>
-    off ? { ...was, [skill]: 'off' as const } : Object.fromEntries(Object.entries(was).filter(([key]) => key !== skill)),
-  );
-
-/** The factory `name` read, its skill overrides changed by `change`, and written back at the version it was read at. */
-async function overridden(name: string, change: (was: Readonly<Record<string, 'off'>>) => Record<string, 'off'>) {
-  const read = await factories.get(name);
-  const { skillOverrides: _was, ...rest } = read.spec;
-  const skillOverrides = change(read.spec.skillOverrides ?? {});
-  return factories.put(name, {
-    metadata: { resourceVersion: read.metadata.resourceVersion },
-    spec: Object.keys(skillOverrides).length === 0 ? rest : { ...rest, skillOverrides },
-  });
-}
-
 /** The name of the hire into `step`, `<workflow>/<step>`: the two joined by a dot, the Hire's name. */
 const hireNamed = (step: string) => {
   const at = step.indexOf('/');

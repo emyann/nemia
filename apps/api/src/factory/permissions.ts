@@ -1,8 +1,8 @@
 /**
  * A factory's permissions, read whole (`GET /api/factories/<name>/permissions`, `nemia factory permissions`): the permission rules of the
  * settings files of its home and each volume (`factoryRulesOf`) with which sessions read each, and each step of each workflow the factory
- * runs — its agent, its fence, where its session starts (`stepStartsIn`), the skills it names and its MCP servers — with the skills every
- * run is offered (`volumeSkillsOf`, `skillReachOf`). Reads files and definitions only: it starts no server and no session.
+ * runs — its agent, its fence, where its session starts (`stepStartsIn`), the skills it names and its MCP servers — with the skills the
+ * factory's list gives to every run (`volumeSkillsOf`, `skillGetsOf`). Reads files and definitions only: it starts no server and no session.
  */
 import path from 'node:path';
 import {
@@ -15,12 +15,14 @@ import {
   Invalid,
   libraryVolumesOf,
   rulesHold,
-  skillReachOf,
+  readSkillList,
+  skillGetsOf,
   stepStartsIn,
   volumeSkillsOf,
   workedOn,
   type Factory,
   type RulesSource,
+  type SkillList,
 } from 'agent-orchestrator';
 import { toldLayers } from 'agent-orchestrator/run';
 import type { StepSpec } from 'agent-orchestrator/workflow';
@@ -32,24 +34,38 @@ import { loadedAt, loadedOf } from '../workflows/workflows.ts';
 const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /**
- * The skills offered to every run, and to the runs of each repository: the home's and the shared volumes' that are switched on, and each
- * repository's own (`skillReachOf`), less any the factory or its home turned off.
+ * The skills the factory's list gives to every run, and to the runs of each repository (`skillGetsOf`): the skills of its home and
+ * volumes with who gets each by its row or its starting value, less any its home's settings turn off, and the rows of skills held
+ * elsewhere (the library's, Nemia's own, its tree's).
+ * @param factory The factory.
+ * @param home The factory's home folder, or undefined where it has none.
+ * @param root The store's root, which holds the factory's list of skills.
  */
-function offeredOf(factory: Factory, home: string | undefined) {
+function offeredOf(factory: Factory, home: string | undefined, root: string) {
   const off = homeSkillsOff(home);
-  const turnedOff = (name: string) => off.has(name) || factory.skillOverrides?.[name] === 'off';
-  const reached = volumeSkillsOf(home, libraryVolumesOf(factory)).map((skill) => ({
-    skill,
-    reach: skillReachOf({ heldIn: skill.heldIn, switchedOn: skill.switchedOn, off: turnedOff(skill.name) }),
-  }));
-  const volumes = sorted(
-    reached.flatMap(({ skill, reach }) => (reach === 'its-repository' && skill.volume !== null ? [skill.volume] : [])),
-  );
+  let list: SkillList = {};
+  try {
+    list = readSkillList(root, factory.name);
+  } catch {
+    list = {};
+  }
+  const held = volumeSkillsOf(home, libraryVolumesOf(factory));
+  const given = [
+    ...held.map((skill) => {
+      const row = list[skill.name];
+      const gets = skillGetsOf({ storedIn: skill.heldIn, switchedOn: skill.switchedOn, chosen: row?.gets ?? null, homeOff: off.has(skill.name) });
+      return { name: skill.name, gets, repository: row?.repository ?? skill.volume };
+    }),
+    ...Object.entries(list)
+      .filter(([name]) => !held.some((skill) => skill.name === name))
+      .map(([name, row]) => ({ name, gets: row.gets, repository: row.repository ?? null })),
+  ];
+  const volumes = sorted(given.flatMap(({ gets, repository }) => (gets === 'one-repository' && repository !== null ? [repository] : [])));
   return {
-    everyRun: sorted(reached.flatMap(({ skill, reach }) => (reach === 'every-run' ? [skill.name] : []))),
+    everyRun: sorted(given.flatMap(({ name, gets }) => (gets === 'every-run' ? [name] : []))),
     byRepository: volumes.map((volume) => ({
       volume,
-      names: sorted(reached.flatMap(({ skill, reach }) => (reach === 'its-repository' && skill.volume === volume ? [skill.name] : []))),
+      names: sorted(given.flatMap(({ name, gets, repository }) => (gets === 'one-repository' && repository === volume ? [name] : []))),
     })),
   };
 }
@@ -122,7 +138,7 @@ export async function permissionsRead(s: Served, name: string) {
     home: home !== undefined,
     sources,
     rules,
-    offered: offeredOf(factory, home),
+    offered: offeredOf(factory, home, s.home),
     steps: folders.flatMap(({ workflow, folder }) =>
       'error' in folder ? [] : folder.steps.map((step) => stepOf(workflow, step, sources, home !== undefined)),
     ),

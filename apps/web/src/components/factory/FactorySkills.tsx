@@ -1,34 +1,42 @@
 /**
- * A factory's Skills page: one table with a row for each skill the factory reaches, once each — its name, where it is held (and in which
- * volume), which sessions are offered it, and a switch. A skill turned off here is offered to no session of the factory's runs; a step or
- * an agent that names it still gets it. A skill the factory's home turns off in its own settings is shown off and its switch is held:
- * the home changes by a proposal, not from here. Columns sort on a press of their heading.
+ * A factory's Skills page: one list with a row for each skill the factory uses, once each — its name, where it is stored (and in which
+ * volume), who gets it, and which agents and steps name it. Who gets it is a choice of three (every run, the runs in one repository, only
+ * where named) written to the factory's skill list; a run started from then on keeps what the list said, and a run in flight keeps what
+ * it began with. A skill whose folder is gone reads Missing, with the fix. A skill the factory's home turns off in its own settings is
+ * shown with its choice held: the home changes by a proposal, not from here.
  *
- * The switch writes the factory's record (`setSkillOff`, read then put at the version read), so a run started from then on keeps
- * what the record said, and a run in flight keeps what it began with.
+ * It stacks each row when the room is narrow and lays the rows out as a table when it is wide, by the room of its own container.
  */
-import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Body, Cell, Column, Label, Row, Skeleton, Switch, Table, TableBody, TableHeader } from '@/components/ui/ds';
-import { cn } from '@/components/ui/ds/utils';
-import { CutFrame, FRAMED_BOX, FRAMED_ROW, FRAMED_TABLE, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
+import type { SkillGets } from 'objects';
+import { Body, Label, Select, SelectItem, Skeleton, Tag } from '@/components/ui/ds';
+import { CutFrame, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { TrustTag } from '@/components/library/TrustTag';
 import { definitionLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
-import { setSkillOff } from '@/lib/api/factories';
-import { factorySkillTableQuery, type FactorySkillRow } from '@/lib/api/skills';
+import { factoriesQuery } from '@/lib/api/factories';
+import { factorySkillTableQuery, setSkillGets, type FactorySkillRow } from '@/lib/api/skills';
 
-/** How the table is sorted: the column's id and the way. */
-type SortDescriptor = { column: string; direction: 'ascending' | 'descending' };
+/** The three choices of who gets a skill, in the order the control lists them. */
+const GETS: readonly SkillGets[] = ['every-run', 'one-repository', 'named'];
 
-/** A column's heading, in the look's small caps. */
-const HEAD = 'uppercase';
+/** Who gets a skill, in words. */
+const getsWords = (gets: SkillGets) => {
+  switch (gets) {
+    case 'every-run':
+      return 'Every run';
+    case 'one-repository':
+      return 'Runs in one repository';
+    case 'named':
+      return 'Only where named';
+  }
+};
 
-/** Where a skill is held, in words, with its volume where a volume holds it. */
-const heldWords = (skill: Pick<FactorySkillRow, 'heldIn' | 'volume'>) => {
+/** Where a skill is stored, in words, with its volume where a volume holds it. */
+const storedWords = (skill: Pick<FactorySkillRow, 'storedIn' | 'volume'>) => {
   const volume = skill.volume ?? 'a volume';
-  switch (skill.heldIn) {
+  switch (skill.storedIn) {
     case 'home':
       return "The factory's home";
     case 'factory':
@@ -43,203 +51,215 @@ const heldWords = (skill: Pick<FactorySkillRow, 'heldIn' | 'volume'>) => {
       return 'Your library';
     case 'builtin':
       return "Nemia's own";
+    case null:
+      return 'Nowhere';
   }
 };
 
-/** Which sessions are offered a skill, in words: every run, the runs in its repository, or only the steps and agents that name it. */
-const reachWords = (skill: Pick<FactorySkillRow, 'reach' | 'volume' | 'usedBy'>) => {
-  switch (skill.reach) {
-    case 'every-run':
-      return 'Every run';
-    case 'its-repository':
-      return skill.volume === null ? 'Runs in its repository' : `Runs in ${skill.volume}`;
-    case 'named':
-      return skill.usedBy.length > 0 ? `Named by ${skill.usedBy.join(', ')}` : 'Only a step that names it';
-  }
-};
+/** Whether a repository stores the skill, so the runs that get it are that repository's and none is to be chosen. */
+const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.storedIn === 'repository' || skill.storedIn === 'dependency';
 
-/** The sort key of `skill` under the column `column`. */
-const keyOf = (skill: FactorySkillRow, column: string) =>
-  column === 'held'
-    ? heldWords(skill)
-    : column === 'reach'
-      ? reachWords(skill)
-      : column === 'on'
-        ? skill.off === null
-          ? '0'
-          : '1'
-        : skill.name;
+/** A column's heading, shown where the rows are laid out as a table. */
+const HEAD = 'hidden uppercase @3xl:block';
 
-/** `skills` sorted by `sort`, the name breaking a tie. */
-const sorted = (skills: readonly FactorySkillRow[], sort: SortDescriptor) =>
-  [...skills].sort((a, b) => {
-    const column = sort.column;
-    const by = keyOf(a, column).localeCompare(keyOf(b, column)) || a.name.localeCompare(b.name);
-    return sort.direction === 'descending' ? -by : by;
-  });
+/** The columns of a row, stacked in a narrow room and side by side in a wide one. */
+const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.8fr)_minmax(0,1.6fr)]';
 
-/** What the switch of a skill says it does: the reading beside it where the home turns the skill off. */
-const offNote = (skill: FactorySkillRow) => (skill.off === 'home' ? "Off in the home's settings" : null);
+/** What a change asks: the skill, who gets it, and the repository where one is chosen. */
+type Change = (name: string, gets: SkillGets, repository?: string) => void;
 
 /**
- * One skill's row: its name (linked to its page), where it is held, which sessions are offered it, and its switch,
- * held while a change is out (`pending`) and always where the home turns it off.
+ * One skill's row: its name (linked to its page where it is found), where it is stored, who gets it, and who names it. The choice is held
+ * while a change is out (`pending`) and always where the home turns the skill off.
  */
 function SkillRow({
   skill,
   factory,
+  repositories,
   pending,
-  onSwitch,
+  onChange,
 }: {
   skill: FactorySkillRow;
   factory: string;
+  repositories: readonly string[];
   pending: boolean;
-  onSwitch: (name: string, off: boolean) => void;
+  onChange: Change;
 }) {
-  const note = offNote(skill);
   const bare = skill.name.split('@')[0] ?? skill.name;
+  const needsRepository = skill.gets === 'one-repository' && !storedByRepository(skill);
   return (
-    <Row
-      id={skill.name}
+    <li
       data-factory-skill={skill.name}
-      data-skill-reach={skill.reach}
-      data-skill-off={skill.off ?? 'on'}
-      className={FRAMED_ROW}
+      data-skill-gets={skill.gets}
+      data-skill-state={skill.missing === null ? 'listed' : 'missing'}
+      className={`${COLUMNS} border-t border-outline-variant px-4 py-3 first:border-t-0`}
     >
-      <Cell className="py-2.5">
-        <span className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        {skill.origin === null ? (
+          <Body size="large" component="span" className="truncate font-medium">
+            {skill.name}
+          </Body>
+        ) : (
           <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full truncate font-medium">
             <Body size="large" component="span">
               {skill.name}
             </Body>
           </TextLink>
-          {skill.description !== null && (
-            <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
-              {skill.description}
-            </Body>
-          )}
-        </span>
-      </Cell>
-      <Cell data-skill-held>
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <Body size="medium" component="span">
-            {heldWords(skill)}
+        )}
+        {skill.description !== null && (
+          <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
+            {skill.description}
           </Body>
-          {skill.installed !== null && (
-            <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
-              {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
+        )}
+        {skill.missing !== null && (
+          <span className="flex min-w-0 flex-col items-start gap-1" data-skill-missing>
+            <Tag variant="tonal" color="error">
+              Missing
+            </Tag>
+            <Body size="small" component="span" className={`[overflow-wrap:anywhere] ${ink.failure}`}>
+              {skill.missing}
             </Body>
-          )}
-          {skill.installed?.catalog !== undefined && (
-            <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
-              <Body size="small" component="span" colorRole="on-surface-variant">
-                {`Catalog ${skill.installed.catalog.name}`}
-              </Body>
-              <TrustTag trust={skill.installed.catalog.trust} />
-            </span>
-          )}
-        </span>
-      </Cell>
-      <Cell data-skill-reaches>
+          </span>
+        )}
+      </div>
+      <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
+        <Label size="small" component="span" className="uppercase @3xl:hidden">
+          Stored in
+        </Label>
         <Body size="medium" component="span">
-          {reachWords(skill)}
+          {storedWords(skill)}
         </Body>
-      </Cell>
-      <Cell data-skill-on>
-        <span className="flex items-center gap-2">
-          <Switch
-            aria-label={`Offer ${bare} to sessions`}
-            data-skill-switch={skill.name}
-            isSelected={skill.off === null}
-            isDisabled={pending || skill.off === 'home'}
-            onChange={(on) => onSwitch(bare, !on)}
-          />
-          {note !== null && (
-            <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
-              {note}
+        {skill.installed !== null && (
+          <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
+            {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
+          </Body>
+        )}
+        {skill.installed?.catalog !== undefined && (
+          <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
+            <Body size="small" component="span" colorRole="on-surface-variant">
+              {`Catalog ${skill.installed.catalog.name}`}
             </Body>
-          )}
-        </span>
-      </Cell>
-    </Row>
+            <TrustTag trust={skill.installed.catalog.trust} />
+          </span>
+        )}
+      </div>
+      <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
+        <Label size="small" component="span" className="uppercase @3xl:hidden">
+          Who gets it
+        </Label>
+        <Select
+          aria-label={`Who gets ${bare}`}
+          value={skill.gets}
+          isDisabled={pending || skill.homeOff}
+          data-skill-select={skill.name}
+          className="w-full max-w-64"
+          onChange={(key) => {
+            const picked = GETS.find((one) => one === String(key));
+            if (picked === undefined) return;
+            onChange(skill.name, picked, picked === 'one-repository' && !storedByRepository(skill) ? (skill.repository ?? repositories[0]) : undefined);
+          }}
+        >
+          {GETS.map((one) => (
+            <SelectItem key={one} id={one} label={getsWords(one)} />
+          ))}
+        </Select>
+        {needsRepository && (
+          <Select
+            aria-label={`Repository that gets ${bare}`}
+            value={skill.repository}
+            isDisabled={pending || skill.homeOff}
+            data-skill-repository={skill.name}
+            className="w-full max-w-64"
+            onChange={(key) => onChange(skill.name, 'one-repository', String(key))}
+          >
+            {repositories.map((one) => (
+              <SelectItem key={one} id={one} label={one} />
+            ))}
+          </Select>
+        )}
+        {skill.homeOff && (
+          <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
+            Turned off in the home's settings
+          </Body>
+        )}
+      </div>
+      <div data-skill-named className="flex min-w-0 flex-col gap-0.5">
+        <Label size="small" component="span" className="uppercase @3xl:hidden">
+          Named by
+        </Label>
+        <Body size="medium" component="span" className="[overflow-wrap:anywhere]" colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}>
+          {skill.namedBy.length === 0 ? 'No agent or step' : skill.namedBy.join(', ')}
+        </Body>
+      </div>
+    </li>
   );
 }
 
 /**
- * The table of `skills` in a cut frame, sorted by the column last pressed (the name first), each row with its switch. A factory that
- * reaches no skill is told so. Exported for its stories.
+ * The skills of a factory in a cut frame, sorted by name, each row with its choice of who gets it. A factory that uses no skill is told
+ * so. Exported for its stories.
  */
 export function SkillsTable({
   skills,
   factory,
+  repositories = [],
   pending = false,
-  onSwitch,
+  onChange,
 }: {
   skills: readonly FactorySkillRow[];
   factory: string;
+  repositories?: readonly string[];
   pending?: boolean;
-  onSwitch: (name: string, off: boolean) => void;
+  onChange: Change;
 }) {
-  const [sort, setSort] = useState<SortDescriptor>({ column: 'skill', direction: 'ascending' });
   if (skills.length === 0)
     return (
       <Body size="medium" colorRole="on-surface-variant" data-skills-none>
-        This factory reaches no skill yet: a skill is a folder holding a SKILL.md, in the factory's home, a repository or a shared folder.
+        This factory uses no skill yet: a skill is a folder holding a SKILL.md, in the factory's home, a repository or a shared folder.
       </Body>
     );
+  const rows = [...skills].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <CutFrame size={24}>
-      <div data-table-box className={FRAMED_BOX}>
-        <Table
-          aria-label="Skills"
-          density="dense"
-          sortDescriptor={sort}
-          onSortChange={(next) => setSort({ column: String(next.column), direction: next.direction })}
-          className={cn('min-w-[640px] table-fixed', FRAMED_TABLE)}
-        >
-          <TableHeader>
-            <Column id="skill" isRowHeader allowsSorting className={HEAD}>
-              <Label size="small" component="span">
-                Skill
-              </Label>
-            </Column>
-            <Column id="held" allowsSorting className={cn(HEAD, 'w-[140px]')}>
-              <Label size="small" component="span">
-                Held in
-              </Label>
-            </Column>
-            <Column id="reach" allowsSorting className={cn(HEAD, 'w-[160px]')}>
-              <Label size="small" component="span">
-                Reaches
-              </Label>
-            </Column>
-            <Column id="on" allowsSorting className={cn(HEAD, 'w-[200px]')}>
-              <Label size="small" component="span">
-                On
-              </Label>
-            </Column>
-          </TableHeader>
-          <TableBody>
-            {sorted(skills, sort).map((skill) => (
-              <SkillRow key={skill.name} skill={skill} factory={factory} pending={pending} onSwitch={onSwitch} />
+    <div className="@container min-w-0">
+      <CutFrame size={24}>
+        <div data-table-box>
+          <div role="presentation" className={`${COLUMNS} border-b border-outline-variant px-4 py-2`}>
+            <Label size="small" component="span" className={HEAD}>
+              Skill
+            </Label>
+            <Label size="small" component="span" className={HEAD}>
+              Stored in
+            </Label>
+            <Label size="small" component="span" className={HEAD}>
+              Who gets it
+            </Label>
+            <Label size="small" component="span" className={HEAD}>
+              Named by
+            </Label>
+          </div>
+          <ul aria-label="Skills" className="flex flex-col">
+            {rows.map((skill) => (
+              <SkillRow key={skill.name} skill={skill} factory={factory} repositories={repositories} pending={pending} onChange={onChange} />
             ))}
-          </TableBody>
-        </Table>
-      </div>
-    </CutFrame>
+          </ul>
+        </div>
+      </CutFrame>
+    </div>
   );
 }
 
 /**
- * A factory's Skills page: the table of every skill it reaches, with the switch that turns one off for its runs. A refusal of the write
- * is shown in the api's own words, the record as it was.
+ * A factory's Skills page: the list of every skill it uses, with the choice of who gets each. A refusal of the write is shown in the
+ * api's own words, the list as it was.
  */
 export function FactorySkills({ name }: { name: string }) {
   const queryClient = useQueryClient();
   const query = factorySkillTableQuery(name);
   const { data, error } = useQuery(query);
+  const factories = useQuery(factoriesQuery);
+  const repositories = (factories.data?.find((f) => f.name === name)?.volumes ?? []).flatMap((v) => (v.readOnly || v.name === null ? [] : [v.name]));
   const change = useMutation({
-    mutationFn: ({ skill, off }: { skill: string; off: boolean }) => setSkillOff(name, skill, off),
+    mutationFn: ({ skill, gets, repository }: { skill: string; gets: SkillGets; repository?: string }) => setSkillGets(name, skill, gets, repository),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['skills'] }),
   });
   const skills = data ?? [];
@@ -249,18 +269,18 @@ export function FactorySkills({ name }: { name: string }) {
         <Plate count={skills.length} title="Skills" hue="alive" quiet={skills.length === 0} />
       </div>
       <Body size="medium" colorRole="on-surface-variant" data-skills-told>
-        Every skill this factory reaches, once each. A skill turned off is offered to no session of a run started from now on; a step or an
-        agent that names it still gets it. Skills of the factory's home and of a shared folder are offered to every run; a repository's, to
-        the runs in it.
+        Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a step
+        or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves.
       </Body>
       {data ? (
         <SkillsTable
           skills={skills}
           factory={name}
+          repositories={repositories}
           pending={change.isPending}
-          onSwitch={(skill, off) => {
+          onChange={(skill, gets, repository) => {
             change.reset();
-            change.mutate({ skill, off });
+            change.mutate({ skill, gets, ...(repository === undefined ? {} : { repository }) });
           }}
         />
       ) : error instanceof Error ? (

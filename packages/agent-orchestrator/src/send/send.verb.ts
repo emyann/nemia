@@ -17,7 +17,7 @@ import { RunId } from '../record/record.model.ts';
 import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { CardName } from '../inbox/inbox.model.ts';
-import { parseInboxCard } from '../inbox/index.ts';
+import { parseInboxCard, sendBackStep } from '../inbox/index.ts';
 import { cardFilesAt, workflowPlace } from '../inbox/place.store.ts';
 import { startRun } from '../start/start.verb.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
@@ -28,7 +28,6 @@ import { conditionOf } from '../route/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { found } from '../tick/told.verb.ts';
 import { withKey } from '../frontmatter/frontmatter.ts';
-import { sendBackStep } from '../runs/card-claim.ts';
 import type { Verdict } from '../check/index.ts';
 import { partsOf, partsProblem, type Part } from '../parts/parts.ts';
 

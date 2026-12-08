@@ -3,7 +3,6 @@
  * door (`replaceCard`), refused as `cardWriteRefusal` says.
  * A verb: Effect programs over the Card and Run doors.
  */
-import { holdsItsCard } from '../inbox/card-work.ts';
 import { modelsText } from '../start/index.ts';
 import { Effect } from 'effect';
 import { type CardFileRef, type CardWrite, DEFAULT_NAMESPACE } from 'objects';
@@ -24,6 +23,7 @@ import {
   cardWorkflowRefusal,
   afterLine,
   fromLine,
+  holdsItsCard,
   inboxNameRefusal,
   parseInboxCard,
   startedRefusal,

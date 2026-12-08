@@ -4,7 +4,6 @@
  * unread — the digest of the plan a person previewed (`planDigest`), and the render staged as the factory's base and tree
  * (`stageAdoption`). The judgement is `adopt.ts`'s; the verbs, `adopt.verb.ts`'s.
  */
-import { holdsItsCard } from '../inbox/card-work.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -12,7 +11,7 @@ import { Effect } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { parseInboxCard } from '../inbox/index.ts';
+import { holdsItsCard, parseInboxCard } from '../inbox/index.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';

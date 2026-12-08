@@ -5,7 +5,7 @@
  */
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
 import type { ReachOf, SentBackByOf, WorkRun } from '../../contracts/card-work.contract.ts';
-import { sentBack } from '../runs/card-claim.ts';
+import { sentBack } from './card-claim.ts';
 
 /**
  * One step of the work of `card` (proved by contracts/card-work.contract.ts): the runs of `runs` started from it that have not sent it

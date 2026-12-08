@@ -75,7 +75,7 @@ import {
 import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
-import { claimOnStart } from './card-claim.ts';
+import { claimOnStart } from '../inbox/index.ts';
 import { cardIn, claimedBy, claimOf, claimsHeld, releasedClaim } from './claims.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import {

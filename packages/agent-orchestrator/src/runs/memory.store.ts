@@ -38,7 +38,7 @@ import type { Labels } from '../labels/labels.ts';
 import type { Actor } from 'objects';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { CardClaim } from '../../contracts/card-claim.contract.ts';
-import { claimOnStart } from './card-claim.ts';
+import { claimOnStart } from '../inbox/index.ts';
 import { RunDoor, cardStartedTwice, childStartedTwice, runDoorOver, runTaken, type RunsLayer } from './runs.store.ts';
 
 /** Where the stand-in says a run's files are: the root its paths are named under, as the files' are under `WF_ROOT`. */

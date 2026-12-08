@@ -1,5 +1,5 @@
 /**
- * A card's claim (agent-orchestrator, src/runs/card-claim.ts): the one record that says which run holds a card, at
+ * A card's claim (agent-orchestrator, src/inbox/card-claim.ts): the one record that says which run holds a card, at
  * `/registry/claims/<card>`, written by the Run door alone. A run started from a card takes its claim in the transaction that makes its
  * record (`create`); a card node of that run sends the card back by releasing it (`release`), the record left saying which run held it;
  * a later start from the card takes a released claim over; forgetting the run that a claim names removes it. Whether a card is started
@@ -45,7 +45,7 @@ const sentBackSpec = spec<(run: ClaimedRun, claim: CardClaim | null) => boolean>
 });
 
 /**
- * `sentBack`'s type, which src/runs/card-claim.ts takes: whether a run started from a card sent that card back, read from the card's claim
+ * `sentBack`'s type, which src/inbox/card-claim.ts takes: whether a run started from a card sent that card back, read from the card's claim
  * (null where the card has none). A run that sent its card back stays in the card's history (`sentBackBy`) and is no longer its work.
  */
 export type SentBack = Implementation<typeof sentBackSpec>;
@@ -73,7 +73,7 @@ const claimOnStartSpec = spec<(held: CardClaim | null) => ClaimOnStart>({
   },
 });
 
-/** `claimOnStart`'s type, which src/runs/card-claim.ts takes and both run stores' `create` follow. */
+/** `claimOnStart`'s type, which src/inbox/card-claim.ts takes and both run stores' `create` follow. */
 export type ClaimOnStartOf = Implementation<typeof claimOnStartSpec>;
 
 /**

@@ -255,22 +255,22 @@ async function cardSays(page: Page, run: WaitingRun) {
   );
 }
 
-/** Where a card's button stands against its rail, and how far its right edge is from the foot's. */
+/** Whether a card's button stands under its rail, and how far its right edge is from the foot's. */
 const footOf = (card: Locator) =>
   card.locator('[data-foot]').evaluate((foot) => {
     const [rail, button] = ['[data-run-steps]', 'a[data-cut-button]'].map((part) => foot.querySelector(part)!.getBoundingClientRect());
     return {
-      beside: button.top < rail.bottom && button.bottom > rail.top,
+      below: Math.round(button.top) >= Math.round(rail.bottom),
       fromRight: Math.round(foot.getBoundingClientRect().right - button.right),
     };
-  }) satisfies Promise<{ beside: boolean; fromRight: number }>;
+  }) satisfies Promise<{ below: boolean; fromRight: number }>;
 
 /** A window wider than the visit's, where the cards stand two side by side. */
 const WIDE = 1680;
 
 /**
- * The button of every card stands at the card's right, beside its rail, in the window the visit is in and in one `WIDE` across. The
- * foot of `run`'s card is photographed at each width, and the window put back.
+ * The buttons of every card stand on a row of their own under its rail, at the card's right, in the window the visit is in and in one
+ * `WIDE` across. The foot of `run`'s card is photographed at each width, and the window put back.
  */
 async function footAtRight(page: Page, open: OpenRuns, run: WaitingRun) {
   const size = page.viewportSize() ?? { width: 1280, height: 800 };
@@ -282,12 +282,14 @@ async function footAtRight(page: Page, open: OpenRuns, run: WaitingRun) {
       await page.setViewportSize({ width, height: size.height });
       await expectNone(async () => {
         const at = await footOf(cardOf(page, run.id));
-        return at.beside && at.fromRight === 0 ? null : JSON.stringify(at);
-      }, `${width} wide, the button of ${run.id}'s card is beside its rail, at the card's right`);
+        return at.below && at.fromRight === 0 ? null : JSON.stringify(at);
+      }, `${width} wide, the button of ${run.id}'s card is under its rail, at the card's right`);
       for (const other of open.waiting) {
         const at = await footOf(cardOf(page, other.id));
-        if (at.fromRight !== 0)
-          throw new Refused(`${width} wide, the button of ${other.id}'s card is at the card's right — ${JSON.stringify(at)}`);
+        if (!at.below || at.fromRight !== 0)
+          throw new Refused(
+            `${width} wide, the button of ${other.id}'s card is under its rail, at the card's right — ${JSON.stringify(at)}`,
+          );
       }
       const foot = cardOf(page, run.id).locator('[data-foot]');
       await foot.scrollIntoViewIfNeeded();

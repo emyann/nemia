@@ -25,7 +25,7 @@ import path from 'node:path';
 import { Schema } from 'effect';
 import { LIBRARY_ADD_KINDS, PluginLeft, SKILL_SOURCE_TYPES } from 'objects';
 import { factoryNameRefusal } from '../factory/factory.ts';
-import { readJson } from './json.store.ts';
+import { readJson } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';

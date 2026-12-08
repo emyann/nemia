@@ -143,6 +143,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
   'src/frozen/files.store.ts': [],
   'src/frozen/former.store.ts': ['src/frozen/files.store.ts', 'src/record/record.store.ts'],
   'src/skills/read.store.ts': [],
+  'src/skills/skill-list.store.ts': ['src/record/record.store.ts', 'src/whole-file/whole-file.store.ts', 'src/skills/read.store.ts'],
   'src/meter/tally.store.ts': [],
   'src/config/config.store.ts': [],
   'src/whole-file/whole-file.store.ts': [],

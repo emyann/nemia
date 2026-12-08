@@ -13,7 +13,7 @@ import { SKILL_GETS, type SkillGets } from 'objects';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
-import { readJson } from '../library/json.store.ts';
+import { readJson } from '../record/record.store.ts';
 import { SKILLS_FOLDER } from '../step/step.ts';
 import { BUILTIN_SKILLS } from './read.store.ts';
 

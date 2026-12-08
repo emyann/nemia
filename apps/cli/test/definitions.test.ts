@@ -243,7 +243,7 @@ test("`nemia get -A` lists the library with who adds each item, prints one item 
   assert.match(wrong.err, /nemia library add/);
 });
 
-test("`nemia skills use` says who gets a library skill in a factory and `skills drop` forgets the row, read back with `get skilluses`; a word for who that is none of the three exits 2", async () => {
+test('`nemia skills use` says who gets a library skill in a factory and `skills drop` forgets the row, read back with `get skilluses`; a word for who that is none of the three exits 2', async () => {
   const used = ok(await store.nemia(['skills', 'use', 'tidy', '--gets', 'named', '--factory', 'elsewhere']), 'skills use');
   assert.match(used, /^tidy in elsewhere: named, stored in library, listed/);
   assert.match(ok(await store.nemia(['get', 'skilluses', '-n', 'elsewhere']), 'get skilluses'), /^tidy +named +library/m);

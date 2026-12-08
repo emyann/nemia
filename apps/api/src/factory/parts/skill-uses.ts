@@ -44,7 +44,8 @@ const missingFix = (namespace: string, name: string, remembered: boolean) =>
     : `An agent or a step of ${namespace} names ${name}, which is found nowhere: install it with nemia skills add <source> and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take its name off the skills line.`;
 
 /**
- * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an agent or
+ * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
+ * agent or
  * a step names that are found nowhere, each by name.
  * @param s The request's services, placed in the factory.
  * @param namespace The factory's name, `default` among them.
@@ -64,27 +65,29 @@ async function rowsOf(s: Served, namespace: string) {
   ].sort();
   const file = path.join(s.home, 'factories', namespace, 'skills.json');
   const born = fs.statSync(file, { throwIfNoEntry: false })?.mtime.toISOString() ?? new Date(0).toISOString();
+  const startOf = (held: ReturnType<typeof found.get>) =>
+    held === undefined ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
+  const getsOf = (held: ReturnType<typeof found.get>, chosen: SkillGets | null, name: string) =>
+    held === undefined
+      ? (chosen ?? 'named')
+      : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen, homeOff: off.has(name) });
   return names.flatMap((name) => {
-    const held = found.get(name) ?? null;
+    const held = found.get(name);
     const row = list[name];
     const namedBy = namers.filter(({ skills }) => skills.includes(name)).map(({ by, name: who }) => ({ by, name: who }));
     const state = skillUseStateOf({ storedIn: held?.heldIn ?? null, remembered: row !== undefined, named: namedBy.length > 0 });
     if (state === 'absent') return [];
-    const start: SkillGets =
-      held === null ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
-    const gets: SkillGets =
-      held === null ? (row?.gets ?? 'named') : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: row?.gets ?? null, homeOff: off.has(name) });
     return [
       {
         apiVersion: API_VERSION,
         kind: 'SkillUse',
         metadata: { name, namespace, creationTimestamp: born, resourceVersion: '' },
-        spec: { gets: row?.gets ?? start, ...(row?.repository !== undefined && { repository: row.repository }) },
+        spec: { gets: row?.gets ?? startOf(held), ...(row?.repository !== undefined && { repository: row.repository }) },
         status: {
           state: state === 'missing' ? 'missing' : 'listed',
           storedIn: held?.heldIn ?? null,
           volume: held?.volume ?? null,
-          gets,
+          gets: getsOf(held, row?.gets ?? null, name),
           chosen: row !== undefined,
           homeOff: off.has(name),
           namedBy,
@@ -96,7 +99,13 @@ async function rowsOf(s: Served, namespace: string) {
 }
 
 /** Judges a put or a delete of the row `name`: refused as the package says, answered Missing or Invalid. */
-async function judged(s: Served, route: string, namespace: string, name: string, write: { does: 'put'; spec: SkillUseSpec } | { does: 'delete' }) {
+async function judged(
+  s: Served,
+  route: string,
+  namespace: string,
+  name: string,
+  write: { does: 'put'; spec: SkillUseSpec } | { does: 'delete' },
+) {
   const found = (await skillsFoundIn(s)).get(name) ?? null;
   const list: SkillList = readSkillList(s.home, namespace);
   const repository = write.does === 'put' ? (write.spec.repository ?? null) : null;
@@ -110,14 +119,18 @@ async function judged(s: Served, route: string, namespace: string, name: string,
     repositoryKnown: known,
   });
   if (refused === null) return found;
-  throw refused.kind === 'Missing' ? new Missing({ error: `${route}: ${refused.message}` }) : new Invalid({ error: `${route}: ${refused.message}` });
+  throw refused.kind === 'Missing'
+    ? new Missing({ error: `${route}: ${refused.message}` })
+    : new Invalid({ error: `${route}: ${refused.message}` });
 }
 
 /** The row `name` as it reads now, or Missing for a name no row has. */
 async function rowNamed(s: Served, namespace: string, name: string, route: string) {
   const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
   if (row === undefined)
-    throw new Missing({ error: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.` });
+    throw new Missing({
+      error: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
+    });
   return row;
 }
 
@@ -143,7 +156,10 @@ export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
         const route = routeOf('PUT', namespace, name);
         factoryNamed(route, namespace);
         await judged(s, route, namespace, name, { does: 'put', spec: payload });
-        putSkillUse(s.home, namespace, name, { gets: payload.gets, ...(payload.repository !== undefined && { repository: payload.repository }) });
+        putSkillUse(s.home, namespace, name, {
+          gets: payload.gets,
+          ...(payload.repository !== undefined && { repository: payload.repository }),
+        });
         return rowNamed(s, namespace, name, route);
       }),
     )

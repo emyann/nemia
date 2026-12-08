@@ -2,7 +2,15 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, Select, SelectItem, Tag } from '@/components/ui/ds';
-import { addable, addToFactory, type AddableItem, type FactoryAdd, libraryAddsQuery, libraryQuery, removeFromFactory } from '../../lib/api/storeLibrary.ts';
+import {
+  addable,
+  addToFactory,
+  type AddableItem,
+  type FactoryAdd,
+  libraryAddsQuery,
+  libraryQuery,
+  removeFromFactory,
+} from '../../lib/api/storeLibrary.ts';
 import { Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 

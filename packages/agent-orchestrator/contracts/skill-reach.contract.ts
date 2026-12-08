@@ -66,7 +66,8 @@ const skillGetsSpec = spec<(skill: SkillGetsInput) => SkillGets>({
         s.homeOff || s.chosen !== null || s.storedIn !== 'shared' || !s.switchedOn || output === 'every-run',
     },
     repositoryItsRuns: {
-      description: "With no row, a repository's skills, and those its dependencies ship, are given to the runs in it where its switch is on",
+      description:
+        "With no row, a repository's skills, and those its dependencies ship, are given to the runs in it where its switch is on",
       condition: ({ input: [s], output }) =>
         s.homeOff ||
         s.chosen !== null ||
@@ -149,8 +150,7 @@ const skillUseStateSpec = spec<(skill: SkillUseInput) => SkillUseShown>({
     },
     outsideUnaddedAbsent: {
       description: "A library or Nemia's own skill nobody added or names is no row",
-      condition: ({ input: [s], output }) =>
-        s.storedIn === null || !outside(s.storedIn) || s.remembered || s.named || output === 'absent',
+      condition: ({ input: [s], output }) => s.storedIn === null || !outside(s.storedIn) || s.remembered || s.named || output === 'absent',
     },
     goneRememberedMissing: {
       description: 'A name the list has a row of, or that an agent or a step gives, whose skill is found nowhere, is missing',

@@ -33,7 +33,10 @@ export default {
       const row = page.locator(`[data-factory-skill="${name}"]`);
       await row.getByRole('button', { name: /^Who gets/ }).click();
       await page.getByRole('option', { name: 'Only where named' }).click();
-      await expectVisible(page.locator(`[data-factory-skill="${name}"][data-skill-gets="named"]`), `${name}, set to Only where named, reads so`);
+      await expectVisible(
+        page.locator(`[data-factory-skill="${name}"][data-skill-gets="named"]`),
+        `${name}, set to Only where named, reads so`,
+      );
       await page.reload({ waitUntil: 'load' });
       await idle(page);
       await expectVisible(

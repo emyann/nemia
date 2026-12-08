@@ -40,7 +40,9 @@ const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 const BUILTIN_SOURCE = 'nemia';
 
 /** One add as the file holds it. */
-const AddSchema = Schema.StructWithRest(Schema.Struct({ kind: Schema.Literals([...LIBRARY_ADD_KINDS, 'Skill']), name: Schema.String }), [...REST]);
+const AddSchema = Schema.StructWithRest(Schema.Struct({ kind: Schema.Literals([...LIBRARY_ADD_KINDS, 'Skill']), name: Schema.String }), [
+  ...REST,
+]);
 
 /** A factory's adds as the file holds them. */
 const AddsSchema = Schema.StructWithRest(Schema.Struct({ adds: Schema.Array(AddSchema) }), [...REST]);

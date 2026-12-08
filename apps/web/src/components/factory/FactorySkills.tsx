@@ -68,10 +68,151 @@ const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,2fr)_
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
 
+/** The name of a skill, linked to its page where it is found, with what it is for and, where it is missing, the tag and the fix. */
+function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string }) {
+  const bare = skill.name.split('@')[0] ?? skill.name;
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      {skill.origin === null ? (
+        <Body size="large" component="span" className="truncate font-medium">
+          {skill.name}
+        </Body>
+      ) : (
+        <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full truncate font-medium">
+          <Body size="large" component="span">
+            {skill.name}
+          </Body>
+        </TextLink>
+      )}
+      {skill.description !== null && (
+        <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
+          {skill.description}
+        </Body>
+      )}
+      {skill.missing !== null && (
+        <span className="flex min-w-0 flex-col items-start gap-1" data-skill-missing>
+          <Tag variant="tonal" color="error">
+            Missing
+          </Tag>
+          <Body size="small" component="span" className={`[overflow-wrap:anywhere] ${ink.failure}`}>
+            {skill.missing}
+          </Body>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Where a skill is stored, and where it was installed from and what it is pinned to, where it was installed from a source. */
+function StoredCell({ skill }: { skill: FactorySkillRow }) {
+  return (
+    <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
+        Stored in
+      </Label>
+      <Body size="medium" component="span">
+        {storedWords(skill)}
+      </Body>
+      {skill.installed !== null && (
+        <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
+          {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
+        </Body>
+      )}
+      {skill.installed?.catalog !== undefined && (
+        <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
+          <Body size="small" component="span" colorRole="on-surface-variant">
+            {`Catalog ${skill.installed.catalog.name}`}
+          </Body>
+          <TrustTag trust={skill.installed.catalog.trust} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** The agents and steps that name a skill, or that none does. */
+function NamedCell({ skill }: { skill: FactorySkillRow }) {
+  return (
+    <div data-skill-named className="flex min-w-0 flex-col gap-0.5">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
+        Named by
+      </Label>
+      <Body
+        size="medium"
+        component="span"
+        className="[overflow-wrap:anywhere]"
+        colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}
+      >
+        {skill.namedBy.length === 0 ? 'No agent or step' : skill.namedBy.join(', ')}
+      </Body>
+    </div>
+  );
+}
+
 /**
- * One skill's row: its name (linked to its page where it is found), where it is stored, who gets it, and who names it. The choice is held
+ * The choice of who gets a skill, and the repository's choice under it where the skill is given to one repository and none stores it. Held
  * while a change is out (`pending`) and always where the home turns the skill off.
  */
+function GetsCell({
+  skill,
+  repositories,
+  pending,
+  onChange,
+}: {
+  skill: FactorySkillRow;
+  repositories: readonly string[];
+  pending: boolean;
+  onChange: Change;
+}) {
+  const bare = skill.name.split('@')[0] ?? skill.name;
+  const needsRepository = skill.gets === 'one-repository' && !storedByRepository(skill);
+  const held = pending || skill.homeOff;
+  return (
+    <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
+      <Label size="small" component="span" className="uppercase @3xl:hidden">
+        Who gets it
+      </Label>
+      <Select
+        aria-label={`Who gets ${bare}`}
+        value={skill.gets}
+        isDisabled={held}
+        data-skill-select={skill.name}
+        className="w-full max-w-64"
+        onChange={(key) => {
+          const picked = GETS.find((one) => one === String(key));
+          if (picked === undefined) return;
+          const asks = picked === 'one-repository' && !storedByRepository(skill);
+          onChange(skill.name, picked, asks ? (skill.repository ?? repositories[0]) : undefined);
+        }}
+      >
+        {GETS.map((one) => (
+          <SelectItem key={one} id={one} label={getsWords(one)} />
+        ))}
+      </Select>
+      {needsRepository && (
+        <Select
+          aria-label={`Repository that gets ${bare}`}
+          value={skill.repository}
+          isDisabled={held}
+          data-skill-repository={skill.name}
+          className="w-full max-w-64"
+          onChange={(key) => onChange(skill.name, 'one-repository', String(key))}
+        >
+          {repositories.map((one) => (
+            <SelectItem key={one} id={one} label={one} />
+          ))}
+        </Select>
+      )}
+      {skill.homeOff && (
+        <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
+          Turned off in the home's settings
+        </Body>
+      )}
+    </div>
+  );
+}
+
+/** One skill's row: its name, where it is stored, who gets it, and who names it. */
 function SkillRow({
   skill,
   factory,
@@ -85,8 +226,6 @@ function SkillRow({
   pending: boolean;
   onChange: Change;
 }) {
-  const bare = skill.name.split('@')[0] ?? skill.name;
-  const needsRepository = skill.gets === 'one-repository' && !storedByRepository(skill);
   return (
     <li
       data-factory-skill={skill.name}
@@ -94,103 +233,10 @@ function SkillRow({
       data-skill-state={skill.missing === null ? 'listed' : 'missing'}
       className={`${COLUMNS} border-t border-outline-variant px-4 py-3 first:border-t-0`}
     >
-      <div className="flex min-w-0 flex-col gap-0.5">
-        {skill.origin === null ? (
-          <Body size="large" component="span" className="truncate font-medium">
-            {skill.name}
-          </Body>
-        ) : (
-          <TextLink {...definitionLink('skill', skill.origin, bare, { factory })} className="block w-fit max-w-full truncate font-medium">
-            <Body size="large" component="span">
-              {skill.name}
-            </Body>
-          </TextLink>
-        )}
-        {skill.description !== null && (
-          <Body size="small" component="span" colorRole="on-surface-variant" className="truncate">
-            {skill.description}
-          </Body>
-        )}
-        {skill.missing !== null && (
-          <span className="flex min-w-0 flex-col items-start gap-1" data-skill-missing>
-            <Tag variant="tonal" color="error">
-              Missing
-            </Tag>
-            <Body size="small" component="span" className={`[overflow-wrap:anywhere] ${ink.failure}`}>
-              {skill.missing}
-            </Body>
-          </span>
-        )}
-      </div>
-      <div data-skill-stored className="flex min-w-0 flex-col gap-0.5">
-        <Label size="small" component="span" className="uppercase @3xl:hidden">
-          Stored in
-        </Label>
-        <Body size="medium" component="span">
-          {storedWords(skill)}
-        </Body>
-        {skill.installed !== null && (
-          <Body size="small" component="span" colorRole="on-surface-variant" data-skill-installed className="break-words">
-            {`From ${skill.installed.source} at ${skill.installed.commit.slice(0, 7)}${skill.installed.edited ? ' · edited' : ''}`}
-          </Body>
-        )}
-        {skill.installed?.catalog !== undefined && (
-          <span data-skill-catalog={skill.installed.catalog.name} className="flex items-center gap-1.5">
-            <Body size="small" component="span" colorRole="on-surface-variant">
-              {`Catalog ${skill.installed.catalog.name}`}
-            </Body>
-            <TrustTag trust={skill.installed.catalog.trust} />
-          </span>
-        )}
-      </div>
-      <div data-skill-gets-control className="flex min-w-0 flex-col gap-1">
-        <Label size="small" component="span" className="uppercase @3xl:hidden">
-          Who gets it
-        </Label>
-        <Select
-          aria-label={`Who gets ${bare}`}
-          value={skill.gets}
-          isDisabled={pending || skill.homeOff}
-          data-skill-select={skill.name}
-          className="w-full max-w-64"
-          onChange={(key) => {
-            const picked = GETS.find((one) => one === String(key));
-            if (picked === undefined) return;
-            onChange(skill.name, picked, picked === 'one-repository' && !storedByRepository(skill) ? (skill.repository ?? repositories[0]) : undefined);
-          }}
-        >
-          {GETS.map((one) => (
-            <SelectItem key={one} id={one} label={getsWords(one)} />
-          ))}
-        </Select>
-        {needsRepository && (
-          <Select
-            aria-label={`Repository that gets ${bare}`}
-            value={skill.repository}
-            isDisabled={pending || skill.homeOff}
-            data-skill-repository={skill.name}
-            className="w-full max-w-64"
-            onChange={(key) => onChange(skill.name, 'one-repository', String(key))}
-          >
-            {repositories.map((one) => (
-              <SelectItem key={one} id={one} label={one} />
-            ))}
-          </Select>
-        )}
-        {skill.homeOff && (
-          <Body size="small" component="span" colorRole="on-surface-variant" data-skill-note>
-            Turned off in the home's settings
-          </Body>
-        )}
-      </div>
-      <div data-skill-named className="flex min-w-0 flex-col gap-0.5">
-        <Label size="small" component="span" className="uppercase @3xl:hidden">
-          Named by
-        </Label>
-        <Body size="medium" component="span" className="[overflow-wrap:anywhere]" colorRole={skill.namedBy.length === 0 ? 'on-surface-variant' : undefined}>
-          {skill.namedBy.length === 0 ? 'No agent or step' : skill.namedBy.join(', ')}
-        </Body>
-      </div>
+      <NameCell skill={skill} factory={factory} />
+      <StoredCell skill={skill} />
+      <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
+      <NamedCell skill={skill} />
     </li>
   );
 }
@@ -239,7 +285,14 @@ export function SkillsTable({
           </div>
           <ul aria-label="Skills" className="flex flex-col">
             {rows.map((skill) => (
-              <SkillRow key={skill.name} skill={skill} factory={factory} repositories={repositories} pending={pending} onChange={onChange} />
+              <SkillRow
+                key={skill.name}
+                skill={skill}
+                factory={factory}
+                repositories={repositories}
+                pending={pending}
+                onChange={onChange}
+              />
             ))}
           </ul>
         </div>
@@ -257,9 +310,12 @@ export function FactorySkills({ name }: { name: string }) {
   const query = factorySkillTableQuery(name);
   const { data, error } = useQuery(query);
   const factories = useQuery(factoriesQuery);
-  const repositories = (factories.data?.find((f) => f.name === name)?.volumes ?? []).flatMap((v) => (v.readOnly || v.name === null ? [] : [v.name]));
+  const repositories = (factories.data?.find((f) => f.name === name)?.volumes ?? []).flatMap((v) =>
+    v.readOnly || v.name === null ? [] : [v.name],
+  );
   const change = useMutation({
-    mutationFn: ({ skill, gets, repository }: { skill: string; gets: SkillGets; repository?: string }) => setSkillGets(name, skill, gets, repository),
+    mutationFn: ({ skill, gets, repository }: { skill: string; gets: SkillGets; repository?: string }) =>
+      setSkillGets(name, skill, gets, repository),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['skills'] }),
   });
   const skills = data ?? [];
@@ -269,8 +325,8 @@ export function FactorySkills({ name }: { name: string }) {
         <Plate count={skills.length} title="Skills" hue="alive" quiet={skills.length === 0} />
       </div>
       <Body size="medium" colorRole="on-surface-variant" data-skills-told>
-        Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a step
-        or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves.
+        Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a
+        step or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves.
       </Body>
       {data ? (
         <SkillsTable

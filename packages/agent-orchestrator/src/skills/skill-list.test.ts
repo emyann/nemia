@@ -12,7 +12,7 @@ import { factoriesNow } from '../../testing.ts';
 import { TEAM } from '../../test/team.ts';
 import { libraryAddsFile, readLibraryAdds } from '../library/library.store.ts';
 import { skillListsWritten } from './skill-list.verb.ts';
-import { putSkillUse, readSkillList, skillListFile } from './skill-list.store.ts';
+import { dropSkillUse, putSkillUse, readSkillList, skillListFile, skillOverridesFolded } from './skill-list.store.ts';
 
 /** A store whose library is a copy of the tests' team, with a library skill `tidy` a step names. */
 const store = () => {
@@ -46,14 +46,31 @@ test("a row someone chose is kept by the pass, and one it wrote is the person's 
   assert.deepEqual(readSkillList(home, 'default').tidy, { gets: 'every-run' });
 });
 
-test("the Skill items an earlier release kept in library.json are taken into the list, and the file keeps its other adds", () => {
+test('the Skill items an earlier release kept in library.json are taken into the list, and the file keeps its other adds', () => {
   const home = store();
   const file = libraryAddsFile(home, 'default');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ adds: [{ kind: 'Skill', name: 'create-an-agent' }, { kind: 'Agent', name: 'implementer' }] }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      adds: [
+        { kind: 'Skill', name: 'create-an-agent' },
+        { kind: 'Agent', name: 'implementer' },
+      ],
+    }),
+  );
   const run = factoriesNow(home, skillListsWritten(home));
   assert.deepEqual(run.problems, []);
   assert.deepEqual(readSkillList(home, 'default')['create-an-agent'], { gets: 'named' });
   assert.deepEqual(readLibraryAdds(home, 'default'), [{ kind: 'Agent', name: 'implementer' }]);
   assert.equal(JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8'))).includes('Skill'), false);
+});
+
+test("the skills a factory's record turned off are rows only named, a row already there is kept, and a row taken off is gone", () => {
+  const home = store();
+  putSkillUse(home, 'acme', 'tidy', { gets: 'every-run' });
+  skillOverridesFolded(home, 'acme', ['tidy', 'quiet']);
+  assert.deepEqual(readSkillList(home, 'acme'), { tidy: { gets: 'every-run' }, quiet: { gets: 'named' } });
+  dropSkillUse(home, 'acme', 'tidy');
+  assert.deepEqual(readSkillList(home, 'acme'), { quiet: { gets: 'named' } });
 });

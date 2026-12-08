@@ -168,7 +168,10 @@ export const libraryAddsQuery = (factory: string) =>
           message: one.status.message ?? null,
         })),
         ...uses
-          .filter((one) => one.status.chosen && (one.status.storedIn === 'library' || one.status.storedIn === 'builtin' || one.status.storedIn === null))
+          .filter(
+            (one) =>
+              one.status.chosen && (one.status.storedIn === 'library' || one.status.storedIn === 'builtin' || one.status.storedIn === null),
+          )
           .map((one) => ({
             name: `Skill.${one.metadata.name}`,
             state: SKILL_ADD_STATE[one.status.state],

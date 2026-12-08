@@ -2,7 +2,8 @@
  * A factory's permissions, read whole (`GET /api/factories/<name>/permissions`, `nemia factory permissions`): the permission rules of the
  * settings files of its home and each volume (`factoryRulesOf`) with which sessions read each, and each step of each workflow the factory
  * runs — its agent, its fence, where its session starts (`stepStartsIn`), the skills it names and its MCP servers — with the skills the
- * factory's list gives to every run (`volumeSkillsOf`, `skillGetsOf`). Reads files and definitions only: it starts no server and no session.
+ * factory's list gives to every run (`volumeSkillsOf`, `skillGetsOf`). Reads files and definitions only: it starts no server and no
+ * session.
  */
 import path from 'node:path';
 import {
@@ -53,7 +54,12 @@ function offeredOf(factory: Factory, home: string | undefined, root: string) {
   const given = [
     ...held.map((skill) => {
       const row = list[skill.name];
-      const gets = skillGetsOf({ storedIn: skill.heldIn, switchedOn: skill.switchedOn, chosen: row?.gets ?? null, homeOff: off.has(skill.name) });
+      const gets = skillGetsOf({
+        storedIn: skill.heldIn,
+        switchedOn: skill.switchedOn,
+        chosen: row?.gets ?? null,
+        homeOff: off.has(skill.name),
+      });
       return { name: skill.name, gets, repository: row?.repository ?? skill.volume };
     }),
     ...Object.entries(list)

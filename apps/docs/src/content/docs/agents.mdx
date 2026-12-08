@@ -177,15 +177,15 @@ run. A factory with no home follows the same rule, with layers 2 and 3. Every ot
 was given to another step.
 
 A factory keeps one list of the skills it uses, `factories/<name>/skills.json`. A factory's Skills page shows it: each skill once, with
-*Stored in* (the home, a volume, your library, or Nemia's own), *Who gets it* and *Named by* (the agents and steps that name it). *Who gets
-it* is one of three choices: *Every run*, *Runs in one repository*, or *Only where named*, which means only the steps and agents that name
+_Stored in_ (the home, a volume, your library, or Nemia's own), _Who gets it_ and _Named by_ (the agents and steps that name it). _Who gets
+it_ is one of three choices: _Every run_, _Runs in one repository_, or _Only where named_, which means only the steps and agents that name
 the skill get it. Pick one on the page, or type `nemia skills use <name> --gets every-run|one-repository|named --factory <factory>`, and
 `nemia get skilluses -n <factory>` lists the same. A change reaches the runs started after it, and a run already going keeps what it began
 with. A step or an agent that names a skill still gets it, wherever it is stored. A skill in the factory's folders (the home, a volume or
 the factory's own files) is in the list by itself, with a starting value: the home's to every run, a repository's to the runs in it. A
 library skill or one of Nemia's own is in the list once you use it, and `nemia skills drop <name> --factory <factory>` takes a row off
 again: a skill of a folder goes back to its starting value, and a library skill leaves the list. A row whose skill is no longer found
-reads *Missing*, and says the fix. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows with its choice
+reads _Missing_, and says the fix. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows with its choice
 held, since the home changes by a proposal.
 
 A run shows which skills its sessions loaded. Each step's page lists them try by try, with where each was held, and the run's page has a

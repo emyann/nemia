@@ -384,7 +384,7 @@ test("the folders a workflow's definitions are looked for in follow the one look
   assert.deepEqual(lookupRoots(workflow), [origins.factory], 'with no repository and no store, only its own');
 });
 
-describe("a factory finds a library skill and a builtin one once its skill list holds a row for it, and every one in no factory", () => {
+describe('a factory finds a library skill and a builtin one once its skill list holds a row for it, and every one in no factory', () => {
   let home!: string;
   let repo!: string;
   beforeAll(() => {

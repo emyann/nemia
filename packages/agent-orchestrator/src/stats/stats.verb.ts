@@ -117,7 +117,10 @@ export function skillFolderOf(home: string, run: Run, step: StepSpec, skill: str
     ...(step.agent === undefined || rendered === undefined ? [] : [path.join(rendered, pluginOf(step.agent.name), 'skills')]),
     ...(run.dependencyFiles === undefined
       ? []
-      : [path.join(frozenDir(home, run.dependencyFiles), 'skills'), path.join(frozenDir(home, run.dependencyFiles), GIVEN_FOLDER, 'skills')]),
+      : [
+          path.join(frozenDir(home, run.dependencyFiles), 'skills'),
+          path.join(frozenDir(home, run.dependencyFiles), GIVEN_FOLDER, 'skills'),
+        ]),
   ];
   const folders = [
     ...[runHomeAt(home, run)].flatMap((at) => (at === undefined ? [] : [at])),

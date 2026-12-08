@@ -161,7 +161,11 @@ export const libraryAddTable = (list: LibraryAddList) => tableOf(list, LIBRARY_A
 const SKILL_USE_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The skill's name.", 0),
   column('Gets', 'Who gets the skill: every-run, one-repository or named, which only a step or an agent that names it gets.', 0),
-  column('Stored in', 'Where the skill is stored: home, factory, repository, dependency, shared, library or builtin; empty where it is missing.', 0),
+  column(
+    'Stored in',
+    'Where the skill is stored: home, factory, repository, dependency, shared, library or builtin; empty where it is missing.',
+    0,
+  ),
   column('State', 'listed, or missing where its skill is found nowhere.', 0),
   column('Named by', 'The agents and the steps that name the skill, by/name.', 1),
   column('Message', 'What to do about a missing skill.', 1),

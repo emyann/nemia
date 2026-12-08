@@ -43,9 +43,12 @@ export const SkillUseStatus = Schema.Struct({
     description: 'The name of the volume that stores it; null where no volume does.',
   }),
   gets: Schema.Literals(SKILL_GETS).annotate({
-    description: "Who gets the skill now: the row's choice, else the starting value of where it is stored, and none where the home's settings turn it off.",
+    description:
+      "Who gets the skill now: the row's choice, else the starting value of where it is stored, and none where the home's settings turn it off.",
   }),
-  chosen: Schema.Boolean.annotate({ description: 'Whether someone chose who gets it (the list holds a row), rather than the starting value.' }),
+  chosen: Schema.Boolean.annotate({
+    description: 'Whether someone chose who gets it (the list holds a row), rather than the starting value.',
+  }),
   homeOff: Schema.Boolean.annotate({ description: "Whether the home's own settings turn the skill off, which wins over the row." }),
   namedBy: Schema.Array(SkillUseNamedBy).annotate({ description: 'The agents and the steps that name the skill; none where nobody does.' }),
   message: Schema.optionalKey(
@@ -57,7 +60,9 @@ export type SkillUseStatus = typeof SkillUseStatus.Type;
 /** A row of a factory's skill list, as an object. */
 export const SkillUse = Schema.Struct({
   apiVersion: Schema.Literal(API_VERSION).annotate({ description: 'The version the object is served under, nemia/v1.' }),
-  kind: Schema.Literal('SkillUse').annotate({ description: "What the object is: a SkillUse, one row of a factory's list of the skills it uses." }),
+  kind: Schema.Literal('SkillUse').annotate({
+    description: "What the object is: a SkillUse, one row of a factory's list of the skills it uses.",
+  }),
   metadata: ObjectMeta,
   spec: SkillUseSpec,
   status: SkillUseStatus,

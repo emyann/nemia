@@ -14,7 +14,8 @@ import { readLibraryAdds, skillAddsLeft, writeLibraryAdds } from '../library/lib
 import { skillListFile, writeSkillList, readSkillList, type SkillList } from './skill-list.store.ts';
 
 /** The rows of the skills `names`, each only named: what a first list holds of what a factory used. */
-const namedRows = (names: readonly string[]) => Object.fromEntries(names.map((skill) => [skill, { gets: 'named' as const }])) satisfies SkillList;
+const namedRows = (names: readonly string[]) =>
+  Object.fromEntries(names.map((skill) => [skill, { gets: 'named' as const }])) satisfies SkillList;
 
 /**
  * The factory `name`'s list written where it has none, and the Skill items of its `library.json` taken into it: a factory with a record of

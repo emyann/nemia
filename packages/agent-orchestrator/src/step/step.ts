@@ -802,8 +802,10 @@ export const HOME_FOLDER = 'home';
 export const DEPENDENCY_PLUGIN = 'nemia-dependencies';
 
 /**
- * The name of the plugin the skills the run's factory gives it are listed under, `<plugin>:<skill>`: those no folder offered to its sessions
- * holds (another repository's, the library's, Nemia's own, the factory's own files'). It stands in the folder that keeps the dependency plugin
+ * The name of the plugin the skills the run's factory gives it are listed under, `<plugin>:<skill>`: those no folder offered to its
+ * sessions
+ * holds (another repository's, the library's, Nemia's own, the factory's own files'). It stands in the folder that keeps the dependency
+ * plugin
  * (`Run.dependencyFiles`), in this subfolder of it.
  */
 export const GIVEN_PLUGIN = 'nemia-given';

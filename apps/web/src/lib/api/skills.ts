@@ -99,15 +99,17 @@ export type FactorySkillRow = {
 const originOfStored = (storedIn: SkillHeldIn | null) =>
   storedIn === null
     ? null
-    : ({
-        home: 'factory',
-        factory: 'factory',
-        repository: 'repo',
-        dependency: 'repo',
-        shared: 'repo',
-        library: 'user',
-        builtin: 'builtin',
-      } as const satisfies Record<SkillHeldIn, DefinitionOrigin>)[storedIn];
+    : (
+        {
+          home: 'factory',
+          factory: 'factory',
+          repository: 'repo',
+          dependency: 'repo',
+          shared: 'repo',
+          library: 'user',
+          builtin: 'builtin',
+        } as const satisfies Record<SkillHeldIn, DefinitionOrigin>
+      )[storedIn];
 
 /** A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`). */
 const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList['items'][number] | undefined) =>

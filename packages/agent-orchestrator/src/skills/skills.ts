@@ -5,13 +5,7 @@
  * folder a session works on, its workspace, which `nemia stats` reads to tell a try that touched them; the harness ignores it.
  */
 import type { LookedUp, LookupRoot } from '../../contracts/lookup.contract.ts';
-import type {
-  GivenToRunOf,
-  OfferedNamesOf,
-  SkillGetsOf,
-  SkillUseRefusal,
-  SkillUseStateOf,
-} from '../../contracts/skill-reach.contract.ts';
+import type { GivenToRunOf, OfferedNamesOf, SkillGetsOf, SkillUseRefusal, SkillUseStateOf } from '../../contracts/skill-reach.contract.ts';
 import { FRONTMATTER, refuse, SKILLS_FOLDER, splitFrontmatter } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
@@ -468,18 +462,21 @@ export const skillUseRefusal: SkillUseRefusal = (write) => {
   if (write.storedIn === null)
     return {
       kind: 'Missing',
-      message: 'No skill of that name is found in the factory or the library: list them with nemia get skills -n <factory>, or install one with nemia skills add <source>.',
+      message:
+        'No skill of that name is found in the factory or the library: list them with nemia get skills -n <factory>, or install one with nemia skills add <source>.',
     };
   const stored = write.storedIn === 'repository' || write.storedIn === 'dependency';
   if (write.gets === 'one-repository' && write.repository === null && !stored)
     return {
       kind: 'Invalid',
-      message: 'Giving a skill to one repository names the repository: add --repository <volume> (nemia get volumes -n <factory> lists them).',
+      message:
+        'Giving a skill to one repository names the repository: add --repository <volume> (nemia get volumes -n <factory> lists them).',
     };
   if (write.repository !== null && !(write.repositoryKnown && write.gets === 'one-repository'))
     return {
       kind: 'Invalid',
-      message: 'A repository is named only to give the skill to it, and must be one the factory works on: use --gets one-repository with a volume from nemia get volumes -n <factory>.',
+      message:
+        'A repository is named only to give the skill to it, and must be one the factory works on: use --gets one-repository with a volume from nemia get volumes -n <factory>.',
     };
   return null;
 };

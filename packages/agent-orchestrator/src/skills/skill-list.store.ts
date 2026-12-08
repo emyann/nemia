@@ -110,7 +110,8 @@ export function librarySkillOrigin(home: string, name: string) {
 export function skillOverridesFolded(home: string, name: string, skills: readonly string[]) {
   const list = readSkillList(home, name);
   const added = skills.filter((skill) => list[skill] === undefined);
-  if (added.length) writeSkillList(home, name, { ...list, ...Object.fromEntries(added.map((skill) => [skill, { gets: 'named' as const }])) });
+  if (added.length)
+    writeSkillList(home, name, { ...list, ...Object.fromEntries(added.map((skill) => [skill, { gets: 'named' as const }])) });
 }
 
 /**

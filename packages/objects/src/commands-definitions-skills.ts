@@ -102,8 +102,8 @@ export const SKILLS_USE_WORDS = {
   help: [
     'say who gets a skill in a factory: every-run, one-repository (with',
     '--repository <volume>, for a skill no repository stores) or named, which only',
-    'a step or an agent that names it gets. A library or Nemia\'s own skill is',
-    'added to the factory\'s list by it; a skill of its folders is there already',
+    "a step or an agent that names it gets. A library or Nemia's own skill is",
+    "added to the factory's list by it; a skill of its folders is there already",
   ],
   spec: writerSpec(
     'skills use',
@@ -144,7 +144,7 @@ export const SKILLS_DROP_WORDS = {
   served: [{ endpoint: 'skilluses.delete' }],
   usage: DROP_USAGE,
   help: [
-    'forget a factory\'s row of a skill: an added skill leaves its list, and a',
+    "forget a factory's row of a skill: an added skill leaves its list, and a",
     'skill of its folders goes back to its starting value',
   ],
   spec: writerSpec('skills drop', DROP_USAGE, [{ key: 'name', takes: 'required', kind: 'name' }], [factoryFlag('skills drop', DROP_USAGE)]),

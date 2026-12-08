@@ -15,7 +15,10 @@ import { BUILTIN_SKILLS, entriesOf, homeSkillsOff, volumeSkillsOf } from './read
 import { givenToRunOf, skillGetsOf } from './skills.ts';
 import { librarySkillOrigin, readSkillList, type SkillList } from './skill-list.store.ts';
 
-/** A skill as one folder holds it: its name, where the folder is, where it is stored, the volume that stores it and that volume's switch. */
+/**
+ * A skill as one folder holds it: its name, where the folder is, where it is stored, the volume that stores it and that volume's
+ * switch.
+ */
 type Held = {
   readonly name: string;
   readonly dir: string;
@@ -60,7 +63,8 @@ function heldOf(home: string, factory: Factory | undefined, list: SkillList) {
   }));
   if (factory?.tree !== undefined) {
     const own = path.join(factory.tree, 'workflows', SKILLS_FOLDER);
-    for (const name of skillFoldersIn(own)) held.push({ name, dir: path.join(own, name), storedIn: 'factory', volume: null, switchedOn: true });
+    for (const name of skillFoldersIn(own))
+      held.push({ name, dir: path.join(own, name), storedIn: 'factory', volume: null, switchedOn: true });
   }
   for (const name of Object.keys(list)) {
     if (held.some((one) => one.name === name)) continue;

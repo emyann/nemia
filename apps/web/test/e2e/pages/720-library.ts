@@ -41,7 +41,8 @@ async function imports(page: Page) {
 export default {
   /**
    * The store's library, lit in the rail: each kind under its heading, the seeded agent and skill as the user library's. On a factory
-   * with no adds recorded, its settings page lists none, and Add from library adds the seeded skill, a row of the factory's skill list: it resolves, and the Library says
+   * with no adds recorded, its settings page lists none, and Add from library adds the seeded skill, a row of the factory's skill list:
+   * it resolves, and the Library says
    * the factory uses it. Removed, the page takes back the factory's skill list, so each visit reads the store as seeded. And
    * the agents the harness keeps for its user are offered to import (`imports`).
    */

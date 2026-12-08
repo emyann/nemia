@@ -533,7 +533,10 @@ const leftOut = Effect.fnUntraced(function* (run: Run) {
 const frozenModels = (models: RunModels | undefined) =>
   models !== undefined && Object.keys(models).length ? { models: { ...models } } : {};
 
-/** The skills the factory's list withholds from the run and those it gives that no offered folder holds, as the run's record freezes them: none of either where the list changes nothing. */
+/**
+ * The skills the factory's list withholds from the run and those it gives that no offered folder holds, as the run's record freezes
+ * them: none of either where the list changes nothing.
+ */
 const frozenSkills = ({ skillsOff, skillsGiven }: ReturnType<typeof skillsOfRun>) => ({
   ...(skillsOff.length ? { skillsOff } : {}),
   ...(Object.keys(skillsGiven).length ? { skillsGiven } : {}),

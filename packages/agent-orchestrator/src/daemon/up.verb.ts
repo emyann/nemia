@@ -416,7 +416,8 @@ export const up = (e: Engine, options: UpOptions) =>
  */
 const volumesMoved = Effect.gen(function* () {
   const { moved, left, skillOverrides } = yield* (yield* FactoryDoor).factories.moveVolumes();
-  for (const file of skillOverrides) yield* Effect.logInfo(`${file}: the skills it turned off are rows of the factory's list of skills now, each only named.`);
+  for (const file of skillOverrides)
+    yield* Effect.logInfo(`${file}: the skills it turned off are rows of the factory's list of skills now, each only named.`);
   for (const file of moved) yield* Effect.logInfo(`${file} moved into one list of volumes: its repositories are its writable volumes.`);
   for (const { file, why } of left) yield* Effect.logWarning(`${file} was left in the shape an earlier release wrote: ${why}.`);
 });

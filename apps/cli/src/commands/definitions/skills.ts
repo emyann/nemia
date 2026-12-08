@@ -112,7 +112,9 @@ export async function skillsUse(args: Args) {
     c.skilluses.put({ params, payload: { gets, ...(repository !== undefined && { repository }) } }),
   );
   const { state, gets: now, storedIn, message } = row.status;
-  said([`${row.metadata.name} in ${params.namespace}: ${now}, stored in ${storedIn ?? 'nowhere'}, ${state}${message ? `, ${message}` : ''}`]);
+  said([
+    `${row.metadata.name} in ${params.namespace}: ${now}, stored in ${storedIn ?? 'nowhere'}, ${state}${message ? `, ${message}` : ''}`,
+  ]);
   return 0;
 }
 

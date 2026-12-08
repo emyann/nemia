@@ -166,7 +166,10 @@ describe("a run freezes the skills its factory's list withholds at its start: a 
     const repo = aRepo();
     for (const name of ['zeta', 'alpha']) {
       fs.mkdirSync(path.join(repo, '.claude', 'skills', name), { recursive: true });
-      fs.writeFileSync(path.join(repo, '.claude', 'skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`);
+      fs.writeFileSync(
+        path.join(repo, '.claude', 'skills', name, 'SKILL.md'),
+        `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`,
+      );
     }
     addFactoryAt(ROOT, { name: 'sk', volumes: [`${repo}:rw`] });
     const team = scratch('wf-start-skills-off-');

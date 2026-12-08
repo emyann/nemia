@@ -38,7 +38,15 @@ import { Schedule, ScheduleList, ScheduleWrite } from './schedule.ts';
 import { Trigger, TriggerList, TriggerWrite } from './trigger.ts';
 import { Program, ProgramList } from './program.ts';
 import { Volume, VolumeApply, VolumeList } from './volume.ts';
-import { cardParams, namespaceParams, factoryParams, factoryOwnParams, libraryParams, libraryAddParams, skillUseParams } from './api-params.ts';
+import {
+  cardParams,
+  namespaceParams,
+  factoryParams,
+  factoryOwnParams,
+  libraryParams,
+  libraryAddParams,
+  skillUseParams,
+} from './api-params.ts';
 import { Forbidden, listQuery, objectErrors } from './api-errors.ts';
 import { DRY_RUN_ALL } from './commands-flags.ts';
 import { UngrantedRow } from './server-api.ts';
@@ -519,7 +527,7 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Lists the skills a factory uses, a page at a time: the skills of its folders and those it added, each with where it is stored, who gets it and who names it. Answers a SkillUseList, or the same page as a Table where the request asks for one.",
+    'Lists the skills a factory uses, a page at a time: the skills of its folders and those it added, each with where it is stored, who gets it and who names it. Answers a SkillUseList, or the same page as a Table where the request asks for one.',
   ),
   HttpApiEndpoint.get('get', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,
@@ -533,7 +541,7 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    'Says who gets a skill in a factory, adding a library or Nemia\'s own skill to its list; refused as Missing where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory\'s. Idempotent.',
+    "Says who gets a skill in a factory, adding a library or Nemia's own skill to its list; refused as Missing where no skill of that name is found, and as Invalid where it is given to one repository and no repository is named or the one named is not the factory's. Idempotent.",
   ),
   HttpApiEndpoint.delete('delete', '/api/namespaces/:namespace/skilluses/:name', {
     params: skillUseParams,

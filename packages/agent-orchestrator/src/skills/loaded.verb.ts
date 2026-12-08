@@ -17,7 +17,10 @@ import { skillOriginOf } from './loaded.ts';
 import type { SkillHeldIn } from 'objects';
 import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from './read.store.ts';
 
-/** Where each skill the run's factory gave it is held, as its copy in the run's plugin of given skills says: a root of its own, deeper than the plugin's folder. */
+/**
+ * Where each skill the run's factory gave it is held, as its copy in the run's plugin of given skills says: a root of its own, deeper
+ * than the plugin's folder.
+ */
 const givenRootsOf = (home: string, run: Run) =>
   run.dependencyFiles === undefined
     ? []

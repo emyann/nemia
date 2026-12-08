@@ -15,7 +15,15 @@ import path from 'node:path';
 import { workflowFilesOf } from '../frozen/files.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import type { Run } from '../record/record.ts';
-import { AGENTS_FOLDER, DEPENDENCY_PLUGIN, GIVEN_FOLDER, GIVEN_PLUGIN, splitFrontmatter, WorkflowError, type StepSpec } from '../step/step.ts';
+import {
+  AGENTS_FOLDER,
+  DEPENDENCY_PLUGIN,
+  GIVEN_FOLDER,
+  GIVEN_PLUGIN,
+  splitFrontmatter,
+  WorkflowError,
+  type StepSpec,
+} from '../step/step.ts';
 import {
   agentNameRefusal,
   parseAgent,

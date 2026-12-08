@@ -116,7 +116,8 @@ export function stepSkillsNamed(repo: string | undefined, home: string, factory?
 
 /**
  * Each step `factory` fills on `repo` that names skills on its own `skills:` line, as `<workflow>/<step>` (its workflow's folder and its
- * file's name), with the skills it names in the order they are listed. Throws where a place's folder cannot be listed, as `stepsFilled` does.
+ * file's name), with the skills it names in the order they are listed. Throws where a place's folder cannot be listed, as `stepsFilled`
+ * does.
  * @param repo The repository read, or undefined for the store's workflows alone.
  * @param home The store's root.
  * @param factory The factory whose workflows are read, or undefined for every workflow.

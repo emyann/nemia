@@ -1,7 +1,8 @@
 /**
  * Whether a card may be written whole through the Card's update (`PUT /api/namespaces/<factory>/cards/<name>`, `nemia apply`), and why
- * not (agent-orchestrator, src/card-write/card-write.ts, `cardWriteRefusal`), before anything is written: a card a run's record says was
- * started keeps its file as its run read it (`started`, a Conflict, as the card's whole write refuses one); a write that hands back the
+ * not (agent-orchestrator, src/card-write/card-write.ts, `cardWriteRefusal`), before anything is written: a card started — a run holds
+ * its claim unreleased (contracts/card-claim.contract.ts) — keeps its file as its run read it (`started`, a Conflict, as the card's whole
+ * write refuses one), while a card a run sent back is written as any card not started is; a write that hands back the
  * `resourceVersion` it read, where the card now has another, is stale (`stale`, a Conflict); `queued` is a person's intent said by the
  * card's actions (`nemia inbox queue`, the Card's `queue` and `unqueue`), so a write that changes it is refused (`queued`, an Invalid
  * naming them); `repo` is retired — a card names its factory and its workflow, and the factory places the run — so a write that sets a
@@ -15,7 +16,8 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /**
- * What the refusal is read from: whether a run was started from the card, its `queued:` now and as sent (absent where unset), its
+ * What the refusal is read from: whether the card is started (a run holds its claim unreleased), its `queued:` now and as sent (absent
+ * where unset), its
  * retired `repo:` now and as sent (absent where unset), its `resourceVersion` now and the one the write hands back (absent where it hands
  * none), and the body sent.
  */

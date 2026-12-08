@@ -1424,7 +1424,7 @@
     },
     {
       "term": "Skill turned off",
-      "meaning": "a skill a factory's record says is off (`skillOverrides`, `packages/agent-orchestrator/src/factory/factory.model.ts`), frozen on each run at its start as `skillsOff` (`packages/agent-orchestrator/src/record/record.model.ts`) and left out of the skills offered to its sessions (`offeredNamesOf`, `packages/agent-orchestrator/src/skills/skills.ts`); a step or an agent that names it still gets it."
+      "meaning": "a skill the factory's list of skills does not give a run that an offered folder holds, frozen on the run at its start as `skillsOff` (`packages/agent-orchestrator/src/record/record.model.ts`) and left out of the skills offered to its sessions (`offeredNamesOf`, `packages/agent-orchestrator/src/skills/skills.ts`); a step or an agent that names it still gets it. A skill given to a run that no offered folder holds is frozen as `skillsGiven`, with its files in the run's plugin of given skills."
     },
     {
       "term": "Loaded skill",
@@ -1432,8 +1432,14 @@
       "type": "LoadedRow"
     },
     {
-      "term": "Skill reach",
-      "meaning": "which sessions a skill of a factory's library is offered to, worked out from where it is held, its volume's skills switch and whether the factory turned it off (`skillReachOf`, `packages/agent-orchestrator/src/skills/skills.ts`)."
+      "term": "Skill list",
+      "meaning": "a factory's `factories/<name>/skills.json`: one row for each skill someone chose who gets, read and written whole (`packages/agent-orchestrator/src/skills/skill-list.store.ts`), written first from what the factory uses (`skillListsWritten`) and decided by pure functions (`skillGetsOf`, `givenToRunOf`, `skillUseStateOf`, `skillUseRefusal`, `packages/agent-orchestrator/src/skills/skills.ts`).",
+      "retired": [
+        {
+          "spelling": "skillReachOf",
+          "card": "skills: One list per factory says who gets each skill"
+        }
+      ]
     },
     {
       "term": "Factory rules read",

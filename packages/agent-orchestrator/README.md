@@ -899,12 +899,14 @@ place has a name, Nemia's own skills are looked in last: the place's (`place/`, 
 `BUILTIN_SKILLS`), the two sharing no name. A step still names every skill it takes: nothing of Nemia's loads unnamed.
 
 The store's `workflows/` and Nemia's builtins are the store's library, served in no namespace (`/api/skills`, `/api/agents`,
-`/api/mcpservers`, `/api/workflows`), and a factory reads from it only what it has added (`nemia library add <kind> <name> --factory
-<factory>`, a LibraryAdd of its namespace, recorded in `factories/<name>/library.json`). A factory with no such record reads the library
-whole, its adds derived from what its workflows resolve today — the agents its steps run, the skills they give and the skills a step
-names itself — and its first add writes those with the new one, so nothing it ran is lost. A record that does not read gates every
-name. `nemia get libraryadds -n <factory>` lists a factory's adds, each `resolved`, `shadowed` by its own tree or repository, or
-`missing` from the library with the fix.
+`/api/mcpservers`, `/api/workflows`), and a factory reads from it only what it has added. An agent or an MCP server is added with `nemia library add <kind> <name> --factory
+<factory>`, a LibraryAdd of its namespace, recorded in `factories/<name>/library.json`: a factory with no such record reads the library
+whole, its adds derived from the agents its steps run, and its first add writes those with the new one, so nothing it ran is lost. A
+record that does not read gates every name. `nemia get libraryadds -n <factory>` lists a factory's adds, each `resolved`, `shadowed` by
+its own tree or repository, or `missing` from the library with the fix. A skill is no add: it is a row of the factory's list of skills
+(`factories/<name>/skills.json`, a SkillUse of its namespace, `nemia skills use <name> --gets <every-run|one-repository|named>
+--factory <factory>`), which says who gets it, holds the library skills the factory uses, and is written by the daemon at its start from
+the skills the factory's agents and steps name. `nemia get skilluses -n <factory>` lists it, each row `listed` or `missing` with the fix.
 `agentVersion` digests each skill it gives, every file of its folder, so an edit moves the agent's version and the board's save
 refuses a stale read.
 

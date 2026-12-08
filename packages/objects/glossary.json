@@ -264,7 +264,7 @@
     },
     {
       "term": "LibraryAdd",
-      "meaning": "a factory's live reference to one library item, its kind and its name, served in the factory's namespace as `<kind>.<name>` and proposable like a Hire (`LibraryAdd`, `packages/objects/src/library.ts`). A factory with no record of its adds has those its workflows resolve today.",
+      "meaning": "a factory's live reference to one library item, its kind and its name, served in the factory's namespace as `<kind>.<name>` and proposable like a Hire (`LibraryAdd`, `packages/objects/src/library.ts`). A library skill is no LibraryAdd but a SkillUse row; a factory with no record of its adds has the agents its workflows run today.",
       "type": "LibraryKind"
     },
     {
@@ -809,14 +809,33 @@
       "type": "FactoryPermissions"
     },
     {
-      "term": "Reach",
-      "meaning": "which sessions are offered a skill of a factory's library: every run, the runs in its repository, or only the steps and agents that name it (`SkillReach`, `packages/objects/src/words.ts`); served on a Skill's status.",
-      "type": "SkillReach"
+      "term": "Who gets it",
+      "meaning": "which sessions are offered a skill in a factory: every run, the runs in one repository, or only the steps and agents that name it (`SkillGets`, `packages/objects/src/words.ts`); the choice of a SkillUse row, which a skill's starting value stands for until someone chooses.",
+      "type": "SkillGets",
+      "retired": [
+        {
+          "spelling": "SkillReach",
+          "card": "skills: One list per factory says who gets each skill"
+        },
+        {
+          "spelling": "SkillOff",
+          "card": "skills: One list per factory says who gets each skill"
+        }
+      ]
     },
     {
-      "term": "Skill turned off",
-      "meaning": "who turned a skill off for a factory: the factory, by `skillOverrides` on its record, or its home, in its own settings; none when it is on (`SkillOff`, `packages/objects/src/words.ts`). A skill turned off is offered to no session, and a step or an agent that names it still gets it.",
-      "type": "SkillOff"
+      "term": "SkillUse",
+      "meaning": "one row of a factory's list of the skills it uses, served in the factory's namespace and named by the skill (`SkillUse`, `packages/objects/src/skill-use.ts`): who gets the skill, where it is stored, who names it, and whether it is missing. A skill of the factory's folders is a row by itself; a library skill is a row once it is put, and a row taken off forgets the choice.",
+      "type": "SkillUse"
+    },
+    {
+      "term": "Skill use state",
+      "meaning": "whether a row of a factory's skill list has its skill (`listed`) or its skill is found nowhere any more (`missing`), with the fix on the row (`SKILL_USE_STATES`, `packages/objects/src/words.ts`).",
+      "type": "SkillUseState",
+      "lifecycle": {
+        "is": "not-a-lifecycle",
+        "why": "a reading of the files at the time of the request, never stored"
+      }
     }
   ]
 }

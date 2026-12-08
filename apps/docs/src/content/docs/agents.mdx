@@ -176,12 +176,17 @@ Another repository's skills are never offered, but a step can name them. A read-
 run. A factory with no home follows the same rule, with layers 2 and 3. Every other skill is turned off, so a step never sees a skill that
 was given to another step.
 
-A factory's Skills page lists every skill the factory reaches, once each, with where it is held (the home, a volume, your library, or Nemia's
-own) and which sessions are offered it: every run, the runs in its repository, or only the steps and agents that name it. `nemia get
-skills -n <factory>` lists the same, and the page sorts by any column. Each row has a switch. A skill turned off is no longer offered to
-the sessions of runs started after that, and a run already going keeps what it began with. A step or an agent that names the skill still
-gets it. The switch holds on a harness that takes a closed list of skills for a session (Claude Code does); on another harness the skill is still loaded, though the page says it is named only. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows as off there, and its switch is held, since
-the home changes by a proposal.
+A factory keeps one list of the skills it uses, `factories/<name>/skills.json`. A factory's Skills page shows it: each skill once, with
+*Stored in* (the home, a volume, your library, or Nemia's own), *Who gets it* and *Named by* (the agents and steps that name it). *Who gets
+it* is one of three choices: *Every run*, *Runs in one repository*, or *Only where named*, which means only the steps and agents that name
+the skill get it. Pick one on the page, or type `nemia skills use <name> --gets every-run|one-repository|named --factory <factory>`, and
+`nemia get skilluses -n <factory>` lists the same. A change reaches the runs started after it, and a run already going keeps what it began
+with. A step or an agent that names a skill still gets it, wherever it is stored. A skill in the factory's folders (the home, a volume or
+the factory's own files) is in the list by itself, with a starting value: the home's to every run, a repository's to the runs in it. A
+library skill or one of Nemia's own is in the list once you use it, and `nemia skills drop <name> --factory <factory>` takes a row off
+again: a skill of a folder goes back to its starting value, and a library skill leaves the list. A row whose skill is no longer found
+reads *Missing*, and says the fix. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows with its choice
+held, since the home changes by a proposal.
 
 A run shows which skills its sessions loaded. Each step's page lists them try by try, with where each was held, and the run's page has a
 Skills section with the same rows. `nemia decide` prints them too. A session that opened a skill's SKILL.md with its file tools, instead
@@ -196,8 +201,8 @@ the word. `nemia stats` still counts only the skills a session loaded with the S
 (`https://github.com/<owner>/<repo>/tree/<ref>/<path>`), any git URL, or the absolute path of a git repository on the machine Nemia runs
 on. Where the source holds several skills, name one with `--skill <name>`; `--ref <ref>` picks a branch or a tag. Nemia fetches that one
 commit and copies the skill's whole folder, its scripts (with their mode), its pictures and its license, then pins it in the library's
-`skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Add it to a factory as you do any library
-skill: `nemia library add skill <name> --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
+`skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Use it in a factory with
+`nemia skills use <name> --gets named --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
 the machine's own.
 
 An installed skill changes only when you say so. `nemia skills update` with no name lists each installed skill and what an update would

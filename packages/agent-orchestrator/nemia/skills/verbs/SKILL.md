@@ -413,8 +413,8 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                a skill installed from its source into your library: its whole folder at
                                one commit, scripts and pictures too, with its license, pinned. The source
                                is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute
-                               path of a git repository on this machine. Add it to a factory with
-                               nemia library add skill <name> --factory <factory>
+                               path of a git repository on this machine. Use it in a factory with
+                               nemia skills use <name> --gets named --factory <factory>
                                CLI only: the api serves it as the Skill's `install` verb of `objects`' Api (`POST /api/skills/install`), which calls this entry's handler: no route of its own
   nemia skills update [<name>] [--discard-edits]
                                an installed skill updated to the commit its ref names now, listing the

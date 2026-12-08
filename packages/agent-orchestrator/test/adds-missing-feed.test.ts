@@ -1,8 +1,8 @@
 /**
  * A factory's library add gone missing said on the feed, a person's story on the stage (`story.ts`): `default` records its adds, one of
- * them a skill no library holds — what a builtin dropped by a newer Nemia leaves, or an item of the user library removed. The tick's next
+ * them an agent no library holds — an item of the user library removed. The tick's next
  * pass writes one `AddsMissing` line about the factory, a warning labelled with it, its note the add's fix; later passes, and a daemon
- * restarted with no fold of its own, write none. The skill made again, the next pass writes one `AddsResolved` line, then none. A factory
+ * restarted with no fold of its own, write none. The agent made again, the next pass writes one `AddsResolved` line, then none. A factory
  * that records no adds is never said. Neither the library's verbs nor the api write a line: the tick reads the adds on each pass
  * (`addsMissingNow`), as it reads the conflicts.
  *
@@ -50,6 +50,10 @@ describe("a factory's library add gone missing said on the feed: one line when i
     return t.end;
   });
   const s = story(test);
+  beforeAll(() => {
+    fs.mkdirSync(path.join(libraryDir(ROOT), 'agents'), { recursive: true });
+    fs.writeFileSync(path.join(libraryDir(ROOT), 'agents', 'steady.md'), '---\ndescription: Stays.\n---\nStay.\n');
+  });
   const pass = () => stage.runWith(b.e, tickRun());
   s.test('no factory records its adds: a pass says no factory', async () => {
     await pass();
@@ -57,13 +61,13 @@ describe("a factory's library add gone missing said on the feed: one line when i
   });
   s.test('default records an add no library holds: a pass says it missing, once, with its fix', async () => {
     writeLibraryAdds(ROOT, 'default', [
-      { kind: 'Skill', name: 'create-an-agent' },
-      { kind: 'Skill', name: GONE },
+      { kind: 'Agent', name: 'steady' },
+      { kind: 'Agent', name: GONE },
     ]);
     await pass();
     assert.deepEqual(factorySaid(), [['default', 'AddsMissing', 'Warning', { factory: 'default' }]]);
     const [line] = readFeed(ROOT, 0).lines.filter((l) => l.reason === 'AddsMissing');
-    assert.ok(line?.note?.includes(`nemia library rm Skill ${GONE} --factory default`), 'its note names the fix');
+    assert.ok(line?.note?.includes(`nemia library rm Agent ${GONE} --factory default`), 'its note names the fix');
   });
   s.test('more passes, and a daemon restarted with no fold of its own, say it no second time', async () => {
     await pass();
@@ -71,18 +75,16 @@ describe("a factory's library add gone missing said on the feed: one line when i
     assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshFeedMemo(), missing: factoriesNow(ROOT, addsMissingNow(ROOT)) }).lines, []);
     assert.equal(factorySaid().length, 1);
   });
-  s.test('the skill made again in the user library: a pass says the adds resolved, once', async () => {
-    const dir = path.join(libraryDir(ROOT), 'skills', GONE);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'SKILL.md'), `---\nname: ${GONE}\ndescription: Drafts notes.\n---\nDraft them.\n`);
+  s.test('the agent made again in the user library: a pass says the adds resolved, once', async () => {
+    fs.writeFileSync(path.join(libraryDir(ROOT), 'agents', `${GONE}.md`), '---\ndescription: Drafts notes.\n---\nDraft them.\n');
     await pass();
     await pass();
     assert.deepEqual(factorySaid().slice(1), [['default', 'AddsResolved', 'Normal', { factory: 'default' }]]);
   });
   s.test('taken away again and its add taken off: missing said, then resolved', async () => {
-    fs.rmSync(path.join(libraryDir(ROOT), 'skills', GONE), { recursive: true });
+    fs.rmSync(path.join(libraryDir(ROOT), 'agents', `${GONE}.md`));
     await pass();
-    writeLibraryAdds(ROOT, 'default', [{ kind: 'Skill', name: 'create-an-agent' }]);
+    writeLibraryAdds(ROOT, 'default', [{ kind: 'Agent', name: 'steady' }]);
     await pass();
     assert.deepEqual(
       factorySaid()

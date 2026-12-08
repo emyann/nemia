@@ -10,6 +10,8 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { addedServers, addTemplateBuiltins, factoryAdds, libraryAddObject, libraryUsers, writeLibraryAdd } from './library.verb.ts';
+import { skillListsWritten } from '../skills/skill-list.verb.ts';
+import { readSkillList } from '../skills/skill-list.store.ts';
 import { addedOf, libraryAddsFile, readLibraryAdds, writeLibraryAdds, writeLibraryServers } from './library.store.ts';
 
 /** A store whose library is a copy of the tests' team. */
@@ -24,7 +26,7 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
   beforeAll(() => {
     home = store();
   });
-  test('unrecorded, the default factory has every library agent its steps run and the skills they give', () => {
+  test('unrecorded, the default factory has every library agent its steps run', () => {
     const { recorded, adds } = factoriesNow(home, factoryAdds(home, 'default'));
     assert.equal(recorded, false);
     for (const name of ['implementer', 'reviewer', 'shipper'])
@@ -32,7 +34,6 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
         adds.some((a) => a.kind === 'Agent' && a.name === name),
         name,
       );
-    assert.ok(adds.some((a) => a.kind === 'Skill' && a.name === 'implement-a-change'));
     assert.equal(fs.existsSync(libraryAddsFile(home, 'default')), false, 'a read writes nothing');
   });
   test('REFUSED: an add of a name the library does not hold, and nothing is written', () => {
@@ -43,10 +44,10 @@ describe("a factory's adds: derived while unrecorded, written whole by its first
   });
   test('the first add writes what was derived and the new one', () => {
     const derived = factoriesNow(home, factoryAdds(home, 'default')).adds;
-    const added = factoriesNow(home, writeLibraryAdd(home, 'default', 'add', { kind: 'Skill', name: 'create-an-agent' }));
+    fs.copyFileSync(path.join(home, 'workflows', 'agents', 'implementer.md'), path.join(home, 'workflows', 'agents', 'scribe.md'));
+    const added = factoriesNow(home, writeLibraryAdd(home, 'default', 'add', { kind: 'Agent', name: 'scribe' }));
     assert.equal(added.status.state, 'resolved');
-    assert.equal(added.status.origin, 'builtin');
-    assert.deepEqual(readLibraryAdds(home, 'default'), [...derived, { kind: 'Skill', name: 'create-an-agent' }]);
+    assert.deepEqual(readLibraryAdds(home, 'default'), [...derived, { kind: 'Agent', name: 'scribe' }]);
   });
   test('an add the library no longer holds is missing, and can still be taken off', () => {
     fs.rmSync(path.join(home, 'workflows', 'agents', 'shipper.md'));
@@ -69,7 +70,7 @@ test("library.json reads as undefined where absent, keeps a newer tick's keys, r
   assert.equal(readLibraryAdds(home, 'default'), undefined);
   const file = libraryAddsFile(home, 'acme');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ adds: [{ kind: 'Skill', name: 'tidy' }], later: 1 }));
+  fs.writeFileSync(file, JSON.stringify({ adds: [{ kind: 'Agent', name: 'tidy' }], later: 1 }));
   writeLibraryAdds(home, 'acme', [{ kind: 'Agent', name: 'scribe' }]);
   assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), { later: 1, adds: [{ kind: 'Agent', name: 'scribe' }] });
   fs.writeFileSync(file, JSON.stringify({ adds: [{ kind: 'Workflow', name: 'x' }] }));
@@ -96,26 +97,7 @@ test("a factory's added library servers: the person's record of each, else Nemia
   assert.equal(servers.gone, undefined, 'an add the library no longer holds hands nothing to a run');
 });
 
-test("an unrecorded factory's adds hold a library skill a step names on its own skills: line, so its first add keeps it", () => {
-  const home = store();
-  const skill = path.join(home, 'workflows', 'skills', 'tidy');
-  fs.mkdirSync(skill, { recursive: true });
-  fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies notes.\n---\nTidy.\n');
-  fs.mkdirSync(path.join(home, 'workflows', 'notes'), { recursive: true });
-  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
-  const tidy = { kind: 'Skill', name: 'tidy' } as const;
-  assert.ok(
-    factoriesNow(home, factoryAdds(home, 'default')).adds.some((a) => a.kind === tidy.kind && a.name === tidy.name),
-    'derived from the step',
-  );
-  factoriesNow(home, writeLibraryAdd(home, 'default', 'add', { kind: 'Skill', name: 'create-an-agent' }));
-  assert.ok(
-    readLibraryAdds(home, 'default')?.some((a) => a.kind === tidy.kind && a.name === tidy.name),
-    'kept by the first add',
-  );
-});
-
-test("a template's tree whose agent names a builtin skill: added to a recorded factory's adds, once; an unrecorded factory left unwritten", () => {
+test("a template's tree whose agent names a builtin skill: a row only named in the factory's skill list, once, the tree's own skill not", () => {
   const home = scratch('wf-library-template-');
   const tree = scratch('wf-library-tree-');
   fs.mkdirSync(path.join(tree, 'workflows', 'agents'), { recursive: true });
@@ -123,16 +105,22 @@ test("a template's tree whose agent names a builtin skill: added to a recorded f
   fs.mkdirSync(path.join(tree, 'workflows', 'skills', 'own-skill'), { recursive: true });
   fs.writeFileSync(path.join(tree, 'workflows', 'skills', 'own-skill', 'SKILL.md'), '---\nname: own-skill\ndescription: Its own.\n---\n');
   addTemplateBuiltins(home, 'acme', tree);
-  assert.equal(readLibraryAdds(home, 'acme'), undefined, 'unrecorded: its adds are derived, nothing written');
-  writeLibraryAdds(home, 'acme', [{ kind: 'Agent', name: 'scribe' }]);
   addTemplateBuiltins(home, 'acme', tree);
-  addTemplateBuiltins(home, 'acme', tree);
-  assert.deepEqual(
-    readLibraryAdds(home, 'acme'),
-    [
-      { kind: 'Agent', name: 'scribe' },
-      { kind: 'Skill', name: 'grilling' },
-    ],
-    "the builtin added once, the tree's own skill not",
+  assert.deepEqual(readSkillList(home, 'acme'), { grilling: { gets: 'named' } });
+});
+
+test("an unrecorded factory's adds are agents only: a skill a step names is a row of its skill list, which the pass writes", () => {
+  const home = store();
+  const skill = path.join(home, 'workflows', 'skills', 'tidy');
+  fs.mkdirSync(skill, { recursive: true });
+  fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: tidy\ndescription: Tidies notes.\n---\nTidy.\n');
+  fs.mkdirSync(path.join(home, 'workflows', 'notes'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'workflows', 'notes', 'write.md'), '---\nplace: git\nskills: tidy\n---\nWrite the notes.\n');
+  assert.equal(
+    factoriesNow(home, factoryAdds(home, 'default')).adds.some((a) => a.name === 'tidy'),
+    false,
+    'not an add',
   );
+  assert.deepEqual(factoriesNow(home, skillListsWritten(home)).problems, []);
+  assert.deepEqual(readSkillList(home, 'default').tidy, { gets: 'named' });
 });

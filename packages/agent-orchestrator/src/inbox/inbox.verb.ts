@@ -513,7 +513,7 @@ export const waitingOf = Effect.fnUntraced(function* (
   released: RunReleased,
   phaseOf: (run: string) => RunPhase | undefined = () => undefined,
   started: ReadonlySet<string> = new Set(),
-  claims: ReadonlyMap<string, CardClaim> = new Map(),
+  claims: ReadonlyMap<string, CardClaim>,
 ) {
   const byCard = new Map<string, WaitedRuns[]>();
   const work = workRuns(runs, claims);

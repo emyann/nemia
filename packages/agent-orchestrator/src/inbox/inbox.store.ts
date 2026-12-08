@@ -49,7 +49,7 @@ import { everyCardTrigger } from '../factory/applied/applied.store.ts';
 /** The names of the inbox's cards, as `nemia get cards` lists them. */
 export const inboxCards = Effect.fn('inboxCards')(function* () {
   const entries = yield* (yield* CardDoor).cards.entries();
-  return cardsListed(entries, [])
+  return cardsListed(entries, [], undefined, undefined, undefined, undefined, new Map())
     .filter((l) => l.file.endsWith('.md'))
     .map((l) => l.name);
 });

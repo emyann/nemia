@@ -25,6 +25,8 @@ import { EngineService } from '../src/runtime-client.ts';
 import { Effect } from 'effect';
 import type { Env } from '../src/config/config.store.ts';
 import { cardsListed } from './cards-listed.ts';
+import { howOf } from '../src/summary/how.verb.ts';
+import { runPhaseOf } from '../src/summary/summary.verb.ts';
 
 const ROOT = scratch('wf-send-back-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -69,6 +71,15 @@ const listed = (name: string) =>
       return (yield* cardsListed(['--all'])).cards.find((c) => c.name === name);
     }),
   );
+const phaseOf = (id: string) =>
+  stage.runWith(
+    stage.board().e,
+    Effect.gen(function* () {
+      const e = yield* EngineService;
+      yield* runStatusesPassed(e);
+      return yield* runPhaseOf(e, yield* howOf(), id);
+    }),
+  );
 const labelsOf = (name: string) => parseInboxCard(`${name}.md`, cardText(ROOT, name) ?? '').labels;
 
 /** A run started from the card `name`, its plan signed off, before the pass that reaches the node. */
@@ -102,6 +113,9 @@ describe('a card node sends the run’s own card back, keeping its name and text
   s.test('the card reads filed, with no run and the run in its history', async () => {
     const read = await listed(card);
     assert.deepEqual([read?.state, read?.startedAs, read?.sentBackBy], ['filed', [], [id]]);
+  });
+  s.test('the run that sent it back ends succeeded', async () => {
+    assert.equal(await phaseOf(id), 'succeeded');
   });
   s.test('a second pass sends nothing again', async () => {
     const before = cardText(ROOT, card);

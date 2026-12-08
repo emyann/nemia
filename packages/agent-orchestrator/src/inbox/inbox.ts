@@ -626,16 +626,16 @@ function triggeredOf(
  * @param waiting What the store and git say of the cards a card waits on: a card not started whose `after:` names one not released is
  *   listed with its `waits`, queued by no trigger and started by no tick; none where none is handed, and then no card waits.
  * @param claims The card claims the Run door holds, by card: a card is started while the run that holds its claim has not sent it back
- *   (`cardWork`); a card with no claim keeps every run from it, as a store from before claims reads; none where none is handed.
+ *   (`cardWork`); a card with no claim keeps every run from it, as a store from before claims reads.
  */
 export function cardsListed(
   files: readonly ReadFile[],
   runs: readonly Worked[],
   tries: ReadonlyMap<string, MissedStart> = new Map(),
   factories: ReadonlyMap<string, WiredFactory> = new Map(),
-  triggering?: Triggering,
-  waiting?: Waiting,
-  claims: ReadonlyMap<string, CardClaim> = new Map(),
+  triggering: Triggering | undefined,
+  waiting: Waiting | undefined,
+  claims: ReadonlyMap<string, CardClaim>,
 ) {
   const triedOf = (name: string, text: string) => {
     const t = tries.get(name);
@@ -783,16 +783,16 @@ function statesOfWaits(
  * @param triggering The card triggers of every factory and when each card was filed; none where none is handed.
  * @param waiting What the store and git say of the cards a card waits on, each run's phase read off `runs` before its own; none where
  *   none is handed.
- * @param claims The card claims the Run door holds, by card (`cardsListed`); none where none is handed.
+ * @param claims The card claims the Run door holds, by card (`cardsListed`).
  */
 export function inboxListing(
   files: readonly (ReadFile & { filedAt?: string })[],
   runs: readonly CardRun[],
   tries: ReadonlyMap<string, MissedStart> = new Map(),
   factories: ReadonlyMap<string, WiredFactory> = new Map(),
-  triggering?: Triggering,
-  waiting?: Waiting,
-  claims: ReadonlyMap<string, CardClaim> = new Map(),
+  triggering: Triggering | undefined,
+  waiting: Waiting | undefined,
+  claims: ReadonlyMap<string, CardClaim>,
 ) {
   const phases = new Map(runs.map((r) => [r.id, r.phase] as const));
   const phased = waiting && { look: waiting.look, phaseOf: (id: string) => phases.get(id) ?? waiting.phaseOf(id) };

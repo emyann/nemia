@@ -103,22 +103,23 @@ const sendBackStepSpec = spec<(run: string, held: CardClaim | null) => SendBackS
 /** `sendBackStep`'s type, which src/send/send.verb.ts takes: what a card node does on this pass. */
 export type SendBackStepOf = Implementation<typeof sendBackStepSpec>;
 
-/** A step as a start reads it for a card node: its name, and its `card:` (absent on any other step). */
+/** A step as a start reads it for the node that sends the run's own card back: its name, and its `card:` (absent on any other step). */
 export type CardNodeRead = { readonly name: string; readonly card?: string };
 
 const cardNodeRefusalSpec = spec<(steps: readonly CardNodeRead[], card: string | null) => string | null>({
   ensures: {
     fromACardNeverRefused: {
-      description: 'A run started from a card is never refused for its card nodes',
+      description: 'A run started from a card is never refused for its send-back node',
       condition: ({ input: [, card], output }) => card === null || output === null,
     },
     refusedOnlyForACardNode: {
-      description: 'A refusal names a card node of the workflow',
-      condition: ({ input: [steps], output }) => output === null || steps.some((s) => s.name === output && s.card !== undefined),
+      description: 'A refusal names a send-back node (`card: backlog`) of the workflow',
+      condition: ({ input: [steps], output }) => output === null || steps.some((s) => s.name === output && s.card === 'backlog'),
     },
     cardlessWithACardNodeRefused: {
-      description: 'A run started from no card, of a workflow with a card node, is refused: there would be no card to send back',
-      condition: ({ input: [steps, card], output }) => card !== null || !steps.some((s) => s.card !== undefined) || output !== null,
+      description:
+        'A run started from no card, of a workflow with a send-back node (`card: backlog`), is refused: there would be no card to send back; a card node that works on other cards (created, patched or deleted from a list) is open to it',
+      condition: ({ input: [steps, card], output }) => card !== null || !steps.some((s) => s.card === 'backlog') || output !== null,
     },
   },
 });

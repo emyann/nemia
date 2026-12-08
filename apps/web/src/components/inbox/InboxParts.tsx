@@ -63,10 +63,10 @@ export function SentBackBy({ runs }: { runs: readonly string[] }) {
       <span>Sent back by</span>
       {runs.map((id, i) => (
         <span key={id}>
-          {i > 0 && ', '}
           <Link to="/runs/$runId" params={{ runId: id }} className="font-mono break-all underline underline-offset-2">
             {id}
           </Link>
+          {i < runs.length - 1 && ','}
         </span>
       ))}
     </Body>

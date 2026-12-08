@@ -2259,7 +2259,7 @@ reads `filed`, or `queued` where a trigger selects its new labels, and `nemia st
 history (`status.sentBackBy`) and ends succeeded. Its `sent` is `{ card, at }` naming the run's own card, and so is every record
 written before a node started runs. The node decides from the claim on every pass (`sendBackStep`): a pass that released the claim and
 died before writing `sent` writes it and edits no label again. A run started from no card has none to send back: `nemia start` refuses a
-workflow with a card node unless the run starts from a card, and a run that reaches the node with none is written `refused` there. A card
+workflow with a `card: backlog` node unless the run starts from a card, and a run that reaches the node with none is written `refused` there. A card
 node runs no agent, a check, a gate or a workspace, as a workflow node does not; load refuses `card: backlog` with a `workflow:`,
 `brief:` on a node with no `workflow:`, `relabel:` off a backlog node, and an edit `nemia label` would refuse (`parseLabelEdits`); the
 retired `card: given` (now `brief: card`) and `card: routed` (delete it) are refused naming the fix, and a run frozen with either still

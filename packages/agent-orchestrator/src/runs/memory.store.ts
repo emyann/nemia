@@ -165,11 +165,6 @@ function readOf(st: State, id: string) {
   } as Run;
 }
 
-/**
- * Remove what the stand-in holds of `id`, answering each key and name removed as the keyspace and the files name them: the record, its
- * claim of a card (which the stand-in holds as the record itself, a run created only while no other from its card stands) and its asks,
- * then each marker under the run's marks key.
- */
 /** The card's claim taken out of the stand-in, answered as the key the keyspace removes it by. */
 const claimRemoved = (st: State, card: string) => {
   st.claims.delete(card);
@@ -192,6 +187,11 @@ const claimFree = (st: State, card: string) => {
   if (claimOnStart(held ?? null) === 'refused') throw cardStartedTwice(card, held?.run ?? 'another run');
 };
 
+/**
+ * Remove what the stand-in holds of `id`, answering each key and name removed as the keyspace and the files name them: the record, its
+ * claim of a card while the claim names the run (released or not; another run's claim is left), its node's claim and its asks, then each
+ * marker under the run's marks key.
+ */
 function forgetOf(st: State, id: string) {
   const card = st.records.get(id)?.from?.inbox;
   const by = st.records.get(id)?.startedBy;

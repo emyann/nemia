@@ -100,7 +100,7 @@ A **card node** can instead send the run's own card back to the inbox (`card: ba
 lists, then lets go of the card. The edits use kubectl's syntax: `key=value` sets a key, and `key-` removes one. A label key can have a
 prefix, as in Kubernetes, such as sdlc/stage. The card keeps its name and its text, and reads not started again: a trigger may queue it
 and `nemia start` may start it again. Its page says which run sent it back, and the run stays in its history and ends succeeded. A run
-that has no card of its own cannot reach a card node, so `nemia start` refuses such a workflow unless the run starts from a card.
+that has no card of its own cannot reach a `card: backlog` node, so `nemia start` refuses such a workflow unless the run starts from a card.
 sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
 
 ### A card that waits on others

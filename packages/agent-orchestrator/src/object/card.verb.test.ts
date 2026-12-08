@@ -55,7 +55,7 @@ const over = <A, E>(cards: Readonly<Record<string, string>>, program: Effect.Eff
 /** The inbox as the listing reads it now, through the door: no run started from any card. */
 const listed = Effect.gen(function* () {
   const door = yield* CardDoor;
-  return inboxListing(yield* door.cards.entries(), []);
+  return inboxListing(yield* door.cards.entries(), [], undefined, undefined, undefined, undefined, new Map());
 });
 
 const list = (query: CardQuery) => Effect.flatMap(listed, (l) => cardListOf(l, query));
@@ -320,7 +320,7 @@ test('a card the listing read and that no longer parses when its text is read is
   const inbox = path.join(home, 'inbox');
   fs.mkdirSync(inbox, { recursive: true });
   fs.writeFileSync(path.join(inbox, 'alpha.md'), '---\nnot-a-key: 1\n---\nAlpha\n');
-  const read = inboxListing([{ file: 'alpha.md', text: aCard('Alpha') }], []);
+  const read = inboxListing([{ file: 'alpha.md', text: aCard('Alpha') }], [], undefined, undefined, undefined, undefined, new Map());
   const page = valueOf(Effect.runSyncExit(cardListOf(read, {}).pipe(Effect.provide(cardDoorAt(home)), Effect.provide(stand().layer))));
   const [alpha] = page.items;
   assert.equal(alpha?.metadata.name, 'alpha');
@@ -392,7 +392,7 @@ test("a card's after: is served on its spec, and the cards of it not landed on i
       cards,
       Effect.flatMap(CardDoor, (door) =>
         Effect.flatMap(door.cards.entries(), (entries) =>
-          cardObjectOf(inboxListing(entries, [], new Map(), new Map(), undefined, waiting), 'b-3z4w', 'default'),
+          cardObjectOf(inboxListing(entries, [], new Map(), new Map(), undefined, waiting, new Map()), 'b-3z4w', 'default'),
         ),
       ),
     ),

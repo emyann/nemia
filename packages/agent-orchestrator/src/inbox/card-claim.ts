@@ -1,6 +1,6 @@
 /**
  * A card's claim, read (`sentBack`, `claimOnStart`, `sendBackStep`, `cardNodeRefusal`, proved by contracts/card-claim.contract.ts):
- * whether a run sent its card back, what a start does with the claim, what a card node does on a pass, and which card node refuses a
+ * whether a run sent its card back, what a start does with the claim, what a card node does on a pass, and which send-back node refuses a
  * run that has no card. Pure.
  */
 import type { CardNodeRefusalOf, ClaimOnStartOf, SendBackStepOf, SentBack } from '../../contracts/card-claim.contract.ts';
@@ -26,11 +26,12 @@ export const claimOnStart: ClaimOnStartOf = (held) => (held === null ? 'create' 
 export const sendBackStep: SendBackStepOf = (run, held) => (held === null || (held.run === run && !held.released) ? 'send' : 'adopt');
 
 /**
- * The card node a run started from no card is refused for: the first of the workflow's steps that has a `card:`, or null.
+ * The card node a run started from no card is refused for: the first of the workflow's steps that sends the run's own card back
+ * (`card: backlog`), or null; a card node that works on other cards is open to a run with no card.
  * @param steps The workflow's steps: each one's name and its `card:`.
  * @param card The card the run is started from, or null for none.
  */
 export const cardNodeRefusal: CardNodeRefusalOf = (steps, card) => {
-  const first = card === null ? steps.find((s) => s.card !== undefined) : undefined;
+  const first = card === null ? steps.find((s) => s.card === 'backlog') : undefined;
   return first === undefined ? null : first.name;
 };

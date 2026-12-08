@@ -13,6 +13,7 @@ import {
   putSkillUse,
   readSkillList,
   skillGetsOf,
+  skillListStamp,
   skillNamers,
   skillUseRefusal,
   skillUseStateOf,
@@ -22,7 +23,6 @@ import {
 } from 'agent-orchestrator';
 import { API_VERSION, Api, Invalid, Missing, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
 import { Effect } from 'effect';
-import fs from 'node:fs';
 import type { Served } from '../../layer.ts';
 import { answeredWriteIn } from '../../objects/refused.ts';
 import { wantsTable } from '../../objects/table.ts';
@@ -63,8 +63,7 @@ async function rowsOf(s: Served, namespace: string) {
       ...namers.flatMap(({ skills }) => skills),
     ]),
   ].sort();
-  const file = path.join(s.home, 'factories', namespace, 'skills.json');
-  const born = fs.statSync(file, { throwIfNoEntry: false })?.mtime.toISOString() ?? new Date(0).toISOString();
+  const born = skillListStamp(s.home, namespace);
   const startOf = (held: ReturnType<typeof found.get>) =>
     held === undefined ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
   const getsOf = (held: ReturnType<typeof found.get>, chosen: SkillGets | null, name: string) =>

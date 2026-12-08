@@ -191,6 +191,7 @@ export {
   librarySkillOrigin,
   putSkillUse,
   readSkillList,
+  skillListStamp,
   type SkillChoice,
   type SkillList,
 } from './skills/skill-list.store.ts';

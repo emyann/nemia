@@ -57,7 +57,7 @@ import {
   yourSkillsRead,
   type SkillRow,
 } from './skills.ts';
-import { queryOf } from '../factory/parts/index.ts';
+import { queryOf } from '../factory/parts/parts.ts';
 import { answered, answeredWriteIn, readerRefused } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
 import { filesUnder, skillFoldersIn, skillTextOf } from '../workflows/builder.ts';

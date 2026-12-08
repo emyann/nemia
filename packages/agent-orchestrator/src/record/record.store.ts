@@ -155,6 +155,9 @@ export function firstRefusal(schema: Schema.ConstraintDecoder<unknown>, value: u
 /**
  * A JSON file of the store read and judged by a Schema, the one reader of the library's files and of a factory's skill list: the JSON of `file` decoded by `schema`, or undefined where the file is not there. Refused (`Invalid`), naming the file, its first wrong
  * field and `fix`, where it does not read.
+ * @param file The file's path.
+ * @param schema The schema the JSON is read by.
+ * @param fix What to do about a file that does not read, said after what is wrong with it.
  */
 export function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: string, schema: S, fix: string) {
   let text: string;

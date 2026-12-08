@@ -71,7 +71,7 @@ const SKILLS = [
     gets: 'named',
     chosen: true,
     namedBy: ['reviewer'],
-    missing: 'lost-skill is no longer found: put the skill back, or forget the row with nemia skills drop lost-skill.',
+    missing: 'lost-skill is no longer found: put the skill back, or forget its row.',
   }),
 ] satisfies FactorySkillRow[];
 

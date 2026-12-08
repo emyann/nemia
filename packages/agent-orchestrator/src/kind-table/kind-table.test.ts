@@ -360,7 +360,7 @@ test('a skill list as a table: who gets each skill, where it is stored, who name
     }) satisfies SkillUse;
   const table = skillUseTable(
     page('SkillUseList', [
-      use('grilling', { namedBy: [{ by: 'agent', name: 'iris' }] }),
+      use('grilling', { namedBy: [{ by: 'agent', name: 'implementer' }] }),
       use('gone', { state: 'missing', storedIn: null, message: 'gone is no longer found.\nPut it back.' }),
     ]),
   );
@@ -370,7 +370,7 @@ test('a skill list as a table: who gets each skill, where it is stored, who name
     Gets: 'named',
     'Stored in': 'library',
     State: 'listed',
-    'Named by': 'agent/iris',
+    'Named by': 'agent/implementer',
     Message: '',
   });
   assert.equal(cellsOf(table, 1).State, 'missing');

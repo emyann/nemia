@@ -402,7 +402,7 @@ export const nameMatches = (pattern: string, name: string) =>
  * Who gets a skill of a factory: the row of the factory's skill list where it has one, else the starting value of where the skill is
  * stored — the home's and a shared volume's (its switch on) every run, a repository's and its dependencies' (its switch on) the runs in
  * that repository, the factory's own files', the library's and Nemia's own only a step or an agent that names it. The home's own settings
- * turning it off win over both: Claude Code reads them in every session that starts in the home.
+ * turning it off win over both: the harness reads them in every session that starts in the home.
  * @param skill Where the skill is stored, its volume's switch, the list's row and the home's settings.
  */
 export const skillGetsOf: SkillGetsOf = (skill) => {

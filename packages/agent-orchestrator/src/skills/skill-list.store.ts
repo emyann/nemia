@@ -47,6 +47,14 @@ export function skillListFile(home: string, name: string) {
 }
 
 /**
+ * When the factory `name`'s list was last written, as the ISO time of its file, or the epoch where it has none.
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export const skillListStamp = (home: string, name: string) =>
+  (fs.statSync(skillListFile(home, name), { throwIfNoEntry: false })?.mtime ?? new Date(0)).toISOString();
+
+/**
  * The factory `name`'s list, `undefined` where it has no file. Refused (`Invalid`), naming the file and the fix, where the file does not
  * read.
  * @param home The store's root.

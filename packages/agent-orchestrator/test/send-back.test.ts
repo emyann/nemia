@@ -55,7 +55,7 @@ const filed = (name: string) => {
   fs.mkdirSync(inboxDir(ROOT), { recursive: true });
   fs.writeFileSync(
     path.join(inboxDir(ROOT), `${name}.md`),
-    `---\nworkflow: back\nlabels:\n  team.example/stage: sprint\n  area: board\n---\n${BODY}`,
+    `---\nworkflow: back\nlabels:\n  team.example/stage: sprint\n  team.example/sprint: w48\n  area: board\n---\n${BODY}`,
   );
   return name;
 };
@@ -91,7 +91,7 @@ describe('a card node sends the run’s own card back, keeping its name and text
   const s = story(test);
   s.test('the node edits the labels, releases the claim and reads sent with the card’s own name; no copy is filed', async () => {
     await pass(id);
-    assert.deepEqual(labelsOf(card), { 'team.example/stage': 'backlog', area: 'board' });
+    assert.deepEqual(labelsOf(card), { 'team.example/stage': 'backlog', 'team.example/sprint': 'w48', area: 'board' });
     assert.ok((cardText(ROOT, card) ?? '').endsWith(BODY), 'the card’s text is as written');
     assert.deepEqual(cardNames(ROOT), [card], 'no <run>-<node>-backlog card');
     const sent = runRecord(ROOT, id).steps.back?.sent;

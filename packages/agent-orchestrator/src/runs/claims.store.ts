@@ -18,22 +18,32 @@ const claimIn = Schema.decodeUnknownOption(
 );
 const fromCardIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ from: Schema.Struct({ inbox: Schema.String }) })));
 
-/** The run a claim's text names, or undefined where it does not read as a claim. */
+/**
+ * The run a claim's text names, or undefined where it does not read as a claim.
+ * @param text The claim's text.
+ */
 export const claimedBy = (text: string) => Option.getOrUndefined(claimIn(text))?.run;
 
-/** A claim's text as a claim: the run it names and whether that run sent the card back; undefined where it does not read as one. */
+/**
+ * A claim's text as a claim: the run it names and whether that run sent the card back; undefined where it does not read as one.
+ * @param text The claim's text.
+ */
 export const claimOf = (text: string) => {
   const read = Option.getOrUndefined(claimIn(text));
   return read === undefined ? undefined : ({ run: read.run, released: read.released === true } satisfies CardClaim);
 };
 
-/** The card a record's text says its run was started from, or undefined. */
+/**
+ * The card a record's text says its run was started from, or undefined.
+ * @param text The run record's text.
+ */
 export const cardIn = (text: string) => Option.getOrUndefined(fromCardIn(text))?.from.inbox;
 
 /**
  * A card node's release of the claim its run `id` holds on the card the run was started from: written `released`, the run it names kept,
  * in one transaction, where the claim names the run unreleased or no claim stands at all (a store from before claims). False where the run
  * has no card or the claim is released already or another run's.
+ * @param open The keyspace the Run door writes in.
  */
 export function releasedClaim(open: Opened) {
   const method: Shape['runs']['release'] = (id) =>
@@ -57,7 +67,10 @@ export function releasedClaim(open: Opened) {
   return method;
 }
 
-/** Every card's claim the keyspace holds, by card: the run it names and whether that run sent the card back. */
+/**
+ * Every card's claim the keyspace holds, by card: the run it names and whether that run sent the card back.
+ * @param held The keyspace the Run door reads, where there is one.
+ */
 export const claimsHeld = (held: Held) => {
   const method: Shape['runs']['claims'] = () =>
     Effect.gen(function* () {

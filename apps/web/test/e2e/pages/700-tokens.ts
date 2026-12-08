@@ -29,10 +29,10 @@ async function creates(page: Page) {
   await page.locator('[data-tokens-create]').click();
   const form = page.locator('[data-bar="token-new"] [data-new-token]');
   await expectVisible(form, 'Create token opens the new-token form in the side sheet');
-  await form.getByRole('textbox', { name: 'Name' }).fill(MADE);
-  await form.getByRole('textbox', { name: 'User' }).fill('operator');
   await settled(page);
   await photographBothWidths(page, OUT, 'tokens', 'new');
+  await form.getByRole('textbox', { name: 'Name' }).fill(MADE);
+  await form.getByRole('textbox', { name: 'User' }).fill('operator');
   const [answered] = await Promise.all([
     page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/tokens', { timeout: WAIT_MS }),
     form.locator('[data-new-token-create]').click(),
@@ -87,11 +87,14 @@ async function opens(page: Page) {
 async function retires(page: Page, name: string) {
   const held = tokenFiles().size;
   await rowOf(page, name).click();
-  await sheetOf(page, name).locator(`[data-token-retire="${name}"]`).click();
+  const retire = sheetOf(page, name).locator(`[data-token-retire="${name}"]`);
+  await retire.click();
   const confirm = page.locator(`[data-token-confirm="${name}"]`);
   await expectVisible(confirm, 'Retire asks once before anything is sent');
   await settled(page);
   await photographBothWidths(page, OUT, 'tokens', 'confirm');
+  if ((await confirm.count()) === 0) await retire.click();
+  await expectVisible(confirm, 'the ask is there to be confirmed');
   const [answered] = await Promise.all([
     page.waitForResponse(
       (r) => r.request().method() === 'DELETE' && new URL(r.url()).pathname === `/api/tokens/${encodeURIComponent(name)}`,

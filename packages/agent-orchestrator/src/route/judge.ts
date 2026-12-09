@@ -39,13 +39,23 @@ export function judgeRefusal(s: StepSpec, fence: JudgeFence, hireable: boolean) 
 /** What a workflow a judge routes to says of itself: its one-line description, and its body where it has one (`WORKFLOW.md`). */
 export type JudgeTargets = Readonly<Record<string, { readonly description: string; readonly body: string | null }>>;
 
+/** What a card node does, in the words a judge's brief says it: it adds, edits or removes cards, or sends the run's card back. */
+const cardNodeDoes = (node: Pick<StepSpec, 'card' | 'forEach'>) =>
+  node.card === 'create'
+    ? 'adds cards'
+    : node.card === 'delete'
+      ? 'removes cards'
+      : node.forEach === undefined
+        ? 'sends the card back to the inbox, unqueued'
+        : 'edits cards';
+
 /**
  * What a target says it is for: a step's own note's first line; or, for a workflow node, the run it starts and what its workflow says it is
  * for (`targets`, the workflow's description), else the node's own note.
  */
 function described(target: StepSpec, targets: JudgeTargets) {
   const note = firstLine(target.agent ? target.agent.body : target.body) || firstLine(target.body);
-  if (target.card === 'backlog') return `sends the card back to the inbox, unqueued (${target.name}${note ? `: ${note}` : ''})`;
+  if (target.card !== undefined) return `${cardNodeDoes(target)} (${target.name}${note ? `: ${note}` : ''})`;
   if (target.workflow === undefined) return `the step ${target.name}${note ? `: ${note}` : ''}`;
   const about = targets[target.workflow]?.description ?? note;
   return `a run of the workflow ${target.workflow} (${target.name}${about ? `: ${about}` : ''})`;

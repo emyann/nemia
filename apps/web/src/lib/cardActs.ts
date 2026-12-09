@@ -1,0 +1,31 @@
+import type { CardAct } from 'objects';
+
+/** What a card node did to one card, in plain words: the verbs it carried out, the cards already in place, and those it left. */
+export const CARD_ACT_WORDS: Record<CardAct, { words: string; kind: 'changed' | 'in place' | 'skipped' }> = {
+  create: { words: 'filed', kind: 'changed' },
+  patch: { words: 'edited', kind: 'changed' },
+  delete: { words: 'removed', kind: 'changed' },
+  filed: { words: 'already filed', kind: 'in place' },
+  patched: { words: 'already edited', kind: 'in place' },
+  gone: { words: 'skipped: no longer there', kind: 'skipped' },
+  own: { words: "skipped: the run's own card", kind: 'skipped' },
+  started: { words: 'skipped: a run has started it', kind: 'skipped' },
+  written: { words: 'skipped: edited since the step read it', kind: 'skipped' },
+};
+
+/**
+ * What a card node did to its cards, counted: `2 changed, 1 skipped`; cards already in place from an earlier pass are said as such.
+ * @param cards The acts the node's record holds, one for each card.
+ */
+export const cardActsText = (cards: readonly { act: CardAct }[]) => {
+  const count = (kind: 'changed' | 'in place' | 'skipped') => cards.filter((c) => CARD_ACT_WORDS[c.act].kind === kind).length;
+  const parts = [
+    [count('changed'), 'changed'],
+    [count('in place'), 'already in place'],
+    [count('skipped'), 'skipped'],
+  ] as const;
+  return parts
+    .filter(([n]) => n > 0)
+    .map(([n, words]) => `${n} ${words}`)
+    .join(', ');
+};

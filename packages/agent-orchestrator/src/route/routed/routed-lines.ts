@@ -80,8 +80,16 @@ type RowReads = {
 };
 
 /** What a node sent, named: its run, each run of its parts, or its card. */
-const sentTo = (sent: { run: string } | { runs: readonly { run: string }[] } | { card: string }) =>
-  'run' in sent ? sent.run : 'runs' in sent ? sent.runs.map((r) => r.run).join(', ') : sent.card;
+const sentTo = (
+  sent: { run: string } | { runs: readonly { run: string }[] } | { card: string } | { cards: readonly { card: string }[] },
+) =>
+  'run' in sent
+    ? sent.run
+    : 'runs' in sent
+      ? sent.runs.map((r) => r.run).join(', ')
+      : 'cards' in sent
+        ? sent.cards.map((c) => c.card).join(', ')
+        : sent.card;
 
 /** The row of a node that sent, was refused or was skipped; undefined for any other step. */
 function nodeRow(step: StepSpec, steps: readonly StepSpec[], record: Run['steps'][string] | undefined, word: StepStatus, reads: RowReads) {

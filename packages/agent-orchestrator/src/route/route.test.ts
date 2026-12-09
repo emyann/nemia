@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { validate } from '../workflow/validate.ts';
 import { parseWorkflow, renderStep } from '../workflow/step-file.ts';
 import { PARTS_SCHEMA } from '../parts/parts.ts';
+import { CARDS_SCHEMA } from '../card-node/index.ts';
 import { DEFAULT_ROUNDS, WorkflowError, type StepSpec } from '../step/step.ts';
 
 const step = (name: string, after: string[] = []) => ({ name, after, body: `do ${name}` });
@@ -53,6 +54,23 @@ const PARTS_OUT = {
     additionalProperties: false as const,
   },
 };
+
+/** `design` declares `cards` (the cards shape) and `parts` (the parts shape). */
+const CARDS_OUT = {
+  file: 'design.schema.json',
+  schema: {
+    type: 'object' as const,
+    properties: { cards: CARDS_SCHEMA, parts: PARTS_SCHEMA },
+    required: ['cards', 'parts'],
+    additionalProperties: false as const,
+  },
+};
+
+/** design → a card node of `card` over `forEach`, a step of `design`'s. */
+const edits = (card: 'create' | 'patch' | 'delete', forEach: string) => [
+  { ...step('design'), output: CARDS_OUT },
+  { ...step('edit', ['design']), card, forEach },
+];
 
 /** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
 const cut = (forEach: string, keys: Partial<StepSpec> = {}, after = ['design']) => [
@@ -103,6 +121,14 @@ describe('load refuses a workflow whose routes do not close', () => {
     ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
+    [
+      'a workflow node over a field declared with the cards shape',
+      [
+        { ...step('design'), output: CARDS_OUT },
+        { ...step('to-build', ['design']), workflow: 'build', forEach: 'design.cards' },
+      ],
+    ],
+    ['a card node over a field declared with the parts shape', edits('patch', 'design.parts')],
     [
       'a table key outside the field’s enum',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, mobile: 'web' } } })),
@@ -172,6 +198,7 @@ describe('load takes a workflow whose routes close', () => {
     ['a judge with no agent nor fence of its own, which a factory hires into', judged({ agent: undefined, permissionMode: undefined })],
     ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, workflow: 'build' }))],
     ['a forEach: over a field declared with the parts shape', cut('design.parts')],
+    ['a card node over a field declared with the cards shape', edits('create', 'design.cards')],
     ['a workflow without the routing keys', [step('implement'), step('review', ['implement'])]],
   ];
   for (const [name, steps] of rows) test(name, () => validate(steps));
@@ -202,12 +229,19 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
     const c = parseWorkflow('triage', file('routes: [web, docs]\nroute: judge\nends: [docs]'));
     assert.deepEqual(c.ends, ['docs']);
   });
-  test('brief: on a workflow node; card: and relabel:, a backlog node that edits labels; a blank relabel: is refused as any blank key, since a template renders an empty parameter as no line', () => {
+  test('brief: on a workflow node; card: and relabel:, a patch node that edits labels, with a list or none, and create and delete with their list; a blank relabel: is refused as any blank key, since a template renders an empty parameter as no line', () => {
     const briefed = parseWorkflow('w', file('after: triage\nwhen: [web]\nworkflow: build\nbrief: card'));
     assert.deepEqual([briefed.workflow, briefed.brief, briefed.card], ['build', 'card', undefined]);
-    const back = parseWorkflow('b', file('after: triage\nwhen: [docs]\ncard: backlog\nrelabel: [team.example/stage=backlog, ready-]'));
-    assert.deepEqual([back.card, back.workflow, back.relabel], ['backlog', undefined, ['team.example/stage=backlog', 'ready-']]);
-    assert.throws(() => parseWorkflow('b', file("after: triage\nwhen: [docs]\ncard: backlog\nrelabel: ''")), WorkflowError);
+    const back = parseWorkflow('b', file('after: triage\nwhen: [docs]\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]'));
+    assert.deepEqual(
+      [back.card, back.workflow, back.relabel, back.forEach],
+      ['patch', undefined, ['team.example/stage=backlog', 'ready-'], undefined],
+    );
+    assert.throws(() => parseWorkflow('b', file("after: triage\nwhen: [docs]\ncard: patch\nrelabel: ''")), WorkflowError);
+    const listed = parseWorkflow('l', file('after: plan\ncard: patch\nforEach: plan.cards'));
+    assert.deepEqual([listed.card, listed.forEach], ['patch', 'plan.cards']);
+    for (const verb of ['create', 'delete'])
+      assert.equal(parseWorkflow('l', file(`after: plan\ncard: ${verb}\nforEach: plan.cards`)).card, verb);
   });
   const refused: Array<[string, string]> = [
     ['a word that is no eval', 'routes: [web, docs]\nroute: table'],
@@ -222,7 +256,13 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
     ['a route that is no word', 'routes: [Web, docs]\nroute: judge'],
     ['a workflow: that is no name', 'workflow: ../build'],
     ['a card: that is no word of its list', 'workflow: build\ncard: copied'],
-    ['a backlog node that names a workflow', 'workflow: build\ncard: backlog'],
+    ['a card node that names a workflow', 'workflow: build\ncard: patch'],
+    ['the retired card: backlog, which card: patch says now', 'card: backlog\nrelabel: [ready-]'],
+    ['card: create with no forEach:', 'card: create'],
+    ['card: delete with no forEach:', 'card: delete'],
+    ['relabel: on card: create', 'card: create\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['relabel: on card: delete', 'card: delete\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['relabel: beside the forEach: of a patch over a list', 'card: patch\nforEach: plan.cards\nrelabel: [ready-]'],
     ['the retired card: given, which brief: card says now', 'workflow: build\ncard: given'],
     ['the retired card: routed, which is the default now', 'workflow: build\ncard: routed'],
     ['a brief: that is no word of its list', 'workflow: build\nbrief: copied'],
@@ -230,11 +270,11 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
     ['a forEach: on a step with no workflow', 'forEach: design.parts'],
     ['a forEach: beside a brief:', 'workflow: build\nforEach: design.parts\nbrief: card'],
     ['a forEach: that names no field', 'workflow: build\nforEach: design'],
-    ['relabel: on a node that is no backlog', 'workflow: build\nrelabel: [ready-]'],
-    ['relabel: with an item that is no edit', 'card: backlog\nrelabel: [ready]'],
-    ['relabel: editing one key twice', 'card: backlog\nrelabel: [a=b, a-]'],
-    ['relabel: setting a key Nemia sets itself', 'card: backlog\nrelabel: [workflow=build]'],
-    ['unlabel:, the key relabel: took the place of', 'card: backlog\nunlabel: [ready]'],
+    ['relabel: on a node that is no card node', 'workflow: build\nrelabel: [ready-]'],
+    ['relabel: with an item that is no edit', 'card: patch\nrelabel: [ready]'],
+    ['relabel: editing one key twice', 'card: patch\nrelabel: [a=b, a-]'],
+    ['relabel: setting a key Nemia sets itself', 'card: patch\nrelabel: [workflow=build]'],
+    ['unlabel:, the key relabel: took the place of', 'card: patch\nunlabel: [ready]'],
   ];
   for (const [name, keys] of refused) {
     test(`REFUSED: ${name}`, () =>
@@ -252,7 +292,8 @@ describe('a step file with the routing keys renders to a file that reads back as
     'routes: [web, docs]\nroute: judge',
     'after: triage\nwhen: [web]\nworkflow: build',
     'after: triage\nwhen: [web]\nworkflow: build\nbrief: card',
-    'after: triage\nwhen: [web]\ncard: backlog\nrelabel: [team.example/stage=backlog, ready-]',
+    'after: triage\nwhen: [web]\ncard: patch\nrelabel: [team.example/stage=backlog, ready-]',
+    'after: plan\ncard: create\nforEach: plan.cards',
   ]) {
     test(keys.split('\n').join('; '), () => {
       const read = parseWorkflow('triage', file(keys));

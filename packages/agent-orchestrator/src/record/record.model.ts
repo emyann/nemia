@@ -4,7 +4,7 @@
  */
 import type { HeldReason } from '../filed/pictures/pictures.ts';
 import { Schema } from 'effect';
-import { Actor } from 'objects';
+import { Actor, CARD_ACTS } from 'objects';
 import { foreignId, brandedCount, brandedId, type Count, type Id } from '../model/brand.model.ts';
 import type { ErModel } from '../model/er.model.ts';
 import { stepTaskId, type RouteBy, type StepRecord } from './record.ts';
@@ -114,6 +114,10 @@ export const Step = Schema.Struct({
       Schema.Struct({ run: Schema.String, at: Schema.String }),
       Schema.Struct({ runs: Schema.Array(Schema.Struct({ part: Schema.String, run: Schema.String, at: Schema.String })) }),
       Schema.Struct({ card: Schema.String, at: Schema.String }),
+      Schema.Struct({
+        cards: Schema.Array(Schema.Struct({ card: Schema.String, act: Schema.Literals(CARD_ACTS) })),
+        at: Schema.String,
+      }),
     ]),
   ),
   refused: Schema.optional(Schema.Struct({ message: Schema.String, at: Schema.String })),

@@ -12,7 +12,7 @@ test('a card node and a once-per-part workflow node keep their kind and mark', (
     roots: ['next'],
     edges: [],
     nodes: [
-      { name: 'backlog', kind: 'card' },
+      { name: 'backlog', kind: 'card', card: 'patch' },
       { name: 'cut', kind: 'workflow', workflow: 'build', forEach: 'design.parts' },
     ],
   });

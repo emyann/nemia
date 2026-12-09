@@ -37,8 +37,9 @@ export type ObjectGraph = { roots: string[]; edges: Array<GraphEdge | InputEdge>
 export type { GraphStep };
 
 /**
- * A step as a node of the graph: its name and kind, its ends where it has any, the workflow it starts a run of where it has one, and the
- * list it starts a run for each item of (`forEach`). Pure; its laws are `contracts/workflow-graph.contract.ts`'s.
+ * A step as a node of the graph: its name and kind, its ends where it has any, the workflow it starts a run of where it has one,
+ * what a card node does (`card`), and the
+ * list it acts on one item at a time (`forEach`). Pure; its laws are `contracts/workflow-graph.contract.ts`'s.
  * @param step The step.
  */
 export const nodeOf: NodeOf = (step) => ({
@@ -46,6 +47,7 @@ export const nodeOf: NodeOf = (step) => ({
   kind: nodeKind(step),
   ...(step.ends !== undefined && step.ends.length > 0 ? { ends: step.ends.slice() } : {}),
   ...(step.workflow !== undefined ? { workflow: step.workflow } : {}),
+  ...(step.card !== undefined ? { card: step.card } : {}),
   ...(step.forEach !== undefined ? { forEach: step.forEach } : {}),
 });
 

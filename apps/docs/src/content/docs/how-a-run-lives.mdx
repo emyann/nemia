@@ -96,11 +96,19 @@ that run's nodes started. A card is done, and the cards that wait on it are rele
 workflow, `nemia inbox resend <card>` sends the card on again from its latest run, and `nemia resend <run>` does the same for a run
 that has no card behind it.
 
-A **card node** can instead send the run's own card back to the inbox (`card: backlog`). It edits the card's labels as its `relabel:`
-lists, then lets go of the card. The edits use kubectl's syntax: `key=value` sets a key, and `key-` removes one. A label key can have a
-prefix, as in Kubernetes, such as sdlc/stage. The card keeps its name and its text, and reads not started again: a trigger may queue it
-and `nemia start` may start it again. Its page says which run sent it back, and the run stays in its history and ends succeeded. A run
-that has no card of its own cannot reach a `card: backlog` node, so `nemia start` refuses such a workflow unless the run starts from a card.
+A **card node** (`card: create`, `card: patch` or `card: delete`) adds, edits or removes cards, and runs no agent. The board calls them
+"adds cards", "edits cards" and "removes cards". With no list, `card: patch` sends the run's own card back to the inbox ("sends its
+card back"). It edits the card's labels as its `relabel:` lists, then lets go of the card. The edits use kubectl's syntax:
+`key=value` sets a key, and `key-` removes one. A label key can have a prefix, as in Kubernetes, such as sdlc/stage. The card keeps its
+name and its text, and reads not started again: a trigger may queue it and `nemia start` may start it again. Its page says which run sent
+it back, and the run stays in its history and ends succeeded. A run that has no card of its own cannot reach this node, so `nemia start`
+refuses such a workflow unless the run starts from a card.
+
+With `forEach: design.cards`, a card node acts on each card of a list that an earlier step handed on. Each item has a name, the
+`resourceVersion` the step read, a body and its label edits. `create` files each card under a name made from the run, the node and the
+item, so a retry files nothing twice; two cards may share a title. `patch` writes the whole body and the label edits of each card, at
+the version the step read. `delete` removes each card that is not started, and never the run's own card. A card that is gone, started, written since the
+step read it, or the run's own is skipped with a line, never failed. The node's record says one line for each card.
 sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
 
 ### A card that waits on others

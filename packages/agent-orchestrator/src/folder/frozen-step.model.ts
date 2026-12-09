@@ -151,7 +151,7 @@ const frozenStepFields = {
   workflow: Schema.optionalKey(Schema.String),
   brief: Schema.optionalKey(Schema.Literals(NODE_BRIEFS)),
   forEach: Schema.optionalKey(Schema.String),
-  card: Schema.optionalKey(Schema.Literals([...NODE_CARDS, 'given', 'routed'])),
+  card: Schema.optionalKey(Schema.Literals([...NODE_CARDS, 'backlog', 'given', 'routed'])),
   relabel: Schema.optionalKey(Strings),
   waitsFor: Schema.optionalKey(Strings),
 } satisfies FrozenStepFields;

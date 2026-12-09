@@ -287,7 +287,7 @@
     },
     {
       "term": "Card node kind",
-      "meaning": "the kind a node is served with when it sends the run's card back to the inbox and starts no run (`card: backlog`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`; `nodeKind`, `packages/agent-orchestrator/src/route/route.ts`)."
+      "meaning": "the kind a node is served with when it adds, edits or removes cards, or sends the run's card back to the inbox, and starts no run (`card:`), apart from a `workflow` node, which starts a run (`NODE_KINDS`, `packages/objects/src/words.ts`; `nodeKind`, `packages/agent-orchestrator/src/route/route.ts`)."
     },
     {
       "term": "Edge kind",
@@ -494,8 +494,13 @@
     },
     {
       "term": "Field shape",
-      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
+      "meaning": "what a field of a step's declared output stands for, by its `x-shape` marker: questions to a person, budgets for the steps after it, parts to start as runs, cards for a card node to add, edit or remove, a link or a commit; served beside a closeout's schema (`StepCloseout.shapes`) and a frozen step's fields (`RunSpecStep.fields`), so the board picks the field's widget once from it (`FIELD_SHAPES`, `packages/objects/src/words.ts`).",
       "type": "FieldShape"
+    },
+    {
+      "term": "Card act",
+      "meaning": "what a card node did to one card of its list, or why it left it, as the node's record says it (`StepRecord.sent.cards`): it filed, wrote or removed the card, or the card was filed already, read so already, gone, the run's own, started or written since the step read it (`CARD_ACTS`, `packages/objects/src/words.ts`).",
+      "type": "CardAct"
     },
     {
       "term": "Task source",

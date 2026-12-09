@@ -5,7 +5,7 @@
  * (`labelRefusal`, `labelsRefusal`), and kubectl's edits of one parsed (`parseLabelEdits`).
  *
  * A leaf, importing no value: the selector (`src/watch/selector.ts`), a person's labels (`src/labels/labels.ts`, which re-exports it)
- * and a workflow's load (`src/route/route-keys.ts`, a backlog node's `relabel:`) all read it, and the first two reach the load, so a
+ * and a workflow's load (`src/route/route-keys.ts`, a patch node's `relabel:`) all read it, and the first two reach the load, so a
  * file that holds these and imports either would close a value cycle.
  */
 import type { LabelKeyShape } from '../../contracts/label-key.contract.ts';

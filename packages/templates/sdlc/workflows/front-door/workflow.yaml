@@ -74,6 +74,6 @@ spec:
       place: git
       when:
         - backlog
-      card: backlog
+      card: patch
       relabel:
         - sdlc/stage=backlog

@@ -3,6 +3,7 @@
  */
 import type { StepSpec } from '../step/step.ts';
 import { partFields } from '../parts/parts.ts';
+import { cardFields } from '../card-node/index.ts';
 import { downstreamOf } from '../workspace/workspace.ts';
 import { judgeRefusal, type JudgeFence } from './judge.ts';
 
@@ -65,17 +66,20 @@ function conditionRefusal(c: StepSpec, steps: readonly StepSpec[], byName: Reado
   return conditionKeyRefusal(c) ?? (c.route?.kind === 'table' ? tableRefusal(c, c.route, byName) : undefined);
 }
 
-/** Why a workflow node does more than start its run or file its card: an agent, a workspace, a check or a gate. */
+/** Why a workflow node or a card node does more than its one act: an agent, a workspace, a check or a gate. */
 function workflowNodeRefusal(w: StepSpec) {
   if (w.workflow === undefined && w.card === undefined) return undefined;
   const extra = w.agent != null ? 'an agent' : w.check ? 'a check' : w.gate ? 'a gate' : undefined;
   if (extra === undefined) return undefined;
-  const files = w.workflow === undefined ? "sends the run's card back to the inbox" : `starts a run of ${w.workflow}`;
-  const line = w.workflow === undefined ? `card: ${w.card ?? 'backlog'}` : `workflow: ${w.workflow}`;
+  const files = w.workflow === undefined ? `acts on cards (${w.card})` : `starts a run of ${w.workflow}`;
+  const line = w.workflow === undefined ? `card: ${w.card}` : `workflow: ${w.workflow}`;
   return `${w.name}: \`${line}\` ${files} and does nothing else, and this node has ${extra}. Delete the line that gives it ${extra}; put the work on a step of its own before it.`;
 }
 
-/** Why a node's `forEach:` names no list it can start runs for: a step not before it, or a field not declared with the parts shape. */
+/**
+ * Why a node's `forEach:` names no list it can act on: a step not before it, or a field not declared with the shape its node reads: the
+ * parts shape for a workflow node, the cards shape for a card node.
+ */
 function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
   if (s.forEach === undefined) return undefined;
   const [producer = '', field = ''] = s.forEach.split('.');
@@ -83,8 +87,9 @@ function forEachRefusal(s: StepSpec, steps: readonly StepSpec[]) {
   if (made === undefined || !downstreamOf(steps, producer).has(s.name)) {
     return `${s.name}: \`forEach: ${s.forEach}\` reads ${producer}, which is no step ${s.name} waits on, directly or through another. Add ${producer} to ${s.name}'s \`after:\` chain, or name a step it waits on.`;
   }
-  if (!partFields(made).includes(field)) {
-    return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${producer}'s \`output:\` does not declare as parts. Declare it there as \`${field}: { "x-shape": "parts" }\`, or name a field it declares so.`;
+  const shape = s.card === undefined ? 'parts' : 'cards';
+  if (!(shape === 'parts' ? partFields(made) : cardFields(made)).includes(field)) {
+    return `${s.name}: \`forEach: ${s.forEach}\` reads \`${field}\`, which ${producer}'s \`output:\` does not declare as ${shape}. Declare it there as \`${field}: { "x-shape": "${shape}" }\`, or name a field it declares so.`;
   }
   return undefined;
 }

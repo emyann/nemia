@@ -13,7 +13,7 @@ const JUDGE: ReachStep = { route: { kind: 'judge' } };
 const SESSION: ReachStep = {};
 /** A workflow node that starts a run of `workflow`. */
 const node = (workflow: string) => ({ workflow }) satisfies ReachStep;
-const BACKLOG: ReachStep = { card: 'backlog' };
+const CARD_NODE: ReachStep = { card: 'patch' };
 
 /** The quota of a trigger to `target` over the workflows `offered`, and the workflow that settles it. */
 const quotaOf = (target: string, offered: Readonly<Record<string, readonly ReachStep[]>>) => {
@@ -25,7 +25,7 @@ describe('a step is classed by what it runs', () => {
   const rows: Array<[string, ReachStep, string]> = [
     ['a workflow node', { workflow: 'w' }, 'node'],
     ['a card node that files a given card', node('w'), 'node'],
-    ['a backlog node', BACKLOG, 'node'],
+    ['a card node', CARD_NODE, 'node'],
     ['a table condition', TABLE, 'table'],
     ['a script condition', SCRIPT, 'script'],
     ['a judge', JUDGE, 'judge'],
@@ -36,13 +36,13 @@ describe('a step is classed by what it runs', () => {
 
 describe('what a trigger reaches decides whether it can spend quota', () => {
   test('a script condition and card nodes to script-only workflows are free, however many cards the trigger queues', () => {
-    assert.deepEqual(quotaOf('sort', { sort: [SCRIPT, node('tidy'), BACKLOG], tidy: [SCRIPT] }), ['free', undefined]);
+    assert.deepEqual(quotaOf('sort', { sort: [SCRIPT, node('tidy'), CARD_NODE], tidy: [SCRIPT] }), ['free', undefined]);
   });
   test('a table condition routing to a node whose workflow has an agent step spends, by that workflow', () => {
     assert.deepEqual(quotaOf('sort', { sort: [TABLE, node('make')], make: [SESSION] }), ['spends', 'make']);
   });
   test('a judge spends', () => {
-    assert.deepEqual(quotaOf('door', { door: [JUDGE, BACKLOG] }), ['spends', 'door']);
+    assert.deepEqual(quotaOf('door', { door: [JUDGE, CARD_NODE] }), ['spends', 'door']);
   });
   test('a node to a workflow not offered, with no agent elsewhere, is unknown; with an agent step in the target it spends', () => {
     assert.deepEqual(quotaOf('sort', { sort: [SCRIPT, node('gone')] }), ['unknown', 'gone']);
@@ -57,9 +57,9 @@ describe('what a trigger reaches decides whether it can spend quota', () => {
     );
     assert.equal(triggerQuota(reached), 'free');
   });
-  test('a backlog node reaches no workflow', () => {
+  test('a card node reaches no workflow', () => {
     assert.deepEqual(
-      reachedWorkflows('sort', (name) => (name === 'sort' ? [SCRIPT, BACKLOG] : undefined)).map((w) => w.name),
+      reachedWorkflows('sort', (name) => (name === 'sort' ? [SCRIPT, CARD_NODE] : undefined)).map((w) => w.name),
       ['sort'],
     );
   });

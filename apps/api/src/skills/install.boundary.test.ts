@@ -63,3 +63,43 @@ test('an install over the api answers where the skill came from, which is edited
   assert.ok(removed.ok, String(removed.status));
   assert.deepEqual(pinned(), []);
 });
+
+const install = (body: Record<string, unknown>) =>
+  app.request('/api/skills/install', { method: 'POST', headers: json, body: JSON.stringify(body) });
+const libraryHas = () => fs.existsSync(path.join(root, 'workflows', 'skills', 'tidy'));
+
+test('a dry run answers the plan and writes nothing, and the install it was shown pins exactly that', async () => {
+  const dry = await install({ source: repo, skill: 'tidy', dryRun: true });
+  assert.equal(dry.status, 200);
+  const plan = (await dry.json()) as { name: string; installed: Record<string, unknown> };
+  assert.equal(plan.name, 'tidy');
+  assert.equal(libraryHas(), false);
+  assert.deepEqual(pinned(), []);
+  const made = await install({ source: repo, skill: 'tidy', commit: plan.installed.commit });
+  assert.equal(made.status, 201);
+  const { status } = (await made.json()) as { status: { installed: Record<string, unknown> } };
+  assert.deepEqual(status.installed, plan.installed);
+  const held = await install({ source: repo, skill: 'tidy', dryRun: true });
+  assert.equal(held.status, 409);
+  const library = await app.request('/api/skills/tidy', { headers: json });
+  const version = ((await library.json()) as Answered).metadata.resourceVersion ?? '';
+  const removed = await app.request(`/api/skills/tidy?resourceVersion=${encodeURIComponent(version)}`, { method: 'DELETE', headers: json });
+  assert.ok(removed.ok, String(removed.status));
+});
+
+test('an install whose ref moved since the look is refused and writes nothing', async () => {
+  const shown = commit;
+  fs.writeFileSync(path.join(repo, 'skills', 'tidy', 'SKILL.md'), '---\nname: tidy\ndescription: Tidies a folder.\n---\nTidy it more.\n');
+  git('commit', '-q', '-am', 'second');
+  const moved = await install({ source: repo, skill: 'tidy', commit: shown });
+  assert.equal(moved.status, 409);
+  assert.equal(libraryHas(), false);
+  assert.deepEqual(pinned(), []);
+});
+
+test("a dry run of a source that cannot be fetched is refused with the place's reason", async () => {
+  const res = await install({ source: path.join(repo, 'nothing-here'), dryRun: true });
+  assert.equal(res.status, 422);
+  const body = (await res.json()) as { message?: string };
+  assert.ok((body.message ?? '').length > 0);
+});

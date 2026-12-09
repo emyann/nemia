@@ -178,6 +178,37 @@ export const librarySkillChoicesQuery = () =>
       })) satisfies LibrarySkillChoice[],
   });
 
+/** What the Add box asks of a source: the text typed, the skill's name where it holds several, and the commit shown. */
+export type InstallSource = { source: string; skill?: string; commit?: string };
+
+/** The install a source typed in the box asks for: trimmed, with the skill's name only where one is given. */
+const sourceInstall = (from: InstallSource) => ({
+  source: from.source.trim(),
+  ...(from.skill !== undefined && from.skill.trim() !== '' && { skill: from.skill.trim() }),
+  ...(from.commit !== undefined && { commit: from.commit }),
+});
+
+/**
+ * What installing a skill from a catalog or a URL would pin: its name, description and where it is from, the commit, the license and the
+ * catalog's trust label. A dry run of the install itself, so what is shown is what is pinned; it writes nothing. Not read until a
+ * source is typed.
+ * @param from The source and, where it holds several, the skill's name.
+ */
+export const skillInstallPlanQuery = (from: InstallSource | null) =>
+  queryOptions({
+    retry: false,
+    queryKey: ['install-plan', from?.source ?? '', from?.skill ?? ''],
+    enabled: from !== null && from.source.trim() !== '',
+    queryFn: () => served.plan(sourceInstall(from ?? { source: '' }), refused),
+  });
+
+/**
+ * Installs a skill from its source into your library at the commit the person was shown; a ref that moved since is refused. Rejects with a
+ * `SkillRefusal` in the api's words.
+ * @param from The source, the skill's name where it holds several, and the commit shown.
+ */
+export const installSkill = (from: InstallSource) => served.install(sourceInstall(from), refused);
+
 /**
  * Takes the skill `skill` off the factory's list. Rejects with a `WriteRefusal` in the package's words.
  * @param factory The factory's name.

@@ -198,8 +198,28 @@ export const SkillInstall = Schema.Struct({
   ref: Schema.optionalKey(
     Schema.String.annotate({ description: "The branch or tag to install from; the source's default branch where left out." }),
   ),
-}).annotate({ description: 'A skill to install from its source, whole, pinned at one commit.' });
+  dryRun: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      description: 'Whether to say what the install would pin, and write nothing: the answer is a SkillInstallPlan.',
+    }),
+  ),
+  commit: Schema.optionalKey(
+    Schema.String.annotate({
+      description: 'The commit the person was shown: the install is refused with a 409 where the ref names another commit now.',
+    }),
+  ),
+}).annotate({ description: 'A skill to install from its source, whole, pinned at one commit; or, with dryRun, to look at first.' });
 export type SkillInstall = typeof SkillInstall.Type;
+
+/** What an install with `dryRun` answers: the skill's name and description, and what the lock would pin of it. */
+export const SkillInstallPlan = Schema.Struct({
+  name: Schema.String.annotate({ description: "The skill's name, as its SKILL.md says it." }),
+  description: Schema.NullOr(Schema.String).annotate({ description: "The skill's description; null where its SKILL.md gives none." }),
+  installed: SkillInstalled,
+}).annotate({
+  description: 'What installing a skill would pin: where it is from, the commit, its license and its digest. Nothing is written.',
+});
+export type SkillInstallPlan = typeof SkillInstallPlan.Type;
 
 /** An update of an installed skill (`POST /api/skills/:name/update`). */
 export const SkillUpdate = Schema.Struct({

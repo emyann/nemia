@@ -184,7 +184,7 @@ the skill get it. Pick one on the page, or type `nemia skills use <name> --gets 
 with. A step or an agent that names a skill still gets it, wherever it is stored. A skill in the factory's folders (the home, a volume or
 the factory's own files) is in the list by itself, with a starting value: the home's to every run, a repository's to the runs in it. A
 library skill or one of Nemia's own is in the list once you use it, and `nemia skills drop <name> --factory <factory>` takes a row off
-again: a skill of a folder goes back to its starting value, and a library skill leaves the list. On the page, _Add a skill_ picks a skill from your library or Nemia's own and asks who gets it, _Every run_ or _Only where named_, with neither chosen at first; _Remove_ takes an added skill off the list. A skill of the factory's folders has no _Remove_: set it to _Only where named_ instead. A skill an agent or a step names stays in the list while it is named. A row whose skill is no longer found
+again: a skill of a folder goes back to its starting value, and a library skill leaves the list. On the page, _Add a skill_ picks a skill from your library or Nemia's own, from one of your catalogs, or from a URL, and asks who gets it, _Every run_ or _Only where named_, with neither chosen at first; _Remove_ takes an added skill off the list. A skill of the factory's folders has no _Remove_: set it to _Only where named_ instead. A skill an agent or a step names stays in the list while it is named. A row whose skill is no longer found
 reads _Missing_, and says the fix. A skill the home turns off in its own `.claude/settings.json` (`skillOverrides`) shows with its choice
 held, since the home changes by a proposal.
 
@@ -204,6 +204,8 @@ commit and copies the skill's whole folder, its scripts (with their mode), its p
 `skills-lock.json`: the source, the ref, the commit, the folder's digest and the license. Use it in a factory with
 `nemia skills use <name> --gets named --factory <factory>`. Nemia holds no credential: a URL with a password is refused, and git uses
 the machine's own.
+
+On the board, _Add a skill_ does the same from _A catalog_ or _A URL_. It looks the source up first, and shows its source, the commit it will pin, its license and the catalog's trust label (or that no catalog of yours holds it) before you press _Add_. _Add_ then installs that commit into your library and adds the skill to the factory's list, with who gets it. If the branch moved since you looked, the install is refused: look again. On the command line, `--dry-run` prints the commit and license an install would pin and writes nothing, and `--commit <commit>` refuses the install where the ref names another commit now.
 
 An installed skill changes only when you say so. `nemia skills update` with no name lists each installed skill and what an update would
 change, and writes nothing. `nemia skills update <name>` moves the skill to the commit its ref names now and lists the files it

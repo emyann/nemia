@@ -109,7 +109,7 @@ const skillRemoveSpec = spec<(row: RemovableRow) => SkillRemove>({
 /** `skillRemoveOf`'s type, which src/lib/skills.ts takes. */
 export type SkillRemoveOf = Implementation<typeof skillRemoveSpec>;
 
-/** An item of a catalog as the Add box reads it: its name, whether it is a plugin or a skill, and whether your library has it from there. */
+/** An item of a catalog as the Add box reads it: its name, a plugin or a skill, and whether your library has it from there. */
 export type CatalogChoice = {
   /** The item's name: a skill's, as its SKILL.md says it. */
   readonly name: string;
@@ -146,7 +146,8 @@ const catalogSkillOfferSpec = spec<(item: CatalogChoice, listed: readonly string
     },
     listedExactlyForASkillTheListHolds: {
       description: "A skill is said listed exactly where the factory's list has a row of its name",
-      condition: ({ input: [item, listed], output }) => (output.kind === 'listed') === (item.kind === 'skill' && listed.includes(item.name)),
+      condition: ({ input: [item, listed], output }) =>
+        (output.kind === 'listed') === (item.kind === 'skill' && listed.includes(item.name)),
     },
     installedExactlyForASkillYourLibraryHasFromThere: {
       description: 'A skill the list does not hold is said installed exactly where your library has it from this catalog',

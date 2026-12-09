@@ -37,9 +37,29 @@ export async function skillsAdd(args: Args) {
   const source = textArg(args, 'source') ?? '';
   const skill = textArg(args, 'skill');
   const ref = textArg(args, 'ref');
+  const commit = textArg(args, 'commit');
+  const dryRun = switchArg(args, 'dryRun');
   const made = await asked(SKILLS_ADD_WORDS.name, (c) =>
-    c.skills.install({ payload: { source: sourceSent(source), ...(skill !== undefined && { skill }), ...(ref !== undefined && { ref }) } }),
+    c.skills.install({
+      payload: {
+        source: sourceSent(source),
+        ...(skill !== undefined && { skill }),
+        ...(ref !== undefined && { ref }),
+        ...(commit !== undefined && { commit }),
+        ...(dryRun && { dryRun }),
+      },
+    }),
   );
+  if ('installed' in made) {
+    const { installed: plan } = made;
+    const named = plan.license.name ?? plan.license.file;
+    said([
+      `${made.name}  would be installed from ${plan.source}  ${plan.ref}@${short(plan.commit)}  (commit ${plan.commit})`,
+      named ? `license: ${named}` : 'no license found: check you may use it before you give it to a factory',
+      'nothing was written',
+    ]);
+    return 0;
+  }
   const installed = made.status.installed;
   const license = installed?.license.name ?? installed?.license.file;
   said([

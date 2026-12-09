@@ -45,6 +45,7 @@ export {
   SkillFiles,
   SkillInstall,
   SkillInstalled,
+  SkillInstallPlan,
   SkillList,
   SkillSpec,
   SkillStatus,

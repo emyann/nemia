@@ -2,7 +2,18 @@
  * What a card node does to one card of its list: file it, write it, remove it, or skip it and say why. Pure, proved by
  * `contracts/card-act.contract.ts`; the node's pass is `card-node.verb.ts`.
  */
-import type { CardActOf } from '../../contracts/card-act.contract.ts';
+import type { CardAct as ContractAct, CardActOf, CardVerb } from '../../contracts/card-act.contract.ts';
+import type { CardAct, NodeCard } from 'objects';
+
+/**
+ * The contract's words are exactly objects' (`CARD_ACTS`, `NODE_CARDS`), which tsverify cannot import: a word added to one and not the
+ * other is no `true`.
+ */
+export const CARD_WORDS_ARE_OBJECTS: [CardAct, NodeCard] extends [ContractAct, CardVerb]
+  ? [ContractAct, CardVerb] extends [CardAct, NodeCard]
+    ? true
+    : never
+  : never = true;
 
 /**
  * The act due on one card of a card node's list.

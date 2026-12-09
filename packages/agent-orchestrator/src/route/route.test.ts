@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { validate } from '../workflow/validate.ts';
 import { parseWorkflow, renderStep } from '../workflow/step-file.ts';
 import { PARTS_SCHEMA } from '../parts/parts.ts';
+import { CARDS_SCHEMA } from '../card-node/index.ts';
 import { DEFAULT_ROUNDS, WorkflowError, type StepSpec } from '../step/step.ts';
 
 const step = (name: string, after: string[] = []) => ({ name, after, body: `do ${name}` });
@@ -53,6 +54,23 @@ const PARTS_OUT = {
     additionalProperties: false as const,
   },
 };
+
+/** `design` declares `cards` (the cards shape) and `parts` (the parts shape). */
+const CARDS_OUT = {
+  file: 'design.schema.json',
+  schema: {
+    type: 'object' as const,
+    properties: { cards: CARDS_SCHEMA, parts: PARTS_SCHEMA },
+    required: ['cards', 'parts'],
+    additionalProperties: false as const,
+  },
+};
+
+/** design → a card node of `card` over `forEach`, a step of `design`'s. */
+const edits = (card: 'create' | 'patch' | 'delete', forEach: string) => [
+  { ...step('design'), output: CARDS_OUT },
+  { ...step('edit', ['design']), card, forEach },
+];
 
 /** design → a node starting a run of `build` for each part of `forEach`, a step of `design`'s. */
 const cut = (forEach: string, keys: Partial<StepSpec> = {}, after = ['design']) => [
@@ -103,6 +121,14 @@ describe('load refuses a workflow whose routes do not close', () => {
     ['a forEach: reading a step the node does not wait on', cut('design.parts', {}, [])],
     ['a forEach: reading a field its step does not declare', cut('design.cut')],
     ['a forEach: reading a field declared with another shape', cut('design.note')],
+    [
+      'a workflow node over a field declared with the cards shape',
+      [
+        { ...step('design'), output: CARDS_OUT },
+        { ...step('to-build', ['design']), workflow: 'build', forEach: 'design.cards' },
+      ],
+    ],
+    ['a card node over a field declared with the parts shape', edits('patch', 'design.parts')],
     [
       'a table key outside the field’s enum',
       changed('triage', (s) => ({ ...s, route: { ...TABLE, table: { ...TABLE.table, mobile: 'web' } } })),
@@ -172,6 +198,7 @@ describe('load takes a workflow whose routes close', () => {
     ['a judge with no agent nor fence of its own, which a factory hires into', judged({ agent: undefined, permissionMode: undefined })],
     ['a workflow node on a route', changed('build-backend', (s) => ({ ...s, workflow: 'build' }))],
     ['a forEach: over a field declared with the parts shape', cut('design.parts')],
+    ['a card node over a field declared with the cards shape', edits('create', 'design.cards')],
     ['a workflow without the routing keys', [step('implement'), step('review', ['implement'])]],
   ];
   for (const [name, steps] of rows) test(name, () => validate(steps));
@@ -211,7 +238,7 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
       ['patch', undefined, ['team.example/stage=backlog', 'ready-'], undefined],
     );
     assert.throws(() => parseWorkflow('b', file("after: triage\nwhen: [docs]\ncard: patch\nrelabel: ''")), WorkflowError);
-    const listed = parseWorkflow('l', file('after: plan\ncard: patch\nforEach: plan.cards\nrelabel: [ready-]'));
+    const listed = parseWorkflow('l', file('after: plan\ncard: patch\nforEach: plan.cards'));
     assert.deepEqual([listed.card, listed.forEach], ['patch', 'plan.cards']);
     for (const verb of ['create', 'delete'])
       assert.equal(parseWorkflow('l', file(`after: plan\ncard: ${verb}\nforEach: plan.cards`)).card, verb);
@@ -235,6 +262,7 @@ describe('a step file reads route: in its three shapes, and refuses any other', 
     ['card: delete with no forEach:', 'card: delete'],
     ['relabel: on card: create', 'card: create\nforEach: plan.cards\nrelabel: [ready-]'],
     ['relabel: on card: delete', 'card: delete\nforEach: plan.cards\nrelabel: [ready-]'],
+    ['relabel: beside the forEach: of a patch over a list', 'card: patch\nforEach: plan.cards\nrelabel: [ready-]'],
     ['the retired card: given, which brief: card says now', 'workflow: build\ncard: given'],
     ['the retired card: routed, which is the default now', 'workflow: build\ncard: routed'],
     ['a brief: that is no word of its list', 'workflow: build\nbrief: copied'],

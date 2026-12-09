@@ -16,6 +16,7 @@ import type { Frozen } from '../../lib/frozen';
 import { TextLink } from '../look';
 import type { StepPartModel } from '../../lib/stepPart';
 import { PartGave } from './part/PartGave';
+import { CARD_ACT_WORDS, cardActsText } from '../../lib/cardActs';
 import { Body, Label } from '@/components/ui/ds';
 import { cn } from '@/lib/utils';
 import { focusRing } from '@/components/ui/ds/utils';
@@ -484,12 +485,6 @@ function BuildingNode({
   );
 }
 
-/** What a card node did to its cards, counted: `2 done, 1 left`; a card is left where it was gone, started, written since or filed. */
-const cardActsText = (cards: readonly { act: string }[]) => {
-  const done = cards.filter((c) => c.act === 'create' || c.act === 'patch' || c.act === 'delete').length;
-  return done === cards.length ? `${done} done` : `${done} done, ${cards.length - done} left`;
-};
-
 /** What a workflow node sent, under its head: the runs it started for its parts counted, the run it started, or the card it filed. */
 function SentBand({ sent }: { sent: StepView['sent'] | null }) {
   return sent && 'runs' in sent ? (
@@ -506,10 +501,10 @@ function SentBand({ sent }: { sent: StepView['sent'] | null }) {
     <Body
       size="small"
       data-sent={sent.cards.map((c) => c.card).join(' ')}
-      title={`What this node did: ${sent.cards.map((c) => `${c.card} (${c.act})`).join(', ')}`}
+      title={`What this node did: ${sent.cards.map((c) => `${c.card} (${CARD_ACT_WORDS[c.act].words})`).join(', ')}`}
       className="truncate border-t border-outline-variant px-3 py-1"
     >
-      <span className="text-on-surface-variant">did </span>
+      <span className="text-on-surface-variant">cards </span>
       {cardActsText(sent.cards)}
     </Body>
   ) : sent && 'run' in sent ? (

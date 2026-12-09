@@ -1,9 +1,8 @@
 /**
  * The cards a step signs off with, as data (`cards.ts`): the `x-shape` marker the output-schema loader expands to `CARDS_SCHEMA`,
- * the strict
- * decoder (`cardsOf`), and a closeout whose cards a card node cannot act on refused back to its session (`closeoutRefusals`), by
- * the verb of
- * the node that reads the field. What a node does to a card that reads is the contract's (`contracts/card-act.contract.ts`).
+ * the strict decoder (`cardsOf`), and a closeout whose cards a card node cannot act on refused back to its session
+ * (`closeoutRefusals`), by the verb of the node that reads the field. What a node does to a card that reads is the contract's
+ * (`contracts/card-act.contract.ts`).
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';

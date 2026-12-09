@@ -1,10 +1,9 @@
 /**
  * A card node with `forEach:` acts on each card of a list a step signed off with, in order: `create` files each under a name the run, the
  * node and the item give it (`<run>-<node>-<item>`), `patch` writes the cards as read, `delete` removes the cards not started; a
- * card it must
- * leave (gone, the run's own, started, written since) is skipped and said. The node reads `sent: { cards }` once every card is done, and a
- * pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. Each story one test on the stage
- * (`story.ts`).
+ * card it must leave (gone, the run's own, started, written since) is skipped and said. The node reads `sent: { cards }` once every card
+ * is done, and a pass run again — after a crash, with `sent` forgotten — files, writes and removes nothing twice. Each story one test
+ * on the stage (`story.ts`).
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */

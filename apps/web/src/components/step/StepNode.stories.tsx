@@ -93,7 +93,7 @@ export const ActedNarrow: StoryObj<Args> = {
   args: { node: acted(), width: 360 },
   play: async ({ canvasElement }) => {
     const band = canvasElement.querySelector<HTMLElement>('[data-sent]')!;
-    await expect(band.textContent).toContain('1 done, 1 left');
+    await expect(band.textContent).toContain('1 changed, 1 skipped');
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
@@ -102,6 +102,6 @@ export const ActedNarrow: StoryObj<Args> = {
 export const ActedWide: StoryObj<Args> = {
   args: { node: acted(), width: 1200 },
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelector('[data-sent]')?.textContent).toContain('1 done, 1 left');
+    await expect(canvasElement.querySelector('[data-sent]')?.textContent).toContain('1 changed, 1 skipped');
   },
 };

@@ -2,12 +2,10 @@
  * A card node's pass (`cardNode`): a `card: patch` with no `forEach:` sends the run's own card back to the inbox (`sendBack`); any other
  * card node acts on each card of the list a step signed off with (`actOnList`), as `cardActOf` decides: `create` files it, `patch` writes
  * it, `delete` removes it, and a card it must leave is skipped with a line, never failed. Its record keeps `sent` once, naming what
- * was done
- * to each card, and the pass says one line for each.
- * A verb.
+ * was done to each card, and the pass says one line for each.
  */
 import { Effect } from 'effect';
-import { DEFAULT_NAMESPACE, type CardWrite } from 'objects';
+import { DEFAULT_NAMESPACE, type CardAct, type CardWrite, type NodeCard } from 'objects';
 import type { StepSpec } from '../workflow.ts';
 import { FRONTMATTER } from '../step/step.ts';
 import type { Run, StepRecord } from '../record/record.ts';
@@ -16,19 +14,18 @@ import type { CardDoorShape } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
 import { CardName } from '../inbox/inbox.model.ts';
+import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from '../inbox/index.ts';
+import { withKey } from '../frontmatter/frontmatter.ts';
+import { replaceCard } from '../card-write/card-write.verb.ts';
+import { Conflict, Missing } from '../refusal/refusal.ts';
+import type { Closeout } from '../closeout/index.ts';
+import { cardActOf, cardsOf, type CardItem } from './index.ts';
 
 /** What a card of a list stands as now (`standing`). */
 type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: string; started: boolean; own: boolean };
 
 /** A card's name as the Card door takes it. */
 type CardNameOf = ReturnType<typeof CardName.read>;
-import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from '../inbox/index.ts';
-import { withKey } from '../frontmatter/frontmatter.ts';
-import { replaceCard } from '../card-write/card-write.verb.ts';
-import { Conflict, Missing } from '../refusal/refusal.ts';
-import type { Closeout } from '../closeout/index.ts';
-import type { CardAct, NodeCard } from 'objects';
-import { cardActOf, cardsOf, type CardItem } from './index.ts';
 
 /** What a card node's pass reads of the run: the run, the notes the pass leaves, and the closeouts its list is read from. */
 export type CardPass = { run: Run; notes: string[]; reads: { signedOff: (step: string) => Closeout | undefined } };
@@ -273,9 +270,9 @@ const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape,
     return true;
   };
   const [producer = '', field = ''] = (node.forEach ?? '').split('.');
-  const said = f.reads.signedOff(producer);
-  if (!said || 'error' in said) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
-  const items = cardsOf(said.output?.[field]);
+  const closeout = f.reads.signedOff(producer);
+  if (!closeout || 'error' in closeout) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
+  const items = cardsOf(closeout.output?.[field]);
   if (!Array.isArray(items)) return refuse(`${node.name}: ${producer}'s \`${field}\` cannot be acted on as cards: ${items.error}`);
   const done: { card: string; act: CardAct }[] = [];
   for (const item of items) {

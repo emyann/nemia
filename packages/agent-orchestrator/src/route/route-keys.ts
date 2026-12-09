@@ -32,7 +32,7 @@ export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) 
   const card = cardOf(step, meta.card, workflow);
   const brief = briefOf(step, meta.brief, workflow);
   const forEach = forEachOf(step, meta.forEach, workflow, brief, card);
-  const relabel = relabelOf(step, meta.relabel, card);
+  const relabel = relabelOf(step, meta.relabel, card, forEach);
   if (forEach === undefined && (card === 'create' || card === 'delete'))
     refuse(
       `${step}: \`card: ${card}\` acts on the cards of a list, and this node has none. Add \`forEach: <step>.<field>\`, a field declared with the cards shape.`,
@@ -109,12 +109,17 @@ function briefOf(step: string, written: string | undefined, workflow: string | u
  * @param step The step's name, which a refusal names.
  * @param written The text of its `relabel:` line, or undefined where it has none.
  * @param card The node's `card:`, read.
+ * @param forEach The node's `forEach:`, read: a patch over a list takes each card's own `labels`, so no `relabel:` beside it.
  */
-function relabelOf(step: string, written: string | undefined, card: NodeCard | undefined) {
+function relabelOf(step: string, written: string | undefined, card: NodeCard | undefined, forEach: string | undefined) {
   if (written === undefined) return undefined;
   if (card !== 'patch')
     refuse(
       `${step}: \`relabel:\` lists the label edits a patch node makes, and this step is no \`card: patch\` node. Add \`card: patch\`, or delete the line.`,
+    );
+  if (forEach !== undefined)
+    refuse(
+      `${step}: \`relabel:\` edits the labels of the run's own card, and this node patches a list. Delete the line and give each card of the list its \`labels\`.`,
     );
   const edits = written
     .split(',')

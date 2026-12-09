@@ -54,8 +54,8 @@ export function LibraryAdds({ name }: { name: string }) {
       <div className="flex flex-col gap-1">
         <h2 className="text-title-medium">From the library</h2>
         <p className="text-body-medium text-on-surface-variant">
-          The agents, skills and MCP servers of the store's library this factory resolves. An item is a reference, never a copy: an edit in
-          the library reaches every factory that adds it.
+          The agents and MCP servers of the store's library this factory resolves. An item is a reference, never a copy: an edit in the
+          library reaches every factory that adds it.
         </p>
       </div>
       {adds.data ? (

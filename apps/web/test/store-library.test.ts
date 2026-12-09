@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { AgentSource, McpServer } from 'objects';
-import { addable, importablesOf, libraryCount, libraryItemsOf, type FactoryAdd, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
+import { addable, importablesOf, libraryCount, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
 import { agentObject, consistentSkill, listedAgent, skillObject, skillRow, workflow, workflowObject } from './library.fixture.ts';
 
 const server = (name: string, origin?: 'user' | 'builtin', factories?: string[]) =>
@@ -16,8 +16,6 @@ const server = (name: string, origin?: 'user' | 'builtin', factories?: string[])
     spec: { type: 'http', url: `https://${name}.example` },
     status: { ...(origin ? { origin } : {}), ...(factories ? { factories } : {}) },
   }) satisfies McpServer;
-
-const add = (name: string) => ({ name, state: 'resolved', shadowedBy: null, message: null }) satisfies FactoryAdd;
 
 test("the library's items, each kind in its order and each by name, with their origin, the factories that use them, and a changed builtin", () => {
   const skill = skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }));
@@ -49,7 +47,7 @@ test("the library's items, each kind in its order and each by name, with their o
   );
 });
 
-test('a factory may add each agent, skill or MCP server it has not added; a workflow is attached, never added', () => {
+test('a factory may add each agent or MCP server it has not added; a skill is added on its Skills page and a workflow attached', () => {
   const items = libraryItemsOf(
     [skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }))],
     [agentObject(listedAgent({ name: 'implementer' }))],
@@ -57,7 +55,7 @@ test('a factory may add each agent, skill or MCP server it has not added; a work
     [workflowObject(workflow({ name: 'dev' }))],
   );
   assert.deepEqual(
-    addable(items, [add('Skill.tidy')]).map((one) => `${one.kind}.${one.name}`),
+    addable(items, []).map((one) => `${one.kind}.${one.name}`),
     ['Agent.implementer', 'McpServer.github'],
   );
 });

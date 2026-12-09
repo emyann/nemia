@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { photograph, themeOf } from '../board.ts';
+import { photograph, photographBothWidths, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle } from '../checks.ts';
-import { FACTORIES } from '../seed.ts';
+import { AGENTS, FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
 
@@ -10,8 +10,10 @@ export default {
   /**
    * A factory's Skills page, on FACTORIES' `hiring`, the one factory on the checkout: one list, a row for each skill it uses with
    * where it is stored, who gets it and who names it. The first skill that only the runs in its repository get is set to Only
-   * where named from its control, and the row says so and keeps it after the page is read again; the factory's skill list is then
-   * put back as it was. The default factory, which has no list of its own, says so and draws none. Pictured in either theme.
+   * where named from its control, and the row says so and keeps it after the page is read again. Add a skill opens the Add box with
+   * neither choice made and Add held; a library skill the list lacks is added choosing Every run, its row reads so and has a Remove
+   * (pictured in the box and added, at both widths), and Remove takes the row away; the factory's skill list is then put back as it
+   * was. The default factory, which has no list of its own, says so and draws none. Pictured in either theme.
    */
   name: 'factory-skills',
   route: `/factories/${FACTORIES.hiring.name}/skills`,
@@ -44,6 +46,31 @@ export default {
         'and stays so once the page is read again',
       );
       await photograph(page, path.join(OUT, `factory-skills-${theme}.png`), { fullPage: true });
+
+      const id = AGENTS.made.skill.id;
+      await expectCount(page.locator('[data-skill-remove]'), 0, 'no row of the factory has Remove before a skill is added');
+      await page.locator('[data-add-skill-open]').click();
+      const box = page.locator('[data-add-skill]');
+      await expectVisible(box, 'Add a skill opens the Add box');
+      await expectCount(box.locator('input[type="radio"]:checked'), 0, 'neither a skill nor who gets it is chosen at first');
+      await expectCount(box.locator('[data-add-skill-press][data-disabled]'), 1, 'and Add waits');
+      await expectVisible(box.locator(`[data-add-skill-choice="${id}"]`), `${id}, which the list lacks, is offered`);
+      await box.locator(`[data-add-skill-choice="${id}"]`).click();
+      await box.locator('[data-add-skill-gets="every-run"]').click();
+      await expectCount(box.locator('[data-add-skill-press]:not([data-disabled])'), 1, 'Add is held until both are chosen, then free');
+      await photographBothWidths(page, OUT, 'factory-skills', 'add');
+      await box.locator('[data-add-skill-press]').click();
+      const added = page.locator(`[data-factory-skill="${id}"][data-skill-gets="every-run"]`);
+      await expectVisible(added, `${id} is in the list, read Every run`);
+      await expectVisible(added.locator('[data-skill-remove]'), 'and has a Remove');
+      await photographBothWidths(page, OUT, 'factory-skills', 'added');
+      await added.locator('[data-skill-remove]').click();
+      await expectCount(page.locator(`[data-factory-skill="${id}"]`), 0, `Remove takes ${id} off the list`);
+      await expectCount(
+        page.locator('[data-factory-skill]:has([data-skill-remove])'),
+        0,
+        "and no skill of the factory's folders has a Remove",
+      );
 
       await page.goto(new URL('/factories/default/skills', page.url()).href, { waitUntil: 'load' });
       await idle(page);

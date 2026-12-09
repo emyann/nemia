@@ -82,7 +82,7 @@ const SKILLS = [
 const meta: Meta<typeof SkillsTable> = {
   title: 'Factory/FactorySkills',
   component: SkillsTable,
-  args: { skills: SKILLS, factory: 'acme', repositories: ['api', 'web'], onChange: fn() },
+  args: { skills: SKILLS, factory: 'acme', repositories: ['api', 'web'], onChange: fn(), onRemove: fn() },
 };
 export default meta;
 
@@ -97,6 +97,17 @@ export const Mixed: Story = {
     await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="shell-tips"] [data-skill-repository]')).not.toBeNull();
     await expect(canvasElement.querySelector('[data-factory-skill="repo-tips"] [data-skill-repository]')).toBeNull();
+    const removes = [...canvasElement.querySelectorAll('[data-skill-remove]')].map((one) => one.getAttribute('data-skill-remove'));
+    await expect(removes.sort((a, b) => String(a).localeCompare(String(b)))).toEqual(['grilling', 'shell-tips']);
+    await expect(canvasElement.querySelector('[data-factory-skill="tidy"] [data-skill-kept]')).not.toBeNull();
+  },
+};
+
+/** Remove tells its caller the name of the skill taken off. */
+export const Removed: Story = {
+  play: async ({ canvasElement, args }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Remove grilling' }));
+    await expect(args.onRemove).toHaveBeenCalledWith('grilling');
   },
 };
 
@@ -112,6 +123,7 @@ export const Narrow: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+    await expect(canvasElement.querySelector('[data-factory-skill="grilling"] [data-skill-remove]')).toBeVisible();
   },
 };
 

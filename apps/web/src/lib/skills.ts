@@ -1,5 +1,6 @@
 import type { LineOf, WithLine } from '../../contracts/skill-line.contract.ts';
 import type { OfferOf } from '../../contracts/skill-offer.contract.ts';
+import type { SkillAddOfferOf, SkillRemoveOf } from '../../contracts/skill-add.contract.ts';
 import type { GivenSkill, SkillCost, SkillSource } from './api/library.ts';
 import type { SkillDetail, SkillPlace, SkillUser } from './api/skills.ts';
 
@@ -61,6 +62,31 @@ export const offerOf: OfferOf = (row, given) => {
   if (row.error !== null || row.entry === null) return { kind: 'refused', why: row.error || 'Its SKILL.md does not read.' };
   if (row.from === 'builtin' && row.found) return { kind: 'found', where: row.found };
   return { kind: given.includes(row.name) ? 'given' : 'add', copy: row.from === 'builtin' };
+};
+
+/**
+ * What the Add box does with a skill of the library: offers it, or says why not — the factory's list holds its name already, its SKILL.md
+ * does not read, or it is one of Nemia's own whose name your library has too (`SkillAddOffer`).
+ * @param skill The library's skill: its name, whose it is, why it does not read and where else its name is found.
+ * @param listed The names of the rows the factory's list holds.
+ */
+export const skillAddOfferOf: SkillAddOfferOf = (skill, listed) => {
+  if (listed.includes(skill.name)) return { kind: 'listed' };
+  if (skill.error !== null) return { kind: 'refused' };
+  if (skill.origin === 'builtin' && skill.found !== null) return { kind: 'shadowed' };
+  return { kind: 'add' };
+};
+
+/**
+ * Whether a row of the factory's list has Remove, or why it is kept: a skill of the factory's folders is never removed, a named one
+ * stays in the list, and a skill the list holds no row of was not added.
+ * @param row The row: where its skill is stored, whether the list holds a row of it, and whether an agent or a step names it.
+ */
+export const skillRemoveOf: SkillRemoveOf = (row) => {
+  if (row.storedIn !== null && row.storedIn !== 'library' && row.storedIn !== 'builtin') return { kind: 'kept', why: 'folder' };
+  if (row.named) return { kind: 'kept', why: 'named' };
+  if (!row.chosen) return { kind: 'kept', why: 'not-added' };
+  return { kind: 'remove' };
 };
 
 /**

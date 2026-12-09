@@ -13,7 +13,7 @@ import {
   type SkillGets,
   type SkillUseList,
 } from 'objects';
-import { skills as served, skillUses, type Refuse } from './objects.ts';
+import { library, skills as served, skillUses, type Refuse } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type SkillCost, type SkillSource } from './library.ts';
 import type { PagePlace } from './workflows.ts';
@@ -151,6 +151,39 @@ export const factorySkillTableQuery = (factory: string) =>
  */
 export const setSkillGets = (factory: string, skill: string, gets: SkillGets, repository?: string) =>
   skillUses.put(namespaceOf(factory), skill, { gets, ...(repository === undefined ? {} : { repository }) });
+
+/** One skill of the store's library as the Add box reads it (`LibrarySkill`), with what it is for. */
+export type LibrarySkillChoice = {
+  name: string;
+  description: string | null;
+  origin: 'user' | 'builtin';
+  error: string | null;
+  found: Extract<DefinitionOrigin, 'user' | 'repo'> | null;
+};
+
+/**
+ * The skills of the store's library, your own and Nemia's, for the Add box: each with whose it is, why its SKILL.md does not read, and,
+ * for one of Nemia's own, where its name is found first. Keyed under `['skills']`, so a write of the Skills page reads it again.
+ */
+export const librarySkillChoicesQuery = () =>
+  queryOptions({
+    queryKey: ['skills', 'library-choices'],
+    queryFn: async () =>
+      (await library.skills()).map((skill) => ({
+        name: skill.metadata.name,
+        description: skill.spec.description ?? skill.status.entry?.description ?? null,
+        origin: skill.status.origin === 'builtin' ? 'builtin' : 'user',
+        error: skill.status.error ?? (skill.status.entry === null ? 'Its SKILL.md does not read.' : null),
+        found: skill.status.found,
+      })) satisfies LibrarySkillChoice[],
+  });
+
+/**
+ * Takes the skill `skill` off the factory's list. Rejects with a `WriteRefusal` in the package's words.
+ * @param factory The factory's name.
+ * @param skill The skill's name.
+ */
+export const removeSkill = (factory: string, skill: string) => skillUses.remove(namespaceOf(factory), skill);
 
 /**
  * Every skill of a factory's places, each with what it is for.

@@ -96,7 +96,7 @@ export default {
         const seen = problems();
         const others = seen.filter(
           (p) =>
-            !/^request answered 422: POST /.test(p) &&
+            !p.startsWith('request answered 422: POST ') &&
             !/^console error: Failed to load resource: the server responded with a status of 422\b/.test(p),
         );
         if (seen.length === 0 || others.length)

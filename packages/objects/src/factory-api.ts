@@ -549,7 +549,7 @@ export class SkillUsesGroup extends HttpApiGroup.make('skilluses').add(
     error: objectErrors,
   }).annotate(
     OpenApi.Description,
-    "Forgets a factory's row of a skill: an added skill leaves the list, and a skill of its folders goes back to its starting value. Refused as Missing where the list holds no row of it.",
+    "Removes a factory's row for a skill from its list: a library or Nemia skill is no longer added, and a skill found in a folder is served again as that folder gives it. Refused as Missing where the list holds no row for it.",
   ),
 ) {}
 

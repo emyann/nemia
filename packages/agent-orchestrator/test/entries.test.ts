@@ -460,6 +460,7 @@ const PINNED: Record<string, string[]> = {
     'putSkillUse',
     'readSkillList',
     'skillListsWritten',
+    'skillListStamp',
     'skillNamers',
     'libraryVolumesOf',
     'NEMIA_SKILLS',

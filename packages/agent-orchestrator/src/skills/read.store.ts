@@ -36,11 +36,11 @@ export type PlacedVolume = { readonly name: string; readonly path: string; reado
 
 /**
  * The names a factory has added from the store's library, by kind, which its lookup reads the library for (`lookedUp`'s `added`): its
- * skills are the rows of its skill list, always, and its agents those of its record of adds, absent where it has none, so the lookup reads
- * the library for every agent name its workflows give. Absent from `Places`, the lookup reads the library for every name: a read outside
+ * skills are the rows of its skill list and its agents those of its record of adds, each absent where it has none, so the lookup reads
+ * the library for every name of a kind it has none for. Absent from `Places`, the lookup reads the library for every name: a read outside
  * any factory.
  */
-export type LibraryAdded = { readonly agents?: ReadonlySet<string>; readonly skills: ReadonlySet<string> };
+export type LibraryAdded = { readonly agents?: ReadonlySet<string>; readonly skills?: ReadonlySet<string> };
 
 /**
  * Whether the lookup in `places` may read the library for `name`, an agent's or a skill's.

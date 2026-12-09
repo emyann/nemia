@@ -61,7 +61,7 @@ nemia delete volumes/notes -n pipao                         # take a volume off,
   on each volume, explains what each does, and flips one when you click it. Like every volume setting, they affect runs started after
   the change, and no proposal changes them.
 - **A factory says who gets each skill.** The Skills page of the factory's board has a _Who gets it_ choice on each skill (_Every run_, _Runs in
-  one repository_, _Only where named_), written to the factory's list in `skills.json`: the choice reaches the runs started after the change.
+  one repository_, _Only where named_), written to the factory's own list of skills: the choice reaches the runs started after the change.
   A step or an agent that names a skill still gets it (see [Agents](/agents/)).
 - **A volume can say where its dependencies ship skills.** `dependencySkills` lists paths from the volume's folder, with `*` standing for
   any run of characters within one name. For an npm repository, give the folders of its installed packages that hold a skills folder, one path for plain packages and one for scoped ones. Nemia lists

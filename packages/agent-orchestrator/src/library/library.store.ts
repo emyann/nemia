@@ -31,7 +31,7 @@ import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';
 import type { LibraryRef } from './library.ts';
-import { readSkillList } from '../skills/skill-list.store.ts';
+import { readSkillListFile } from '../skills/skill-list.store.ts';
 
 /** The rest a newer tick may write beside the keys this one names, kept on a write. */
 const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
@@ -197,10 +197,10 @@ export const writeLibraryServers = (home: string, servers: FactoryServers) =>
   writeServersAt(path.join(libraryDir(home), 'mcpservers.json'), servers);
 
 /**
- * The names the factory `name`'s lookup reads the library for, by kind: its skills are the rows of its skill list, and its agents those of
- * its record of adds, absent where it has none, so its lookup reads the library for every agent name its workflows give, which resolves
- * what its derived adds hold (`LibraryAdded`). A file that does not read gives no names: the lookup fails closed, resolving nothing of
- * the library, while the factory's adds (`factoryAdds`) refuse the file naming its fix.
+ * The names the factory `name`'s lookup reads the library for, by kind: its skills are the rows of its skill list and its agents those of
+ * its record of adds, each absent where the factory has none, and undefined where it has neither, so its lookup reads the library whole,
+ * which resolves what its derived adds hold (`LibraryAdded`). A file that does not read gives no names: the lookup fails closed,
+ * resolving nothing of the library, while the factory's adds (`factoryAdds`) refuse the file naming its fix.
  * @param home The store's root.
  * @param name The factory's name, `default` among them; undefined for a read in no factory.
  */
@@ -212,14 +212,16 @@ export function addedOf(home: string, name: string | undefined) {
   } catch {
     recorded = [];
   }
-  let skills: ReadonlySet<string>;
+  let skills: ReadonlySet<string> | undefined;
   try {
-    skills = new Set(Object.keys(readSkillList(home, name)));
+    const list = readSkillListFile(home, name);
+    skills = list === undefined ? undefined : new Set(Object.keys(list));
   } catch {
     skills = new Set();
   }
   const agents = recorded === undefined ? undefined : new Set(recorded.filter((a) => a.kind === 'Agent').map((a) => a.name));
-  return { skills, ...(agents !== undefined && { agents }) };
+  if (skills === undefined && agents === undefined) return undefined;
+  return { ...(skills !== undefined && { skills }), ...(agents !== undefined && { agents }) };
 }
 
 /** The plugins lock's file under the store `home`. */

@@ -487,15 +487,10 @@ export const WRITE_WAYS = ['library', 'factory'] as const;
 export type WriteWay = (typeof WRITE_WAYS)[number];
 
 /**
- * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name). A workflow is added by
- * `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record.
+ * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name): the agents and the
+ * servers. A workflow is added by `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record. A skill is a
+ * row of the factory's skill list (`SkillUse`).
  */
-export const LIBRARY_KINDS = ['Agent', 'Skill', 'McpServer'] as const;
-
-/** One of `LIBRARY_KINDS`. */
-export type LibraryKind = (typeof LIBRARY_KINDS)[number];
-
-/** The kinds a factory's library adds hold: the agents and the servers. A skill is a row of the factory's skill list (`SkillUse`). */
 export const LIBRARY_ADD_KINDS = ['Agent', 'McpServer'] as const;
 
 /** One of `LIBRARY_ADD_KINDS`. */

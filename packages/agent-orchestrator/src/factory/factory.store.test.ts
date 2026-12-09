@@ -146,6 +146,19 @@ describe("an earlier release's file is moved once to one list of volumes, its re
     assert.deepEqual(volumesMovedAt(ROOT), { moved: [], left: [], skillOverrides: [] });
     assert.deepEqual(bytesOf('mill'), before);
   });
+  test("a record that still holds skillOverrides gives its off skills to the factory's list as named rows, and loses only that key, once", () => {
+    fresh();
+    write('shop', { volumes: [{ path: '/r/x', readOnly: false }], instruction: { store: true }, skillOverrides: { z: 'off', y: 'on' } });
+    assert.deepEqual(volumesMovedAt(ROOT), { moved: [], left: [], skillOverrides: [factoryKey('shop')] });
+    const record = fileOf('shop');
+    assert.equal('skillOverrides' in record, false, 'the old key is gone');
+    assert.deepEqual(record.instruction, { store: true }, 'every other key is kept');
+    const list = JSON.parse(fs.readFileSync(path.join(FACTORIES, 'shop', 'skills.json'), 'utf8')) as { skills: Record<string, unknown> };
+    assert.deepEqual(list.skills, { z: { gets: 'named' } }, 'only a skill turned off becomes a row, named only');
+    const before = bytesOf('shop');
+    assert.deepEqual(volumesMovedAt(ROOT), { moved: [], left: [], skillOverrides: [] });
+    assert.equal(bytesOf('shop'), before, 'a second start writes nothing');
+  });
   test('a file whose repositories repeat is left as it was, with why, and reads as one of the old shape naming nemia up', () => {
     fresh();
     write('twice', { repos: ['/r/one', '/r/one'] });

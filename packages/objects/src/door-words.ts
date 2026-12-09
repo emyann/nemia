@@ -7,7 +7,6 @@ export {
   type AttemptEnd,
   CHECK_RESULTS,
   DEFINITION_ORIGINS,
-  LIBRARY_KINDS,
   EDGE_KINDS,
   ENGINE_OUTCOMES,
   type EngineOutcome,
@@ -105,7 +104,6 @@ export type {
   WaitOn,
   WriteWay,
   LibraryAddStateWord,
-  LibraryKind,
 } from './words.ts';
 export { WATCH_EVENT_TYPES, type WatchEventType, RESOURCE_VERBS, type ResourceVerb, QUEUED_TASKS, type QueuedTask } from './words.ts';
 export { ROLE_ORIGINS, ROLE_REF_KINDS } from './words.ts';

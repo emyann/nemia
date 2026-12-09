@@ -265,7 +265,7 @@
     {
       "term": "LibraryAdd",
       "meaning": "a factory's live reference to one library item, its kind and its name, served in the factory's namespace as `<kind>.<name>` and proposable like a Hire (`LibraryAdd`, `packages/objects/src/library.ts`). A library skill is no LibraryAdd but a SkillUse row; a factory with no record of its adds has the agents its workflows run today.",
-      "type": "LibraryKind"
+      "type": "LibraryAddKind"
     },
     {
       "term": "Library add state",

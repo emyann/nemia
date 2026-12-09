@@ -148,7 +148,11 @@ export function readLibraryAdds(home: string, name: string) {
  * @param name The factory's name.
  */
 export function skillAddsLeft(home: string, name: string) {
-  const read = readJson(libraryAddsFile(home, name), AddsSchema, '');
+  const read = readJson(
+    libraryAddsFile(home, name),
+    AddsSchema,
+    `remove it to read the factory's adds from its workflows again, or write it with nemia library add`,
+  );
   return read?.adds.flatMap(({ kind, name: item }) => (kind === 'Skill' ? [item] : [])) ?? [];
 }
 

@@ -26,7 +26,7 @@ export type SkillUseSpec = typeof SkillUseSpec.Type;
 /** What names a skill: an agent or a step, and its name. */
 export const SkillUseNamedBy = Schema.Struct({
   by: Schema.Literals(SKILL_NAMED_BY).annotate({ description: 'Whether an agent or a step of a workflow names the skill.' }),
-  name: Schema.String.annotate({ description: "The agent's name, or the step as `<workflow>.<step>`." }),
+  name: Schema.String.annotate({ description: "The agent's name, or the step as `<workflow>/<step>`." }),
 }).annotate({ description: 'An agent or a step that names the skill.' });
 export type SkillUseNamedBy = typeof SkillUseNamedBy.Type;
 

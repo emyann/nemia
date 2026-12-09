@@ -423,8 +423,9 @@ const volumesMoved = Effect.gen(function* () {
 });
 
 /**
- * The first list of each factory's skills written where it has none, at every start (`skillListsWritten`): each factory logged that it
- * wrote one, and each that could not, with the fix its message names, the daemon going on.
+ * The first list of each factory's skills written where it has none (`skillListsWritten`), at every start, before and after the files of
+ * an earlier release are moved, since a file in that shape reads as none until it is moved: each factory logged that it wrote one, and
+ * each that could not, with the fix its message names, the daemon going on.
  */
 const skillListsKept = Effect.gen(function* () {
   const { written, problems } = yield* skillListsWritten(yield* StoreRoot);
@@ -456,6 +457,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     );
     yield* skillListsKept;
     yield* volumesMoved;
+    yield* skillListsKept;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));
     const declared = (yield* PlaceService).declared;

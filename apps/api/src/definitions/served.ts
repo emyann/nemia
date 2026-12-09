@@ -139,15 +139,16 @@ export const listed = <const K extends string, T extends Named>(kind: K, items: 
 
 /**
  * What a namespace serves of `held` once its factory's adds gate the library: a definition of the user library or a builtin only where the
- * factory has added it, as its runs resolve it (`addedOf`); every one while the factory records no adds, its lookup reading the library
- * whole.
+ * factory has added it, as its runs resolve it (`addedOf`): a skill where its list holds a row of it (the default namespace, which is no
+ * factory, serves the whole library of skills), an agent where its record of adds does, every agent while the factory records no adds, its
+ * lookup reading the library whole.
  * @param home The store's root.
  * @param namespace The namespace read, `default` among them.
  * @param kind Which of the factory's adds gate `held`: its agents or its skills.
  * @param held What the namespace holds at each origin.
  */
 export function addsGated<T>(home: string, namespace: string, kind: 'agents' | 'skills', held: readonly Held<T>[]) {
-  const added = addedOf(home, namespace);
+  const added = kind === 'skills' && namespace === DEFAULT_NAMESPACE ? undefined : addedOf(home, namespace);
   if (added === undefined) return [...held] satisfies Held<T>[];
-  return held.filter((h) => (h.origin !== 'user' && h.origin !== 'builtin') || added[kind].has(h.name)) satisfies Held<T>[];
+  return held.filter((h) => (h.origin !== 'user' && h.origin !== 'builtin') || (added[kind]?.has(h.name) ?? true)) satisfies Held<T>[];
 }

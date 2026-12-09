@@ -22,15 +22,16 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Option, Result, Schema } from 'effect';
-import { LIBRARY_KINDS, PluginLeft, SKILL_SOURCE_TYPES } from 'objects';
+import { Schema } from 'effect';
+import { LIBRARY_ADD_KINDS, PluginLeft, SKILL_SOURCE_TYPES } from 'objects';
 import { factoryNameRefusal } from '../factory/factory.ts';
-import { firstRefusal } from '../record/record.store.ts';
+import { readJson } from '../record/record.store.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { writeWhole } from '../whole-file/whole-file.store.ts';
 import { BUILTIN_SERVERS, builtinServers, readServersAt, writeServersAt } from '../factory/servers/servers.store.ts';
 import type { FactoryServers } from '../factory/servers/index.ts';
-import type { LibraryKind, LibraryRef } from './library.ts';
+import type { LibraryRef } from './library.ts';
+import { readSkillListFile } from '../skills/skill-list.store.ts';
 
 /** The rest a newer tick may write beside the keys this one names, kept on a write. */
 const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
@@ -39,7 +40,9 @@ const REST = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 const BUILTIN_SOURCE = 'nemia';
 
 /** One add as the file holds it. */
-const AddSchema = Schema.StructWithRest(Schema.Struct({ kind: Schema.Literals(LIBRARY_KINDS), name: Schema.String }), [...REST]);
+const AddSchema = Schema.StructWithRest(Schema.Struct({ kind: Schema.Literals([...LIBRARY_ADD_KINDS, 'Skill']), name: Schema.String }), [
+  ...REST,
+]);
 
 /** A factory's adds as the file holds them. */
 const AddsSchema = Schema.StructWithRest(Schema.Struct({ adds: Schema.Array(AddSchema) }), [...REST]);
@@ -122,29 +125,6 @@ export function libraryAddsFile(home: string, name: string) {
 }
 
 /**
- * The JSON of `file` decoded by `schema`, or undefined where the file is not there. Refused (`Invalid`), naming the file, its first wrong
- * field and `fix`, where it does not read.
- */
-function readJson<S extends Schema.ConstraintDecoder<unknown>>(file: string, schema: S, fix: string) {
-  let text: string;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
-    throw err;
-  }
-  const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(text);
-  if (Option.isNone(json)) throw new Invalid({ message: `${file} is not JSON: ${fix}.` });
-  const raw = json.value;
-  const read = Schema.decodeUnknownResult(schema)(raw);
-  if (Result.isFailure(read)) {
-    const { path: at, words } = firstRefusal(schema, raw);
-    throw new Invalid({ message: `${file}: ${at.length ? `its ${at.join('.')} ` : ''}${words}: ${fix}.` });
-  }
-  return read.success;
-}
-
-/**
  * The factory `name`'s recorded adds, or undefined where it is unrecorded. Refused (`Invalid`), naming the file and the fix, where the
  * file does not read.
  * @param home The store's root.
@@ -157,7 +137,23 @@ export function readLibraryAdds(home: string, name: string) {
     AddsSchema,
     `remove it to read the factory's adds from its workflows again, or write it with nemia library add`,
   );
-  return read?.adds.map(({ kind, name: item }) => ({ kind, name: item }));
+  return read?.adds.flatMap(({ kind, name: item }) => (kind === 'Skill' ? [] : [{ kind, name: item }]));
+}
+
+/**
+ * The skills an earlier release recorded among the factory `name`'s adds, which a factory's list of skills holds now: none where the file
+ * holds none or is not there. Read by the daemon's pass (`skillListsWritten`), which takes them into the list and writes the file again
+ * without them (`writeLibraryAdds`).
+ * @param home The store's root.
+ * @param name The factory's name.
+ */
+export function skillAddsLeft(home: string, name: string) {
+  const read = readJson(
+    libraryAddsFile(home, name),
+    AddsSchema,
+    `remove it to read the factory's adds from its workflows again, or write it with nemia library add`,
+  );
+  return read?.adds.flatMap(({ kind, name: item }) => (kind === 'Skill' ? [item] : [])) ?? [];
 }
 
 /**
@@ -205,9 +201,10 @@ export const writeLibraryServers = (home: string, servers: FactoryServers) =>
   writeServersAt(path.join(libraryDir(home), 'mcpservers.json'), servers);
 
 /**
- * The names the factory `name`'s lookup reads the library for, by kind; undefined where it has no record, so its lookup reads the library
- * for every name its workflows give, which resolves what its derived adds hold (`LibraryAdded`). A record that does not read gives no adds:
- * the lookup fails closed, resolving nothing of the library, while the factory's adds (`factoryAdds`) refuse the file naming its fix.
+ * The names the factory `name`'s lookup reads the library for, by kind: its skills are the rows of its skill list and its agents those of
+ * its record of adds, each absent where the factory has none, and undefined where it has neither, so its lookup reads the library whole,
+ * which resolves what its derived adds hold (`LibraryAdded`). A file that does not read gives no names: the lookup fails closed,
+ * resolving nothing of the library, while the factory's adds (`factoryAdds`) refuse the file naming its fix.
  * @param home The store's root.
  * @param name The factory's name, `default` among them; undefined for a read in no factory.
  */
@@ -219,9 +216,16 @@ export function addedOf(home: string, name: string | undefined) {
   } catch {
     recorded = [];
   }
-  if (recorded === undefined) return undefined;
-  const of = (kind: LibraryKind) => new Set(recorded.filter((a) => a.kind === kind).map((a) => a.name));
-  return { agents: of('Agent'), skills: of('Skill') };
+  let skills: ReadonlySet<string> | undefined;
+  try {
+    const list = readSkillListFile(home, name);
+    skills = list === undefined ? undefined : new Set(Object.keys(list));
+  } catch {
+    skills = new Set();
+  }
+  const agents = recorded === undefined ? undefined : new Set(recorded.filter((a) => a.kind === 'Agent').map((a) => a.name));
+  if (skills === undefined && agents === undefined) return undefined;
+  return { ...(skills !== undefined && { skills }), ...(agents !== undefined && { agents }) };
 }
 
 /** The plugins lock's file under the store `home`. */

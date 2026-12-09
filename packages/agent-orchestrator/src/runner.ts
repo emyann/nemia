@@ -185,7 +185,17 @@ export {
 } from './folder/folder.store.ts';
 export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
 export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
-export { offeredNamesOf, skillReachOf } from './skills/index.ts';
+export { givenToRunOf, offeredNamesOf, skillGetsOf, skillUseRefusal, skillUseStateOf } from './skills/index.ts';
+export {
+  dropSkillUse,
+  librarySkillOrigin,
+  putSkillUse,
+  readSkillList,
+  skillListStamp,
+  type SkillChoice,
+  type SkillList,
+} from './skills/skill-list.store.ts';
+export { skillListsWritten } from './skills/skill-list.verb.ts';
 export { rulesHold } from './rules/rules.ts';
 export { factoryRulesOf, type FactoryRule, type RulesSource, type RulesVolume } from './rules/read.store.ts';
 export { stepStartsIn } from './filed/filed.ts';
@@ -439,6 +449,7 @@ export {
   factoryTable,
   hireTable,
   libraryAddTable,
+  skillUseTable,
   mcpServerTable,
   programTable,
   proposalTable,
@@ -705,7 +716,15 @@ export { FACTORY_RESOLVE, FACTORY_UPGRADE } from './factory/upgrade/upgrade.verb
 export { withResolutionProposerAs } from './factory/upgrade/proposed.verb.ts';
 export { sentTemplatesDir, templateGiven, withTemplateTaken } from './template/given.store.ts';
 export { factoryExported, factoryImported } from './factory/move/move.verb.ts';
-export { libraryAddList, libraryAddNamed, libraryAddWritten, libraryUsers, refOf, type FactoryAdds } from './library/library.verb.ts';
+export {
+  libraryAddList,
+  libraryAddNamed,
+  libraryAddWritten,
+  libraryUsers,
+  refOf,
+  skillNamers,
+  type FactoryAdds,
+} from './library/library.verb.ts';
 export { libraryServerList, libraryServerObjects, libraryServerWritten } from './library/library-servers.verb.ts';
 export {
   addedOf,

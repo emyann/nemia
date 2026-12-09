@@ -213,8 +213,8 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     };
     assert.deepEqual(
       (fs.existsSync(FACTORIES) ? (fs.readdirSync(FACTORIES, { recursive: true }) as string[]) : []).filter((f) => f.startsWith('trip')),
-      ['trip', 'trip/harness', 'trip/harness/claude', 'trip/harness/claude/.claude.json'],
-      'no file but the harness folder the trust is kept in, a record',
+      ['trip', 'trip/harness', 'trip/skills.json', 'trip/harness/claude', 'trip/harness/claude/.claude.json'],
+      "no file but the harness folder the trust is kept in, a record and the factory's list of skills",
     );
     assert.deepEqual(JSON.parse(factoryText(ROOT, 'trip') ?? '{}'), {
       volumes: [{ path: repo, readOnly: false, name: volumeBase(repo) }],

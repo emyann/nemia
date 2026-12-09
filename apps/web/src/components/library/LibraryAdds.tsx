@@ -1,9 +1,16 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LibraryAdd } from 'objects';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, Select, SelectItem, Tag } from '@/components/ui/ds';
-import { addable, addToFactory, type AddableItem, libraryAddsQuery, libraryQuery, removeFromFactory } from '../../lib/api/storeLibrary.ts';
+import {
+  addable,
+  addToFactory,
+  type AddableItem,
+  type FactoryAdd,
+  libraryAddsQuery,
+  libraryQuery,
+  removeFromFactory,
+} from '../../lib/api/storeLibrary.ts';
 import { Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
@@ -11,7 +18,7 @@ import { ReadTrouble } from '@/components/frame/ReadTrouble';
 type Change = { kind: 'add'; item: AddableItem } | { kind: 'remove'; name: string };
 
 /** The words an add's state is said in, on its badge. */
-const STATE_WORDS: Record<LibraryAdd['status']['state'], string> = {
+const STATE_WORDS: Record<FactoryAdd['state'], string> = {
   resolved: 'resolved',
   shadowed: 'shadowed',
   missing: 'missing',
@@ -31,7 +38,9 @@ export function LibraryAdds({ name }: { name: string }) {
   const items = useQuery(libraryQuery());
   const [picked, setPicked] = useState<string | null>(null);
   const change = useMutation({
-    mutationFn: (asked: Change) => (asked.kind === 'add' ? addToFactory(name, asked.item) : removeFromFactory(name, asked.name)),
+    mutationFn: async (asked: Change) => {
+      await (asked.kind === 'add' ? addToFactory(name, asked.item) : removeFromFactory(name, asked.name));
+    },
     onSuccess: () => {
       setPicked(null);
       void queryClient.invalidateQueries({ queryKey: libraryAddsQuery(name).queryKey });
@@ -93,30 +102,30 @@ export function LibraryAdds({ name }: { name: string }) {
 }
 
 /** Each add of a factory with its state, why it is shadowed or what fixes it missing, and a Remove; a line where there is none. */
-function AddList({ adds, pending, onRemove }: { adds: readonly LibraryAdd[]; pending: boolean; onRemove: (name: string) => void }) {
+function AddList({ adds, pending, onRemove }: { adds: readonly FactoryAdd[]; pending: boolean; onRemove: (name: string) => void }) {
   return (
     <ul className="flex flex-col gap-2">
       {adds.map((add) => (
-        <li key={add.metadata.name} data-library-add={add.metadata.name} className="flex flex-wrap items-center gap-2 text-body-medium">
-          <span className="font-mono">{add.metadata.name}</span>
+        <li key={add.name} data-library-add={add.name} className="flex flex-wrap items-center gap-2 text-body-medium">
+          <span className="font-mono">{add.name}</span>
           <Tag
-            variant={add.status.state === 'missing' ? 'tonal' : 'outlined'}
-            color={add.status.state === 'missing' ? 'error' : 'neutral'}
-            data-add-state={add.status.state}
+            variant={add.state === 'missing' ? 'tonal' : 'outlined'}
+            color={add.state === 'missing' ? 'error' : 'neutral'}
+            data-add-state={add.state}
           >
-            {STATE_WORDS[add.status.state]}
+            {STATE_WORDS[add.state]}
           </Tag>
-          {add.status.shadowedBy !== undefined && (
-            <span className="text-body-small text-on-surface-variant">the factory's own {add.status.shadowedBy} holds the name first</span>
+          {add.shadowedBy !== null && (
+            <span className="text-body-small text-on-surface-variant">the factory's own {add.shadowedBy} holds the name first</span>
           )}
-          {add.status.message !== undefined && <span className="text-body-small text-failure">{add.status.message}</span>}
+          {add.message !== null && <span className="text-body-small text-failure">{add.message}</span>}
           <Button
             size="xsmall"
             variant="outlined"
             className="ml-auto"
-            data-add-remove={add.metadata.name}
+            data-add-remove={add.name}
             isDisabled={pending}
-            onPress={() => onRemove(add.metadata.name)}
+            onPress={() => onRemove(add.name)}
           >
             Remove
           </Button>

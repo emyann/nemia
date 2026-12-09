@@ -16,6 +16,7 @@ import { startRun } from './start.verb.ts';
 import { startedFacts } from './commands.verb.ts';
 import type { Env } from '../config/config.store.ts';
 import { addFactoryAt, attachWorkflowAt, factoryText, plantFactory } from '../../testing.ts';
+import { dropSkillUse, putSkillUse } from '../skills/skill-list.store.ts';
 
 const ROOT = scratch('wf-start-labels-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
@@ -160,14 +161,20 @@ describe("a start's own --label is judged against its factory's label values; a 
   });
 });
 
-describe("a run freezes the skills its factory turned off at its start: a later write to the factory leaves the run's record as it was", () => {
-  test('a factory with skillOverrides starts a run that records them, sorted, and one with none records none', async () => {
+describe("a run freezes the skills its factory's list withholds at its start: a later write to the list leaves the run's record as it was", () => {
+  test('a list that keeps an offered skill to the steps that name it is recorded sorted, and a list with no say records none', async () => {
     const repo = aRepo();
+    for (const name of ['zeta', 'alpha']) {
+      fs.mkdirSync(path.join(repo, '.claude', 'skills', name), { recursive: true });
+      fs.writeFileSync(
+        path.join(repo, '.claude', 'skills', name, 'SKILL.md'),
+        `---\nname: ${name}\ndescription: Does ${name}.\n---\nDo it.\n`,
+      );
+    }
     addFactoryAt(ROOT, { name: 'sk', volumes: [`${repo}:rw`] });
     const team = scratch('wf-start-skills-off-');
     const dev = path.join(team, 'dev');
     fs.mkdirSync(dev);
-    fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
     fs.mkdirSync(path.join(team, 'agents'));
     fs.writeFileSync(path.join(team, 'agents', 'implementer.md'), '---\nrole: Engineer\ndescription: Does the work.\n---\nDo it.\n');
     fs.writeFileSync(path.join(dev, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
@@ -175,11 +182,12 @@ describe("a run freezes the skills its factory turned off at its start: a later 
     attachWorkflowAt(ROOT, { factory: 'sk', workflow: 'dev' });
     const none = await runPlaced(startRun({ brief: 'none off', repo, factory: 'sk', workflowDir: dev }));
     assert.equal(none.skillsOff, undefined);
-    const filed = JSON.parse(factoryText(ROOT, 'sk') ?? '{}');
-    plantFactory(ROOT, 'sk', JSON.stringify({ ...filed, skillOverrides: { zeta: 'off', alpha: 'off' } }));
+    putSkillUse(ROOT, 'sk', 'zeta', { gets: 'named' });
+    putSkillUse(ROOT, 'sk', 'alpha', { gets: 'named' });
     const run = await runPlaced(startRun({ brief: 'two off', repo, factory: 'sk', workflowDir: dev }));
     assert.deepEqual(run.skillsOff, ['alpha', 'zeta']);
-    plantFactory(ROOT, 'sk', JSON.stringify(filed));
-    assert.deepEqual(run.skillsOff, ['alpha', 'zeta'], 'the record read from the start keeps what the factory said then');
+    dropSkillUse(ROOT, 'sk', 'zeta');
+    dropSkillUse(ROOT, 'sk', 'alpha');
+    assert.deepEqual(run.skillsOff, ['alpha', 'zeta'], 'the record read from the start keeps what the list said then');
   });
 });

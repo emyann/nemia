@@ -1,0 +1,175 @@
+/**
+ * The skilluses group's handlers (`objects`' `Api`): a factory's list of the skills it uses, as objects in its namespace named by the
+ * skill — a page of them, one — each with where its skill is stored, who gets it (the row's choice, else the starting value of where it
+ * is stored), the agents and steps that name it, and whether it is missing; a row put (who gets a skill, a library or Nemia's own skill
+ * added to the list by it) and forgotten (`DELETE`). Skills of the factory's folders are rows by themselves; a row whose skill is found
+ * nowhere any more reads `missing` and says the fix. The decisions are the package's (`skillGetsOf`, `skillUseStateOf`,
+ * `skillUseRefusal`); this reads what is on disk and writes the list.
+ */
+import path from 'node:path';
+import {
+  dropSkillUse,
+  homeSkillsOff,
+  putSkillUse,
+  readSkillList,
+  skillGetsOf,
+  skillListStamp,
+  skillNamers,
+  skillUseRefusal,
+  skillUseStateOf,
+  skillUseTable,
+  libraryVolumesOf,
+  type SkillList,
+} from 'agent-orchestrator';
+import { API_VERSION, Api, Invalid, Missing, type SkillGets, type SkillHeldIn, type SkillUse, type SkillUseSpec } from 'objects';
+import { Effect } from 'effect';
+import type { Served } from '../../layer.ts';
+import { answeredWriteIn } from '../../objects/refused.ts';
+import { wantsTable } from '../../objects/table.ts';
+import { readsBounded } from '../../objects/answer-bound.ts';
+import { listed } from '../../definitions/served.ts';
+import { skillsFoundIn } from '../../skills/handlers.ts';
+import { factoryNamed, queryOf } from './parts.ts';
+
+/** The route of the row `name` of `namespace`, as a refusal says it. */
+const routeOf = (method: string, namespace: string, name: string) => `${method} /api/namespaces/${namespace}/skilluses/${name}`;
+
+/** Where a skill held outside the factory's folders is stored: the library's or Nemia's own, which a row adds to the list. */
+const outside = (storedIn: SkillHeldIn | null) => storedIn === 'library' || storedIn === 'builtin';
+
+/** The words a missing skill says, naming the fix. */
+const missingFix = (namespace: string, name: string, remembered: boolean) =>
+  remembered
+    ? `${name} is no longer found in ${namespace}'s folders or the library: put the skill back, or forget the row with nemia skills drop ${name} --factory ${namespace}.`
+    : `An agent or a step of ${namespace} names ${name}, which is found nowhere: install it with nemia skills add <source> and use it with nemia skills use ${name} --gets named --factory ${namespace}, or take its name off the skills line.`;
+
+/**
+ * Every row of the factory `namespace`'s list, as objects: the skills its folders hold, those its list holds a row of, and those an
+ * agent or
+ * a step names that are found nowhere, each by name.
+ * @param s The request's services, placed in the factory.
+ * @param namespace The factory's name, `default` among them.
+ */
+async function rowsOf(s: Served, namespace: string) {
+  const found = await skillsFoundIn(s);
+  const list = readSkillList(s.home, namespace);
+  const namers = await s.inRequest(skillNamers(s.home, namespace));
+  const home = s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home');
+  const off = homeSkillsOff(home);
+  const names = [
+    ...new Set([
+      ...[...found].filter(([, held]) => !outside(held.heldIn)).map(([name]) => name),
+      ...Object.keys(list),
+      ...namers.flatMap(({ skills }) => skills),
+    ]),
+  ].sort();
+  const born = skillListStamp(s.home, namespace);
+  const startOf = (held: ReturnType<typeof found.get>) =>
+    held === undefined ? 'named' : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen: null, homeOff: false });
+  const getsOf = (held: ReturnType<typeof found.get>, chosen: SkillGets | null, name: string) =>
+    held === undefined
+      ? (chosen ?? 'named')
+      : skillGetsOf({ storedIn: held.heldIn, switchedOn: held.switchedOn, chosen, homeOff: off.has(name) });
+  return names.flatMap((name) => {
+    const held = found.get(name);
+    const row = list[name];
+    const namedBy = namers.filter(({ skills }) => skills.includes(name)).map(({ by, name: who }) => ({ by, name: who }));
+    const state = skillUseStateOf({ storedIn: held?.heldIn ?? null, remembered: row !== undefined, named: namedBy.length > 0 });
+    if (state === 'absent') return [];
+    return [
+      {
+        apiVersion: API_VERSION,
+        kind: 'SkillUse',
+        metadata: { name, namespace, creationTimestamp: born, resourceVersion: '' },
+        spec: { gets: row?.gets ?? startOf(held), ...(row?.repository !== undefined && { repository: row.repository }) },
+        status: {
+          state: state === 'missing' ? 'missing' : 'listed',
+          storedIn: held?.heldIn ?? null,
+          volume: held?.volume ?? null,
+          gets: getsOf(held, row?.gets ?? null, name),
+          chosen: row !== undefined,
+          homeOff: off.has(name),
+          namedBy,
+          ...(state === 'missing' && { message: missingFix(namespace, name, row !== undefined) }),
+        },
+      } satisfies SkillUse,
+    ];
+  });
+}
+
+/** Judges a put or a delete of the row `name`: refused as the package says, answered Missing or Invalid. */
+async function judged(
+  s: Served,
+  route: string,
+  namespace: string,
+  name: string,
+  write: { does: 'put'; spec: SkillUseSpec } | { does: 'delete' },
+) {
+  const found = (await skillsFoundIn(s)).get(name) ?? null;
+  const list: SkillList = readSkillList(s.home, namespace);
+  const repository = write.does === 'put' ? (write.spec.repository ?? null) : null;
+  const known = repository !== null && libraryVolumesOf(s.factory ?? { volumes: [] }).some((v) => v.name === repository && !v.readOnly);
+  const refused = skillUseRefusal({
+    does: write.does,
+    storedIn: found?.heldIn ?? null,
+    remembered: list[name] !== undefined,
+    gets: write.does === 'put' ? write.spec.gets : null,
+    repository,
+    repositoryKnown: known,
+  });
+  if (refused === null) return found;
+  throw refused.kind === 'Missing'
+    ? new Missing({ error: `${route}: ${refused.message}` })
+    : new Invalid({ error: `${route}: ${refused.message}` });
+}
+
+/** The row `name` as it reads now, or Missing for a name no row has. */
+async function rowNamed(s: Served, namespace: string, name: string, route: string) {
+  const row = (await rowsOf(s, namespace)).find((one) => one.metadata.name === name);
+  if (row === undefined)
+    throw new Missing({
+      error: `${route}: ${namespace} has no row of ${name}: list its skills with nemia get skilluses -n ${namespace}, or use one with nemia skills use ${name} --gets named --factory ${namespace}.`,
+    });
+  return row;
+}
+
+export const skillUsesHandlers = readsBounded(Api, 'skilluses', (handlers) =>
+  handlers
+    .handle('list', ({ params: { namespace }, query }) =>
+      Effect.flatMap(wantsTable, (table) =>
+        answeredWriteIn(namespace, async (s) => {
+          factoryNamed(`GET /api/namespaces/${namespace}/skilluses`, namespace);
+          const page = listed('SkillUse', await rowsOf(s, namespace), queryOf(query));
+          return table ? skillUseTable(page) : page;
+        }),
+      ),
+    )
+    .handle('get', ({ params: { namespace, name } }) =>
+      answeredWriteIn(namespace, async (s) => {
+        factoryNamed(routeOf('GET', namespace, name), namespace);
+        return rowNamed(s, namespace, name, routeOf('GET', namespace, name));
+      }),
+    )
+    .handle('put', ({ params: { namespace, name }, payload }) =>
+      answeredWriteIn(namespace, async (s) => {
+        const route = routeOf('PUT', namespace, name);
+        factoryNamed(route, namespace);
+        await judged(s, route, namespace, name, { does: 'put', spec: payload });
+        putSkillUse(s.home, namespace, name, {
+          gets: payload.gets,
+          ...(payload.repository !== undefined && { repository: payload.repository }),
+        });
+        return rowNamed(s, namespace, name, route);
+      }),
+    )
+    .handle('delete', ({ params: { namespace, name } }) =>
+      answeredWriteIn(namespace, async (s) => {
+        const route = routeOf('DELETE', namespace, name);
+        factoryNamed(route, namespace);
+        await judged(s, route, namespace, name, { does: 'delete' });
+        const was = await rowNamed(s, namespace, name, route);
+        dropSkillUse(s.home, namespace, name);
+        return was;
+      }),
+    ),
+);

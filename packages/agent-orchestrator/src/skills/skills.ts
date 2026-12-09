@@ -5,7 +5,7 @@
  * folder a session works on, its workspace, which `nemia stats` reads to tell a try that touched them; the harness ignores it.
  */
 import type { LookedUp, LookupRoot } from '../../contracts/lookup.contract.ts';
-import type { OfferedNamesOf, SkillReachOf } from '../../contracts/skill-reach.contract.ts';
+import type { GivenToRunOf, OfferedNamesOf, SkillGetsOf, SkillUseRefusal, SkillUseStateOf } from '../../contracts/skill-reach.contract.ts';
 import { FRONTMATTER, refuse, SKILLS_FOLDER, splitFrontmatter } from '../step/step.ts';
 import { frontmatterKey } from '../former/former.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
@@ -399,26 +399,86 @@ export const nameMatches = (pattern: string, name: string) =>
   new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\?]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name);
 
 /**
- * Which sessions a skill is offered to: none where the factory turned it off, a volume's skills where its switch is on (every run for a
- * shared volume's, the runs in its repository for a repository's and its dependencies'), every run for the home's, and none for the
- * factory's tree's, the library's and Nemia's own, which are named.
- * @param skill Where the skill is held, its volume's switch and whether the factory turned it off.
+ * Who gets a skill of a factory: the row of the factory's skill list where it has one, else the starting value of where the skill is
+ * stored — the home's and a shared volume's (its switch on) every run, a repository's and its dependencies' (its switch on) the runs in
+ * that repository, the factory's own files', the library's and Nemia's own only a step or an agent that names it. The home's own settings
+ * turning it off win over both: the harness reads them in every session that starts in the home.
+ * @param skill Where the skill is stored, its volume's switch, the list's row and the home's settings.
  */
-export const skillReachOf: SkillReachOf = (skill) => {
-  if (skill.off) return 'named';
-  switch (skill.heldIn) {
+export const skillGetsOf: SkillGetsOf = (skill) => {
+  if (skill.homeOff) return 'named';
+  if (skill.chosen !== null) return skill.chosen;
+  switch (skill.storedIn) {
     case 'home':
       return 'every-run';
     case 'shared':
       return skill.switchedOn ? 'every-run' : 'named';
     case 'repository':
     case 'dependency':
-      return skill.switchedOn ? 'its-repository' : 'named';
+      return skill.switchedOn ? 'one-repository' : 'named';
     case 'factory':
     case 'library':
     case 'builtin':
       return 'named';
   }
+};
+
+/**
+ * Whether a skill reaches the sessions of one run: every run's, and the runs that work in the repository the skill is given to.
+ * @param skill Who gets it, the repository it is given to and the repository the run works in.
+ */
+export const givenToRunOf: GivenToRunOf = (skill) => {
+  switch (skill.gets) {
+    case 'every-run':
+      return true;
+    case 'one-repository':
+      return skill.repository !== null && skill.repository === skill.runRepository;
+    case 'named':
+      return false;
+  }
+};
+
+/**
+ * Whether a name is a row of the factory's skill list, and whether that row is missing.
+ * @param skill Where the lookup finds it, whether the list has a row of it and whether an agent or a step gives it.
+ */
+export const skillUseStateOf: SkillUseStateOf = (skill) => {
+  if (skill.storedIn === null) return skill.remembered || skill.named ? 'missing' : 'absent';
+  if (skill.storedIn !== 'library' && skill.storedIn !== 'builtin') return 'listed';
+  if (skill.remembered) return 'listed';
+  return skill.named ? 'missing' : 'absent';
+};
+
+/**
+ * What a write of a row of the list is refused as, or null where it goes ahead.
+ * @param write A put or a delete, where the lookup finds the skill, whether the list has a row of it and, for a put, who gets it and the
+ * repository it names.
+ */
+export const skillUseRefusal: SkillUseRefusal = (write) => {
+  if (write.does === 'delete')
+    return write.remembered
+      ? null
+      : { kind: 'Missing', message: 'The list holds no row of that skill: list the rows with nemia get skilluses -n <factory>.' };
+  if (write.storedIn === null)
+    return {
+      kind: 'Missing',
+      message:
+        'No skill of that name is found in the factory or the library: list them with nemia get skills -n <factory>, or install one with nemia skills add <source>.',
+    };
+  const stored = write.storedIn === 'repository' || write.storedIn === 'dependency';
+  if (write.gets === 'one-repository' && write.repository === null && !stored)
+    return {
+      kind: 'Invalid',
+      message:
+        'Giving a skill to one repository names the repository: add --repository <volume> (nemia get volumes -n <factory> lists them).',
+    };
+  if (write.repository !== null && !(write.repositoryKnown && write.gets === 'one-repository'))
+    return {
+      kind: 'Invalid',
+      message:
+        'A repository is named only to give the skill to it, and must be one the factory works on: use --gets one-repository with a volume from nemia get volumes -n <factory>.',
+    };
+  return null;
 };
 
 /**

@@ -16,7 +16,8 @@ import { WorkflowError } from '../step/step.ts';
 import { skillEntryOf } from './skills.ts';
 import { LOOKUP } from '../definition/served.ts';
 import { placesOf } from '../folder/lookup.store.ts';
-import { addedOf, writeLibraryAdds } from '../library/library.store.ts';
+import { addedOf } from '../library/library.store.ts';
+import { writeSkillList } from './skill-list.store.ts';
 import {
   BUILTIN_SKILLS,
   copySkillFiles,
@@ -383,7 +384,7 @@ test("the folders a workflow's definitions are looked for in follow the one look
   assert.deepEqual(lookupRoots(workflow), [origins.factory], 'with no repository and no store, only its own');
 });
 
-describe('a factory finds a library skill and a builtin one once it has added it, and every one while it has no record of its adds', () => {
+describe('a factory finds a library skill and a builtin one once its skill list holds a row for it, and every one in no factory', () => {
   let home!: string;
   let repo!: string;
   beforeAll(() => {
@@ -393,21 +394,15 @@ describe('a factory finds a library skill and a builtin one once it has added it
   });
   const lookup = (factory?: string) =>
     skillsFor(path.join(repo, 'workflows', 'dev'), placesOf(home, repo, factory === undefined ? undefined : addedOf(home, factory))).at;
-  const record = (adds: ReadonlyArray<{ kind: 'Agent' | 'Skill' | 'McpServer'; name: string }>) => writeLibraryAdds(home, 'acme', adds);
-  test('unrecorded: the library skill and the builtin are found, as before the library had adds', () => {
-    assert.equal(lookup('acme').get('tidy'), path.join(home, 'workflows', 'skills', 'tidy'));
-    assert.equal(lookup('acme').get('create-an-agent'), path.join(BUILTIN_SKILLS, 'create-an-agent'));
-  });
-  test('recorded without the add: neither the library skill nor the builtin is found', () => {
+  const record = (names: readonly string[]) =>
+    writeSkillList(home, 'acme', Object.fromEntries(names.map((name) => [name, { gets: 'named' as const }])));
+  test('a list with no row for them: neither the library skill nor the builtin is found', () => {
     record([]);
     assert.equal(lookup('acme').get('tidy'), undefined);
     assert.equal(lookup('acme').get('create-an-agent'), undefined);
   });
-  test('recorded with the adds: both are found', () => {
-    record([
-      { kind: 'Skill', name: 'tidy' },
-      { kind: 'Skill', name: 'create-an-agent' },
-    ]);
+  test('a list with their rows: both are found', () => {
+    record(['tidy', 'create-an-agent']);
     assert.equal(lookup('acme').get('tidy'), path.join(home, 'workflows', 'skills', 'tidy'));
     assert.equal(lookup('acme').get('create-an-agent'), path.join(BUILTIN_SKILLS, 'create-an-agent'));
   });

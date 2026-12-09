@@ -390,7 +390,7 @@
     },
     {
       "term": "Skills page",
-      "meaning": "a factory's one table of every skill it reaches, once each, with where each is held, which sessions are offered it and a switch that turns it off for the factory's runs (`apps/web/src/components/factory/FactorySkills.tsx`, at `/factories/<factory>/skills`)."
+      "meaning": "a factory's one list of every skill it uses, once each, with where each is stored, who gets it (every run, the runs in one repository, only where named) and which agents and steps name it (`apps/web/src/components/factory/FactorySkills.tsx`, at `/factories/<factory>/skills`)."
     },
     {
       "term": "Permissions page",

@@ -35,11 +35,12 @@ export type Places = { repo?: string; home?: string; added?: LibraryAdded; volum
 export type PlacedVolume = { readonly name: string; readonly path: string; readonly dependencySkills?: readonly string[] };
 
 /**
- * The names a factory has added from the store's library, by kind, which its lookup reads the library for (`lookedUp`'s `added`). Absent
- * from `Places`, the lookup reads the library for every name: a read outside any factory, or a factory with no record of its adds, whose
- * adds are those its workflows resolve today (`libraryAddsOf`), which an ungated read resolves the same.
+ * The names a factory has added from the store's library, by kind, which its lookup reads the library for (`lookedUp`'s `added`): its
+ * skills are the rows of its skill list and its agents those of its record of adds, each absent where it has none, so the lookup reads
+ * the library for every name of a kind it has none for. Absent from `Places`, the lookup reads the library for every name: a read outside
+ * any factory.
  */
-export type LibraryAdded = { readonly agents: ReadonlySet<string>; readonly skills: ReadonlySet<string> };
+export type LibraryAdded = { readonly agents?: ReadonlySet<string>; readonly skills?: ReadonlySet<string> };
 
 /**
  * Whether the lookup in `places` may read the library for `name`, an agent's or a skill's.
@@ -48,7 +49,7 @@ export type LibraryAdded = { readonly agents: ReadonlySet<string>; readonly skil
  * @param name The name looked up.
  */
 export const addedIn = (places: Places, kind: 'agents' | 'skills', name: string) =>
-  places.added === undefined || places.added[kind].has(name);
+  places.added === undefined || (places.added[kind]?.has(name) ?? true);
 
 /**
  * The store's library root of `places`, `<home>/workflows`, or undefined where no store is looked in.

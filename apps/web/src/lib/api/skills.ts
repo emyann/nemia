@@ -10,10 +10,10 @@ import {
   type SkillHeldIn,
   type SkillInstalled,
   type SkillList,
-  type SkillOff,
-  type SkillReach,
+  type SkillGets,
+  type SkillUseList,
 } from 'objects';
-import { skills as served, type Refuse } from './objects.ts';
+import { skills as served, skillUses, type Refuse } from './objects.ts';
 import { namespaceOf } from './namespace.ts';
 import { cardEntryOf, originWord, type AgentSkill, type SkillCost, type SkillSource } from './library.ts';
 import type { PagePlace } from './workflows.ts';
@@ -76,45 +76,81 @@ const skillsInQuery = (namespace: string) =>
   });
 
 /**
- * One skill of a factory's library as its Skills page draws it: its name and what it is for, where it comes from (`origin`, which its
- * page is read by), where it is held and by which volume, which sessions are offered it, who turned it off, and the agents that name it.
+ * One row of a factory's Skills page: the skill's name and what it is for, where it is stored (and by which volume), who gets it, whether
+ * someone chose that, whether the home's settings turn it off, the agents and steps that name it, and, for a missing skill, the fix.
  */
 export type FactorySkillRow = {
   name: string;
   description: string | null;
-  origin: DefinitionOrigin;
-  heldIn: SkillHeldIn;
+  origin: DefinitionOrigin | null;
+  storedIn: SkillHeldIn | null;
   volume: string | null;
-  reach: SkillReach;
-  off: SkillOff | null;
-  usedBy: string[];
+  gets: SkillGets;
+  repository: string | null;
+  chosen: boolean;
+  homeOff: boolean;
+  namedBy: string[];
+  missing: string | null;
   /** Where it was installed from and what it is pinned to, where it was installed from a source; null where it was not. */
   installed: SkillInstalled | null;
 };
 
-/** A Skill, as the factory's Skills page lists it (`FactorySkillRow`). */
-const factorySkillRowOf = (skill: SkillList['items'][number]) =>
+/** The place a skill's page is read from, by where the skill is stored; null for a skill found nowhere. */
+const originOfStored = (storedIn: SkillHeldIn | null) =>
+  storedIn === null
+    ? null
+    : (
+        {
+          home: 'factory',
+          factory: 'factory',
+          repository: 'repo',
+          dependency: 'repo',
+          shared: 'repo',
+          library: 'user',
+          builtin: 'builtin',
+        } as const satisfies Record<SkillHeldIn, DefinitionOrigin>
+      )[storedIn];
+
+/** A SkillUse, with the Skill of its name where one is read, as the factory's Skills page lists it (`FactorySkillRow`). */
+const factorySkillRowOf = (use: SkillUseList['items'][number], skill: SkillList['items'][number] | undefined) =>
   ({
-    name: skill.metadata.name,
-    description: skill.spec.description ?? skill.status.entry?.description ?? null,
-    origin: skill.status.origin,
-    heldIn: skill.status.heldIn,
-    volume: skill.status.volume,
-    reach: skill.status.reach,
-    off: skill.status.off,
-    usedBy: [...new Set(skill.status.usedBy.map((user) => user.name))],
-    installed: skill.status.installed ?? null,
+    name: use.metadata.name,
+    description: skill?.spec.description ?? skill?.status.entry?.description ?? null,
+    origin: originOfStored(use.status.storedIn),
+    storedIn: use.status.storedIn,
+    volume: use.status.volume,
+    gets: use.status.gets,
+    repository: use.spec.repository ?? null,
+    chosen: use.status.chosen,
+    homeOff: use.status.homeOff,
+    namedBy: [...new Set(use.status.namedBy.map((who) => who.name))],
+    missing: use.status.state === 'missing' ? (use.status.message ?? 'Not found.') : null,
+    installed: skill?.status.installed ?? null,
   }) satisfies FactorySkillRow;
 
 /**
- * Every skill a factory reaches, once each, with where it is held and which sessions are offered it: the table of its Skills page.
+ * Every skill a factory uses, once each, with where it is stored and who gets it: the table of its Skills page.
  * @param factory The factory's name.
  */
 export const factorySkillTableQuery = (factory: string) =>
   queryOptions({
     queryKey: ['skills', 'table', factory],
-    queryFn: async () => (await served.list(namespaceOf(factory))).map(factorySkillRowOf) satisfies FactorySkillRow[],
+    queryFn: async () => {
+      const [uses, skills] = await Promise.all([skillUses.list(namespaceOf(factory)), served.list(namespaceOf(factory))]);
+      const byName = new Map(skills.map((skill) => [skill.metadata.name, skill]));
+      return uses.map((use) => factorySkillRowOf(use, byName.get(use.metadata.name))) satisfies FactorySkillRow[];
+    },
   });
+
+/**
+ * Says who gets the skill `skill` in the factory `factory`: its row as it then reads. Rejects with a `WriteRefusal` in the package's words.
+ * @param factory The factory's name.
+ * @param skill The skill's name.
+ * @param gets Who gets it.
+ * @param repository The volume of the repository whose runs get it, where it is given to one and no repository stores it.
+ */
+export const setSkillGets = (factory: string, skill: string, gets: SkillGets, repository?: string) =>
+  skillUses.put(namespaceOf(factory), skill, { gets, ...(repository === undefined ? {} : { repository }) });
 
 /**
  * Every skill of a factory's places, each with what it is for.

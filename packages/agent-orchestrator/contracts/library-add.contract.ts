@@ -17,14 +17,13 @@
  * out. Its kind is the api's answer; its words are nobody's law.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
-import type { DefinitionOrigin, LibraryAddStateWord, LibraryKind as ObjectsLibraryKind } from 'objects';
+import type { DefinitionOrigin, LibraryAddStateWord, LibraryAddKind } from 'objects';
 
 /**
  * The kinds a factory adds from the library by name. A workflow is added by `nemia edit factories/<factory>`, the factory's
- * `workflows`, as today,
- * and is no add of this record.
+ * `workflows`, as today, and a skill is a row of the factory's skill list (`skill-reach.contract.ts`): neither is an add of this record.
  */
-export type LibraryKind = ObjectsLibraryKind;
+export type LibraryKind = LibraryAddKind;
 
 /** One add: the kind and the name of a library item. */
 export type LibraryRef = { readonly kind: LibraryKind; readonly name: string };

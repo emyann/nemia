@@ -37,8 +37,16 @@ export const libraryAddParams = {
     description: 'The namespace the add is in: the name of its factory, default for one that names none.',
   }),
   name: Schema.String.annotate({
-    description: 'The add, `<kind>.<name>`: the kind of the library item (Agent, Skill, McpServer) and its name.',
+    description: 'The add, `<kind>.<name>`: the kind of the library item (Agent, McpServer) and its name.',
   }),
+};
+
+/** A row of a factory's skill list, in the factory's namespace, named by its skill. */
+export const skillUseParams = {
+  namespace: Schema.String.annotate({
+    description: 'The namespace the row is in: the name of its factory, default for one that names none.',
+  }),
+  name: Schema.String.annotate({ description: "The skill's name, the folder that holds its SKILL.md." }),
 };
 
 /** A factory, by its name. */

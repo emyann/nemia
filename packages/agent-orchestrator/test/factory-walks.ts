@@ -235,7 +235,7 @@ export const FACTORY_WALKS: Readonly<Record<string, readonly Walk[]>> = {
         filed(door, 'acme');
         return { moved: done(door.factories.moveVolumes()), volumes: readFiled(door, 'acme').volumes };
       },
-      says: { moved: { moved: [], left: [] }, volumes: [{ path: '/repo', readOnly: false }] },
+      says: { moved: { moved: [], left: [], skillOverrides: [] }, volumes: [{ path: '/repo', readOnly: false }] },
     },
   ],
   'access.read': [

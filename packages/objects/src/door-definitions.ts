@@ -1,5 +1,6 @@
 /** The definitions a factory uses: workflows, agents, skills, templates, catalogs, plugins and models. */
 export { LibraryAdd, LibraryAddList, LibraryAddSpec, LibraryAddStatus } from './library.ts';
+export { SkillUse, SkillUseList, SkillUseNamedBy, SkillUseSpec, SkillUseStatus } from './skill-use.ts';
 export { CardSkill, Origin, SkillCost, WriteMeta } from './definition.ts';
 export {
   SchemaFile,

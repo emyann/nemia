@@ -22,7 +22,6 @@ import {
   definitionRevisionNow,
   definitionRevisionsNow,
   isBuiltinPlace,
-  homeSkillsOff,
   libraryVolumesOf,
   SkillDoor,
   type SkillDoorShape,
@@ -37,7 +36,6 @@ import {
   SKILLS_UPDATE,
   SKILLS_WRITE,
   skillCopyCommand,
-  skillReachOf,
   skillTable,
   volumeSkillsOf,
 } from 'agent-orchestrator';
@@ -59,7 +57,7 @@ import {
   yourSkillsRead,
   type SkillRow,
 } from './skills.ts';
-import { queryOf } from '../factory/parts/index.ts';
+import { queryOf } from '../factory/parts/parts.ts';
 import { answered, answeredWriteIn, readerRefused } from '../objects/refused.ts';
 import { wantsTable } from '../objects/table.ts';
 import { filesUnder, skillFoldersIn, skillTextOf } from '../workflows/builder.ts';
@@ -206,8 +204,6 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
     ),
   );
   const repo = repoLayer(s);
-  const turnedOff = s.factory?.skillOverrides ?? {};
-  const homeTurnedOff = homeSkillsOff(s.factory?.tree === undefined ? undefined : path.join(s.factory.tree, 'home'));
   return s.inRequest(
     Effect.forEach(served, ({ name, origin, shadowedBy, item: row }) =>
       Effect.gen(function* () {
@@ -220,7 +216,6 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
         const usedBy = yield* skillUsers(dir, bare, repo, s.home, s.factory?.tree);
         const held = row.held ?? heldOf(origin);
         const installed = installedStatus(s.home, dir, catalogs);
-        const off = turnedOff[bare] === 'off' ? ('factory' as const) : homeTurnedOff.has(bare) ? ('home' as const) : null;
         const copyHint =
           origin === 'user'
             ? repo === undefined
@@ -252,14 +247,27 @@ export async function skillObjectsOf(s: Served, served: ReturnType<typeof served
             copyHint,
             heldIn: held.heldIn,
             volume: held.volume,
-            reach: skillReachOf({ heldIn: held.heldIn, switchedOn: held.switchedOn, off: off !== null }),
-            off,
             ...installed,
           },
         } satisfies Skill;
       }),
     ),
   );
+}
+
+/**
+ * Where the namespace finds each skill it could list as a row, by bare name: its home's, its tree's, each volume's, then the library's
+ * and Nemia's own (`heldIn`), the first place holding a name winning. Not gated by the factory's list: a library skill is found whether
+ * added or not, which a row's put is judged by.
+ * @param s The request's services, its caller and the place it is answered in.
+ */
+export async function skillsFoundIn(s: Served) {
+  const found = new Map<string, SkillHeld>();
+  for (const { name, origin, item } of await heldIn(s)) {
+    const bare = name.split('@')[0] ?? name;
+    if (!found.has(bare)) found.set(bare, item.held ?? heldOf(origin));
+  }
+  return found;
 }
 
 const listPath = (namespace: string) => `GET /api/namespaces/${namespace}/skills`;

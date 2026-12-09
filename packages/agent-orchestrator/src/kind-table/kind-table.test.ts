@@ -6,7 +6,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { Agent, Factory, McpServer, Proposal, Skill, Table } from 'objects';
+import type { Agent, Factory, McpServer, Proposal, Skill, SkillUse, Table } from 'objects';
+import { skillUseTable } from './wiring-table.ts';
 import {
   AGENT_COLUMNS,
   FACTORY_COLUMNS,
@@ -81,8 +82,6 @@ const skillOf = (name: string, more: { spec?: Partial<Skill['spec']>; status?: P
       copyHint: null,
       heldIn: 'library',
       volume: null,
-      reach: 'named',
-      off: null,
       ...more.status,
     },
   }) satisfies Skill;
@@ -127,7 +126,7 @@ const shown = (columns: Table['columnDefinitions']) => columns.filter((c) => c.p
 
 test('each kind shows by default the columns a person scans, the rest wide', () => {
   assert.deepEqual(shown(AGENT_COLUMNS), ['Name', 'Origin', 'Description', 'Note', 'Factories']);
-  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Held in', 'Reaches', 'Off', 'Description', 'Note', 'Factories']);
+  assert.deepEqual(shown(SKILL_COLUMNS), ['Name', 'Origin', 'Held in', 'Description', 'Note', 'Factories']);
   assert.deepEqual(shown(FACTORY_COLUMNS), ['Name', 'Repositories', 'Note']);
   assert.deepEqual(shown(MCP_SERVER_COLUMNS), ['Name', 'Origin', 'Type', 'URL', 'State', 'Tools', 'Error', 'Factories']);
   assert.deepEqual(shown(PROPOSAL_COLUMNS), ['Name', 'Phase', 'Widens', 'Title']);
@@ -181,8 +180,6 @@ test("a skill's row: its description from its entry where its spec has none, its
           shadowedBy: 'factory',
           heldIn: 'repository',
           volume: 'acme',
-          reach: 'its-repository',
-          off: 'home',
         },
       }),
     ]),
@@ -192,8 +189,6 @@ test("a skill's row: its description from its entry where its spec has none, its
     Name: 'git',
     Origin: 'user',
     'Held in': 'repository acme',
-    Reaches: 'its-repository',
-    Off: 'home',
     Description: 'Keep work in git.',
     Note: 'shadowed by factory',
     Factories: '',
@@ -352,4 +347,32 @@ test("a proposal's row carries none of its objects, however large, and a long ti
   const title = String(cellsOf(table, 0).Title);
   assert.equal(title.length, TITLE_CELL_MOST);
   assert.ok(title.endsWith('…'));
+});
+
+test('a skill list as a table: who gets each skill, where it is stored, who names it, and the fix of a missing one', () => {
+  const use = (name: string, status: Partial<SkillUse['status']>) =>
+    ({
+      apiVersion: 'nemia/v1',
+      kind: 'SkillUse',
+      metadata: meta(name),
+      spec: { gets: 'named' },
+      status: { state: 'listed', storedIn: 'library', volume: null, gets: 'named', chosen: true, homeOff: false, namedBy: [], ...status },
+    }) satisfies SkillUse;
+  const table = skillUseTable(
+    page('SkillUseList', [
+      use('grilling', { namedBy: [{ by: 'agent', name: 'implementer' }] }),
+      use('gone', { state: 'missing', storedIn: null, message: 'gone is no longer found.\nPut it back.' }),
+    ]),
+  );
+  oneLineEach(table);
+  assert.deepEqual(cellsOf(table, 0), {
+    Name: 'grilling',
+    Gets: 'named',
+    'Stored in': 'library',
+    State: 'listed',
+    'Named by': 'agent/implementer',
+    Message: '',
+  });
+  assert.equal(cellsOf(table, 1).State, 'missing');
+  assert.equal(cellsOf(table, 1)['Stored in'], '');
 });

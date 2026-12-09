@@ -119,3 +119,17 @@ describe('a step names a skill of any volume: the lookup reads every volume of t
     assert.equal(found.at.get('same@a'), path.join(a, '.claude', 'skills', 'same'));
   });
 });
+
+test("the skills a factory gives a run are kept in the run's given folder, a plugin with each skill's files, beside the dependency plugin's", () => {
+  const source = scratch('wf-given-source-');
+  holding(source, (name) => name, ['given-skill']);
+  const given = dependencyFilesOf(new Map(), new Map([['given-skill', path.join(source, 'given-skill')]]));
+  const paths = (given ?? []).map((f) => f.path);
+  assert.ok(
+    paths.some((p) => p.startsWith('given/.claude-plugin/')),
+    'the given folder is a plugin with its manifest',
+  );
+  assert.ok(paths.includes('given/skills/given-skill/SKILL.md'), "the skill's files are under the given plugin");
+  assert.ok(!paths.some((p) => p.startsWith('skills/')), 'no dependency plugin where the run has no dependency skills');
+  assert.equal(dependencyFilesOf(new Map(), new Map()), undefined, 'nothing to keep where nothing is given');
+});

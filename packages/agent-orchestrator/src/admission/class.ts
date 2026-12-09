@@ -3,7 +3,7 @@
  * break the rules (`classBreaks`). Pure: an agent's fence is derived from the classes (`nemiaFence`), and a call's admission reads them
  * (`admissionOf`).
  */
-import { type CommandClass, DRY_RUN_ALL, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS } from 'objects';
+import { type CommandClass, DRY_RUN_ALL, LIBRARY_ADD_WORDS, LIBRARY_RM_WORDS, SKILLS_DROP_WORDS, SKILLS_USE_WORDS } from 'objects';
 import type { CallClassOf, ClassRead, ClassWord } from '../../contracts/call-class.contract.ts';
 
 /** The class of a command an agent calls (`objects`' `CommandClass`, which the client reads too), said once in its entry. */
@@ -109,6 +109,8 @@ export const CLIENT_CLASSES: readonly { readonly name: string; readonly class: C
   { name: 'server upgrade', class: 'ask' },
   { name: LIBRARY_ADD_WORDS.name, class: LIBRARY_ADD_WORDS.class },
   { name: LIBRARY_RM_WORDS.name, class: LIBRARY_RM_WORDS.class },
+  { name: SKILLS_USE_WORDS.name, class: SKILLS_USE_WORDS.class },
+  { name: SKILLS_DROP_WORDS.name, class: SKILLS_DROP_WORDS.class },
 ];
 
 /** An entry as `classBreaks` reads it: its name, whether it writes, its class, whether it is asked every time and its spec's flags. */

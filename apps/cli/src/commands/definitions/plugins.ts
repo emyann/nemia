@@ -37,7 +37,7 @@ export async function pluginsAdd(args: Args) {
     ...made.skills.map((name) => `  skill     ${name}`),
     ...made.servers.map((name) => `  server    ${name}`),
     ...made.left.map(leftLine),
-    'add a skill or a server to a factory: nemia library add skill <name> --factory <factory>',
+    'use a skill in a factory: nemia skills use <name> --gets named --factory <factory>; add a server: nemia library add McpServer <name> --factory <factory>',
   ]);
   return 0;
 }

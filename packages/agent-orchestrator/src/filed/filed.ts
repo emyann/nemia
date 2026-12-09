@@ -18,7 +18,7 @@ import type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
 import { handedFolders } from './handed-folders/handed-folders.ts';
 import { offeredNamesOf } from '../skills/index.ts';
 import { inWorkspace, memoryFilesOf, offeredSkillFolders, sessionStart } from './session-start/session-start.ts';
-import { DEPENDENCY_PLUGIN } from '../step/step.ts';
+import { DEPENDENCY_PLUGIN, GIVEN_PLUGIN } from '../step/step.ts';
 import type { SkillSource } from '../../contracts/session-home.contract.ts';
 import { expandedIn } from './session-start/spelled.ts';
 
@@ -215,6 +215,7 @@ export type StartFound = {
   mcp: boolean;
   skills: Readonly<Record<string, readonly string[]>>;
   dependencies?: { plugin: string; names: readonly string[] };
+  given?: { plugin: string; names: readonly string[] };
 };
 
 /**
@@ -259,9 +260,15 @@ export const mountOf = (m: Mount) =>
 const memoryFolders = (mounts: readonly Mount[], workspace: string, run: Pick<Run, 'worked'>) =>
   mounts.map((m) => ({ path: m.path, claudeMd: m.path === workspace ? run.worked?.claudeMd === true : m.claudeMd === true }));
 
-/** The skills a session is offered beside its step's own: the names each offered folder lists, and the run's dependency plugin where
- * offered. */
-type SkillOffer = { names: readonly string[]; dependencies: { plugin: string; names: readonly string[] } | undefined };
+/**
+ * The skills a session is offered beside its step's own: the names each offered folder lists, the run's dependency plugin where offered,
+ * and the run's plugin of the skills its factory gives it (`GIVEN_PLUGIN`).
+ */
+type SkillOffer = {
+  names: readonly string[];
+  dependencies: { plugin: string; names: readonly string[] } | undefined;
+  given: { plugin: string; names: readonly string[] } | undefined;
+};
 
 /**
  * The skills a step's session is offered (`offeredSkillFolders`), three layers and nothing else: the home's, the run's repository's with
@@ -298,14 +305,15 @@ const offeredSkills = (
       off,
     ),
     dependencies,
+    given: found.given,
   } satisfies SkillOffer;
 };
 
 /**
  * A step's own harness arguments with the skills it is offered (`offer`) added to its closed list (`enabledSkills`): each folder's names
- * as they are, the run's dependency skills as `<plugin>:<name>` with the plugin's folder added to its harness's `pluginDir`, leaving out
- * a name an offered folder lists (the repository's own is read before its dependencies') or the step's own plugin holds, since a skill
- * the agent or step names wins. A list left open (`'default'`) stays open.
+ * as they are, the run's dependency skills as `<plugin>:<name>` and the skills its factory gives it (`GIVEN_PLUGIN`) the same, each
+ * plugin's folder added to its harness's `pluginDir`, leaving out a name an offered folder lists (the repository's own is read before its
+ * dependencies') or the step's own plugin holds, since a skill the agent or step names wins. A list left open (`'default'`) stays open.
  * @param own The step's own arguments.
  * @param step The step: its harness.
  * @param offer What the session is offered, or undefined for none.
@@ -314,16 +322,27 @@ function withOffer<Own extends object>(own: Own, step: Pick<StepSpec, 'harness'>
   const listed: unknown = Reflect.get(own, 'enabledSkills');
   if (offer === undefined || !Array.isArray(listed)) return own;
   const named = (listed as string[]).filter((entry) => entry.includes(':'));
-  const dependencies = offer.dependencies;
   const taken = (name: string) => offer.names.includes(name) || named.some((entry) => entry.endsWith(`:${name}`));
-  const wanted = dependencies?.names.filter((name) => !taken(name)) ?? [];
-  const enabledSkills = [...new Set([...listed, ...offer.names, ...wanted.map((name) => `${DEPENDENCY_PLUGIN}:${name}`)])];
-  if (dependencies === undefined || !wanted.length) return { ...own, enabledSkills };
+  const dependencyNames = offer.dependencies?.names.filter((name) => !taken(name)) ?? [];
+  const givenNames = offer.given?.names.filter((name) => !taken(name) && !dependencyNames.includes(name)) ?? [];
+  const enabledSkills = [
+    ...new Set([
+      ...listed,
+      ...offer.names,
+      ...dependencyNames.map((name) => `${DEPENDENCY_PLUGIN}:${name}`),
+      ...givenNames.map((name) => `${GIVEN_PLUGIN}:${name}`),
+    ]),
+  ];
+  const plugins = [
+    ...(offer.dependencies !== undefined && dependencyNames.length ? [offer.dependencies.plugin] : []),
+    ...(offer.given !== undefined && givenNames.length ? [offer.given.plugin] : []),
+  ];
+  if (!plugins.length) return { ...own, enabledSkills };
   const harness = step.harness ?? DEFAULT_HARNESS;
   const rendered: unknown = Reflect.get(own, harness);
   const flags = typeof rendered === 'object' && rendered !== null ? rendered : {};
   const dirs: unknown = 'pluginDir' in flags ? flags.pluginDir : undefined;
-  const pluginDir = [...new Set([...(Array.isArray(dirs) ? (dirs as string[]) : []), dependencies.plugin])];
+  const pluginDir = [...new Set([...(Array.isArray(dirs) ? (dirs as string[]) : []), ...plugins])];
   return { ...own, enabledSkills, [harness]: { ...flags, pluginDir } };
 }
 

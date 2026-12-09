@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page, Response } from 'playwright';
 import { LIST_PAGE, type RunList } from 'objects';
@@ -33,6 +32,7 @@ import {
   litOf,
   finishedAnswered,
   openAnswered,
+  passTaken,
   runListPath,
   tipsOf,
   widthPast,
@@ -40,10 +40,10 @@ import {
 import { expectBeneath, expectCount, expectNone, expectTexts, expectTwoDeep, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { agosRefused } from '../runs-times.ts';
 import { contrastHolds } from '../runs-contrast.ts';
-import { COSTLY, REGATED, regatedFiles, writeRegated } from '../seed.ts';
+import { COSTLY, REGATED, takeBackRegated, writeRegated } from '../seed.ts';
 import { seated } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, photographing, store } from '../world.ts';
+import { OUT, photographing, store } from '../world.ts';
 
 /**
  * A place in the menu pressed with Enter, as from the keyboard: the page is not loaded again, and the history has one entry more, as after
@@ -1295,10 +1295,9 @@ async function regated(page: Page) {
   await expectCount(cardOf(page, REGATED.id), 1, `${REGATED.id}, written at its second gate, has its card`);
 }
 
-/** REGATED taken out of the worker's store, whatever of it was written, and the feed told. */
-function regatedBack() {
-  for (const file of regatedFiles(store!)) fs.rmSync(file, { recursive: true, force: true });
-  dropStoredRun(REGATED.id);
+/** REGATED taken out of the worker's store, whatever of it was written, its record before its files (`takeBackRegated`); the feed told. */
+async function regatedBack(page: Page) {
+  await takeBackRegated(store!, () => passTaken(page));
   fed(REGATED.id, 'gone');
 }
 
@@ -1367,7 +1366,7 @@ export default {
       await expectTwoDeep(page, 'the page is two boxes deep at most: a third box is a rule or a gap');
     } finally {
       drawn.stop();
-      regatedBack();
+      await regatedBack(page);
     }
     await expectCount(cardOf(page, REGATED.id), 0, `${REGATED.id} taken back, its card goes`);
   },

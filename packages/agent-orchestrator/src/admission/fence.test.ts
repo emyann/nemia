@@ -43,6 +43,8 @@ test('her fence is derived from the classes: reads, her writes and answers run u
       'Bash(nemia server upgrade:*)',
       'Bash(nemia library add:*)',
       'Bash(nemia library rm:*)',
+      'Bash(nemia skills use:*)',
+      'Bash(nemia skills drop:*)',
     ],
     deny: [
       'Bash(nemia tick:*)',
@@ -75,7 +77,14 @@ test('REFUSED to widen what is not a prompt allowed by its own rule: an answer, 
   const allows = ['Bash(nemia cancel:*)', 'Bash(nemia approve:*)', 'Bash(nemia tick:*)', 'Bash(nemia:*)'];
   assert.deepEqual(widened(fence, allows), {
     ...fence,
-    ask: ['Bash(nemia agents custom *--clear*)', 'Bash(nemia server upgrade:*)', 'Bash(nemia library add:*)', 'Bash(nemia library rm:*)'],
+    ask: [
+      'Bash(nemia agents custom *--clear*)',
+      'Bash(nemia server upgrade:*)',
+      'Bash(nemia library add:*)',
+      'Bash(nemia library rm:*)',
+      'Bash(nemia skills use:*)',
+      'Bash(nemia skills drop:*)',
+    ],
   });
   assert.deepEqual(widened(fence, ['Bash(nemia:*)', 'Bash(nemia agents custom:*)']), fence);
 });

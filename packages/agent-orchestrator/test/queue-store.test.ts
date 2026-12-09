@@ -696,7 +696,7 @@ describe("the daemon's ceilings, as `nemia up`, `nemia tick` and `nemia get runs
       'each start writes the feed its daemon started line, the second saying when the first stopped',
     );
     assert.deepEqual(
-      printed.filter((l) => !daemonStarts.includes(l) && !kept.includes(l)),
+      printed.filter((l) => !daemonStarts.includes(l) && !kept.includes(l) && !l.includes('its list of skills was written')),
       [
         'up — every 4000ms, ^C to stop',
         '   sessions at work per pool: at most 4 at once — claude, codex, checks each a pool (WF_MAX_CONCURRENT)',

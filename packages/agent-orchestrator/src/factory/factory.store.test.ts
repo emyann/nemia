@@ -129,7 +129,7 @@ describe("an earlier release's file is moved once to one list of volumes, its re
     });
     write('new', { volumes: [{ path: '/r/three', readOnly: false }] });
     const before = bytesOf('new');
-    assert.deepEqual(volumesMovedAt(ROOT), { moved: [factoryKey('mill')], left: [] });
+    assert.deepEqual(volumesMovedAt(ROOT), { moved: [factoryKey('mill')], left: [], skillOverrides: [] });
     assert.deepEqual(fileOf('mill'), {
       volumes: [
         { path: '/r/one', readOnly: false },
@@ -143,7 +143,7 @@ describe("an earlier release's file is moved once to one list of volumes, its re
   });
   test('a second start moves nothing', () => {
     const before = bytesOf('mill');
-    assert.deepEqual(volumesMovedAt(ROOT), { moved: [], left: [] });
+    assert.deepEqual(volumesMovedAt(ROOT), { moved: [], left: [], skillOverrides: [] });
     assert.deepEqual(bytesOf('mill'), before);
   });
   test('a file whose repositories repeat is left as it was, with why, and reads as one of the old shape naming nemia up', () => {

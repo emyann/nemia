@@ -11,7 +11,7 @@ import { scratch } from 'test-kit/scratch';
 import { TEAM } from '../../test/team.ts';
 import { addedServers, addTemplateBuiltins, factoryAdds, libraryAddObject, libraryUsers, writeLibraryAdd } from './library.verb.ts';
 import { skillListsWritten } from '../skills/skill-list.verb.ts';
-import { readSkillList } from '../skills/skill-list.store.ts';
+import { readSkillList, skillListFile } from '../skills/skill-list.store.ts';
 import { addedOf, libraryAddsFile, readLibraryAdds, writeLibraryAdds, writeLibraryServers } from './library.store.ts';
 
 /** A store whose library is a copy of the tests' team. */
@@ -77,9 +77,11 @@ test("library.json reads as undefined where absent, keeps a newer tick's keys, r
   assert.throws(() => readLibraryAdds(home, 'acme'), { _tag: 'Invalid' });
   assert.deepEqual(
     addedOf(home, 'acme'),
-    { agents: new Set(), skills: new Set() },
+    { agents: new Set() },
     "the lookup reads a broken record as no adds, never as an unrecorded factory's open library",
   );
+  fs.writeFileSync(skillListFile(home, 'acme'), '{');
+  assert.deepEqual(addedOf(home, 'acme')?.skills, new Set(), 'a skill list that does not read gives no skills');
 });
 
 test("a factory's added library servers: the person's record of each, else Nemia's builtin, and none while it is unrecorded", () => {

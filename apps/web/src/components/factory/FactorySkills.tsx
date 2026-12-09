@@ -63,7 +63,7 @@ const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.s
 const HEAD = 'hidden uppercase @3xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
-const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1.4fr)_minmax(0,1.8fr)_minmax(0,1.6fr)]';
+const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
@@ -177,7 +177,7 @@ function GetsCell({
         value={skill.gets}
         isDisabled={held}
         data-skill-select={skill.name}
-        className="w-full max-w-64"
+        className="w-full max-w-72"
         onChange={(key) => {
           const picked = GETS.find((one) => one === String(key));
           if (picked === undefined) return;
@@ -195,7 +195,7 @@ function GetsCell({
           value={skill.repository}
           isDisabled={held}
           data-skill-repository={skill.name}
-          className="w-full max-w-64"
+          className="w-full max-w-72"
           onChange={(key) => onChange(skill.name, 'one-repository', String(key))}
         >
           {repositories.map((one) => (

@@ -9,7 +9,7 @@ import { OUT, store } from '../world.ts';
 export default {
   /**
    * A factory's Skills page, on FACTORIES' `hiring`, the one factory on the checkout: one list, a row for each skill it uses with
-   * where it is stored, who gets it and who names it. The first skill that every run gets is set to Only where named from its control,
+   * where it is stored, who gets it and who names it. The first skill that only the runs in its repository get is set to Only where named from its control,
    * and the row says so and keeps it after the page is read again; the factory's skill list is then put back as it was. The default
    * factory, which has no list of its own, says so and draws none. Pictured in either theme.
    */
@@ -27,11 +27,11 @@ export default {
       await expectVisible(page.locator('[data-factory-skill] [data-skill-gets-control]').first(), 'and who gets it');
       await expectVisible(page.locator('[data-factory-skill] [data-skill-named]').first(), 'and who names it');
 
-      const every = page.locator('[data-factory-skill][data-skill-gets="every-run"]').first();
-      await expectVisible(every, 'at least one skill goes to every run');
+      const every = page.locator('[data-factory-skill][data-skill-gets="one-repository"]').first();
+      await expectVisible(every, 'at least one skill goes to the runs in one repository');
       const name = (await every.getAttribute('data-factory-skill')) ?? '';
       const row = page.locator(`[data-factory-skill="${name}"]`);
-      await row.getByRole('button', { name: /^Who gets/ }).click();
+      await row.getByRole('button', { name: /Who gets/ }).click();
       await page.getByRole('option', { name: 'Only where named' }).click();
       await expectVisible(
         page.locator(`[data-factory-skill="${name}"][data-skill-gets="named"]`),

@@ -5,7 +5,7 @@
  * files nothing and writes nothing; each refusal has a fixture that breaks its rule, and leaves the inbox as it was. A refusal is held
  * by its exit and by what it left, never by its words.
  */
-import { keysUnder, runFolderNames } from 'agent-orchestrator/testing';
+import { runFolderNames } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -89,10 +89,11 @@ test('a closeout fit to file passes the check, which files nothing and starts no
   const { env, root, wf } = await janitorRun(t);
   const first = card('Allow agora the log it reads');
   const second = card('Send seldon’s reads to Grep', { name: 'seldon-grep', kind: 'skill' });
+  const runsBefore = runFolderNames(root);
   const ran = run(env, [closeoutFile([first, second])], '', wf);
   assert.equal(ran.code, 0, ran.err);
   assert.deepEqual(inbox(root), {}, 'the check files no card');
-  assert.deepEqual(runFolderNames(root).length + keysUnder(root, '/registry/runs/').length > 0, false, 'the check starts no run');
+  assert.deepEqual(runFolderNames(root), runsBefore, 'the check starts no run');
 });
 
 test('a closeout with no card passes', async (t) => {

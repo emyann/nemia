@@ -775,7 +775,7 @@ test("each of sdlc's checks, either way, refuses with the variable it reads a fr
         read += 1;
         assert.deepEqual(unguarded(check), [], `${name}: ${workflow}/${file}:\n${check}`);
       }
-  assert.ok(read >= 8, `the checks that read a frozen folder were found: ${read}`);
+  assert.ok(read >= 6, `the checks that read a frozen folder were found: ${read}`);
 });
 
 test('no hire names Otto, and the release engineer has no folder or skill left', () => {

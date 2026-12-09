@@ -287,9 +287,10 @@ const WHY_LISTED: Record<Exclude<ListingVerdict, 'holds'>, string> = {
 };
 
 /** The facts of a stale card in play applied to its body as served: its amended body, or the refusal of the first fact it cannot place. */
-function appliedFacts(name: string, verdict: Verdict | undefined, card: Served | undefined) {
+function appliedFacts(name: string, verdict: Verdict | undefined, card: Served | undefined, namespace: string) {
   if (!card || card.status?.inPlay !== true || verdict?.verdict !== 'stale') return null;
-  const facts = amendment(card.spec.body ?? '', verdict.facts);
+  const whole = nemia(['get', `cards/${name}`, '-n', namespace, '-o', 'json']) as Served;
+  const facts = amendment(whole.spec.body ?? '', verdict.facts);
   if (facts.kind === 'refused')
     throw new Refusal(`the card ${name} is stale, and its fact #${facts.fact + 1} cannot be placed: ${WHY_NOT[facts.reason]}`);
   return facts.body;
@@ -300,17 +301,19 @@ function appliedFacts(name: string, verdict: Verdict | undefined, card: Served |
  * @param name The card's name.
  * @param verdict Argus's verdict on it, if any.
  * @param card The card as served in the run's factory, if it is there.
+ * @param namespace The run's factory, in which a stale card is read whole.
  * @param items The items of both lists that name it, each with the list it is in.
  */
 function checkListed(
   name: string,
   verdict: Verdict | undefined,
   card: Served | undefined,
+  namespace: string,
   items: { remove: readonly Item[]; amend: readonly Item[] },
 ) {
   const { remove, amend } = items;
   const listed: Listed = remove.length + amend.length > 1 ? 'twice' : remove.length ? 'remove' : amend.length ? 'amend' : 'nowhere';
-  const wanted = appliedFacts(name, verdict, card);
+  const wanted = appliedFacts(name, verdict, card, namespace);
   const given = (amend[0]?.body ?? '').trimEnd();
   const listing = {
     verdict: (verdict?.verdict ?? 'none') satisfies GroomVerdict,
@@ -331,11 +334,13 @@ function checkListed(
  * @param verdicts The closeout's verdicts.
  * @param lists Argus's `remove` and `amend` items.
  * @param served The factory's cards, by name.
+ * @param namespace The run's factory.
  */
 function checkLists(
   verdicts: readonly Verdict[],
   lists: { remove: readonly Item[]; amend: readonly Item[] },
   served: ReadonlyMap<string, Served>,
+  namespace: string,
 ) {
   const named = [...verdicts.map((v) => v.card), ...lists.remove.map((i) => i.name), ...lists.amend.map((i) => i.name)];
   for (const name of [...new Set(named)].sort())
@@ -343,6 +348,7 @@ function checkLists(
       name,
       verdicts.find((v) => v.card === name),
       served.get(name),
+      namespace,
       {
         remove: lists.remove.filter((i) => i.name === name),
         amend: lists.amend.filter((i) => i.name === name),
@@ -384,7 +390,7 @@ function main() {
       `no verdict on ${unjudged.join(', ')}, in play before ${to}: give every card in play a verdict, standing where none moved`,
     );
   const lists = { remove: itemsOf(closeout, 'remove'), amend: itemsOf(closeout, 'amend') };
-  checkLists(verdicts, lists, served);
+  checkLists(verdicts, lists, served, namespace);
   const acted = verdicts.filter((v) => inPlay(v.card));
   const sections: string[] = [];
   for (const v of acted) {

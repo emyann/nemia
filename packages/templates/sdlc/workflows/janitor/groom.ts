@@ -301,19 +301,18 @@ function appliedFacts(name: string, verdict: Verdict | undefined, card: Served |
  * @param name The card's name.
  * @param verdict Argus's verdict on it, if any.
  * @param card The card as served in the run's factory, if it is there.
- * @param namespace The run's factory, in which a stale card is read whole.
+ * @param wanted The body the verdict's facts make of the card, where it is stale and in play.
  * @param items The items of both lists that name it, each with the list it is in.
  */
 function checkListed(
   name: string,
   verdict: Verdict | undefined,
   card: Served | undefined,
-  namespace: string,
+  wanted: string | null,
   items: { remove: readonly Item[]; amend: readonly Item[] },
 ) {
   const { remove, amend } = items;
   const listed: Listed = remove.length + amend.length > 1 ? 'twice' : remove.length ? 'remove' : amend.length ? 'amend' : 'nowhere';
-  const wanted = appliedFacts(name, verdict, card, namespace);
   const given = (amend[0]?.body ?? '').trimEnd();
   const listing = {
     verdict: (verdict?.verdict ?? 'none') satisfies GroomVerdict,
@@ -342,13 +341,14 @@ function checkLists(
   served: ReadonlyMap<string, Served>,
   namespace: string,
 ) {
+  const wanted = new Map(verdicts.map((v) => [v.card, appliedFacts(v.card, v, served.get(v.card), namespace)]));
   const named = [...verdicts.map((v) => v.card), ...lists.remove.map((i) => i.name), ...lists.amend.map((i) => i.name)];
   for (const name of [...new Set(named)].sort())
     checkListed(
       name,
       verdicts.find((v) => v.card === name),
       served.get(name),
-      namespace,
+      wanted.get(name) ?? null,
       {
         remove: lists.remove.filter((i) => i.name === name),
         amend: lists.amend.filter((i) => i.name === name),

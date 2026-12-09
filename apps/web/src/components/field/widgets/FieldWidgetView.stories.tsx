@@ -29,6 +29,33 @@ export const Parts: StoryObj<typeof meta> = {
   },
 };
 
+const card = (name: string, body: string | null, labels: string[] = [], resourceVersion: string | null = null) => ({
+  name,
+  resourceVersion,
+  body,
+  labels,
+});
+
+const CARDS = [
+  card('cache-the-views', 'board: Cache the views a person opens most.\n\nWhy: the page is slow.', ['area=board', 'work=feature']),
+  card('a-card-whose-name-is-long-enough-to-need-cutting-short', null, ['sdlc/stage=backlog', 'ready-'], '41'),
+];
+
+/** Cards for a card node to act on, wide: each one's name, the first line of its body and its label edits. */
+export const Cards: StoryObj<typeof meta> = {
+  args: { name: 'cards', widget: 'cards', given: true, value: CARDS },
+};
+
+/** The same cards in a narrow column (360 px): names and titles cut short with the whole text on hover, the labels wrapping. */
+export const CardsNarrow: StoryObj<typeof meta> = {
+  args: { name: 'cards', widget: 'cards', given: true, value: CARDS },
+  render: (args) => (
+    <div style={{ width: 360 }}>
+      <FieldWidgetView {...args} />
+    </div>
+  ),
+};
+
 /** A list the step has not given yet. */
 export const NotGiven: StoryObj<typeof meta> = {
   args: { name: 'parts', widget: 'parts', given: false, value: null },

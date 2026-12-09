@@ -1,0 +1,302 @@
+/**
+ * A card node's pass (`cardNode`): a `card: patch` with no `forEach:` sends the run's own card back to the inbox (`sendBack`); any other
+ * card node acts on each card of the list a step signed off with (`actOnList`), as `cardActOf` decides: `create` files it, `patch` writes
+ * it, `delete` removes it, and a card it must leave is skipped with a line, never failed. Its record keeps `sent` once, naming what
+ * was done
+ * to each card, and the pass says one line for each.
+ * A verb.
+ */
+import { Effect } from 'effect';
+import { DEFAULT_NAMESPACE, type CardWrite } from 'objects';
+import type { StepSpec } from '../workflow.ts';
+import { FRONTMATTER } from '../step/step.ts';
+import type { Run, StepRecord } from '../record/record.ts';
+import { RunId } from '../record/record.model.ts';
+import type { CardDoorShape } from '../cards/cards.store.ts';
+import { RunDoor } from '../runs/runs.store.ts';
+import { inheritedLabels, parseLabelEdits, type Labels } from '../labels/labels.ts';
+import { CardName } from '../inbox/inbox.model.ts';
+
+/** What a card of a list stands as now (`standing`). */
+type Standing = { card: InboxCard | undefined; filed: boolean; versionNow: string; started: boolean; own: boolean };
+
+/** A card's name as the Card door takes it. */
+type CardNameOf = ReturnType<typeof CardName.read>;
+import { cardText, fromLine, parseInboxCard, sendBackStep, type InboxCard } from '../inbox/index.ts';
+import { withKey } from '../frontmatter/frontmatter.ts';
+import { replaceCard } from '../card-write/card-write.verb.ts';
+import { Conflict, Missing } from '../refusal/refusal.ts';
+import type { Closeout } from '../closeout/index.ts';
+import type { CardAct, NodeCard } from 'objects';
+import { cardActOf, cardsOf, type CardItem } from './index.ts';
+
+/** What a card node's pass reads of the run: the run, the notes the pass leaves, and the closeouts its list is read from. */
+export type CardPass = { run: Run; notes: string[]; reads: { signedOff: (step: string) => Closeout | undefined } };
+
+/** `labels` after the edits of `edits`, each taken with overwrite since the workflow's author wrote it; checked at load. */
+const relabelled = (labels: Labels, edits: readonly string[]) => {
+  const parsed = parseLabelEdits(edits);
+  return inheritedLabels({ parents: [], card: labels, edits: 'edits' in parsed ? parsed.edits : [] }).labels;
+};
+
+/**
+ * The card's text after the edits of `relabel`, its other lines as they are: the `labels:` of its frontmatter rewritten, taken off where
+ * none is left. Undefined where the text does not read as a card.
+ * @param name The card's name.
+ * @param text The card's text as it stands.
+ * @param relabel The node's label edits.
+ */
+const relabelledText = (name: string, text: string, relabel: readonly string[]) => {
+  try {
+    const labels = relabelled(parseInboxCard(`${name}.md`, text).labels ?? {}, relabel);
+    const value = Object.keys(labels).length ? labels : undefined;
+    const kept = text.replace(/^\u{FEFF}/u, '').replace(/\r\n/g, '\n');
+    const m = FRONTMATTER.exec(kept);
+    const block = withKey(`${name}.md`, m?.[1] ?? '', 'labels', value);
+    return `---\n${block}---\n${m ? kept.slice(m[0].length) : kept}`;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Send a `card: patch` node's own card back and write `sent` on the node; false where nothing could be written this pass. A run with no
+ * card is written `refused`. The step is read from the card's claim on every pass (`sendBackStep`): while the run holds it the card's
+ * labels are edited as `relabel:` lists (skipped where the text already reads so) and the claim released, in that order; once it is
+ * released only `sent` is written, so a pass that died between never edits a label twice.
+ */
+const sendBack = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape, node: StepSpec, at: StepRecord) {
+  const { run } = f;
+  const card = run.from?.inbox;
+  if (card === undefined) {
+    const message = `${node.name}: this run was started from no card, so it has none to send back: file the idea as a card (nemia inbox add) and start the card`;
+    if (run.steps[node.name]?.refused?.message === message) return false;
+    run.steps[node.name] = { ...at, refused: { message, at: new Date().toISOString() } };
+    f.notes.push(`${message}.`);
+    return true;
+  }
+  const runs = (yield* RunDoor).runs;
+  const held = (yield* runs.claims()).get(card) ?? null;
+  if (sendBackStep(run.id, held) === 'send') {
+    const text = yield* Effect.orElseSucceed(door.cards.read(CardName.read(card)), () => null);
+    const edited = text === null ? undefined : relabelledText(card, text, node.relabel ?? []);
+    if (text !== null && edited !== undefined && edited !== text) {
+      const written = yield* Effect.result(door.cards.rewrite(CardName.read(card), edited));
+      if (written._tag === 'Failure') {
+        f.notes.push(`${node.name}: its card ${card} could not be relabelled — ${written.failure.message}. The next pass tries again.`);
+        return false;
+      }
+    }
+    yield* runs.release(RunId.read(run.id));
+  }
+  run.steps[node.name] = { ...at, sent: { card, at: new Date().toISOString() } };
+  f.notes.push(`${node.name}: sent the card ${card} back to the inbox, unqueued.`);
+  return true;
+});
+
+/** The card name read as one, or undefined for a name no card has. */
+const cardNameOf = (name: string) => {
+  try {
+    return CardName.read(name);
+  } catch {
+    return undefined;
+  }
+};
+
+/** The text of the card `name` read as a card, or undefined where the text does not read. */
+const parsed = (name: string, text: string) => {
+  try {
+    return parseInboxCard(`${name}.md`, text);
+  } catch {
+    return undefined;
+  }
+};
+
+/** The line the pass says of one card: what was done to it, or why it was left. */
+const lineOf = (node: StepSpec, card: string, act: CardAct) => {
+  const said: Record<CardAct, string> = {
+    create: `filed the card ${card}`,
+    patch: `wrote the card ${card}`,
+    delete: `removed the card ${card}`,
+    filed: `left the card ${card}: filed already`,
+    patched: `left the card ${card}: it reads so already`,
+    gone: `left the card ${card}: there is no such card`,
+    own: `left the card ${card}: it is the run's own card, which a list never changes`,
+    started: `left the card ${card}: a run has started it`,
+    written: `left the card ${card}: it was written since the step read it`,
+  };
+  return `${node.name}: ${said[act]}.`;
+};
+
+/**
+ * What the card `name` of the list stands as, read once on this pass: its name as a card's, its text and the card it reads as, its
+ * revision and its claim. Undefined for a name no card has.
+ */
+const standing = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, name: string) {
+  const card$ = cardNameOf(name);
+  if (card$ === undefined) return undefined;
+  const text = yield* Effect.orElseSucceed(door.cards.read(card$), () => null);
+  const card = text === null ? undefined : parsed(name, text);
+  const revision = yield* Effect.orElseSucceed(door.cards.revision(card$), () => null);
+  const held = (yield* (yield* RunDoor).runs.claims()).get(name) ?? null;
+  return {
+    card$,
+    filed: text !== null,
+    card,
+    versionNow: String(revision ?? 0),
+    started: held !== null && !held.released,
+    own: name === run.from?.inbox,
+  };
+});
+
+/**
+ * The card as a `patch` writes it: its spec as it stands, its body the item's where it says one, its labels after the item's edits.
+ * @param card The card as it stands.
+ * @param item The item of the list.
+ * @param version The `resourceVersion` the step read.
+ */
+const writeOf = (card: InboxCard, item: CardItem, version: string) =>
+  ({
+    metadata: { resourceVersion: version, labels: { ...relabelled(card.labels ?? {}, item.labels) } },
+    spec: {
+      ...(card.workflow !== undefined ? { workflow: card.workflow } : {}),
+      ...(card.queued !== undefined ? { queued: card.queued } : {}),
+      ...(card.repo !== undefined ? { repo: card.repo } : {}),
+      ...(card.gate !== undefined ? { gate: card.gate } : {}),
+      ...(card.model !== undefined ? { model: card.model } : {}),
+      ...(card.from !== undefined ? { from: card.from } : {}),
+      ...(card.after !== undefined ? { after: card.after } : {}),
+      ...(card.files !== undefined ? { files: card.files } : {}),
+      body: item.body ?? card.body,
+    },
+  }) satisfies CardWrite;
+
+/** Whether `card` already reads as the patch of `item` makes it: its body and its labels. */
+const readsAsPatched = (card: InboxCard, item: CardItem) => {
+  const want = relabelled(card.labels ?? {}, item.labels);
+  const have = card.labels ?? {};
+  const sameLabels = Object.keys(want).length === Object.keys(have).length && Object.entries(want).every(([k, v]) => have[k] === v);
+  return sameLabels && (item.body === null || item.body.trimEnd() === card.body.trimEnd());
+};
+
+/** The pass carried out `act` on a card, or left it for it: the card's act. */
+const said = (act: CardAct) => ({ act });
+
+/** The pass is refused at a card the door will not take: the node reads `refused` with this, and is tried again. */
+const stopped = (node: StepSpec, name: string, what: string, why: string) => ({
+  refused: `${node.name}: the card ${name} could not be ${what} — ${why}`,
+});
+
+/** File the card `name` of an item of a `create` node: a name taken by a pass that died, or a race, reads as filed. */
+const fileOne = Effect.fnUntraced(function* (
+  door: CardDoorShape,
+  run: Run,
+  node: StepSpec,
+  item: CardItem,
+  name: string,
+  card$: CardNameOf,
+) {
+  const text = cardText(
+    {
+      name,
+      file: `${name}.md`,
+      body: item.body ?? '',
+      ...(run.factory !== undefined && run.factory !== DEFAULT_NAMESPACE ? { factory: run.factory } : {}),
+    },
+    { from: fromLine([run.id]), labels: relabelled({}, item.labels) },
+  );
+  const filed = yield* Effect.result(door.cards.add(card$, text));
+  if (filed._tag === 'Success') return said('create');
+  return filed.failure instanceof Conflict ? said('filed') : stopped(node, name, 'filed', filed.failure.message);
+});
+
+/** Write the card `card` as the item of a `patch` node says, at the version the step read, as `nemia apply` writes a card. */
+const writeOne = Effect.fnUntraced(function* (run: Run, node: StepSpec, item: CardItem, card: InboxCard) {
+  const written = yield* Effect.result(
+    replaceCard(card.name, run.factory ?? DEFAULT_NAMESPACE, writeOf(card, item, item.resourceVersion ?? '')),
+  );
+  if (written._tag === 'Success') return said('patch');
+  if (written.failure instanceof Conflict) return said('written');
+  return written.failure instanceof Missing ? said('gone') : stopped(node, card.name, 'written', written.failure.message);
+});
+
+/** Remove the card `name` for a `delete` node: a card gone since the pass read it reads as gone. */
+const removeOne = Effect.fnUntraced(function* (door: CardDoorShape, node: StepSpec, name: string, card$: CardNameOf) {
+  const dropped = yield* Effect.result(door.cards.drop(card$));
+  if (dropped._tag === 'Failure') return stopped(node, name, 'removed', dropped.failure.message);
+  return said(dropped.success ? 'delete' : 'gone');
+});
+
+/** The card as it stands, where it is a card of the run's own namespace (its factory): the only cards a list may patch or remove. */
+const cardInNamespace = (at$: { card: InboxCard | undefined } | undefined, namespace: string) =>
+  at$?.card !== undefined && (at$.card.factory ?? DEFAULT_NAMESPACE) === namespace ? at$.card : undefined;
+
+/** What `cardActOf` is asked of one card: the node's verb, how the card stands now and what the item says. */
+const askOf = (verb: NodeCard, at$: Standing | undefined, card: InboxCard | undefined, item: CardItem) => ({
+  verb,
+  there: verb === 'create' ? at$?.filed === true : card !== undefined,
+  own: at$?.own === true,
+  started: at$?.started === true,
+  versionRead: item.resourceVersion ?? '',
+  versionNow: at$?.versionNow ?? '',
+  reads: verb === 'patch' && card !== undefined && readsAsPatched(card, item),
+});
+
+/**
+ * What a card node does to one card of its list: decide (`cardActOf`) from the card as it stands now and carry the act out through the
+ * Card door, where a race (a name taken, a card written since, a card gone) turns the act into the skip it is.
+ */
+const actOne = Effect.fnUntraced(function* (door: CardDoorShape, run: Run, node: StepSpec, item: CardItem, name: string) {
+  const at$ = yield* standing(door, run, name);
+  const card = cardInNamespace(at$, run.factory ?? DEFAULT_NAMESPACE);
+  const act = cardActOf(askOf(node.card ?? 'patch', at$, card, item));
+  if (at$ === undefined) return said(act);
+  if (act === 'create') return yield* fileOne(door, run, node, item, name, at$.card$);
+  if (act === 'patch' && card !== undefined) return yield* writeOne(run, node, item, card);
+  if (act === 'delete') return yield* removeOne(door, node, name, at$.card$);
+  return said(act);
+});
+
+/**
+ * Act on each card of a `forEach:` card node's list, in the list's order, and write `sent` once every card is done. A list that is not
+ * there or does not read, and a card the door refuses (a label it will not take, a body that does not read), are written as `refused` and
+ * tried again on each pass; a card filed, written or removed stays so, and reads as done on the next pass (`cardActOf`), so a pass that
+ * died half way files, writes and removes nothing twice.
+ */
+const actOnList = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape, node: StepSpec, at: StepRecord) {
+  const { run } = f;
+  const now = new Date().toISOString();
+  const refuse = (message: string) => {
+    if (run.steps[node.name]?.refused?.message === message) return false;
+    run.steps[node.name] = { ...at, refused: { message, at: now } };
+    f.notes.push(`${message}. The next pass tries again.`);
+    return true;
+  };
+  const [producer = '', field = ''] = (node.forEach ?? '').split('.');
+  const said = f.reads.signedOff(producer);
+  if (!said || 'error' in said) return refuse(`${node.name}: ${producer} has no closeout to read the cards of ${field} from`);
+  const items = cardsOf(said.output?.[field]);
+  if (!Array.isArray(items)) return refuse(`${node.name}: ${producer}'s \`${field}\` cannot be acted on as cards: ${items.error}`);
+  const done: { card: string; act: CardAct }[] = [];
+  for (const item of items) {
+    const name = node.card === 'create' ? `${run.id}-${node.name}-${item.name}` : item.name;
+    const acted = yield* actOne(door, run, node, item, name);
+    if ('refused' in acted) return refuse(acted.refused);
+    done.push({ card: name, act: acted.act });
+  }
+  for (const d of done) f.notes.push(lineOf(node, d.card, d.act));
+  run.steps[node.name] = { ...at, sent: { cards: done, at: now } };
+  return true;
+});
+
+/**
+ * One card node's pass: send the run's own card back (a `card: patch` with no `forEach:`) or act on its list of cards. Writes `sent` on the
+ * node and answers whether it wrote the record this pass; a node already `sent` is not passed here.
+ * @param f What the pass read of the run: the run, its notes and its closeouts.
+ * @param door The Card door.
+ * @param node The card node.
+ * @param at The node's record as the pass read it, without its `refused`.
+ */
+export const cardNode = Effect.fnUntraced(function* (f: CardPass, door: CardDoorShape, node: StepSpec, at: StepRecord) {
+  return node.card === 'patch' && node.forEach === undefined ? yield* sendBack(f, door, node, at) : yield* actOnList(f, door, node, at);
+});

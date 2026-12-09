@@ -23,7 +23,7 @@ const routes = (step: GraphStep) => step.routes !== undefined;
 /** Whether a step that does not route starts a run of another workflow. */
 const startsARun = (step: GraphStep) => !routes(step) && step.workflow !== undefined;
 
-/** Whether a step that neither routes nor starts a run sends the run's card back to the inbox. */
+/** Whether a step that neither routes nor starts a run is a card node: it acts on cards, or sends the run's own card back. */
 const filesTheCard = (step: GraphStep) => !routes(step) && step.workflow === undefined && step.card !== undefined;
 
 /** Whether a step that neither routes, starts a run nor files the card runs a command with no session. */
@@ -65,6 +65,10 @@ const nodeOfSpec = spec<(step: GraphStep) => GraphNode>({
         filesTheCard(step) ||
         runsACommand(step) ||
         (output.kind === 'wait') === waitsOnConditions(step),
+    },
+    namesItsCard: {
+      description: 'A node names what its card node does (create, patch or delete), and names none where its step is no card node',
+      condition: ({ input: [step], output }) => output.card === step.card,
     },
     namesItsWorkflow: {
       description: 'A node names the workflow its step starts a run of, and names none where its step names none',

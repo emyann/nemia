@@ -85,6 +85,29 @@ function Routed({ message, sent }: { message: string; sent: StepView['sent'] | n
         </TextLink>
       </Body>
     );
+  if (sent && 'cards' in sent)
+    return (
+      <div data-result-sent={sent.cards.map((c) => c.card).join(' ')} className="space-y-1">
+        <Body size="medium">
+          <span className="text-on-surface-variant">acted on </span>
+          {sent.cards.length} {sent.cards.length === 1 ? 'card' : 'cards'}
+        </Body>
+        <ul className="space-y-1">
+          {sent.cards.map((c) => (
+            <Body
+              key={c.card}
+              component="li"
+              size="small"
+              className="flex min-w-0 flex-wrap gap-x-2 font-mono"
+              title={`${c.card}: ${c.act}`}
+            >
+              <span className="min-w-0 truncate">{c.card}</span>
+              <span className="text-on-surface-variant">{c.act}</span>
+            </Body>
+          ))}
+        </ul>
+      </div>
+    );
   if (sent)
     return (
       <Body size="medium" data-result-sent={sent.card}>

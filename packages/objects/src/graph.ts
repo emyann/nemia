@@ -5,7 +5,7 @@
  */
 import { Schema } from 'effect';
 import { describedOne } from './meta.ts';
-import { NODE_KINDS } from './words.ts';
+import { NODE_CARDS, NODE_KINDS } from './words.ts';
 
 const List = <S extends Schema.Top>(item: S) => Schema.mutable(Schema.Array(item));
 const Strings = List(Schema.String);
@@ -44,13 +44,16 @@ export const GraphNode = Schema.Struct({
   name: Schema.String.annotate({ description: "The node's name, its step's." }),
   kind: Schema.Literals(NODE_KINDS).annotate({
     description:
-      "What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that sends the run's card back to the inbox, a command run with no session, or a wait node.",
+      'What the node is: a step, a condition that routes, a workflow node that starts a run of another workflow, a card node that adds, edits or removes cards, a command run with no session, or a wait node.',
   }),
   ends: Schema.optionalKey(Strings.annotate({ description: 'The routes of a condition on which the run ends.' })),
   workflow: Schema.optionalKey(Schema.String.annotate({ description: 'The workflow a workflow node starts a run of.' })),
+  card: Schema.optionalKey(
+    Schema.Literals(NODE_CARDS).annotate({ description: 'What a card node does: create, patch or delete; absent on any other node.' }),
+  ),
   forEach: Schema.optionalKey(
     Schema.String.annotate({
-      description: 'The list a workflow node starts one run for each item of, as <step>.<field>; absent on a node that runs once.',
+      description: 'The list a node acts on one item at a time, as <step>.<field>; absent on a node that acts once.',
     }),
   ),
 });

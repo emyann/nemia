@@ -274,7 +274,7 @@ test('a workflow node on the route taken is due its card, then reads sent and sa
 });
 
 test('a card node on the route taken is due its card like a workflow node, then reads sent', () => {
-  const routed = TRIAGE.map((s) => (s.name === 'build-backend' ? { ...s, card: 'backlog' as const } : s));
+  const routed = TRIAGE.map((s) => (s.name === 'build-backend' ? { ...s, card: 'patch' as const } : s));
   const due = passOf({ filed: { plan: 'succeeded', log: 'succeeded' }, surface: 'backend', steps: routed });
   assert.deepEqual(due.a.send, ['build-backend']);
   assert.deepEqual(due.a.ready, [], 'a card node is sent, never filed as a session');

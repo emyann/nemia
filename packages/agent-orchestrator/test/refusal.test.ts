@@ -169,7 +169,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * files already loaded and types, and neither touching a disk.
  *
  * Each is one more for `label-spelling/label-spelling.ts`, what a label key may be spelled and kubectl's edits of a map, which
- * `route/route-keys.ts` checks a backlog node's `relabel:` by and the selector and the labels re-export: pure, importing nothing but
+ * `route/route-keys.ts` checks a patch node's `relabel:` by and the selector and the labels re-export: pure, importing nothing but
  * types, and touching no disk.
  *
  * Each is two more since the out-of-memory folder has a face (the layout rule, `test-kit/layout`): `out-of-memory/index.ts`, through
@@ -207,8 +207,8 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * release are read: pure, importing nothing but types and `record/record.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 230, effect: 15 },
-  'agent-orchestrator/workflow': { all: 168, effect: 15 },
+  'agent-orchestrator/run': { all: 233, effect: 15 },
+  'agent-orchestrator/workflow': { all: 171, effect: 15 },
 };
 
 const isEffectModule = (url: string) => url.includes('/node_modules/effect/');

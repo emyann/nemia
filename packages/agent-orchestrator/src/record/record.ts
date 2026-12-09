@@ -13,7 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, PlaceKind, StepStatusWord } from 'objects';
+import type { Actor, CardAct, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -214,7 +214,8 @@ export type Acceptance = { step: string; try: number; at: string; message: strin
  *   lost             the engine has no record of the step's task (`unknown`): nothing of its session is left to continue, and a try of it
  *                    is a fresh one
  *   skipped          a node on a route its condition did not take, or every parent of which is skipped: never filed (`nodeFate`)
- *   sent             a workflow node (`workflow:`) that started its run, or a backlog node that filed its card (`StepRecord.sent`)
+ *   sent             a workflow node (`workflow:`) that started its run, or a card node that sent the run's card back or acted on a
+ * list of cards (`StepRecord.sent`)
  *
  * Only `verified`, `unverified` and `sent` let a follower be filed. The engine's `succeeded` means the session
  * ended, never that the work is done.
@@ -369,10 +370,15 @@ export type StepRecord = {
   /** The route a condition answered on the try it is on, written once per try by the tick. Absent on any other step. */
   route?: RouteRecord;
   /**
-   * The run a workflow node started (`run`), the run it started for each part of its `forEach:` list (`runs`, in the list's order) or the
-   * card a backlog node filed (`card`), and when: once, never taken back. Absent on any other step, and on a node not yet sent.
+   * The run a workflow node started (`run`), the run it started for each part of its `forEach:` list (`runs`, in the list's order), the
+   * run's own card a `card: patch` node sent back (`card`), or what a card node did to each card of its `forEach:` list (`cards`, in the
+   * list's order), and when: once, never taken back. Absent on any other step, and on a node not yet sent.
    */
-  sent?: { run: string; at: string } | { runs: readonly { part: string; run: string; at: string }[] } | { card: string; at: string };
+  sent?:
+    | { run: string; at: string }
+    | { runs: readonly { part: string; run: string; at: string }[] }
+    | { card: string; at: string }
+    | { cards: readonly { card: string; act: CardAct }[]; at: string };
   /** Why a workflow node's run could not be started now, and when it was told: tried again on each pass. Absent where none was refused. */
   refused?: { message: string; at: string };
   workspace?: string;

@@ -11,6 +11,7 @@ import { valueVersion } from '../digest/digest.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
+import type { CardAct } from 'objects';
 import { asked, EngineService, type TaskView } from '../runtime-client.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -234,17 +235,19 @@ const asksOf = (judged: RunReading['judged'], name: string) => {
 
 /**
  * What a step sent, as the Run serves it (`RunStepStatus.sent`): the run its workflow node started, the runs it started for each part, or
- * the card its backlog node filed.
+ * the card a card node sent back, or what a card node did to each card of its list.
  */
 const sentOf = (
   sent:
     | { run: string; at: string }
     | { runs: readonly { part: string; run: string; at: string }[] }
     | { card: string; at: string }
+    | { cards: readonly { card: string; act: CardAct }[]; at: string }
     | undefined,
 ) => {
   if (sent === undefined) return {};
   if ('runs' in sent) return { sent: { runs: sent.runs.map((r) => ({ part: r.part, run: r.run, at: r.at })) } };
+  if ('cards' in sent) return { sent: { cards: sent.cards.map((c) => ({ card: c.card, act: c.act })), at: sent.at } };
   return { sent: 'run' in sent ? { run: sent.run, at: sent.at } : { card: sent.card, at: sent.at } };
 };
 

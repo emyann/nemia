@@ -60,8 +60,7 @@ const scalar = (types: readonly JsonType[]) =>
   only(types, 'string') || only(types, 'number') || only(types, 'integer') || only(types, 'boolean');
 
 /** The widgets that stand for a shape, and are drawn for no field that names none. */
-const shaped = (w: FieldWidget) =>
-  w === 'questions' || w === 'budgets' || w === 'parts' || w === 'cards' || w === 'link' || w === 'commit';
+const shaped = (w: FieldWidget) => w === 'questions' || w === 'budgets' || w === 'parts' || w === 'cards' || w === 'link' || w === 'commit';
 
 const widgetOfSpec = spec<(field: FieldRead) => FieldWidget>({
   ensures: {

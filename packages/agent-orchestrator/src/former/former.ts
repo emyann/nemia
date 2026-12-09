@@ -670,7 +670,7 @@ export const harnessPromptLine = (file: string, word: string) =>
  */
 export type FrozenStep = Omit<StepSpec, 'agent' | 'card'> & {
   workspace?: string;
-  card?: StepSpec['card'] | 'given' | 'routed';
+  card?: StepSpec['card'] | 'backlog' | 'given' | 'routed';
   agent?: Omit<StepAgent, 'keys'> & { keys: string[]; systemPrompt?: string };
 };
 
@@ -681,7 +681,7 @@ export type FrozenStep = Omit<StepSpec, 'agent' | 'card'> & {
  */
 function isNamed(step: FrozenStep): step is StepSpec {
   if (step.agent && Object.hasOwn(step.agent, 'systemPrompt')) return false;
-  if (step.card === 'given' || step.card === 'routed') return false;
+  if (step.card === 'backlog' || step.card === 'given' || step.card === 'routed') return false;
   if (Object.hasOwn(step, 'workspace') || isFormerWorkspace((step.agent?.given as Record<string, unknown> | undefined)?.workspace))
     return false;
   return [...Object.keys(step), ...(step.agent?.keys ?? []), ...Object.keys(step.agent?.given ?? {})].every((key) => keyNamed(key) === key);
@@ -716,10 +716,12 @@ function renamedFields(fields: object) {
 
 /**
  * A step frozen with `card: given` or `card: routed`, retired, read as a node that starts its run with `brief: card`, or with the default
- * brief: the card word is left off, the node's `brief:` says what `given` said.
+ * brief: the card word is left off, the node's `brief:` says what `given` said. One frozen with `card: backlog`, retired, is read as
+ * `card: patch` with no list, which sends the run's own card back as it did.
  */
 function cardAsNamed(step: FrozenStep) {
   const { card, ...rest } = step;
+  if (card === 'backlog') return { ...rest, card: 'patch' as const };
   if (card === 'given') return { ...rest, brief: 'card' as const };
   if (card === 'routed') return rest;
   return step;

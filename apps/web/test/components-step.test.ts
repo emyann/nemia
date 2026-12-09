@@ -3263,14 +3263,14 @@ test('Check offers a fold that reads all its check printed where the check was f
   assert.ok(!noTry.includes('data-fold="check-output"'), noTry);
 });
 
-test('a card node says it files its card with no session, not no spec', () => {
+test('a card node says what it does to cards with no session, not no spec', () => {
   const run = runWith(null);
   const name = run.steps[0]?.name ?? '';
   const html = nodeMarkup({
     ...run,
     graph: { ...run.graph, nodes: [{ name, kind: 'card' }] },
   });
-  assert.match(html, /files its card, no session/);
+  assert.match(html, /sends its card back, no session/);
   assert.doesNotMatch(html, /no spec|not filed yet/);
 });
 

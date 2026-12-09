@@ -62,8 +62,7 @@ const cardActOfSpec = spec<(ask: CardAsk) => CardAct>({
       condition: ({ input: [a], output }) => (output === 'create') === (a.verb === 'create' && !a.there),
     },
     aCreateFiledAlreadyIsDone: {
-      description:
-        'A create whose name a card stands at already is skipped as filed, and only such a create, so a retry never files twice',
+      description: 'A create whose name a card stands at already is skipped as filed, and only such a create, so a retry never files twice',
       condition: ({ input: [a], output }) => (output === 'filed') === (a.verb === 'create' && a.there),
     },
     aCardGoneIsSkipped: {
@@ -86,8 +85,7 @@ const cardActOfSpec = spec<(ask: CardAsk) => CardAct>({
     aCardWrittenSinceItWasReadIsSkipped: {
       description:
         'A patch or a delete of an open card, not already patched, whose version is not the one the step read is skipped as written, and only such a one',
-      condition: ({ input: [a], output }) =>
-        (output === 'written') === (open(a) && !patchedAlready(a) && a.versionNow !== a.versionRead),
+      condition: ({ input: [a], output }) => (output === 'written') === (open(a) && !patchedAlready(a) && a.versionNow !== a.versionRead),
     },
     aPatchAsReadIsWritten: {
       description: 'A patch writes the card exactly where it is open, not already patched, at the version the step read',

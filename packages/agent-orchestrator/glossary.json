@@ -1367,13 +1367,40 @@
       "type": "Part"
     },
     {
+      "term": "Cards",
+      "meaning": "an item of a list a step signed off with (a field marked `\"x-shape\": \"cards\"`): a name, the `resourceVersion` the step read, a body and label edits, which a card node's `forEach:` files, writes or removes (`CardItem`, `packages/agent-orchestrator/src/card-node/cards.ts`).",
+      "type": "CardItem"
+    },
+    {
       "term": "Card node",
-      "meaning": "a node of a workflow that sends the run's own card back to the inbox and runs no agent, by its `card: backlog`: it edits the card's labels as its `relabel:` lists and releases the card's claim, so the card reads not started, and the run stays in the card's history; the label edits are kubectl's: `key=value` sets a key, `key-` removes it (`NodeCard`, `packages/agent-orchestrator/src/step/step.ts`).",
+      "meaning": "a node of a workflow that adds, edits or removes cards and runs no agent, check, gate or workspace, by its `card: create | patch | delete`: with a `forEach: <step>.<field>` list of cards it files each card under a name the run, the node and the item give it, writes each card at the version the step read, or removes each card not started, skipping with a line a card gone, started, written since or the run's own; a `card: patch` with no list edits the run's own card's labels as its `relabel:` lists and releases the card's claim, so the card reads not started, and the run stays in the card's history; the label edits are kubectl's: `key=value` sets a key, `key-` removes it (`NodeCard`, `packages/objects/src/words.ts`; `cardActOf`, `packages/agent-orchestrator/src/card-node/card-act.ts`).",
       "type": "NodeCard",
       "retired": [
         {
           "spelling": "unlabel",
           "card": "front-door: sdlc ships its own labels and the trigger that reads them"
+        },
+        {
+          "spelling": "card: backlog",
+          "card": "run-core: one card node that adds, edits or removes cards",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/former/former.ts",
+              "why": "a run frozen with the retired word still reads, as `card: patch` with no list"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/route/route-keys.ts",
+              "why": "the loader refuses the retired word, naming the line that replaces it"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/route/route.test.ts",
+              "why": "holds the refusal of the retired word"
+            },
+            {
+              "path": "packages/agent-orchestrator/test/send-back.test.ts",
+              "why": "holds the read of a run frozen with the retired word"
+            }
+          ]
         }
       ]
     },

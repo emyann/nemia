@@ -1,6 +1,7 @@
 /**
  * The routing keys of a step file, read and written: `routes:`, `when:` and `ends:` as lists of route words, `workflow:` as a workflow's
- * name, `card:` and `relabel:` as what card a node files, and `route:` as a condition's eval (`RouteEval`) from its map — `{ from, table
+ * name, `card:` and `relabel:` as what a card node does to cards, and `route:` as a condition's eval (`RouteEval`) from its map —
+ * `{ from, table
  * }`, `{ script }` — or `judge`, each refused in the file's words where it cannot be read (`routingOf`), and written back as the parser
  * reads it (`routeWritten`).
  */
@@ -30,8 +31,12 @@ export function routingOf(step: string, meta: Partial<Record<StepKey, string>>) 
   const workflow = workflowOf(step, meta.workflow, routes !== undefined);
   const card = cardOf(step, meta.card, workflow);
   const brief = briefOf(step, meta.brief, workflow);
-  const forEach = forEachOf(step, meta.forEach, workflow, brief);
+  const forEach = forEachOf(step, meta.forEach, workflow, brief, card);
   const relabel = relabelOf(step, meta.relabel, card);
+  if (forEach === undefined && (card === 'create' || card === 'delete'))
+    refuse(
+      `${step}: \`card: ${card}\` acts on the cards of a list, and this node has none. Add \`forEach: <step>.<field>\`, a field declared with the cards shape.`,
+    );
   return {
     ...(routes !== undefined && { routes }),
     ...(route !== undefined && { route }),
@@ -52,8 +57,8 @@ const isNodeCard = (word: string): word is NodeCard => (NODE_CARDS as readonly s
 const isNodeBrief = (word: string): word is NodeBrief => (NODE_BRIEFS as readonly string[]).includes(word);
 
 /**
- * `card:`, what card a node sends: `backlog`, on a node with no `workflow:`. A `workflow:` node starts a run and files no card, so the
- * retired `card: given` and `card: routed` are refused with what to write now.
+ * `card:`, what a card node does: `create`, `patch` or `delete`, on a node with no `workflow:`. A `workflow:` node starts a run and files
+ * no card, so the retired `card: given` and `card: routed` are refused with what to write now, and `card: backlog` with `card: patch`.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `card:` line, or undefined where it has none.
  * @param workflow The node's `workflow:`, read.
@@ -67,11 +72,14 @@ function cardOf(step: string, written: string | undefined, workflow: string | un
     );
   if (card === 'routed')
     refuse(`${step}: \`card: routed\` is retired: a \`workflow:\` node starts its run and files no card. Delete the line.`);
-  if (!isNodeCard(card))
-    refuse(`${step}: \`card: ${card}\` is no card a node sends. Write one of ${NODE_CARDS.join(', ')}: \`card: backlog\`.`);
+  if (card === 'backlog')
+    refuse(
+      `${step}: \`card: backlog\` is retired: write \`card: patch\` with the same \`relabel:\` to send the run's own card back, or \`card: patch\` with \`forEach: <step>.<field>\` to edit a list of cards.`,
+    );
+  if (!isNodeCard(card)) refuse(`${step}: \`card: ${card}\` is no card node. Write one of ${NODE_CARDS.join(', ')}: \`card: patch\`.`);
   if (workflow !== undefined)
     refuse(
-      `${step}: \`card: backlog\` sends the run's card back to the inbox, naming no workflow, and this node names \`workflow: ${workflow}\`. Delete one of the two lines.`,
+      `${step}: \`card: ${card}\` acts on cards and starts no run, and this node names \`workflow: ${workflow}\`. Delete one of the two lines.`,
     );
   return card;
 }
@@ -95,8 +103,8 @@ function briefOf(step: string, written: string | undefined, workflow: string | u
 }
 
 /**
- * `relabel:`, the label edits a backlog node sends its card back with, kubectl's (`key=value` sets a key, `key-` removes it), on a
- * `card: backlog` node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
+ * `relabel:`, the label edits a patch node makes, kubectl's (`key=value` sets a key, `key-` removes it), on a
+ * `card: patch` node alone, each checked as `nemia label` checks it (`parseLabelEdits`); a line that lists none, as a template
  * parameter left empty renders it, edits none.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `relabel:` line, or undefined where it has none.
@@ -104,9 +112,9 @@ function briefOf(step: string, written: string | undefined, workflow: string | u
  */
 function relabelOf(step: string, written: string | undefined, card: NodeCard | undefined) {
   if (written === undefined) return undefined;
-  if (card !== 'backlog')
+  if (card !== 'patch')
     refuse(
-      `${step}: \`relabel:\` lists the label edits a backlog node sends its card back with, and this step is no \`card: backlog\` node. Add \`card: backlog\`, or delete the line.`,
+      `${step}: \`relabel:\` lists the label edits a patch node makes, and this step is no \`card: patch\` node. Add \`card: patch\`, or delete the line.`,
     );
   const edits = written
     .split(',')
@@ -151,19 +159,26 @@ function conditionKeysOf(step: string, meta: Partial<Record<StepKey, string>>) {
 }
 
 /**
- * `forEach:`, the list a `workflow:` node starts a run for each item of, as `<step>.<field>`: on a node with a `workflow:` alone, and
- * with no `brief:`, since each part briefs the run it starts.
+ * `forEach:`, the list a node acts on one item at a time, as `<step>.<field>`: on a node with a `workflow:` (which starts a run for each
+ * part, and takes no `brief:`, since each part briefs its run) or a `card:` alone.
  * @param step The step's name, which a refusal names.
  * @param written The text of its `forEach:` line, or undefined where it has none.
  * @param workflow The node's `workflow:`, read.
  * @param brief The node's `brief:`, read.
+ * @param card The node's `card:`, read.
  */
-function forEachOf(step: string, written: string | undefined, workflow: string | undefined, brief: string | undefined) {
+function forEachOf(
+  step: string,
+  written: string | undefined,
+  workflow: string | undefined,
+  brief: string | undefined,
+  card: NodeCard | undefined,
+) {
   const list = written?.trim();
   if (list === undefined) return undefined;
-  if (workflow === undefined)
+  if (workflow === undefined && card === undefined)
     refuse(
-      `${step}: \`forEach: ${list}\` starts a run for each item of a list, and this node names no workflow. Add \`workflow: <name>\`, or delete the line.`,
+      `${step}: \`forEach: ${list}\` acts on each item of a list, and this node names no workflow and is no card node. Add \`workflow: <name>\` or \`card: <create|patch|delete>\`, or delete the line.`,
     );
   if (brief !== undefined)
     refuse(

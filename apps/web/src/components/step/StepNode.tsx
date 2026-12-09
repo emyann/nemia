@@ -36,7 +36,7 @@ export type StepNodeData = {
   routes?: string[];
   taken?: string | null;
   routed?: Routed | null;
-  /** What a workflow node started (a run) or a backlog node filed (a card), and when: null for any other step. */
+  /** What a workflow node started (a run), or a card node did (sent the run's card back, or acted on cards), and when: null otherwise. */
   sent?: StepView['sent'] | null;
   /** What its part says it gave, of the try it shows (`stepPartOf`): its first item takes the line of what it runs on once given. */
   gave?: StepPartModel['gave'];
@@ -248,16 +248,27 @@ function unfiledLine(
   return taskId === null ? 'not filed yet' : 'no session yet';
 }
 
+/** What a card node does, in the canvas's plain words: it adds, edits or removes cards, or sends the run's own card back. */
+const cardNodeDoes = (node: Frozen<GraphNode>) =>
+  node.card === 'create'
+    ? 'adds cards'
+    : node.card === 'delete'
+      ? 'removes cards'
+      : node.forEach === undefined
+        ? 'sends its card back'
+        : 'edits cards';
+
 /**
- * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, a card node
- * files its card; a condition with an agent (a judge) runs on it as a step does, and one with none answers its route with no session.
+ * What a node that is no plain step runs on, in its node's second line: the workflow a workflow node starts a run of, what a card node
+ * does to cards (`cardNodeDoes`); a condition with an agent (a judge) runs on it as a step does, and one with none answers its route
+ * with no session.
  */
 function nodeLine(
   node: Frozen<GraphNode> | null | undefined,
   spec: { agent?: string | null; harness: string | null; model: string | null } | null,
 ) {
   if (node?.kind === 'workflow') return `starts a run of ${node.workflow ?? 'a workflow'}`;
-  if (node?.kind === 'card') return 'files its card, no session';
+  if (node?.kind === 'card') return `${cardNodeDoes(node)}, no session`;
   if (node?.kind === 'condition' && !spec?.agent) return 'answers its route, no session';
   if (node?.kind === 'command') return spec?.agent ? `runs a command as ${spec.agent}, no session` : 'runs a command, no session';
   if (node?.kind === 'wait') return 'waits on its conditions, no session';
@@ -473,6 +484,12 @@ function BuildingNode({
   );
 }
 
+/** What a card node did to its cards, counted: `2 done, 1 left`; a card is left where it was gone, started, written since or filed. */
+const cardActsText = (cards: readonly { act: string }[]) => {
+  const done = cards.filter((c) => c.act === 'create' || c.act === 'patch' || c.act === 'delete').length;
+  return done === cards.length ? `${done} done` : `${done} done, ${cards.length - done} left`;
+};
+
 /** What a workflow node sent, under its head: the runs it started for its parts counted, the run it started, or the card it filed. */
 function SentBand({ sent }: { sent: StepView['sent'] | null }) {
   return sent && 'runs' in sent ? (
@@ -484,6 +501,16 @@ function SentBand({ sent }: { sent: StepView['sent'] | null }) {
     >
       <span className="text-on-surface-variant">started </span>
       {sent.runs.length} {sent.runs.length === 1 ? 'run' : 'runs'}
+    </Body>
+  ) : sent && 'cards' in sent ? (
+    <Body
+      size="small"
+      data-sent={sent.cards.map((c) => c.card).join(' ')}
+      title={`What this node did: ${sent.cards.map((c) => `${c.card} (${c.act})`).join(', ')}`}
+      className="truncate border-t border-outline-variant px-3 py-1"
+    >
+      <span className="text-on-surface-variant">did </span>
+      {cardActsText(sent.cards)}
     </Body>
   ) : sent && 'run' in sent ? (
     <Body size="small" data-sent={sent.run} className="truncate border-t border-outline-variant px-3 py-1">

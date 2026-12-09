@@ -11,7 +11,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { XIcon } from 'lucide-react';
 import type { SkillGets } from 'objects';
 import { Refusal } from '@/components/gate/Ask';
-import { CutFrame, CutPress, RadioTile, RadioTileGroup } from '@/components/look';
+import { CutFrame, CutPress, RadioTile, RadioTileGroup, Reading, ReadingLines } from '@/components/look';
+import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body, Button, IconButton, Label, ModalDialog, Title } from '@/components/ui/ds';
 import { CUT_MODAL } from '@/lib/classes';
 import { skillAddOfferOf } from '@/lib/skills';
@@ -66,7 +67,7 @@ export function AddSkillForm({
     >
       {skills.length === 0 ? (
         <Body size="medium" colorRole="on-surface-variant" data-add-skill-none>
-          Every skill of your library is in this factory's list already.{' '}
+          Every skill of your library is in this factory's list already.
         </Body>
       ) : (
         <>
@@ -148,11 +149,11 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
               <IconButton variant="standard" size="xsmall" icon={XIcon} aria-label="Close" onPress={close} className="shrink-0" />
             </div>
             {read instanceof Error ? (
-              <Refusal error={read} not="Not read" />
+              <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
             ) : library.data === undefined || table.data === undefined ? (
-              <Body size="medium" colorRole="on-surface-variant">
-                Reading your library…
-              </Body>
+              <Reading label="Reading your library…">
+                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2 text-body-medium" />
+              </Reading>
             ) : (
               <AddSkillForm
                 skills={offered}

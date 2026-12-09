@@ -4,7 +4,8 @@
  * the person's library (`nemia skills add`), and an installed skill updated on the person's word (`nemia skills update`). Listed by
  * `commands-definitions.ts`. Pure.
  */
-import { CLI, type CommandWords, type Flag } from './command.ts';
+import { CLI, type Args, type CommandWords, type Flag } from './command.ts';
+import { SKILL_GETS } from './words.ts';
 import { writerSpec } from './commands-writers.ts';
 
 /** A value flag of `nemia skills add`, given once. */
@@ -20,8 +21,8 @@ export const SKILLS_ADD_WORDS = {
     'a skill installed from its source into your library: its whole folder at',
     'one commit, scripts and pictures too, with its license, pinned. The source',
     'is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute',
-    'path of a git repository on this machine. Add it to a factory with',
-    'nemia library add skill <name> --factory <factory>',
+    'path of a git repository on this machine. Use it in a factory with',
+    'nemia skills use <name> --gets named --factory <factory>',
   ],
   spec: writerSpec(
     'skills add',
@@ -74,4 +75,82 @@ export const SKILLS_UPDATE_WORDS = {
     side: 'cli',
     why: "the api serves it as the Skill's `update` verb of `objects`' Api (`POST /api/skills/:name/update`), which calls this entry's handler: no route of its own",
   },
+} as const satisfies CommandWords;
+
+/** What `skills use` and `skills drop` take. */
+const USE_USAGE = `<name> --gets <${SKILL_GETS.join('|')}> [--repository <volume>] --factory <factory>`;
+const DROP_USAGE = '<name> --factory <factory>';
+
+/** The factory a skill's row names, refused in the words of `command` where it is left out. */
+const factoryFlag = (command: string, usage: string) =>
+  ({
+    flag: '--factory',
+    kind: 'name',
+    key: 'factory',
+    takes: `--factory takes the factory whose list of skills it is: ${CLI} ${command} ${usage}`,
+    twice: `${CLI} ${command} takes --factory once: one factory at a time.`,
+  }) satisfies Flag;
+
+/**
+ * `nemia skills use <name> --gets <who> --factory <factory>`: who gets a skill in a factory, a library or Nemia's own skill added to its
+ * list by it. A skill of the factory's folders is in its list by itself.
+ */
+export const SKILLS_USE_WORDS = {
+  name: 'skills use',
+  served: [{ endpoint: 'skilluses.put' }],
+  usage: USE_USAGE,
+  help: [
+    'say who gets a skill in a factory: every-run, one-repository (with',
+    '--repository <volume>, for a skill no repository stores) or named, which only',
+    "a step or an agent that names it gets. A library or Nemia's own skill is",
+    "added to the factory's list by it; a skill of its folders is there already",
+  ],
+  spec: writerSpec(
+    'skills use',
+    USE_USAGE,
+    [{ key: 'name', takes: 'required', kind: 'name' }],
+    [
+      {
+        flag: '--gets',
+        kind: 'name',
+        key: 'gets',
+        takes: `--gets takes who gets the skill, ${SKILL_GETS.join(', ')}: ${CLI} skills use ${USE_USAGE}`,
+        twice: `${CLI} skills use takes --gets once.`,
+      },
+      {
+        flag: '--repository',
+        kind: 'name',
+        key: 'repository',
+        takes: `--repository takes the name of the volume of a repository of the factory: ${CLI} skills use ${USE_USAGE}`,
+        twice: `${CLI} skills use takes --repository once.`,
+      },
+      factoryFlag('skills use', USE_USAGE),
+    ],
+  ),
+  check: (args: Args) =>
+    typeof args.factory !== 'string'
+      ? `${CLI} skills use names the factory with --factory: ${CLI} skills use ${USE_USAGE}.`
+      : (SKILL_GETS as readonly unknown[]).includes(args.gets)
+        ? null
+        : `${CLI} skills use takes who gets the skill with --gets, ${SKILL_GETS.join(', ')}: ${CLI} skills use ${USE_USAGE}.`,
+  writes: true,
+  class: 'ask',
+  only: { side: 'cli', why: "the api serves it as the SkillUse's `put` of `objects`' Api" },
+} as const satisfies CommandWords;
+
+/** `nemia skills drop <name> --factory <factory>`: a factory's row of a skill forgotten. */
+export const SKILLS_DROP_WORDS = {
+  name: 'skills drop',
+  served: [{ endpoint: 'skilluses.delete' }],
+  usage: DROP_USAGE,
+  help: [
+    "forget a factory's row of a skill: an added skill leaves its list, and a",
+    'skill of its folders goes back to its starting value',
+  ],
+  spec: writerSpec('skills drop', DROP_USAGE, [{ key: 'name', takes: 'required', kind: 'name' }], [factoryFlag('skills drop', DROP_USAGE)]),
+  check: (args: Args) =>
+    typeof args.factory === 'string' ? null : `${CLI} skills drop names the factory with --factory: ${CLI} skills drop ${DROP_USAGE}.`,
+  writes: true,
+  class: 'ask',
+  only: { side: 'cli', why: "the api serves it as the SkillUse's `delete` of `objects`' Api" },
 } as const satisfies CommandWords;

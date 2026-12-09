@@ -22,6 +22,7 @@ import { volumesTrusted, writableRooted } from './volume/volume.verb.ts';
 import { ownAgentRefusal } from './wiring/own-agent.store.ts';
 import { FactoryName } from './factory.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { skillListsWritten } from '../skills/skill-list.verb.ts';
 import { wire } from './wiring/wire.verb.ts';
 import { removeInstructionFolder } from './instruction.store.ts';
 import { FACTORY_WORDS } from './words.verb.ts';
@@ -88,6 +89,7 @@ export const FACTORY_ADD: Served<Filed> = {
         const door = yield* FactoryDoor;
         return yield* door.factories.create(factory);
       });
+      yield* skillListsWritten(home, name);
       const trusts = yield* volumesTrusted(volumes, args.noTrust === true, name);
       return { name: factory.name, volumes: factory.volumes, file, trusts };
     }),

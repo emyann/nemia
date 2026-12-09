@@ -13,6 +13,8 @@ import type {
   HireList,
   LibraryAdd,
   LibraryAddList,
+  SkillUse,
+  SkillUseList,
   Schedule,
   ScheduleList,
   Subscription,
@@ -154,6 +156,36 @@ const libraryAddCells = ({ metadata, spec, status }: LibraryAdd) => [
  * @param list The page of library adds, as the list answers it.
  */
 export const libraryAddTable = (list: LibraryAddList) => tableOf(list, LIBRARY_ADD_COLUMNS, libraryAddCells) satisfies Table;
+
+/** The columns of a skill list row, in the order its cells are. */
+const SKILL_USE_COLUMNS: readonly TableColumnDefinition[] = [
+  column('Name', "The skill's name.", 0),
+  column('Gets', 'Who gets the skill: every-run, one-repository or named, which only a step or an agent that names it gets.', 0),
+  column(
+    'Stored in',
+    'Where the skill is stored: home, factory, repository, dependency, shared, library or builtin; empty where it is missing.',
+    0,
+  ),
+  column('State', 'listed, or missing where its skill is found nowhere.', 0),
+  column('Named by', 'The agents and the steps that name the skill, by/name.', 1),
+  column('Message', 'What to do about a missing skill.', 1),
+];
+
+/** The cells of `use`'s row, in `SKILL_USE_COLUMNS`' order. */
+const skillUseCells = ({ metadata, status }: SkillUse) => [
+  metadata.name,
+  status.gets,
+  status.storedIn === null ? '' : status.volume === null ? status.storedIn : `${status.storedIn} ${status.volume}`,
+  status.state,
+  status.namedBy.map((by) => `${by.by}/${by.name}`).join(', '),
+  firstLine(status.message),
+];
+
+/**
+ * `list` as a table: `SKILL_USE_COLUMNS`, and a row per skill of the page.
+ * @param list The page of a factory's skill list, as the list answers it.
+ */
+export const skillUseTable = (list: SkillUseList) => tableOf(list, SKILL_USE_COLUMNS, skillUseCells) satisfies Table;
 
 /** The columns of a volume's row, in the order its cells are. */
 const VOLUME_COLUMNS: readonly TableColumnDefinition[] = [

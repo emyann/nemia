@@ -16,36 +16,39 @@ const INSTALLED = {
   edited: false,
 } satisfies NonNullable<FactorySkillRow['installed']>;
 
-/** A skill row, the fields a story does not set left as a skill of the factory's home. */
+/** A skill row, the fields a story does not set left as a skill of the factory's home that every run gets. */
 const skill = (name: string, extra: Partial<FactorySkillRow> = {}) =>
   ({
     name,
     description: `What ${name} is for.`,
     origin: 'factory',
-    heldIn: 'home',
+    storedIn: 'home',
     volume: null,
-    reach: 'every-run',
-    off: null,
-    usedBy: [],
+    gets: 'every-run',
+    repository: null,
+    chosen: false,
+    homeOff: false,
+    namedBy: [],
+    missing: null,
     installed: null,
     ...extra,
   }) satisfies FactorySkillRow;
 
 /**
- * Every kind of row: held in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one off by the
- * factory, one by the home.
+ * Every kind of row: stored in the home, a shared folder, a repository and its dependencies, the library and Nemia's; one the home turns
+ * off, one whose folder is gone, and one named by agents and steps.
  */
 const SKILLS = [
   skill('review-a-change'),
-  skill('house-style', { heldIn: 'shared', volume: '/srv/notes', origin: 'repo' }),
-  skill('repo-tips', { heldIn: 'repository', volume: '/srv/api', origin: 'repo', reach: 'its-repository' }),
-  skill('vendor-helper', { heldIn: 'dependency', volume: '/srv/api', origin: 'repo', reach: 'its-repository' }),
-  skill('tidy', { heldIn: 'library', origin: 'user', reach: 'named', usedBy: ['implementer', 'reviewer'] }),
-  skill('grilling', { heldIn: 'builtin', origin: 'builtin', reach: 'named' }),
+  skill('house-style', { storedIn: 'shared', volume: '/srv/notes', origin: 'repo' }),
+  skill('repo-tips', { storedIn: 'repository', volume: '/srv/api', origin: 'repo', gets: 'one-repository' }),
+  skill('vendor-helper', { storedIn: 'dependency', volume: '/srv/api', origin: 'repo', gets: 'one-repository' }),
+  skill('tidy', { storedIn: 'library', origin: 'user', gets: 'named', chosen: true, namedBy: ['implementer', 'reviewer'] }),
+  skill('grilling', { storedIn: 'builtin', origin: 'builtin', gets: 'named', chosen: true }),
   skill('code-review', {
-    heldIn: 'library',
+    storedIn: 'library',
     origin: 'user',
-    reach: 'named',
+    gets: 'named',
     installed: {
       ...INSTALLED,
       source: 'mattpocock/skills',
@@ -54,36 +57,75 @@ const SKILLS = [
     },
   }),
   skill('shell-tips', {
-    heldIn: 'library',
+    storedIn: 'library',
     origin: 'user',
-    reach: 'named',
+    gets: 'one-repository',
+    repository: 'api',
+    chosen: true,
     installed: { ...INSTALLED, source: 'acme/skills', edited: true },
   }),
-  skill('draft-a-spec', { off: 'factory', reach: 'named' }),
-  skill('old-habit', { off: 'home', reach: 'named' }),
+  skill('old-habit', { gets: 'named', homeOff: true }),
+  skill('lost-skill', {
+    origin: null,
+    storedIn: null,
+    gets: 'named',
+    chosen: true,
+    namedBy: ['reviewer'],
+    missing: 'lost-skill is no longer found: put the skill back, or forget its row.',
+  }),
 ] satisfies FactorySkillRow[];
 
 /**
- * A factory's skills in one table, one story a state: every kind of row with its reach and its switch, a skill the home turns off with
- * its switch held, a press of a heading that sorts, a switch pressed, and a factory that reaches none.
+ * A factory's skills in one list, one story a state: every kind of row with its choice of who gets it, a skill the home turns off with
+ * its choice held, a missing skill with its fix, a choice made, a column of a narrow room, and a factory that uses none.
  */
 const meta: Meta<typeof SkillsTable> = {
   title: 'Factory/FactorySkills',
   component: SkillsTable,
-  args: { skills: SKILLS, factory: 'acme', onSwitch: fn() },
+  args: { skills: SKILLS, factory: 'acme', repositories: ['api', 'web'], onChange: fn() },
 };
 export default meta;
 
 type Story = StoryObj<typeof SkillsTable>;
 
-/** Every kind of row; the home's off skill has its switch held and says why, the factory's off skill has its switch off. */
+/** Every kind of row; the home's off skill has its choice held and says why, the missing one says Missing and the fix. */
 export const Mixed: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
     await expect(canvasElement.querySelector('[data-factory-skill="old-habit"] [data-skill-note]')).not.toBeNull();
-    await expect(canvasElement.querySelector<HTMLInputElement>('[data-skill-switch="old-habit"] input')).toBeDisabled();
-    await expect(canvasElement.querySelector<HTMLInputElement>('[data-skill-switch="draft-a-spec"] input')).not.toBeChecked();
-    await expect(canvasElement.querySelector<HTMLInputElement>('[data-skill-switch="review-a-change"] input')).toBeChecked();
+    await expect(canvasElement.querySelector('[data-factory-skill="lost-skill"] [data-skill-missing]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="review-a-change"] [data-skill-missing]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="shell-tips"] [data-skill-repository]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-factory-skill="repo-tips"] [data-skill-repository]')).toBeNull();
+  },
+};
+
+/** The same list in a narrow column (360 px): each row stacks, its fields named, and the page does not scroll sideways. */
+export const Narrow: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 360 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** The same list in a wide window: the rows are a table under its headings. */
+export const Wide: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: 1100 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelectorAll('[data-factory-skill]').length).toBe(SKILLS.length);
   },
 };
 
@@ -97,26 +139,24 @@ export const Installed: Story = {
   },
 };
 
-/** A press of Held in sorts the rows by it, and the table says which way. */
-export const Sorted: Story = {
-  play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
-    await userEvent.click(page.getByRole('columnheader', { name: 'Held in' }));
-    const rows = [...canvasElement.querySelectorAll('[data-factory-skill]')].map((row) => row.getAttribute('data-factory-skill'));
-    await expect(rows.length).toBe(SKILLS.length);
-    await expect(rows[0]).not.toBe('review-a-change');
-  },
-};
-
-/** A switch pressed tells its caller the skill's bare name and that it is now off. */
-export const Switched: Story = {
+/** A choice made tells its caller the skill's name and who now gets it. */
+export const Chosen: Story = {
   play: async ({ canvasElement, args }) => {
-    await userEvent.click(within(canvasElement).getByRole('switch', { name: 'Offer review-a-change to sessions' }));
-    await expect(args.onSwitch).toHaveBeenCalledWith('review-a-change', true);
+    const page = within(canvasElement);
+    await userEvent.click(page.getByRole('button', { name: /Who gets review-a-change/ }));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'Only where named' }));
+    await expect(args.onChange).toHaveBeenCalledWith('review-a-change', 'named', undefined);
   },
 };
 
-/** A factory that reaches no skill is told what a skill is and where it goes. */
+/** A skill the home turns off has its choice held. */
+export const Held: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button', { name: /Who gets old-habit/ })).toBeDisabled();
+  },
+};
+
+/** A factory that uses no skill is told what a skill is and where it goes. */
 export const None: Story = {
   args: { skills: [] },
   play: async ({ canvasElement }) => {

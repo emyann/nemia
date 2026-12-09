@@ -7,8 +7,8 @@ import { factoriesQuery } from '@/lib/api/factories';
 import { factorySkillTableQuery } from '@/lib/api/skills';
 
 /**
- * A factory's Skills page, at /factories/$factory/skills: one table of every skill the factory reaches, with where each is held, which
- * sessions are offered it and its switch. It waits for the factories, then reads the table of a factory a person made.
+ * A factory's Skills page, at /factories/$factory/skills: one list of every skill the factory uses, with where each is stored, who
+ * gets it and which agents and steps name it. It waits for the factories, then reads the table of a factory a person made.
  */
 export const Route = createFileRoute('/factories/$factory_/skills')({
   staticData: { frame: 'reading' },
@@ -35,7 +35,7 @@ function FactorySkillsPage() {
   if (factory.default)
     return (
       <Body size="medium" data-default-factory colorRole="on-surface-variant">
-        The default factory has no file, so no skill can be turned off in it: that is for the factories a person makes.
+        The default factory has no skill list of its own to change here: that is for the factories a person makes.
       </Body>
     );
   return <FactorySkills name={name} />;

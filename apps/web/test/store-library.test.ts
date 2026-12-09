@@ -4,8 +4,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import type { AgentSource, LibraryAdd, McpServer } from 'objects';
-import { addable, importablesOf, libraryCount, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
+import type { AgentSource, McpServer } from 'objects';
+import { addable, importablesOf, libraryCount, libraryItemsOf, type FactoryAdd, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
 import { agentObject, consistentSkill, listedAgent, skillObject, skillRow, workflow, workflowObject } from './library.fixture.ts';
 
 const server = (name: string, origin?: 'user' | 'builtin', factories?: string[]) =>
@@ -17,14 +17,7 @@ const server = (name: string, origin?: 'user' | 'builtin', factories?: string[])
     status: { ...(origin ? { origin } : {}), ...(factories ? { factories } : {}) },
   }) satisfies McpServer;
 
-const add = (name: string) =>
-  ({
-    apiVersion: 'nemia/v1',
-    kind: 'LibraryAdd',
-    metadata: { name, namespace: 'shop', creationTimestamp: '2026-11-15T00:00:00Z', resourceVersion: 'v1' },
-    spec: { kind: name.startsWith('Skill') ? 'Skill' : 'Agent', name: name.split('.')[1] ?? '' },
-    status: { state: 'resolved', recorded: true },
-  }) satisfies LibraryAdd;
+const add = (name: string) => ({ name, state: 'resolved', shadowedBy: null, message: null }) satisfies FactoryAdd;
 
 test("the library's items, each kind in its order and each by name, with their origin, the factories that use them, and a changed builtin", () => {
   const skill = skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }));

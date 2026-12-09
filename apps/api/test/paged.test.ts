@@ -171,6 +171,7 @@ const PAGES: Readonly<
   'workflows.listLibrary': { url: '/api/workflows' },
   'agents.listLibrary': { url: '/api/agents' },
   'skills.listLibrary': { url: '/api/skills' },
+  'skilluses.list': { url: `/api/namespaces/${FACTORY}/skilluses` },
   'schedules.list': { url: `/api/namespaces/${WORKFLOW_FACTORY}/schedules`, planted: SCHEDULES },
   'hires.list': { url: `/api/namespaces/${WORKFLOW_FACTORY}/hires`, planted: HIRES },
   'volumes.list': { url: `/api/namespaces/${FACTORY}/volumes` },

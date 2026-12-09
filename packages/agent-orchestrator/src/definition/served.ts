@@ -67,7 +67,7 @@ const FACTORYS_WAY =
 
 /** The person's definitions are written at the store's library, in no namespace. */
 const LIBRARYS_WAY =
-  "The person's definitions are written at the store's library, in no namespace: send the write to `/api/skills`, `/api/agents` or `/api/workflows`, and add the item to a factory with `nemia library add <kind> <name> --factory <factory>`.";
+  "The person's definitions are written at the store's library, in no namespace: send the write to `/api/skills`, `/api/agents` or `/api/workflows`, and use a skill in a factory with `nemia skills use <name> --gets named --factory <factory>`, or add an agent or a server with `nemia library add <Agent|McpServer> <name> --factory <factory>`.";
 
 /** Nothing of that name to change. */
 const NONE = 'Nothing is at that name in the library: list it (`GET /api/<kind>`) for the names it holds, or make it with a POST there.';

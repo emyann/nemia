@@ -32,6 +32,7 @@ import {
   readFactoryAt,
   removedFactory,
   rewriteFactoryAt,
+  skillOverridesTakenAt,
   volumesMovedAt,
   type FactoryHeld,
 } from '../factory.store.ts';
@@ -41,6 +42,7 @@ import { serversOf, serversTextOf } from '../servers/servers.store.ts';
 import { statusOf, statusText } from '../applied/applied.store.ts';
 import { APPLIED_PREFIX, FACTORIES_PREFIX, accessKey, appliedKey, factoryKey, serversKey } from './factory-keys.ts';
 import type { FactoryLayer } from './layer.store.ts';
+import { skillOverridesFolded } from '../../skills/skill-list.store.ts';
 import type { TreeFile } from '../../archive/archive.ts';
 
 /** Opens the keyspace the records are held in, refused as opening it is. */
@@ -158,7 +160,12 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
                   expected: snap.texts.get(w.name)?.revision ?? null,
                   value: w.text,
                 });
-              return { moved, left };
+              const taken = skillOverridesTakenAt(snap, new Set(writes.map((w) => w.name)));
+              for (const t of taken) {
+                yield* fromThrow(() => skillOverridesFolded(home, t.name, t.skills));
+                yield* tx.write(factoryKey(t.name), { verb: 'update', expected: snap.texts.get(t.name)?.revision ?? null, value: t.text });
+              }
+              return { moved, left, skillOverrides: taken.map((t) => t.file) };
             }),
           )
           .pipe(racedOn);

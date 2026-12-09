@@ -757,7 +757,7 @@ test("a swap whose new tree cannot be renamed in puts the person's tree back, or
   );
   failing.mockRestore();
   assert.deepEqual(bytesUnder(treeDir(ROOT, 'stuck')), tree, "the person's tree is put back whole");
-  assert.deepEqual(fs.readdirSync(path.join(FACTORIES, 'stuck')).sort(), ['applied', 'harness', 'tree']);
+  assert.deepEqual(fs.readdirSync(path.join(FACTORIES, 'stuck')).sort(), ['applied', 'harness', 'skills.json', 'tree']);
 
   // oxlint-disable-next-line landmines-testing/no-test-doubles -- the tree seeded between two renames: a race no seam gives
   vi.spyOn(fs, 'renameSync').mockImplementation((from: fs.PathLike, to: fs.PathLike) => {

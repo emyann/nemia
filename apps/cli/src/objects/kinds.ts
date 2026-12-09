@@ -26,6 +26,7 @@ import {
   type Labelled,
   LibraryAddSpec,
   McpServerSpec,
+  SkillUseSpec,
   RoleBindingSpec,
   RoleSpec,
   DEFAULT_NAMESPACE,
@@ -333,6 +334,15 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     delete: { in: (namespace, name) => (c) => c.libraryadds.delete({ params: { namespace, name } }) },
     writes: writable(Schema.decodeUnknownSync(LibraryAddSpec), { create: false, update: true, upsert: true, labels: false }, () => ({
       update: (a) => (c) => c.libraryadds.put({ params: { namespace: a.namespace, name: a.name } }),
+    })),
+  },
+  SkillUse: {
+    list: { in: (namespace, s) => (c) => everyPage((page) => c.skilluses.list({ params: { namespace }, query: query(s, page) })) },
+    watch: { in: (namespace, s) => (u) => u.skilluses.list({ params: { namespace }, query: watching(s) }) },
+    get: { in: (namespace, name) => (c) => c.skilluses.get({ params: { namespace, name } }) },
+    delete: { in: (namespace, name) => (c) => c.skilluses.delete({ params: { namespace, name } }) },
+    writes: writable(Schema.decodeUnknownSync(SkillUseSpec), { create: false, update: true, upsert: true, labels: false }, (spec) => ({
+      update: (a) => (c) => c.skilluses.put({ params: { namespace: a.namespace, name: a.name }, payload: spec }),
     })),
   },
   Volume: {

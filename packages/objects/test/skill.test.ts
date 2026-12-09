@@ -26,8 +26,6 @@ const skill = {
     copyHint: null,
     heldIn: 'builtin',
     volume: null,
-    reach: 'named',
-    off: null,
   },
 } as const;
 

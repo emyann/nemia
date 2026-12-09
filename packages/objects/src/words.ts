@@ -508,13 +508,14 @@ export const WRITE_WAYS = ['library', 'factory'] as const;
 export type WriteWay = (typeof WRITE_WAYS)[number];
 
 /**
- * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name). A workflow is added by
- * `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record.
+ * The kinds a factory adds from the store's library by name, each add a live reference (its kind and its name): the agents and the
+ * servers. A workflow is added by `nemia edit factories/<factory>`, the factory's `workflows`, and is no add of this record. A skill is a
+ * row of the factory's skill list (`SkillUse`).
  */
-export const LIBRARY_KINDS = ['Agent', 'Skill', 'McpServer'] as const;
+export const LIBRARY_ADD_KINDS = ['Agent', 'McpServer'] as const;
 
-/** One of `LIBRARY_KINDS`. */
-export type LibraryKind = (typeof LIBRARY_KINDS)[number];
+/** One of `LIBRARY_ADD_KINDS`. */
+export type LibraryAddKind = (typeof LIBRARY_ADD_KINDS)[number];
 
 /**
  * What an add of a library item is in its factory: `resolved`, the library holds it and nothing of the factory's comes first;
@@ -794,6 +795,7 @@ export const KINDS = [
   'Trigger',
   'Hire',
   'LibraryAdd',
+  'SkillUse',
   'Volume',
   'Workflow',
   'Agent',
@@ -1170,13 +1172,25 @@ export const SKILL_LOADED_BY = ['tool', 'path'] as const;
 export type SkillLoadedBy = (typeof SKILL_LOADED_BY)[number];
 
 /**
- * Which sessions a skill is offered to: every run's (`every-run`), the runs that work in the repository that holds it
- * (`its-repository`), or none, so only a step or an agent that names it gets it (`named`).
+ * Who gets a skill of a factory: every run (`every-run`), the runs that work in one repository (`one-repository`), or only a step or an
+ * agent that names it (`named`).
  */
-export const SKILL_REACHES = ['every-run', 'its-repository', 'named'] as const;
+export const SKILL_GETS = ['every-run', 'one-repository', 'named'] as const;
 
-/** One of `SKILL_REACHES`. */
-export type SkillReach = (typeof SKILL_REACHES)[number];
+/** One of `SKILL_GETS`. */
+export type SkillGets = (typeof SKILL_GETS)[number];
+
+/** Whether a row of a factory's skill list is its skill's (`listed`), or its skill is found nowhere any more (`missing`). */
+export const SKILL_USE_STATES = ['listed', 'missing'] as const;
+
+/** One of `SKILL_USE_STATES`. */
+export type SkillUseState = (typeof SKILL_USE_STATES)[number];
+
+/** Who names a skill of a factory's list: one of its agents, or one of its workflows' steps. */
+export const SKILL_NAMED_BY = ['agent', 'step'] as const;
+
+/** One of `SKILL_NAMED_BY`. */
+export type SkillNamedBy = (typeof SKILL_NAMED_BY)[number];
 
 /**
  * Where a settings file of a factory is held: the factory's home (`home`), a repository it works on (`repository`), or a volume it
@@ -1207,12 +1221,6 @@ export const PERMISSION_EFFECTS = ['allow', 'ask', 'deny'] as const;
 
 /** One of `PERMISSION_EFFECTS`. */
 export type PermissionEffect = (typeof PERMISSION_EFFECTS)[number];
-
-/** Who turned a skill off: the factory (its `skillOverrides`) or its home's settings. */
-export const SKILL_OFF = ['factory', 'home'] as const;
-
-/** One of `SKILL_OFF`. */
-export type SkillOff = (typeof SKILL_OFF)[number];
 
 /**
  * Where an installed skill came from: a repository on GitHub (`github`), any other git URL (`git`), or a folder of the

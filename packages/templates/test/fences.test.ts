@@ -386,6 +386,8 @@ const NEVER_STORE: Call[] = [
   'nemia factory adopt f --template t --dry-run',
   'nemia library add skills s --factory f',
   'nemia library rm skills s --factory f',
+  'nemia skills use s --gets named --factory f',
+  'nemia skills drop s --factory f',
   'WF_SESSION_TOKEN= nemia get cards -A',
   'nemia get cards -A && nemia inbox add x',
   'nemia get cards --all; nemia inbox queue c-1',

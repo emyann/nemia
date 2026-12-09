@@ -11,9 +11,10 @@ import { AGENTS_FOLDER, SKILLS_FOLDER } from '../step/step.ts';
 import { DEFAULT_NAMESPACE, type Factory, type FactoryListing, workedOn } from '../factory/factory.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import { fromThrow } from '../door/door.store.ts';
-import { stepSkillsNamed, stepsFilled } from '../roster/fills.store.ts';
+import { stepsFilled, stepsNaming, stepSkillsNamed } from '../roster/fills.store.ts';
 import { frontmatterKey } from '../former/former.ts';
-import { BUILTIN_SKILLS, REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import { REPOSITORY_HOLDER } from '../skills/read.store.ts';
+import { librarySkillOrigin, readSkillList, writeSkillList } from '../skills/skill-list.store.ts';
 import { builtinServers, BUILTIN_SERVERS } from '../factory/servers/servers.store.ts';
 import { Effect } from 'effect';
 import { Missing, type Refusal } from '../refusal/refusal.ts';
@@ -43,13 +44,6 @@ const factoryNamed = (listing: readonly FactoryListing[], name: string) => {
 
 /** Whether `file` is directly in the folder `dir`, by resolved path. */
 const inFolder = (file: string, dir: string) => path.dirname(path.resolve(file)) === path.resolve(dir);
-
-/** Whether the library holds a skill of `name`: the person's, or a builtin. */
-const librarySkill = (home: string, name: string) => {
-  const holds = (dir: string) => fs.statSync(path.join(dir, name, 'SKILL.md'), { throwIfNoEntry: false })?.isFile() === true;
-  if (holds(path.join(libraryDir(home), SKILLS_FOLDER))) return 'user';
-  return holds(BUILTIN_SKILLS) ? 'builtin' : undefined;
-};
 
 /** The skills the agent file `file` gives, as its `skills:` line lists them; none for a file that cannot be read. */
 const givenSkills = (file: string) => {
@@ -96,9 +90,8 @@ const filledFiles = (listing: readonly FactoryListing[], home: string, name: str
   new Set(overPlaces(listing, name, (repo, factory) => stepsFilled(repo, home, factory).map((filled) => path.resolve(filled.file))));
 
 /**
- * The library items the factory `name` resolves today, from the steps it fills: each library agent a step is credited to (`stepsFilled`,
- * the file a start would run), each skill an agent that fills a step gives, and each a step names on its own `skills:` line, that the
- * library holds.
+ * The library agents the factory `name` resolves today, from the steps it fills: each library agent a step is credited to
+ * (`stepsFilled`, the file a start would run).
  * @param listing The store's factories, as the Factory door lists them.
  * @param home The store's root.
  * @param name The factory's name, `default` among them.
@@ -107,17 +100,55 @@ function derivedAddsIn(listing: readonly FactoryListing[], home: string, name: s
   const files = filledFiles(listing, home, name);
   const agentsDir = path.join(libraryDir(home), AGENTS_FOLDER);
   const adds: LibraryRef[] = [];
-  const add = (ref: LibraryRef) => {
-    if (!adds.some((a) => sameAdd(a, ref))) adds.push(ref);
-  };
   for (const file of [...files].sort()) {
-    if (inFolder(file, agentsDir)) add({ kind: 'Agent', name: path.basename(file, '.md') });
-    for (const skill of givenSkills(file)) if (!skill.includes(':') && librarySkill(home, skill)) add({ kind: 'Skill', name: skill });
+    const ref = { kind: 'Agent', name: path.basename(file, '.md') } satisfies LibraryRef;
+    if (inFolder(file, agentsDir) && !adds.some((a) => sameAdd(a, ref))) adds.push(ref);
   }
-  for (const skill of overPlaces(listing, name, (repo, factory) => stepSkillsNamed(repo, home, factory)))
-    if (!skill.includes(':') && librarySkill(home, skill)) add({ kind: 'Skill', name: skill });
   return adds;
 }
+
+/**
+ * The library skills the factory `name` resolves today: each skill an agent that fills a step gives, and each a step names on its own
+ * `skills:` line, that the library holds, in the order they are found.
+ * @param listing The store's factories, as the Factory door lists them.
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export function derivedSkillsIn(listing: readonly FactoryListing[], home: string, name: string) {
+  const skills: string[] = [];
+  const add = (skill: string) => {
+    if (!skill.includes(':') && librarySkillOrigin(home, skill) !== undefined && !skills.includes(skill)) skills.push(skill);
+  };
+  for (const file of [...filledFiles(listing, home, name)].sort()) for (const skill of givenSkills(file)) add(skill);
+  for (const skill of overPlaces(listing, name, (repo, factory) => stepSkillsNamed(repo, home, factory))) add(skill);
+  return skills;
+}
+
+/**
+ * The agents and the steps of the factory `name` that name skills, each with the skills it names, bare: an agent that fills a step of it
+ * (its `skills:` line), and a step (its own `skills:` line, as `<workflow>/<step>`). A name another plugin holds (`plugin:skill`) is left
+ * out, and a `<skill>@<volume>` is the skill.
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export const skillNamers = (home: string, name: string) =>
+  Effect.flatMap(listedAt(home), (listing) =>
+    fromThrow(() => {
+      const bare = (skills: readonly string[]) =>
+        skills.filter((skill) => !skill.includes(':')).map((skill) => skill.split('@')[0] ?? skill);
+      const agents = [...filledFiles(listing, home, name)].sort().map((file) => ({
+        by: 'agent' as const,
+        name: path.basename(file, '.md'),
+        skills: bare(givenSkills(file)),
+      }));
+      const steps = overPlaces(listing, name, (repo, factory) => stepsNaming(repo, home, factory)).map(({ step, skills }) => ({
+        by: 'step' as const,
+        name: step,
+        skills: bare(skills),
+      }));
+      return [...agents, ...steps].filter(({ skills }) => skills.length > 0);
+    }),
+  );
 
 /**
  * The factory `name`'s adds as `listing` reads: its record's where it has one, else those derived from its workflows (`libraryAddsOf`).
@@ -148,7 +179,6 @@ export const factoryAdds = (home: string, name: string) =>
  * @param ref The item, by its kind and its name.
  */
 function libraryOrigin(home: string, ref: LibraryRef) {
-  if (ref.kind === 'Skill') return librarySkill(home, ref.name) satisfies DefinitionOrigin | undefined as DefinitionOrigin | undefined;
   if (ref.kind === 'Agent')
     return (fs.statSync(path.join(libraryDir(home), AGENTS_FOLDER, `${ref.name}.md`), { throwIfNoEntry: false })?.isFile()
       ? 'user'
@@ -168,10 +198,7 @@ function libraryOrigin(home: string, ref: LibraryRef) {
 function ownOrigins(listing: readonly FactoryListing[], name: string, ref: LibraryRef) {
   const factory = name === DEFAULT_NAMESPACE ? undefined : factoryNamed(listing, name);
   if (factory === undefined || ref.kind === 'McpServer') return [] satisfies DefinitionOrigin[] as DefinitionOrigin[];
-  const at = (root: string) =>
-    ref.kind === 'Agent'
-      ? fs.existsSync(path.join(root, AGENTS_FOLDER, `${ref.name}.md`))
-      : fs.existsSync(path.join(root, SKILLS_FOLDER, ref.name, 'SKILL.md'));
+  const at = (root: string) => fs.existsSync(path.join(root, AGENTS_FOLDER, `${ref.name}.md`));
   const out: DefinitionOrigin[] = [];
   if (factory.tree !== undefined && at(path.join(factory.tree, 'workflows'))) out.push('factory');
   if (workedOn(factory).some((repo) => at(path.join(path.resolve(repo), REPOSITORY_HOLDER)))) out.push('repo');
@@ -251,7 +278,7 @@ export function refOf(addname: string) {
   const dot = addname.indexOf('.');
   const kind = addname.slice(0, dot);
   const name = addname.slice(dot + 1);
-  if (dot < 1 || !name || (kind !== 'Agent' && kind !== 'Skill' && kind !== 'McpServer')) return undefined;
+  if (dot < 1 || !name || (kind !== 'Agent' && kind !== 'McpServer')) return undefined;
   return { kind, name } satisfies LibraryRef | undefined;
 }
 
@@ -287,7 +314,10 @@ export const writeLibraryAdd = Effect.fn('writeLibraryAdd')(function* (
  * @param home The store's root.
  * @param ref The item, or a workflow by its name.
  */
-export const libraryUsers = (home: string, ref: LibraryRef | { readonly kind: 'Workflow'; readonly name: string }) =>
+export const libraryUsers = (
+  home: string,
+  ref: LibraryRef | { readonly kind: 'Skill'; readonly name: string } | { readonly kind: 'Workflow'; readonly name: string },
+) =>
   Effect.map(listedAt(home), (listing) => {
     const factories = listing.filter((f): f is Factory & { file: string } => !('error' in f));
     if (ref.kind === 'Workflow')
@@ -295,11 +325,16 @@ export const libraryUsers = (home: string, ref: LibraryRef | { readonly kind: 'W
         .filter((f) => f.workflows.includes(ref.name))
         .map((f) => f.name)
         .sort();
-    const libraryRef = ref;
+    const target = ref;
+    const used = (name: string) => {
+      if (target.kind === 'Skill') return readSkillList(home, name)[target.name] !== undefined;
+      const added: LibraryRef = { kind: target.kind, name: target.name };
+      return addsIn(listing, home, name).adds.some((a) => sameAdd(a, added));
+    };
     return [DEFAULT_NAMESPACE, ...factories.map((f) => f.name)]
       .filter((name) => {
         try {
-          return addsIn(listing, home, name).adds.some((a) => sameAdd(a, libraryRef));
+          return used(name);
         } catch {
           return false;
         }
@@ -353,16 +388,13 @@ export function addedServers(home: string, name: string) {
 const withoutName = ({ name: _name, ...server }: BuiltinServer) => server;
 
 /**
- * Adds to the factory `name`'s record each builtin skill an agent of its tree gives that neither its tree nor the record holds, so a
- * template's apply and upgrade bring the builtins its agents name. Nothing for a factory with no record of its adds: its adds are derived
- * from what it runs, which holds them already.
+ * Adds to the factory `name`'s list of skills each builtin skill an agent of its tree gives that neither its tree nor the list holds, as a
+ * row only named, so a template's apply and upgrade bring the builtins its agents name.
  * @param home The store's root.
  * @param name The factory's name.
  * @param tree The factory's tree, whose `workflows/agents/` and `workflows/skills/` are read.
  */
 export function addTemplateBuiltins(home: string, name: string, tree: string) {
-  const recorded = readLibraryAdds(home, name);
-  if (recorded === undefined) return;
   const agents = path.join(tree, 'workflows', AGENTS_FOLDER);
   let files: string[];
   try {
@@ -371,12 +403,19 @@ export function addTemplateBuiltins(home: string, name: string, tree: string) {
     return;
   }
   const own = (skill: string) => fs.existsSync(path.join(tree, 'workflows', SKILLS_FOLDER, skill, 'SKILL.md'));
+  const list = readSkillList(home, name);
   const wanted = files
     .flatMap((file) => givenSkills(path.join(agents, file)))
-    .filter((skill) => !skill.includes(':') && !own(skill) && librarySkill(home, skill) === 'builtin')
-    .map((skill) => ({ kind: 'Skill', name: skill }) satisfies LibraryRef)
-    .filter((ref, i, all) => !recorded.some((a) => sameAdd(a, ref)) && all.findIndex((b) => sameAdd(b, ref)) === i);
-  if (wanted.length) writeLibraryAdds(home, name, [...recorded, ...wanted]);
+    .filter(
+      (skill, i, all) =>
+        !skill.includes(':') &&
+        !own(skill) &&
+        librarySkillOrigin(home, skill) === 'builtin' &&
+        list[skill] === undefined &&
+        all.indexOf(skill) === i,
+    );
+  if (wanted.length)
+    writeSkillList(home, name, { ...list, ...Object.fromEntries(wanted.map((skill) => [skill, { gets: 'named' as const }])) });
 }
 
 /**
@@ -391,9 +430,7 @@ export const libraryAddWritten = (factory: string, does: 'add' | 'remove', addna
     const home = yield* StoreRoot;
     const ref = refOf(addname);
     if (ref === undefined)
-      return yield* Effect.fail(
-        new Missing({ message: `${addname} is no add: name it <kind>.<name>, its kind Agent, Skill or McpServer.` }),
-      );
+      return yield* Effect.fail(new Missing({ message: `${addname} is no add: name it <kind>.<name>, its kind Agent or McpServer.` }));
     return yield* writeLibraryAdd(home, factory, does, ref);
   }) satisfies Effect.Effect<LibraryAdd, Refusal, StoreRoot>;
 

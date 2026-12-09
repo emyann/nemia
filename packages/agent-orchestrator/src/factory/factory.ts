@@ -122,7 +122,6 @@ export type Factory = {
   tree?: string;
   harnessSettings?: SettingsAsRead;
   costLines?: Readonly<Record<string, number>>;
-  skillOverrides?: Readonly<Record<string, 'off'>>;
   workflowRepos?: Readonly<Record<string, string>>;
   triggers?: Readonly<Record<string, CardTrigger>>;
   labelValues?: Readonly<Record<string, readonly string[]>>;

@@ -9,7 +9,7 @@
  */
 import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
-import { CATALOG_TRUSTS, SKILL_HELD_IN, SKILL_OFF, SKILL_REACHES, SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS } from './words.ts';
+import { CATALOG_TRUSTS, SKILL_HELD_IN, SKILL_SOURCE_TYPES, SKILL_UPDATE_KINDS } from './words.ts';
 import { CardSkill, SkillCost, WriteMeta, definitionStatus } from './definition.ts';
 
 const Text = Schema.NullOr(Schema.String);
@@ -118,13 +118,6 @@ export const SkillStatus = Schema.Struct({
   volume: Schema.NullOr(Schema.String).annotate({
     description:
       "The name of the volume that holds it; null where no volume does (the home, the factory's tree, the library, Nemia's own).",
-  }),
-  reach: Schema.Literals(SKILL_REACHES).annotate({
-    description:
-      'Which sessions are offered it: every run, the runs in the repository that holds it, or none, so that only a step or an agent that names it gets it.',
-  }),
-  off: Schema.NullOr(Schema.Literals(SKILL_OFF)).annotate({
-    description: "Who turned it off, the factory or its home's settings; null where it is on.",
   }),
   installed: Schema.optionalKey(SkillInstalled),
 }).annotate({

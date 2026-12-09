@@ -2,7 +2,17 @@
  * `nemia skills add` and `nemia skills update`, asked of the api's Skill group, in the person's library: a skill installed from its
  * source and pinned, and an installed skill updated on the person's word; and the lines each prints of what the api answers.
  */
-import { SKILLS_ADD_WORDS, SKILLS_UPDATE_WORDS, type Skill, type SkillUpdated, type Args } from 'objects';
+import {
+  SKILL_GETS,
+  SKILLS_ADD_WORDS,
+  SKILLS_DROP_WORDS,
+  SKILLS_UPDATE_WORDS,
+  SKILLS_USE_WORDS,
+  type Skill,
+  type SkillGets,
+  type SkillUpdated,
+  type Args,
+} from 'objects';
 import { asked } from '../../objects.ts';
 import { pathSent, said, switchArg, textArg } from '../requests.ts';
 
@@ -35,7 +45,7 @@ export async function skillsAdd(args: Args) {
   said([
     `${made.metadata.name}  installed from ${installed?.source ?? source}  ${installed?.ref ?? ''}@${short(installed?.commit ?? '')}`,
     license ? `license: ${license}` : 'no license found: check you may use it before you give it to a factory',
-    `add it to a factory: nemia library add skill ${made.metadata.name} --factory <factory>`,
+    `use it in a factory: nemia skills use ${made.metadata.name} --gets named --factory <factory>`,
     "written for a person at a terminal? have an agent follow Nemia's skill adapt-a-skill to say what a step gives it: nemia get skills adapt-a-skill -o yaml",
   ]);
   return 0;
@@ -86,5 +96,35 @@ export async function skillsUpdate(args: Args) {
     ...(fromPlugins > 0 ? [`${fromPlugins} skills came with a plugin: update them with nemia plugins update`] : []),
     'nothing was written: update one with nemia skills update <name>',
   ]);
+  return 0;
+}
+
+/**
+ * `nemia skills use <name> --gets <who> --factory <factory>`'s runner: who gets the skill in the factory, written to its list.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function skillsUse(args: Args) {
+  const params = { namespace: textArg(args, 'factory') ?? '', name: textArg(args, 'name') ?? '' };
+  const gets = SKILL_GETS.find((one): one is SkillGets => one === textArg(args, 'gets'));
+  const repository = textArg(args, 'repository');
+  if (gets === undefined) return 2;
+  const row = await asked(SKILLS_USE_WORDS.name, (c) =>
+    c.skilluses.put({ params, payload: { gets, ...(repository !== undefined && { repository }) } }),
+  );
+  const { state, gets: now, storedIn, message } = row.status;
+  said([
+    `${row.metadata.name} in ${params.namespace}: ${now}, stored in ${storedIn ?? 'nowhere'}, ${state}${message ? `, ${message}` : ''}`,
+  ]);
+  return 0;
+}
+
+/**
+ * `nemia skills drop <name> --factory <factory>`'s runner: the factory's row of the skill forgotten.
+ * @param args The words typed after the command's name, parsed against its words (`parseArgv`).
+ */
+export async function skillsDrop(args: Args) {
+  const params = { namespace: textArg(args, 'factory') ?? '', name: textArg(args, 'name') ?? '' };
+  const row = await asked(SKILLS_DROP_WORDS.name, (c) => c.skilluses.delete({ params }));
+  said([`${row.metadata.name} dropped from the list of ${params.namespace}`]);
   return 0;
 }

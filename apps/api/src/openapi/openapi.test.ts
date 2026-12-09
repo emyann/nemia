@@ -126,6 +126,7 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     ClusterRoleBinding: '/api/clusterrolebindings/{name}',
     Catalog: '/api/catalogs/{name}',
     LibraryAdd: '/api/namespaces/{namespace}/libraryadds/{name}',
+    SkillUse: '/api/namespaces/{namespace}/skilluses/{name}',
   } as const;
   for (const kind of KINDS) {
     assert.ok(doc.paths[GET_PATHS[kind]]?.get, `${kind} is got at ${GET_PATHS[kind]}`);

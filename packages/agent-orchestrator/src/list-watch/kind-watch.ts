@@ -55,6 +55,7 @@ export const WATCHED_KIND_NAMES = [
   'Volume',
   'McpServer',
   'LibraryAdd',
+  'SkillUse',
   'Agent',
   'Skill',
   'Workflow',
@@ -152,6 +153,7 @@ export const WATCHED_KINDS = {
     { prefix: '/registry/servers/', own: false, status: true, target: ofFactory },
   ],
   LibraryAdd: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
+  SkillUse: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
   Agent: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('agent') }],
   Skill: [
     { prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('skill') },

@@ -51,8 +51,8 @@ test(
     const folder = path.join(root, 'factories', 'shaped');
     assert.deepEqual(
       fs.existsSync(folder) ? fs.readdirSync(folder) : [],
-      ['harness'],
-      'apply files the factory file, and the folder the harness keeps its trust of the factory in',
+      ['harness', 'skills.json'],
+      "apply files the factory file, the folder the harness keeps its trust of the factory in, and the factory's list of skills",
     );
     const up = nodeChild(`process.argv = [process.argv[0], ${JSON.stringify(BIN)}, 'up']; await import(${JSON.stringify(BIN)});`, env);
     t.onTestFinished(() => {

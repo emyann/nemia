@@ -31,6 +31,7 @@ import { cloneTarget } from '../clones/clones.ts';
 import { volumeRefusal } from '../volume/volume.ts';
 import { isDirectory, runId } from '../../record/record.store.ts';
 import { firstPiece } from '../../piece/piece.ts';
+import { skillListsWritten } from '../../skills/skill-list.verb.ts';
 import {
   FOLDER_STAYS,
   cardMoved,
@@ -327,6 +328,7 @@ export const factoryImported = Effect.fn('factoryImported')(function* (
     const { schedules, costLines, ...unscheduled } = factory;
     const file = yield* door.factories.create(factory.template === undefined ? factory : { ...unscheduled, schedules: {} });
     wrote.file = true;
+    yield* skillListsWritten(home, name);
     if (factory.template !== undefined && (Object.keys(schedules).length || costLines !== undefined)) {
       const read = yield* door.factories.read(id);
       if (!isDefaultFactory(read)) yield* door.factories.rewrite({ ...read, schedules, ...(costLines === undefined ? {} : { costLines }) });

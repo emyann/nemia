@@ -25,8 +25,6 @@ const agent = (name: string, step: string | null = 'design') =>
   ({ kind: 'subject', holds: 'agent', name, factory: FACTORY, run: 'run-1', step, workflow: 'build' }) satisfies Subject;
 const program = (name: string) =>
   ({ kind: 'subject', holds: 'program', name, factory: FACTORY, run: null, step: null, workflow: null }) satisfies Subject;
-const node = (step: string) =>
-  ({ kind: 'subject', holds: 'step', name: step, factory: FACTORY, run: 'run-1', step, workflow: 'janitor' }) satisfies Subject;
 
 /** The reads every caller of the team makes: health, discovery, stats, runs and cards in the factory and across the store. */
 const READS = [
@@ -82,24 +80,6 @@ const CALLS: ReadonlyArray<readonly [string, GrantCaller, readonly GrantRequest[
         ],
       ] as const,
   ),
-  ...['file-cards', 'clean-inbox'].map(
-    (step) =>
-      [
-        `step janitor/${step}`,
-        node(step),
-        [
-          call('get', 'health', null, null),
-          call('get', 'discovery', null, null),
-          call('list', 'cards', null, null),
-          call('get', 'stats', null, null),
-          call('get', 'runs'),
-          call('get', 'cards'),
-          call('create', 'cards'),
-          call('update', 'cards'),
-          call('delete', 'cards'),
-        ],
-      ] as const,
-  ),
 ];
 
 describe('sdlc, applied and rendered, grants each call its steps, programs and nodes make today', () => {
@@ -107,7 +87,6 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
   const bound = async (store: string) => ({
     inFactory: await atStore(store, boundGrantsFor(FACTORY)),
     storeWide: await atStore(store, boundGrantsFor(null)),
-    other: await atStore(store, boundGrantsFor('other')),
   });
   const held = {} as { grants: Bound };
 
@@ -130,13 +109,8 @@ describe('sdlc, applied and rendered, grants each call its steps, programs and n
     assert.equal(grantOf(call('update', 'runs', 'conditions'), agent('land'), held.grants.inFactory).decision, 'ungranted');
   });
 
-  test('REFUSED: argus deletes a card, which only the janitor nodes are granted', () => {
+  test('REFUSED: argus deletes a card, which no role of the team grants him', () => {
     assert.equal(grantOf(call('delete', 'cards'), agent('argus'), held.grants.inFactory).decision, 'ungranted');
-  });
-
-  test('REFUSED: a janitor node files a card in another factory, which is left to that factory', () => {
-    const request = call('create', 'cards', null, 'other');
-    assert.equal(grantOf(request, node('file-cards'), held.grants.other).decision, 'ungranted');
   });
 
   test('REFUSED: a read-only agent creates a card, which no role of the team grants it', () => {

@@ -440,8 +440,8 @@ step that is refused, stop, read what the refusal names, and tell the owner; the
 8. **Re-point the unit**, from that shell: `nemia service install --env WF_MAX_CONCURRENT=50 --env WF_MAX_RUNS=7 --env
    OTEL_EXPORTER_OTLP_ENDPOINT="$OTEL_EXPORTER_OTLP_ENDPOINT" --env NEMIA_TOOL_DETAILS=1 --env NEMIA_DAEMON_START=off`, one `--env` per
    line recorded in step 2, the collector's address set in that shell first. The installed `nemia` writes the unit onto
-   `releases/current/apps/api` with this shell's `WF_ROOT` and PATH, so the steps' bare `nemia` (Argus's `nemia stats`, the janitor's
-   `cards.ts`, which runs `nemia inbox add`) is the installed one. The unit holding the store, it restarts it: `restarted nemia.service,
+   `releases/current/apps/api` with this shell's `WF_ROOT` and PATH, so the steps' bare `nemia` (Argus's `nemia stats`, and the `nemia get` reads
+   of the janitor's checks) is the installed one. The unit holding the store, it restarts it: `restarted nemia.service,
    which held the store`. That restart is the system's own, with no take-over, which is why step 7 paused.
 9. **Verify,** then resume:
    - `nemia service status`: the unit runs, from `releases/current`, and holds the store.

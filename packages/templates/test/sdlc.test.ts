@@ -243,7 +243,7 @@ test('applied with no --set, each parameter takes its default', () => {
 
 const SKILL_FLAGS = '--sign-runs "3" --skill-window-days "30" --kept ""';
 
-test("the factory's label rules reach the janitor's check and its filing as their flag, and Argus's note, either way", () => {
+test("the factory's label rules reach the janitor's check as their flag, and Argus's note, either way", () => {
   for (const [name, rules] of [
     ['set', 'work=fix:fix'],
     ['plain', ''],
@@ -253,23 +253,25 @@ test("the factory's label rules reach the janitor's check and its filing as thei
       check.includes(`/cards.ts" check "\${WF_CLOSEOUT:-}" --labels "${rules}" ${SKILL_FLAGS} && `),
       `${name}: Argus's check holds the cards to the rules:\n${check}`,
     );
-    const filing = checkOf(treeOf(name), 'janitor', 'file-cards');
-    assert.ok(
-      filing.endsWith(`/cards.ts" file "\${WF_CLOSEOUT:-}" --labels "${rules}" ${SKILL_FLAGS}`),
-      `${name}: the command node after Argus files them by the rules:\n${filing}`,
-    );
   }
   assert.ok(stepIn(treeOf('set'), 'janitor', 'argus').body.includes('\nwork=fix:fix\n'), "Argus's note quotes the rules");
 });
 
-test('the janitor waits at Argus for one approval, and its cleaning node comes after him, told his files folder', () => {
+test('the janitor waits at Argus for one approval, and three card nodes act on his lists after it, each running no command', () => {
   for (const name of ['set', 'plain'] as const) {
     const tree = treeOf(name);
     assert.equal(String(stepIn(tree, 'janitor', 'argus').front.gate), 'true', `${name}: Argus is gated`);
-    const cleaning = stepIn(tree, 'janitor', 'clean-inbox').front;
-    assert.deepEqual([cleaning.after].flat(), ['argus'], `${name}: the cleaning comes after Argus alone`);
-    const line = checkOf(tree, 'janitor', 'clean-inbox');
-    assert.ok(line.includes('${WF_WORKFLOW_FILES:?') && line.endsWith('}/clean.ts" "${WF_PARENT_ARTIFACTS:-}"'), `${name}: ${line}`);
+    for (const [step, card, forEach] of [
+      ['file-cards', 'create', 'argus.cards'],
+      ['remove-cards', 'delete', 'argus.remove'],
+      ['amend-cards', 'patch', 'argus.amend'],
+    ] as const) {
+      const front = stepIn(tree, 'janitor', step).front;
+      assert.equal(front.card, card, `${name}: ${step} is card: ${card}`);
+      assert.equal(front.forEach, forEach, `${name}: ${step} acts on ${forEach}`);
+      assert.deepEqual([front.after].flat(), ['argus'], `${name}: ${step} comes after Argus alone`);
+      assert.equal(front.run, undefined, `${name}: ${step} runs no command`);
+    }
   }
 });
 

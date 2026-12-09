@@ -2,7 +2,7 @@ apiVersion: nemia.dev/v1alpha1
 kind: ClusterRoleBinding
 metadata:
   name: readers
-  description: "Every read the team's agents, programs and janitor nodes make: health, discovery, stats, events, runs, programs, schedules and factories, in every factory and across the store."
+  description: "Every read the team's agents and programs make: health, discovery, stats, events, runs, programs, schedules and factories, in every factory and across the store."
 spec:
   roleRef:
     kind: ClusterRole
@@ -22,9 +22,3 @@ spec:
       name: land
     - kind: Program
       name: ci-watch
-    - kind: Step
-      workflow: janitor
-      name: file-cards
-    - kind: Step
-      workflow: janitor
-      name: clean-inbox

@@ -5,91 +5,191 @@
       "type": "object",
       "description": "The days the report reads: from the day the last janitor run ended, or the last 14 days when there was none, or the period the brief gives.",
       "properties": {
-        "from": { "type": "string", "description": "The first day read, YYYY-MM-DD in UTC." },
-        "to": { "type": "string", "description": "The last day read, YYYY-MM-DD in UTC." }
+        "from": {
+          "type": "string",
+          "description": "The first day read, YYYY-MM-DD in UTC."
+        },
+        "to": {
+          "type": "string",
+          "description": "The last day read, YYYY-MM-DD in UTC."
+        }
       },
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "additionalProperties": false
     },
     "against": {
       "type": "object",
       "description": "The days it is compared with: as many as the period, ending the day before the period starts.",
       "properties": {
-        "from": { "type": "string", "description": "The first day compared with, YYYY-MM-DD in UTC." },
-        "to": { "type": "string", "description": "The last day compared with, YYYY-MM-DD in UTC: the day before the period's first." }
+        "from": {
+          "type": "string",
+          "description": "The first day compared with, YYYY-MM-DD in UTC."
+        },
+        "to": {
+          "type": "string",
+          "description": "The last day compared with, YYYY-MM-DD in UTC: the day before the period's first."
+        }
       },
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "additionalProperties": false
     },
     "skillWindow": {
       "type": "object",
       "description": "The days the skill cards read: the skill window's length in days (the factory's skillWindowDays, 30 by default), ending on the period's last day.",
       "properties": {
-        "from": { "type": "string", "description": "The first day read, YYYY-MM-DD in UTC." },
-        "to": { "type": "string", "description": "The last day read, YYYY-MM-DD in UTC: the period's last." }
+        "from": {
+          "type": "string",
+          "description": "The first day read, YYYY-MM-DD in UTC."
+        },
+        "to": {
+          "type": "string",
+          "description": "The last day read, YYYY-MM-DD in UTC: the period's last."
+        }
       },
-      "required": ["from", "to"],
+      "required": [
+        "from",
+        "to"
+      ],
       "additionalProperties": false
     },
     "report": {
       "type": "string",
       "description": "The report, in markdown: what moved between the two periods, with the numbers `nemia stats` gave, a number nothing measured said as not measured, and the corrections proposed."
     },
-    "cards": {
+    "corrections": {
       "type": "array",
-      "description": "One inbox card per correction proposed, filed by the step's check; none already in the inbox under the same title. Empty when nothing is worth correcting.",
+      "description": "One entry per new card, naming it: what kind of correction it is, and, for a skill card, the skill. The step's check holds each to the stats; the card's text is in `cards`.",
       "items": {
         "type": "object",
         "properties": {
-          "title": { "type": "string", "description": "What to correct, in one line: the card's first line, which a later run reads to file no repeat." },
+          "card": {
+            "type": "string",
+            "description": "The new card's name, as in `cards`."
+          },
           "kind": {
             "type": "string",
-            "enum": ["fence", "body", "skill", "on-purpose", "new-skill", "retire-skill"],
+            "enum": [
+              "fence",
+              "body",
+              "skill",
+              "on-purpose",
+              "new-skill",
+              "retire-skill"
+            ],
             "description": "The correction: fence, an allow or a deny by name; body, a line in an agent's body; skill, a line in a skill; on-purpose, the refusal is meant and stays; new-skill, a skill to write, on a sign seen in enough runs; retire-skill, a skill to take off offer that no step loaded in the skill window."
           },
           "skill": {
             "type": "object",
             "description": "The skill a new-skill or retire-skill card is about; every field empty (a list, an empty one) for any other kind.",
             "properties": {
-              "name": { "type": "string", "description": "The skill's name: for a new skill, lowercase words joined by dashes; for one to retire, as the stats name it. Empty for another kind." },
-              "where": { "type": "string", "enum": ["", "home", "repository"], "description": "For a new skill, where it goes: the factory's home, or the repository's own skills; empty otherwise." },
-              "load": { "type": "string", "description": "For a new skill, when to load it, as its description would say; empty otherwise." },
-              "covers": { "type": "array", "items": { "type": "string" }, "description": "For a new skill, what it covers, one point each; empty otherwise." },
-              "steps": { "type": "array", "items": { "type": "string" }, "description": "For a new skill, the steps that would be offered it, by name; empty otherwise." },
-              "retires": { "type": "string", "description": "For a new skill, the skill of those steps to take off offer with it, where their listing would pass its budget; empty for none." },
-              "written": { "type": "string", "enum": ["", "ours", "vendored"], "description": "For a retire-skill card, whether the factory wrote the skill (ours) or took it as it was (vendored, never edited, only taken off offer); empty otherwise." },
+              "name": {
+                "type": "string",
+                "description": "The skill's name: for a new skill, lowercase words joined by dashes; for one to retire, as the stats name it. Empty for another kind."
+              },
+              "where": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "home",
+                  "repository"
+                ],
+                "description": "For a new skill, where it goes: the factory's home, or the repository's own skills; empty otherwise."
+              },
+              "load": {
+                "type": "string",
+                "description": "For a new skill, when to load it, as its description would say; empty otherwise."
+              },
+              "covers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "For a new skill, what it covers, one point each; empty otherwise."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "For a new skill, the steps that would be offered it, by name; empty otherwise."
+              },
+              "retires": {
+                "type": "string",
+                "description": "For a new skill, the skill of those steps to take off offer with it, where their listing would pass its budget; empty for none."
+              },
+              "written": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "ours",
+                  "vendored"
+                ],
+                "description": "For a retire-skill card, whether the factory wrote the skill (ours) or took it as it was (vendored, never edited, only taken off offer); empty otherwise."
+              },
               "signs": {
                 "type": "array",
                 "description": "For a new skill, each sign it stands on, as the stats name it; empty otherwise.",
                 "items": {
                   "type": "object",
                   "properties": {
-                    "kind": { "type": "string", "enum": ["refused", "finding", "worked-out"], "description": "refused, a call or command a step was refused (`denials`); finding, the rule a review finding cites (`findings.rule=`); worked-out, a topic a session worked out (`workedOut.topic=`)." },
-                    "step": { "type": "string", "description": "The step the sign was seen in." },
-                    "key": { "type": "string", "description": "The sign's exact key as the stats name it: the call or the command, the rule, or the topic." }
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "refused",
+                        "finding",
+                        "worked-out"
+                      ],
+                      "description": "refused, a call or command a step was refused (`denials`); finding, the rule a review finding cites (`findings.rule=`); worked-out, a topic a session worked out (`workedOut.topic=`)."
+                    },
+                    "step": {
+                      "type": "string",
+                      "description": "The step the sign was seen in."
+                    },
+                    "key": {
+                      "type": "string",
+                      "description": "The sign's exact key as the stats name it: the call or the command, the rule, or the topic."
+                    }
                   },
-                  "required": ["kind", "step", "key"],
+                  "required": [
+                    "kind",
+                    "step",
+                    "key"
+                  ],
                   "additionalProperties": false
                 }
               }
             },
-            "required": ["name", "where", "load", "covers", "steps", "retires", "written", "signs"],
+            "required": [
+              "name",
+              "where",
+              "load",
+              "covers",
+              "steps",
+              "retires",
+              "written",
+              "signs"
+            ],
             "additionalProperties": false
-          },
-          "correction": { "type": "string", "description": "The correction itself, exactly: the rule to add, or the line and the file it goes in." },
-          "evidence": { "type": "string", "description": "The numbers behind it, as `nemia stats` gave them for the period and the one before." },
-          "agent": { "type": "string", "description": "The agent the correction is about, by name; empty when it is about no one agent." },
-          "factory": { "type": "string", "description": "The factory the card is started in." },
-          "workflow": { "type": "string", "description": "The workflow the card is started on, by name." },
-          "labels": {
-            "type": "array",
-            "items": { "type": "string" },
-            "description": "The card's labels, each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them; empty where the factory names none, or the card is for another factory."
           }
         },
-        "required": ["title", "kind", "correction", "evidence", "agent", "factory", "workflow", "labels", "skill"],
+        "required": [
+          "card",
+          "kind",
+          "skill"
+        ],
         "additionalProperties": false
       }
+    },
+    "cards": {
+      "type": "array",
+      "x-shape": "cards",
+      "description": "The cards to file in this factory's inbox, one per correction proposed, filed once a person approves: each item's `name` a short lowercase word (letters, digits, dashes, 40 characters at most) once each, `resourceVersion` null, `body` the card's whole final text with its title, one line, first (then the correction, the evidence with both periods, and for a skill card its skill lines), and `labels` each <key>=<value>, which at least one of the factory's label rules reads, as the step's note gives them. None already in the inbox under the same title. Empty when nothing is worth correcting."
     },
     "verdicts": {
       "type": "array",
@@ -97,35 +197,92 @@
       "items": {
         "type": "object",
         "properties": {
-          "card": { "type": "string", "description": "The card, by its name as `nemia get cards` lists it." },
+          "card": {
+            "type": "string",
+            "description": "The card, by its name as `nemia get cards` lists it."
+          },
           "verdict": {
             "type": "string",
-            "enum": ["done", "replaced", "stale", "standing"],
+            "enum": [
+              "done",
+              "replaced",
+              "stale",
+              "standing"
+            ],
             "description": "done, its work landed on the base; replaced, a later decision or card took its place; stale, facts it says have moved; standing, it holds as written."
           },
-          "why": { "type": "string", "description": "Why, in a sentence or two: what was read, and for standing, whether it was read closely or untouched by the period." },
-          "commit": { "type": "string", "description": "For done, the commit on the base that landed its work, by its hash; empty otherwise." },
-          "by": { "type": "string", "description": "For replaced, the decision or the card that replaced it; empty otherwise." },
+          "why": {
+            "type": "string",
+            "description": "Why, in a sentence or two: what was read, and for standing, whether it was read closely or untouched by the period."
+          },
+          "commit": {
+            "type": "string",
+            "description": "For done, the commit on the base that landed its work, by its hash; empty otherwise."
+          },
+          "by": {
+            "type": "string",
+            "description": "For replaced, the decision or the card that replaced it; empty otherwise."
+          },
           "facts": {
             "type": "array",
             "description": "For stale, each fact that moved, in the order they are applied to the card's body; empty otherwise.",
             "items": {
               "type": "object",
               "properties": {
-                "was": { "type": "string", "description": "What the card says, quoted exactly as its body reads now, found once in it." },
-                "now": { "type": "string", "description": "What it says once amended, what the repository says now." },
-                "why": { "type": "string", "description": "Where the fact moved: the commit, the path or the decision." }
+                "was": {
+                  "type": "string",
+                  "description": "What the card says, quoted exactly as its body reads now, found once in it."
+                },
+                "now": {
+                  "type": "string",
+                  "description": "What it says once amended, what the repository says now."
+                },
+                "why": {
+                  "type": "string",
+                  "description": "Where the fact moved: the commit, the path or the decision."
+                }
               },
-              "required": ["was", "now", "why"],
+              "required": [
+                "was",
+                "now",
+                "why"
+              ],
               "additionalProperties": false
             }
           }
         },
-        "required": ["card", "verdict", "why", "commit", "by", "facts"],
+        "required": [
+          "card",
+          "verdict",
+          "why",
+          "commit",
+          "by",
+          "facts"
+        ],
         "additionalProperties": false
       }
+    },
+    "remove": {
+      "type": "array",
+      "x-shape": "cards",
+      "description": "The cards in play to remove once a person approves, one for each card judged done or replaced: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` null and `labels` []. Empty when none is."
+    },
+    "amend": {
+      "type": "array",
+      "x-shape": "cards",
+      "description": "The cards in play to amend once a person approves, one for each card judged stale: its `name` the card's own, `resourceVersion` the one `nemia get cards -o json` served when you read it, `body` the card's whole body as it reads now with each fact's `was` replaced by its `now`, nothing else changed, and `labels` []. Empty when none is."
     }
   },
-  "required": ["period", "against", "skillWindow", "report", "cards", "verdicts"],
+  "required": [
+    "period",
+    "against",
+    "skillWindow",
+    "report",
+    "corrections",
+    "cards",
+    "verdicts",
+    "remove",
+    "amend"
+  ],
   "additionalProperties": false
 }

@@ -6,8 +6,8 @@
  * serves it and the verdict and the lists from the closeout, works out where the card is listed and whether the amended body is his
  * facts applied (`amendment`), and hands both here.
  *
- * It takes over the sdlc part of what `contracts/clean.contract.ts` judged after the gate, which the generic card node's own decision
- * now carries out (agent-orchestrator, `contracts/card-act.contract.ts`): a card is acted on only at the version Argus read, and the
+ * It is the sdlc part of the janitor's judgement; the generic card node's own decision carries out the rest after the
+ * gate (agent-orchestrator, `contracts/card-act.contract.ts`): a card is acted on only at the version Argus read, and the
  * check refuses before the gate a list that does not say what his verdicts say.
  *
  * The words of a refusal are the check's, never these laws': only which refusal is due.

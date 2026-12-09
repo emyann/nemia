@@ -1,6 +1,6 @@
 /**
  * Whether one of sdlc's janitor's skill cards may be filed (`packages/templates/sdlc/workflows/janitor/skill-cards.ts`, read by
- * `cards.ts check` and `cards.ts file`): `skillCardVerdict`, a card that suggests a new skill (`new-skill`) or retiring one
+ * `cards.ts check`): `skillCardVerdict`, a card that suggests a new skill (`new-skill`) or retiring one
  * (`retire-skill`), held to the stats of the factory it is filed for over the janitor's skill window. Pure: `cards.ts` reads `nemia stats
  * --json --by step --factory <the card's factory> --from <window's first day> --to <its last>` and the factory's kept skills, narrows them
  * to the facts of one card (`SkillCardFacts`), hands them here, and files nothing where a card is refused.

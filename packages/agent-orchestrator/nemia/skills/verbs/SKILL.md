@@ -409,11 +409,13 @@ They write, and are yours to run unasked, on your judgement: say what you did.
                                agent's words reach the step under its name, never as yours
                                each tool's words: tools.md#say
                                on the port: say
-  nemia skills add <source> [--skill <name>] [--ref <ref>]
+  nemia skills add <source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]
                                a skill installed from its source into your library: its whole folder at
                                one commit, scripts and pictures too, with its license, pinned. The source
                                is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute
-                               path of a git repository on this machine. Use it in a factory with
+                               path of a git repository on this machine. With --dry-run it prints the
+                               commit and license an install would pin and writes nothing; --commit
+                               refuses the install where the ref names another commit now. Use it in a factory with
                                nemia skills use <name> --gets named --factory <factory>
                                CLI only: the api serves it as the Skill's `install` verb of `objects`' Api (`POST /api/skills/install`), which calls this entry's handler: no route of its own
   nemia skills update [<name>] [--discard-edits]

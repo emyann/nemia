@@ -115,6 +115,8 @@ import {
   StepRead,
   Skill,
   SkillFiles,
+  SkillInstallPlan,
+  type SkillInstall,
   TemplateList,
   SkillList,
   type SkillWrite,
@@ -1107,4 +1109,16 @@ export const skills = {
     ),
   files: (namespace: string, name: string, at?: DefinitionRead) =>
     call((c) => c.skills.files({ params: { namespace, name }, query: originOf(at) }), read(SkillFiles, repoOf(at))),
+  /** What installing `payload` would pin, a dry run that writes nothing. */
+  plan: (payload: SkillInstall, refuse?: Refuse) =>
+    call(
+      (c) => c.skills.install({ payload: { ...payload, dryRun: true } }).pipe(Effect.flatMap(whole(SkillInstallPlan))),
+      write(SkillInstallPlan, 'Nothing was written: look the source up again.', undefined, refuse),
+    ),
+  /** The skill installed from its source into your library, at `payload.commit` where given: the Skill of your library. */
+  install: (payload: SkillInstall, refuse?: Refuse) =>
+    call(
+      (c) => c.skills.install({ payload: { ...payload, dryRun: false } }).pipe(Effect.flatMap(whole(Skill))),
+      write(Skill, SKILL_WRITTEN, undefined, refuse),
+    ),
 };

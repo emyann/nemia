@@ -476,8 +476,9 @@ export const skillsHandlers = readsBounded(Api, 'skills', (handlers) =>
     )
     .handle('install', ({ payload }) =>
       answeredWriteIn(LIBRARY, async (s) => {
-        const { name } = await s.inRequest(SKILLS_INSTALL.handler(payload));
-        return libraryAt(s, name, 'user');
+        const answer = await s.inRequest(SKILLS_INSTALL.handler(payload));
+        if ('installed' in answer) return answer;
+        return libraryAt(s, answer.name, 'user');
       }),
     )
     .handle('update', ({ params: { name }, payload }) =>

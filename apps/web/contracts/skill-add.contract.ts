@@ -11,10 +11,13 @@
  *
  * A row of the list is removed only where it was added: a skill of your library or Nemia's own, or one no longer found, whose row the
  * list holds, and which no agent or step names (a named library skill must be in the list). A skill of the factory's folders is in the
- * list by itself and is never removed: it is set to Only where named instead. Pure.
+ * list by itself and is never removed: it is set to Only where named instead.
+ *
+ * From a catalog, the box offers each skill whose name neither the factory's list nor your library holds (`catalogSkillOfferOf`): one
+ * your library has from that catalog is offered under Your library instead, and a plugin is installed on its catalog's page. Pure.
  */
 import { spec, type Implementation } from '@emyann/tsverify';
-import type { SkillHeldIn } from 'objects';
+import type { CatalogItemKind, SkillHeldIn } from 'objects';
 
 /** A skill of the library as the Add box reads it: its name, whose it is, why its SKILL.md does not read, and where else its name is. */
 export type LibrarySkill = {
@@ -105,3 +108,63 @@ const skillRemoveSpec = spec<(row: RemovableRow) => SkillRemove>({
 
 /** `skillRemoveOf`'s type, which src/lib/skills.ts takes. */
 export type SkillRemoveOf = Implementation<typeof skillRemoveSpec>;
+
+/** An item of a catalog as the Add box reads it: its name, a plugin or a skill, and whether your library has it from there. */
+export type CatalogChoice = {
+  /** The item's name: a skill's, as its SKILL.md says it. */
+  readonly name: string;
+  /** A plugin of a marketplace, or a skill of a skill repository. */
+  readonly kind: CatalogItemKind;
+  /** Whether your library holds it, installed from this catalog's repository. */
+  readonly installed: boolean;
+};
+
+/**
+ * What the Add box does with one item of a catalog (`catalogSkillOfferOf`): offers to install it and add it, or why not.
+ *
+ * - `plugin`: a plugin, which brings several parts and is installed on its catalog's page, not added as one skill;
+ * - `listed`: the factory's list has a row of its name already;
+ * - `installed`: your library has it from this catalog already, so the box offers it under Your library;
+ * - `held`: your library holds another skill of its name, so an install would be refused;
+ * - `add`: offered, to be installed into your library and added.
+ */
+export type CatalogSkillOffer =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'plugin' }
+  | { readonly kind: 'listed' }
+  | { readonly kind: 'installed' }
+  | { readonly kind: 'held' };
+
+/** Whether a catalog's item is a skill the factory's list does not hold. */
+const skillNotListed = (item: CatalogChoice, listed: readonly string[]) => item.kind === 'skill' && !listed.includes(item.name);
+
+const catalogSkillOfferSpec = spec<(item: CatalogChoice, listed: readonly string[], library: readonly string[]) => CatalogSkillOffer>({
+  ensures: {
+    pluginExactlyForAPlugin: {
+      description: 'An item is said a plugin exactly where it is one: a plugin is never installed from the Add box',
+      condition: ({ input: [item], output }) => (output.kind === 'plugin') === (item.kind === 'plugin'),
+    },
+    listedExactlyForASkillTheListHolds: {
+      description: "A skill is said listed exactly where the factory's list has a row of its name",
+      condition: ({ input: [item, listed], output }) =>
+        (output.kind === 'listed') === (item.kind === 'skill' && listed.includes(item.name)),
+    },
+    installedExactlyForASkillYourLibraryHasFromThere: {
+      description: 'A skill the list does not hold is said installed exactly where your library has it from this catalog',
+      condition: ({ input: [item, listed], output }) => (output.kind === 'installed') === (skillNotListed(item, listed) && item.installed),
+    },
+    heldExactlyWhereYourLibraryHasAnotherOfItsName: {
+      description: 'A skill neither listed nor installed from there is said held exactly where your library has a skill of its name',
+      condition: ({ input: [item, listed, library], output }) =>
+        (output.kind === 'held') === (skillNotListed(item, listed) && !item.installed && library.includes(item.name)),
+    },
+    addExactlyWhereNothingHoldsItsName: {
+      description: 'A skill is offered exactly where neither the list nor your library holds its name',
+      condition: ({ input: [item, listed, library], output }) =>
+        (output.kind === 'add') === (skillNotListed(item, listed) && !item.installed && !library.includes(item.name)),
+    },
+  },
+});
+
+/** `catalogSkillOfferOf`'s type, which src/lib/skills.ts takes. */
+export type CatalogSkillOfferOf = Implementation<typeof catalogSkillOfferSpec>;

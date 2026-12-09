@@ -9,24 +9,26 @@ import { SKILL_GETS } from './words.ts';
 import { writerSpec } from './commands-writers.ts';
 
 /** A value flag of `nemia skills add`, given once. */
-const addFlag = (flag: '--skill' | '--ref', key: string, takes: string) =>
+const addFlag = (flag: '--skill' | '--ref' | '--commit', key: string, takes: string) =>
   ({ flag, kind: 'text', key, takes, twice: `${CLI} skills add takes ${flag} once: one skill is installed at a time.` }) satisfies Flag;
 
 /** `nemia skills add <source>`: a skill installed whole from its source into your library, pinned at one commit. */
 export const SKILLS_ADD_WORDS = {
   name: 'skills add',
   served: [{ endpoint: 'skills.install', tool: false }],
-  usage: '<source> [--skill <name>] [--ref <ref>]',
+  usage: '<source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]',
   help: [
     'a skill installed from its source into your library: its whole folder at',
     'one commit, scripts and pictures too, with its license, pinned. The source',
     'is owner/repo on GitHub, a GitHub folder URL, a git URL, or the absolute',
-    'path of a git repository on this machine. Use it in a factory with',
+    'path of a git repository on this machine. With --dry-run it prints the',
+    'commit and license an install would pin and writes nothing; --commit',
+    'refuses the install where the ref names another commit now. Use it in a factory with',
     'nemia skills use <name> --gets named --factory <factory>',
   ],
   spec: writerSpec(
     'skills add',
-    '<source> [--skill <name>] [--ref <ref>]',
+    '<source> [--skill <name>] [--ref <ref>] [--commit <commit>] [--dry-run]',
     [{ key: 'source', takes: 'required', kind: 'text' }],
     [
       addFlag(
@@ -35,6 +37,8 @@ export const SKILLS_ADD_WORDS = {
         '--skill takes the name of the skill to install where the source holds several: nemia skills add <source> --skill <name>',
       ),
       addFlag('--ref', 'ref', '--ref takes a branch or a tag of the source: nemia skills add <source> --ref <ref>'),
+      addFlag('--commit', 'commit', '--commit takes the commit a dry run showed: nemia skills add <source> --commit <commit>'),
+      { flag: '--dry-run', kind: 'switch', key: 'dryRun' },
     ],
   ),
   writes: true,

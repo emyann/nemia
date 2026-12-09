@@ -30,7 +30,18 @@ import {
   AgentTry,
   AgentWrite,
 } from './agent.ts';
-import { Skill, SkillDrafted, SkillFiles, SkillInstall, SkillList, SkillListed, SkillUpdate, SkillUpdated, SkillWrite } from './skill.ts';
+import {
+  Skill,
+  SkillDrafted,
+  SkillFiles,
+  SkillInstall,
+  SkillInstallPlan,
+  SkillList,
+  SkillListed,
+  SkillUpdate,
+  SkillUpdated,
+  SkillWrite,
+} from './skill.ts';
 import {
   stepName,
   cardParams,
@@ -377,11 +388,11 @@ export class SkillsGroup extends HttpApiGroup.make('skills').add(
   ),
   HttpApiEndpoint.post('install', '/api/skills/install', {
     payload: SkillInstall,
-    success: SkillMade,
+    success: [...SkillMade, SkillInstallPlan.pipe(HttpApiSchema.status(200))],
     error: definitionErrors,
   }).annotate(
     OpenApi.Description,
-    "Installs a skill from its source into the person's library: its whole folder at one commit, pinned, with its license beside it. Refused with a 409 where the library holds that name already.",
+    "Installs a skill from its source into the person's library: its whole folder at one commit, pinned, with its license beside it. Refused with a 409 where the library holds that name already, or where a commit is given that the ref no longer names. With dryRun it writes nothing and answers the SkillInstallPlan: the commit, license and digest an install would pin.",
   ),
   HttpApiEndpoint.post('update', '/api/skills/:name/update', {
     params: libraryParams,

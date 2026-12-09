@@ -28,6 +28,14 @@ const LIBRARY_SKILL = path.join(store.root, 'workflows', 'skills', 'tidy', 'SKIL
 const LOCK = path.join(store.root, 'workflows', 'skills-lock.json');
 const lock = () => fs.readFileSync(LOCK, 'utf8');
 
+test('a dry run prints the commit an install would pin and writes no folder and no pin', async () => {
+  const looked = await store.nemia(['skills', 'add', repo, '--skill', 'tidy', '--dry-run']);
+  assert.equal(looked.code, 0, looked.err);
+  assert.match(looked.out, new RegExp(first));
+  assert.equal(fs.existsSync(LIBRARY_SKILL), false);
+  assert.equal(fs.existsSync(LOCK) && lock().includes(first), false);
+});
+
 test('an install is pinned; an update with no name only says what would change; with the name it writes the folder and moves the pin', async () => {
   const added = await store.nemia(['skills', 'add', repo, '--skill', 'tidy']);
   assert.equal(added.code, 0, added.err);

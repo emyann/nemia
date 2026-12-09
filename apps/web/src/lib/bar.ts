@@ -18,7 +18,9 @@ export type Bar =
   | { kind: 'step'; run: string; step: string }
   | { kind: 'spec'; from: DefinitionOrigin; workflow: string; step: string }
   | { kind: 'gauges' }
-  | { kind: 'waiting' };
+  | { kind: 'waiting' }
+  | { kind: 'token'; name: string }
+  | { kind: 'newToken' };
 
 /** The name of the modal sheet that shows each kind of bar, on a narrow screen: the sheet is a dialog, read by this name. */
 export const BAR_NAMES: Record<Bar['kind'], string> = {
@@ -28,6 +30,8 @@ export const BAR_NAMES: Record<Bar['kind'], string> = {
   spec: "Workflow's step",
   gauges: 'Gauges',
   waiting: 'Waiting on you',
+  token: 'Token',
+  newToken: 'New token',
 };
 
 /** The step of a run `name` names, `<run>/<step>`, split at its first `/`; none without a run or a step. */
@@ -61,6 +65,9 @@ const GAUGES = 'gauges';
 /** The address of the runs waiting on you: the bare word, since the bar lists them across every factory. */
 const WAITING = 'waiting';
 
+/** The address of the new-token form: the bare word, since there is one. */
+const NEW_TOKEN = 'token-new';
+
 /**
  * The start `<factory>` or `<factory>/<from>:<workflow>` names: the factory, and the workflow picked in it where one is named (its
  * `workflowKey`). A factory's name has no `/`, so the first one splits them.
@@ -78,11 +85,13 @@ const PARSERS: Record<string, (name: string) => Bar | undefined> = {
   run: (name) => (name.includes('/') ? undefined : { kind: 'run', run: name }),
   step: stepOf,
   spec: specOf,
+  token: (name) => ({ kind: 'token', name }),
 };
 
 /**
  * The bar `value` names in the address — `start`, the bare word, for a start that asks its factory first, `gauges`, the bare word, for the
- * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `start:<factory>`, `run:<run>`,
+ * machine's gauges, `waiting`, the bare word, for the runs waiting on you, `token-new`, the bare word, for the new-token form,
+ * `token:<name>` for a token, `start:<factory>`, `run:<run>`,
  * `start:<factory>/<from>:<workflow>` for one with a workflow picked, `step:<run>/<step>` or `spec:<from>/<workflow>/<step>` — or none
  * for anything else: another kind bare or with an empty name, a run with a `/` in its id, a `from` that is no origin, not a string. A
  * factory keeps its whole name. A run id is a file name in the store and a workflow's name its folder's, so a step's address splits at
@@ -94,6 +103,7 @@ export function barOf(value: unknown) {
   if (value === ASKING) return { kind: 'start', factory: null } satisfies Bar | undefined;
   if (value === GAUGES) return { kind: 'gauges' } satisfies Bar | undefined;
   if (value === WAITING) return { kind: 'waiting' } satisfies Bar | undefined;
+  if (value === NEW_TOKEN) return { kind: 'newToken' } satisfies Bar | undefined;
   const at = value.indexOf(':');
   const name = value.slice(at + 1);
   const parse = Object.hasOwn(PARSERS, value.slice(0, at)) ? PARSERS[value.slice(0, at)] : undefined;
@@ -118,6 +128,10 @@ export function barValue(bar: Bar) {
       return GAUGES;
     case 'waiting':
       return WAITING;
+    case 'token':
+      return `token:${bar.name}`;
+    case 'newToken':
+      return NEW_TOKEN;
   }
 }
 
@@ -163,7 +177,8 @@ const stepPage = (bar: Extract<Bar, { kind: 'spec' }>, place: PagePlace = {}) =>
 /**
  * The page the bar's Open visits for `bar`: a run's page for a run, the step's session for a step, the
  * step's page for a workflow's step, read in `place`, the place the page under the bar is read in, and none for the start of a run, the
- * gauges or the runs waiting on you, which have no page of their own: each row of those opens its run's.
+ * gauges, the runs waiting on you, a token and the new-token form, which have no page of their own: each row of the waiting runs opens its
+ * run's.
  * @param bar What the bar shows.
  * @param place The place the page under the bar is read in; empty by default.
  */
@@ -184,6 +199,8 @@ export function barOpens(bar: Bar, place: PagePlace = {}) {
     case 'start':
     case 'gauges':
     case 'waiting':
+    case 'token':
+    case 'newToken':
       return null satisfies BarPage | null as BarPage | null;
   }
 }
@@ -198,11 +215,12 @@ export const specStep = (open: Bar | undefined, from: string, workflow: string) 
   open?.kind === 'spec' && open.from === from && open.workflow === workflow ? open.step : null;
 
 /**
- * Whether `open` is something a canvas inspects — everything the bar shows but the start of a run — which a press on the empty canvas
- * closes; never the start of a run, whose half-typed brief a press beside it would lose, and nothing for a bar already closed.
+ * Whether `open` is something a canvas inspects — everything the bar shows but the start of a run and the new-token form —
+ * which a press on the empty canvas closes; never those two, whose half-typed brief or form a press beside them would lose, and nothing
+ * for a bar already closed.
  * @param open What the bar shows, or undefined while it is closed.
  */
-export const inspects = (open: Bar | undefined) => open !== undefined && open.kind !== 'start';
+export const inspects = (open: Bar | undefined) => open !== undefined && open.kind !== 'start' && open.kind !== 'newToken';
 
 /** An Escape pressed while the bar is open: whether a menu or a modal took it, whether it ends a composition, the text of its field. */
 type EscapeKey = { defaultPrevented: boolean; isComposing: boolean; fieldText: string | null };

@@ -45,7 +45,7 @@ export type JudgeTargets = Readonly<Record<string, { readonly description: strin
  */
 function described(target: StepSpec, targets: JudgeTargets) {
   const note = firstLine(target.agent ? target.agent.body : target.body) || firstLine(target.body);
-  if (target.card === 'backlog') return `files the card back to the inbox, unqueued (${target.name}${note ? `: ${note}` : ''})`;
+  if (target.card === 'backlog') return `sends the card back to the inbox, unqueued (${target.name}${note ? `: ${note}` : ''})`;
   if (target.workflow === undefined) return `the step ${target.name}${note ? `: ${note}` : ''}`;
   const about = targets[target.workflow]?.description ?? note;
   return `a run of the workflow ${target.workflow} (${target.name}${about ? `: ${about}` : ''})`;

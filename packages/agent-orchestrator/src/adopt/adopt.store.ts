@@ -11,7 +11,7 @@ import { Effect } from 'effect';
 import { Invalid } from '../refusal/refusal.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { parseInboxCard } from '../inbox/index.ts';
+import { holdsItsCard, parseInboxCard } from '../inbox/index.ts';
 import type { Factory, FactoryTemplate } from '../factory/factory.ts';
 import { readRules, rulesAtHome } from '../factory/rules/rules.store.ts';
 import { appliedDir, digestOf, entriesIn, stageFolder, treeDir, treeWiringOf, type Entry } from '../factory/applied/applied.store.ts';
@@ -49,8 +49,10 @@ export const adoptionAt = Effect.fn('adoptionAt')(function* (home: string, facto
         message: `the template's render ${'error' in read ? `has a factory.json that does not read: ${read.error}` : 'holds no factory.json, the wiring a tree runs by'}: correct the template, and check it with nemia template lint <folder>. ${notDone}`,
       }),
     );
-  const runs = yield* (yield* RunDoor).runs.list();
-  const startedFrom = new Set(runs.flatMap((r) => (r.from?.inbox === undefined ? [] : [r.from.inbox])));
+  const door = (yield* RunDoor).runs;
+  const claims = yield* door.claims();
+  const runs = yield* door.list();
+  const startedFrom = new Set(runs.flatMap((r) => (r.from?.inbox === undefined || !holdsItsCard(r, claims) ? [] : [r.from.inbox])));
   const cards: AdoptedCard[] = (yield* (yield* CardDoor).cards.entries()).flatMap(({ file, text }) => {
     const card = cardIn(file, text);
     if (card === undefined || card.factory !== factory.name) return [];

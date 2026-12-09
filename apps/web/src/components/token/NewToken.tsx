@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getLocalTimeZone, today, type CalendarDate } from '@internationalized/date';
 import { expiresAtOf, OWNER_USER, type TokenMinted } from 'objects';
-import { Body, Button, DatePicker, Label, Title } from '@/components/ui/ds';
+import { Body, Button, DatePicker, Label } from '@/components/ui/ds';
 import { CopyId, CutPress, CutTextField, RadioTile, RadioTileGroup } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
+import { BarPanel } from '../frame/BarPanel';
 import { mintToken, tokensQuery, whoamiQuery } from '@/lib/api/tokens';
 
 /** The expiry choices the form offers, as its tiles' values. */
@@ -85,10 +86,9 @@ function ExpiresField(props: {
  * token of `owner` is minted by `owner` alone) and when
  * it expires (30 days unless said). Once made, the token is shown once with a Copy and a Done, held in this component's state alone:
  * never in a query, in storage or in the address, and gone when it is dismissed or the page is left. A refusal is said in the api's
- * words. The list is read again once a token is made. `about` is the line beside the heading.
- * @param props.about The line said beside the form's heading.
+ * words. The list is read again once a token is made. It has no heading: the bar that holds it (`NewTokenBar`) names it.
  */
-export function NewToken({ about = "for a caller outside Nemia's runs" }: { about?: string }) {
+function NewToken() {
   const queryClient = useQueryClient();
   const [name, setName] = useState('');
   const me = useQuery(whoamiQuery).data?.status.userInfo.username;
@@ -114,17 +114,9 @@ export function NewToken({ about = "for a caller outside Nemia's runs" }: { abou
     create.mutate({ name: name.trim(), user: user.trim(), ...(expiresAt === null ? {} : { expiresAt }) });
   };
   return (
-    <section data-new-token aria-labelledby="new-token-head" className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-baseline gap-x-3">
-        <Title size="medium" component="h2" id="new-token-head">
-          New token
-        </Title>
-        <Body size="small" component="p" className="text-on-surface-variant">
-          {about}
-        </Body>
-      </header>
-      <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" className="max-w-sm" />
-      <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} className="max-w-sm" />
+    <section data-new-token aria-label="New token" className="flex flex-col gap-4">
+      <CutTextField label="Name" value={name} onChange={setName} placeholder="ops-laptop" />
+      <CutTextField label="User" value={user} onChange={setUser} placeholder={OWNER_USER} />
       <ExpiresField expiry={expiry} onExpiry={setExpiry} date={date} onDate={setDate} />
       <div>
         <CutPress data-new-token-create pending={create.isPending} isDisabled={!ready || create.isPending} onPress={press}>
@@ -142,5 +134,14 @@ export function NewToken({ about = "for a caller outside Nemia's runs" }: { abou
         />
       )}
     </section>
+  );
+}
+
+/** The side sheet that holds the new-token form, opened by the head's Create token (`?bar=token-new`). */
+export function NewTokenBar() {
+  return (
+    <BarPanel title="New token" description="A token for a program or an operator's session, outside Nemia's runs.">
+      <NewToken />
+    </BarPanel>
   );
 }

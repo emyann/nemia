@@ -75,6 +75,8 @@ import {
 import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
+import { claimOnStart } from '../inbox/index.ts';
+import { cardIn, claimedBy, claimOf, claimsHeld, releasedClaim } from './claims.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import {
   ASK_WORDS,
@@ -139,15 +141,6 @@ const startedByIn = Schema.decodeUnknownOption(
     Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String, part: Schema.optional(Schema.String) }) }),
   ),
 );
-
-const claimIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ run: Schema.String })));
-const fromCardIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ from: Schema.Struct({ inbox: Schema.String }) })));
-
-/** The run a claim's text names, or undefined where it does not read as a claim. */
-const claimedBy = (text: string) => Option.getOrUndefined(claimIn(text))?.run;
-
-/** The card a record's text says its run was started from, or undefined. */
-const cardIn = (text: string) => Option.getOrUndefined(fromCardIn(text))?.from.inbox;
 
 /** The waiting asks among a run's records: those directly under its prefix, a spent one's `done/` left out. */
 const waitingOf = (id: string, records: readonly KeyRecord[]) =>
@@ -445,7 +438,7 @@ function runReads(home: string, held: Held) {
       const record = yield* recordOf(id);
       return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
     });
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards'> = {
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards' | 'claims'> = {
     stamp: (id) =>
       Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id))))),
     read: (id) =>
@@ -476,6 +469,7 @@ function runReads(home: string, held: Held) {
         return found;
       }),
     list: listedRuns(home, held),
+    claims: claimsHeld(held),
     exists: (id) => Effect.map(recordOf(id), (record) => record !== undefined),
     taken: (id) =>
       Effect.gen(function* () {
@@ -493,31 +487,45 @@ function runReads(home: string, held: Held) {
   return reads;
 }
 
-/** A new run's record and its card's claim written in one transaction, each key taken already said as its refusal. */
+/**
+ * A new run's record and its card's claim written in one transaction, each key taken already said as its refusal: a card's claim that a
+ * run holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`).
+ */
 function createdRun(open: Opened) {
   const method: Shape['runs']['create'] = (run) =>
     Effect.gen(function* () {
       const ks = yield* open;
       const card = run.from?.inbox;
-      const writes = [[runKey(run.id), pointing(create(recordValue(run)), run)] as const];
-      const claim = card === undefined ? [] : [[claimKey(card), create(JSON.stringify({ run: run.id }))] as const];
       const by = run.startedBy;
-      const childClaim =
-        by === undefined ? [] : [[childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id }))] as const];
-      yield* ks.txn([...writes, ...claim, ...childClaim]).pipe(
-        Effect.catchTag('KeyRefused', (err) =>
+      yield* ks
+        .within((tx) =>
           Effect.gen(function* () {
-            if (err.key === runKey(run.id) && err.refusal === 'exists') return yield* Effect.fail(runTaken(run.id));
-            if (by !== undefined && err.key === childClaimKey(by.run, by.node, by.part) && err.refusal === 'exists') {
-              const held = yield* ks.get(err.key);
-              return yield* Effect.fail(childStartedTwice(by.run, by.node, (held && claimedBy(held.value)) ?? 'another run', by.part));
+            yield* tx.write(runKey(run.id), pointing(create(recordValue(run)), run));
+            if (card !== undefined) {
+              const held = yield* tx.get(claimKey(card));
+              const text = JSON.stringify({ run: run.id });
+              const heldClaim = held === undefined ? undefined : claimOf(held.value);
+              const step = claimOnStart(heldClaim ?? null);
+              if (step === 'refused') return yield* Effect.fail(cardStartedTwice(card, heldClaim?.run ?? 'another run'));
+              yield* tx.write(claimKey(card), step === 'takeOver' ? overwrite(text) : create(text));
             }
-            if (card === undefined || err.key !== claimKey(card) || err.refusal !== 'exists') return yield* Effect.fail(raced(err));
-            const holder = yield* ks.get(claimKey(card));
-            return yield* Effect.fail(cardStartedTwice(card, (holder && claimedBy(holder.value)) ?? 'another run'));
+            if (by !== undefined) yield* tx.write(childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id })));
           }),
-        ),
-      );
+        )
+        .pipe(
+          Effect.catchTag('KeyRefused', (err) =>
+            Effect.gen(function* () {
+              if (err.key === runKey(run.id) && err.refusal === 'exists') return yield* Effect.fail(runTaken(run.id));
+              if (by !== undefined && err.key === childClaimKey(by.run, by.node, by.part) && err.refusal === 'exists') {
+                const held = yield* ks.get(err.key);
+                return yield* Effect.fail(childStartedTwice(by.run, by.node, (held && claimedBy(held.value)) ?? 'another run', by.part));
+              }
+              if (card === undefined || err.key !== claimKey(card) || err.refusal !== 'exists') return yield* Effect.fail(raced(err));
+              const holder = yield* ks.get(claimKey(card));
+              return yield* Effect.fail(cardStartedTwice(card, (holder && claimedBy(holder.value)) ?? 'another run'));
+            }),
+          ),
+        );
     });
   return method;
 }
@@ -575,7 +583,7 @@ const removeRunFiles = (home: string, id: string) => {
 
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
-  const writes: Pick<Shape['runs'], 'create' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
+  const writes: Pick<Shape['runs'], 'create' | 'release' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
     opened: () => Effect.flatMap(open, openedRuns),
     close: (id, stamp) =>
       Effect.flatMap(open, (ks) =>
@@ -590,6 +598,7 @@ function runWrites(home: string, open: Opened, held: Held) {
         ),
       ),
     create: createdRun(open),
+    release: releasedClaim(open),
     rewrite: (run) =>
       Effect.flatMap(open, (ks) =>
         racedOn(

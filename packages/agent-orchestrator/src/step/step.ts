@@ -316,12 +316,13 @@ export type StepSpec = {
    */
   forEach?: string;
   /**
-   * `card: backlog`: a node that files the run's card back to the inbox (`NODE_CARDS`), unqueued and naming no workflow, with no
-   * `workflow:` of its own.
+   * `card: backlog`: a node that sends the run's own card back to the inbox (`NODE_CARDS`): it edits the card's labels as `relabel:`
+   * lists and releases the card's claim, so the card reads not started and may be queued or started again. It has no `workflow:` of
+   * its own, and a run started with no card cannot reach it.
    */
   card?: NodeCard;
   /**
-   * `relabel: [stage=backlog, ready-]`: the label edits a `card: backlog` node files the card back with, kubectl's (`key=value` sets,
+   * `relabel: [stage=backlog, ready-]`: the label edits a `card: backlog` node sends the run's card back with, kubectl's (`key=value` sets,
    * `key-` removes), each checked at load, so no trigger queues it again.
    */
   relabel?: string[];
@@ -648,9 +649,9 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:
     "the list a `workflow:` node starts one run for each item of, as `<step>.<field>`: a field of that step's output declared with the parts shape",
-  card: "what card this node files: `backlog`, the run's card back to the inbox, unqueued",
+  card: "what card this node sends: `backlog`, the run's own card back to the inbox, unqueued",
   relabel:
-    'the label edits a `card: backlog` node files the card back with: `key=value` sets a key, `key-` removes it, so no trigger queues it again',
+    "the label edits a `card: backlog` node sends the run's card back with: `key=value` sets a key, `key-` removes it, so no trigger queues it again",
   waitsFor:
     'the conditions this step waits on, and nothing else: it runs no session and no command, and passes once each is written True for its try by a program or a person (`nemia condition`), as a Pod waits on its `readinessGates`',
 };

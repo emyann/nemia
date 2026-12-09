@@ -2253,14 +2253,19 @@ among them), and its `state` is the first run still in play, else the first that
 (`cardState`, `contracts/card-state.contract.ts`): one part of a cut that failed keeps the card from reading `succeeded`. `nemia inbox resend <card>` sends on the latest run of the work,
 and `nemia resend <run>` sends on a run that has no card behind it.
 
-`card: backlog` files a card: it names no `workflow:` and files the run's card back to the inbox naming none and unqueued, its labels
-after the edits its `relabel:` lists, kubectl's — `key=value` sets a key and `key-` removes it, each taken over the value the card had,
-so `relabel: [stage=backlog, ready-]` moves the card to the backlog and keeps its other labels (an empty list, as a template parameter
-left empty renders it, edits none). Its `sent` is `{ card, at }`, and so is every record written before a node started runs. A card
+`card: backlog` sends the run's own card back: it names no `workflow:`, and in two writes, in order, it edits the card's labels as its
+`relabel:` lists, kubectl's — `key=value` sets a key and `key-` removes it, each taken over the value the card had, so
+`relabel: [stage=backlog, ready-]` moves the card to the backlog and keeps its other labels (an empty list, as a template parameter
+left empty renders it, edits none) — and then releases the card's claim (`RunStore.release`). The card keeps its name and its text, and
+reads `filed`, or `queued` where a trigger selects its new labels, and `nemia start` may start it again; the run stays in the card's
+history (`status.sentBackBy`) and ends succeeded. Its `sent` is `{ card, at }` naming the run's own card, and so is every record
+written before a node started runs. The node decides from the claim on every pass (`sendBackStep`): a pass that released the claim and
+died before writing `sent` writes it and edits no label again. A run started from no card has none to send back: `nemia start` refuses a
+workflow with a `card: backlog` node unless the run starts from a card, and a run that reaches the node with none is written `refused` there. A card
 node runs no agent, a check, a gate or a workspace, as a workflow node does not; load refuses `card: backlog` with a `workflow:`,
 `brief:` on a node with no `workflow:`, `relabel:` off a backlog node, and an edit `nemia label` would refuse (`parseLabelEdits`); the
 retired `card: given` (now `brief: card`) and `card: routed` (delete it) are refused naming the fix, and a run frozen with either still
-reads. A judge's brief says a backlog node files the card back.
+reads. A judge's brief says a backlog node sends the card back.
 
 On a route not taken, a node that was never filed reads **`skipped`**, and so does a node whose parents are all skipped; it is worked
 out on every pass from the conditions' answers and carries nothing between passes. `skipped` neither satisfies `after` nor stops a
@@ -3458,8 +3463,9 @@ run 'wf tick' (or 'wf up') to start it
   `from inbox card <name>` under the run's line. The card stays in the inbox, and `wf get cards` lists it as `started as <runId>`.
   Its state is one closed word, `CardState` — `filed`, `queued`, `refused` (queued, and its start as it stands refused) or
   `started` — computed once by the listing (`cardState`) from its file, the records that name it and the tick's tries, and sent
-  on the wire as is: the board reads it and never rebuilds it. A card is started once: `wf start` and `wf inbox queue` refuse a
-  started card, naming its run; to run the idea again, file it again. A queued card's `queued:` line is taken off at its start,
+  on the wire as is: the board reads it and never rebuilds it. A card is started while a run holds its claim: `wf start` and `wf inbox queue` refuse a
+  started card, naming its run; to run the idea again, file it again, or let the run's `card: backlog` node send it back, which releases the
+  claim and lets the card be started again. A queued card's `queued:` line is taken off at its start,
   so the tick never starts it again, even once its run is forgotten (it then reads `filed`, and a person may start it).
   `wf delete cards/<name>` drops a card. A plan's card started with `wf start` stays where it is too.
 - **Refused by name**, exit 2, with the fix, before anything is written:

@@ -14,7 +14,7 @@ The diagram below is printed by the code (`src/model/diagram.model.ts`, through 
   files layer and a memory layer, as the runtime's `Journal` is; a record an invariant refuses is then named, not read.
 - **S3, the Card door**, landed: the inbox's cards and the tick's tries behind `CardDoor` (`src/cards/cards.store.ts`), rooted, its
   writes checked by `CardName.OnCreate`, the card's reader and `MissedStart`; one run per card held at the Run door's create by a `wx`
-  claim under `<root>/started/`.
+  claim under `<root>/started/`; a card node releases that claim (`release`), and the next start from the card takes it over.
 - **S4, the Task and its Journal**, the runtime's: its model is its own (`agent-runtime/src/core/model.ts`), and run-core keeps holding
   `TaskId` by key alone; S4 picks the pattern a task's id is checked by on create.
 - **S5, the definitions**, each read and written through a door on the Run door's pattern, its files today's. **S5a**, the Factory door

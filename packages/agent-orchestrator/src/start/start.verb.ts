@@ -36,7 +36,7 @@ import { handedChain } from './handed-chain.ts';
 import { cardsRefusal, inputName, inputRefusal, type InputFile } from './inputs.ts';
 import { CardDoor } from '../cards/cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
-import { inboxNameRefusal } from '../inbox/index.ts';
+import { cardNodeRefusal, inboxNameRefusal } from '../inbox/index.ts';
 import { inboxDir } from '../record/files.store.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { storeRootRefusal } from './store-root.ts';
@@ -889,6 +889,23 @@ export const wiredRepoFor = Effect.fnUntraced(function* (name: string, workflow:
 const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>, factory: Factory | undefined) =>
   placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE), placedVolumes(factory));
 
+/**
+ * Why a run started from no card is refused a workflow with a send-back node (`card: backlog`): the node sends the run's own card
+ * back, and there is none.
+ * @param steps The workflow's steps.
+ * @param card The card the run is started from, or null for none.
+ */
+const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'card'>[], card: string | null) => {
+  const node = cardNodeRefusal(steps, card);
+  return node === null
+    ? undefined
+    : `the node ${node} sends the run's own card back to the inbox, and this run has no card: file the idea as a card (nemia inbox add "<idea>") and start the card (nemia start <card>). Nothing was started.`;
+};
+
+/** Why the start is refused before anything is made: a gate that names no step, or no card for a send-back node (`cardlessRefusal`). */
+const refusedAtStart = (opts: Pick<StartOptions, 'gates' | 'from'>, steps: readonly StepSpec[]) =>
+  gateRefusal(opts.gates ?? [], steps) ?? cardlessRefusal(steps, opts.from?.inbox ?? null);
+
 export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   const home = yield* StoreRoot;
   const edits = yield* labelEditsOf(opts);
@@ -916,7 +933,7 @@ export const startRun = Effect.fn('start')(function* (opts: StartOptions) {
   if (folder && opts.repoNamed) return yield* Effect.fail(new Invalid({ message: repoNamedRefusal(home, opts.repo) }));
   const outside = factory && !folder ? outsideRefusal(factory, opts.repo) : undefined;
   if (outside) return yield* Effect.fail(new Invalid({ message: outside }));
-  const refusedGates = gateRefusal(opts.gates ?? [], steps);
+  const refusedGates = refusedAtStart(opts, steps);
   if (refusedGates) return yield* Effect.fail(new Invalid({ message: refusedGates }));
   const inputs = yield* tried(() => inputsOf(opts.inputs ?? [], opts.cardFiles));
   const refusedInputs = inputRefusal(inputs);

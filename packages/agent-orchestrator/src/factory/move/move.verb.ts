@@ -99,9 +99,12 @@ const instructionCarried = Effect.fn('instructionCarried')(function* (factory: F
 /** The cards of the factory `name` in play that follow it, each by its name and text, and those a run was started from, with why. */
 const cardsOf = Effect.fn('cardsOf')(function* (name: string) {
   const entries = yield* (yield* CardDoor).cards.entries();
-  const runs = yield* (yield* RunDoor).runs.list(() => {});
+  const door = (yield* RunDoor).runs;
+  const runs = yield* door.list(() => {});
   const texts = new Map(entries.map((e) => [e.file, e.text] as const));
-  const mine = cardsListed(entries, runs).filter((card) => card.error === null && card.factory === name);
+  const mine = cardsListed(entries, runs, new Map(), new Map(), undefined, undefined, yield* door.claims()).filter(
+    (card) => card.error === null && card.factory === name,
+  );
   return {
     cards: mine.filter((card) => !card.startedAs.length).map((card) => ({ name: card.name, source: texts.get(card.file) ?? '' })),
     left: mine.filter((card) => card.startedAs.length).map((card) => ({ name: card.name, why: leftWhy(card.startedAs) })),

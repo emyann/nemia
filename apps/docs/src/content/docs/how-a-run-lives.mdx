@@ -96,9 +96,12 @@ that run's nodes started. A card is done, and the cards that wait on it are rele
 workflow, `nemia inbox resend <card>` sends the card on again from its latest run, and `nemia resend <run>` does the same for a run
 that has no card behind it.
 
-A **card node** can instead send the run's card back to the inbox, unqueued, with the label edits its `relabel:` lists
-(`card: backlog`). The edits use kubectl's syntax: `key=value` sets a key, and `key-` removes one. A label key can have a prefix, as in
-Kubernetes, such as sdlc/stage. sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
+A **card node** can instead send the run's own card back to the inbox (`card: backlog`). It edits the card's labels as its `relabel:`
+lists, then lets go of the card. The edits use kubectl's syntax: `key=value` sets a key, and `key-` removes one. A label key can have a
+prefix, as in Kubernetes, such as sdlc/stage. The card keeps its name and its text, and reads not started again: a trigger may queue it
+and `nemia start` may start it again. Its page says which run sent it back, and the run stays in its history and ends succeeded. A run
+that has no card of its own cannot reach a `card: backlog` node, so `nemia start` refuses such a workflow unless the run starts from a card.
+sdlc's [front door](/sdlc/#its-workflows) is a routing workflow.
 
 ### A card that waits on others
 

@@ -138,7 +138,7 @@ test("`model:` names a step's model in the card's run alone, carried by the card
   assert.deepEqual(card.model, { implement: 'fable', review: 'opus' });
   assert.equal(read('---\nworkflow: dev\n---\nx\n').model, undefined, 'no model unless it says so');
 
-  const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], []);
+  const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], [], undefined, undefined, undefined, undefined, new Map());
   assert.deepEqual(listed.model, { implement: 'fable', review: 'opus' });
   assert.deepEqual(inboxLines([listed]), ['cache-the-views-k2q9  Cache the views.  workflow: dev  model: implement=fable, review=opus']);
   assert.equal(
@@ -175,10 +175,18 @@ test("`gate:` names the step a card's run waits at for a person, carried by the 
   const [listed] = inboxListing(
     [{ file: 'cache-the-views-k2q9.md', text: '---\nworkflow: dev-planned\ngate: plan\n---\nCache the views.\n' }],
     [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
   );
   assert.equal(listed.gate, 'plan');
   assert.equal(
-    Object.hasOwn(inboxListing([{ file: 'bare-a1b2.md', text: 'A bare idea.\n' }], [])[0], 'gate'),
+    Object.hasOwn(
+      inboxListing([{ file: 'bare-a1b2.md', text: 'A bare idea.\n' }], [], undefined, undefined, undefined, undefined, new Map())[0],
+      'gate',
+    ),
     false,
     'a card with no gate lists none — the listing is what it was',
   );
@@ -213,9 +221,12 @@ test('`factory:` names the factory that processes a card, carried by the card, i
   );
   assert.equal(read('---\nfactory: default\n---\nx\n').factory, 'default', 'the default factory by name, read as written');
 
-  const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], []);
+  const [listed] = inboxListing([{ file: 'cache-the-views-k2q9.md', text }], [], undefined, undefined, undefined, undefined, new Map());
   assert.equal(listed.factory, 'shop');
-  assert.equal(inboxListing([{ file: 'bare-a1b2.md', text: 'A bare idea.\n' }], [])[0].factory, null);
+  assert.equal(
+    inboxListing([{ file: 'bare-a1b2.md', text: 'A bare idea.\n' }], [], undefined, undefined, undefined, undefined, new Map())[0].factory,
+    null,
+  );
   assert.deepEqual(inboxLines([listed]), ['cache-the-views-k2q9  Cache the views.  workflow: build  factory: shop']);
 
   assert.equal(
@@ -256,7 +267,7 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
     { id: 'parse-the-flag-ef56', from: { inbox: 'parse-the-flag-1x2y' }, phase: 'waiting' },
     { id: 'broken-gh78', from: { inbox: 'broken-a1b2' }, phase: 'failed' },
   ] satisfies CardRun[];
-  const listing = inboxListing(files, runs);
+  const listing = inboxListing(files, runs, undefined, undefined, undefined, undefined, new Map());
   const said = new Map(listing.map((l) => [l.name, l.error]));
   assert.deepEqual(
     listing.map((l) => ({ ...l, error: l.error === null ? null : 'refused' })),
@@ -366,10 +377,18 @@ test("`inboxListing`: each card by file name, with the runs whose record's `from
     assert.ok(error.startsWith(`${name}: not a card.`), error);
     assert.ok(error.includes('name it <name>.md'), error);
   }
-  assert.deepEqual(inboxListing([], runs), []);
+  assert.deepEqual(inboxListing([], runs, undefined, undefined, undefined, undefined, new Map()), []);
 
   assert.deepEqual(
-    inboxListing([files[3]], [{ id: 'gone-1234', from: { inbox: 'parse-the-flag-1x2y' }, phase: 'running' }]).map((l) => l.startedAs),
+    inboxListing(
+      [files[3]],
+      [{ id: 'gone-1234', from: { inbox: 'parse-the-flag-1x2y' }, phase: 'running' }],
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      new Map(),
+    ).map((l) => l.startedAs),
     [[]],
     'a record naming a card no longer there lists nothing: that card was started, and removed',
   );
@@ -382,12 +401,20 @@ test('a card whose run started a child through a node lists both runs in the ord
       { id: 'child-ef56', startedBy: { run: 'parent-ab12', node: 'handoff' }, createdAt: '2026-11-01T10:05:00.000Z', phase: child },
       { id: 'parent-ab12', from: { inbox: 'parse-the-flag-1x2y' }, createdAt: '2026-11-01T10:00:00.000Z', phase: parent },
     ] satisfies CardRun[];
-  const [running] = inboxListing(card, runs('succeeded', 'running'));
+  const [running] = inboxListing(card, runs('succeeded', 'running'), undefined, undefined, undefined, undefined, new Map());
   assert.deepEqual(running?.startedAs, ['parent-ab12', 'child-ef56'], 'both, the parent first whatever order the store lists them');
   assert.equal(running?.state, 'running', "the child's phase while it runs, though the parent ended");
-  const [ended] = inboxListing(card, runs('succeeded', 'failed'));
+  const [ended] = inboxListing(card, runs('succeeded', 'failed'), undefined, undefined, undefined, undefined, new Map());
   assert.equal(ended?.state, 'failed', "the child's end once it ends");
-  const [unrelated] = inboxListing(card, [{ id: 'loose-9z9z', startedBy: { run: 'nobody', node: 'x' }, phase: 'running' }]);
+  const [unrelated] = inboxListing(
+    card,
+    [{ id: 'loose-9z9z', startedBy: { run: 'nobody', node: 'x' }, phase: 'running' }],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
+  );
   assert.deepEqual(unrelated?.startedAs, [], 'a run started by a run that is no card work is no work of the card');
 });
 
@@ -402,6 +429,11 @@ test("`nemia get cards` prints a line per entry: the name, the first line of the
       { file: 'notes.txt', text: '' },
     ],
     [{ id: 'cache-the-views-ab12', from: { inbox: 'cache-a1' }, phase: 'succeeded' }],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
   );
   assert.deepEqual(inboxLines(listing), [
     'cache-a1             Cache the views.  started as cache-the-views-ab12, succeeded',
@@ -411,7 +443,15 @@ test("`nemia get cards` prints a line per entry: the name, the first line of the
   assert.deepEqual(inboxLines([]), []);
   assert.deepEqual(
     inboxLines(
-      inboxListing([{ file: 'cache-a1.md', text: 'Cache the views.\n' }], [{ id: 'r-1', from: { inbox: 'cache-a1' }, phase: 'waiting' }]),
+      inboxListing(
+        [{ file: 'cache-a1.md', text: 'Cache the views.\n' }],
+        [{ id: 'r-1', from: { inbox: 'cache-a1' }, phase: 'waiting' }],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        new Map(),
+      ),
     ),
     ['cache-a1  Cache the views.  started as r-1, waiting on you'],
     'a run that waits on a person says so',
@@ -618,7 +658,15 @@ test("`inboxListing` gives each queued card its place in the order — by when i
     ],
     ['a-tied', { at: '2026-09-16T10:07:00.000Z', text: files[1].text, repo: app, why: noGit, refused: false }],
   ]);
-  const listing = inboxListing(files, [{ id: 'started-by-hand-ab12', from: { inbox: 'e-started' }, phase: 'succeeded' }], tries);
+  const listing = inboxListing(
+    files,
+    [{ id: 'started-by-hand-ab12', from: { inbox: 'e-started' }, phase: 'succeeded' }],
+    tries,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
+  );
   assert.deepEqual(
     listing.map((l) => [l.name, l.state, l.queued, l.tried]),
     [
@@ -662,7 +710,11 @@ test("`inboxListing` gives each queued card its place in the order — by when i
     'd-first',
     'a card that names no repository, refused on another, is tried on this one',
   );
-  assert.equal(nextQueued(inboxListing(files.slice(5), []), app), undefined, 'nothing queued');
+  assert.equal(
+    nextQueued(inboxListing(files.slice(5), [], undefined, undefined, undefined, undefined, new Map()), app),
+    undefined,
+    'nothing queued',
+  );
 
   const lines = inboxLines(listing, true);
   assert.deepEqual(
@@ -705,6 +757,10 @@ test("`inboxListing` gives each queued card its place in the order — by when i
         },
       ],
     ]),
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
   );
   assert.equal(nextQueued(named, app), undefined, "refused on the daemon's repository, passed over there");
   assert.equal(
@@ -773,7 +829,15 @@ describe('`CARD_IN_PLAY`: a card not started and one whose run has not ended are
 test("a queued card of a factory is tried on the repository its wiring names for the workflow, else its only one, never the card's repo:, and its refusal there is remembered: `nextQueued` passes over it from a daemon anywhere — `queueRepo` says the daemon's repository only for a card of the default factory", () => {
   const text = '---\nworkflow: build\nqueued: 2026-09-16T09:00:00.000Z\nfactory: solo\n---\nSolo\n';
   const refused = { at: '2026-09-16T10:06:00.000Z', text, repo: '/repos/solo', why: 'build: not offered.', refused: true };
-  const listing = inboxListing([{ file: 'solo-a1b2.md', text }], [], new Map([['solo-a1b2', refused]]));
+  const listing = inboxListing(
+    [{ file: 'solo-a1b2.md', text }],
+    [],
+    new Map([['solo-a1b2', refused]]),
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
+  );
   const factories = new Map([
     ['solo', { volumes: [{ path: '/repos/solo', readOnly: false }] }],
     [
@@ -817,6 +881,9 @@ test("a queued card of a factory is tried on the repository its wiring names for
       [],
       new Map([[`${factory}-a1b2`, { ...refused, text: text.replace('factory: solo', `factory: ${factory}${own}`), repo }]]),
       wiring,
+      undefined,
+      undefined,
+      new Map(),
     );
   const solo = listed('solo', '/repos/solo');
   assert.equal(solo[0].factoryRepo, '/repos/solo');
@@ -853,7 +920,8 @@ test('a card whose factory requires label keys it carries no value for lists the
     ['f', { volumes: [], requiredLabels: ['team', 'stage'], labelValues: { team: ['core', 'web'] } }],
     ['none', { volumes: [] }],
   ]);
-  const listed = (body: string, wiring = factories) => inboxListing([{ file: 'solo-a1b2.md', text: body }], [], new Map(), wiring)[0];
+  const listed = (body: string, wiring = factories) =>
+    inboxListing([{ file: 'solo-a1b2.md', text: body }], [], new Map(), wiring, undefined, undefined, new Map())[0];
   const keys = (body: string) => (listed(body).labelsMissing ?? []).map((m) => m.key).sort();
   assert.deepEqual(listed(text('')).labelsMissing?.find((m) => m.key === 'team')?.takes, ['core', 'web']);
   assert.deepEqual(listed(text('')).labelsMissing?.find((m) => m.key === 'stage')?.takes, []);
@@ -900,7 +968,7 @@ test('a queued card whose old `repo:` names no directory any more still reads an
     { file: 'behind-c3d4.md', text: '---\nworkflow: dev\nqueued: 2026-09-16T09:05:00.000Z\n---\nBehind it\n' },
     { file: 'broken-e5f6.md', text: '---\nworkflow: dev\nharness: codex\nqueued: 2026-09-16T08:00:00.000Z\n---\nA key it does not have\n' },
   ];
-  const listing = inboxListing(files, []);
+  const listing = inboxListing(files, [], undefined, undefined, undefined, undefined, new Map());
   assert.deepEqual(
     listing.map((l) => [l.name, l.error?.slice(0, 40) ?? null, l.repo, l.queued]),
     [
@@ -914,6 +982,10 @@ test('a queued card whose old `repo:` names no directory any more still reads an
     files,
     [],
     new Map([['gone-a1b2', { at: '2026-09-16T10:00:00.000Z', text: gone, repo: '/home/me/code/app', why: 'x', refused: true }]]),
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
   );
   assert.equal(nextQueued(refused, '/home/me/code/app')?.name, 'behind-c3d4', 'once refused as it stands, passed over');
 });
@@ -932,7 +1004,15 @@ test("`from:` names the runs a card's run is handed as context, in the order wri
   const card = read('---\nworkflow: build\nfrom: a-1x2y,  b-3z4w\n---\nCache the views.\n');
   assert.deepEqual(card.from, ['a-1x2y', 'b-3z4w']);
   assert.equal(Object.hasOwn(read('---\nworkflow: dev\n---\nx\n'), 'from'), false, 'none unless it says so');
-  const [listed] = inboxListing([{ file: card.file, text: '---\nfrom: a-1x2y\n---\nx\n' }], []);
+  const [listed] = inboxListing(
+    [{ file: card.file, text: '---\nfrom: a-1x2y\n---\nx\n' }],
+    [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
+  );
   assert.deepEqual(listed.from, ['a-1x2y']);
 
   const set = fromText(card, ['c-5v6u']);
@@ -974,7 +1054,7 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
   });
 
   test('a hand-queued card whose named card is not released is listed waiting on it, at no place in the queue, and the tick starts none of it', () => {
-    const listing = inboxListing(files, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {} }));
+    const listing = inboxListing(files, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {} }), new Map());
     const b = listing.find((l) => l.name === 'b-3z4w');
     assert.deepEqual(b?.waits, [{ card: 'a-1x2y', kind: 'waiting', state: 'filed', stalled: false }]);
     assert.equal(b?.queued?.place, null, 'no place in the queue while it waits');
@@ -985,13 +1065,16 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
   test('once the named card is released, it waits on nothing and takes its place', () => {
     const released = waitingOver({ 'a-1x2y': { runs: [{ id: 'a-run', released: true }] } }, { 'a-run': 'succeeded' });
     const runs: CardRun[] = [{ id: 'a-run', from: { inbox: 'a-1x2y' }, phase: 'succeeded' }];
-    const b = inboxListing(files, runs, new Map(), new Map(), undefined, released).find((l) => l.name === 'b-3z4w');
+    const b = inboxListing(files, runs, new Map(), new Map(), undefined, released, new Map()).find((l) => l.name === 'b-3z4w');
     assert.equal(b?.waits, undefined);
     assert.equal(b?.queued?.place, 1);
   });
 
   test('handed nothing of the store, no card waits', () => {
-    assert.equal(inboxListing(files, []).find((l) => l.name === 'b-3z4w')?.queued?.place, 1);
+    assert.equal(
+      inboxListing(files, [], undefined, undefined, undefined, undefined, new Map()).find((l) => l.name === 'b-3z4w')?.queued?.place,
+      1,
+    );
   });
 
   test('a card a trigger selects is listed with its waits, neither queued nor clashing, until they land', () => {
@@ -1003,7 +1086,15 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
       filedAt: () => '2026-09-16T08:00:00.000Z',
     };
     const C = '---\nfactory: f\nafter: a-1x2y\n---\nThird.\n';
-    const [, c] = inboxListing([files[0], { file: 'c-5v6u.md', text: C }], [], new Map(), new Map(), t, waitingOver({ 'a-1x2y': {} }));
+    const [, c] = inboxListing(
+      [files[0], { file: 'c-5v6u.md', text: C }],
+      [],
+      new Map(),
+      new Map(),
+      t,
+      waitingOver({ 'a-1x2y': {} }),
+      new Map(),
+    );
     assert.equal(c.queued, undefined);
     assert.equal(c.clash, undefined);
     assert.equal(c.waits?.length, 1);
@@ -1012,17 +1103,17 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
   test('a wait on a card whose run ended unreleased, on a name the store does not know, and on a cycle, is stalled', () => {
     const ended = waitingOver({ 'a-1x2y': { runs: [{ id: 'a-run', released: false }] } }, { 'a-run': 'failed' });
     const runs: CardRun[] = [{ id: 'a-run', from: { inbox: 'a-1x2y' }, phase: 'failed' }];
-    const b = inboxListing(files, runs, new Map(), new Map(), undefined, ended).find((l) => l.name === 'b-3z4w');
+    const b = inboxListing(files, runs, new Map(), new Map(), undefined, ended, new Map()).find((l) => l.name === 'b-3z4w');
     assert.deepEqual(b?.waits, [{ card: 'a-1x2y', kind: 'waiting', state: 'failed', stalled: true }]);
 
-    const missing = inboxListing([files[1]], [], new Map(), new Map(), undefined, waitingOver({}));
+    const missing = inboxListing([files[1]], [], new Map(), new Map(), undefined, waitingOver({}), new Map());
     assert.deepEqual(missing[0].waits, [{ card: 'a-1x2y', kind: 'missing', stalled: true }]);
 
     const cycle = [
       { file: 'a-1x2y.md', text: '---\nafter: b-3z4w\n---\nFirst.\n' },
       { file: 'b-3z4w.md', text: '---\nafter: a-1x2y\n---\nSecond.\n' },
     ];
-    const both = inboxListing(cycle, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {}, 'b-3z4w': {} }));
+    const both = inboxListing(cycle, [], new Map(), new Map(), undefined, waitingOver({ 'a-1x2y': {}, 'b-3z4w': {} }), new Map());
     assert.deepEqual(
       both.map((l) => l.waits),
       [
@@ -1038,14 +1129,15 @@ describe('`after:` names the cards a card waits on: read, written back, listed w
       { 'a-run': 'succeeded' },
     );
     const runs: CardRun[] = [{ id: 'a-run', from: { inbox: 'a-1x2y' }, phase: 'succeeded' }];
-    const listed = inboxListing([...files, { file: 'a2-7q8r.md', text: A }], runs, new Map(), new Map(), undefined, routed);
+    const listed = inboxListing([...files, { file: 'a2-7q8r.md', text: A }], runs, new Map(), new Map(), undefined, routed, new Map());
     assert.deepEqual(listed.find((l) => l.name === 'b-3z4w')?.waits, [
       { card: 'a-1x2y', kind: 'waiting', at: 'a2-7q8r', state: 'filed', stalled: false },
     ]);
   });
 
   test('`nemia get cards` says each wait: the card, where its work stands and its state, and what to type where only a person can release it', () => {
-    const lineOf = (w: ListedWait) => inboxLines([{ ...inboxListing([files[1]], [])[0], waits: [w] }])[0];
+    const lineOf = (w: ListedWait) =>
+      inboxLines([{ ...inboxListing([files[1]], [], undefined, undefined, undefined, undefined, new Map())[0], waits: [w] }])[0];
     assert.match(
       lineOf({ card: 'a-1x2y', kind: 'waiting', at: 'a2-7q8r', state: 'running', stalled: false }),
       /waiting on a-1x2y at a2-7q8r \(running\)/,
@@ -1077,6 +1169,11 @@ test("`labels:` is a card's map of a person's labels: read as a map, listed, sel
       { file: 'b-3z4w.md', text: 'Show the flag.\n' },
     ],
     [],
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    new Map(),
   );
   assert.deepEqual([listed.labels, bare.labels], [{ team: 'core' }, {}], 'an entry carries its person labels, none as {}');
   assert.deepEqual(cardLabels(listed), { team: 'core', workflow: 'build', factory: 'acme' });

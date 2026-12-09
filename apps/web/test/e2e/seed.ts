@@ -2130,8 +2130,8 @@ export function seedFeed(root: string) {
 }
 
 /**
- * Each path `writeRegated` makes in `root`, a folder or a file, for the page that takes them back, whether or not all were made: its
- * record and its approval, which are records of the store's keyspace, are taken back by `dropStoredRun`.
+ * Each path `writeRegated` makes in `root`, a folder or a file, whether or not all were made: its record and its approval, which are
+ * records of the store's keyspace, are taken back by `dropStoredRun` (`takeBackRegated`).
  * @param root The store's root folder.
  */
 export const regatedFiles = (root: string) =>
@@ -2142,8 +2142,10 @@ export const regatedFiles = (root: string) =>
   ] satisfies string[];
 
 /**
- * REGATED into `root`, its times minutes before `now`: its workflow folder, its record, plan's approval beside it, and the journals of
- * its two tasks (`regatedFiles`); its record and its approval in the store's keyspace, as the api writes them.
+ * REGATED into `root`, its times minutes before `now`: its workflow folder and the journals of its two tasks (`regatedFiles`), then
+ * plan's approval and last its record, in the store's keyspace as the api writes them. The record goes last, since a run is listed from
+ * its record: a pass of the run controller taken while it is written finds no run, or the whole run waiting at its second gate, and never
+ * a run without its journals, which it would judge finished.
  * @param root The store's root folder.
  * @param now The time its times are before.
  */
@@ -2156,6 +2158,28 @@ export function writeRegated(root: string, now: number) {
   write(path.join(dir, 'ship.md'), '---\nplace: git\nharness: claude\nafter: build\n---\nShip what was built.\n');
   const lane = (step: string) => path.join(root, 'worktrees', id, step);
   const record = (step: string) => ({ taskId: `${id}-${step}`, workspace: lane(step), branch: `wf/${id}/${step}` });
+  const journal = (step: string, filed: number, ended: number, summary: string) =>
+    write(
+      path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`),
+      lines([
+        { kind: 'filed', at: ago(filed), brief: summary, cwd: lane(step), maxAttempts: 1, harness: 'claude' },
+        { kind: 'starting', at: ago(filed), attempt: 1 },
+        { kind: 'spawned', at: ago(filed), attempt: 1 },
+        {
+          kind: 'ended',
+          at: ago(ended),
+          attempt: 1,
+          sessionId: `ae/${id}-${step}/1`,
+          observed: 'done',
+          reason: 'harness',
+          closeout: { outcome: 'done', summary, needs: null, artifacts: [] },
+        },
+        { kind: 'settled', at: ago(ended), outcome: 'succeeded' },
+      ]),
+    );
+  journal('plan', planEnded + 1, planEnded, 'The plan, in two steps.');
+  journal('build', approved, buildEnded, 'Built as planned.');
+  storeAsk(id, 'approve-plan-1', `${JSON.stringify({ step: 'plan', try: 1, at: ago(approved) })}\n`);
   storeRecord(
     id,
     JSON.stringify(
@@ -2181,28 +2205,22 @@ export function writeRegated(root: string, now: number) {
       2,
     ),
   );
-  storeAsk(id, 'approve-plan-1', `${JSON.stringify({ step: 'plan', try: 1, at: ago(approved) })}\n`);
-  const journal = (step: string, filed: number, ended: number, summary: string) =>
-    write(
-      path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`),
-      lines([
-        { kind: 'filed', at: ago(filed), brief: summary, cwd: lane(step), maxAttempts: 1, harness: 'claude' },
-        { kind: 'starting', at: ago(filed), attempt: 1 },
-        { kind: 'spawned', at: ago(filed), attempt: 1 },
-        {
-          kind: 'ended',
-          at: ago(ended),
-          attempt: 1,
-          sessionId: `ae/${id}-${step}/1`,
-          observed: 'done',
-          reason: 'harness',
-          closeout: { outcome: 'done', summary, needs: null, artifacts: [] },
-        },
-        { kind: 'settled', at: ago(ended), outcome: 'succeeded' },
-      ]),
-    );
-  journal('plan', planEnded + 1, planEnded, 'The plan, in two steps.');
-  journal('build', approved, buildEnded, 'Built as planned.');
+}
+
+/**
+ * REGATED taken back out of `root`, whatever of it was written, so that no pass of the run controller judges it half there. Its record
+ * goes first, with its asks and markers (`dropStoredRun`): no pass that starts after this lists it. Then `settled` waits on a pass
+ * that starts after every pass already in flight, since one of those may have read the record before it went. Only then do its files
+ * go (`regatedFiles`), which no pass reads once no record names them. Taken back files first, a pass in flight judges the run with its
+ * journals gone and records it finished: a row of the finished runs whose record is gone, whose lines the board reads and the api
+ * answers 404.
+ * @param root The store's root folder.
+ * @param settled Waits on a pass of the run controller that starts after it is called and after every pass in flight.
+ */
+export async function takeBackRegated(root: string, settled: () => Promise<void>) {
+  dropStoredRun(REGATED.id);
+  await settled();
+  for (const file of regatedFiles(root)) fs.rmSync(file, { recursive: true, force: true });
 }
 
 /**

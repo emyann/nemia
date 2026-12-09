@@ -174,16 +174,18 @@ export const FactoryAgentsNarrow: Story = {
   },
 };
 
-/** A factory's agents filtered: the filter keeps the added agent it matches and the own one, and drops what it does not. */
+/** A factory's agents filtered: the filter keeps the own agent and the added one it matches, and drops the one of each it does not. */
 export const FactoryAgentsFiltered: Story = {
   render: millPage(millAgents, [millAdds.scribe, millAdds.runner]),
-  args: { query: 'scri' },
+  args: { query: 'built' },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    const section = await page.findByRole('region', { name: 'From your library' });
-    await expect(section.querySelector('[data-agent="scribe"]')).not.toBeNull();
-    await expect(section.querySelector('[data-agent="runner"]')).toBeNull();
-    await expect(page.queryByRole('region', { name: 'mill' })).toBeNull();
+    const mill = await page.findByRole('region', { name: 'mill' });
+    await expect(within(mill).getByRole('link', { name: 'Builder' })).toBeVisible();
+    await expect(within(mill).queryByRole('link', { name: 'Warden' })).toBeNull();
+    const section = page.getByRole('region', { name: 'From your library' });
+    await expect(section.querySelector('[data-agent="runner"]')).not.toBeNull();
+    await expect(section.querySelector('[data-agent="scribe"]')).toBeNull();
   },
 };
 

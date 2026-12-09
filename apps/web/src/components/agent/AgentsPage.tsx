@@ -46,7 +46,8 @@ const code = (text: string) => <code className="font-mono text-body-small">{text
  * given, by place, each linked to its page. Your folders are the api's (`storeQuery`). Both lists are filtered by the address's `query`
  * (`?q=`) as a person types, each keystroke handed to `onQuery`: while it holds a text, a list it keeps nothing of is not drawn, and
  * where it keeps nothing of any, once the skills are read, the page says nothing matches. On a factory's page, `own` holds the factory's
- * own agents, listed first under its name and filtered the same way.
+ * own agents, listed first under its name and filtered the same way; and *From your library*, the agents the factory added, replaces
+ * *Yours*: each a card with Remove (held while a step of the factory runs it), with Add an agent to add one (`FromYourLibrary`).
  */
 export function AgentsPage({
   query,

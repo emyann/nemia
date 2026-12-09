@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { factoryServersQuery } from '@/lib/api/factories';
 import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
 import { ServersFromYourLibrary } from './ServersFromYourLibrary';
@@ -54,9 +54,8 @@ type Story = StoryObj<typeof meta>;
 export const Reading: Story = {
   args: { reading: true },
   play: async ({ canvasElement }) => {
-    await expect(
-      canvasElement.querySelector('[aria-label="Reading the servers you added…"], [data-factory-library-servers]'),
-    ).not.toBeNull();
+    await expect(within(canvasElement).getByText('Reading the servers you added…')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-server-add-none]')).toBeNull();
   },
 };
 

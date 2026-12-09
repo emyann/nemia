@@ -104,9 +104,11 @@ export function ServersFromYourLibrary({ factory }: { factory: string }) {
         <Title size="small" component="h2" className="m-0">
           From your library
         </Title>
-        <Label size="medium" component="span" colorRole="on-surface-variant">
-          {mine.length}
-        </Label>
+        {adds.data !== undefined && (
+          <Label size="medium" component="span" colorRole="on-surface-variant">
+            {mine.length}
+          </Label>
+        )}
         <CutPress data-add-server-open onPress={() => setAdding(true)} className="ml-auto">
           Add an MCP server
         </CutPress>

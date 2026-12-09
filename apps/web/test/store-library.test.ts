@@ -47,7 +47,7 @@ test("the library's items, each kind in its order and each by name, with their o
   );
 });
 
-test('a factory may add each agent or MCP server it has not added; a skill is added on its Skills page and a workflow attached', () => {
+test('a factory adds MCP servers in its settings; a skill and an agent are added on their pages and a workflow attached', () => {
   const items = libraryItemsOf(
     [skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }))],
     [agentObject(listedAgent({ name: 'implementer' }))],
@@ -56,7 +56,7 @@ test('a factory may add each agent or MCP server it has not added; a skill is ad
   );
   assert.deepEqual(
     addable(items, []).map((one) => `${one.kind}.${one.name}`),
-    ['Agent.implementer', 'McpServer.github'],
+    ['McpServer.github'],
   );
 });
 

@@ -4,9 +4,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, waitFor, within } from 'storybook/test';
 import { agentsQuery, factoryAgentsQuery } from '@/lib/api/agents';
 import { skillsQuery } from '@/lib/api/skills';
+import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
 import { storeQuery } from '@/lib/api/store';
 import { AgentsPage, FactoryAgentsPage } from './AgentsPage';
-import { millAgents, scribe, skillPlaces, yourStore } from '../../../.storybook/fixtures/agents';
+import { millAdds, millAgents, runner, scribe, skillPlaces, yourStore } from '../../../.storybook/fixtures/agents';
 import { seeded } from '../../../.storybook/fixtures/proposals';
 
 /** The Agents page, its reads seeded: your agents, your store's folders and the skills by place; its filter as the address keeps it. */
@@ -116,17 +117,19 @@ export const Cleared: Story = {
 };
 
 /**
- * A factory's Agents page, its reads seeded: the factory mill's own two agents and none of yours. `own` is what the factory serves, so a
- * story of a factory with none seeds an empty list.
+ * A factory's Agents page, its reads seeded: the factory mill's own agents, your library's two agents (`scribe`, and `runner`, which a step
+ * of mill runs) and what mill has added. `own` is what the factory serves, so a story of a factory with none seeds an empty list.
  * @param own The factory's own agents.
+ * @param adds The agent adds the factory has recorded.
  */
-const millPage = (own: typeof millAgents) =>
+const millPage = (own: typeof millAgents, adds: readonly FactoryAdd[] = []) =>
   function MillPage(args: { query: string; onQuery: (query: string) => void }) {
     return (
       <QueryClientProvider
         client={seeded([
           [factoryAgentsQuery('mill').queryKey, own],
-          [agentsQuery.queryKey, []],
+          [agentsQuery.queryKey, [scribe, runner]],
+          [libraryAddsQuery('mill').queryKey, adds],
           [storeQuery.queryKey, yourStore],
           [skillsQuery.queryKey, skillPlaces],
         ])}
@@ -138,7 +141,7 @@ const millPage = (own: typeof millAgents) =>
     );
   };
 
-/** A factory's own agents, listed first under its name, each linked to its page in the factory; yours below, none yet. */
+/** A factory's own agents, listed first under its name; then From your library, which says nothing is added yet. */
 export const FactoryAgents: Story = {
   render: millPage(millAgents),
   play: async ({ canvasElement }) => {
@@ -147,22 +150,42 @@ export const FactoryAgents: Story = {
     await expect(within(mill).getByRole('link', { name: 'Builder' })).toHaveAttribute('href', '/factories/mill/agents/builder');
     await expect(within(mill).getByRole('link', { name: 'Warden' })).toHaveAttribute('href', '/factories/mill/agents/warden');
     await expect(canvasElement.querySelector('[data-agent="builder"] [data-node="build/implement"]')).not.toBeNull();
-    await expect(page.getByRole('region', { name: 'Yours' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'From your library' })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-agent-none]')).not.toBeNull();
+    await expect(page.queryByRole('region', { name: 'Yours' })).toBeNull();
     const regions = [...canvasElement.querySelectorAll('section[aria-label]')].map((region) => region.getAttribute('aria-label'));
-    await expect(regions.indexOf('mill')).toBeLessThan(regions.indexOf('Yours'));
+    await expect(regions.indexOf('mill')).toBeLessThan(regions.indexOf('From your library'));
   },
 };
 
-/** A factory's agents filtered: the filter keeps the one it matches, and Yours, which keeps nothing, is not drawn. */
+/** A narrow column (390 px): the cards stack in one column and nothing scrolls sideways. */
+export const FactoryAgentsNarrow: Story = {
+  render: millPage(millAgents, [millAdds.scribe, millAdds.runner, millAdds.gone]),
+  decorators: [
+    (Story) => (
+      <div className="@container/page" style={{ width: 390 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('region', { name: 'From your library' });
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+/** A factory's agents filtered: the filter keeps the own agent and the added one it matches, and drops the one of each it does not. */
 export const FactoryAgentsFiltered: Story = {
-  render: millPage(millAgents),
-  args: { query: 'build' },
+  render: millPage(millAgents, [millAdds.scribe, millAdds.runner]),
+  args: { query: 'built' },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const mill = await page.findByRole('region', { name: 'mill' });
     await expect(within(mill).getByRole('link', { name: 'Builder' })).toBeVisible();
     await expect(within(mill).queryByRole('link', { name: 'Warden' })).toBeNull();
-    await expect(page.queryByRole('region', { name: 'Yours' })).toBeNull();
+    const section = page.getByRole('region', { name: 'From your library' });
+    await expect(section.querySelector('[data-agent="runner"]')).not.toBeNull();
+    await expect(section.querySelector('[data-agent="scribe"]')).toBeNull();
   },
 };
 

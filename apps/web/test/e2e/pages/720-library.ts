@@ -9,6 +9,9 @@ import { OUT, store } from '../world.ts';
 
 const IMPORTED = 'importee';
 
+/** The MCP server a factory adds in its settings: Nemia's own builtin, which every library lists. */
+const SERVER = 'McpServer.github';
+
 /**
  * The agents the harness keeps for its user, offered to import: a file the page plants where the api's harness keeps them (its config
  * folder, `CLAUDE_CONFIG_DIR` in `apiEnvOf`), listed by the api's own read. Its Import copies it through the api into the user library,
@@ -41,9 +44,9 @@ async function imports(page: Page) {
 export default {
   /**
    * The store's library, lit in the rail: each kind under its heading, the seeded agent and skill as the user library's. On a factory
-   * with no adds recorded, its settings page lists none, and Add from library adds the seeded agent: it resolves, and the Library says
-   * the factory uses it. Removed, the page takes back the factory's record of adds, so each visit reads the store as seeded. And
-   * the agents the harness keeps for its user are offered to import (`imports`).
+   * with no adds recorded, its settings page lists none, and Add from library adds an MCP server (Nemia's builtin): it resolves, and
+   * the Library says the factory uses it. Removed, the page takes back the factory's record of adds, so each visit reads the store as
+   * seeded. And the agents the harness keeps for its user are offered to import (`imports`).
    */
   name: 'library',
   route: '/library',
@@ -52,7 +55,7 @@ export default {
     const factory = FACTORIES.bare;
     const record = path.join(store!, 'factories', factory, 'library.json');
     const skill = page.locator(`[data-library-item="Skill.${made.skill.id}"]`);
-    const agent = page.locator(`[data-library-item="Agent.${seeded.name}"]`);
+    const server = page.locator(`[data-library-item="${SERVER}"]`);
     await expectVisible(page.locator('[data-library-page]'), 'the Library page');
     await expectVisible(
       page.locator(`[data-library-item="Agent.${seeded.name}"] [data-library-origin="user"]`),
@@ -66,18 +69,18 @@ export default {
       await idle(page);
       const adds = page.locator('[data-library-adds]');
       await expectVisible(adds, `${factory}'s adds from the library`);
-      await pickIn(page, adds.locator('[data-library-pick]'), `Agent.${seeded.name}`);
+      await pickIn(page, adds.locator('[data-library-pick]'), SERVER);
       await adds.locator('[data-library-add-press]').click();
-      const added = adds.locator(`[data-library-add="Agent.${seeded.name}"]`);
+      const added = adds.locator(`[data-library-add="${SERVER}"]`);
       await expectVisible(added.locator('[data-add-state="resolved"]'), 'the add resolves');
       await photograph(adds, path.join(OUT, `library-adds-${await themeOf(page)}.png`));
       await page.goto(new URL('/library', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await expectVisible(agent.getByRole('link', { name: factory }), `the Library says ${factory} uses ${seeded.name}`);
+      await expectVisible(server.getByRole('link', { name: factory }), `the Library says ${factory} uses ${SERVER}`);
       await page.goto(new URL(`/factories/${factory}/settings`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      await adds.locator(`[data-add-remove="Agent.${seeded.name}"]`).click();
-      await expectVisible(adds.getByText('Nothing added from the library yet.'), 'the add taken off');
+      await adds.locator(`[data-add-remove="${SERVER}"]`).click();
+      await expectVisible(adds.getByText('No MCP server added from the library yet.'), 'the add taken off');
     } finally {
       fs.rmSync(record, { force: true });
     }

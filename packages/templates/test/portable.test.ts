@@ -124,6 +124,9 @@ const STEP_HOLDS: Record<string, string> = {
   door: 'Routing',
   answer: 'change nothing',
   backlog: 'naming no workflow',
+  'file-cards': 'No agent runs here',
+  'remove-cards': 'No agent runs here',
+  'amend-cards': 'No agent runs here',
 };
 
 /** The name each file of sdlc must hold, by its path from the template: the first rule whose pattern takes the path. */

@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { scratch } from 'test-kit/scratch';
 import { photographBothWidths } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, watch } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
@@ -31,7 +30,8 @@ export default {
     const was = fs.existsSync(record) ? fs.readFileSync(record, 'utf8') : null;
     const lockFile = path.join(store!, 'workflows', 'skills-lock.json');
     const lockWas = fs.existsSync(lockFile) ? fs.readFileSync(lockFile, 'utf8') : null;
-    const repo = scratch('nemia-e2e-catalog-');
+    const repo = path.join(store!, 'stand-in-catalog-repo');
+    fs.mkdirSync(repo, { recursive: true });
     const git = (...args: string[]) =>
       execFileSync('git', ['-c', 'user.email=e@e', '-c', 'user.name=e', ...args], { cwd: repo, encoding: 'utf8' }).trim();
     git('init', '-q', '-b', 'main');
@@ -118,6 +118,7 @@ export default {
       await page.request.delete(api(`/api/catalogs/${CATALOG}`), { headers: JSON_BODY });
       if (was === null) fs.rmSync(record, { force: true });
       else fs.writeFileSync(record, was);
+      fs.rmSync(repo, { recursive: true, force: true });
       if (lockWas === null) fs.rmSync(lockFile, { force: true });
       else fs.writeFileSync(lockFile, lockWas);
       await idle(page);

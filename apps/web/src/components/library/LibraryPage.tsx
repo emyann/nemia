@@ -9,12 +9,20 @@ import { matches, useFilterText } from '@/lib/listFilter';
 /** Each kind's heading on the Library page. */
 const HEADINGS: Record<LibraryKind, string> = { Skill: 'Skills', Agent: 'Agents', McpServer: 'MCP servers', Workflow: 'Workflows' };
 
+/** The page of a factory where an item of each kind is added or attached. */
+const FACTORY_PAGES = {
+  Skill: '/factories/$factory/skills',
+  Agent: '/factories/$factory/agents',
+  McpServer: '/factories/$factory/mcp',
+  Workflow: '/factories/$factory/workflows',
+} as const satisfies Record<LibraryKind, string>;
+
 /**
  * The store's library, in no factory: each kind's items, the user library's and Nemia's builtins, each with what it says it is for, the
  * factories that use it, a link to each, and a copy of a builtin that has changed since it was made said so; and the agents a harness
- * keeps for its user, to import. A factory adds an item on its settings page. The items are filtered by the address's `query` (`?q=`) as
- * a person types, each keystroke handed to `onQuery`: while it holds a text, a kind it keeps nothing of is not drawn, and where it keeps
- * nothing at all the page says nothing matches.
+ * keeps for its user, to import. A factory adds an item on its own page for that kind. The items are filtered by the address's
+ * `query` (`?q=`) as a person types, each keystroke handed to `onQuery`: while it holds a text, a kind it keeps nothing of is not drawn,
+ * and where it keeps nothing at all the page says nothing matches.
  */
 export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   const { data } = useSuspenseQuery(libraryQuery());
@@ -25,8 +33,8 @@ export function LibraryPage({ query, onQuery }: { query: string; onQuery: (query
   return (
     <article className="flex flex-col gap-8" data-library-page>
       <p className="text-body-medium text-on-surface-variant">
-        What the store keeps for every factory: the user library and Nemia's builtins. A factory resolves an item once it has added it, on
-        its settings page; a workflow is attached.
+        What the store keeps for every factory: the user library and Nemia's builtins. A factory uses an item once it has added it, on its
+        Skills, Agents or MCP page; a workflow is attached.
       </p>
       <ListFilter label="Filter the library" text={text} onText={setText} />
       {kinds.length === 0 && <NothingMatches text={text} onClear={() => setText('')} />}
@@ -59,7 +67,7 @@ function LibrarySection({ kind, items }: { kind: LibraryKind; items: readonly Li
                   {item.factories.length === 0 ? 'used by no factory' : 'used by'}
                 </span>
                 {item.factories.map((factory) => (
-                  <TextLink key={factory} to="/factories/$factory/settings" params={{ factory }} className="font-mono text-body-small">
+                  <TextLink key={factory} to={FACTORY_PAGES[kind]} params={{ factory }} className="font-mono text-body-small">
                     {factory}
                   </TextLink>
                 ))}

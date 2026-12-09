@@ -175,23 +175,6 @@ export const libraryAddsQuery = (factory: string) =>
     },
   });
 
-/** An item of the library a factory adds in its settings: an MCP server; a skill and an agent are added on their pages. */
-export type AddableItem = LibraryItem & { kind: 'McpServer' };
-
-/** Whether `item` is one a factory adds here. */
-const isAddable = (item: LibraryItem): item is AddableItem => item.kind === 'McpServer';
-
-/**
- * The library items a factory may add, in the library's order: each MCP server it has not added yet.
- *
- * @param items the store's library
- * @param adds what the factory has added
- */
-export const addable = (items: readonly LibraryItem[], adds: readonly FactoryAdd[]) => {
-  const added = new Set(adds.map((one) => one.name));
-  return items.filter(isAddable).filter((item) => !added.has(`${item.kind}.${item.name}`));
-};
-
 /** A library item by its kind and its name: what an add is written and taken off by. */
 export type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
 

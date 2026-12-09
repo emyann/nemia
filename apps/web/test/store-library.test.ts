@@ -5,7 +5,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { AgentSource, McpServer } from 'objects';
-import { addable, importablesOf, libraryCount, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
+import { importablesOf, libraryCount, libraryItemsOf, type LibraryItem } from '../src/lib/api/storeLibrary.ts';
 import { agentObject, consistentSkill, listedAgent, skillObject, skillRow, workflow, workflowObject } from './library.fixture.ts';
 
 const server = (name: string, origin?: 'user' | 'builtin', factories?: string[]) =>
@@ -44,19 +44,6 @@ test("the library's items, each kind in its order and each by name, with their o
     items.map((one) => one.description),
     ['Read a diff.', 'Reviews a change.', null, null, 'An intent to main.'],
     'each says what it is for as its object does; a server says nothing',
-  );
-});
-
-test('a factory adds MCP servers in its settings; a skill and an agent are added on their pages and a workflow attached', () => {
-  const items = libraryItemsOf(
-    [skillObject(consistentSkill({ skill: skillRow({ name: 'tidy', from: 'user', found: null }) }))],
-    [agentObject(listedAgent({ name: 'implementer' }))],
-    [server('github')],
-    [workflowObject(workflow({ name: 'dev' }))],
-  );
-  assert.deepEqual(
-    addable(items, []).map((one) => `${one.kind}.${one.name}`),
-    ['McpServer.github'],
   );
 });
 

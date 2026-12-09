@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FactoryServers } from '@/components/factory/FactoryServers';
+import { ServersFromYourLibrary } from '@/components/factory/ServersFromYourLibrary';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { Body } from '@/components/ui/ds';
 import { factoriesQuery, factoryServersQuery } from '@/lib/api/factories';
@@ -29,7 +30,10 @@ export const Route = createFileRoute('/factories/$factory_/mcp')({
  */
 const OPENED = { enter: 0, stay: Infinity } as const;
 
-/** The factory's MCP page, or the line that says there is no such factory, or that the default one keeps no servers. */
+/**
+ * The factory's MCP page: its own servers, then the servers it uses from your library; or the line that says there is no such factory,
+ * or that the default one keeps no servers.
+ */
 function FactoryMcp() {
   const { factory: name } = Route.useParams();
   const { data: factories } = useSuspenseQuery(factoriesQuery);
@@ -46,5 +50,10 @@ function FactoryMcp() {
         The default factory has no file, so it keeps no MCP servers: they are kept by the factories a person makes.
       </Body>
     );
-  return <FactoryServers name={name} />;
+  return (
+    <div className="flex flex-col gap-8">
+      <FactoryServers name={name} />
+      <ServersFromYourLibrary factory={name} />
+    </div>
+  );
 }

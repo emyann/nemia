@@ -1,0 +1,101 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect } from 'storybook/test';
+import { factoryServersQuery } from '@/lib/api/factories';
+import { libraryAddsQuery, type FactoryAdd } from '@/lib/api/storeLibrary';
+import { ServersFromYourLibrary } from './ServersFromYourLibrary';
+import { seeded } from '../../../.storybook/fixtures/proposals';
+
+/** The servers of your library, as the MCP page's read lists them. */
+const BUILTIN = [
+  { name: 'github', type: 'http', url: 'https://api.githubcopilot.com/mcp/' },
+  { name: 'linear', type: 'http', url: 'https://mcp.linear.app/mcp' },
+];
+
+/** The factory's own record: one server of the name `linear`, which is used before the library's. */
+const OWN = [{ name: 'linear', type: 'http', url: 'https://own.example/mcp', state: null }];
+
+/** The factory's adds: one that resolves, one the factory's own server shadows, one the library no longer holds. */
+const ADDS: Record<'github' | 'linear' | 'gone', FactoryAdd> = {
+  github: { name: 'McpServer.github', kind: 'McpServer', item: 'github', state: 'resolved', shadowedBy: null, message: null },
+  linear: { name: 'McpServer.linear', kind: 'McpServer', item: 'linear', state: 'shadowed', shadowedBy: 'linear', message: null },
+  gone: {
+    name: 'McpServer.gone',
+    kind: 'McpServer',
+    item: 'gone',
+    state: 'missing',
+    shadowedBy: null,
+    message: 'The library holds no MCP server gone. Remove the add, or add the server back to your library.',
+  },
+};
+
+/** The section of a factory's MCP page that holds the servers it added from your library, one story a state. */
+const meta: Meta<{ adds: readonly FactoryAdd[]; reading?: boolean; width?: number }> = {
+  title: 'Factory/ServersFromYourLibrary',
+  args: { adds: [] },
+  render: ({ adds, reading, width }) => (
+    <QueryClientProvider
+      client={seeded([
+        [factoryServersQuery('mill').queryKey, { factory: 'mill', servers: OWN, builtin: BUILTIN }],
+        ...(reading ? [] : ([[libraryAddsQuery('mill').queryKey, adds]] as const)),
+      ])}
+    >
+      <div className="max-w-[900px] p-4" style={width === undefined ? undefined : { width }}>
+        <ServersFromYourLibrary factory="mill" />
+      </div>
+    </QueryClientProvider>
+  ),
+};
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** The adds are still read. */
+export const Reading: Story = {
+  args: { reading: true },
+  play: async ({ canvasElement }) => {
+    await expect(
+      canvasElement.querySelector('[aria-label="Reading the servers you added…"], [data-factory-library-servers]'),
+    ).not.toBeNull();
+  },
+};
+
+/** Nothing added yet: the section says so and names what picks one. */
+export const Empty: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-add-server-open]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-server-add-none]')).not.toBeNull();
+  },
+};
+
+/** Two adds: one resolved, one the factory's own server of that name shadows. Each has Remove. */
+export const Added: Story = {
+  args: { adds: [ADDS.github, ADDS.linear] },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.querySelector('[data-library-server="github"] [data-add-state]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-library-server="linear"] [data-add-state="shadowed"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-library-server="linear"]')).toHaveTextContent(
+      "The factory's own linear is used first.",
+    );
+    await expect(canvasElement.querySelector('[data-server-remove="github"]')).not.toBeNull();
+    await expect(canvasElement.querySelector('[data-server-remove="linear"]')).not.toBeNull();
+  },
+};
+
+/** An add the library no longer holds shows the api's words, and Remove, its fix. */
+export const Missing: Story = {
+  args: { adds: [ADDS.gone] },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector('[data-library-server="gone"]');
+    await expect(row).toHaveTextContent('The library holds no MCP server gone.');
+    await expect(row?.querySelector('[data-server-remove="gone"]')).not.toBeNull();
+  },
+};
+
+/** A narrow column (360 px): the head wraps, rows stack their Remove, and nothing scrolls sideways. */
+export const Narrow: Story = {
+  args: { adds: [ADDS.github, ADDS.gone], width: 360 },
+  play: async ({ canvasElement }) => {
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};

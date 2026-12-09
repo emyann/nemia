@@ -10,7 +10,6 @@ import { FactoryTrust } from '@/components/factory/FactoryTrust';
 import { FactoryTriggers } from '@/components/factory/FactoryTriggers';
 import { FactoryPrograms } from '@/components/factory/FactoryPrograms';
 import { FactoryVolumes } from '@/components/factory/FactoryVolumes';
-import { LibraryAdds } from '@/components/library/LibraryAdds';
 import { TextLink } from '@/components/look';
 import { NemiaFactoryBinding } from '@/components/nemia/NemiaFactoryBinding';
 import { nemiaQuery } from '@/lib/api/nemia';
@@ -101,7 +100,6 @@ function SettingsPage() {
             </TextLink>
           </p>
           <FactoryInstruction name={name} />
-          <LibraryAdds name={name} />
           <FactoryTriggers name={name} line={factory.commands.trigger} scheduleLine={factory.commands.schedule} />
         </>
       )}

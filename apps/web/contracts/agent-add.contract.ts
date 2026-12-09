@@ -56,12 +56,12 @@ const agentAddOfferSpec = spec<(agent: LibraryAgentChoice, added: readonly strin
         (output.kind === 'refused') === (!added.includes(agent.name) && agent.error !== null),
     },
     shadowedExactlyWhereTheFactoryHasItsName: {
-      description: "An agent that reads and is not added is shadowed exactly where the factory has an agent of its own of that name",
+      description: 'An agent that reads and is not added is shadowed exactly where the factory has an agent of its own of that name',
       condition: ({ input: [agent, added, own], output }) =>
         (output.kind === 'shadowed') === (!added.includes(agent.name) && agent.error === null && own.includes(agent.name)),
     },
     addExactlyWhereItReadsIsNotAddedAndIsFoundFirst: {
-      description: "An agent is offered exactly where it is not added, it reads, and the factory has none of its own of that name",
+      description: 'An agent is offered exactly where it is not added, it reads, and the factory has none of its own of that name',
       condition: ({ input: [agent, added, own], output }) =>
         (output.kind === 'add') === (!added.includes(agent.name) && agent.error === null && !own.includes(agent.name)),
     },

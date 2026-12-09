@@ -1,3 +1,4 @@
+import type { AgentAddOfferOf, AgentRemoveOf } from '../../contracts/agent-add.contract.ts';
 import type { HarnessModels } from './api/models.ts';
 import type { AgentListing, AgentRoleKey } from './api/agents.ts';
 import type { KeyForm } from './api/builder.ts';
@@ -361,3 +362,25 @@ export function modelIdsOf(models: HarnessModels | undefined, harness: string, d
   const on = harness.trim() || defaultHarness;
   return models?.harnesses.find((h) => h.harness === on)?.models.map((m) => m.id);
 }
+
+/**
+ * What the Add box does with an agent of your library: offers it, or says why not — the factory has added it already, its file does not
+ * read, or the factory has an agent of its own of that name, which a step naming it finds first (`AgentAddOffer`).
+ * @param agent The library's agent: its name and why its file does not read.
+ * @param added The names of the agents the factory has added.
+ * @param own The names of the factory's own agents.
+ */
+export const agentAddOfferOf: AgentAddOfferOf = (agent, added, own) => {
+  if (added.includes(agent.name)) return { kind: 'added' };
+  if (agent.error !== null) return { kind: 'refused' };
+  if (own.includes(agent.name)) return { kind: 'shadowed' };
+  return { kind: 'add' };
+};
+
+/**
+ * Whether an added agent has Remove, or is kept because a step of the factory runs it; an add the library no longer holds always has
+ * Remove, which is its fix.
+ * @param row The add: what it is in the factory, and whether a step of the factory runs the agent.
+ */
+export const agentRemoveOf: AgentRemoveOf = (row) =>
+  row.runs && row.state !== 'missing' ? { kind: 'kept', why: 'runs' } : { kind: 'remove' };

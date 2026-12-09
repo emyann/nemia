@@ -22,6 +22,8 @@ An agent is one Markdown file in an `agents` folder, next to the workflow folder
 inside `workflows`. For your own agents, it is `~/.agent-workflows/workflows/agents/`. The frontmatter holds the role's keys, and the
 body holds its instructions.
 
+A factory uses an agent of your library once it has added it. On the factory's Agents page, _Add an agent_ picks one from your library, and _Remove_ takes it off again, except while a step of the factory runs it.
+
 ```md
 ---
 description: Reviews a change read-only, as a second engineer would

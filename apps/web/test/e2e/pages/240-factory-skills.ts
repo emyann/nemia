@@ -9,9 +9,9 @@ import { OUT, store } from '../world.ts';
 export default {
   /**
    * A factory's Skills page, on FACTORIES' `hiring`, the one factory on the checkout: one list, a row for each skill it uses with
-   * where it is stored, who gets it and who names it. The first skill that only the runs in its repository get is set to Only where named
-   * from its control, and the row says so and keeps it after the page is read again; the factory's skill list is then put back as it was. The default
-   * factory, which has no list of its own, says so and draws none. Pictured in either theme.
+   * where it is stored, who gets it and who names it. The first skill that only the runs in its repository get is set to Only
+   * where named from its control, and the row says so and keeps it after the page is read again; the factory's skill list is then
+   * put back as it was. The default factory, which has no list of its own, says so and draws none. Pictured in either theme.
    */
   name: 'factory-skills',
   route: `/factories/${FACTORIES.hiring.name}/skills`,

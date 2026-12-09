@@ -6,6 +6,7 @@ import {
   addable,
   addToFactory,
   type AddableItem,
+  type AddRef,
   type FactoryAdd,
   libraryAddsQuery,
   libraryQuery,
@@ -15,7 +16,7 @@ import { Reading, ReadingLines } from '@/components/look';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 
 /** What a person asks of a factory's adds: an item of the library added, or an add taken off. */
-type Change = { kind: 'add'; item: AddableItem } | { kind: 'remove'; name: string };
+type Change = { kind: 'add'; item: AddableItem } | { kind: 'remove'; item: AddRef };
 
 /** The words an add's state is said in, on its badge. */
 const STATE_WORDS: Record<FactoryAdd['state'], string> = {
@@ -25,7 +26,7 @@ const STATE_WORDS: Record<FactoryAdd['state'], string> = {
 };
 
 /** The key an addable item is picked by, `<kind>.<name>`, as its add is named. */
-const keyOf = (change: Change) => (change.kind === 'add' ? `${change.item.kind}.${change.item.name}` : change.name);
+const keyOf = (change: Change) => `${change.item.kind}.${change.item.name}`;
 
 /**
  * A factory's adds from the store's library, on its settings page: each add with its state — resolved, shadowed by the factory's own, or
@@ -39,7 +40,7 @@ export function LibraryAdds({ name }: { name: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const change = useMutation({
     mutationFn: async (asked: Change) => {
-      await (asked.kind === 'add' ? addToFactory(name, asked.item) : removeFromFactory(name, asked.name));
+      await (asked.kind === 'add' ? addToFactory(name, asked.item) : removeFromFactory(name, asked.item));
     },
     onSuccess: () => {
       setPicked(null);
@@ -54,12 +55,16 @@ export function LibraryAdds({ name }: { name: string }) {
       <div className="flex flex-col gap-1">
         <h2 className="text-title-medium">From the library</h2>
         <p className="text-body-medium text-on-surface-variant">
-          The agents and MCP servers of the store's library this factory resolves. An item is a reference, never a copy: an edit in the
-          library reaches every factory that adds it.
+          The MCP servers of the store's library this factory resolves. An item is a reference, never a copy: an edit in the library reaches
+          every factory that adds it.
         </p>
       </div>
       {adds.data ? (
-        <AddList adds={adds.data} pending={change.isPending} onRemove={(added) => change.mutate({ kind: 'remove', name: added })} />
+        <AddList
+          adds={adds.data.filter((one) => one.kind === 'McpServer')}
+          pending={change.isPending}
+          onRemove={(item) => change.mutate({ kind: 'remove', item })}
+        />
       ) : adds.error instanceof Error ? (
         <ReadTrouble what="the adds" error={adds.error} className="text-on-surface-variant" />
       ) : (
@@ -102,7 +107,7 @@ export function LibraryAdds({ name }: { name: string }) {
 }
 
 /** Each add of a factory with its state, why it is shadowed or what fixes it missing, and a Remove; a line where there is none. */
-function AddList({ adds, pending, onRemove }: { adds: readonly FactoryAdd[]; pending: boolean; onRemove: (name: string) => void }) {
+function AddList({ adds, pending, onRemove }: { adds: readonly FactoryAdd[]; pending: boolean; onRemove: (item: AddRef) => void }) {
   return (
     <ul className="flex flex-col gap-2">
       {adds.map((add) => (
@@ -125,13 +130,13 @@ function AddList({ adds, pending, onRemove }: { adds: readonly FactoryAdd[]; pen
             className="ml-auto"
             data-add-remove={add.name}
             isDisabled={pending}
-            onPress={() => onRemove(add.name)}
+            onPress={() => onRemove({ kind: add.kind, name: add.item })}
           >
             Remove
           </Button>
         </li>
       ))}
-      {adds.length === 0 && <li className="text-body-medium text-on-surface-variant">Nothing added from the library yet.</li>}
+      {adds.length === 0 && <li className="text-body-medium text-on-surface-variant">No MCP server added from the library yet.</li>}
     </ul>
   );
 }

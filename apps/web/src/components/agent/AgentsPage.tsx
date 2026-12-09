@@ -1,5 +1,6 @@
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
+import { FromYourLibrary, useFactoryAgentAdds } from './FromYourLibrary';
 import { AgentCard } from './AgentCard';
 import { SkillLink } from './AgentParts';
 import { personOf } from '@/lib/agentName';
@@ -20,6 +21,22 @@ export function FactoryAgentsPage({ factory, query, onQuery }: { factory: string
   return <AgentsPage query={query} onQuery={onQuery} own={{ factory, agents }} />;
 }
 
+/**
+ * The skill places a filter keeps: each with the skills it matches, and where something is typed, only the places that keep one.
+ * @param places The places the skills are read by, or undefined while they are read.
+ * @param text The filter's text.
+ */
+const keptPlacesOf = (places: readonly SkillPlace[] | undefined, text: string) => {
+  const matched = places?.map((place) => ({
+    ...place,
+    skills: place.skills.filter((one) => matches(text, one.name, one.entry?.description)),
+  }));
+  return text.trim() === '' ? matched : matched?.filter((place) => place.skills.length > 0);
+};
+
+/** How many agents the page lists besides the factory's own: the added ones on a factory's page, yours on the store's. */
+const listedCount = (own: unknown, added: readonly unknown[], yours: readonly unknown[]) => (own ? added.length : yours.length);
+
 const code = (text: string) => <code className="font-mono text-body-small">{text}</code>;
 
 /**
@@ -29,7 +46,8 @@ const code = (text: string) => <code className="font-mono text-body-small">{text
  * given, by place, each linked to its page. Your folders are the api's (`storeQuery`). Both lists are filtered by the address's `query`
  * (`?q=`) as a person types, each keystroke handed to `onQuery`: while it holds a text, a list it keeps nothing of is not drawn, and
  * where it keeps nothing of any, once the skills are read, the page says nothing matches. On a factory's page, `own` holds the factory's
- * own agents, listed first under its name and filtered the same way.
+ * own agents, listed first under its name and filtered the same way; and *From your library*, the agents the factory added, replaces
+ * *Yours*: each a card with Remove (held while a step of the factory runs it), with Add an agent to add one (`FromYourLibrary`).
  */
 export function AgentsPage({
   query,
@@ -48,16 +66,14 @@ export function AgentsPage({
   const kept = (a: LibraryAgent) => matches(text, a.name, a.description) || matches(text, personOf(a.name));
   const yours = agents.filter((a) => a.from === 'user').filter(kept);
   const factoryOwn = own?.agents.filter(kept) ?? [];
-  const places = skills?.map((place) => ({
-    ...place,
-    skills: place.skills.filter((one) => matches(text, one.name, one.entry?.description)),
-  }));
-  const keptPlaces = filtering ? places?.filter((place) => place.skills.length > 0) : places;
+  const adds = useFactoryAgentAdds(own?.factory, agents, text, kept);
+  const keptPlaces = keptPlacesOf(skills, text);
+  const nothing = filtering && factoryOwn.length === 0 && listedCount(own, adds.kept, yours) === 0 && keptPlaces?.length === 0;
 
   return (
     <article className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="min-w-0 flex-1 text-body-medium text-on-surface-variant">
+        <p className="min-w-0 flex-[1_1_16rem] text-body-medium text-on-surface-variant">
           An agent is a file in the {code('agents/')} folder beside the workflows: what a node that names it ({code('agent: <name>')}) is
           told first, and how its sessions run. Yours are under {code(`${store.agents}/`)} and are edited here; a repository's, under its{' '}
           {code('workflows/agents/')}, are read in the factory that works on it. An edit changes what a run started later freezes, never a
@@ -74,9 +90,7 @@ export function AgentsPage({
       </div>
 
       <ListFilter label="Filter agents and skills" text={text} onText={setText} />
-      {filtering && factoryOwn.length === 0 && yours.length === 0 && keptPlaces?.length === 0 && (
-        <NothingMatches text={text} onClear={() => setText('')} />
-      )}
+      {nothing && <NothingMatches text={text} onClear={() => setText('')} />}
       {own && (!filtering || factoryOwn.length > 0) && (
         <Place
           title={own.factory}
@@ -90,7 +104,8 @@ export function AgentsPage({
           }
         />
       )}
-      {(!filtering || yours.length > 0) && (
+      {own && adds.shown && <FromYourLibrary factory={own.factory} agents={agents} adds={adds.kept} state={adds.read} />}
+      {!own && (!filtering || yours.length > 0) && (
         <Place title="Yours" agents={yours} empty={<>None yet. New agent makes one in {code(`${store.agents}/`)}.</>} />
       )}
       {keptPlaces && keptPlaces.length > 0 && <SkillPlaces places={keptPlaces} library={store.skills} />}

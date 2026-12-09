@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { AgentListing, AgentRoleKey } from '../../lib/api/agents.ts';
 import type { PagePlace } from '../../lib/api/workflows.ts';
 import { definitionLink } from '../../lib/factoryAddress';
@@ -15,14 +16,17 @@ const STATS: readonly AgentRoleKey[] = ['model', 'effort', 'harness'];
  * can do, its model, effort and harness where it sets them, the factories it fills a step in, each linked to its Runs — nothing for none,
  * or where the listing does not say — and the nodes that name it. The whole card opens the agent's page, where every other key, the skills
  * it gives and what becomes of Claude Code's own prompt are; its name is the link there, stretched over the card, and the factories' and
- * the nodes' links sit above it. A factory's own agent is read in the factory `place` names, which alone serves its page.
+ * the nodes' links sit above it. `foot`, where given, is drawn last, above the link too: what the page does with the card. A factory's
+ * own agent is read in the factory `place` names, which alone serves its page.
  */
 export function AgentCard({
   agent,
   place = {},
+  foot,
 }: {
   agent: Omit<AgentListing, 'body' | 'schema' | 'source'> & { factories?: readonly string[] };
   place?: PagePlace;
+  foot?: ReactNode;
 }) {
   return (
     <section
@@ -73,6 +77,9 @@ export function AgentCard({
         )}
         <UsedBy listing={agent} className="relative z-10 mt-auto border-t border-outline-variant pt-3" />
       </div>
+      {foot !== undefined && (
+        <div className="relative z-10 flex flex-wrap items-center gap-2 border-t border-outline-variant px-4 py-3">{foot}</div>
+      )}
     </section>
   );
 }

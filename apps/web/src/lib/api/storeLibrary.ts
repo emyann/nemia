@@ -144,7 +144,14 @@ export const importAgent = async (file: string) => {
  * One thing a factory has added from the library, named `<kind>.<name>`: whether it resolves, is shadowed by the factory's own or is
  * missing, with the words that say why.
  */
-export type FactoryAdd = { name: string; state: 'resolved' | 'shadowed' | 'missing'; shadowedBy: string | null; message: string | null };
+export type FactoryAdd = {
+  name: string;
+  kind: 'Agent' | 'McpServer';
+  item: string;
+  state: 'resolved' | 'shadowed' | 'missing';
+  shadowedBy: string | null;
+  message: string | null;
+};
 
 /**
  * What the factory `factory` has added from the library: its agents and MCP servers, each with its state. Its skills are on its Skills
@@ -159,6 +166,8 @@ export const libraryAddsQuery = (factory: string) =>
       const adds = await libraryAdds.list(factory);
       return adds.map((one) => ({
         name: one.metadata.name,
+        kind: one.spec.kind,
+        item: one.spec.name,
         state: one.status.state,
         shadowedBy: one.status.shadowedBy ?? null,
         message: one.status.message ?? null,
@@ -166,14 +175,14 @@ export const libraryAddsQuery = (factory: string) =>
     },
   });
 
-/** An item of the library a factory adds here: an agent or an MCP server; a skill is added on the Skills page, a workflow attached. */
-export type AddableItem = LibraryItem & { kind: 'Agent' | 'McpServer' };
+/** An item of the library a factory adds in its settings: an MCP server; a skill and an agent are added on their pages. */
+export type AddableItem = LibraryItem & { kind: 'McpServer' };
 
 /** Whether `item` is one a factory adds here. */
-const isAddable = (item: LibraryItem): item is AddableItem => item.kind === 'Agent' || item.kind === 'McpServer';
+const isAddable = (item: LibraryItem): item is AddableItem => item.kind === 'McpServer';
 
 /**
- * The library items a factory may add, in the library's order: each agent or MCP server it has not added yet.
+ * The library items a factory may add, in the library's order: each MCP server it has not added yet.
  *
  * @param items the store's library
  * @param adds what the factory has added
@@ -183,18 +192,21 @@ export const addable = (items: readonly LibraryItem[], adds: readonly FactoryAdd
   return items.filter(isAddable).filter((item) => !added.has(`${item.kind}.${item.name}`));
 };
 
+/** A library item by its kind and its name: what an add is written and taken off by. */
+export type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
+
 /**
  * The add of `item` to `factory`, named `<kind>.<name>`.
  *
  * @param factory the factory the item is added to
- * @param item the library item added
+ * @param item the library item added, by its kind and its name
  */
-export const addToFactory = (factory: string, item: AddableItem) => libraryAdds.add(factory, `${item.kind}.${item.name}`);
+export const addToFactory = (factory: string, item: AddRef) => libraryAdds.add(factory, `${item.kind}.${item.name}`);
 
 /**
- * The add `name` taken off the factory `factory`.
+ * The add of `item` taken off the factory `factory`.
  *
  * @param factory the factory the add is taken off
- * @param name the add's name, `<kind>.<name>`
+ * @param item the library item, by its kind and its name
  */
-export const removeFromFactory = (factory: string, name: string) => libraryAdds.remove(factory, name);
+export const removeFromFactory = (factory: string, item: AddRef) => libraryAdds.remove(factory, `${item.kind}.${item.name}`);

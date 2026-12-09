@@ -20,6 +20,7 @@ workflow-step
 agents
 factory-skills
 factory-skills-source
+factory-agents
 factory-permissions
 quota-unanswered
 outcome

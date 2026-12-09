@@ -7,6 +7,7 @@
  * its queries never asked of the network.
  */
 import type { AgentListing } from '../../src/lib/api/agents';
+import type { FactoryAdd } from '../../src/lib/api/storeLibrary';
 
 /** An agent read whole, with the factories it fills a step in: what its page reads, and every key its list row has besides. */
 type WholeAgent = AgentListing & { factories: string[] };
@@ -115,6 +116,31 @@ export const millAgents: WholeAgent[] = [
     factories: ['mill'],
   },
 ];
+
+/** An agent of yours that a step of the factory mill runs (it fills a step there, so its add is kept). */
+export const runner: WholeAgent = {
+  ...scribe,
+  name: 'runner',
+  role: 'Lead engineer',
+  description: 'Use this when a card needs its change built.',
+  version: 'runner-1',
+  fills: [{ from: 'user', workflow: 'build', step: 'implement', hired: true }],
+  factories: ['mill'],
+};
+
+/** What the factory mill has added from your library, as its adds are read: one that resolves, one a step runs, one the library lost. */
+export const millAdds: Record<'scribe' | 'runner' | 'gone', FactoryAdd> = {
+  scribe: { name: 'Agent.scribe', kind: 'Agent', item: 'scribe', state: 'resolved', shadowedBy: null, message: null },
+  runner: { name: 'Agent.runner', kind: 'Agent', item: 'runner', state: 'resolved', shadowedBy: null, message: null },
+  gone: {
+    name: 'Agent.gone',
+    kind: 'Agent',
+    item: 'gone',
+    state: 'missing',
+    shadowedBy: null,
+    message: 'The library holds no agent gone. Remove the add, or copy the agent back into your library.',
+  },
+};
 
 /** The skills an agent of yours can be given: your library's two, and Nemia's own one, copied before it is given. */
 export const skillPlaces: SkillPlace[] = [

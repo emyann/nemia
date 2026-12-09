@@ -89,7 +89,7 @@ const BLOCK_KEYS = ['model', 'effort', 'context', 'codeMode', 'tracing'] as cons
 const WORDS = ['place', 'check', 'run', 'checkMemory', 'loop', 'memory', 'memoryRequest'] as const;
 
 /**
- * The step keys of a route read as lists: a condition's routes and those it ends on, the routes a node runs on, and a backlog node's
+ * The step keys of a route read as lists: a condition's routes and those it ends on, the routes a node runs on, and a patch node's
  * label edits.
  */
 const ROUTE_LISTS = ['routes', 'ends', 'when', 'relabel'] as const;

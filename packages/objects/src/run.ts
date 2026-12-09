@@ -35,6 +35,7 @@ import {
   OUTCOMES,
   PLACE_KINDS,
   RAISE_BY,
+  CARD_ACTS,
   RETRY_MODES,
   REVISION_KINDS,
   RUN_OUTCOMES,
@@ -315,9 +316,21 @@ export const RunStepStatus = Schema.Struct({
         card: Schema.String.annotate({ description: "The name of the run's own card, which the card node sent back." }),
         at: Schema.String.annotate({ description: 'When the card was sent back, ISO.' }),
       }),
+      Schema.Struct({
+        cards: List(
+          Schema.Struct({
+            card: Schema.String.annotate({ description: 'The name of the card of its list.' }),
+            act: Schema.Literals(CARD_ACTS).annotate({
+              description:
+                'What the card node did to the card, or why it left it: create, patch, delete, filed, patched, gone, own, started or written.',
+            }),
+          }),
+        ).annotate({ description: 'What the card node did to each card of its list, in the list order.' }),
+        at: Schema.String.annotate({ description: 'When the card node finished its list, ISO.' }),
+      }),
     ]).annotate({
       description:
-        "What a workflow node started (a run, or a run for each part of its list) or a card node sent back (the run's own card), and when; absent on any other step.",
+        "What a workflow node started (a run, or a run for each part of its list) or a card node did (sent the run's own card back, or acted on each card of its list), and when; absent on any other step.",
     }),
   ),
   verdict: Schema.NullOr(CheckVerdict).annotate({

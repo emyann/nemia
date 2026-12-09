@@ -13,7 +13,7 @@ import { Schema, Struct } from 'effect';
 import { API_VERSION, ObjectMeta, listOf } from './meta.ts';
 import { ObjectGraph } from './graph.ts';
 import { CardSkill, WriteMeta, definitionStatus } from './definition.ts';
-import { FIX_KINDS, NEED_SCOPES, PLACE_KINDS } from './words.ts';
+import { FIX_KINDS, NEED_SCOPES, NODE_CARDS, PLACE_KINDS } from './words.ts';
 
 const Strings = Schema.Array(Schema.String);
 const Text = Schema.NullOr(Schema.String);
@@ -357,17 +357,18 @@ const stepKeyFields = {
   forEach: Schema.optionalKey(
     Text.annotate({
       description:
-        "The list a workflow node starts one run for each item of, as `<step>.<field>`: a field of that step's closeout declared with the parts shape.",
+        'The list a node acts on one item at a time, as `<step>.<field>`: a workflow node starts a run for each part of a field declared with the parts shape; a card node acts on each card of a field declared with the cards shape.',
     }),
   ),
   card: Schema.optionalKey(
-    Text.annotate({
-      description: "What card this node sends: backlog, the run's own card back to the inbox, unqueued.",
+    Schema.NullOr(Schema.Literals(NODE_CARDS)).annotate({
+      description:
+        "What this card node does: create files each card of its list, patch edits them (with no list, it edits the run's own card's labels and sends it back to the inbox, unqueued), delete removes those not started.",
     }),
   ),
   relabel: Schema.optionalKey(
     Schema.NullOr(Strings).annotate({
-      description: "The label edits a backlog node sends the run's card back with: key=value sets a key, key- removes it.",
+      description: "The label edits a patch node makes: key=value sets a key, key- removes it; on the run's own card they send it back.",
     }),
   ),
   waitsFor: Schema.optionalKey(

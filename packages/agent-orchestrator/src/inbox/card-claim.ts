@@ -27,11 +27,11 @@ export const sendBackStep: SendBackStepOf = (run, held) => (held === null || (he
 
 /**
  * The card node a run started from no card is refused for: the first of the workflow's steps that sends the run's own card back
- * (`card: backlog`), or null; a card node that works on other cards is open to a run with no card.
- * @param steps The workflow's steps: each one's name and its `card:`.
+ * (`card: patch` with no `forEach:`), or null; a card node that works on the cards of a list is open to a run with no card.
+ * @param steps The workflow's steps: each one's name, its `card:` and its `forEach:`.
  * @param card The card the run is started from, or null for none.
  */
 export const cardNodeRefusal: CardNodeRefusalOf = (steps, card) => {
-  const first = card === null ? steps.find((s) => s.card === 'backlog') : undefined;
+  const first = card === null ? steps.find((s) => s.card === 'patch' && s.forEach === undefined) : undefined;
   return first === undefined ? null : first.name;
 };

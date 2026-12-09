@@ -8,7 +8,7 @@
 import { Invalid } from '../refusal/refusal.ts';
 import type { HarnessPrompt } from '../agents/agents.ts';
 import type { CheckFailurePolicy } from '../../contracts/check-failure-policy.contract.ts';
-import type { FieldShape, PlaceKind, STEP_KEY_FORM, STEP_KEYS as SERVED_STEP_KEYS } from 'objects';
+import type { FieldShape, NodeCard, PlaceKind, STEP_KEY_FORM, STEP_KEYS as SERVED_STEP_KEYS } from 'objects';
 
 /**
  * One of a step's named checks, as the loader resolved it: its name (`[a-z][a-z0-9-]*`), the checks it waits on, each by name, none
@@ -313,17 +313,19 @@ export type StepSpec = {
   /**
    * `forEach: design.parts`: a `workflow:` node that starts one run of its workflow for each part of the list a step signed off with, as
    * `<step>.<field>`, the field declared with the parts shape. Each run is briefed by its part and waits on the runs of the parts it needs.
+   * On a card node (`card:`) it names the list of cards the node acts on, a field declared with the cards shape (`design.cards`).
    */
   forEach?: string;
   /**
-   * `card: backlog`: a node that sends the run's own card back to the inbox (`NODE_CARDS`): it edits the card's labels as `relabel:`
-   * lists and releases the card's claim, so the card reads not started and may be queued or started again. It has no `workflow:` of
-   * its own, and a run started with no card cannot reach it.
+   * `card: create | patch | delete`: a card node (`NODE_CARDS`), which runs no agent, check, gate or workspace. With `forEach:` it acts on
+   * each card of the list a step signed off with: `create` files it, `patch` writes it (and edits its labels as `relabel:` lists), `delete`
+   * removes it. `card: patch` with no `forEach:` sends the run's own card back to the inbox: it edits the card's labels as `relabel:`
+   * lists and releases the card's claim, so the card reads not started; a run started with no card cannot reach it.
    */
   card?: NodeCard;
   /**
-   * `relabel: [stage=backlog, ready-]`: the label edits a `card: backlog` node sends the run's card back with, kubectl's (`key=value` sets,
-   * `key-` removes), each checked at load, so no trigger queues it again.
+   * `relabel: [stage=backlog, ready-]`: the label edits a `card: patch` node makes, kubectl's (`key=value` sets, `key-` removes), each
+   * checked at load: on the run's own card they send it back with, so no trigger queues it again.
    */
   relabel?: string[];
   /**
@@ -419,10 +421,15 @@ export const LOOP_REPLIES = 'replies';
  */
 export const JUDGE_ROUTE = 'route';
 
-/** What card a node files (`card:`): the run's own, back to the inbox. */
-export const NODE_CARDS = ['backlog'] as const;
-/** One of `NODE_CARDS`. */
-export type NodeCard = (typeof NODE_CARDS)[number];
+/**
+ * What a card node does (`card:`): `create`, `patch` or `delete`, objects' `NODE_CARDS` written out again, since this file is the pure
+ * entry's and loads no value of `objects`, whose schemas load the effect barrel (`test/refusal.test.ts`). The type below fails to compile
+ * where the two lists differ.
+ */
+export const NODE_CARDS = ['create', 'patch', 'delete'] as const satisfies readonly NodeCard[];
+/** The words of `NODE_CARDS` are exactly objects' `NodeCard`: a word added to one and not the other is no `true`. */
+export const NODE_CARDS_ARE_OBJECTS: [NodeCard] extends [(typeof NODE_CARDS)[number]] ? true : never = true;
+export type { NodeCard };
 
 /** What a `workflow:` node briefs the run it starts with (`brief:`): the producer's title, or the run's own card. */
 export const NODE_BRIEFS = ['title', 'card'] as const;
@@ -648,10 +655,10 @@ export const STEP_KEY_MEANINGS: Readonly<Record<StepKey, string>> = {
   brief:
     "what a `workflow:` node briefs the run it starts with: `title`, its producer's title (the default); `card`, the run's own card as given",
   forEach:
-    "the list a `workflow:` node starts one run for each item of, as `<step>.<field>`: a field of that step's output declared with the parts shape",
-  card: "what card this node sends: `backlog`, the run's own card back to the inbox, unqueued",
+    'the list a node acts on one item at a time, as `<step>.<field>`: a `workflow:` node starts a run for each part of a field declared with the parts shape, a `card:` node acts on each card of a field declared with the cards shape',
+  card: "what this card node does: `create` the cards of its `forEach:` list, `patch` them (with no list, edit the run's own card's labels and send it back to the inbox, unqueued), or `delete` those not started",
   relabel:
-    "the label edits a `card: backlog` node sends the run's card back with: `key=value` sets a key, `key-` removes it, so no trigger queues it again",
+    "the label edits a `card: patch` node makes: `key=value` sets a key, `key-` removes it; on the run's own card they send it back, so no trigger queues it again",
   waitsFor:
     'the conditions this step waits on, and nothing else: it runs no session and no command, and passes once each is written True for its try by a program or a person (`nemia condition`), as a Pod waits on its `readinessGates`',
 };

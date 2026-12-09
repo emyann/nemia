@@ -98,7 +98,7 @@ Every factory created from sdlc has the card trigger `front-door`, with the sele
 card in the sprint and ready to work that names no workflow is queued on the front door. One that names its workflow is queued on
 that workflow. A card without sdlc/stage is in the backlog, and a card in the backlog is never queued, whatever its state. `refine`
 starts nothing: it marks an idea you know needs refining, and any other state just means not ready. Only the front door routes cards:
-no label sends a card past it. When the front door files a card back, it sets `sdlc/stage=backlog`, so the card keeps its sprint and
+no label sends a card past it. When the front door sends a card back, it sets `sdlc/stage=backlog`, so the card keeps its sprint and
 state but is no longer selected.
 
 To plan ahead for a later week, file the card with `sdlc/stage=backlog` and `sdlc/sprint=w49`, then move it into the sprint when the

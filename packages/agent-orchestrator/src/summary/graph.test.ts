@@ -238,12 +238,12 @@ test('a run of an all-step workflow serves every node as a step', () => {
 test('a card node is served as a card, a forEach workflow node carries its list', () => {
   const graph = graphOf([
     { name: 'door', after: [], routes: ['backlog', 'cut'] },
-    { name: 'backlog', after: ['door'], when: ['backlog'], card: 'backlog' },
+    { name: 'backlog', after: ['door'], when: ['backlog'], card: 'patch' },
     { name: 'cut', after: ['door'], when: ['cut'], workflow: 'build', forEach: 'design.parts' },
   ]);
   assert.deepEqual(graph.nodes, [
     { name: 'door', kind: 'condition' },
-    { name: 'backlog', kind: 'card' },
+    { name: 'backlog', kind: 'card', card: 'patch' },
     { name: 'cut', kind: 'workflow', workflow: 'build', forEach: 'design.parts' },
   ]);
   const lines = routedDiagram(graph).split('\n');

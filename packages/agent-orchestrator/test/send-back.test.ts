@@ -1,5 +1,6 @@
 /**
- * A `card: backlog` node sends the run's own card back to the inbox: the card keeps its name and its text, its labels edited as the node's
+ * A `card: patch` node with no list sends the run's own card back to the inbox: the card keeps its name and its text, its labels
+ * edited as the node's
  * `relabel:` lists, and reads `filed` again with the run in its history (`sentBackBy`), no copy filed; the run ends succeeded with
  * `sent` naming the card; a start from the card takes its claim over. A pass that released the claim and died before writing `sent`
  * adopts what was done and edits no label again. A run started with no card is refused a workflow with such a node. Each story one test
@@ -20,6 +21,7 @@ import { advanceRun, inboxDir, runWith, startFromInbox, startRun } from '../src/
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { parseInboxCard } from '../src/inbox/index.ts';
+import { asNamed } from '../src/former/former.ts';
 import { runStatusesPassed } from '../src/run-status/run-status.verb.ts';
 import { EngineService } from '../src/runtime-client.ts';
 import { Effect } from 'effect';
@@ -45,7 +47,7 @@ const aRepo = () => {
   fs.writeFileSync(path.join(dir, 'plan.md'), '---\nplace: git\n---\nplan it\n');
   fs.writeFileSync(
     path.join(dir, 'back.md'),
-    '---\nplace: git\nafter: plan\ncard: backlog\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
+    '---\nplace: git\nafter: plan\ncard: patch\nrelabel: [team.example/stage=backlog]\n---\nsend it back\n',
   );
   return repo;
 };
@@ -147,6 +149,13 @@ describe('a pass that released the claim and died before writing sent adopts it 
     assert.equal(labelsOf(card)?.['team.example/stage'], 'by-hand');
     const sent = runRecord(ROOT, id).steps.back?.sent;
     assert.ok(sent && 'card' in sent && sent.card === card);
+  });
+});
+
+describe('a run frozen with the retired card: backlog reads as a patch node and still sends its card back', () => {
+  test('the frozen step reads as card: patch with its relabel and no list', () => {
+    const named = asNamed({ name: 'back', after: ['plan'], body: '', card: 'backlog', relabel: ['team.example/stage=backlog'] });
+    assert.deepEqual([named.card, named.relabel, named.forEach], ['patch', ['team.example/stage=backlog'], undefined]);
   });
 });
 

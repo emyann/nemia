@@ -248,9 +248,30 @@ export type HandedHow = (typeof HANDED_HOW)[number];
 
 /**
  * What a field of a step's declared output stands for, by its `x-shape` marker (`SHAPES`, question.ts): questions to a person, budgets
- * for the steps after it, parts to start as runs, a link, or a commit. The board draws each by a widget of its own.
+ * for the steps after it, parts to start as runs, cards for a card node to add, edit or remove, a link, or a commit. The board
+ * draws each by a widget of its own.
  */
-export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'link', 'commit'] as const;
+export const FIELD_SHAPES = ['questions', 'budgets', 'parts', 'cards', 'link', 'commit'] as const;
+
+/**
+ * What a card node does (`card:` of a step): add the cards of a list it is given (`create`), edit labels and bodies (`patch`: the run's own
+ * card, sent back, where it has no list), or remove cards that are not started (`delete`).
+ */
+export const NODE_CARDS = ['create', 'patch', 'delete'] as const;
+
+/** One of `NODE_CARDS`. */
+export type NodeCard = (typeof NODE_CARDS)[number];
+
+/**
+ * What a card node did to one card of its list, as its record says it: it filed the card (`create`), edited it (`patch`) or removed it
+ * (`delete`), or left it and why: `filed` (a card stands already at the name a create gives), `patched` (it already reads so), `gone` (no
+ * such card), `own` (the run's own card, which a list never changes), `started` (a run holds it) or `written` (written since the
+ * step read it).
+ */
+export const CARD_ACTS = ['create', 'patch', 'delete', 'filed', 'patched', 'gone', 'own', 'started', 'written'] as const;
+
+/** One of `CARD_ACTS`. */
+export type CardAct = (typeof CARD_ACTS)[number];
 
 /** One of `FIELD_SHAPES`. */
 export type FieldShape = (typeof FIELD_SHAPES)[number];

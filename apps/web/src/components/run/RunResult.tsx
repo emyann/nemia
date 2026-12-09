@@ -18,6 +18,7 @@ import { runObjectQuery } from '@/lib/api/run';
 import { TextLink } from '../look';
 import { Markdown } from '../markdown/Markdown';
 import { PartGave } from '../step/part/PartGave';
+import { CardsDone } from './CardsDone';
 import { Body, Label } from '@/components/ui/ds';
 
 /** Where the run stands, until its final steps have given. */
@@ -85,6 +86,7 @@ function Routed({ message, sent }: { message: string; sent: StepView['sent'] | n
         </TextLink>
       </Body>
     );
+  if (sent && 'cards' in sent) return <CardsDone cards={sent.cards} />;
   if (sent)
     return (
       <Body size="medium" data-result-sent={sent.card}>

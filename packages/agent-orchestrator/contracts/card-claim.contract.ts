@@ -103,8 +103,14 @@ const sendBackStepSpec = spec<(run: string, held: CardClaim | null) => SendBackS
 /** `sendBackStep`'s type, which src/send/send.verb.ts takes: what a card node does on this pass. */
 export type SendBackStepOf = Implementation<typeof sendBackStepSpec>;
 
-/** A step as a start reads it for the node that sends the run's own card back: its name, and its `card:` (absent on any other step). */
-export type CardNodeRead = { readonly name: string; readonly card?: string };
+/**
+ * A step as a start reads it for the node that sends the run's own card back: its name, its `card:` (absent on any other step) and its
+ * `forEach:` (absent on a node that acts on the run's own card).
+ */
+export type CardNodeRead = { readonly name: string; readonly card?: string; readonly forEach?: string };
+
+/** The node sends the run's own card back: a `card: patch` with no list. */
+const sendsBack = (s: CardNodeRead) => s.card === 'patch' && s.forEach === undefined;
 
 const cardNodeRefusalSpec = spec<(steps: readonly CardNodeRead[], card: string | null) => string | null>({
   ensures: {
@@ -112,14 +118,14 @@ const cardNodeRefusalSpec = spec<(steps: readonly CardNodeRead[], card: string |
       description: 'A run started from a card is never refused for its send-back node',
       condition: ({ input: [, card], output }) => card === null || output === null,
     },
-    refusedOnlyForACardNode: {
-      description: 'A refusal names a send-back node (`card: backlog`) of the workflow',
-      condition: ({ input: [steps], output }) => output === null || steps.some((s) => s.name === output && s.card === 'backlog'),
+    refusedOnlyForASendBackNode: {
+      description: 'A refusal names a send-back node of the workflow: a `card: patch` with no `forEach:`',
+      condition: ({ input: [steps], output }) => output === null || steps.some((s) => s.name === output && sendsBack(s)),
     },
-    cardlessWithACardNodeRefused: {
+    cardlessWithASendBackNodeRefused: {
       description:
-        'A run started from no card, of a workflow with a send-back node (`card: backlog`), is refused: there would be no card to send back; a card node that works on other cards (created, patched or deleted from a list) is open to it',
-      condition: ({ input: [steps, card], output }) => card !== null || !steps.some((s) => s.card === 'backlog') || output !== null,
+        'A run started from no card, of a workflow with a send-back node (`card: patch` with no `forEach:`), is refused: there would be no card to send back; a card node that works on the cards of a list (created, patched or deleted) is open to it',
+      condition: ({ input: [steps, card], output }) => card !== null || !steps.some(sendsBack) || output !== null,
     },
   },
 });

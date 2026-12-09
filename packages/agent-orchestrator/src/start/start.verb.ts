@@ -890,12 +890,13 @@ const startPlaces = (home: string, opts: Pick<StartOptions, 'repo' | 'factory'>,
   placesOf(home, opts.repo, addedOf(home, opts.factory ?? DEFAULT_NAMESPACE), placedVolumes(factory));
 
 /**
- * Why a run started from no card is refused a workflow with a send-back node (`card: backlog`): the node sends the run's own card
+ * Why a run started from no card is refused a workflow with a send-back node (`card: patch` with no `forEach:`): the node sends the
+ * run's own card
  * back, and there is none.
  * @param steps The workflow's steps.
  * @param card The card the run is started from, or null for none.
  */
-const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'card'>[], card: string | null) => {
+const cardlessRefusal = (steps: readonly Pick<StepSpec, 'name' | 'card' | 'forEach'>[], card: string | null) => {
   const node = cardNodeRefusal(steps, card);
   return node === null
     ? undefined

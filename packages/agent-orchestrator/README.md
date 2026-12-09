@@ -2253,7 +2253,8 @@ among them), and its `state` is the first run still in play, else the first that
 (`cardState`, `contracts/card-state.contract.ts`): one part of a cut that failed keeps the card from reading `succeeded`. `nemia inbox resend <card>` sends on the latest run of the work,
 and `nemia resend <run>` sends on a run that has no card behind it.
 
-`card: backlog` sends the run's own card back: it names no `workflow:`, and in two writes, in order, it edits the card's labels as its
+**A card node** (`card: create | patch | delete`) acts on cards and runs no agent, check, gate or workspace, as a workflow node does not.
+`card: patch` with no `forEach:` sends the run's own card back: it names no `workflow:`, and in two writes, in order, it edits the card's labels as its
 `relabel:` lists, kubectl's — `key=value` sets a key and `key-` removes it, each taken over the value the card had, so
 `relabel: [stage=backlog, ready-]` moves the card to the backlog and keeps its other labels (an empty list, as a template parameter
 left empty renders it, edits none) — and then releases the card's claim (`RunStore.release`). The card keeps its name and its text, and
@@ -2261,11 +2262,22 @@ reads `filed`, or `queued` where a trigger selects its new labels, and `nemia st
 history (`status.sentBackBy`) and ends succeeded. Its `sent` is `{ card, at }` naming the run's own card, and so is every record
 written before a node started runs. The node decides from the claim on every pass (`sendBackStep`): a pass that released the claim and
 died before writing `sent` writes it and edits no label again. A run started from no card has none to send back: `nemia start` refuses a
-workflow with a `card: backlog` node unless the run starts from a card, and a run that reaches the node with none is written `refused` there. A card
-node runs no agent, a check, a gate or a workspace, as a workflow node does not; load refuses `card: backlog` with a `workflow:`,
-`brief:` on a node with no `workflow:`, `relabel:` off a backlog node, and an edit `nemia label` would refuse (`parseLabelEdits`); the
-retired `card: given` (now `brief: card`) and `card: routed` (delete it) are refused naming the fix, and a run frozen with either still
-reads. A judge's brief says a backlog node sends the card back.
+workflow with such a node unless the run starts from a card, and a run that reaches the node with none is written `refused` there.
+Load refuses a card node with a `workflow:`, `brief:` on a node with no `workflow:`, `relabel:` off a `card: patch` node, a `create` or
+`delete` with no `forEach:`, and an edit `nemia label` would refuse (`parseLabelEdits`); the retired `card: given` (now `brief: card`),
+`card: routed` (delete it) and the node's former `backlog` word (now `card: patch`) are refused naming the fix, and a run frozen with any still
+reads. A judge's brief says what a card node does.
+
+With `forEach: <step>.<field>` a card node acts on each card of a list a step signed off with, a field declared `"x-shape": "cards"`: each
+item is `{ name, resourceVersion, body, labels }` (`CARDS_SCHEMA`, `src/card-node/cards.ts`), and sign-off refuses an item the node cannot act
+on, naming the field. `create` files each card under `<run>-<node>-<name>` with the item's labels and the run as its `from:`, so a name already
+there reads as filed and a retry files nothing twice; it goes by name alone, two cards may share a title. `patch` writes the whole body (null keeps
+the card's own) and the label edits through `replaceCard`, as `nemia apply` writes a card; `delete` removes the card. A `patch` or `delete`
+names the `resourceVersion` the step read. What is done to each card is one pure decision, `cardActOf` (`contracts/card-act.contract.ts`): a card
+that is gone, started, written since the step read it or the run's own is skipped, never failed, and a patch that already reads so is left. The
+node's `sent` is `{ cards: [{ card, act }], at }`, written once every card is done, with one line a card in the pass's notes; a card the door
+refuses (a label value its factory does not take) writes `refused` and is tried again on each pass. A delete does not compare the revision at the
+door, so a write landing between the read and the removal within one pass is lost.
 
 On a route not taken, a node that was never filed reads **`skipped`**, and so does a node whose parents are all skipped; it is worked
 out on every pass from the conditions' answers and carries nothing between passes. `skipped` neither satisfies `after` nor stops a
@@ -3464,7 +3476,7 @@ run 'wf tick' (or 'wf up') to start it
   Its state is one closed word, `CardState` — `filed`, `queued`, `refused` (queued, and its start as it stands refused) or
   `started` — computed once by the listing (`cardState`) from its file, the records that name it and the tick's tries, and sent
   on the wire as is: the board reads it and never rebuilds it. A card is started while a run holds its claim: `wf start` and `wf inbox queue` refuse a
-  started card, naming its run; to run the idea again, file it again, or let the run's `card: backlog` node send it back, which releases the
+  started card, naming its run; to run the idea again, file it again, or let the run's `card: patch` node send it back, which releases the
   claim and lets the card be started again. A queued card's `queued:` line is taken off at its start,
   so the tick never starts it again, even once its run is forgotten (it then reads `filed`, and a person may start it).
   `wf delete cards/<name>` drops a card. A plan's card started with `wf start` stays where it is too.

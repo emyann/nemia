@@ -43,7 +43,7 @@ import {
 } from './AddFromSource';
 
 /** What the person asks to add: a skill of your library, or one to install from a source at the commit shown, and who gets it. */
-export type Added = { from: 'library'; name: string; gets: Asked } | { from: 'source'; source: InstallSource; gets: Asked };
+type Added = { from: 'library'; name: string; gets: Asked } | { from: 'source'; source: InstallSource; gets: Asked };
 
 /**
  * What Add would do, or null while something is missing: who gets it, the skill, and, from a source, a look that has read.

@@ -466,6 +466,18 @@ export function dropStoredAsks(id: string) {
   inApi('for (const name of t.askNames(root, input)) t.dropAsk(root, input, name);', id);
 }
 
+/**
+ * The state the run `id` is listed in, as the last pass of the run controller recorded it (`statusPass`): its status record's, an
+ * unjudged run's own, `waiting` for a status that says none, and null where no pass has recorded the run, which no list then names.
+ * @param id The run's id.
+ */
+export function listedState(id: string) {
+  const text = inApi("return t.recordText(root, t.runStatusKey(input)) ?? '';", id);
+  if (!text) return null;
+  const doc = JSON.parse(text) as { status?: { state?: string }; unjudged?: { state?: string } };
+  return doc.unjudged?.state ?? doc.status?.state ?? 'waiting';
+}
+
 /** Where the keyspace keeps every run's record and every run's asks (`runKey`, `askKeyOf`). */
 const RUN_PREFIXES = ['/registry/runs/', '/registry/asks/'];
 

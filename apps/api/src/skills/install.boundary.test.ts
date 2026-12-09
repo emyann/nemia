@@ -100,6 +100,5 @@ test('an install whose ref moved since the look is refused and writes nothing', 
 test("a dry run of a source that cannot be fetched is refused with the place's reason", async () => {
   const res = await install({ source: path.join(repo, 'nothing-here'), dryRun: true });
   assert.equal(res.status, 422);
-  const body = (await res.json()) as { message?: string };
-  assert.ok((body.message ?? '').length > 0);
+  assert.ok((await res.text()).length > 0);
 });

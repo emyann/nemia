@@ -104,6 +104,20 @@ describe('filedConfig in a home: where the session starts, the workspace beside 
     assert.deepEqual(off.enabledSkills, ['home-skill', 'vol-skill']);
     assert.equal(Object.hasOwn(off, 'claude'), false, 'no plugin folder where the repository switches its skills off');
   });
+  test("the skills the factory gives the run are listed as the given plugin's and its folder is loaded, minus a name the step or a folder holds", () => {
+    const given = { plugin: '/runs/r/dependencies/given', names: ['a-skill', 'home-skill', 'own'] };
+    const skills = { [HOME]: ['home-skill'] };
+    const on = filed(DESIGN, { workspace: WS, start: found({ skills, given }), own: { enabledSkills: ['nemia-design:own'] } });
+    assert.deepEqual(on.enabledSkills, ['nemia-design:own', 'home-skill', 'nemia-given:a-skill']);
+    assert.deepEqual((on as unknown as { claude: { pluginDir: string[] } }).claude.pluginDir, ['/runs/r/dependencies/given']);
+    const none = filed(DESIGN, {
+      workspace: WS,
+      start: found({ skills, given: { plugin: '/runs/r/dependencies/given', names: ['home-skill'] } }),
+      own: { enabledSkills: [] },
+    });
+    assert.deepEqual(none.enabledSkills, ['home-skill']);
+    assert.equal(Object.hasOwn(none, 'claude'), false, 'no plugin folder where every given name is held by a folder already');
+  });
   test('a skill the step names wins over a dependency skill of its name, which is then not listed', () => {
     const start = found({ dependencies: { plugin: '/runs/r/dependencies', names: ['dep-x'] } });
     const named = filed(DESIGN, { workspace: WS, start, own: { enabledSkills: ['nemia-design:dep-x'] } });

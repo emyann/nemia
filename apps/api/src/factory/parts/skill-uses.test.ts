@@ -10,7 +10,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { addFactory } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow } from 'agent-orchestrator/testing';
 import { scratch } from 'test-kit/scratch';
 import { story } from 'test-kit/checkpoints';
 import { app } from '../../app.ts';
@@ -109,4 +109,46 @@ describe('a person reads and changes who gets each skill of a factory: folder sk
     });
     assert.equal(res.status, 200, await res.clone().text());
   });
+});
+
+test("a skill's row says which agent and which step name it, the step as <workflow>/<step>, a skill of a volume or a plugin named bare or left out", async () => {
+  const repo = scratch('nemia-api-uses-named-');
+  const put = (file: string, text: string) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  put(
+    path.join(repo, 'workflows', 'agents', 'writer.md'),
+    '---\nharness: claude\nskills: [by-agent, by-both@docs, other-plugin:skipped]\n---\nWrite.\n',
+  );
+  put(path.join(repo, 'workflows', 'dev', 'draft.md'), '---\nplace: git\nagent: writer\nskills: [by-step, by-both]\n---\nDraft it.\n');
+  addFactory({ name: 'crew', volumes: [`${repo}:rw`] });
+  attachWorkflow({ factory: 'crew', workflow: 'dev' });
+  const list = await answered<SkillUseList>(app.request('/api/namespaces/crew/skilluses'));
+  const namedBy = (name: string) => list.items.find((one) => one.metadata.name === name)?.status.namedBy;
+  assert.deepEqual(namedBy('by-agent'), [{ by: 'agent', name: 'writer' }]);
+  assert.deepEqual(namedBy('by-step'), [{ by: 'step', name: 'dev/draft' }]);
+  assert.deepEqual(namedBy('by-both'), [
+    { by: 'agent', name: 'writer' },
+    { by: 'step', name: 'dev/draft' },
+  ]);
+  assert.equal(namedBy('skipped'), undefined, "a plugin's skill is no row of this list");
+});
+
+test('the default namespace serves the whole library of skills, whatever list the daemon wrote for it', async () => {
+  const file = path.join(root, 'factories', 'default', 'skills.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{"skills":{}}\n');
+  try {
+    await answered<Skill>(send('PUT', '/api/skills/kept-open', { metadata: { name: 'kept-open' }, spec: tidy }));
+    const mine = await answered<SkillList>(app.request('/api/namespaces/default/skills?origin=user'));
+    assert.ok(
+      mine.items.some((one) => one.metadata.name === 'kept-open'),
+      'a skill of the library is listed',
+    );
+    const builtin = await answered<SkillList>(app.request('/api/namespaces/default/skills?origin=builtin'));
+    assert.ok(builtin.items.length > 0, "Nemia's own skills are listed");
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
 });

@@ -36,10 +36,10 @@ import { loadedAt, loadedOf } from '../workflows/workflows.ts';
 const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /**
- * The skills the factory's list gives to every run, and to the runs of each repository (`skillGetsOf`): the skills of its home and
- * volumes with who gets each by its row or its starting value, less any its home's settings turn off, and the rows of skills of
- * the library and Nemia's own, a row of a skill found nowhere left out as a run's start leaves it. A list that does
- * not read is refused, naming the file and its fix.
+ * The skills the factory's list gives to every run, and to the runs of each repository (`skillGetsOf`): the skills of its home, volumes
+ * and own files with who gets each by its row or its starting value, less any its home's settings turn off, and the rows of skills of
+ * the library and Nemia's own, a row of a skill found nowhere left out as a run's start leaves it. A list that does not read is refused,
+ * naming the file and its fix.
  * @param factory The factory.
  * @param home The factory's home folder, or undefined where it has none.
  * @param root The store's root, which holds the factory's list of skills.
@@ -47,7 +47,17 @@ const sorted = (names: Iterable<string>) => [...new Set(names)].sort((a, b) => (
 function offeredOf(factory: Factory, home: string | undefined, root: string) {
   const off = homeSkillsOff(home);
   const list: SkillList = readSkillList(root, factory.name);
-  const held = volumeSkillsOf(home, libraryVolumesOf(factory));
+  const held = [
+    ...volumeSkillsOf(home, libraryVolumesOf(factory)),
+    ...(factory.tree === undefined
+      ? []
+      : foldersIn(path.join(factory.tree, 'workflows', 'skills')).map((name) => ({
+          name,
+          heldIn: 'factory' as const,
+          switchedOn: true,
+          volume: null,
+        }))),
+  ];
   const given = [
     ...held.map((skill) => {
       const row = list[skill.name];

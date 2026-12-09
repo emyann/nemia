@@ -57,7 +57,7 @@ test("a factory's permissions list every rule with its origin and each step's re
   write(path.join(root, 'workflows', 'skills', 'shared', 'SKILL.md'), '---\nname: shared\ndescription: Does shared.\n---\nBody.\n');
   write(
     path.join(root, 'factories', 'permitted', 'skills.json'),
-    JSON.stringify({ skills: { shared: { gets: 'every-run' }, ghost: { gets: 'every-run' } } }),
+    JSON.stringify({ skills: { shared: { gets: 'every-run' }, ghost: { gets: 'every-run' }, notes: { gets: 'every-run' } } }),
   );
   try {
     const res = await app.request('/api/factories/permitted/permissions');
@@ -107,6 +107,7 @@ test("a factory's permissions list every rule with its origin and each step's re
     );
     assert.ok(body.offered.everyRun.includes('homely'));
     assert.ok(body.offered.everyRun.includes('shared'), 'a library skill set to every run is offered to every run');
+    assert.ok(body.offered.everyRun.includes('notes'), "a skill of the factory's own files set to every run is offered to every run");
     assert.ok(!body.offered.everyRun.includes('ghost'), 'a row of a skill found nowhere is offered to no run, as a start gives it to none');
     assert.deepEqual(body.offered.byRepository, [{ volume: an, names: ['tips'] }]);
     assert.deepEqual(body.unloaded, []);

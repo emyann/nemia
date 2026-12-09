@@ -88,7 +88,7 @@ function refused(root: string, ran: ReturnType<typeof run>, before: Record<strin
 test('a closeout fit to file passes the check, which files nothing and starts nothing', async (t) => {
   const { env, root, wf } = await janitorRun(t);
   const first = card('Allow agora the log it reads');
-  const second = card('Send seldon’s reads to Grep', { name: 'seldon-grep', kind: 'skill' });
+  const second = card('Send seldon’s reads to Grep', { name: 'seldon-grep' });
   const runsBefore = runFolderNames(root);
   const ran = run(env, [closeoutFile([first, second])], '', wf);
   assert.equal(ran.code, 0, ran.err);

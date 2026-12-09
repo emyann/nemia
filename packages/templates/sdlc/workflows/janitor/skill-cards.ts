@@ -74,7 +74,7 @@ function signFound(sign: Sign, stats: SkillStats) {
  * One card's facts, narrowed off the stats of its factory over the skill window.
  * @param kind The card's kind.
  * @param skill The skill the card is about.
- * @param stats `nemia stats --json` of the card's factory over the skill window.
+ * @param stats `nemia stats --json` of the run's factory over the skill window.
  * @param kept The skills the person chose to keep (`keptSkills`).
  */
 export function skillCardFacts(kind: SkillCardKind, skill: SkillOfCard, stats: SkillStats, kept: readonly string[]) {

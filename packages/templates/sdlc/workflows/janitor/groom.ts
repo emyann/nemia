@@ -369,7 +369,7 @@ function section(v: Verdict, card: Served, does: string | null) {
   return lines.join('\n');
 }
 
-/** Checks the closeout whole, then writes the amended cards and the report, and prints what to type. */
+/** Checks the closeout whole, then holds the lists to the verdicts and writes the report. */
 function main() {
   const closeout = readCloseout(process.argv[2]);
   const to = lastDay(closeout);

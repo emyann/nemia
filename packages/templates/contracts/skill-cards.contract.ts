@@ -1,9 +1,9 @@
 /**
  * Whether one of sdlc's janitor's skill cards may be filed (`packages/templates/sdlc/workflows/janitor/skill-cards.ts`, read by
  * `cards.ts check`): `skillCardVerdict`, a card that suggests a new skill (`new-skill`) or retiring one
- * (`retire-skill`), held to the stats of the factory it is filed for over the janitor's skill window. Pure: `cards.ts` reads `nemia stats
- * --json --by step --factory <the card's factory> --from <window's first day> --to <its last>` and the factory's kept skills, narrows them
- * to the facts of one card (`SkillCardFacts`), hands them here, and files nothing where a card is refused.
+ * (`retire-skill`), held to the stats of the run's factory over the janitor's skill window. Pure: `cards.ts` reads `nemia stats
+ * --json --by step --factory <the run's factory> --from <window's first day> --to <its last>` and the factory's kept skills, narrows them
+ * to the facts of one card (`SkillCardFacts`), hands them here, and the card is sent back where it is refused.
  *
  * So the janitor suggests and never acts, and what it suggests stands on numbers: a skill is suggested for retiring only where a step was
  * offered it and no step loaded it, never one the person chose to keep; a new skill only on a sign the stats hold in `signRuns` runs or

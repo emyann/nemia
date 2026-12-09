@@ -242,7 +242,10 @@ function skillOf(value: unknown, i: number, kind: string) {
   } as SkillOfCard;
 }
 
-/** The longest a card's name may be: it is the end of the name the card is filed under, after the run's and the node's. */
+/**
+ * The longest a card's name may be. The card is filed as `<run>-file-cards-<name>`, a file of the inbox under the file system's 255-byte
+ * limit (`inboxNameRefusal` sets none): a run's id is about 33 characters, so 33 + 12 + 40 + `.md` is under 90, and fits even a far longer id.
+ */
 const NAME_LENGTH = 40;
 
 /** A card's name: a lowercase word of letters, digits and dashes, as the card node files one. */

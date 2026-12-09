@@ -19,7 +19,7 @@ Give each card its labels as RULES.md says a card carries them, each `<key>=<val
 
 **Remove and amend.** Each card in play you judge `done` or `replaced` goes in `remove`: its `name`, the `resourceVersion` `nemia get cards -o json` served when you read it, `body` null, `labels` []. Each card you judge `stale` goes in `amend`: the same, with `body` the card's whole body as you read it with each fact's `was` replaced by its `now`, and nothing else changed. A card goes in one list at most, and a card judged `standing` in neither. Your check `groom` refuses a list that does not say what your verdicts say, or a version the card no longer stands at.
 
-**Skill cards** (`new-skill`, `retire-skill`) are read over the skill window, `${{ parameters.skillWindowDays }}` days ending on the period's last day: give it as `skillWindow`, and read the stats of each factory a skill card is for over it. A `new-skill` card needs a sign that came back in `${{ parameters.skillSignRuns }}` runs or more, and a `retire-skill` card a skill offered and loaded by no step in the window, never one of the factory's kept skills:
+**Skill cards** (`new-skill`, `retire-skill`) are read over the skill window, `${{ parameters.skillWindowDays }}` days ending on the period's last day: give it as `skillWindow`, and read the stats of this factory over it. A `new-skill` card needs a sign that came back in `${{ parameters.skillSignRuns }}` runs or more, and a `retire-skill` card a skill offered and loaded by no step in the window, never one of the factory's kept skills:
 
 ```
 ${{ parameters.keptSkills }}

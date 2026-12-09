@@ -152,7 +152,7 @@ export function AddSkill({ factory, isOpen, onClose }: { factory: string; isOpen
               <ReadTrouble what="your library" error={read} className="text-on-surface-variant" />
             ) : library.data === undefined || table.data === undefined ? (
               <Reading label="Reading your library…">
-                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2 text-body-medium" />
+                <ReadingLines widths={['w-40', 'w-2/3', 'w-48']} className="gap-2" />
               </Reading>
             ) : (
               <AddSkillForm

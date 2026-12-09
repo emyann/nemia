@@ -43,7 +43,7 @@ fence blocks edits to your store's factories, workflows, and inbox.
   it, with no gate at the landing. To approve before it lands, start the run with `--gate review`.
 - **quick** takes a card that fully specifies its change to your base branch: an implementation, then a review whose approval lands
   it, with no gate.
-- **janitor** runs on demand. It reads the factory's stats and how each card in your inbox stands. Once you approve its report, it adds its proposals as cards and removes or updates the cards that are done, replaced or out of date. It starts none.
+- **janitor** runs on demand. It reads the factory's stats and how each card in your inbox stands. Once you approve its report, it adds its proposals as cards in this factory's inbox, and removes or edits the cards that are done, replaced or out of date, skipping any that changed since it read them. It starts none.
 
 In build and quick:
 

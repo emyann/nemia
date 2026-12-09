@@ -1,45 +1,42 @@
 /**
- * `node cards.ts file <closeout.json> --labels "<rules>"` — the janitor's cards filed in the inbox, each through `nemia inbox add` with its
- * labels, never one already there; `node cards.ts check <closeout.json> --labels "<rules>"` checks the same closeout and files nothing,
- * which is Argus's check, so a closeout that cannot be filed is sent back to Argus before the command node after it (`file-cards`) files
- * it. A first word that is neither reads as `file`, the form before the two.
+ * `node cards.ts check <closeout.json> --labels "<rules>" --sign-runs <n> --skill-window-days <n> --kept "<names>"` — Argus's check
+ * on the cards he proposes, before his gate: it holds what sdlc judges of them and writes nothing. The cards are filed after the gate by
+ * the run's `file-cards` card node (`card: create`, over his `cards`); this check sends Argus back where a card it would file is not fit.
  *
- * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` and `against`, each a `from` and a `to` day, and its `cards`,
- * each a `title`, a `kind`, a `correction`, its `evidence`, the `agent` it is about, the `factory` and `workflow` it is started with
- * (the repository is the factory's, wired to the workflow), and its `labels`, each `<key>=<value>`. And the factory's label rules,
- * `--labels`, which its pull request is labelled by: apart by spaces, each `<key>=<value>:<label>`, empty where the factory names none.
- * It checks the whole closeout first, each card's labels included, then reads the title of every card of every factory, as `nemia get
- * cards -A -o json` serves them, and files each card whose title none has, compared without case or spacing, with `nemia inbox add` run
- * in `WF_WORKSPACE`. It starts, queues and drops nothing, and never writes in the inbox itself.
+ * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` and `against`, each a `from` and a `to` day, its `skillWindow`,
+ * its `cards` (each a card node's item: a `name`, a `body` whose first line is its title, its `labels`, each `<key>=<value>`) and
+ * its `corrections`, one for each of those cards by its `name`: its `kind` and, for a skill card, its `skill`. And the factory's label
+ * rules, `--labels`, which its pull request is labelled by: apart by spaces, each `<key>=<value>:<label>`, empty where it names none.
  *
- * Where there are rules, a card of the run's own factory (the namespace `nemia get runs/<WF_RUN> -o json` serves the run in) is filed
- * with its labels, one `--label` each, which at least one rule reads, so the run it starts can open its pull request. A card where the
- * factory names no rules, or of another factory, whose rules are not these, is filed with no labels, and its line says why.
+ * It holds each card to a body whose first line, its title, is one line, not empty, not another card's, and not the title of a card
+ * the run's factory's inbox already holds (read with `nemia get cards -n <that factory> -o json`, compared without case or spacing, the
+ * run's factory being the namespace `nemia get runs/<WF_RUN> -o json` serves the run in); to labels each spelled `<key>=<value>`, no key
+ * twice, and, where there are rules, at least one rule reading them, so the run it starts can open its pull request.
  *
- * A card of the kind `new-skill` or `retire-skill` carries a `skill` (what it names, where it goes, when to load it, what it
- * covers, the steps,
- * the skill it retires and the signs it cites), and the closeout a `skillWindow`, a `from` and a `to` of `--skill-window-days`
- * days ending on
- * the period's last. Where there is such a card, the check reads `nemia stats --json --factory <the card's factory> --from --to` over the
- * window once for each factory and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where a step was
- * offered it and none
- * loaded it in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or more came back in.
+ * A correction of the kind `new-skill` or `retire-skill` carries a `skill` (what it names, where it goes, when to load it, what it
+ * covers, the steps, the skill it retires and the signs it cites), and the closeout a `skillWindow`, a `from` and a `to` of
+ * `--skill-window-days` days ending on the period's last. Where there is such a card, the check reads `nemia stats --json --factory
+ * <the run's factory> --from --to` over the window and holds each to `skillCardVerdict` (`skill-cards.ts`): a skill retired only where
+ * a step was offered it and none loaded it in the window, never one of `--kept`; a new skill only on a sign `--sign-runs` runs or
+ * more came back in.
  *
- * Prints a line per card, filed or already there, and exits 0. Exits 1, naming the fix on stderr and filing nothing, when no closeout
- * reached it, `--labels` is not given or holds a rule that is not `<key>=<value>:<label>`, a card is not text where text is due, names no
- * factory or workflow, two cards share a title, a card of the run's factory has a label not spelled `<key>=<value>`, a key twice, or,
+ * Prints a line, and exits 0. Exits 1, naming the fix on stderr, when no closeout reached it, the first word is not `check`,
+ * `--labels` is not given or holds a rule that is not `<key>=<value>:<label>`, `cards` or `corrections` is not a list of what it
+ * should be, a card has no correction or a correction no card, a card's name is not a short lowercase word or is given twice, a title is
+ * empty, two cards share a title or one is in the inbox already, a label is not spelled `<key>=<value>`, a key twice, or,
  * where there are rules, labels no rule reads, the run's factory is not known, or `against` is not as long as `period` or does not end
  * the day before it starts, the `skillWindow` is not as long as asked or does not end on the period's last day, or a skill card breaks the
- * verdict; and, having filed the cards before it, when `nemia inbox add` fails.
+ * verdict.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { skillCardFacts, skillCardVerdict, type SkillOfCard, type SkillStats } from './skill-cards.ts';
 
-/** One card as the closeout declares it. */
-type Card = Record<(typeof FIELDS)[number], string> & { labels: string[]; skill: SkillOfCard };
+/** One card Argus proposes, as a card node's item: its name, its whole body, whose first line is its title, and its labels. */
+type Card = { name: string; body: string; labels: string[] };
+
+/** The correction a card is: its kind and, for a skill card, its skill, which the check judges. */
+type Correction = { card: string; kind: string; skill: SkillOfCard | null };
 
 /** A label rule of the factory's: a run whose label `key` is `value` gives its pull request the label `label`. */
 export type LabelRule = { key: string; value: string; label: string };
@@ -103,8 +100,6 @@ type Period = { from: string; to: string };
 
 /** A reason the closeout is refused: said on stderr, exit 1. */
 class Refusal extends Error {}
-
-const FIELDS = ['title', 'kind', 'correction', 'evidence', 'agent', 'factory', 'workflow'] as const;
 
 const KINDS = ['fence', 'body', 'skill', 'on-purpose', 'new-skill', 'retire-skill'];
 
@@ -200,29 +195,6 @@ function checkWindow(closeout: Record<string, unknown>, days: number, periodTo: 
   return window;
 }
 
-/**
- * Card `i` of the list, checked field by field; refuses a field that is not text, a title of more than one line, a kind not known, no
- * factory or workflow.
- */
-function cardOf(value: unknown, i: number) {
-  const c = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  const wrong: string[] = FIELDS.filter((k) => typeof c[k] !== 'string');
-  if (!Array.isArray(c.labels) || c.labels.some((l) => typeof l !== 'string')) wrong.push('labels');
-  if (wrong.length) throw new Refusal(`card #${i + 1}: ${wrong.join(', ')} must be text (labels a list of it)`);
-  const card = c as Card;
-  if (!card.title.trim() || /[\r\n]/.test(card.title.trim()))
-    throw new Refusal(`card #${i + 1}: its title is one line, what to correct, and this one is empty or more than one`);
-  if (!KINDS.includes(card.kind))
-    throw new Refusal(`card #${i + 1}: its kind is ${JSON.stringify(card.kind)}, not one of ${KINDS.join(', ')}`);
-  for (const key of ['factory', 'workflow'] as const)
-    if (!card[key].trim())
-      throw new Refusal(
-        `card #${i + 1}, "${card.title.trim()}" names no ${key}, so it is not ready to start: give the ${key} it starts with`,
-      );
-  if (SKILL_KINDS.some((k) => k === card.kind)) card.skill = skillOf(c.skill, i, card.kind);
-  return card;
-}
-
 /** What a skill card's `skill` must hold of a sign: its kind, the step it was seen in and its key. */
 const signRefusal = (sign: Record<string, unknown>) =>
   !['refused', 'finding', 'worked-out'].includes(String(sign.kind)) ||
@@ -270,19 +242,14 @@ function skillOf(value: unknown, i: number, kind: string) {
   } as SkillOfCard;
 }
 
-/** The closeout's cards, checked whole; refuses a closeout with no list, and two cards with the same title. */
-function cardsOf(closeout: Record<string, unknown>) {
-  if (!Array.isArray(closeout.cards))
-    throw new Refusal('the closeout names no `cards` list: sign off with one, empty when nothing is to correct');
-  const cards = closeout.cards.map(cardOf);
-  const seen = new Set<string>();
-  for (const card of cards) {
-    const title = normal(card.title);
-    if (seen.has(title)) throw new Refusal(`two cards are titled "${title}": file one card per correction`);
-    seen.add(title);
-  }
-  return cards;
-}
+/**
+ * The longest a card's name may be. The card is filed as `<run>-file-cards-<name>`, a file of the inbox under the file system's 255-byte
+ * limit (`inboxNameRefusal` sets none): a run's id is about 33 characters, so 33 + 12 + 40 + `.md` is under 90, and fits a far longer id.
+ */
+const NAME_LENGTH = 40;
+
+/** A card's name: a lowercase word of letters, digits and dashes, as the card node files one. */
+const NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 /** The first line of a card's body, past its frontmatter: what `nemia get cards` lists as its title. */
 function firstLine(text: string) {
@@ -293,9 +260,74 @@ function firstLine(text: string) {
   return body.split('\n').find((line) => line.trim()) ?? '';
 }
 
-/** The titles of the cards in the inbox, every factory's, as `nemia get cards -A` serves them, compared as `normal` makes them. */
-function inboxTitles() {
-  const ran = spawnSync('nemia', ['get', 'cards', '-A', '-o', 'json'], {
+/** Item `i` of `cards`, checked field by field; refuses a field that is not text, or a name that is not a short lowercase word. */
+function cardOf(value: unknown, i: number) {
+  const c = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const at = `card #${i + 1}`;
+  if (typeof c.name !== 'string' || typeof c.body !== 'string' || !Array.isArray(c.labels) || c.labels.some((l) => typeof l !== 'string'))
+    throw new Refusal(`${at}: its name and body must be text, and its labels a list of text`);
+  if (!NAME.test(c.name) || c.name.length > NAME_LENGTH)
+    throw new Refusal(
+      `${at}: its name ${JSON.stringify(c.name)} is not a lowercase word of ${NAME_LENGTH} characters or fewer (letters, digits, dashes): name it so`,
+    );
+  if (!firstLine(c.body).trim())
+    throw new Refusal(`${at}, ${c.name}: its body is empty: write its title on the first line, then the correction and the evidence`);
+  return { name: c.name, body: c.body, labels: c.labels as string[] } satisfies Card;
+}
+
+/** Correction `i` of `corrections`, checked field by field: a card by its name, a kind known, and a skill where the kind asks one. */
+function correctionOf(value: unknown, i: number) {
+  const c = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+  const at = `correction #${i + 1}`;
+  if (typeof c.card !== 'string' || typeof c.kind !== 'string') throw new Refusal(`${at}: its card and kind must be text`);
+  if (!KINDS.includes(c.kind))
+    throw new Refusal(`${at}, on ${c.card}: its kind is ${JSON.stringify(c.kind)}, not one of ${KINDS.join(', ')}`);
+  const skill = SKILL_KINDS.some((k) => k === c.kind) ? skillOf(c.skill, i, c.kind) : null;
+  return { card: c.card, kind: c.kind, skill } satisfies Correction;
+}
+
+/** The title a card is filed under: the first line of its body, without a heading mark. */
+const titleOf = (card: Card) =>
+  firstLine(card.body)
+    .replace(/^#+\s*/, '')
+    .trim();
+
+/**
+ * The closeout's cards and corrections, checked whole; refuses a closeout with no lists, a name twice, a card with no correction
+ * or a correction with no card, and two cards with the same title.
+ */
+function cardsOf(closeout: Record<string, unknown>) {
+  if (!Array.isArray(closeout.cards) || !Array.isArray(closeout.corrections))
+    throw new Refusal('the closeout names no `cards` and `corrections` lists: sign off with both, empty when nothing is to correct');
+  const cards = closeout.cards.map(cardOf);
+  const corrections = closeout.corrections.map(correctionOf);
+  const names = new Set<string>();
+  const titles = new Set<string>();
+  for (const card of cards) {
+    if (names.has(card.name)) throw new Refusal(`two cards are named ${card.name}: give each card a name of its own`);
+    names.add(card.name);
+    const title = normal(titleOf(card));
+    if (titles.has(title)) throw new Refusal(`two cards are titled "${title}": file one card per correction`);
+    titles.add(title);
+    if (!corrections.some((c) => c.card === card.name))
+      throw new Refusal(`the card ${card.name} has no entry in \`corrections\`: add one, its card the card's name, with its kind`);
+  }
+  const seen = new Set<string>();
+  for (const c of corrections) {
+    if (!names.has(c.card))
+      throw new Refusal(`a correction names the card ${JSON.stringify(c.card)}, which \`cards\` does not hold: name a card of the list`);
+    if (seen.has(c.card)) throw new Refusal(`two corrections name the card ${c.card}: give each card one`);
+    seen.add(c.card);
+  }
+  return { cards, corrections };
+}
+
+/**
+ * The titles of the cards in the run's factory's inbox, as `nemia get cards -n <factory>` serves them, compared as `normal` makes them.
+ * @param factory The run's factory, whose inbox a card is filed in.
+ */
+function inboxTitles(factory: string) {
+  const ran = spawnSync('nemia', ['get', 'cards', '-n', factory, '-o', 'json'], {
     cwd: process.env.WF_WORKSPACE || process.cwd(),
     encoding: 'utf8',
     timeout: 60_000,
@@ -303,50 +335,11 @@ function inboxTitles() {
   });
   if (ran.status !== 0)
     throw new Refusal(
-      `nemia get cards -A failed (${ran.error?.message ?? `exit ${ran.status}`}): ${(ran.stderr ?? '').trim()}; ` +
-        'no card was filed, and the check run again files them once it answers',
+      `nemia get cards -n ${factory} failed (${ran.error?.message ?? `exit ${ran.status}`}): ${(ran.stderr ?? '').trim()}; ` +
+        'the titles already filed are not known, so run the check again once it answers',
     );
   const served = JSON.parse(ran.stdout || '{}') as { items?: { spec?: { body?: string }; status?: { title?: string } }[] };
   return new Set((served.items ?? []).map((card) => normal(card.status?.title ?? firstLine(card.spec?.body ?? '')))) satisfies Set<string>;
-}
-
-/** The card's text as `nemia inbox add` files it: its title first, then the correction, the evidence and who filed it. */
-const textOf = (card: Card, { period, against }: { period: Period; against: Period }) =>
-  [
-    card.title.trim(),
-    '',
-    `Correction (${card.kind})${card.agent.trim() ? `, for ${card.agent.trim()}` : ''}: ${card.correction.trim()}`,
-    '',
-    ...skillText(card),
-    `Evidence, ${period.from} to ${period.to} against ${against.from} to ${against.to}: ${card.evidence.trim()}`,
-    '',
-    `Filed by Argus in run ${process.env.WF_RUN || '(no run)'}.`,
-    '',
-  ].join('\n');
-
-/**
- * The lines a skill card adds to its text: the skill, where it goes, when to load it, what it covers, its signs and what it
- * retires; none for another kind.
- */
-function skillText(card: Card) {
-  if (!SKILL_KINDS.some((k) => k === card.kind)) return [];
-  const { skill } = card;
-  const lines =
-    card.kind === 'new-skill'
-      ? [
-          `Skill: ${skill.name}, to go in the ${skill.where}'s skills, for ${skill.steps.join(', ')}.`,
-          `Load it when: ${skill.load}`,
-          `It covers: ${skill.covers.join('; ')}.`,
-          `Signs: ${skill.signs.map((s) => `${s.kind} "${s.key}" on ${s.step}`).join('; ')}.`,
-          ...(skill.retires ? [`Retire with it: ${skill.retires}.`] : []),
-        ]
-      : [
-          `Skill: ${skill.name}, offered and loaded by no step in the skill window.`,
-          ...(skill.written === 'vendored'
-            ? ['The factory did not write it. Take it off offer; do not change its text.']
-            : ['The factory wrote it: take it off offer, or remove it.']),
-        ];
-  return [...lines, 'To keep it, add it to the factory parameter keptSkills.', ''];
 }
 
 /**
@@ -410,26 +403,6 @@ function runFactory() {
   return namespace;
 }
 
-/**
- * The labels each card is filed with, checked whole before any is filed: a card's own, held to the rules, where there are rules and it
- * is filed for this run's factory; none otherwise, with the reason said where it gave some.
- */
-function labelsOf(cards: readonly Card[], rules: readonly LabelRule[]) {
-  const ours = rules.length ? runFactory() : null;
-  return cards.map((card, i) => {
-    if (!rules.length) return { labels: [], dropped: 'the factory names no label rules' };
-    if (card.factory.trim() !== ours)
-      return { labels: [], dropped: `its factory, ${card.factory.trim()}, is not ${ours}, whose rules these are` };
-    const checked = labelsChecked(card.labels, rules);
-    if (checked.kind === 'refused')
-      throw new Refusal(
-        `card #${i + 1}, "${card.title.trim()}": ${checked.label < 0 ? 'its labels' : `its label ${JSON.stringify(card.labels[checked.label])}`}: ${WHY_NOT[checked.reason]} ` +
-          `(the rules: ${rules.map((r) => `${r.key}=${r.value}:${r.label}`).join(' ')})`,
-      );
-    return { labels: Object.entries(checked.labels).map(([k, v]) => `${k}=${v}`), dropped: null };
-  });
-}
-
 /** `nemia stats --json` of `factory` over the skill window, as `skill-cards.ts` reads it; refuses where the read fails. */
 function statsOf(factory: string, window: Period) {
   const ran = spawnSync('nemia', ['stats', '--json', '--factory', factory, '--from', window.from, '--to', window.to], {
@@ -445,71 +418,62 @@ function statsOf(factory: string, window: Period) {
   return JSON.parse(ran.stdout || '{}') as SkillStats;
 }
 
-/**
- * Holds each skill card to the stats of the factory it is filed for over the window (`skillCardVerdict`); refuses the first
- * that breaks it.
- */
-function checkSkillCards(cards: readonly Card[], window: Period, options: Options) {
-  const stats = new Map<string, SkillStats>();
-  cards.forEach((card, i) => {
-    if (!SKILL_KINDS.some((k) => k === card.kind)) return;
-    const factory = card.factory.trim();
-    if (!stats.has(factory)) stats.set(factory, statsOf(factory, window));
-    const facts = skillCardFacts(card.kind as 'new-skill' | 'retire-skill', card.skill, stats.get(factory) ?? {}, options.kept);
-    const verdict = skillCardVerdict(facts, options.signRuns);
-    if (verdict.kind === 'refused')
+/** Refuses the first card whose labels break the rules, or whose title the factory's inbox already holds. */
+function checkCards(cards: readonly Card[], rules: readonly LabelRule[], factory: string) {
+  const there = inboxTitles(factory);
+  for (const [i, card] of cards.entries()) {
+    const title = titleOf(card);
+    if (there.has(normal(title)))
+      throw new Refusal(`card #${i + 1}, "${title}": the inbox already holds a card of that title: drop it, or title it as what it adds`);
+    const checked = labelsChecked(card.labels, rules);
+    if (checked.kind === 'refused')
       throw new Refusal(
-        `card #${i + 1}, "${card.title.trim()}": ${SKILL_WHY[verdict.reason]} (${options.signRuns} runs, ${options.windowDays} days)`,
+        `card #${i + 1}, "${title}": ${checked.label < 0 ? 'its labels' : `its label ${JSON.stringify(card.labels[checked.label])}`}: ${WHY_NOT[checked.reason]} ` +
+          `(the rules: ${rules.map((r) => `${r.key}=${r.value}:${r.label}`).join(' ') || 'none'})`,
       );
-  });
+  }
 }
 
-/** Files `card` with `labels` through `nemia inbox add`, from a file in `dir`; refuses, naming the card, when the command fails. */
-function file(card: Card, labels: readonly string[], text: string, dir: string, i: number) {
-  const at = path.join(dir, `card-${i + 1}.md`);
-  fs.writeFileSync(at, text);
-  const args = ['inbox', 'add', at, '--workflow', card.workflow.trim(), '--factory', card.factory.trim()];
-  const ran = spawnSync('nemia', [...args, ...labels.flatMap((l) => ['--label', l])], {
-    cwd: process.env.WF_WORKSPACE || process.cwd(),
-    encoding: 'utf8',
-    timeout: 60_000,
-  });
-  if (ran.status !== 0)
-    throw new Refusal(
-      `card #${i + 1}, "${card.title.trim()}": nemia inbox add failed (${ran.error?.message ?? `exit ${ran.status}`}): ` +
-        `${(ran.stderr ?? '').trim()}; ` +
-        'the cards before it are filed, and the check run again files the rest',
-    );
-  console.log(`nemia janitor: filed ${ran.stdout.split('\n')[0].trim()}`);
+/**
+ * Holds each skill correction to the stats of the factory over the window (`skillCardVerdict`); refuses the first that breaks it.
+ * @param corrections The closeout's corrections.
+ * @param cards The closeout's cards, which name each correction's title.
+ * @param factory The run's factory, whose stats are read once.
+ * @param window The skill window.
+ * @param options What the check line handed.
+ */
+function checkSkillCards(corrections: readonly Correction[], cards: readonly Card[], factory: string, window: Period, options: Options) {
+  let stats: SkillStats | null = null;
+  for (const c of corrections) {
+    if (!c.skill) continue;
+    stats ??= statsOf(factory, window);
+    const facts = skillCardFacts(c.kind as 'new-skill' | 'retire-skill', c.skill, stats, options.kept);
+    const verdict = skillCardVerdict(facts, options.signRuns);
+    if (verdict.kind === 'refused') {
+      const card = cards.find((x) => x.name === c.card);
+      throw new Refusal(
+        `card ${c.card}, "${card ? titleOf(card) : ''}": ${SKILL_WHY[verdict.reason]} (${options.signRuns} runs, ${options.windowDays} days)`,
+      );
+    }
+  }
 }
 
-/** Checks the closeout, then, unless asked only to check, files each card the inbox has no title of. */
+/** Checks the closeout whole, and writes nothing. */
 function main() {
-  const asked = process.argv[2] === 'check' || process.argv[2] === 'file' ? process.argv[2] : null;
-  const args = asked ? process.argv.slice(3) : process.argv.slice(2);
-  const closeout = readCloseout(args[0]);
-  const options = optionsOf(args.slice(1));
-  const { rules } = options;
+  if (process.argv[2] !== 'check')
+    throw new Refusal(
+      'the first word is check: type `node cards.ts check <closeout> --labels "<rules>" --sign-runs <n> --skill-window-days <n> --kept "<names>"`',
+    );
+  const closeout = readCloseout(process.argv[3]);
+  const options = optionsOf(process.argv.slice(4));
   const periods = checkPeriods(closeout);
   const window = checkWindow(closeout, options.windowDays, periods.period.to);
-  const cards = cardsOf(closeout);
-  if (!cards.length) return console.log('nemia janitor: Argus proposed no correction, so no card is filed');
-  const labelled = labelsOf(cards, rules);
-  checkSkillCards(cards, window, options);
-  if (asked === 'check') return console.log(`nemia janitor: ${cards.length} card(s) checked, each fit to file`);
-  const there = inboxTitles();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nemia-janitor-'));
-  try {
-    cards.forEach((card, i) => {
-      if (there.has(normal(card.title))) return console.log(`nemia janitor: already in the inbox: ${card.title.trim()}`);
-      const { labels, dropped } = labelled[i];
-      file(card, labels, textOf(card, periods), dir, i);
-      if (dropped && (card.labels.length || rules.length))
-        console.log(`nemia janitor: "${card.title.trim()}" is filed with no labels: ${dropped}`);
-    });
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
+  const { cards, corrections } = cardsOf(closeout);
+  if (!cards.length) return console.log('nemia janitor: Argus proposed no correction, so no card is to be filed');
+  const factory = runFactory();
+  checkCards(cards, options.rules, factory);
+  checkSkillCards(corrections, cards, factory, window, options);
+  console.log(`nemia janitor: ${cards.length} card(s) checked, each fit to file`);
 }
 
 if (import.meta.main) {

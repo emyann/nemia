@@ -1,32 +1,35 @@
 /**
- * `node groom.ts <closeout.json>` — the janitor's verdicts on the inbox's cards, checked and turned into a report a person reads at
- * Argus's gate and a plan the run acts on once they approve (`clean.ts`); it changes no card.
+ * `node groom.ts <closeout.json>` — the janitor's verdicts on the inbox's cards, checked against the lists Argus signed off with and turned
+ * into a report a person reads at Argus's gate. The run's card nodes act on the lists once they approve (`remove-cards`, `card: delete`
+ * over `remove`; `amend-cards`, `card: patch` over `amend`); this check writes no card and no plan.
  *
- * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read) and its `verdicts`, one per card in
+ * Takes the path of Argus's closeout, flat (`WF_CLOSEOUT`): its `period` (`to`, the last day read), its `verdicts`, one per card in
  * play, each a `card` by its name, a `verdict` (`done`, `replaced`, `stale` or `standing`), its `why`, the `commit` that landed a done
  * card's work, what replaced a replaced one (`by`), and a stale one's `facts`, each what the card says (`was`), what is true now (`now`)
- * and why. It grooms the cards of the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a
- * card of another factory being neither judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in
- * `WF_WORKSPACE`, each read bounded at 64 MiB of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes
- * anything. Then, under `WF_ARTIFACTS`, it writes `groom/<card>.json` for each stale card, the card as `nemia get cards/<card> -o json`
- * served it with each fact's `was` replaced by its `now` in its body and its `status` dropped, `groom.md`, every verdict with what
- * approval does to it (a done or replaced card is removed, a stale one amended), and `groom/plan.json`, `{ namespace, to, actions }`:
- * for each done, replaced or stale card in play its `card`, `verdict`, the `resourceVersion` it was read at, the amended `body` (empty
- * but for a stale card) and the `file` of its amendment (null but for a stale card), so what is acted on is what the person read. It
- * prints a line per done, replaced or stale card, the count of standing ones, and the path of `groom.md`, and exits 0. A verdict on a
- * card no longer in play, or gone, is skipped with a line: a person may have removed it while Argus read. Run again on the same
- * closeout and the same inbox, it writes the same files.
+ * and why; and its `remove` and `amend` lists, each item a card node's `{ name, resourceVersion, body, labels }`. It grooms the cards of
+ * the run's own factory alone: the namespace `nemia get runs/<WF_RUN> -o json` serves the run in, a card of another factory being neither
+ * judged nor asked for. It reads them with `nemia get cards -n <that factory> -o json`, run in `WF_WORKSPACE`, each read bounded at 64 MiB
+ * of output (`OUTPUT_BYTES`), and checks the whole closeout before it writes anything.
  *
- * Exits 1, naming the fix on stderr and writing nothing, when no closeout reached it, it holds no `verdicts` list, a verdict's word is
- * not one of the four, a card has two verdicts, a done card's commit is not on the base (`WF_BASE_REF`, which must be set, `git
- * merge-base --is-ancestor`), a replaced card says nothing replaced it, a stale card has no facts or one `amendment` cannot place, or a
- * card of the run's factory in play filed before the period's last day has no verdict; and when `WF_ARTIFACTS` or `WF_RUN` is unset,
- * the run serves no namespace, or `nemia` fails or prints more than it reads. Whether the
- * factory lands on GitHub or in the checkout, it reads and writes the same: the base is the branch the run's work lands on.
+ * For each card a verdict or a list item names, `listingOf` (proved by `contracts/groom-lists.contract.ts`) holds the lists to the
+ * verdict: a done or replaced card in play is listed once in `remove`, a stale one once in `amend` with the body `amendment` makes of
+ * the card's body as served and his facts, a card no verdict asks an act on in neither, each at the `resourceVersion` the card stands at.
+ * Then, under `WF_ARTIFACTS`, it writes `groom.md`, every verdict with what approval does to it (a done or replaced card is removed, a
+ * stale one amended), and prints a line per done, replaced or stale card, the count of standing ones, and the path of `groom.md`, and
+ * exits 0. A verdict on a card no longer in play, or gone, is skipped with a line: a person may have removed it while Argus read.
+ *
+ * Exits 1, naming the fix on stderr and writing nothing, when no closeout reached it, it holds no `verdicts`, `remove` or `amend` list, a
+ * list item is not what its act needs (a card to remove with a body or labels, one to amend with labels), a verdict's word is not one of
+ * the four, a card has two verdicts, a done card's commit is not on the base (`WF_BASE_REF`, which must be set, `git merge-base
+ * --is-ancestor`), a replaced card says nothing replaced it, a stale card has no facts or one `amendment` cannot place, a card of the run's
+ * factory in play filed before the period's last day has no verdict, or the lists do not hold a card as its verdict asks; and when
+ * `WF_ARTIFACTS` or `WF_RUN` is unset, the run serves no namespace, or `nemia` fails or prints more than it reads. Whether the factory
+ * lands on GitHub or in the checkout, it reads and writes the same: the base is the branch the run's work lands on.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import type { GroomVerdict, Listed, Listing, ListingOf, ListingVerdict } from '../../../contracts/groom-lists.contract.ts';
 
 /** What a card's body says, what is true now, and why. */
 export type Fact = { was: string; now: string; why: string };
@@ -54,6 +57,27 @@ export function amendment(body: string, facts: readonly Fact[]) {
   }
   return { kind: 'amended', body: now } satisfies Amendment;
 }
+
+/**
+ * Whether the lists hold one card as the verdict on it asks: `holds`, or the refusal due, in the order the contract's laws name them.
+ * @param l The card as the check reads it: its verdict, where it is listed, and the versions and body to compare.
+ */
+export const listingOf: ListingOf = (l) => {
+  if (l.listed === 'twice') return 'twice';
+  const asked: Listed = !l.inPlay
+    ? 'nowhere'
+    : l.verdict === 'done' || l.verdict === 'replaced'
+      ? 'remove'
+      : l.verdict === 'stale'
+        ? 'amend'
+        : 'nowhere';
+  if (l.listed === 'nowhere') return asked === 'nowhere' ? 'holds' : 'unlisted';
+  if (asked === 'nowhere') return 'unasked';
+  if (l.listed !== asked) return 'misplaced';
+  if (l.versionRead !== l.versionNow) return 'moved';
+  if (l.listed === 'amend' && !l.bodyAsFacts) return 'body';
+  return 'holds';
+};
 
 /** A verdict's word. */
 const VERDICTS = ['done', 'replaced', 'stale', 'standing'] as const;
@@ -211,14 +235,125 @@ function checkLanded(verdicts: readonly Verdict[]) {
   }
 }
 
-/** The stale card `v`, amended, as `nemia apply -f` reads it: refuses a fact `amendment` cannot place. */
-function amended(v: Verdict, namespace: string) {
-  const served = nemia(['get', `cards/${v.card}`, '-n', namespace, '-o', 'json']) as Served;
-  const result = amendment(served.spec.body ?? '', v.facts);
-  if (result.kind === 'refused')
-    throw new Refusal(`the card ${v.card} is stale, and its fact #${result.fact + 1} cannot be placed: ${WHY_NOT[result.reason]}`);
-  const { status: _status, ...object } = served;
-  return { ...object, spec: { ...served.spec, body: result.body } };
+/** One item of Argus's `remove` or `amend` list, as a card node reads it. */
+type Item = { name: string; resourceVersion: string | null; body: string | null; labels: string[] };
+
+/** What each list asks of its items: a card to remove carries no body and no labels, one to amend carries a body and no labels. */
+const LISTS = { remove: 'no body and no labels', amend: 'its whole body and no labels' } as const;
+
+/** The closeout's list `key`, each item checked as the card node reads it; refuses a missing list and an item the act cannot use. */
+function itemsOf(closeout: Record<string, unknown>, key: keyof typeof LISTS) {
+  const list = closeout[key];
+  if (!Array.isArray(list))
+    throw new Refusal(
+      `the closeout names no \`${key}\` list: sign off with one, empty when no card is to be ${key === 'remove' ? 'removed' : 'amended'}`,
+    );
+  return list.map((value, i) => {
+    const c = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
+    const at = `\`${key}\` item #${i + 1}`;
+    if (typeof c.name !== 'string' || !c.name.trim())
+      throw new Refusal(`${at} names no card: give the card's name, as nemia get cards lists it`);
+    if (typeof c.resourceVersion !== 'string' || !c.resourceVersion)
+      throw new Refusal(`${at}, ${c.name}: give the resourceVersion you read the card at, as nemia get cards -o json serves it`);
+    if (!Array.isArray(c.labels) || c.labels.length)
+      throw new Refusal(`${at}, ${c.name}: a card to ${key} carries ${LISTS[key]}: give labels as []`);
+    if (key === 'remove' && c.body !== null)
+      throw new Refusal(`${at}, ${c.name}: a card to remove carries ${LISTS.remove}: give body as null`);
+    if (key === 'amend' && (typeof c.body !== 'string' || !c.body.trim()))
+      throw new Refusal(`${at}, ${c.name}: a card to amend carries ${LISTS.amend}: write the card's body with each fact applied`);
+    return { name: c.name.trim(), resourceVersion: c.resourceVersion, body: c.body as string | null, labels: [] } satisfies Item;
+  });
+}
+
+/** The first line at which `given` is not `wanted`, 1-based, and what each says there. */
+function firstDifference(given: string, wanted: string) {
+  const a = given.split('\n');
+  const b = wanted.split('\n');
+  const at = a.findIndex((line, i) => line !== b[i]);
+  const i = at < 0 ? b.length : at;
+  return `line ${i + 1}: you wrote ${JSON.stringify(a[i] ?? '(nothing)')}, and the facts applied give ${JSON.stringify(b[i] ?? '(nothing)')}`;
+}
+
+/** What each refusal of `listingOf` asks of Argus. */
+const WHY_LISTED: Record<Exclude<ListingVerdict, 'holds'>, string> = {
+  twice: 'is listed more than once: list a card once, in the one list its verdict asks',
+  unasked:
+    'is listed, and its verdict asks no act on it (a card is removed only when done or replaced, amended only when stale, and only while in play): take it out of the lists',
+  unlisted: 'has a verdict that asks an act, and is in neither list: list a done or replaced card in `remove`, a stale one in `amend`',
+  misplaced: 'is in the wrong list for its verdict: a done or replaced card goes in `remove`, a stale one in `amend`',
+  moved:
+    'was written since you read it, so the version you give is not the one it stands at: read it again with nemia get cards -o json, and judge it again',
+  body: 'is amended with a body that is not its facts applied: write the body as it is now with each fact placed, and nothing else changed',
+};
+
+/** The facts of a stale card in play applied to its body as served: its amended body, or the refusal of the first fact it cannot place. */
+function appliedFacts(name: string, verdict: Verdict | undefined, card: Served | undefined, namespace: string) {
+  if (!card || card.status?.inPlay !== true || verdict?.verdict !== 'stale') return null;
+  const whole = nemia(['get', `cards/${name}`, '-n', namespace, '-o', 'json']) as Served;
+  const facts = amendment(whole.spec.body ?? '', verdict.facts);
+  if (facts.kind === 'refused')
+    throw new Refusal(`the card ${name} is stale, and its fact #${facts.fact + 1} cannot be placed: ${WHY_NOT[facts.reason]}`);
+  return facts.body;
+}
+
+/**
+ * Holds the lists to the verdict on one card: `listingOf`'s word, and the refusal due where it is not `holds`.
+ * @param name The card's name.
+ * @param verdict Argus's verdict on it, if any.
+ * @param card The card as served in the run's factory, if it is there.
+ * @param wanted The body the verdict's facts make of the card, where it is stale and in play.
+ * @param items The items of both lists that name it, each with the list it is in.
+ */
+function checkListed(
+  name: string,
+  verdict: Verdict | undefined,
+  card: Served | undefined,
+  wanted: string | null,
+  items: { remove: readonly Item[]; amend: readonly Item[] },
+) {
+  const { remove, amend } = items;
+  const listed: Listed = remove.length + amend.length > 1 ? 'twice' : remove.length ? 'remove' : amend.length ? 'amend' : 'nowhere';
+  const given = (amend[0]?.body ?? '').trimEnd();
+  const listing = {
+    verdict: (verdict?.verdict ?? 'none') satisfies GroomVerdict,
+    inPlay: card?.status?.inPlay === true,
+    listed,
+    versionRead: (remove[0] ?? amend[0])?.resourceVersion ?? '',
+    versionNow: card?.metadata.resourceVersion ?? '',
+    bodyAsFacts: wanted !== null && listed === 'amend' && given === wanted.trimEnd(),
+  } satisfies Listing;
+  const result = listingOf(listing);
+  if (result === 'holds') return;
+  const detail = result === 'body' && wanted !== null ? ` (${firstDifference(given, wanted.trimEnd())})` : '';
+  throw new Refusal(`the card ${name} ${WHY_LISTED[result]}${detail}`);
+}
+
+/**
+ * Holds the lists to the verdicts, card by card, and refuses the first card they do not hold.
+ * @param verdicts The closeout's verdicts.
+ * @param lists Argus's `remove` and `amend` items.
+ * @param served The factory's cards, by name.
+ * @param namespace The run's factory.
+ */
+function checkLists(
+  verdicts: readonly Verdict[],
+  lists: { remove: readonly Item[]; amend: readonly Item[] },
+  served: ReadonlyMap<string, Served>,
+  namespace: string,
+) {
+  const wanted = new Map(verdicts.map((v) => [v.card, appliedFacts(v.card, v, served.get(v.card), namespace)]));
+  const named = [...verdicts.map((v) => v.card), ...lists.remove.map((i) => i.name), ...lists.amend.map((i) => i.name)];
+  for (const name of [...new Set(named)].sort())
+    checkListed(
+      name,
+      verdicts.find((v) => v.card === name),
+      served.get(name),
+      wanted.get(name) ?? null,
+      {
+        remove: lists.remove.filter((i) => i.name === name),
+        amend: lists.amend.filter((i) => i.name === name),
+      },
+    );
 }
 
 /** What approval does to a card judged `verdict`, none for a standing one. */
@@ -234,7 +369,7 @@ function section(v: Verdict, card: Served, does: string | null) {
   return lines.join('\n');
 }
 
-/** Checks the closeout whole, then writes the amended cards and the report, and prints what to type. */
+/** Checks the closeout whole, then holds the lists to the verdicts and writes the report. */
 function main() {
   const closeout = readCloseout(process.argv[2]);
   const to = lastDay(closeout);
@@ -254,44 +389,30 @@ function main() {
     throw new Refusal(
       `no verdict on ${unjudged.join(', ')}, in play before ${to}: give every card in play a verdict, standing where none moved`,
     );
+  const lists = { remove: itemsOf(closeout, 'remove'), amend: itemsOf(closeout, 'amend') };
+  checkLists(verdicts, lists, served, namespace);
   const acted = verdicts.filter((v) => inPlay(v.card));
-  const dir = path.resolve(artifacts, 'groom');
-  const amendments = new Map(acted.filter((v) => v.verdict === 'stale').map((v) => [v.card, amended(v, namespace)]));
-
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(dir, { recursive: true });
   const sections: string[] = [];
-  const actions: { card: string; verdict: string; resourceVersion: string; body: string; file: string | null }[] = [];
   for (const v of acted) {
+    const card = served.get(v.card) as Served;
     if (v.verdict === 'standing') {
-      sections.push(section(v, served.get(v.card) as Served, null));
+      sections.push(section(v, card, null));
       continue;
     }
-    const card = served.get(v.card) as Served;
-    const amendment = amendments.get(v.card);
-    const file = amendment ? `${v.card}.json` : null;
-    if (amendment && file) fs.writeFileSync(path.join(dir, file), `${JSON.stringify(amendment, null, 2)}\n`);
-    actions.push({
-      card: v.card,
-      verdict: v.verdict,
-      resourceVersion: card.metadata.resourceVersion ?? '',
-      body: amendment?.spec.body ?? '',
-      file,
-    });
     sections.push(section(v, card, DOES[v.verdict]));
     console.log(`nemia groom: ${v.card} is ${v.verdict}: ${DOES[v.verdict].toLowerCase()}`);
   }
-  fs.writeFileSync(path.join(dir, 'plan.json'), `${JSON.stringify({ namespace, to, actions }, null, 2)}\n`);
   for (const v of verdicts.filter((v) => !inPlay(v.card)))
     console.log(`nemia groom: ${v.card} is no longer in play, so its verdict is skipped`);
   const standing = acted.filter((v) => v.verdict === 'standing').length;
+  fs.mkdirSync(artifacts, { recursive: true });
   const report = path.resolve(artifacts, 'groom.md');
   fs.writeFileSync(
     report,
     [
       `# The inbox groomed, to ${to}`,
       '',
-      "Each card in play, with its verdict. Approving this report at Argus's gate removes the cards judged done or replaced and amends the cards judged stale, each only if it has not been written since it was read here. Sending it back changes nothing.",
+      "Each card in play, with its verdict. Approving this report at Argus's gate removes the cards judged done or replaced and amends the cards judged stale, each only if it has not been written since it was read here, and files the new cards. Sending it back changes nothing.",
       '',
       ...sections.flatMap((s) => [s, '']),
     ].join('\n'),

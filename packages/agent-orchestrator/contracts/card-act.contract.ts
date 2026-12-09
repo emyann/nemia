@@ -2,9 +2,7 @@
  * What a card node (`card: create | patch | delete`, `forEach: <step>.<field>`) does to one card of the list a step signed off with
  * (agent-orchestrator, src/card-node/card-act.ts, `cardActOf`): file it, write it, remove it, or skip it and why. Pure: the node reads
  * the card as the store holds it now — there or not, the run's own or not, started (a run holds its claim unreleased,
- * contracts/card-claim.contract.ts) or not, the revision it stands at — hands it with the item to this, and acts on its word. It takes
- * over the generic part of sdlc's janitor's judgement (packages/templates/contracts/clean.contract.ts), which the janitor's own part
- * removes.
+ * contracts/card-claim.contract.ts) or not, the revision it stands at — hands it with the item to this, and acts on its word.
  *
  * Level-triggered: the node carries nothing between passes. A card it filed reads as there under the name the run, the node and the item
  * give it (`filed`), one it wrote reads as the patch already (`patched`), and one it removed reads as gone, so a pass run again on the

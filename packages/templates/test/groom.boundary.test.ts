@@ -1,8 +1,9 @@
 /**
  * sdlc's janitor's groom (`workflows/janitor/groom.ts`), driven as Argus's check drives it: `node groom.ts <closeout>`, in the served
- * world `cards.boundary.test.ts` files in (`janitor-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose `main` is the base
- * (`WF_BASE_REF`) and a scratch `WF_ARTIFACTS`. The subject is the card really served and really written back by `nemia apply -f`: the
- * check writes the amended card and the report, changes no card, and each refusal writes nothing. A refusal is held by its exit and by
+ * world `cards.boundary.test.ts` checks in (`janitor-world.ts`), with a scratch git repository as `WF_WORKSPACE` whose `main` is the base
+ * (`WF_BASE_REF`) and a scratch `WF_ARTIFACTS`. The subject is the card really served, at the version it stands at: the check holds
+ * Argus's `remove` and `amend` lists to his verdicts, writes the report alone, changes no card, and each refusal writes nothing.
+ * A refusal is held by its exit and by
  * what it wrote, never by its words.
  */
 import { test } from 'vitest';
@@ -13,7 +14,6 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { SDLC } from './template.ts';
 import { inbox, janitorRun as groomWorld, typed } from './janitor-world.ts';
-import { cardText, plantCard } from 'agent-orchestrator/testing';
 
 type Card = { metadata: { resourceVersion: string } };
 
@@ -69,7 +69,10 @@ const verdict = (card: string, word: string, over: Record<string, unknown> = {})
 /** A closeout with `fields` over the period, written to a scratch file: its path. */
 function closeoutFile(fields: Record<string, unknown>) {
   const file = path.join(scratch('nemia-groom-closeout-'), 'closeout.json');
-  fs.writeFileSync(file, JSON.stringify({ outcome: 'done', summary: 's', report: '# r', cards: [], ...PERIOD, ...fields }));
+  fs.writeFileSync(
+    file,
+    JSON.stringify({ outcome: 'done', summary: 's', report: '# r', cards: [], remove: [], amend: [], ...PERIOD, ...fields }),
+  );
   return file;
 }
 
@@ -94,8 +97,26 @@ const written = (artifacts: string) =>
   );
 
 const STALE_BODY = 'Move the reads to src/old.ts\n\nThe verb is `wf get runs`, at line 12.\n';
+const AMENDED_BODY = 'Move the reads to src/new.ts\n\nThe verb is `nemia get runs`, at line 12.';
 
-test('the groom writes the amended card and the report, changes no card, and the person applies the amendment by one command', async (t) => {
+/** The version `nemia get cards/<name>` serves the card at in the world `env`. */
+const versionOf = (env: NodeJS.ProcessEnv, name: string) =>
+  (JSON.parse(typed(env, ['get', `cards/${name}`, '-n', 'acme', '-o', 'json']).out) as Card).metadata.resourceVersion;
+
+/** An item of Argus's `remove` list at `version`, or of his `amend` list where a `body` is given. */
+const item = (name: string, version: string, body: string | null = null, labels: string[] = []) => ({
+  name,
+  resourceVersion: version,
+  body,
+  labels,
+});
+
+const FACTS = [
+  { was: 'src/old.ts', now: 'src/new.ts', why: 'moved' },
+  { was: '`wf get runs`', now: '`nemia get runs`', why: 'renamed' },
+];
+
+test("the groom holds Argus's lists to his verdicts, writes only the report, and changes no card", async (t) => {
   const { env, root, wf } = await groomWorld(t);
   const { dir: repo, onBase } = repository();
   const artifacts = scratch('nemia-groom-artifacts-');
@@ -106,60 +127,28 @@ test('the groom writes the amended card and the report, changes no card, and the
   const before = inbox(root);
   const closeout = closeoutFile({
     verdicts: [
-      verdict('move-the-reads-st4l', 'stale', {
-        facts: [
-          { was: 'src/old.ts', now: 'src/new.ts', why: 'moved' },
-          { was: '`wf get runs`', now: '`nemia get runs`', why: 'renamed' },
-        ],
-      }),
+      verdict('move-the-reads-st4l', 'stale', { facts: FACTS }),
       verdict('land-the-thing-d0n3', 'done', { commit: onBase }),
       verdict('an-old-idea-r3pl', 'replaced', { by: 'the card new-idea-x1y2' }),
       verdict('still-good-st4n', 'standing'),
     ],
+    remove: [
+      item('land-the-thing-d0n3', versionOf(env, 'land-the-thing-d0n3')),
+      item('an-old-idea-r3pl', versionOf(env, 'an-old-idea-r3pl')),
+    ],
+    amend: [item('move-the-reads-st4l', versionOf(env, 'move-the-reads-st4l'), `${AMENDED_BODY}\n`)],
   });
 
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
   assert.deepEqual(inbox(root), before, 'no card is changed or removed');
   const files = written(artifacts);
-  assert.deepEqual(Object.keys(files), ['groom.md', path.join('groom', 'move-the-reads-st4l.json'), path.join('groom', 'plan.json')]);
-  const amended = JSON.parse(files[path.join('groom', 'move-the-reads-st4l.json')]);
-  assert.equal(
-    amended.spec.body,
-    'Move the reads to src/new.ts\n\nThe verb is `nemia get runs`, at line 12.',
-    'the body as served, amended',
-  );
-  assert.equal(amended.status, undefined, 'the status is the server’s, and dropped');
-  const plan = JSON.parse(files[path.join('groom', 'plan.json')]);
-  const versionOf = (name: string) =>
-    (JSON.parse(typed(env, ['get', `cards/${name}`, '-n', 'acme', '-o', 'json']).out) as Card).metadata.resourceVersion;
-  assert.deepEqual(plan, {
-    namespace: 'acme',
-    to: PERIOD.period.to,
-    actions: [
-      {
-        card: 'move-the-reads-st4l',
-        verdict: 'stale',
-        resourceVersion: versionOf('move-the-reads-st4l'),
-        body: amended.spec.body,
-        file: 'move-the-reads-st4l.json',
-      },
-      { card: 'land-the-thing-d0n3', verdict: 'done', resourceVersion: versionOf('land-the-thing-d0n3'), body: '', file: null },
-      { card: 'an-old-idea-r3pl', verdict: 'replaced', resourceVersion: versionOf('an-old-idea-r3pl'), body: '', file: null },
-    ],
-  });
+  assert.deepEqual(Object.keys(files), ['groom.md'], 'only the report is written');
   assert.ok(files['groom.md'].includes('still-good-st4n'), 'a standing card is reported');
-  assert.equal(ran.out.match(/still-good-st4n/g), null, 'a standing card is acted on by nothing');
 
   const again = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(again.code, 0, again.err);
-  assert.deepEqual(written(artifacts), files, 'the check run again writes the same files');
-
-  const applied = typed(env, ['apply', '-f', path.join(artifacts, 'groom', 'move-the-reads-st4l.json')]);
-  assert.equal(applied.code, 0, applied.err);
-  const card = inbox(root)['move-the-reads-st4l.md'];
-  assert.ok(card.trimEnd().endsWith('Move the reads to src/new.ts\n\nThe verb is `nemia get runs`, at line 12.'), card);
-  assert.ok(card.includes('factory: acme') && card.includes('workflow: build'), 'its frontmatter is kept');
+  assert.deepEqual(written(artifacts), files, 'the check run again writes the same file');
 });
 
 test('the groom reads a factory’s listing past 1 MiB, the most Node reads from a child by default', async (t) => {
@@ -172,22 +161,6 @@ test('the groom reads a factory’s listing past 1 MiB, the most Node reads from
   assert.equal(ran.code, 0, ran.err);
   const report = fs.readFileSync(path.join(artifacts, 'groom.md'), 'utf8');
   for (const name of names) assert.ok(report.includes(name), `the report names ${name}`);
-});
-
-test('REFUSED: an amendment applied after the card was edited by hand exits 1 and leaves the edit', async (t) => {
-  const { env, root, wf } = await groomWorld(t);
-  const { dir: repo } = repository();
-  const artifacts = scratch('nemia-groom-artifacts-');
-  plant(root, 'move-the-reads-st4l', STALE_BODY);
-  const closeout = closeoutFile({
-    verdicts: [verdict('move-the-reads-st4l', 'stale', { facts: [{ was: 'src/old.ts', now: 'src/new.ts', why: 'moved' }] })],
-  });
-  assert.equal(run(env, wf, repo, artifacts, [closeout]).code, 0);
-  const edited = (cardText(root, 'move-the-reads-st4l') ?? '').replace('Move the reads', 'Move every read');
-  plantCard(root, 'move-the-reads-st4l', edited, LONG_AGO.toISOString());
-  const applied = typed(env, ['apply', '-f', path.join(artifacts, 'groom', 'move-the-reads-st4l.json')]);
-  assert.equal(applied.code, 1, `${applied.out}${applied.err}`);
-  assert.equal(cardText(root, 'move-the-reads-st4l'), edited);
 });
 
 test('a verdict on a card no longer in play, or of another factory, is skipped; another factory’s cards and a card filed on the period’s last day may have none', async (t) => {
@@ -208,7 +181,110 @@ test('a verdict on a card no longer in play, or of another factory, is skipped; 
   const ran = run(env, wf, repo, artifacts, [closeout]);
   assert.equal(ran.code, 0, ran.err);
   assert.ok(ran.out.includes('gone-away-g0n3') && ran.out.includes('pipao-idea-p1p0'), 'each skipped verdict is said');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(artifacts, 'groom', 'plan.json'), 'utf8')).actions, [], 'nothing to act on');
+  assert.deepEqual(Object.keys(written(artifacts)), ['groom.md']);
+  const listed = run(env, wf, repo, scratch('nemia-groom-artifacts-'), [
+    closeoutFile({ verdicts: [verdict('pipao-idea-p1p0', 'replaced', { by: 'nothing' })], remove: [item('pipao-idea-p1p0', '1')] }),
+  ]);
+  assert.equal(listed.code, 1, 'listing a card of another factory is refused');
+});
+
+test('REFUSED: a list that does not say what the verdicts say writes nothing, and changes no card', async (t) => {
+  const { env, root, wf } = await groomWorld(t);
+  const { dir: repo, onBase } = repository();
+  plant(root, 'move-the-reads-st4l', STALE_BODY);
+  plant(root, 'land-the-thing-d0n3', 'Land the thing\n');
+  plant(root, 'still-good-st4n', 'Still good\n');
+  const before = inbox(root);
+  const v = (name: string) => versionOf(env, name);
+  const verdicts = [
+    verdict('move-the-reads-st4l', 'stale', { facts: FACTS }),
+    verdict('land-the-thing-d0n3', 'done', { commit: onBase }),
+    verdict('still-good-st4n', 'standing'),
+  ];
+  const removed = () => item('land-the-thing-d0n3', v('land-the-thing-d0n3'));
+  const amended = (body: string | null = AMENDED_BODY) => item('move-the-reads-st4l', v('move-the-reads-st4l'), body);
+  const rows: Array<{ name: string; remove: unknown; amend: unknown; names: string }> = [
+    { name: 'a done card in neither list', remove: [], amend: [amended()], names: 'land-the-thing-d0n3' },
+    { name: 'a stale card in neither list', remove: [removed()], amend: [], names: 'move-the-reads-st4l' },
+    {
+      name: 'a standing card in remove',
+      remove: [removed(), item('still-good-st4n', v('still-good-st4n'))],
+      amend: [amended()],
+      names: 'still-good-st4n',
+    },
+    {
+      name: 'a stale card in remove',
+      remove: [removed(), item('move-the-reads-st4l', v('move-the-reads-st4l'))],
+      amend: [],
+      names: 'move-the-reads-st4l',
+    },
+    {
+      name: 'a done card in amend',
+      remove: [],
+      amend: [item('land-the-thing-d0n3', v('land-the-thing-d0n3'), 'Land the thing'), amended()],
+      names: 'land-the-thing-d0n3',
+    },
+    {
+      name: 'a card in both lists',
+      remove: [removed(), item('move-the-reads-st4l', v('move-the-reads-st4l'))],
+      amend: [amended()],
+      names: 'move-the-reads-st4l',
+    },
+    { name: 'a card twice in one list', remove: [removed(), removed()], amend: [amended()], names: 'land-the-thing-d0n3' },
+    {
+      name: 'an amendment that is not the facts applied',
+      remove: [removed()],
+      amend: [amended('Move the reads to src/new.ts\n\nThe verb is something else.')],
+      names: 'move-the-reads-st4l',
+    },
+    {
+      name: 'a card to remove that carries a body',
+      remove: [item('land-the-thing-d0n3', v('land-the-thing-d0n3'), 'Land the thing')],
+      amend: [amended()],
+      names: 'land-the-thing-d0n3',
+    },
+    {
+      name: 'a card to amend that carries labels',
+      remove: [removed()],
+      amend: [item('move-the-reads-st4l', v('move-the-reads-st4l'), AMENDED_BODY, ['work=fix'])],
+      names: 'move-the-reads-st4l',
+    },
+    { name: 'no remove list', remove: undefined, amend: [amended()], names: 'remove' },
+    { name: 'no amend list', remove: [removed()], amend: undefined, names: 'amend' },
+  ];
+  for (const row of rows) {
+    const artifacts = scratch('nemia-groom-artifacts-');
+    const ran = run(env, wf, repo, artifacts, [closeoutFile({ verdicts, remove: row.remove, amend: row.amend })]);
+    assert.equal(ran.code, 1, `${row.name}: ${ran.out}${ran.err}`);
+    assert.doesNotMatch(ran.err, /^\s+at /m, `${row.name}: a refusal, not a crash`);
+    assert.ok(ran.err.includes(row.names), `${row.name}: it names ${row.names}`);
+    assert.deepEqual(written(artifacts), {}, `${row.name}: nothing is written`);
+  }
+  assert.deepEqual(inbox(root), before);
+});
+
+test('REFUSED: a card written after Argus read its version is refused, whichever act is listed', async (t) => {
+  const { env, root, wf } = await groomWorld(t);
+  const { dir: repo, onBase } = repository();
+  plant(root, 'move-the-reads-st4l', STALE_BODY);
+  plant(root, 'land-the-thing-d0n3', 'Land the thing\n');
+  const read = { stale: versionOf(env, 'move-the-reads-st4l'), done: versionOf(env, 'land-the-thing-d0n3') };
+  plant(root, 'move-the-reads-st4l', `${STALE_BODY}Edited by hand.\n`);
+  plant(root, 'land-the-thing-d0n3', 'Land the thing, edited\n');
+  const edited = inbox(root);
+  const verdicts = [verdict('move-the-reads-st4l', 'stale', { facts: FACTS }), verdict('land-the-thing-d0n3', 'done', { commit: onBase })];
+  const stale = item('move-the-reads-st4l', read.stale, `${AMENDED_BODY}\nEdited by hand.`);
+  const gone = item('land-the-thing-d0n3', read.done);
+  for (const [name, remove, amend] of [
+    ['a done card', [gone], [item('move-the-reads-st4l', versionOf(env, 'move-the-reads-st4l'), `${AMENDED_BODY}\nEdited by hand.`)]],
+    ['a stale card', [item('land-the-thing-d0n3', versionOf(env, 'land-the-thing-d0n3'))], [stale]],
+  ] as const) {
+    const artifacts = scratch('nemia-groom-artifacts-');
+    const ran = run(env, wf, repo, artifacts, [closeoutFile({ verdicts, remove, amend })]);
+    assert.equal(ran.code, 1, `${name}: ${ran.out}${ran.err}`);
+    assert.deepEqual(written(artifacts), {}, `${name}: nothing is written`);
+  }
+  assert.deepEqual(inbox(root), edited);
 });
 
 test('REFUSED: each closeout that breaks a rule writes nothing, and changes no card', async (t) => {

@@ -1,8 +1,8 @@
 /**
  * Whether one of the janitor's skill cards may be filed (`skillCardVerdict`, proved by `contracts/skill-cards.contract.ts`), and the
- * facts of one card read off `nemia stats --json` (`skillCardFacts`): `cards.ts` narrows the stats of the factory a card is filed
- * for, over the janitor's skill window, to what one card needs, and hands them here. Pure and never run alone (`node skill-cards.ts`
- * does nothing): `node cards.ts` imports it. The words of a refusal are `cards.ts`'s; this decides which.
+ * facts of one card read off `nemia stats --json` (`skillCardFacts`): `cards.ts check` narrows the stats of the run's factory, over the
+ * janitor's skill window, to what one card needs, and hands them here. Pure and never run alone (`node skill-cards.ts` does nothing):
+ * `node cards.ts` imports it. The words of a refusal are `cards.ts`'s; this decides which.
  */
 import type { Retires, SignFound, SkillCardFacts, SkillCardKind, SkillCardVerdictOf } from '../../../contracts/skill-cards.contract.ts';
 
@@ -74,7 +74,7 @@ function signFound(sign: Sign, stats: SkillStats) {
  * One card's facts, narrowed off the stats of its factory over the skill window.
  * @param kind The card's kind.
  * @param skill The skill the card is about.
- * @param stats `nemia stats --json` of the card's factory over the skill window.
+ * @param stats `nemia stats --json` of the run's factory over the skill window.
  * @param kept The skills the person chose to keep (`keptSkills`).
  */
 export function skillCardFacts(kind: SkillCardKind, skill: SkillOfCard, stats: SkillStats, kept: readonly string[]) {

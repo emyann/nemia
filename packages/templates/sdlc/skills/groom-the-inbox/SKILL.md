@@ -1,6 +1,6 @@
 ---
 name: groom-the-inbox
-description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the janitor's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run removes each done or replaced card and amends each stale one."
+description: "Read each card in play in the inbox against the repository and say, per card, done (the commit on the base that landed it), replaced (the decision or card that did), stale (each fact that moved, what it said and what it says now) or standing, reading closely only what the period touched. For the janitor's step, which proposes and changes no card: once a person approves the verdicts at its gate, the run's card nodes remove each done or replaced card and amend each stale one, skipping a card written since."
 ---
 
 # Groom the inbox
@@ -29,8 +29,8 @@ no longer there. You say which is which; a person decides.
      there once (quote more around it where it is found twice), a `now`, what the repository says now, and a `why`, where it moved. The
      check applies them in order, each to the body as the facts before it left it, and refuses one it cannot place.
    - `standing`: it holds as written.
-   Leave `commit`, `by` and `facts` empty where the verdict takes none.
-6. **Change nothing.** You remove, amend and start no card. The check writes the report; once a person approves it at your gate,
-   the run removes each card you judged done or replaced and amends each one you judged stale by your facts, skipping a card written since. A card filed from your corrections this run
+   Leave `commit`, `by` and `facts` empty where the verdict takes none. List each `done` or `replaced` card in `remove`, and each `stale` card in `amend` with its whole body as you read it and each fact applied, each at the `resourceVersion` `nemia get cards -o json` served when you read it; a standing card is in neither.
+6. **Change nothing.** You remove, amend and start no card. The check holds your lists to your verdicts and writes the report; once a person approves it at your gate,
+   the run's card nodes remove each card you judged done or replaced and amend each one you judged stale by your facts, skipping a card written or started since. A card filed from your corrections this run
    is not in play before the period's last day, and needs no verdict.
 7. **Say the grooming in your report**: how many cards were in play, how many read closely, and each verdict that is not standing.

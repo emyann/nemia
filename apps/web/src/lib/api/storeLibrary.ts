@@ -176,7 +176,7 @@ export const libraryAddsQuery = (factory: string) =>
   });
 
 /** A library item by its kind and its name: what an add is written and taken off by. */
-export type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
+type AddRef = { kind: 'Agent' | 'McpServer'; name: string };
 
 /**
  * The add of `item` to `factory`, named `<kind>.<name>`.

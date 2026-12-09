@@ -1,7 +1,7 @@
 /**
  * The served world the janitor's scripts are driven in (`cards.boundary.test.ts`, `groom.boundary.test.ts`): a scratch store served by
- * the api, `--no-tick`, with `nemia` first on the PATH as a factory has it, the client asking that api, and the factories a card is filed
- * in. Shared by both, so the world is set up one way.
+ * the api, `--no-tick`, with `nemia` first on the PATH as a factory has it, the client asking that api, and the factories the cards
+ * are read in. Shared by both, so the world is set up one way.
  */
 import type { TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -94,7 +94,7 @@ export async function world(t: TestContext) {
   return { env, root: env.WF_ROOT! } satisfies { env: NodeJS.ProcessEnv; root: string };
 }
 
-/** The factories the cards are filed in, each with the workflows it attaches: a card names its factory, which offers its workflow. */
+/** The factories the inbox holds cards of, each with the workflows it attaches: acme is the janitor's own, and pipao another's. */
 const FACTORIES: Readonly<Record<string, readonly string[]>> = { acme: ['build'], pipao: ['intake'] };
 
 /** `nemia` typed in the world `env`, as a person sets the factory up: refused, the test fails with what it said. */

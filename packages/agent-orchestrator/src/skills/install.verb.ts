@@ -19,12 +19,12 @@ import { yourSkillsDir } from '../yours/yours.ts';
 import { skillNameRefusal } from '../agents/agents.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { catalogOfInstall } from './catalog/catalog.ts';
-import type { CatalogHeld } from './catalog.verb.ts';
+import { catalogsHeld, type CatalogHeld } from './catalog.verb.ts';
 import { SkillDoor } from './skill-door.store.ts';
 import { GITHUB, inWork, snapshotted, sourceTypeOf } from './snapshot.store.ts';
 import type { SkillCopied } from './skills.store.ts';
 import { filesChanged, skillFolderIn, skillSourceOf, skillUpdateOf, type FilesChanged } from './install/install.ts';
-import { filesOf, installDigest, skillFoldersIn, stagedSkill, type StagedSkill } from './install.store.ts';
+import { filesOf, installDigest, keyOf, skillFoldersIn, stagedSkill, type StagedSkill } from './install.store.ts';
 
 /**
  * What `skills add`'s handler takes: the source as typed, the skill's name where the source holds several, and the ref where
@@ -34,22 +34,32 @@ export const SkillInstallInput = Schema.Struct({
   source: Schema.String,
   skill: Schema.optionalKey(Schema.String),
   ref: Schema.optionalKey(Schema.String),
+  dryRun: Schema.optionalKey(Schema.Boolean),
+  commit: Schema.optionalKey(Schema.String),
 });
 export type SkillInstallInput = typeof SkillInstallInput.Type;
 
 /** What an install answers: the skill's folder as copied, and what the lock pins of it. */
 export type SkillInstalled = SkillCopied & { readonly install: SkillInstall };
 
+/** What a dry run of an install answers: the skill's name and description, and what the lock would pin of it. */
+export type SkillPlanned = {
+  readonly name: string;
+  readonly description: string | null;
+  readonly installed: ReturnType<typeof installedOfPin>;
+};
+
 /**
  * A skill installed from a source into the store's library: the source read (`skillSourceOf`), its commit fetched, the skill's folder found
  * in it (`skillFolderIn`) and copied whole under its name, and the pin written to the lock. Refused, as `Invalid`, for a
  * source that is none
- * or a fetch the place refused; as `Conflict`, naming `nemia skills update`, for a name the library holds.
+ * or a fetch the place refused; as `Conflict`, naming `nemia skills update`, for a name the library holds, or for a `commit` the ref no
+ * longer names. With `dryRun` every check runs and nothing is written: it answers what the lock would pin (`SkillPlanned`).
  */
-export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
+export const SKILLS_INSTALL: Served<SkillInstalled | SkillPlanned, SkillInstallInput> = {
   ...SKILLS_ADD_WORDS,
   input: SkillInstallInput,
-  handler: ({ source, skill, ref }) =>
+  handler: ({ source, skill, ref, dryRun = false, commit }) =>
     Effect.gen(function* () {
       const root = yield* StoreRoot;
       const read = skillSourceOf(source);
@@ -58,6 +68,12 @@ export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
         Effect.gen(function* () {
           const tree = path.join(work, 'tree');
           const fetched = yield* snapshotted(read.url, ref ?? read.ref, tree);
+          if (commit !== undefined && commit !== fetched.commit)
+            return yield* Effect.fail(
+              new Conflict({
+                message: `${source} is at ${fetched.commit} now, not the ${commit} you looked at: look again, and install the commit you are shown.`,
+              }),
+            );
           const found = skillFolderIn(skillFoldersIn(tree), { path: read.path, skill: skill ?? null });
           if (found.kind === 'refused') return yield* Effect.fail(new Invalid({ message: found.message }));
           const name = found.folder.name;
@@ -67,8 +83,22 @@ export const SKILLS_INSTALL: Served<SkillInstalled, SkillInstallInput> = {
               new Invalid({ message: `${bad} Its SKILL.md names it so: fix its name: line, or install another skill.` }),
             );
           const staged = yield* tried(() => stagedSkill(tree, found.folder, name, path.join(work, 'stage')));
-          const copied = yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), yourSkillsDir(root));
+          const library = yourSkillsDir(root);
+          const there = yield* (yield* SkillDoor).skills.there(SkillName.read(name), library);
+          if (there.kind !== 'none')
+            return yield* Effect.fail(
+              new Conflict({
+                message: `Your library holds a skill named ${name} already: update it with nemia skills update ${name}, or remove it first.`,
+              }),
+            );
           const install = pinOf(read.url, fetched, found.folder.path, staged);
+          if (dryRun)
+            return {
+              name,
+              description: keyOf(path.join(staged.dir, 'SKILL.md'), 'description'),
+              installed: installedOfPin(install, false, yield* catalogsHeld),
+            } satisfies SkillPlanned;
+          const copied = yield* (yield* SkillDoor).skills.copy(SkillName.read(name), path.join(work, 'stage'), yourSkillsDir(root));
           yield* tried(() => recordInstall(root, name, install));
           yield* definitionsSwept();
           return { ...copied, install };
@@ -216,6 +246,16 @@ export function installedOf(home: string, name: string, catalogs: readonly Catal
   if (pin === undefined) return undefined;
   const dir = path.join(yourSkillsDir(home), name);
   const edited = !fs.lstatSync(path.join(dir, 'SKILL.md'), { throwIfNoEntry: false }) || installDigest(filesOf(dir)) !== pin.computedHash;
+  return installedOfPin(pin, edited, catalogs);
+}
+
+/**
+ * What a pin says of a skill, as the board shows it: the same facts a Skill's `status.installed` holds and a dry run's plan shows.
+ * @param pin What the lock pins (or would pin) of the skill.
+ * @param edited Whether the folder in the library differs from what was installed.
+ * @param catalogs The catalogs held, whose repository the pin is matched against.
+ */
+export function installedOfPin(pin: SkillInstall, edited: boolean, catalogs: readonly CatalogHeld[]) {
   const from =
     pin.plugin === undefined
       ? catalogOfInstall(pin.sourceUrl, catalogs)

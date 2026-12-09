@@ -223,6 +223,7 @@ describe('a repository that is not to be trusted: a name that climbs out, a lice
       fs.symlinkSync(secret, path.join(r, 'LICENSE'));
     });
     const made = await runWith(e, SKILLS_INSTALL.handler({ source: repo, skill: 'linked' }));
+    assert.ok('install' in made);
     assert.equal(made.install.license.file, null);
     assert.deepEqual(fs.readdirSync(path.join(LIBRARY, 'linked')), ['SKILL.md']);
   });

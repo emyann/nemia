@@ -134,7 +134,9 @@ export function AddSkillForm({
           pending={plan.kind === 'reading'}
         />
       )}
-      {from !== 'library' && <PlanFacts state={wanted === null ? { kind: 'idle' } : plan} />}
+      {from !== 'library' && (
+        <PlanFacts state={wanted === null ? { kind: 'idle' } : plan} severalHint={from === 'url' && (wanted?.skill ?? '') === ''} />
+      )}
       {(from !== 'library' || skills.length > 0) && <GetsAsked gets={gets} onChange={setGets} />}
       <div className="flex flex-wrap items-center gap-2">
         <CutPress type="submit" data-add-skill-press pending={pending} isDisabled={asked === null}>
@@ -161,7 +163,10 @@ function useAdd(factory: string, onClose: () => void) {
   return useMutation({
     mutationFn: async (added: Added) => {
       if (added.from === 'library') return setSkillGets(factory, added.name, added.gets);
-      const made = await installSkill(added.source);
+      const made = await installSkill(added.source).catch(async (e: unknown) => {
+        await queryClient.invalidateQueries({ queryKey: ['install-plan'] });
+        throw e;
+      });
       try {
         return await setSkillGets(factory, made.metadata.name, added.gets);
       } catch (e) {

@@ -232,6 +232,8 @@ export const FromUrlRefused: Story = {
     await userEvent.type(page.getByRole('textbox', { name: /Source/ }), '/nowhere');
     await userEvent.click(page.getByRole('button', { name: 'Look it up' }));
     await expect(page.getByText(/Nothing could be fetched/)).toBeVisible();
+    await expect(canvasElement.querySelector('[data-add-skill-several]')).not.toBeNull();
+    await userEvent.click(page.getByRole('radio', { name: /Only where named/ }));
     await expect(canvasElement.querySelector('[data-add-skill-press]')).toBeDisabled();
   },
 };

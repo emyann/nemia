@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { SkillGets } from 'objects';
 import type { CatalogTrust, SkillInstallPlan } from 'objects';
 import type { CatalogChoice } from '../../../contracts/skill-add.contract';
-import { CutSelect, CutTextField, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
+import { CopyId, CutSelect, CutTextField, RadioTile, RadioTileGroup, Reading, ReadingLines, TextLink } from '@/components/look';
 import { Refusal } from '@/components/gate/Ask';
 import { TrustTag } from '@/components/library/TrustTag';
 import { Body, Button, Label, Segment, SegmentedButton } from '@/components/ui/ds';
@@ -183,8 +183,9 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
  * What a look at the source found, shown before Add: the source, the commit it will be pinned to, its license and the catalog's trust
  * label, or the api's words where the look was refused.
  * @param props.state Where the look stands.
+ * @param props.severalHint Whether a refusal also says where to name one skill: the look named none, so the source may hold several.
  */
-export function PlanFacts({ state }: { state: PlanState }) {
+export function PlanFacts({ state, severalHint = false }: { state: PlanState; severalHint?: boolean }) {
   if (state.kind === 'idle') return null;
   if (state.kind === 'reading')
     return (
@@ -196,6 +197,11 @@ export function PlanFacts({ state }: { state: PlanState }) {
     return (
       <div data-add-skill-refused>
         <Refusal error={state.error} not="Not found" />
+        {severalHint && (
+          <Body size="small" colorRole="on-surface-variant" className="mt-2" data-add-skill-several>
+            If the source holds several skills, pick one in the Skill field, then look it up again.
+          </Body>
+        )}
       </div>
     );
   const { installed: found, name, description } = state.plan;
@@ -212,8 +218,8 @@ export function PlanFacts({ state }: { state: PlanState }) {
           <span className="text-on-surface-variant"> · {found.ref}</span>
         </Fact>
         <Fact name="Commit">
-          <span className="font-mono" title={found.commit} data-add-skill-commit>
-            {found.commit.slice(0, 7)}
+          <span data-add-skill-commit>
+            <CopyId id={found.commit} of="commit" wrap />
           </span>
         </Fact>
         <Fact name="License">{license ?? 'No license found: check you may use it'}</Fact>

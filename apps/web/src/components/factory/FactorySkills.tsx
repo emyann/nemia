@@ -5,18 +5,24 @@
  * it began with. A skill whose folder is gone reads Missing, with the fix. A skill the factory's home turns off in its own settings is
  * shown with its choice held: the home changes by a proposal, not from here.
  *
+ * A skill is added from the library by the Add box (`AddSkill`), which asks who gets it, and an added row is removed by its Remove; a skill
+ * of the factory's folders appears by itself, has no Remove, and is set to Only where named instead.
+ *
  * It stacks each row when the room is narrow and lays the rows out as a table when it is wide, by the room of its own container.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SkillGets } from 'objects';
-import { Body, Label, Select, SelectItem, Skeleton, Tag } from '@/components/ui/ds';
-import { CutFrame, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
+import { useState } from 'react';
+import { Body, Button, Label, Select, SelectItem, Skeleton, Tag } from '@/components/ui/ds';
+import { CutFrame, CutPress, Plate, Reading, ReadingLines, TextLink } from '@/components/look';
+import { AddSkill } from './AddSkill';
 import { ReadTrouble } from '@/components/frame/ReadTrouble';
 import { TrustTag } from '@/components/library/TrustTag';
 import { definitionLink } from '@/lib/factoryAddress';
 import { ink } from '@/lib/meaning';
 import { factoriesQuery } from '@/lib/api/factories';
-import { factorySkillTableQuery, setSkillGets, type FactorySkillRow } from '@/lib/api/skills';
+import { factorySkillTableQuery, removeSkill, setSkillGets, type FactorySkillRow } from '@/lib/api/skills';
+import { skillRemoveOf } from '@/lib/skills';
 
 /** The three choices of who gets a skill, in the order the control lists them. */
 const GETS: readonly SkillGets[] = ['every-run', 'one-repository', 'named'];
@@ -63,10 +69,15 @@ const storedByRepository = (skill: Pick<FactorySkillRow, 'storedIn'>) => skill.s
 const HEAD = 'hidden uppercase @3xl:block';
 
 /** The columns of a row, stacked in a narrow room and side by side in a wide one. */
-const COLUMNS = 'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)]';
+const COLUMNS =
+  'grid grid-cols-1 gap-x-4 gap-y-2 @3xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_minmax(15rem,1.4fr)_minmax(0,1.2fr)_5.5rem]';
 
 /** What a change asks: the skill, who gets it, and the repository where one is chosen. */
 type Change = (name: string, gets: SkillGets, repository?: string) => void;
+
+/** Whether a row has Remove: its skill is held outside the factory's folders, was added, and nobody names it (`skillRemoveOf`). */
+const removeOf = (skill: FactorySkillRow) =>
+  skillRemoveOf({ storedIn: skill.storedIn, chosen: skill.chosen, named: skill.namedBy.length > 0 });
 
 /** The name of a skill, linked to its page where it is found, with what it is for and, where it is missing, the tag and the fix. */
 function NameCell({ skill, factory }: { skill: FactorySkillRow; factory: string }) {
@@ -145,6 +156,14 @@ function NamedCell({ skill }: { skill: FactorySkillRow }) {
       >
         {skill.namedBy.length === 0 ? 'No agent or step' : skill.namedBy.join(', ')}
       </Body>
+      {(() => {
+        const remove = removeOf(skill);
+        return remove.kind === 'kept' && remove.why === 'named';
+      })() && (
+        <Body size="small" component="span" colorRole="on-surface-variant" data-skill-kept>
+          In the list while an agent or a step names it.
+        </Body>
+      )}
     </div>
   );
 }
@@ -218,13 +237,17 @@ function SkillRow({
   factory,
   repositories,
   pending,
+  removing,
   onChange,
+  onRemove,
 }: {
   skill: FactorySkillRow;
   factory: string;
   repositories: readonly string[];
   pending: boolean;
+  removing: boolean;
   onChange: Change;
+  onRemove: (name: string) => void;
 }) {
   return (
     <li
@@ -237,6 +260,21 @@ function SkillRow({
       <StoredCell skill={skill} />
       <GetsCell skill={skill} repositories={repositories} pending={pending} onChange={onChange} />
       <NamedCell skill={skill} />
+      <div className="flex min-w-0 items-start @3xl:justify-end">
+        {removeOf(skill).kind === 'remove' && (
+          <Button
+            variant="outlined"
+            size="xsmall"
+            aria-label={`Remove ${skill.name}`}
+            data-skill-remove={skill.name}
+            isPending={removing}
+            isDisabled={pending}
+            onPress={() => onRemove(skill.name)}
+          >
+            Remove
+          </Button>
+        )}
+      </div>
     </li>
   );
 }
@@ -250,13 +288,17 @@ export function SkillsTable({
   factory,
   repositories = [],
   pending = false,
+  removing = null,
   onChange,
+  onRemove,
 }: {
   skills: readonly FactorySkillRow[];
   factory: string;
   repositories?: readonly string[];
   pending?: boolean;
+  removing?: string | null;
   onChange: Change;
+  onRemove: (name: string) => void;
 }) {
   if (skills.length === 0)
     return (
@@ -282,6 +324,7 @@ export function SkillsTable({
             <Label size="small" component="span" className={HEAD}>
               Named by
             </Label>
+            <span aria-hidden="true" />
           </div>
           <ul aria-label="Skills" className="flex flex-col">
             {rows.map((skill) => (
@@ -291,13 +334,24 @@ export function SkillsTable({
                 factory={factory}
                 repositories={repositories}
                 pending={pending}
+                removing={removing === skill.name}
                 onChange={onChange}
+                onRemove={onRemove}
               />
             ))}
           </ul>
         </div>
       </CutFrame>
     </div>
+  );
+}
+
+/** The api's refusal of a write, in its own words, after what did not happen. */
+function Refused({ not, error }: { not: string; error: unknown }) {
+  return (
+    <Body size="medium" component="p" role="alert" data-skills-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
+      {not}: {error instanceof Error ? error.message : String(error)}
+    </Body>
   );
 }
 
@@ -318,24 +372,42 @@ export function FactorySkills({ name }: { name: string }) {
       setSkillGets(name, skill, gets, repository),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['skills'] }),
   });
+  const remove = useMutation({
+    mutationFn: (skill: string) => removeSkill(name, skill),
+    onSuccess: () =>
+      Promise.all([queryClient.invalidateQueries({ queryKey: ['skills'] }), queryClient.invalidateQueries({ queryKey: ['library'] })]),
+  });
+  const [adding, setAdding] = useState(false);
   const skills = data ?? [];
   return (
     <section aria-label="Skills" data-factory-skills className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <Plate count={skills.length} title="Skills" hue="alive" quiet={skills.length === 0} />
+        <CutPress data-add-skill-open onPress={() => setAdding(true)}>
+          Add a skill
+        </CutPress>
       </div>
+      <AddSkill factory={name} isOpen={adding} onClose={() => setAdding(false)} />
       <Body size="medium" colorRole="on-surface-variant" data-skills-told>
         Every skill this factory uses, once each. Who gets a skill decides which sessions are offered it in a run started from now on; a
-        step or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves.
+        step or an agent that names a skill still gets it. Skills in the factory's folders appear by themselves; add a skill from your
+        library with Add a skill. A skill of the factory's folders is set to Only where named rather than removed.
       </Body>
       {data ? (
         <SkillsTable
           skills={skills}
           factory={name}
           repositories={repositories}
-          pending={change.isPending}
+          pending={change.isPending || remove.isPending}
+          removing={remove.isPending ? remove.variables : null}
+          onRemove={(skill) => {
+            change.reset();
+            remove.reset();
+            remove.mutate(skill);
+          }}
           onChange={(skill, gets, repository) => {
             change.reset();
+            remove.reset();
             change.mutate({ skill, gets, ...(repository === undefined ? {} : { repository }) });
           }}
         />
@@ -355,11 +427,8 @@ export function FactorySkills({ name }: { name: string }) {
           </CutFrame>
         </Reading>
       )}
-      {change.error && (
-        <Body size="medium" component="p" role="alert" data-skills-refused className={`[overflow-wrap:anywhere] ${ink.failure}`}>
-          Not changed: {change.error instanceof Error ? change.error.message : String(change.error)}
-        </Body>
-      )}
+      {change.error && <Refused not="Not changed" error={change.error} />}
+      {remove.error && <Refused not="Not removed" error={remove.error} />}
     </section>
   );
 }

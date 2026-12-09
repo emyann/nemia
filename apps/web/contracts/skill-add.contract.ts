@@ -29,7 +29,11 @@ export type LibrarySkill = {
 };
 
 /** What the Add box does with one skill of the library: offers it, or why not. */
-export type SkillAddOffer = { readonly kind: 'add' } | { readonly kind: 'listed' } | { readonly kind: 'refused' } | { readonly kind: 'shadowed' };
+export type SkillAddOffer =
+  | { readonly kind: 'add' }
+  | { readonly kind: 'listed' }
+  | { readonly kind: 'refused' }
+  | { readonly kind: 'shadowed' };
 
 /** A row of the factory's list as Remove reads it: where its skill is stored, whether the list holds a row of it, whether it is named. */
 export type RemovableRow = {
@@ -89,8 +93,7 @@ const skillRemoveSpec = spec<(row: RemovableRow) => SkillRemove>({
     },
     aNamedAddedSkillIsKept: {
       description: 'A skill outside the folders that an agent or a step names is kept, and says it is named',
-      condition: ({ input: [row], output }) =>
-        !outside(row.storedIn) || !row.named || (output.kind === 'kept' && output.why === 'named'),
+      condition: ({ input: [row], output }) => !outside(row.storedIn) || !row.named || (output.kind === 'kept' && output.why === 'named'),
     },
     aRowNotAddedIsKept: {
       description: 'A skill outside the folders that nobody names and the list holds no row of is kept, as not added',

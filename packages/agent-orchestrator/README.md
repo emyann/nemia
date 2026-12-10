@@ -4675,7 +4675,13 @@ restart included. No pass waits on it: the place is asked off the daemon's loop.
   base or a person's fix in a worktree writes nothing to the store, so a judgement stands for at most
   10 minutes (`FREE_AGAIN`), and the sweep then judges again the one judged longest ago (`freeTurn`,
   proved by `contracts/free-turn.contract.ts`). A restart judges every run once.
-- **A run that is not finished is none of its business**: in flight, failed, stopped, over its budget or
+- **A run at rest for an hour has its installed dependencies cleared** (`clearIdleDeps`, `src/forget/prune/deps.verb.ts`, run by the same sweep
+  after `freeOnce`): failed, waiting on a person or at a gate included. Each of its worktrees' `node_modules` goes (`DEPS_IDLE`, an hour at one
+  stamp, proved by `contracts/deps-idle.contract.ts`; 4 runs a sweep, `DEPS_A_SWEEP`); the checkout, the branches and everything a person reads to
+  decide the run stay. The next step, try, round or approval installs them again before it runs, from the main checkout's hardlinks or by
+  `npm ci`, and the run's log says how long that took. A process working in a worktree keeps its run's dependencies, and
+  `WF_KEEP_WORKTREES=1` keeps all of them. Someone who opens such a worktree by hand runs `npm ci` there.
+- **A run that is not finished is none of its business** for the freeing of worktrees: in flight, failed, stopped, over its budget or
   waiting at a gate, it can still be tried again from its worktree, and nothing is asked of its place. A
   run that succeeded and waits on a person's merge is judged and left, without a word. A held run is not
   finished: a hold is no decision about the work, and the run reads running until the hold lifts.

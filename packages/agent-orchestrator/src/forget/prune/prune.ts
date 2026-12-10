@@ -5,7 +5,9 @@
  * one out until a person acts (`untaken`, `untakenWords`), and what it says of one it left (`freeSaid`) or freed (`freedLine`); and the
  * sweep's backstop behind the runtime: which run a process of this user is of (`runOfEnvironment`), what the sweep does with it
  * (`leftBehindOf`, proved by `contracts/left-behind.contract.ts`), which runs it ends processes of (`finishedAtRest`), and its words
- * (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. Pure.
+ * (`leftLineNote`, `heldWords`); `left-behind.verb.ts` reads the processes and ends them. And the rule for a resting run's installed
+ * dependencies: when its clock says they are cleared (`depsIdle`, proved by `contracts/deps-idle.contract.ts`), whether a process works in
+ * a folder (`worksIn`), and what is said of a run cleared (`depsClearedLine`); `deps.verb.ts` applies it. Pure.
  */
 import path from 'node:path';
 import { holdOf } from '../../wait-point/wait-point.ts';
@@ -18,6 +20,7 @@ import { engineWords, type EngineForgetting } from '../forgetting/forgetting.ts'
 import type { Untaken, UntakenWhy } from '../../../contracts/sweep-untaken.contract.ts';
 import type { FreeTurn } from '../../../contracts/free-turn.contract.ts';
 import type { LeftBehindOf } from '../../../contracts/left-behind.contract.ts';
+import type { DepsIdle } from '../../../contracts/deps-idle.contract.ts';
 import { runOver } from '../../run-ending/run-ending.ts';
 import type { RunStatusWord } from 'objects';
 
@@ -400,10 +403,37 @@ export function runOfEnvironment(env: Readonly<Record<string, string>>, home: st
 export const leftBehindOf: LeftBehindOf = (p, run) => {
   if (p.own || !run.finished) return 'none';
   if (p.runOf === run.id) return 'end';
-  const { cwd } = p;
-  if (cwd === undefined) return 'none';
-  return cwd === run.worktree || cwd.startsWith(run.worktree + '/') ? 'holds' : 'none';
+  return worksIn(p.cwd, run.worktree) ? 'holds' : 'none';
 };
+
+/**
+ * Whether a process whose working folder is `cwd` works in `folder`: in it or inside it, never in a folder named alike beside it. Pure.
+ * @param cwd The process's working folder, undefined where it has none.
+ * @param folder The folder asked about, absolute.
+ */
+export const worksIn = (cwd: string | undefined, folder: string) => cwd !== undefined && (cwd === folder || cwd.startsWith(folder + '/'));
+
+/**
+ * Whether the daemon clears a resting run's dependencies on this sweep, and the clock it keeps of the run
+ * (`contracts/deps-idle.contract.ts`). Pure.
+ * @param c The run: whether the pass found it at rest, its stamp now, and the clock kept of it.
+ * @param now The time now, in milliseconds.
+ * @param idle How long a run rests at one stamp before its dependencies are cleared, in milliseconds.
+ */
+export const depsIdle: DepsIdle = (c, now, idle) => {
+  if (!c.atRest || c.stamp === null) return { seen: null, clear: false };
+  if (c.seen === null || c.seen.stamp !== c.stamp) return { seen: { stamp: c.stamp, at: now }, clear: false };
+  return { seen: c.seen, clear: now - c.seen.at >= idle };
+};
+
+/**
+ * What the daemon says of a run whose worktrees' dependencies it cleared: how many worktrees and the bytes that freed. Pure.
+ * @param id The run's id.
+ * @param worktrees How many of the run's worktrees had their `node_modules` cleared.
+ * @param bytes The bytes the clearing freed.
+ */
+export const depsClearedLine = (id: string, worktrees: number, bytes: number) =>
+  `${id}  dependencies cleared: ${worktrees} worktree${worktrees === 1 ? '' : 's'}, ${sizeOf(bytes)}; the checkout is kept, and the next step installs them again`;
 
 /**
  * The runs whose processes the sweep ends, by id, among what a pass answered: at rest, succeeded or cancelled, as `freeable` reads them,

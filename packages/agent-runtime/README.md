@@ -503,6 +503,7 @@ A check — `npm test`, a build — is a process, not an agent, and runs on the 
 |---|---|
 | `command` | the program and its arguments, a list of strings, the program first, no shell between: `["sh", "-c", "npm test"]` |
 | `env` | variables laid over the worker's own environment, names to strings: `{ "CI": "1" }`. Journalled with the task, so it carries no secret |
+| `secretEnv` | variables whose values are secrets, by the secret's name: `{ "API_TOKEN": "api-token" }`. Only names are journalled; the engine's `secrets` (`(name, task) => value or undefined`) gives each value at every spawn, and it reaches the process alone, never a journal, the feed or a run file. A name it gives no value for refuses the spawn |
 | `niceness` | 0 to 19: above 0 the process runs under `nice -n`, and in the idle IO class (`ionice -c3`) where the machine runs that — asked once a process, as the command would run it |
 | `terminationMessagePath` | an absolute path the process may write its last words to, read once when it exits (below) |
 

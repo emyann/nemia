@@ -12,6 +12,7 @@
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { parseWorkflow, type StepSpec } from '../workflow.ts';
+import { SESSION_SECRET } from '../token/token.store.ts';
 import { CARRIED_FILES, filedConfig, RUN_LABELS, SESSION_TOKEN, STEP_FILES, WORKFLOW_FILES, workflowMounts } from './filed.ts';
 import type { Run } from '../record/record.ts';
 import type { FactoryServers } from '../factory/servers/servers.ts';
@@ -56,7 +57,7 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
     assert.equal(STEP_FILES, 'WF_STEP_FILES');
     assert.deepEqual(filed(stepOf()).env, { WF_STEP_FILES: '/runs/r/artifacts/look', WF_LABELS: '{}' });
   });
-  test('a session filed with a token is handed it as WF_SESSION_TOKEN; a config only checked is handed none', () => {
+  test('a session filed with a token names it as the secret for WF_SESSION_TOKEN; a config only checked names none', () => {
     assert.equal(SESSION_TOKEN, 'WF_SESSION_TOKEN');
     const step = stepOf();
     const config = filedConfig(
@@ -69,11 +70,12 @@ describe('filedConfig: what a local step is filed beside its fence, its files di
         runArtifacts: '/runs/r/artifacts',
         inbox: '/inbox',
         own: {},
-        sessionToken: 'minted',
+        sessionToken: true,
       },
     );
-    assert.equal(config.env[SESSION_TOKEN], 'minted');
-    assert.equal(SESSION_TOKEN in filed(step).env, false);
+    assert.deepEqual(config.secretEnv, { [SESSION_TOKEN]: SESSION_SECRET });
+    assert.equal(SESSION_TOKEN in config.env, false, 'the token is named, never put in the environment the task journals');
+    assert.equal('secretEnv' in filed(step), false);
   });
   test("a step's session is told its run's labels as WF_LABELS, as its check is: a JSON object of strings, `{}` with none", () => {
     assert.equal(RUN_LABELS, 'WF_LABELS');

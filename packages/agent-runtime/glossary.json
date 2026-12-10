@@ -340,6 +340,11 @@
       "meaning": "the engine's `reserved.memory`, the floor kept off the machine for the daemon and the machine itself, as kubelet's system-reserved: given, each pass reads the machine's memory once (`/proc/meminfo`) and admits by it beside the ceiling (`packages/agent-runtime/src/service/options.ts`, `packages/agent-runtime/src/service/machine.ts`)."
     },
     {
+      "term": "Secret environment",
+      "meaning": "the variables a task has its session's process hold from secrets, `config.secretEnv`: each variable with the name of its secret, and only names are journalled. The engine's `secrets` gives each value at every spawn and it is written nowhere, as a Pod's `secretKeyRef` gives a container's variable.",
+      "type": "HarnessArgs"
+    },
+    {
       "term": "Responses",
       "meaning": "the model responses an attempt's session made, each counted once, in its usage; absent where its runner could not see them.",
       "type": "Usage",

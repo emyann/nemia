@@ -72,7 +72,7 @@ import { answerHeld, stopAsked } from './held.verb.ts';
 import { forStep } from '../telemetry/telemetry.store.ts';
 import { stepLabels } from '../telemetry/telemetry.ts';
 import { localFields } from './assess.ts';
-import { sessionTokenFor, stepToken } from '../token/token.store.ts';
+import { SESSION_SECRET, sessionTokenFor, stepToken } from '../token/token.store.ts';
 import { sendCards, type Due } from '../send/send.verb.ts';
 import { answerTables, fileScripts } from '../script/script.verb.ts';
 import { fileCommand, fileCommands } from '../command-node/command-node.verb.ts';
@@ -462,7 +462,7 @@ const trySpec = (
     budgetUsd: number | undefined;
     told: Told;
     pictured: PicturesFiled | undefined;
-    token: { readonly sessionToken?: string };
+    token: { readonly sessionToken?: true };
   },
 ) => ({
   id: t.taskId,
@@ -549,7 +549,7 @@ function roundSpec(
   taskId: string,
   told: StepTold,
   said: PlaceTold & { costs?: WorkflowCosts; deps?: Provisioned },
-  token: { readonly sessionToken?: string },
+  token: { readonly sessionToken?: true },
 ) {
   const { run, reads } = f;
   const record = recordNamed(run, r.target);
@@ -701,8 +701,8 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       ...(run.carriedFiles === undefined ? {} : { carriedFiles: frozenDir(home, run.carriedFiles) }),
     }),
     WF_CHECK: check.name,
-    [SESSION_TOKEN]: yield* sessionTokenFor(run, step, taskId, tryOf(run, name)),
   };
+  yield* sessionTokenFor(run, step, taskId, tryOf(run, name));
   yield* asked(
     'file',
     e.file({
@@ -713,7 +713,7 @@ const fileOneCheck = Effect.fnUntraced(function* (f: Filing, name: string, check
       cwd: workspace,
       deadlineSeconds: CHECK_DEADLINE_SECONDS,
       ...checkRequestOf(step),
-      config: { command: checkArgv(command, firstThing), env, niceness: CHECK_NICENESS },
+      config: { command: checkArgv(command, firstThing), env, secretEnv: { [SESSION_TOKEN]: SESSION_SECRET }, niceness: CHECK_NICENESS },
     }),
   );
   const { factory, workflow } = keysOf(run);
@@ -894,7 +894,7 @@ function readySpec(
     closeoutOf: (step: string) => Closeout | undefined;
     costs: WorkflowCosts | undefined;
   },
-  token: { readonly sessionToken?: string },
+  token: { readonly sessionToken?: true },
   pictured?: PicturesFiled,
 ) {
   const { parents, closeoutOf } = said;

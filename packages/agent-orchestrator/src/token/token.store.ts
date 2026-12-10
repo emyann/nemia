@@ -1,6 +1,8 @@
 /**
- * The store of session tokens: a random token minted for each session the store files (`tokens.mint`), handed to the session in its
- * environment and kept here only as the record its sha-256 digest names, `/registry/tokens/<digest>` in the keyspace (`TokenFiled`), so
+ * The store of session tokens: a token minted for each session the store files (`tokens.mint`), derived from the store's session key
+ * (`<home>/session-key`, mode 0600) and the session's task id, so the same task always has the same token. It is named to the engine as
+ * a secret (`SESSION_SECRET`) and given at every spawn (`sessionSecrets`), so it is in the session's environment and in no journal.
+ * It is kept here only as the record its sha-256 digest names, `/registry/tokens/<digest>` in the keyspace (`TokenFiled`), so
  * the store never holds a token a reader could present. Read again by the digest of the token a request presents (`tokens.read`). A
  * record is never taken back: whether its session is still the live one is judged afresh on each request against the run
  * (`caller.verb.ts`), so a token ends with its try and no list of revoked ones is kept.
@@ -113,6 +115,55 @@ const PERSONS = '/registry/persontokens/';
 /** A new token, 32 random bytes in base64url: written nowhere but where the caller hands it. */
 const freshToken = () => crypto.randomBytes(32).toString('base64url');
 
+/**
+ * The name the engine knows a session's token by: what a task's `secretEnv` names for `SESSION_TOKEN`, and what `sessionSecrets`
+ * answers for.
+ */
+export const SESSION_SECRET = 'session-token';
+
+/** The file under the store that holds the key session tokens are derived from. Deleting it ends every live token at its next spawn. */
+const SESSION_KEY_FILE = 'session-key';
+
+/**
+ * The key session tokens are derived from, kept in `<home>/session-key` (mode 0600): made on first need, with 32 random bytes, linked
+ * into place so two makers at once keep one key, and read otherwise.
+ * @param home The store's root folder.
+ */
+const sessionKeyOf = (home: string) => {
+  const file = path.join(home, SESSION_KEY_FILE);
+  try {
+    return fs.readFileSync(file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
+  }
+  fs.mkdirSync(home, { recursive: true });
+  const hidden = path.join(home, `.${SESSION_KEY_FILE}.${process.pid}.${crypto.randomUUID()}.tmp`);
+  fs.writeFileSync(hidden, crypto.randomBytes(32), { mode: 0o600 });
+  try {
+    fs.linkSync(hidden, file);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+  } finally {
+    fs.rmSync(hidden, { force: true });
+  }
+  return fs.readFileSync(file);
+};
+
+/**
+ * The session token of the task `task` at the store `home`: HMAC-SHA256 of the task's id under the store's session key, in base64url.
+ * @param home The store's root folder, whose session key it is derived under.
+ * @param task The id of the engine's task the session runs in.
+ */
+const derivedToken = (home: string, task: string) => crypto.createHmac('sha256', sessionKeyOf(home)).update(task).digest('base64url');
+
+/**
+ * What the engine's `secrets` is given for the store `home`: the session token of a task for `SESSION_SECRET`, and none for any other
+ * name. Asked at every spawn, so the token is never at rest.
+ * @param home The store's root folder.
+ */
+export const sessionSecrets = (home: string) => (name: string, task: string) =>
+  name === SESSION_SECRET ? derivedToken(home, task) : undefined;
+
 /** The refusals of a standing token's name or its user's, or none. */
 function personRefusal(name: string, user: string) {
   if (!PERSON_TOKEN_NAME.test(name))
@@ -209,15 +260,21 @@ const mintedUnder = (
   });
 
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
-const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>) =>
+const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>, home: string) =>
   ({
     mint: (record) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
-        const token = freshToken();
+        const token = yield* fromThrow(() => derivedToken(home, record.task));
+        const key = `${TOKENS}${tokenDigest(token)}`;
+        if ((yield* keyspace.get(key)) !== undefined) return token;
         yield* keyspace
-          .write(`${TOKENS}${tokenDigest(token)}`, { verb: 'create', expected: null, value: JSON.stringify(record) })
-          .pipe(Effect.mapError(raced));
+          .write(key, { verb: 'create', expected: null, value: JSON.stringify(record) })
+          .pipe(
+            Effect.catchTag('KeyRefused', (err) =>
+              Effect.flatMap(keyspace.get(key), (now) => (now === undefined ? Effect.fail(raced(err)) : Effect.void)),
+            ),
+          );
         return token;
       }),
     read: (token) =>
@@ -271,9 +328,9 @@ const recordMoved = (open: Effect.Effect<Keyspace, Refusal>, name: string, user:
  * @param open Opens the keyspace the tokens are held in, refused as opening it is.
  * @param held The keyspace a read reads, or undefined where the store holds none yet; `open` where every read may make it.
  */
-function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
+function tokenRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>, home: string) {
   return {
-    tokens: sessionTokens(open, held),
+    tokens: sessionTokens(open, held, home),
     standing: {
       mint: (name, user, mintedBy, now = new Date(), expiresAt) =>
         Effect.gen(function* () {
@@ -377,7 +434,7 @@ export const TOKEN_FILES: ImportKind = {
 };
 
 /** The token door over the keyspace at the store `root`. */
-const tokensAt = (root: string) => tokenRecords(kindKeyspace(root, TOKEN_FILES), kindKeyspaceHeld(root, TOKEN_FILES));
+const tokensAt = (root: string) => tokenRecords(kindKeyspace(root, TOKEN_FILES), kindKeyspaceHeld(root, TOKEN_FILES), root);
 
 /**
  * The token door, as the service a program yields: a reference whose default is rooted (`rootedDoor`), the records at the store's root
@@ -444,7 +501,8 @@ export const revokeStandingToken = (home: string, name: string) => atRoot(home, 
 /**
  * A step's session token, minted as its try `attempt` is filed as the engine's task `task`, through the token door: its agent (the step's
  * name where it has none), the run's factory (the default one where it names none: null is Nemia's alone) and the run and step.
- * Answered as the field `filedConfig` takes; none for a step on a remote harness, which reads no config of this machine's.
+ * Answered as the field `filedConfig` takes (the token itself is never handed on: the engine asks `sessionSecrets` for it at each spawn);
+ * none for a step on a remote harness, which reads no config of this machine's.
  * @param run The run the try is of: its id, its factory and its workflow's folder.
  * @param step The step the try is of: its name, its agent and its harness.
  * @param task The id of the engine's task the try is filed as.
@@ -457,12 +515,13 @@ export const stepToken = Effect.fnUntraced(function* (
   attempt: number,
 ) {
   if (isRemoteHarness(step.harness)) return {};
-  return { sessionToken: yield* sessionTokenFor(run, step, task, attempt) };
+  yield* sessionTokenFor(run, step, task, attempt);
+  return { sessionToken: true } as const;
 });
 
 /**
  * A session token minted through the token door for the try `attempt` of `step` of `run`, filed as the task `task`, whatever its harness:
- * what a check or a command carries in its environment (`SESSION_TOKEN`).
+ * the record of the token a check or a command is given at its spawn (`SESSION_SECRET`); answers the token, which none should write down.
  * @param run The run the try is of: its id, its factory and its workflow's folder.
  * @param step The step the try is of: its name and its agent.
  * @param task The id of the engine's task the try is filed as.

@@ -97,7 +97,7 @@ const askClaudeSignIn = (executable: string, r: SpawnRequest, ms: number) =>
   askedIn(
     executable,
     r.cwd,
-    { ...withoutTelemetry(process.env), ...claudeFolderEnv(r.config?.harnessFolder), ...r.config?.env },
+    { ...withoutTelemetry(process.env), ...claudeFolderEnv(r.config?.harnessFolder), ...r.config?.env, ...r.secretEnv },
     ms,
   ) satisfies Asked;
 

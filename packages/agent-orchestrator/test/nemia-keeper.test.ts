@@ -70,7 +70,7 @@ import { TABLE } from '../src/command/commands.verb.ts';
 import { CLI_VERBS } from '../src/command/command.ts';
 import { engineOf, over, runWith } from '../src/runtime-client.ts';
 import { SESSION_TOKEN } from '../src/filed/filed.ts';
-import { readToken } from '../src/token/token.store.ts';
+import { readToken, SESSION_SECRET, sessionSecrets } from '../src/token/token.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-nemia-keeper-');
@@ -346,8 +346,14 @@ describe("Nemia kept and let go: trusted late, filed long-lived in auto with the
         assert.ok(allowed.includes(`Bash(nemia ${name}:*)`), `nemia ${name} hers to read, by its verb`);
       const curls = allowed.filter((rule) => /^Bash\(curl\b/.test(rule));
       assert.deepEqual(curls, [], 'no call of hers reaches the api but through a verb');
-      const token = (spec.config.env as Record<string, string>)[SESSION_TOKEN] ?? '';
-      assert.match(token, /^[A-Za-z0-9_-]{43}$/, 'her session token in her environment');
+      assert.equal(
+        'env' in spec.config && SESSION_TOKEN in (spec.config.env as object),
+        false,
+        'her token is not in the environment her task journals',
+      );
+      assert.deepEqual(spec.config.secretEnv, { [SESSION_TOKEN]: SESSION_SECRET }, 'her session token, named as a secret');
+      const token = sessionSecrets(ROOT)(SESSION_SECRET, spec.id) ?? '';
+      assert.match(token, /^[A-Za-z0-9_-]{43}$/, 'her session token');
       assert.deepEqual(readToken(ROOT, token), {
         agent: 'nemia',
         holds: 'agent',
@@ -817,7 +823,7 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
     const repo = fs.mkdtempSync(path.join(home, 'repo-'));
     const { factory } = addFactoryAt(home, { name: 'acme', volumes: [`${repo}:rw`] });
     rewriteFactoryAt(home, { ...factory, volumes: factory.volumes.map((v) => ({ ...v, claudeMd: true, skills: false })) });
-    const spec = nemiaSpec('nemia-mounts', undefined, 'token', home, readFactoriesAt(home));
+    const spec = nemiaSpec('nemia-mounts', undefined, home, readFactoriesAt(home));
     assert.deepEqual(spec.config.mounts, [{ path: repo, readOnly: true }]);
     assert.equal(argsRefusalOf(spec), undefined);
   });
@@ -831,7 +837,7 @@ describe("Her task's mounts are those the runtime takes, whatever switches a fac
       '---\nname: repo-only\ndescription: A skill of the repository.\n---\nBody.\n',
     );
     addFactoryAt(home, { name: 'acme', volumes: [`${repo}:rw`] });
-    const spec = nemiaSpec('nemia-skills', undefined, 'token', home, readFactoriesAt(home));
+    const spec = nemiaSpec('nemia-skills', undefined, home, readFactoriesAt(home));
     const shipped = path.join(import.meta.dirname, '..', 'nemia', 'skills');
     const expected = fs
       .readdirSync(shipped)

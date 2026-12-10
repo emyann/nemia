@@ -27,10 +27,7 @@ export type SecretEnv =
   | { readonly kind: 'refused'; readonly unanswered: readonly string[] };
 
 /** Whether `asked` names one variable twice: `config.secretEnv` is a map, so a filing never does. */
-const distinct = (asked: readonly SecretAsked[]) => asked.every((a, i) => asked.findIndex((b) => b.variable === a.variable) === i);
-
 const secretEnvSpec = spec<(asked: readonly SecretAsked[]) => SecretEnv>({
-  requires: ({ input: [asked] }) => distinct(asked),
   ensures: {
     aSecretNotGivenRefusesTheSpawn: {
       description:
@@ -49,7 +46,7 @@ const secretEnvSpec = spec<(asked: readonly SecretAsked[]) => SecretEnv>({
       condition: ({ input: [asked], output }) =>
         output.kind !== 'given' ||
         (output.env.length === asked.length &&
-          output.env.every((g, i) => g.variable === asked[i]?.variable && g.value === asked[i]?.value)),
+          output.env.every((g, i) => g.variable === asked.at(i)?.variable && g.value === asked.at(i)?.value)),
     },
   },
 });

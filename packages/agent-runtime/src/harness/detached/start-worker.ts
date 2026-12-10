@@ -60,16 +60,17 @@ export const startable = (r: SpawnRequest, at: ScopeAt) => {
  * @param file The run file the worker reads its plan from.
  * @param cwd The folder the worker is started in.
  * @param scope The argv that makes a scope (`scopeArgv`), or none for a worker started bare.
+ * @param options `log` and `bareIfRefused` as above, and `env`: the variables laid over the worker's own, which the run file never holds.
  */
 export const startWorker = (
   file: string,
   cwd: string,
   scope: readonly string[] = [],
-  { log, bareIfRefused = false }: { log?: string; bareIfRefused?: boolean } = {},
+  { log, bareIfRefused = false, env: given }: { log?: string; bareIfRefused?: boolean; env?: Readonly<Record<string, string>> } = {},
 ) => {
   const handed = bareIfRefused && scope.length > 0;
   const [program, ...prefix] = handed ? [process.execPath] : [...scope, process.execPath];
-  const env = withoutTelemetry(process.env);
+  const env = { ...withoutTelemetry(process.env), ...given };
   const err = scope.length > 0 && log !== undefined ? fs.openSync(log, 'a') : 'ignore';
   try {
     const child = spawn(program ?? process.execPath, [...prefix, WORKER, file, ...(handed ? ['--scope-by', ...scope] : [])], {

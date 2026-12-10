@@ -123,10 +123,18 @@ export type HarnessArgs = {
    * `{ "CI": "1" }`. Read by every harness that spawns the session as a process of its own — a harness that declares `env`: a
    * command, Codex, and Claude Code, a job and a long-lived session alike — and laid under the harness's own variables, which it never
    * overrides. Refused on a remote agent. Journalled with the
-   * task, so it carries no secret. Refused unless an object whose keys are variable names and whose values are strings with no
+   * task, so it carries no secret: a secret goes in `secretEnv`. Refused unless an object whose keys are variable names and whose values
+   * are strings with no
    * NUL in them.
    */
   env?: Record<string, string>;
+  /**
+   * Variables the session's process holds from secrets, as a Pod's container gives `env[].valueFrom.secretKeyRef`: the variable, and
+   * the name of the secret its value is, `{ "WF_SESSION_TOKEN": "session-token" }`. Only names are journalled with the task; the engine's
+   * `secrets` gives each value at every spawn and it is written nowhere. Read and refused as `env` is, and a variable may not be in both.
+   * Refused unless an object whose keys are variable names and whose values are non-empty strings with no NUL in them.
+   */
+  secretEnv?: Record<string, string>;
   /**
    * How far the command's priority is lowered: `nice -n` with it, and the idle IO class where `ionice -c3` runs on the machine.
    * Read by a harness that declares `commandArgs` alone, and refused on any other. Absent or 0: the worker's own priority.
@@ -216,6 +224,7 @@ const KEYS: Record<keyof HarnessArgs, true> = {
   codex: true,
   command: true,
   env: true,
+  secretEnv: true,
   niceness: true,
   terminationMessagePath: true,
   mounts: true,
@@ -468,14 +477,16 @@ const FOLDER_VARIABLES = ['CLAUDE_CONFIG_DIR', 'CLAUDE_SECURESTORAGE_CONFIG_DIR'
  * Why a task's `harnessFolder` cannot be the folder its sessions run under — or `undefined`: no absolute folder, or an `env` that sets
  * what it sets.
  */
-const harnessFolderRefusalOf = ({ harnessFolder, env }: HarnessArgs) => {
+const harnessFolderRefusalOf = ({ harnessFolder, env, secretEnv }: HarnessArgs) => {
   if (harnessFolder === undefined) return undefined;
   if (!(isArg(harnessFolder) && path.isAbsolute(harnessFolder))) {
     return `\`harnessFolder: ${JSON.stringify(harnessFolder)}\` is not an absolute folder. Name the harness's config folder by its absolute path, or leave it out for the engine's own.`;
   }
-  const set = FOLDER_VARIABLES.find((name) => typeof env === 'object' && env !== null && Object.hasOwn(env, name));
+  const set = FOLDER_VARIABLES.find((name) =>
+    [env, secretEnv].some((given) => typeof given === 'object' && given !== null && Object.hasOwn(given, name)),
+  );
   if (set !== undefined) {
-    return `\`harnessFolder\` runs the session's harness under that folder and sets \`${set}\` itself, and \`env.${set}\` sets it too: one would hide the other. Take ${set} off \`env\`, or leave \`harnessFolder\` out.`;
+    return `\`harnessFolder\` runs the session's harness under that folder and sets \`${set}\` itself, and \`env\` or \`secretEnv\` sets it too: one would hide the other. Take ${set} off them, or leave \`harnessFolder\` out.`;
   }
   return undefined;
 };
@@ -543,7 +554,7 @@ const isArg = (v: unknown): v is string => typeof v === 'string' && !v.includes(
  * variable names to strings with no NUL; a `niceness` that is not a whole number from 0 to 19; a `terminationMessagePath` that is not
  * an absolute path with no NUL.
  */
-const commandArgsRefusalOf = ({ command, env, niceness, terminationMessagePath }: HarnessArgs) => {
+const commandArgsRefusalOf = ({ command, env, secretEnv, niceness, terminationMessagePath }: HarnessArgs) => {
   if (command !== undefined && !(Array.isArray(command) && command.length > 0 && command[0] !== '' && command.every(isArg))) {
     return `\`command: ${JSON.stringify(command)}\` is not a command. Give the program and its arguments as a list of strings, the program first, like ["sh", "-c", "npm test"].`;
   }
@@ -560,10 +571,36 @@ const commandArgsRefusalOf = ({ command, env, niceness, terminationMessagePath }
       return `\`env.${value}: ${JSON.stringify(env[value])}\` is not a variable's value. Give a string with no NUL in it, like "1".`;
     }
   }
+  const secret = secretEnvRefusalOf(secretEnv, env);
+  if (secret) return secret;
   if (niceness !== undefined && !(Number.isSafeInteger(niceness) && niceness >= 0 && niceness <= 19)) {
     return `\`niceness: ${shown(niceness)}\` is not a niceness. Give a whole number from 0 to 19, like 10, or leave it out for the worker's own priority.`;
   }
   return terminationPathRefusal(terminationMessagePath);
+};
+
+/**
+ * Why a task's `secretEnv` cannot name secrets for a process — or `undefined`: not an object of variable names to secret names, a
+ * secret name that is empty or has a NUL, or a variable `env` sets too.
+ */
+const secretEnvRefusalOf = (secretEnv: unknown, env: HarnessArgs['env']) => {
+  if (secretEnv === undefined) return undefined;
+  if (typeof secretEnv !== 'object' || secretEnv === null || Array.isArray(secretEnv)) {
+    return `\`secretEnv\` is not a map of variables to secrets. Give an object of variable names to secret names, like { "WF_SESSION_TOKEN": "session-token" }, or leave it out.`;
+  }
+  const given = secretEnv as Record<string, unknown>;
+  const name = Object.keys(given).find((key) => !ENV_NAME.test(key));
+  if (name !== undefined) {
+    return `\`secretEnv.${name}\` is not a variable's name. Name it with letters, digits and underscores, a letter or an underscore first, like WF_SESSION_TOKEN.`;
+  }
+  const secret = Object.keys(given).find((key) => !(isArg(given[key]) && given[key] !== ''));
+  if (secret !== undefined) {
+    return `\`secretEnv.${secret}\` is not a secret's name. Give the name the engine's \`secrets\` knows it by, a string with no NUL in it.`;
+  }
+  const twice = typeof env === 'object' && env !== null ? Object.keys(given).find((key) => Object.hasOwn(env, key)) : undefined;
+  if (twice !== undefined)
+    return `\`${twice}\` is in \`env\` and in \`secretEnv\`: one would hide the other. Keep it in \`secretEnv\` if it is a secret, else in \`env\`.`;
+  return undefined;
 };
 
 /** Why a `terminationMessagePath` names no file the runtime can read at exit — or `undefined`: it is absolute, with no NUL. */

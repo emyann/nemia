@@ -169,3 +169,16 @@ test('a record that appears after a move is moved by the next open, and the run 
   assert.deepEqual(raw(file, OLD_KEYS), []);
   await close();
 });
+
+test("a marker and an ask that arrive in Kine beside a run's row are merged into it by the next open", async () => {
+  const { file, keyspace, close } = await opened();
+  await planted(keyspace, runKey('aaaa'), RECORD);
+  await moved(keyspace);
+  await planted(keyspace, runMarkKey('aaaa', 'cancelled'), '2026-11-01T00:00:02.000Z');
+  await planted(keyspace, askKeyOf('aaaa', 'approve-ship-1'), ASK);
+  assert.equal(await moved(keyspace), 0);
+  assert.deepEqual(raw(file, "SELECT cancelled FROM runs WHERE name = 'aaaa'"), [{ cancelled: '2026-11-01T00:00:02.000Z' }]);
+  assert.deepEqual(raw(file, "SELECT name FROM run_asks WHERE run = 'aaaa'"), [{ name: 'approve-ship-1' }]);
+  assert.deepEqual(raw(file, OLD_KEYS), []);
+  await close();
+});

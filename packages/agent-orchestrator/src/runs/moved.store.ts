@@ -235,8 +235,9 @@ const runMoved = (tx: KeyTxn, record: Held, built: boolean) =>
  * The run records Kine's table still holds moved into the run's tables, each run in one transaction at the revisions its records held,
  * then each card's claim and each marker `nemia delete runs` keeps, then what is left under the old prefixes (the asks, markers, statuses
  * and open marks of runs with no record, and the versions superseded) deleted, said once in the log. Answers how many runs it moved.
- * Cheap where Kine holds none: one probe, which leaves out the asks and markers of runs with no record (kept for `nemia delete runs`) and
- * the tombstones, so a store that holds such strays reads as moved.
+ * Cheap where Kine holds none: one probe, which reads the live keys alone and leaves out the asks and markers of runs with no row (kept for
+ * `nemia delete runs`), so a store that holds such strays reads as moved, while an ask or marker that arrives beside a run's row is
+ * merged.
  * @param keyspace The store's keyspace.
  */
 export const runsMoved = (keyspace: Keyspace) =>
@@ -364,11 +365,21 @@ const oldKeysDropped = Effect.fnUntraced(function* (keyspace: Keyspace) {
 });
 
 const moving = Effect.fnUntraced(function* (keyspace: Keyspace) {
-  const probe = [...DROPPED_PREFIXES.map(() => '(name >= ? AND name < ?)'), 'name = ?'].join(' OR ');
-  const left = yield* keyspace.rows.all<{ readonly one: number }>(`SELECT 1 AS one FROM kine WHERE deleted = 0 AND (${probe}) LIMIT 1`, [
-    ...DROPPED_PREFIXES.flatMap((prefix) => [prefix, endOf(prefix)]),
-    OPEN_MARKS_BUILT,
-  ]);
+  const live = 'deleted = 0 AND id = (SELECT MAX(k2.id) FROM kine AS k2 WHERE k2.name = kine.name)';
+  const held = [...DROPPED_PREFIXES.map(() => '(name >= ? AND name < ?)'), 'name = ?'].join(' OR ');
+  const named = (prefix: string) =>
+    `SELECT 1 FROM kine WHERE ${live} AND name >= ? AND name < ? AND EXISTS (SELECT 1 FROM runs WHERE namespace = '' AND name = substr(kine.name, ${prefix.length + 1}, instr(substr(kine.name, ${prefix.length + 1}), '/') - 1))`;
+  const left = yield* keyspace.rows.all<{ readonly one: number }>(
+    `SELECT 1 AS one FROM kine WHERE ${live} AND (${held}) UNION ALL ${named(ASKS_PREFIX)} UNION ALL ${named(RUNMARKS_PREFIX)} LIMIT 1`,
+    [
+      ...DROPPED_PREFIXES.flatMap((prefix) => [prefix, endOf(prefix)]),
+      OPEN_MARKS_BUILT,
+      ASKS_PREFIX,
+      endOf(ASKS_PREFIX),
+      RUNMARKS_PREFIX,
+      endOf(RUNMARKS_PREFIX),
+    ],
+  );
   if (left.length === 0) return 0;
   const built = (yield* keyspace.get(OPEN_MARKS_BUILT)) !== undefined;
   let moved = 0;

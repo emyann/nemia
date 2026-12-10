@@ -171,7 +171,7 @@ test('a card the store of before indexed no labels of is indexed from its text w
   assert.deepEqual([...done(door.cards.selected([[{ key: 'team', op: '=', value: 'core' }]], undefined))], ['a-1']);
 });
 
-test("a card's revision moves when a claim on it is written, and again when the claim is released", () => {
+test("a card's revision moves when a claim on it is written, and again when the claim is removed", () => {
   const { root, door } = store();
   done(door.cards.add(nameOf('a-claimed-idea'), aCard('An idea')));
   const filed = done(door.cards.revision(nameOf('a-claimed-idea')));
@@ -181,5 +181,5 @@ test("a card's revision moves when a claim on it is written, and again when the 
   const released = done(door.cards.revision(nameOf('a-claimed-idea')));
   assert.ok(typeof filed === 'number' && typeof claimed === 'number' && typeof released === 'number');
   assert.ok(claimed > filed, 'the claim moves it');
-  assert.ok(released > claimed, 'the release moves it again');
+  assert.ok(released > claimed, 'the removal moves it again');
 });

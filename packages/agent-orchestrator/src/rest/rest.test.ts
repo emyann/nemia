@@ -117,7 +117,7 @@ const listBreaks = (markers: readonly string[]) => {
   ];
 };
 
-test('every marker the keyspace names for a run is a stamped input of RUN_INPUTS, and every stamped input a key it names', () => {
+test("every marker a run has is a stamped input of RUN_INPUTS, and every stamped input is written as a part of the run's row", () => {
   assert.deepEqual(listBreaks(RUN_MARKERS), []);
   for (const input of Object.keys(STAMPED_PARTS)) assert.equal(RUN_INPUTS[input as keyof typeof RUN_INPUTS], 'stamp', input);
 });

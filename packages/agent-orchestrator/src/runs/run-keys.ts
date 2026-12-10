@@ -10,7 +10,10 @@ import type { FirstSegment, RunOfKey } from '../../contracts/run-of-key.contract
 /** Where every run's record is: a run's key is its id beneath it. */
 export const RUNS_PREFIX = '/registry/runs/';
 
-/** Where every card's claim was, and is named: a claim's key is its card's name beneath it. */
+/**
+ * Where every card's claim was in the old layout, which the import writes and the move reads: a claim's key is its card's name
+ * beneath it.
+ */
 export const CLAIMS_PREFIX = '/registry/claims/';
 
 /** Where every run's asks are, each run's under its id. */

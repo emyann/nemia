@@ -540,15 +540,15 @@ const runFields = {
    */
   acceptances: Schema.optional(Schema.Array(Acceptance)),
   /**
-   * When `nemia prune` removed the run's worktrees, and which, with what each held on disk — composed on read from a file of its own,
-   * a column of the run's row, `pruned`, as `cancelledAt` is (`composedRun` in record.store.ts), and never written into the record.
+   * When `nemia prune` removed the run's worktrees, and which, with what each held on disk — kept as a column of the run's row,
+   * `pruned`, as `cancelledAt` is (`composedRun` in record.store.ts), and never written into the record.
    * A pruned run is read as it was, off its record, its branches and its files directory, and nothing more of it is filed: every verb
    * that would work in a worktree refuses it (`prunedRefusal`), and so does every pass (`advance`). Absent on a run nobody pruned.
    */
   pruned: Schema.optional(Pruned),
   /**
-   * That a person holds the run until other runs land (`nemia hold <run> --until <run>…`), and since when — composed on read from a file of
-   * a column of the run's row, `hold`, as `cancelledAt` is, and never written into the record. While it stands the run files nothing
+   * That a person holds the run until other runs land (`nemia hold <run> --until <run>…`), and since when — kept as a column of
+   * the run's row, `hold`, as `cancelledAt` is, and never written into the record. While it stands the run files nothing
    * new, and no
    * verb offers or takes an approval, a try, a round or an acceptance (`heldRefusal`): what is in flight runs on, and what a step asks
    * stays on its record, to be asked once the hold lifts. The tick lifts it once every run it names has succeeded or been released, as
@@ -557,14 +557,14 @@ const runFields = {
    */
   hold: Schema.optional(Hold),
   /**
-   * Who lifted the run's last hold lifted by hand, and the moment that hold was put (`since`) — composed on read from a file of its own,
-   * a column of the run's row, `unheld`, written by the lift in the transaction that takes the hold away, and never written into the
+   * Who lifted the run's last hold lifted by hand, and the moment that hold was put (`since`) — kept as a column of the run's row,
+   * `unheld`, written by the lift in the transaction that takes the hold away, and never written into the
    * record. The feed's lift of that hold carries it (`holdOnce`). Absent where no caller the api resolved has lifted one.
    */
   unheld: Schema.optional(Unheld),
   /**
-   * That a person released the run's waiters by hand (`nemia release <run>`), and since when — composed on read from a file of its own,
-   * a column of the run's row, `released`, and never written into the record. The wait of every run that follows this one (`--after`,
+   * That a person released the run's waiters by hand (`nemia release <run>`), and since when — kept as a column of the run's row,
+   * `released`, and never written into the record. The wait of every run that follows this one (`--after`,
    * `hold --until`, a card's `after:`) reads it as a success (`waitStanding`). Absent where none was written.
    */
   released: Schema.optional(Released),

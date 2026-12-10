@@ -568,6 +568,16 @@
       "type": "RecordDue"
     },
     {
+      "term": "Run's row",
+      "meaning": "the run's one row in the `runs` table, which holds the record (`doc`), the columns a list reads (status, state, outcome, labels, the person's markers), the two revisions `stamp_revision` (the highest revision of anything that names the run, which a pass compares to know a run moved) and `facts_revision` (the same without the status columns), and `open` (1 while the run is not finished, so a start reads the open runs alone). What hangs from it is in `run_asks`, `run_said` and `run_children`; a card's claim is in `card_claims`, the forgetting marker in `run_forgetting`, and a label of any kind in `labels` (`packages/agent-orchestrator/src/runs/rows.store.ts`).",
+      "type": "Run",
+      "retired": [
+        { "spelling": "open mark", "card": "run-core: store a run once, in the run's tables" },
+        { "spelling": "status cache", "card": "run-core: store a run once, in the run's tables" },
+        { "spelling": "stamp index", "card": "run-core: store a run once, in the run's tables" }
+      ]
+    },
+    {
       "term": "Observed record",
       "meaning": "a record the daemon keeps of a world it does not hold, written only when what it observes differs from what the record holds (`recordDue`, proved by `packages/agent-orchestrator/contracts/observed.contract.ts`): the definition index's (`/registry/definitions/`) and a run's observed status (the status columns of its row, its spec, its status and the anchor of its clock, written by the daemon's pass with the times measured to the read left out of what is compared, `packages/agent-orchestrator/src/run-status/run-status.store.ts`).",
       "type": "RecordDue"

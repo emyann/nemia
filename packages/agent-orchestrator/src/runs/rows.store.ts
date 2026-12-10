@@ -86,20 +86,21 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
 
 /**
  * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, the claims it holds as a parent and the one its
- * parent holds on it, its labels and the pointers of its record. False, nothing removed, where it has no row.
+ * parent holds on it, its labels and the pointers of its record. The rows that hang from an id with no row of its own go too (the asks and words a run left
+ * behind); false where there was no row of the run itself.
  * @param tx The transaction.
  * @param id The run's id.
  */
 export const runRemoved = (tx: KeyTxn, id: string) =>
   Effect.gen(function* () {
-    if ((yield* runRow(tx, id)) === undefined) return false;
-    yield* tx.put('runs', { verb: 'delete', namespace: NAMESPACE, name: id, expected: null, columns: {}, files: [] });
+    const there = (yield* runRow(tx, id)) !== undefined;
+    if (there) yield* tx.put('runs', { verb: 'delete', namespace: NAMESPACE, name: id, expected: null, columns: {}, files: [] });
     yield* tx.rows.run('DELETE FROM run_asks WHERE run = ?', [id]);
     yield* tx.rows.run('DELETE FROM run_said WHERE run = ?', [id]);
     yield* tx.rows.run('DELETE FROM run_children WHERE parent = ? OR child = ?', [id, id]);
     yield* tx.rows.run("DELETE FROM labels WHERE kind = 'runs' AND namespace = ? AND name = ?", [NAMESPACE, id]);
     yield* tx.rows.run('DELETE FROM kine_pointers WHERE name = ?', [runKey(id)]);
-    return true;
+    return there;
   });
 
 /** A run's ask as its row holds it. */

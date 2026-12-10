@@ -54,7 +54,6 @@ import {
 /** The largest record the keyspace holds, in bytes: 1.5 MiB, etcd's limit. */
 export const RECORD_CEILING = 1_572_864;
 
-/** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 /** The tables of a run's row and what hangs from it, made by the migration `0007_runs`. */
 const RUN_TABLES = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -125,6 +124,7 @@ const RUN_TABLES = Effect.gen(function* () {
   yield* sql`CREATE INDEX run_children_child_index ON run_children (child)`;
 });
 
+/** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
   '0001_kine': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

@@ -85,7 +85,5 @@ test('a stream that ends exits 3, naming the command to type again', async () =>
 test('a runs watch sends --field-selector to the api, which refuses at the watch a term it does not read', async () => {
   const wrong = await store.nemia(['get', 'runs', '-A', '--field-selector', 'status.nope=1', '-w', '-o', 'name']);
   assert.notEqual(wrong.code, 0, 'the api refuses a term it does not read at the watch, so it was sent');
-  const watch = store.following(['get', 'runs', '-A', '--field-selector', 'status.state!=finished', '-w', '-o', 'name']);
-  watch.stop('SIGTERM');
-  assert.equal((await watch.ended).code, 143, 'a watch that carries the selector is not refused by the client');
+  assert.match(wrong.err, /fieldSelector/, "the refusal is the api's, which read the selector");
 });

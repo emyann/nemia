@@ -1,32 +1,26 @@
 /**
- * The Run door's records in the keyspace (`src/keyspace/keyspace.store.ts`): a run's record, the claim it holds on the card it was started
- * from and a person's asks of it, each a record at its key (`run-keys.ts`), each write given a revision. What belongs together is one
- * transaction: a run and its claim (`create`); the pass's record and the asks it answers (`settle`); a run's removal with its claim and
- * asks and markers (`forget`); an approval taken back (`takeBack`). A person's markers beside a run (its cancellation, pruning, hold,
- * labels, what was said before a step was filed, a refresh ask) are records under `/registry/runmarks/<id>/` (`run-keys.ts`), each guarded
- * write one transaction asking the marks' machine (`runMarkMove`), composed onto each run read; `nemia delete runs`'s marker is at
- * `/registry/forgetting/<id>`, outside them, since it outlives the run's record.
+ * The Run door's rows (`runs`, `run_asks`, `run_said`, `run_children`, `card_claims`, `run_forgetting`, `labels`) in the keyspace
+ * (`src/keyspace/keyspace.store.ts`): a run's record, the claim it holds on the card it was started from and a person's asks of it, each
+ * written with the run's row. What belongs together is one transaction: a run and its claim (`create`); the pass's record and the asks it
+ * answers (`settle`); a run's removal with its claim and asks and markers (`forget`); an approval taken back (`takeBack`). A person's
+ * markers beside a run (its cancellation, pruning, hold, labels, a refresh ask) are columns of its row, what was said before a step was
+ * filed rows of `run_said` (`marks.store.ts`), each guarded write one transaction asking the marks' machine (`runMarkMove`), composed
+ * onto each run read; `nemia delete runs`'s marker is a row of `run_forgetting`, since it outlives the run's row. What a write moves of the
+ * row's stamp is `runWriteMoves`' (`run-row.ts`).
  *
  * A store kept before its runs were records has its run files, ask files and claims imported the first time a process opens it
  * (`runsImported`, `runKeyspace`): each run's in one transaction, a key already held never written over, every file read then moved
- * aside under `<root>/imported/`, never deleted. Level-triggered: an import cut short by a crash is taken up by the next open. The
- * markers' files are imported by their own kind (`RUN_MARK_FILES`), taken up on each open after the run files.
+ * aside under `<root>/imported/`, never deleted; and a store kept before the tables has its run records moved into them at each open until
+ * Kine holds none (`runsMoved`, `moved.store.ts`). Level-triggered: an import or a move cut short by a crash is taken up by the next open.
+ * The markers' files are imported by their own kind (`RUN_MARK_FILES`), taken up on each open after the run files.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Option, Schema, Semaphore } from 'effect';
+import { KeyRefused } from '../keyspace/keyspace.store.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
-import {
-  keyspaceAt,
-  keyspaceFile,
-  KeyRefused,
-  RECORD_CEILING,
-  type KeyRecord,
-  type Keyspace,
-  type KeyTxn,
-} from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { mergeSpent } from '../merge/merge.ts';
-import { runStampIn, stampsOf } from './stamps.store.ts';
 import { readPause } from '../pause/pause.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { spentAsks, type RetryAsk } from '../retry/index.ts';
@@ -36,21 +30,8 @@ import { conditionAsk, personConditions } from '../condition/condition.ts';
 import { spentAcceptances, type RoundAsk } from '../status/status.ts';
 import { spentApprovals } from '../wait-point/wait-point.ts';
 import { paused } from '../record/files.store.ts';
-import {
-  create,
-  markerMethods,
-  marksFrom,
-  overwrite,
-  ownKey,
-  raced,
-  racedOn,
-  remove,
-  RUN_MARK_FILES,
-  type Held,
-  type Opened,
-} from './marks.store.ts';
+import { create, markerMethods, ownKey, raced, racedOn, RUN_MARK_FILES, type Held, type Opened } from './marks.store.ts';
 import { kindKeyspace, kindKeyspaceHeld } from '../keyspace/import.store.ts';
-import { readOnceAtHead } from '../keyspace/at-head.store.ts';
 import {
   acceptanceIn,
   answersIn,
@@ -76,7 +57,7 @@ import { SHARED_TEXT_CHARS, sharedTexts } from '../shared-text/shared-text.ts';
 import type { AskKey, AskWritten, PersonRequest, Run, RunStore } from '../record/record.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import { claimOnStart } from '../inbox/index.ts';
-import { cardIn, claimedBy, claimOf, claimsHeld, releasedClaim } from './claims.store.ts';
+import { cardIn, claimedBy, claimsHeld, releasedClaim } from './claims.store.ts';
 import type { RunId } from '../record/record.model.ts';
 import {
   ASK_WORDS,
@@ -87,17 +68,19 @@ import {
   asksPrefix,
   ASKS_PREFIX,
   claimKey,
-  forgettingKey,
   runKey,
   runStatsKey,
-  runMarkKey,
   runMarksPrefix,
-  RUNMARKS_PREFIX,
   childClaimKey,
-  openKey,
-  RUNS_PREFIX,
+  runForgettingKey,
+  saidKey,
+  runMarkKey,
+  RUN_MARKERS,
 } from './run-keys.ts';
-import { openedRuns, withOpenMarks } from './open-marks.store.ts';
+import { runsMoved } from './moved.store.ts';
+import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
+import { runRowColumns } from './run-row.ts';
+import { claimPut, claimRowOf } from './claims.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { stepsConverted } from '../frozen/steps-converted.store.ts';
@@ -142,16 +125,20 @@ const startedByIn = Schema.decodeUnknownOption(
   ),
 );
 
-/** The waiting asks among a run's records: those directly under its prefix, a spent one's `done/` left out. */
-const waitingOf = (id: string, records: readonly KeyRecord[]) =>
-  records.flatMap((r) => {
-    const name = r.key.slice(asksPrefix(id).length);
-    return name.includes('/') ? [] : [{ name, text: r.value, where: r.key } satisfies AskEntry];
-  });
+
+/** The waiting asks among a run's rows, each named as it is and found where a person finds it. */
+const waitingOf = (id: string, rows: readonly AskRow[]) =>
+  rows.filter((r) => r.spent === 0).map((r) => ({ name: r.name, text: r.doc, where: askKeyOf(id, r.name) }) satisfies AskEntry);
 
 /** Each of a run's asks, waiting and spent, named from its prefix (`done/<name>` for a spent one). */
-const allOf = (id: string, records: readonly KeyRecord[]) =>
-  records.map((r) => ({ name: r.key.slice(asksPrefix(id).length), text: r.value, where: r.key }) satisfies AskEntry);
+const allOf = (id: string, rows: readonly AskRow[]) =>
+  rows
+    .map((r) =>
+      r.spent === 0
+        ? ({ name: r.name, text: r.doc, where: askKeyOf(id, r.name) } satisfies AskEntry)
+        : ({ name: `done/${r.name}`, text: r.doc, where: askDoneKey(id, r.name) } satisfies AskEntry),
+    )
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
 const MergeAskSchema = Schema.StructWithRest(
   Schema.Struct({
@@ -228,34 +215,6 @@ const heldAs = (key: AskKey, text: string | undefined) => {
   return held;
 };
 
-/** The first key under `done/` for `name` no record holds: the plain name, else `.2`, `.3`, …. */
-const doneKeyFree = (id: string, name: string, held: ReadonlySet<string>) => {
-  for (let k = 1; k <= 1000; k++) {
-    const key = askDoneKey(id, k === 1 ? name : `${name}.${k}`);
-    if (!held.has(key)) return key;
-  }
-  return askDoneKey(id, `${name}.1001`);
-};
-
-/** Move each named waiting ask of the run under `done/`, inside the transaction `tx`: one already gone is passed over. */
-const setAside = (tx: KeyTxn, id: string, names: readonly string[], value?: (text: string) => string) =>
-  Effect.gen(function* () {
-    if (names.length === 0) return [] as string[];
-    const records = yield* tx.list(asksPrefix(id));
-    const held = new Set(records.map((r) => r.key));
-    const moved: string[] = [];
-    for (const name of new Set(names)) {
-      const at = records.find((r) => r.key === askKeyOf(id, name));
-      if (at === undefined) continue;
-      const done = doneKeyFree(id, name, held);
-      held.add(done);
-      yield* tx.write(done, create(value === undefined ? at.value : value(at.value)));
-      yield* tx.write(at.key, remove);
-      moved.push(done);
-    }
-    return moved;
-  });
-
 /** The names of the asks a run's record answers: tries, rounds, approvals and acceptances it spent, merges it took, and the void. */
 function spentNames(
   run: Run,
@@ -307,29 +266,49 @@ const keptSteps = (home: string, run: Run) => {
   }
 };
 
-/**
- * The run at `record` with its asks, composed with its markers and the pause: undefined where its record cannot be read, which `said`
- * says.
- */
-const composedOf = (
-  home: string,
-  record: KeyRecord,
-  asks: readonly KeyRecord[],
-  marks: readonly KeyRecord[],
-  said: (line: string) => void,
-  pause: ReturnType<typeof readPause>,
-) =>
-  Effect.gen(function* () {
-    const run = yield* composedBare(record, asks, marks, said);
-    return run === undefined ? undefined : yield* fromThrow(() => paused(home, keptSteps(home, run), pause));
-  });
 
-/** The run at `record` with its asks and markers, before the pause: undefined where its record cannot be read, which `said` says. */
-const composedBare = (record: KeyRecord, asks: readonly KeyRecord[], marks: readonly KeyRecord[], said: (line: string) => void) =>
+/** A run's row as a read selects it: its record's text and its markers' columns. */
+type RunRead = {
+  readonly name: string;
+  readonly doc: string;
+  readonly cancelled: string | null;
+  readonly pruned: string | null;
+  readonly hold: string | null;
+  readonly unheld: string | null;
+  readonly assignee: string | null;
+  readonly unassigned: string | null;
+  readonly released: string | null;
+  readonly labels: string | null;
+};
+
+/** The columns a read of runs selects. */
+const RUN_COLUMNS = 'name, doc, cancelled, pruned, hold, unheld, assignee, unassigned, released, labels';
+
+/** A run's markers as its row holds them, with the words said to its steps. */
+const marksOfRow = (row: RunRead, said: readonly string[]) => {
+  const marks: { -readonly [K in Exclude<keyof RunMarksOf, 'said'>]?: string } = {};
+  for (const key of ['cancelled', 'pruned', 'hold', 'unheld', 'assignee', 'unassigned', 'released', 'labels'] as const) {
+    const text = row[key];
+    if (text !== null) marks[key] = text;
+  }
+  return { ...marks, said } satisfies RunMarksOf;
+};
+
+/** The marks a run is composed with. */
+type RunMarksOf = Parameters<typeof composedRun>[2];
+
+/** The ids of `ids` cut into the chunks one query takes. */
+const chunked = (ids: readonly string[]) => {
+  const out: string[][] = [];
+  for (let at = 0; at < ids.length; at += 400) out.push(ids.slice(at, at + 400));
+  return out;
+};
+
+/** The run at `row` with its asks and markers, before the pause: undefined where its record cannot be read, which `said` says. */
+const composedBare = (row: RunRead, asks: readonly AskRow[], words: readonly string[], said: (line: string) => void) =>
   Effect.gen(function* () {
-    const id = record.key.slice(RUNS_PREFIX.length);
     const run = yield* Effect.result(
-      fromThrow(() => composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks))),
+      fromThrow(() => composedRun(recordIn(row.name, row.doc, runKey(row.name), sharedRecordTexts), waitingOf(row.name, asks), marksOfRow(row, words))),
     );
     if (run._tag === 'Success') return run.success;
     if (!(run.failure instanceof UnreadableRecord)) return yield* Effect.fail(run.failure);
@@ -337,70 +316,40 @@ const composedBare = (record: KeyRecord, asks: readonly KeyRecord[], marks: read
     return undefined;
   });
 
-/**
- * What one run's reads read from `held`: its record, its asks and its markers, each none where the store has no keyspace or `id` names no
- * key.
- */
-const keyReads = (held: Held) => ({
-  marksOf: (id: string) =>
-    Effect.flatMap(held, (ks) =>
-      ks === undefined || !ownKey(id) ? Effect.succeed([]) : Effect.map(ks.list(runMarksPrefix(id)), (l) => l.records),
-    ),
-  asksOf: (id: string) =>
-    Effect.flatMap(held, (ks) =>
-      ks === undefined || !ownKey(id) ? Effect.succeed([]) : Effect.map(ks.list(asksPrefix(id)), (l) => l.records),
-    ),
-  recordOf: (id: string) =>
-    Effect.flatMap(held, (ks) => (ks === undefined || !ownKey(id) ? Effect.succeed(undefined) : ks.get(runKey(id)))),
-});
-
-/** The records and asks of the runs `due` among `ids`, by id: a whole list where every run is due, else one read per run. */
-const dueRecords = (ks: Keyspace, ids: readonly string[], due: readonly string[]) =>
+/** The run at `row` composed with its asks, its markers and the pause: undefined where its record cannot be read. */
+const composedOf = (
+  home: string,
+  row: RunRead,
+  asks: readonly AskRow[],
+  words: readonly string[],
+  said: (line: string) => void,
+  pause: ReturnType<typeof readPause>,
+) =>
   Effect.gen(function* () {
-    const records = new Map<string, KeyRecord>();
-    const asks = new Map<string, KeyRecord[]>();
-    const marks = new Map<string, KeyRecord[]>();
-    if (due.length === 0) return { records, asks, marks };
-    const all = due.length === ids.length;
-    const listed = all
-      ? (yield* ks.list(RUNS_PREFIX)).records
-      : (yield* Effect.forEach(due, (id) => ks.get(runKey(id)))).filter((r) => r !== undefined);
-    for (const r of listed) records.set(r.key.slice(RUNS_PREFIX.length), r);
-    const askRecords = all
-      ? (yield* ks.list(ASKS_PREFIX)).records
-      : (yield* Effect.forEach(due, (id) => ks.list(asksPrefix(id)))).flatMap((l) => l.records);
-    for (const r of askRecords) {
-      const id = r.key.slice(ASKS_PREFIX.length).split('/')[0] ?? '';
-      asks.set(id, [...(asks.get(id) ?? []), r]);
-    }
-    const markRecords = all
-      ? (yield* ks.list(RUNMARKS_PREFIX)).records
-      : (yield* Effect.forEach(due, (id) => ks.list(runMarksPrefix(id)))).flatMap((l) => l.records);
-    for (const r of markRecords) {
-      const id = r.key.slice(RUNMARKS_PREFIX.length).split('/')[0] ?? '';
-      marks.set(id, [...(marks.get(id) ?? []), r]);
-    }
-    return { records, asks, marks };
+    const run = yield* composedBare(row, asks, words, said);
+    return run === undefined ? undefined : yield* fromThrow(() => paused(home, keptSteps(home, run), pause));
   });
 
-/**
- * Every run of the keyspace composed before the pause, from a whole list of the runs, the asks and the markers, and the line each
- * unreadable record is left out by. Callers that overlap at one head share one read (`readOnceAtHead`): what it answers is only read, each
- * caller applying its own pause and replaying the lines to its own `said`.
- */
-const coldRuns = readOnceAtHead((ks: Keyspace) =>
+/** The rows of the runs `ids` (every run's where none are given): each with its asks and its words, by the run's name. */
+const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
   Effect.gen(function* () {
-    const ids = [...(yield* ks.keys(RUNS_PREFIX))].map((key) => key.slice(RUNS_PREFIX.length));
-    const { records, asks, marks } = yield* dueRecords(ks, ids, ids);
-    const lines: string[] = [];
-    const runs: Run[] = [];
-    for (const [id, record] of records) {
-      const run = yield* composedBare(record, asks.get(id) ?? [], marks.get(id) ?? [], (line) => lines.push(line));
-      if (run !== undefined) runs.push(run);
+    const runs: RunRead[] = [];
+    const asks = new Map<string, AskRow[]>();
+    const said = new Map<string, string[]>();
+    for (const part of ids === undefined ? [undefined] : chunked(ids)) {
+      const marks = part === undefined ? '' : `(${part.map(() => '?').join(', ')})`;
+      const params = part ?? [];
+      runs.push(...(yield* ks.rows.all<RunRead>(`SELECT ${RUN_COLUMNS} FROM runs${part === undefined ? '' : ` WHERE name IN ${marks}`} ORDER BY name`, params)));
+      for (const r of yield* ks.rows.all<AskRow>(`SELECT run, name, spent, doc FROM run_asks${part === undefined ? '' : ` WHERE run IN ${marks}`}`, params))
+        asks.set(r.run, [...(asks.get(r.run) ?? []), r]);
+      for (const r of yield* ks.rows.all<{ readonly run: string; readonly text: string }>(
+        `SELECT run, text FROM run_said${part === undefined ? '' : ` WHERE run IN ${marks}`} ORDER BY run, n`,
+        params,
+      ))
+        said.set(r.run, [...(said.get(r.run) ?? []), r.text]);
     }
-    return { runs, lines } as const;
-  }),
-);
+    return { runs, asks, said };
+  });
 
 /** Every run of the store `home`, a run a memo kept (`kept`) taken as kept, one whose record cannot be read said and left out. */
 function listedRuns(home: string, held: Held) {
@@ -410,18 +359,12 @@ function listedRuns(home: string, held: Held) {
       if (ks === undefined) return [];
       const pause = yield* fromThrow(() => readPause(home));
       const given = new Set<Run>();
-      const ids = (yield* ks.keys(RUNS_PREFIX)).map((key) => key.slice(RUNS_PREFIX.length));
+      const ids = (yield* ks.rows.all<{ readonly name: string }>('SELECT name FROM runs ORDER BY name')).map((row) => row.name);
       const due = ids.filter((id) => givenOf(given, kept?.(id)) === undefined);
-      if (ids.length > 0 && due.length === ids.length) {
-        const cold = yield* coldRuns(ks);
-        for (const line of cold.lines) said(line);
-        const whole = yield* fromThrow(() => cold.runs.map((run) => paused(home, keptSteps(home, run), pause)));
-        return whole.sort((a, b) => a.id.localeCompare(b.id));
-      }
-      const { records, asks, marks } = yield* dueRecords(ks, ids, due);
+      const read = yield* rowsOfRuns(ks, due.length === ids.length ? undefined : due);
       const out: Run[] = [...given].map((run) => paused(home, run, pause));
-      for (const [id, record] of records) {
-        const run = yield* composedOf(home, record, asks.get(id) ?? [], marks.get(id) ?? [], said, pause);
+      for (const row of read.runs) {
+        const run = yield* composedOf(home, row, read.asks.get(row.name) ?? [], read.said.get(row.name) ?? [], said, pause);
         if (run !== undefined) out.push(run);
       }
       return out.sort((a, b) => a.id.localeCompare(b.id));
@@ -429,29 +372,65 @@ function listedRuns(home: string, held: Held) {
   return method;
 }
 
+/** The asks of the run `id` the keyspace read holds, none where there is no keyspace or `id` names no row of its own. */
+const asksHeld = (held: Held, id: string) =>
+  Effect.flatMap(held, (ks) => (ks === undefined || !ownKey(id) ? Effect.succeed([] as AskRow[]) : asksOf(ks, id)));
+
 /** The Run door's reads of one run and of every run in `held`, the store's pause read in `home`. */
 function runReads(home: string, held: Held) {
-  const { asksOf, marksOf, recordOf } = keyReads(held);
+  const oneOf = (id: string) =>
+    Effect.flatMap(held, (ks) =>
+      ks === undefined || !ownKey(id)
+        ? Effect.succeed(undefined)
+        : Effect.map(rowsOfRuns(ks, [id]), (read) => {
+            const row = read.runs[0];
+            return row === undefined ? undefined : { row, asks: read.asks.get(id) ?? [], said: read.said.get(id) ?? [] };
+          }),
+    );
   const find: Shape['runs']['find'] = (id, said = sayOnce) =>
     Effect.gen(function* () {
       const pause = yield* fromThrow(() => readPause(home));
-      const record = yield* recordOf(id);
-      return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
+      const one = yield* oneOf(id);
+      return one === undefined ? undefined : yield* composedOf(home, one.row, one.asks, one.said, said, pause);
     });
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards' | 'claims'> = {
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'stamps' | 'opened' | 'fromCards' | 'claims'> = {
     stamp: (id, options) =>
       Effect.flatMap(held, (ks) =>
-        ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id, options?.leaving))),
+        ks === undefined
+          ? Effect.succeed(undefined)
+          : Effect.map(
+              ks.rows.all<{ readonly stamp: number }>(
+                `SELECT ${options?.facts === true ? 'facts_revision' : 'stamp_revision'} AS stamp FROM runs WHERE namespace = '' AND name = ?`,
+                [id],
+              ),
+              (rows) => (rows[0] === undefined ? undefined : String(rows[0].stamp)),
+            ),
+      ),
+    stamps: () =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed(new Map<string, string>())
+          : Effect.map(
+              ks.rows.all<{ readonly name: string; readonly stamp: number }>('SELECT name, stamp_revision AS stamp FROM runs'),
+              (rows) => new Map(rows.map((row) => [row.name, String(row.stamp)])),
+            ),
+      ),
+    opened: () =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed([] as string[])
+          : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE open = 1 ORDER BY name'), (rows) =>
+              rows.map((row) => row.name),
+            ),
       ),
     read: (id) =>
       Effect.gen(function* () {
-        const record = yield* recordOf(id);
-        if (record === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
-        const [asks, marks] = [yield* asksOf(id), yield* marksOf(id)];
+        const one = yield* oneOf(id);
+        if (one === undefined) return yield* new Missing({ message: `no such run: ${id}  (try 'nemia get runs')` });
         const run = yield* fromThrow(() =>
           keptSteps(
             home,
-            composedRun(recordIn(id, record.value, record.key, sharedRecordTexts), waitingOf(id, asks), marksFrom(id, marks)),
+            composedRun(recordIn(id, one.row.doc, runKey(id), sharedRecordTexts), waitingOf(id, one.asks), marksOfRow(one.row, one.said)),
           ),
         );
         return yield* fromThrow(() => paused(home, run));
@@ -463,8 +442,8 @@ function runReads(home: string, held: Held) {
         if (ks === undefined) return [];
         const found: Run[] = [];
         for (const card of cards) {
-          const claim = yield* ks.get(claimKey(card));
-          const id = claim === undefined ? undefined : claimedBy(claim.value);
+          const claim = yield* claimRowOf(ks, card);
+          const id = claim?.run;
           const run = id === undefined || !ownKey(id) ? undefined : yield* find(id as RunId);
           if (run?.from?.inbox === card) found.push(run);
         }
@@ -472,26 +451,37 @@ function runReads(home: string, held: Held) {
       }),
     list: listedRuns(home, held),
     claims: claimsHeld(held),
-    exists: (id) => Effect.map(recordOf(id), (record) => record !== undefined),
+    exists: (id) =>
+      Effect.flatMap(held, (ks) => (ks === undefined || !ownKey(id) ? Effect.succeed(false) : Effect.map(runRow(ks, id), (row) => row !== undefined))),
     taken: (id) =>
       Effect.gen(function* () {
-        if ((yield* recordOf(id)) !== undefined || (yield* asksOf(id)).length > 0 || (yield* marksOf(id)).length > 0) return true;
         const ks = yield* held;
-        if (ks !== undefined && ownKey(id) && (yield* ks.get(forgettingKey(id))) !== undefined) return true;
+        if (ks !== undefined && ownKey(id)) {
+          const [there] = yield* ks.rows.all<{ readonly one: number }>(
+            `SELECT 1 AS one WHERE EXISTS (SELECT 1 FROM runs WHERE namespace = '' AND name = ?)
+              OR EXISTS (SELECT 1 FROM run_asks WHERE run = ?) OR EXISTS (SELECT 1 FROM run_said WHERE run = ?)
+              OR EXISTS (SELECT 1 FROM run_children WHERE parent = ?)
+              OR EXISTS (SELECT 1 FROM run_forgetting WHERE namespace = '' AND name = ?)`,
+            [id, id, id, id, id],
+          );
+          if (there !== undefined) return true;
+        }
         return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
       }),
     ids: () =>
-      Effect.gen(function* () {
-        const ks = yield* held;
-        return ks === undefined ? [] : (yield* ks.keys(RUNS_PREFIX)).map((key) => key.slice(RUNS_PREFIX.length)).sort();
-      }),
+      Effect.flatMap(held, (ks) =>
+        ks === undefined
+          ? Effect.succeed([] as string[])
+          : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs ORDER BY name'), (rows) => rows.map((row) => row.name)),
+      ),
   };
   return reads;
 }
 
 /**
- * A new run's record and its card's claim written in one transaction, each key taken already said as its refusal: a card's claim that a
- * run holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`).
+ * A new run's row and its card's claim written in one transaction, each taken already said as its refusal: a card's claim that a run
+ * holds refuses (`cardStartedTwice`), and one a card node released is taken over (`claimOnStart`); a node that started a run already
+ * refuses another (`childStartedTwice`), the claim it holds a row of `run_children`.
  */
 function createdRun(open: Opened) {
   const method: Shape['runs']['create'] = (run) =>
@@ -499,66 +489,90 @@ function createdRun(open: Opened) {
       const ks = yield* open;
       const card = run.from?.inbox;
       const by = run.startedBy;
-      yield* ks
-        .within((tx) =>
-          Effect.gen(function* () {
-            yield* tx.write(runKey(run.id), pointing(create(recordValue(run)), run));
-            if (card !== undefined) {
-              const held = yield* tx.get(claimKey(card));
-              const text = JSON.stringify({ run: run.id });
-              const heldClaim = held === undefined ? undefined : claimOf(held.value);
-              const step = claimOnStart(heldClaim ?? null);
-              if (step === 'refused') return yield* Effect.fail(cardStartedTwice(card, heldClaim?.run ?? 'another run'));
-              yield* tx.write(claimKey(card), step === 'takeOver' ? overwrite(text) : create(text));
-            }
-            if (by !== undefined) yield* tx.write(childClaimKey(by.run, by.node, by.part), create(JSON.stringify({ run: run.id })));
-          }),
-        )
-        .pipe(
-          Effect.catchTag('KeyRefused', (err) =>
-            Effect.gen(function* () {
-              if (err.key === runKey(run.id) && err.refusal === 'exists') return yield* Effect.fail(runTaken(run.id));
-              if (by !== undefined && err.key === childClaimKey(by.run, by.node, by.part) && err.refusal === 'exists') {
-                const held = yield* ks.get(err.key);
-                return yield* Effect.fail(childStartedTwice(by.run, by.node, (held && claimedBy(held.value)) ?? 'another run', by.part));
-              }
-              if (card === undefined || err.key !== claimKey(card) || err.refusal !== 'exists') return yield* Effect.fail(raced(err));
-              const holder = yield* ks.get(claimKey(card));
-              return yield* Effect.fail(cardStartedTwice(card, (holder && claimedBy(holder.value)) ?? 'another run'));
-            }),
-          ),
-        );
+      yield* ks.within((tx) =>
+        Effect.gen(function* () {
+          if ((yield* runRow(tx, run.id)) !== undefined) return yield* Effect.fail(runTaken(run.id));
+          const place = by === undefined ? undefined : { parent: by.run, node: by.node, part: by.part ?? '' };
+          if (place !== undefined) {
+            const [held] = yield* tx.rows.all<{ readonly child: string }>('SELECT child FROM run_children WHERE parent = ? AND node = ? AND part = ?', [
+              place.parent,
+              place.node,
+              place.part,
+            ]);
+            if (held !== undefined) return yield* Effect.fail(childStartedTwice(place.parent, place.node, held.child, by?.part));
+          }
+          const there = card === undefined ? undefined : yield* claimRowOf(tx, card);
+          if (card !== undefined) {
+            const step = claimOnStart(there ?? null);
+            if (step === 'refused') return yield* Effect.fail(cardStartedTwice(card, there?.run ?? 'another run'));
+          }
+          const made = pointing(
+            { doc: recordValue(run) },
+            run,
+          );
+          yield* runPut(tx, run.id, 'record', { ...runRowColumns(run, made.doc) }, made.points);
+          if (card !== undefined) yield* claimPut(tx, card, { run: run.id, released: false }, there !== undefined);
+          if (place !== undefined) {
+            yield* tx.rows.run('INSERT INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [place.parent, place.node, place.part, run.id]);
+            yield* runPutIfThere(tx, place.parent, 'child');
+          }
+        }),
+      ).pipe(
+        Effect.catchTag('KeyRefused', (err) =>
+          err.refusal === 'exists' && err.key === runKey(run.id) ? Effect.fail(runTaken(run.id)) : Effect.fail(raced(err)),
+        ),
+      );
     });
   return method;
 }
 
-/** The keys of a run's record, the claim it holds, its asks and its markers, removed in one transaction of `ks`. */
-const forgottenKeys = (ks: Keyspace, id: string) =>
+/** The places a person finds the parts of a run by, the run's own: what `forget` answers for the parts it removed. */
+const namesOfParts = (id: string, asks: readonly AskRow[], marks: readonly string[], words: number, started: readonly string[]) => [
+  ...asks.map((a) => (a.spent === 0 ? askKeyOf(id, a.name) : askDoneKey(id, a.name))).sort(),
+  ...[...marks.map((m) => runMarkKey(id, m as (typeof RUN_MARKERS)[number])), ...Array.from({ length: words }, (_, k) => saidKey(id, k + 1)), ...started].sort(),
+];
+
+/** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the key each part is named by. */
+const forgottenRows = (ks: Keyspace, id: string) =>
   racedOn(
     ks.within((tx) =>
       Effect.gen(function* () {
         const removed: string[] = [];
-        const record = yield* tx.get(runKey(id));
-        const card = record === undefined ? undefined : cardIn(record.value);
-        const claim = card === undefined ? undefined : yield* tx.get(claimKey(card));
-        const by = record === undefined ? undefined : Option.getOrUndefined(startedByIn(record.value))?.startedBy;
-        const childClaim = by === undefined ? undefined : yield* tx.get(childClaimKey(by.run, by.node, by.part));
+        const [row] = yield* tx.rows.all<{ readonly card: string | null; readonly parent: string | null } & Record<string, string | null>>(
+          "SELECT card, parent, cancelled, pruned, hold, unheld, assignee, unassigned, refresh, released, labels FROM runs WHERE namespace = '' AND name = ?",
+          [id],
+        );
+        const card = row?.card ?? undefined;
+        const claim = card === undefined ? undefined : yield* claimRowOf(tx, card);
+        const [place] = yield* tx.rows.all<{ readonly parent: string; readonly node: string; readonly part: string }>(
+          'SELECT parent, node, part FROM run_children WHERE child = ?',
+          [id],
+        );
         const stats = yield* tx.get(runStatsKey(id));
-        const keys = [
-          ...(stats === undefined ? [] : [runStatsKey(id)]),
-          ...(record === undefined ? [] : [runKey(id)]),
-          ...(by !== undefined && childClaim !== undefined && claimedBy(childClaim.value) === id
-            ? [childClaimKey(by.run, by.node, by.part)]
-            : []),
-          ...(card !== undefined && claim !== undefined && claimedBy(claim.value) === id ? [claimKey(card)] : []),
-          ...(yield* tx.list(asksPrefix(id))).map((ask) => ask.key),
-          ...(yield* tx.list(runMarksPrefix(id))).map((mark) => mark.key),
-        ];
-        for (const key of keys) {
-          yield* tx.write(key, remove);
-          removed.push(key);
+        const asks = yield* asksOf(tx, id);
+        const [words] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM run_said WHERE run = ?', [id]);
+        const children = yield* tx.rows.all<{ readonly node: string; readonly part: string }>('SELECT node, part FROM run_children WHERE parent = ? ORDER BY node, part', [id]);
+        const marks = row === undefined ? [] : RUN_MARKERS.filter((m) => row[m] !== null && row[m] !== undefined);
+        if (stats !== undefined) {
+          yield* tx.write(runStatsKey(id), { verb: 'delete', expected: null, value: '' });
+          removed.push(runStatsKey(id));
         }
-        if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
+        if (row !== undefined) removed.push(runKey(id));
+        if (place !== undefined) removed.push(childClaimKey(place.parent, place.node, place.part === '' ? undefined : place.part));
+        if (card !== undefined && claim !== undefined && claim.run === id) removed.push(claimKey(card));
+        removed.push(
+          ...namesOfParts(
+            id,
+            asks,
+            marks,
+            words?.n ?? 0,
+            children.map((c) => childClaimKey(id, c.node, c.part === '' ? undefined : c.part)),
+          ),
+        );
+        if (card !== undefined && claim !== undefined && claim.run === id)
+          yield* tx.put('card_claims', { verb: 'delete', namespace: '', name: card, expected: null, columns: {}, files: [] });
+        yield* runRemoved(tx, id);
+        if (place !== undefined) yield* runPutIfThere(tx, place.parent, 'child');
         return removed;
       }),
     ),
@@ -583,18 +597,18 @@ const removeRunFiles = (home: string, id: string) => {
   return removed;
 };
 
+
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
-  const writes: Pick<Shape['runs'], 'create' | 'release' | 'rewrite' | 'settle' | 'stamps' | 'forget' | 'opened' | 'close'> = {
-    opened: () => Effect.flatMap(open, openedRuns),
+  const writes: Pick<Shape['runs'], 'create' | 'release' | 'rewrite' | 'settle' | 'forget' | 'close'> = {
     close: (id, stamp) =>
       Effect.flatMap(open, (ks) =>
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              if ((yield* runStampIn(tx, id)) !== stamp) return false;
-              if ((yield* tx.get(openKey(id))) !== undefined) yield* tx.write(openKey(id), remove);
-              return true;
+              yield* tx.rows.run("UPDATE runs SET open = 0 WHERE namespace = '' AND name = ? AND stamp_revision = ?", [id, Number(stamp)]);
+              const [changed] = yield* tx.rows.all<{ readonly n: number }>('SELECT changes() AS n');
+              return (changed?.n ?? 0) > 0;
             }),
           ),
         ),
@@ -606,11 +620,11 @@ function runWrites(home: string, open: Opened, held: Held) {
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              const value = bareValue(run, (yield* tx.get(runMarkKey(run.id, 'cancelled'))) !== undefined);
-              return yield* tx.write(runKey(run.id), pointing(overwrite(value), run)).pipe(
-                Effect.as(true),
-                Effect.catchTag('KeyRefused', (err) => (err.refusal === 'missing' ? Effect.succeed(false) : Effect.fail(err))),
-              );
+              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>("SELECT cancelled FROM runs WHERE namespace = '' AND name = ?", [id(run)]);
+              if (row === undefined) return false;
+              const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
+              yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
+              return true;
             }),
           ),
         ),
@@ -620,31 +634,33 @@ function runWrites(home: string, open: Opened, held: Held) {
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              if ((yield* tx.get(runKey(run.id))) === undefined) return false;
+              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>("SELECT cancelled FROM runs WHERE namespace = '' AND name = ?", [run.id]);
+              if (row === undefined) return false;
               if (spent.write) {
-                const value = bareValue(run, (yield* tx.get(runMarkKey(run.id, 'cancelled'))) !== undefined);
-                yield* tx.write(runKey(run.id), pointing(overwrite(value), run));
+                const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
+                yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
               }
-              const waiting = waitingOf(run.id, yield* tx.list(asksPrefix(run.id)));
-              yield* setAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));
+              const waiting = waitingOf(run.id, yield* asksOf(tx, run.id));
+              yield* asksSetAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));
               return true;
             }),
           ),
         ),
       ),
-    stamps: () => stampsOf(held),
     forget: (id) =>
       Effect.gen(function* () {
         const ks = yield* held;
-        const keys = ks === undefined ? [] : yield* forgottenKeys(ks, id);
+        const keys = ks === undefined ? [] : yield* forgottenRows(ks, id);
         return [...keys, ...(yield* fromThrow(() => removeRunFiles(home, id)))];
       }),
   };
   return writes;
 }
 
-/** A person's ask written at its key in `open`, an ask already there answered with why it is no ask of its kind, if it is not. */
-function askWritten(open: Opened) {
+const id = (run: Run) => run.id;
+
+/** A person's ask written at its name in `open`, an ask already there answered with why it is no ask of its kind, if it is not. */
+function askWrittenBy(open: Opened) {
   const method: Shape['asks']['write'] = (id, person) =>
     Effect.gen(function* () {
       const ks = yield* open;
@@ -652,16 +668,16 @@ function askWritten(open: Opened) {
         person.of === 'base'
           ? [person.ask.merge.target, person.ask.merge.try]
           : [person.ask.step, 'round' in person.ask ? person.ask.round : person.ask.try];
+      const name = askName({ of: person.of, step, n });
       const key = askKey(id, { of: person.of, step, n });
-      return yield* ks.write(key, create(JSON.stringify(askHeld(person)))).pipe(
-        Effect.as({ written: true, where: key } satisfies AskWritten as AskWritten),
-        Effect.catchTag('KeyRefused', (err) =>
-          err.refusal !== 'exists'
-            ? Effect.fail(raced(err))
-            : Effect.map(ks.get(key), (there) => {
-                const stray = there === undefined ? null : strayOf(person, there.value, step, n);
-                return { written: false, where: key, stray } satisfies AskWritten;
-              }),
+      return yield* racedOn(
+        ks.within((tx) =>
+          Effect.gen(function* () {
+            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false)) return { written: true, where: key } satisfies AskWritten as AskWritten;
+            const [there] = yield* tx.rows.all<{ readonly doc: string }>('SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?', [id, name]);
+            const stray = there === undefined ? null : strayOf(person, there.doc, step, n);
+            return { written: false, where: key, stray } satisfies AskWritten as AskWritten;
+          }),
         ),
       );
     });
@@ -670,17 +686,21 @@ function askWritten(open: Opened) {
 
 /** The Run door's asks: read from `held`, written, taken back and routed in `open`. */
 function askMethods(open: Opened, held: Held) {
-  const { asksOf } = keyReads(held);
+  const docOf = (tx: Pick<Keyspace, 'rows'>, id: string, name: string) =>
+    Effect.map(
+      tx.rows.all<{ readonly doc: string }>('SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?', [id, name]),
+      (rows) => rows[0]?.doc,
+    );
   const asks: Shape['asks'] = {
-    read: (id) => asksCounted(Effect.map(asksOf(id), (records) => allAsksIn(waitingOf(id, records)))),
-    answers: (id) => asksCounted(Effect.map(asksOf(id), (records) => answersIn(allOf(id, records)))),
-    write: askWritten(open),
+    read: (id) => asksCounted(Effect.map(asksHeld(held, id), (rows) => allAsksIn(waitingOf(id, rows)))),
+    answers: (id) => asksCounted(Effect.map(asksHeld(held, id), (rows) => answersIn(allOf(id, rows)))),
+    write: askWrittenBy(open),
     where: (id, key) => Effect.succeed(askKey(id, key)),
     held: (id, key) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined || !ownKey(id)
           ? Effect.succeed<AskHeld>('none')
-          : Effect.map(ks.get(askKeyOf(id, askName(key))), (at) => heldAs(key, at?.value)),
+          : Effect.map(docOf(ks, id, askName(key)), (at) => heldAs(key, at)),
       ),
     takeBack: (id, key, takenBack) =>
       Effect.flatMap(open, (ks) =>
@@ -688,15 +708,15 @@ function askMethods(open: Opened, held: Held) {
           ks.within((tx) =>
             Effect.gen(function* () {
               const name = askName(key);
-              const at = yield* tx.get(askKeyOf(id, name));
+              const at = yield* docOf(tx, id, name);
               if (at === undefined) return null;
-              const stray = heldAs(key, at.value) === 'stray';
-              const read = heldText(at.value);
+              const stray = heldAs(key, at) === 'stray';
+              const read = heldText(at);
               const said = 'read' in read && read.read !== null && typeof read.read === 'object' ? read.read : undefined;
-              const [done] = yield* setAside(tx, id, [name], () =>
-                JSON.stringify(stray || said === undefined ? { stray: at.value, takenBack } : { ...said, takenBack }),
+              const [done] = yield* asksSetAside(tx, id, [name], () =>
+                JSON.stringify(stray || said === undefined ? { stray: at, takenBack } : { ...said, takenBack }),
               );
-              return done === undefined ? null : { where: done, stray };
+              return done === undefined ? null : { where: askDoneKey(id, done), stray };
             }),
           ),
         ),
@@ -704,39 +724,32 @@ function askMethods(open: Opened, held: Held) {
     condition: (id, written) =>
       Effect.flatMap(open, (ks) => {
         const name = conditionAsk(written.step, written.try, written.name);
-        const key = askKeyOf(id, name);
         return racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              const there = yield* tx.get(key);
-              const before = there === undefined ? undefined : personConditions([name], () => heldText(there.value))[0];
+              const there = yield* docOf(tx, id, name);
+              const before = there === undefined ? undefined : personConditions([name], () => heldText(there))[0];
               const kept = before !== undefined && before.status === written.status ? before.transitionedAt : written.at;
               const whole = { ...written, transitionedAt: kept };
-              const value = JSON.stringify(whole);
-              yield* tx.write(key, there === undefined ? create(value) : overwrite(value));
+              yield* askWritten(tx, id, name, JSON.stringify(whole), true);
               return whole;
             }),
           ),
         );
       }),
     route: (id, step, n, route) =>
-      Effect.flatMap(open, (ks) => {
-        const key = askKeyOf(id, routeAsk(step, n));
-        const value = JSON.stringify(route);
-        return racedOn(
-          ks.within((tx) => Effect.flatMap(tx.get(key), (there) => tx.write(key, there === undefined ? create(value) : overwrite(value)))),
-        ).pipe(Effect.as(key));
-      }),
+      Effect.flatMap(open, (ks) =>
+        racedOn(ks.within((tx) => askWritten(tx, id, routeAsk(step, n), JSON.stringify(route), true))).pipe(Effect.as(askKeyOf(id, routeAsk(step, n)))),
+      ),
   };
   return asks;
 }
 
 /**
- * The run store over the keyspace `open` opens at the store's root `home`, a person's markers read and written as files there: the Run
- * door's layer, each method an Effect. `held` is the keyspace a read reads, undefined where the store has none and nothing to import, so a
- * read makes no file.
- * @param home The store's root folder, where a person's markers are.
- * @param open The keyspace a write writes, opened and its files imported.
+ * The run store over the keyspace `open` opens at the store's root `home`: the Run door's layer, each method an Effect. `held` is the keyspace
+ * a read reads, undefined where the store has none and nothing to import, so a read makes no file.
+ * @param home The store's root folder, where the pause and a run's files directory are.
+ * @param open The keyspace a write writes, opened and its files imported and moved.
  * @param held The keyspace a read reads, or undefined where there is none.
  */
 export function runRecords(home: string, open: Opened, held: Held) {
@@ -947,13 +960,13 @@ const runKeyspaceHeld = (home: string) =>
   Effect.suspend(() => (!fs.existsSync(keyspaceFile(home)) && !runFilesPlanted(home) ? Effect.succeed(undefined) : runKeyspace(home)));
 
 /**
- * The keyspace of the store `home` with its run files and then its run's marker files imported (`runKeyspace`, `RUN_MARK_FILES`).
+ * The keyspace of the store `home` with its run files and then its run's marker files imported (`runKeyspace`, `RUN_MARK_FILES`) and its
+ * run records moved into the tables (`runsMoved`).
  * @param home The store's root folder.
  */
 export const markedKeyspace = (home: string) =>
-  Effect.map(
-    Effect.flatMap(runKeyspace(home), () => kindKeyspace(home, RUN_MARK_FILES)),
-    withOpenMarks,
+  Effect.flatMap(runKeyspace(home), () =>
+    Effect.flatMap(kindKeyspace(home, RUN_MARK_FILES), (keyspace) => Effect.as(runsMoved(keyspace), keyspace)),
   );
 
 /**
@@ -961,6 +974,9 @@ export const markedKeyspace = (home: string) =>
  * @param home The store's root folder.
  */
 export const markedKeyspaceHeld = (home: string) =>
-  Effect.flatMap(runKeyspaceHeld(home), (ks) =>
-    ks === undefined ? kindKeyspaceHeld(home, RUN_MARK_FILES) : kindKeyspace(home, RUN_MARK_FILES),
+  Effect.flatMap(
+    Effect.flatMap(runKeyspaceHeld(home), (ks) =>
+      ks === undefined ? kindKeyspaceHeld(home, RUN_MARK_FILES) : kindKeyspace(home, RUN_MARK_FILES),
+    ),
+    (keyspace) => (keyspace === undefined ? Effect.succeed(keyspace) : Effect.as(runsMoved(keyspace), keyspace)),
   );

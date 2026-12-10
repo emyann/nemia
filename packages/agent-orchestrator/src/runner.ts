@@ -598,10 +598,9 @@ export {
   informerRead,
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
-export { statusCacheFilling, statusCacheLayer, statusHead, statusRevisionOf } from './run-status/status-cache.verb.ts';
+export { runRevisionOf } from './run-status/run-status.store.ts';
 export { frozenConverted } from './frozen/converted.verb.ts';
 export { runStatusesPassed } from './run-status/run-status.verb.ts';
-export { stampIndexLayer } from './runs/stamps.store.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';

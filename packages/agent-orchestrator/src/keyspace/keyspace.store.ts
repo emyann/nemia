@@ -13,7 +13,8 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
- * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
+ * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
+ * `card_claims`, `run_forgetting`, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -175,6 +176,107 @@ export const KEYSPACE_MIGRATIONS = {
 	FOREIGN KEY (namespace, proposal) REFERENCES proposals (namespace, name) ON DELETE CASCADE
 )`;
     yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('proposals', (SELECT head FROM store_revision))`;
+  }),
+  '0007_runs': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE runs
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	factory TEXT,
+	run_namespace TEXT NOT NULL,
+	card TEXT,
+	parent TEXT,
+	created_at TEXT,
+	cancelled TEXT,
+	pruned TEXT,
+	hold TEXT,
+	unheld TEXT,
+	assignee TEXT,
+	unassigned TEXT,
+	refresh TEXT,
+	released TEXT,
+	labels TEXT,
+	stamp_revision INTEGER NOT NULL,
+	facts_revision INTEGER NOT NULL,
+	open INTEGER NOT NULL,
+	status TEXT,
+	fingerprint TEXT,
+	state TEXT,
+	outcome TEXT,
+	finished_ms INTEGER,
+	phase TEXT,
+	unjudged INTEGER,
+	PRIMARY KEY (namespace, name)
+)`;
+    yield* sql`CREATE INDEX runs_state_index ON runs (state, name)`;
+    yield* sql`CREATE INDEX runs_card_index ON runs (card)`;
+    yield* sql`CREATE INDEX runs_namespace_index ON runs (run_namespace, name)`;
+    yield* sql`CREATE INDEX runs_open ON runs (name) WHERE open = 1`;
+    yield* sql`CREATE TABLE run_asks
+(
+	run TEXT NOT NULL,
+	name TEXT NOT NULL,
+	spent INTEGER NOT NULL,
+	of TEXT,
+	step TEXT,
+	n INTEGER,
+	at TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run, spent, name)
+)`;
+    yield* sql`CREATE TABLE run_said
+(
+	run TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	text TEXT NOT NULL,
+	PRIMARY KEY (run, n)
+)`;
+    yield* sql`CREATE TABLE run_children
+(
+	parent TEXT NOT NULL,
+	node TEXT NOT NULL,
+	part TEXT NOT NULL,
+	child TEXT NOT NULL,
+	PRIMARY KEY (parent, node, part)
+)`;
+    yield* sql`CREATE INDEX run_children_child_index ON run_children (child)`;
+    yield* sql`CREATE TABLE card_claims
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	run TEXT NOT NULL,
+	released INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+    yield* sql`CREATE TABLE run_forgetting
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`;
+    yield* sql`CREATE TABLE labels
+(
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (kind, namespace, name, key)
+)`;
+    yield* sql`CREATE INDEX labels_selector_index ON labels (kind, key, value)`;
+    yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('runs', (SELECT head FROM store_revision))`;
+    yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('card_claims', (SELECT head FROM store_revision))`;
+    yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('run_forgetting', (SELECT head FROM store_revision))`;
   }),
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
@@ -648,7 +750,7 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
         Effect.provide(
           tableWrite(table, write, RECORD_CEILING).pipe(
             Effect.catchTag('TableRefused', (refused) => Effect.fail(keyRefusedOf(table, refused))),
-            Effect.tap(() => Effect.sync(() => void wrote.push(tableKeyOf(table, write.namespace, write.name)))),
+            Effect.tap(() => Effect.sync(() => void wrote.push(write.published ?? tableKeyOf(table, write.namespace, write.name)))),
           ),
           client,
         ),

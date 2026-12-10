@@ -26,7 +26,7 @@ import { statsRun } from './stats.verb.ts';
 import { runStatsHeld, runStatsHeldOf, runStatsWritten } from './run-stats.store.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { recordedOnce, statsOwed, statsRecorded, swept } from './recording.verb.ts';
-import { RUN_STATS_VERSION, STATS_LEAVING } from './run-stats.ts';
+import { RUN_STATS_VERSION } from './run-stats.ts';
 import { RUN_STATS_MIGRATIONS, statsMigrated } from './migrations.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -267,7 +267,7 @@ describe('A store of before: the recording writes each run once, and the stats r
     assert.equal(tried.get('s-b'), stamps.get('s-b'));
     const left = await runWith(
       e,
-      rooted(Effect.flatMap(RunDoor, (door) => door.runs.stamp(RunId.read('s-a'), { leaving: STATS_LEAVING }))),
+      rooted(Effect.flatMap(RunDoor, (door) => door.runs.stamp(RunId.read('s-a'), { facts: true }))),
     );
     assert.equal(JSON.parse(textOf('s-a')).stamp, left);
   });

@@ -1,18 +1,20 @@
 /**
- * The keyspace's records of the runs' observed status (`/registry/runstatus/<id>`, `run-status.ts`) in the store `StoreRoot` names:
- * written by the run controller alone (`runStatusesWritten`), read by whoever serves the runs from the status cache
- * (`status-cache.verb.ts`) and by what reads one run's status (`runStatusesHeld`). A record is written only where it differs from the
- * keyspace's (`recordDue`, the times measured to the read left out of what is compared), one that no run stands for is deleted, all in
- * one transaction, so a revision moves exactly when a run's status does. A GET writes nothing here.
+ * A run's observed status as the columns of its row in `runs` (`run-status.ts`, `statusColumns`) in the store `StoreRoot` names: written
+ * by the run controller alone (`runStatusesWritten`), read by whoever serves the runs from the table's queries (`run-list.verb.ts`) and by
+ * what reads one run's status (`runStatusesHeld`). A status is written only where it differs from the row's (`recordDue`, the times
+ * measured to the read left out of what is compared, by the `fingerprint` column), all in one transaction, so a revision moves exactly
+ * when a run's status does; the write moves neither of the run's stamps and is announced under `/registry/runstatus/<id>`, which wakes no
+ * run (`runWriteMoves`). The run's whole map of labels, which a list selects by, is written with it. A GET writes nothing here.
  */
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRecord, type KeyWriteOf } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, RECORD_CEILING, type KeyRefused } from '../keyspace/keyspace.store.ts';
+import { labelsWritten } from '../keyspace/labels.store.ts';
 import { recordDue } from '../observed/observed.ts';
-import { RUNSTATUS_PREFIX, runStatusKey } from '../runs/run-keys.ts';
-import { comparedText, stateOfDoc, type StatusDoc, type StatusRecord } from './run-status.ts';
-import { fingerprintOf } from './status-cache.ts';
+import { runPut } from '../runs/rows.store.ts';
+import { statusColumns } from '../runs/run-row.ts';
+import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc, type StatusRecord } from './run-status.ts';
 
 /** A value as the JSON it is, or none where it is no JSON. */
 const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
@@ -20,19 +22,13 @@ const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknow
 /**
  * The record `value` is, a status or a run left unjudged, or null where it is no record the controller wrote. A record written before
  * records held the run's metadata has none.
- * @param value The text of a record of `/registry/runstatus/`.
+ * @param value The text of a run's `status` column.
  */
 export const recordIn = (value: string) => {
   const read = unknownIn(value);
   if (Option.isNone(read) || !isObject(read.value)) return null;
   const judged = isObject(read.value['spec']) && isObject(read.value['status']);
   return judged || isObject(read.value['unjudged']) ? (read.value as StatusDoc) : null;
-};
-
-/** The fingerprint of the record text `value`: of its compared text where it reads as a record, of the text where it does not. */
-const fingerprintOfText = (value: string) => {
-  const doc = recordIn(value);
-  return fingerprintOf(doc === null ? value : comparedText(doc));
 };
 
 /**
@@ -60,60 +56,76 @@ const fitted = (id: string, doc: StatusDoc) =>
   });
 
 /**
- * Each observed run's status written where it differs from the keyspace's record of it (`recordDue`, by fingerprint), the record of
- * each run `gone` names deleted, all in one transaction by the revisions it read. A status that would pass what a record holds
- * (`RECORD_CEILING`) is written as the run left unjudged. A write another hand raced is refused and left to the next pass.
+ * Each observed run's status written into its row where it differs from the row's (`recordDue`, by fingerprint), with the run's labels, all
+ * in one transaction. A status that would pass what a record holds (`RECORD_CEILING`) is written as the run left unjudged. A run with no
+ * row, gone since it was judged, is passed over; a write another hand raced is refused and left to the next pass.
  * @param observed The record of each run the pass judged and built, or the run left unjudged, by the run's id.
- * @param gone The runs the store no longer has, whose records are deleted.
- * @param read The records the caller has already read of the runs it names, by key (none where the keyspace holds none): a record there
- * is not read again, so a run's status is read once to compare.
  */
-export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (
-  observed: ReadonlyMap<string, StatusDoc>,
-  gone: ReadonlySet<string> = new Set(),
-  read: ReadonlyMap<string, KeyRecord | undefined> = new Map(),
-) {
+export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (observed: ReadonlyMap<string, StatusDoc>) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const held = (key: string) => (read.has(key) ? Effect.succeed(read.get(key)) : keyspace.get(key));
-  const writes: [string, KeyWriteOf][] = [];
+  const held = new Map((yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs')).map((r) => [r.name, r.fingerprint]));
+  const docs: [string, StatusDoc][] = [];
   for (const [id, asked] of observed) {
-    const key = runStatusKey(id);
-    const at = yield* held(key);
+    if (!held.has(id)) continue;
     const doc = yield* fitted(id, asked);
-    const due = recordDue(at === undefined ? null : fingerprintOfText(at.value), fingerprintOf(comparedText(doc)));
-    if ('keep' in due) continue;
-    writes.push([key, { verb: due.write, expected: at?.revision ?? null, value: JSON.stringify(doc) }]);
+    if ('keep' in recordDue(held.get(id) ?? null, fingerprintOf(comparedText(doc)))) continue;
+    docs.push([id, doc]);
   }
-  for (const id of gone) {
-    if (observed.has(id)) continue;
-    const at = yield* held(runStatusKey(id));
-    if (at !== undefined) writes.push([at.key, { verb: 'delete', expected: at.revision, value: '' }]);
-  }
-  if (writes.length === 0) return 0;
-  const records = yield* keyspace.txn(writes).pipe(Effect.catchTag('KeyRefused', () => Effect.succeed(null)));
-  return records === null ? 0 : writes.length;
+  if (docs.length === 0) return 0;
+  const wrote = yield* keyspace
+    .within((tx) =>
+      Effect.gen(function* () {
+        for (const [id, doc] of docs) {
+          yield* runPut(tx, id, 'status', statusColumns(doc));
+          yield* labelsWritten(tx, 'runs', '', id, doc.metadata.labels);
+        }
+        return docs.length;
+      }),
+    )
+    .pipe(Effect.catchTag('KeyRefused', (_err: KeyRefused) => Effect.succeed(0)));
+  return wrote;
 });
 
-/** A run's observed status as the keyspace holds it, and the revision it is at. */
+/** A run's observed status as the keyspace holds it, and the revision its row is at. */
 export type StatusHeld = { readonly record: StatusRecord; readonly revision: number };
 
 /**
  * The observed status the keyspace holds of each of `ids` (every run's where none is given), by the run's id, each read and decoded now:
  * a value that reads as no status, or as a run left unjudged, is left out.
- * @param ids The runs wanted: only these records are read.
+ * @param ids The runs wanted: only these rows' statuses are read.
  */
 export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Iterable<string>) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const held = new Map<string, StatusHeld>();
-  const records: Iterable<KeyRecord> =
-    ids === undefined
-      ? (yield* keyspace.list(RUNSTATUS_PREFIX)).records
-      : (yield* Effect.forEach([...ids], (id) => keyspace.get(runStatusKey(id)))).flatMap((r) => (r === undefined ? [] : [r]));
-  for (const { key, value, revision } of records) {
-    const record = recordIn(value);
-    if (record !== null && 'status' in record) held.set(key.slice(RUNSTATUS_PREFIX.length), { record, revision });
+  const wanted = ids === undefined ? undefined : [...ids];
+  const rows =
+    wanted === undefined
+      ? yield* keyspace.rows.all<{ readonly name: string; readonly revision: number; readonly status: string }>(
+          'SELECT name, revision, status FROM runs WHERE status IS NOT NULL',
+        )
+      : (yield* Effect.forEach(wanted, (id) =>
+          keyspace.rows.all<{ readonly name: string; readonly revision: number; readonly status: string }>(
+            'SELECT name, revision, status FROM runs WHERE namespace = ? AND name = ? AND status IS NOT NULL',
+            ['', id],
+          ),
+        )).flat();
+  for (const { name, status, revision } of rows) {
+    const record = recordIn(status);
+    if (record !== null && 'status' in record) held.set(name, { record, revision });
   }
   return held;
+});
+
+/**
+ * The revision of the row of run `id`, which a list stamps the run with, so the run read alone is stamped the same: none where the run
+ * has no row.
+ * @param id The run's id.
+ */
+export const runRevisionOf = Effect.fn('runRevisionOf')(function* (id: string) {
+  const home = yield* StoreRoot;
+  const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
+  const [row] = yield* keyspace.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', ['', id]);
+  return row?.revision;
 });

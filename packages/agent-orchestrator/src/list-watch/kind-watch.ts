@@ -7,7 +7,6 @@
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
 import type { KindWatchStartOf } from '../../contracts/kind-watch-start.contract.ts';
 import type { TableName } from '../keyspace/index.ts';
-import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 
 export type { OwnRow } from '../../contracts/kind-watch.contract.ts';
 
@@ -55,7 +54,7 @@ type PrefixSource = {
 };
 
 /** A table of the keyspace a kind's objects are the rows of: each row is its object's own record, named by its namespace and name. */
-type TableSource = { readonly table: TableName; readonly own: true; readonly status?: undefined };
+type TableSource = { readonly table: TableName; readonly own: boolean; readonly status?: undefined };
 
 /** What a kind's objects read: records under a prefix of Kine's table, or the rows of a table of their own. */
 type Source = PrefixSource | TableSource;
@@ -148,7 +147,7 @@ export const WATCHED_KINDS = {
   Card: [
     { prefix: '/registry/cards/', own: true, target: byName },
     { prefix: '/registry/cardtries/', own: false, target: byName },
-    { prefix: '/registry/claims/', own: false, target: byName },
+    { table: 'card_claims', own: false },
   ],
   Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
   ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
@@ -192,7 +191,7 @@ export const WATCHED_KINDS = {
   ],
   Workflow: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('workflow') }],
   Template: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('template') }],
-  Run: [{ prefix: RUNSTATUS_PREFIX, own: true, target: byName }],
+  Run: [{ table: 'runs', own: true }],
 } as const satisfies Record<WatchedKind, readonly Source[]>;
 
 /**

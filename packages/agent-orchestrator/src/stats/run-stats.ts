@@ -18,30 +18,14 @@ import type { RunFact, RunKeys, TryFact } from './stats.ts';
 export const RUN_STATS_VERSION = 3 as const;
 
 /**
- * Which of a run's markers are a person's marks, left out of the stamp a stats record is written under: a label, a prune or an
- * assignment changes nothing the stats count, so it never sends a run back to its journals. Every other marker moves how a run goes
- * or ends.
+ * A person's marks on a run, which a stats record is not written under: a label, a prune or an assignment changes nothing the stats count,
+ * so it never sends a run back to its journals. The Run door leaves them out of the stamp of a run's facts (`runWriteMoves`).
  */
-const STATS_LEFT_OUT_MARKERS = {
-  labels: true,
-  pruned: true,
-  assignee: true,
-  unassigned: true,
-  cancelled: false,
-  hold: false,
-  unheld: false,
-  refresh: false,
-  released: false,
-} as const satisfies Record<RunMarker, boolean>;
-
-/** The markers of `STATS_LEFT_OUT_MARKERS` that are left out, as the Run door's stamp takes them (`runs.stamp`). */
-export const STATS_LEAVING: ReadonlySet<RunMarker> = new Set(
-  (Object.keys(STATS_LEFT_OUT_MARKERS) as RunMarker[]).filter((marker) => STATS_LEFT_OUT_MARKERS[marker]),
-);
+const PERSONS_MARKS: ReadonlySet<string> = new Set(['labels', 'pruned', 'assignee', 'unassigned']);
 
 /**
  * A stamp the Run door's keyspace read joined (`label=revision;…`) of a record written before a person's marks were left out, without the
- * parts of the markers `STATS_LEFT_OUT_MARKERS` leaves out: what its record stands under now.
+ * parts of a person's marks: what its record stands under now.
  * @param stamp The stamp of a record of a former version.
  */
 export const formerFactsStamp = (stamp: string) =>
@@ -49,7 +33,7 @@ export const formerFactsStamp = (stamp: string) =>
     .split(';')
     .filter((part) => {
       const label = part.slice(0, Math.max(0, part.indexOf('=')));
-      return !(label.startsWith('mark:') && STATS_LEAVING.has(label.slice('mark:'.length) as RunMarker));
+      return !(label.startsWith('mark:') && PERSONS_MARKS.has(label.slice('mark:'.length)));
     })
     .join(';');
 

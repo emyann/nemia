@@ -17,7 +17,7 @@ import { Invalid, Missing } from '../refusal/refusal.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
 import { EngineService, type Engine } from '../runtime-client.ts';
 import { viewedOnce } from '../views/views.verb.ts';
-import { recordOf, recordingDue, RUN_STATS_VERSION, STATS_LEAVING, unreadableOf } from './run-stats.ts';
+import { recordOf, recordingDue, RUN_STATS_VERSION, unreadableOf } from './run-stats.ts';
 import { runStatsHeldOf, runStatsIds, runStatsWritten } from './run-stats.store.ts';
 import { factsRead, sayOnStderr } from './stats.verb.ts';
 
@@ -74,7 +74,7 @@ export const recordedOnce = Effect.fn('recordedOnce')(function* (
   const e = viewedOnce(yield* EngineService);
   const read: string[] = [];
   for (const [id, stamp, over] of due.slice(0, limit)) {
-    const facts = yield* door.stamp(RunId.read(id), { leaving: STATS_LEAVING });
+    const facts = yield* door.stamp(RunId.read(id), { facts: true });
     const held = yield* runStatsHeldOf(id);
     const standing = held?.record == null ? null : { stamp: held.record.stamp, version: held.record.version };
     if (facts !== undefined && recordingDue(standing, facts, RUN_STATS_VERSION)) {

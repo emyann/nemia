@@ -1,37 +1,29 @@
 /**
- * A person's markers beside a run in the keyspace (`src/keyspace/keyspace.store.ts`): under `/registry/runmarks/<id>/` a run's
- * cancellation,
- * pruning, hold, who lifted it, labels, refresh ask and each word said to a step before it was filed (`run-keys.ts`), each the text its
- * file held, and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's
- * record. Each write that
- * reads first is one transaction asking the marks' machine (`runMarkMove`). A store kept before them has its marker files imported by the
- * kind `RUN_MARK_FILES`, moved aside under `<root>/imported/`, never deleted. The Run door (`records.store.ts`) composes them onto each
- * run.
+ * A person's markers beside a run, as columns of its row in the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`,
+ * `unassigned`, `refresh`, `released`, `labels`), each the text its file held, the words said to a step before it was filed in
+ * `run_said`, and `nemia delete runs`'s marker as a row of `run_forgetting`, which outlives the run's row. Each write is the put of the
+ * run's row (`runPut`, `rows.store.ts`) in one transaction with whatever else it changes, asking the marks' machine (`runMarkMove`) where
+ * it reads first. A store kept before them has its marker files imported by the kind `RUN_MARK_FILES`, moved aside under
+ * `<root>/imported/`, never deleted, and taken up into the tables by the move (`moved.store.ts`). The Run door (`records.store.ts`)
+ * composes them onto each run.
  */
 import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
 import type { Actor } from 'objects';
 import { asideOf, entriesIn, namesIn, type ImportKind } from '../keyspace/import.store.ts';
-import { KeyRefused, type KeyRecord, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
+import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt } from '../record/files.store.ts';
-import { assigneeIn, cancelledIn, holdIn, isSaid, labelsIn, prunedIn, runsDir, type RunMarks } from '../record/record.store.ts';
+import { assigneeIn, cancelledIn, holdIn, isSaid, labelsIn, prunedIn, runsDir } from '../record/record.store.ts';
 import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
-import {
-  forgettingKey,
-  FORGETTING_PREFIX,
-  RUN_MARKERS,
-  runMarkKey,
-  runMarksPrefix,
-  saidKey,
-  saidPrefix,
-  type RunMarker,
-} from './run-keys.ts';
+import { forgettingKey, RUN_MARKERS, runMarkKey, runForgettingKey, saidKey, type RunMarker } from './run-keys.ts';
+import { runPutIfThere } from './rows.store.ts';
+import type { RunPart } from './run-row.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
@@ -81,51 +73,34 @@ export const racedOn = <A, E, R>(effect: Effect.Effect<A, E | KeyRefused, R>) =>
   );
 
 /**
- * A run's markers as `records`, those listed under its marks prefix, hold them.
- * @param id The run's id.
- * @param records The records listed under the run's marks prefix.
- */
-export const marksFrom = (id: string, records: readonly KeyRecord[]) => {
-  const prefix = runMarksPrefix(id);
-  const text: Partial<Record<RunMarker, string>> = {};
-  const said: { n: number; text: string }[] = [];
-  for (const r of records) {
-    const name = r.key.slice(prefix.length);
-    if (name.startsWith('said/')) said.push({ n: Number(name.slice('said/'.length)), text: r.value });
-    else if ((RUN_MARKERS as readonly string[]).includes(name)) text[name as RunMarker] = r.value;
-  }
-  return { ...text, said: said.sort((a, b) => a.n - b.n).map((w) => w.text) } satisfies RunMarks;
-};
-
-/**
- * Whether `id` names a key of its own under the prefix: one holding a `/` would name another's, or an ask's, so names no run.
+ * Whether `id` names a row of its own: one holding a `/` would name another's, so names no run.
  * @param id The run's id.
  */
 export const ownKey = (id: string) => id !== '' && !id.includes('/');
 
-/** The marks a run carries now, by which of its three records are there, in a transaction `tx`. */
+/** The columns that hold a marker's text, by the marker: a run's markers but its said words, which are rows of their own. */
+const COLUMNS = { cancelled: 'cancelled', pruned: 'pruned', hold: 'hold', unheld: 'unheld', assignee: 'assignee', unassigned: 'unassigned', labels: 'labels', refresh: 'refresh', released: 'released' } as const satisfies Record<Exclude<RunMarker, never>, string>;
+
+/** The marks a run carries now, by which of its three columns hold one, in a transaction `tx`. */
 const marksIn = (tx: KeyTxn, id: string) =>
   Effect.gen(function* () {
-    const [cancelled, pruned, held] = [
-      yield* tx.get(runMarkKey(id, 'cancelled')),
-      yield* tx.get(runMarkKey(id, 'pruned')),
-      yield* tx.get(runMarkKey(id, 'hold')),
-    ];
-    return runMarkOf({ cancelled: cancelled !== undefined, pruned: pruned !== undefined, held: held !== undefined });
+    const [row] = yield* tx.rows.all<{ readonly cancelled: string | null; readonly pruned: string | null; readonly hold: string | null }>(
+      "SELECT cancelled, pruned, hold FROM runs WHERE namespace = '' AND name = ?",
+      [id],
+    );
+    return runMarkOf({ cancelled: row?.cancelled != null, pruned: row?.pruned != null, held: row?.hold != null });
   });
 
-/** A write of `value` at `key` in `tx`: over the record there, or making it. */
-const put = (tx: KeyTxn, key: string, value: string) =>
-  Effect.flatMap(tx.get(key), (there) => tx.write(key, there === undefined ? create(value) : overwrite(value)));
+/** The text of one marker of the run, undefined where it has none, in `tx`. */
+const markerIn = (tx: KeyTxn, id: string, marker: RunMarker) =>
+  Effect.map(
+    tx.rows.all<{ readonly text: string | null }>(`SELECT ${COLUMNS[marker]} AS text FROM runs WHERE namespace = '' AND name = ?`, [id]),
+    (rows) => rows[0]?.text ?? undefined,
+  );
 
-/** The record at `key` taken away in `tx`, whether it was there. */
-const drop = (tx: KeyTxn, key: string) =>
-  Effect.flatMap(tx.get(key), (there) => (there === undefined ? Effect.succeed(false) : Effect.as(tx.write(key, remove), true)));
-
-/** What `nemia delete runs` writes of a run it forgets: any key beside these is left unread. */
-const forgettingIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ run: Schema.String, taskIds: Schema.Array(Schema.String) })),
-);
+/** A marker of the run written (`text`) or taken away (null) in `tx`, the run's row put for `part`, with `more` set beside it. */
+const marked = (tx: KeyTxn, id: string, part: RunPart, marker: RunMarker, text: string | null, more: Readonly<Record<string, string | null>> = {}) =>
+  runPutIfThere(tx, id, part, { [COLUMNS[marker]]: text, ...more });
 
 /** What a marker method needs: where to write inside one transaction, and where to read. */
 type Marking = {
@@ -133,10 +108,26 @@ type Marking = {
   readonly held: Held;
 };
 
-/** Whether the keyspace read holds `key` of the run `id`, false where there is no keyspace or `id` names no key of its own. */
-const holds = (held: Held, id: string, key: string) =>
+/** Whether the keyspace read holds the marker of the run `id`, false where there is no keyspace or `id` names no row of its own. */
+const holds = (held: Held, id: string, marker: RunMarker) =>
   Effect.flatMap(held, (ks) =>
-    ks === undefined || !ownKey(id) ? Effect.succeed(false) : Effect.map(ks.get(key), (there) => there !== undefined),
+    ks === undefined || !ownKey(id)
+      ? Effect.succeed(false)
+      : Effect.map(
+          ks.rows.all<{ readonly one: number }>(`SELECT 1 AS one FROM runs WHERE namespace = '' AND name = ? AND ${COLUMNS[marker]} IS NOT NULL`, [id]),
+          (rows) => rows.length > 0,
+        ),
+  );
+
+/** The text of the run's marker as the keyspace read holds it, undefined where it has none. */
+const markerHeld = (held: Held, id: string, marker: RunMarker) =>
+  Effect.flatMap(held, (ks) =>
+    ks === undefined || !ownKey(id)
+      ? Effect.succeed(undefined as string | undefined)
+      : Effect.map(
+          ks.rows.all<{ readonly text: string | null }>(`SELECT ${COLUMNS[marker]} AS text FROM runs WHERE namespace = '' AND name = ?`, [id]),
+          (rows) => rows[0]?.text ?? undefined,
+        ),
   );
 
 /** The run's hold, put and lifted as the machine allows. */
@@ -146,10 +137,9 @@ const holdMethods = ({ inside, held }: Marking) =>
       inside((tx) =>
         Effect.gen(function* () {
           if (runMarkMove(yield* marksIn(tx, id), 'lift').kind !== 'edge') return false;
-          const there = yield* tx.get(runMarkKey(id, 'hold'));
-          if (there === undefined || holdIn(there.value).at !== at) return false;
-          if (actor) yield* put(tx, runMarkKey(id, 'unheld'), JSON.stringify({ since: at, actor }, null, 2));
-          yield* tx.write(runMarkKey(id, 'hold'), remove);
+          const there = yield* markerIn(tx, id, 'hold');
+          if (there === undefined || holdIn(there).at !== at) return false;
+          yield* marked(tx, id, 'hold', 'hold', null, actor ? { unheld: JSON.stringify({ since: at, actor }, null, 2) } : {});
           return true;
         }),
       ),
@@ -165,11 +155,11 @@ const holdMethods = ({ inside, held }: Marking) =>
             ...(by ? { by } : {}),
             ...(actor ? { actor } : {}),
           };
-          yield* tx.write(runMarkKey(id, 'hold'), create(JSON.stringify(hold, null, 2)));
+          yield* marked(tx, id, 'hold', 'hold', JSON.stringify(hold, null, 2));
           return hold;
         }),
       ),
-    stands: (id) => holds(held, id, runMarkKey(id, 'hold')),
+    stands: (id) => holds(held, id, 'hold'),
   }) satisfies Shape['holds'];
 
 /** The run's assignee: put exclusively, ended only while the one put at `at` stands, its receipt written in the same transaction. */
@@ -178,7 +168,7 @@ const assigneeMethods = ({ inside, held }: Marking) =>
     put: (id, said) =>
       inside((tx) =>
         Effect.gen(function* () {
-          if ((yield* tx.get(runMarkKey(id, 'assignee'))) !== undefined) return null as Assignee | null;
+          if ((yield* markerIn(tx, id, 'assignee')) !== undefined) return null as Assignee | null;
           const { forMs, name, why, actor } = said;
           const assignee: Assignee = {
             at: new Date().toISOString(),
@@ -187,21 +177,22 @@ const assigneeMethods = ({ inside, held }: Marking) =>
             ...(why ? { why } : {}),
             ...(actor ? { actor } : {}),
           };
-          yield* tx.write(runMarkKey(id, 'assignee'), create(JSON.stringify(assignee, null, 2)));
+          yield* marked(tx, id, 'assignee', 'assignee', JSON.stringify(assignee, null, 2));
           return assignee;
         }),
       ),
     end: (id, at, how, actor?: Actor) =>
       inside((tx) =>
         Effect.gen(function* () {
-          const there = yield* tx.get(runMarkKey(id, 'assignee'));
-          if (there === undefined || assigneeIn(there.value).at !== at) return false;
-          yield* put(tx, runMarkKey(id, 'unassigned'), JSON.stringify({ since: at, how, ...(actor ? { actor } : {}) }, null, 2));
-          yield* tx.write(runMarkKey(id, 'assignee'), remove);
+          const there = yield* markerIn(tx, id, 'assignee');
+          if (there === undefined || assigneeIn(there).at !== at) return false;
+          yield* marked(tx, id, 'unassigned', 'assignee', null, {
+            unassigned: JSON.stringify({ since: at, how, ...(actor ? { actor } : {}) }, null, 2),
+          });
           return true;
         }),
       ),
-    stands: (id) => holds(held, id, runMarkKey(id, 'assignee')),
+    stands: (id) => holds(held, id, 'assignee'),
   }) satisfies Shape['assignees'];
 
 /** The release of the run's waiters: written once, never taken back. */
@@ -210,39 +201,73 @@ const releasedMethods = ({ inside }: Marking) =>
     put: (id, actor) =>
       inside((tx) =>
         Effect.gen(function* () {
-          if ((yield* tx.get(runMarkKey(id, 'released'))) !== undefined) return null as Released | null;
+          if ((yield* markerIn(tx, id, 'released')) !== undefined) return null as Released | null;
           const released: Released = { at: new Date().toISOString(), ...(actor ? { actor } : {}) };
-          yield* tx.write(runMarkKey(id, 'released'), create(JSON.stringify(released, null, 2)));
+          yield* marked(tx, id, 'released', 'released', JSON.stringify(released, null, 2));
           return released;
         }),
       ),
   }) satisfies Shape['released'];
 
-/** What `nemia delete runs` wrote down of the tasks of a run it forgets. */
+/** What `nemia delete runs` writes of a run it forgets: any key beside these is left unread. */
+const forgettingIn = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ run: Schema.String, taskIds: Schema.Array(Schema.String) })),
+);
+
+/** What `nemia delete runs` wrote down of the tasks of a run it forgets, a row of `run_forgetting`. */
 const forgettingMethods = ({ inside, held }: Marking) =>
   ({
     write: (id, taskIds) =>
-      inside((tx) => Effect.asVoid(put(tx, forgettingKey(id), JSON.stringify({ run: id, taskIds: [...taskIds] }, null, 2)))),
+      inside((tx) =>
+        Effect.gen(function* () {
+          const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [id]);
+          yield* tx.put('run_forgetting', {
+            verb: there.length === 0 ? 'create' : 'update',
+            namespace: '',
+            name: id,
+            expected: null,
+            columns: { doc: JSON.stringify({ run: id, taskIds: [...taskIds] }, null, 2) },
+            files: [],
+          });
+        }),
+      ),
     read: (id) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined || !ownKey(id)
           ? Effect.succeed(undefined as string[] | undefined)
-          : Effect.map(ks.get(forgettingKey(id)), (there) => {
-              const marker = there === undefined ? undefined : Option.getOrUndefined(forgettingIn(there.value));
-              return marker !== undefined && marker.run === id ? [...marker.taskIds] : undefined;
-            }),
+          : Effect.map(
+              ks.rows.all<{ readonly doc: string }>("SELECT doc FROM run_forgetting WHERE namespace = '' AND name = ?", [id]),
+              (rows) => {
+                const marker = rows[0] === undefined ? undefined : Option.getOrUndefined(forgettingIn(rows[0].doc));
+                return marker !== undefined && marker.run === id ? [...marker.taskIds] : undefined;
+              },
+            ),
       ),
     list: () =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
           ? Effect.succeed([] as string[])
-          : Effect.map(ks.keys(FORGETTING_PREFIX), (keys) => keys.map((k) => k.slice(FORGETTING_PREFIX.length)).sort()),
+          : Effect.map(ks.rows.all<{ readonly name: string }>("SELECT name FROM run_forgetting WHERE namespace = '' ORDER BY name"), (rows) =>
+              rows.map((row) => row.name),
+            ),
       ),
     lift: (id) =>
       Effect.flatMap(held, (ks) =>
-        ks === undefined || !ownKey(id) ? Effect.void : Effect.asVoid(racedOn(ks.within((tx) => drop(tx, forgettingKey(id))))),
+        ks === undefined || !ownKey(id)
+          ? Effect.void
+          : Effect.asVoid(
+              racedOn(
+                ks.within((tx) =>
+                  Effect.gen(function* () {
+                    const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [id]);
+                    if (there.length > 0)
+                      yield* tx.put('run_forgetting', { verb: 'delete', namespace: '', name: id, expected: null, columns: {}, files: [] });
+                  }),
+                ),
+              ),
+            ),
       ),
-    where: (id) => Effect.succeed(forgettingKey(id)),
+    where: (id) => Effect.succeed(runForgettingKey(id)),
   }) satisfies Shape['forgetting'];
 
 /** The words said to a step, the labels and the refresh ask of a run. */
@@ -252,39 +277,45 @@ const smallMethods = ({ inside, held }: Marking) =>
       put: (id, step, text) =>
         inside((tx) =>
           Effect.gen(function* () {
-            const taken = (yield* tx.list(saidPrefix(id))).map((r) => Number(r.key.slice(saidPrefix(id).length)));
+            const [last] = yield* tx.rows.all<{ readonly n: number | null }>('SELECT MAX(n) AS n FROM run_said WHERE run = ?', [id]);
             const kept = { at: new Date().toISOString(), text } satisfies SaidBefore;
-            yield* tx.write(saidKey(id, Math.max(0, ...taken) + 1), create(JSON.stringify({ step, ...kept }, null, 2)));
+            yield* tx.rows.run('INSERT INTO run_said (run, n, text) VALUES (?, ?, ?)', [
+              id,
+              (last?.n ?? 0) + 1,
+              JSON.stringify({ step, ...kept }, null, 2),
+            ]);
+            yield* runPutIfThere(tx, id, 'said');
             return kept;
           }),
         ),
     },
     labels: {
       of: (id) =>
-        Effect.flatMap(held, (ks) =>
-          ks === undefined || !ownKey(id)
-            ? Effect.succeed({})
-            : Effect.map(ks.get(runMarkKey(id, 'labels')), (there) => (there === undefined ? {} : (labelsIn(there.value) ?? {}))),
-        ),
+        Effect.map(markerHeld(held, id, 'labels'), (there) => (there === undefined ? {} : (labelsIn(there) ?? {}))),
       put: (id, labels: Labels) =>
         inside((tx) =>
-          Object.keys(labels).length === 0
-            ? Effect.asVoid(drop(tx, runMarkKey(id, 'labels')))
-            : Effect.asVoid(put(tx, runMarkKey(id, 'labels'), JSON.stringify(labels, null, 2))),
+          Effect.asVoid(marked(tx, id, 'labels', 'labels', Object.keys(labels).length === 0 ? null : JSON.stringify(labels, null, 2))),
         ),
     },
     refresh: {
       put: (id) =>
         inside((tx) =>
           Effect.gen(function* () {
-            if ((yield* tx.get(runMarkKey(id, 'refresh'))) !== undefined) return null;
+            if ((yield* markerIn(tx, id, 'refresh')) !== undefined) return null;
             const ask = { at: new Date().toISOString() };
-            yield* tx.write(runMarkKey(id, 'refresh'), create(JSON.stringify(ask, null, 2)));
+            yield* marked(tx, id, 'refresh', 'refresh', JSON.stringify(ask, null, 2));
             return ask;
           }),
         ),
-      lift: (id) => inside((tx) => drop(tx, runMarkKey(id, 'refresh'))),
-      stands: (id) => holds(held, id, runMarkKey(id, 'refresh')),
+      lift: (id) =>
+        inside((tx) =>
+          Effect.gen(function* () {
+            if ((yield* markerIn(tx, id, 'refresh')) === undefined) return false;
+            yield* marked(tx, id, 'refresh', 'refresh', null);
+            return true;
+          }),
+        ),
+      stands: (id) => holds(held, id, 'refresh'),
     },
   }) satisfies Pick<Shape, 'said' | 'labels' | 'refresh'>;
 
@@ -294,19 +325,24 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
     calledOff: (id) =>
       Effect.gen(function* () {
         const ks = yield* held;
-        const keys = ks === undefined || !ownKey(id) ? [] : yield* ks.keys(runMarksPrefix(id));
-        const called = (['cancelled', 'pruned', 'hold'] as const).some((marker) => keys.includes(runMarkKey(id, marker)));
-        return called || (yield* fromThrow(() => pauseStands(home)));
+        const rows =
+          ks === undefined || !ownKey(id)
+            ? []
+            : yield* ks.rows.all<{ readonly one: number }>(
+                "SELECT 1 AS one FROM runs WHERE namespace = '' AND name = ? AND (cancelled IS NOT NULL OR pruned IS NOT NULL OR hold IS NOT NULL)",
+                [id],
+              );
+        return rows.length > 0 || (yield* fromThrow(() => pauseStands(home)));
       }),
     cancel: (id, actor?: Actor) =>
       inside((tx) =>
         Effect.gen(function* () {
           const at = new Date().toISOString();
           if (runMarkMove(yield* marksIn(tx, id), 'cancel').kind !== 'edge') {
-            const there = yield* tx.get(runMarkKey(id, 'cancelled'));
-            return (there && cancelledIn(there.value).at) || at;
+            const there = yield* markerIn(tx, id, 'cancelled');
+            return (there && cancelledIn(there).at) || at;
           }
-          yield* tx.write(runMarkKey(id, 'cancelled'), create(actor ? JSON.stringify({ at, actor }) : at));
+          yield* marked(tx, id, 'cancelled', 'cancelled', actor ? JSON.stringify({ at, actor }) : at);
           return at;
         }),
       ),
@@ -314,21 +350,16 @@ const calledMethods = (home: string, { inside, held }: Marking) =>
       inside((tx) =>
         Effect.gen(function* () {
           if (runMarkMove(yield* marksIn(tx, id), marker ? 'prune' : 'unprune').kind === 'refused') return;
-          if (marker) yield* put(tx, runMarkKey(id, 'pruned'), JSON.stringify(marker, null, 2));
-          else yield* drop(tx, runMarkKey(id, 'pruned'));
+          yield* marked(tx, id, 'pruned', 'pruned', marker ? JSON.stringify(marker, null, 2) : null);
         }),
       ),
     pruned: (id) =>
-      Effect.flatMap(held, (ks) =>
-        ks === undefined || !ownKey(id)
-          ? Effect.succeed(undefined as Pruned | undefined)
-          : Effect.map(ks.get(runMarkKey(id, 'pruned')), (there) => (there === undefined ? undefined : prunedIn(there.value))),
-      ),
+      Effect.map(markerHeld(held, id, 'pruned'), (there) => (there === undefined ? undefined : (prunedIn(there) as Pruned | undefined))),
   }) satisfies Pick<Shape['runs'], 'calledOff' | 'cancel' | 'prune' | 'pruned'>;
 
 /**
- * The Run door's markers beside a run: records written in `open`, read from `held`; the store's pause and a run's files directory are read
- * in `home`.
+ * The Run door's markers beside a run: written in `open`, read from `held`; the store's pause and a run's files directory are read in
+ * `home`.
  * @param home The store's root folder.
  * @param open The keyspace a write writes, opened and its files imported.
  * @param held The keyspace a read reads, or undefined where there is none.

@@ -1,9 +1,8 @@
 /**
- * A kind's watch from a revision and the head a list of it stands at: a Run's from the status cache (`statusReplay`, `statusHead`), with
- * no read of the store, any other kind's read off the keyspace (`keyspaceReplay`, `keyspaceHead`).
+ * A kind's watch from a revision and the head a list of it stands at, read off the keyspace (`keyspaceReplay`, `keyspaceHead`): a Run's from
+ * the change log of the `runs` table, as a Proposal's from its own.
  */
 import { Effect } from 'effect';
-import { statusHead, statusReplay } from '../run-status/status-cache.verb.ts';
 import type { WatchedKind } from './kind-watch.ts';
 import { keyspaceHead, keyspaceReplay, type KindReplay } from './kind-watch.store.ts';
 
@@ -15,15 +14,14 @@ import { keyspaceHead, keyspaceReplay, type KindReplay } from './kind-watch.stor
  * @param after The revision the watch starts after.
  */
 export const kindReplay = Effect.fn('kindReplay')(function* (kind: WatchedKind, after: number) {
-  const replayed: KindReplay = kind === 'Run' ? yield* statusReplay(after) : yield* keyspaceReplay(kind, after);
+  const replayed: KindReplay = yield* keyspaceReplay(kind, after);
   return replayed;
 });
 
 /**
- * The head a watch of `kind` holds to and a list of it stands at: the status cache's for a Run (no read of the store), the keyspace's
- * of the store `StoreRoot` names for any other kind.
+ * The head a watch of `kind` holds to and a list of it stands at: the keyspace's of the store `StoreRoot` names.
  * @param kind The kind watched.
  */
 export const kindHead = Effect.fn('kindHead')(function* (kind: WatchedKind) {
-  return kind === 'Run' ? yield* statusHead() : yield* keyspaceHead();
+  return yield* keyspaceHead();
 });

@@ -5,12 +5,11 @@
  * whose methods take a run's id as `RunId` and answer an Effect failing with a refusal. Its shape is the run store's (`RunStore`,
  * `record/record.ts`); the inbox is the Card door's (`src/cards/cards.store.ts`).
  *
- * Two layers: the keyspace (`runRecords`, `records.store.ts`), each method an Effect over the store's SQLite file (`<root>/db/state.db`)
- * with a person's markers records beside the run's (`/registry/runmarks/`), which the default gives a program at the root it is given
- * (`StoreRoot`); and the memory
- * stand-in (`runDoorMemory`, `memory.store.ts`), plain synchronous methods made a door by `doorOf`, which a test gives its program. No
- * synchronous spelling of the door is left: a caller yields it. Both are checked by `runDoorOver`, so each write is checked the one way on
- * both: a new run decodes through the model's `Run` (`record/record.model.ts`) with its id as `RunId.OnCreate` checks it, and a run written
+ * Two layers of one code: the keyspace (`runRecords`, `records.store.ts`), each method an Effect over the store's SQLite file
+ * (`<root>/db/state.db`) with a run's row and the rows beside it (`runs`, `run_asks`, `run_said`, `run_children`, `card_claims`,
+ * `run_forgetting`), which the default gives a program at the root it is given (`StoreRoot`); and the memory stand-in
+ * (`runDoorMemory`, `memory.store.ts`), the same code over a keyspace in memory, which a test gives its program. No synchronous spelling
+ * of the door is left: a caller yields it. Both are checked by `runDoorChecked`, so each write is checked the one way on both: a new run decodes through the model's `Run` (`record/record.model.ts`) with its id as `RunId.OnCreate` checks it, and a run written
  * back through `Run`, its invariants among it — each try named by its step and number, no run waiting on itself — or `Invalid`
  * names the check broken and nothing is written. A record already at a new run's id is `Conflict` (`runTaken`), and so is a
  * run from a card another run from it stands for (`cardStartedTwice`), the claim made in the transaction that makes the run. The walks of
@@ -18,14 +17,14 @@
  */
 import { keptRecords, type RecordMemo } from '../rest/index.ts';
 import { Context, Effect, Layer } from 'effect';
-import { doorOf, checked, rootedDoor, type DoorOf } from '../door/door.store.ts';
+import { checked, rootedDoor, type DoorOf } from '../door/door.store.ts';
 import { Run as RunModel, RunId } from '../record/record.model.ts';
 import type { Run, RunStore } from '../record/record.ts';
 import { markedKeyspace, markedKeyspaceHeld, runRecords } from './records.store.ts';
 
 export { cardStartedTwice, childStartedTwice, runTaken } from './records.store.ts';
 
-/** The memory stand-in's layer of the Run door: the run store's groups, as plain synchronous methods. */
+/** The run store's groups, as plain synchronous methods: what a test reads a store by (`runsNow`, `testing.ts`). */
 export type RunsLayer = RunStore;
 
 /** The Run door's shape: each method of `RunsLayer` answering an Effect, a run's id taken as `RunId`. */
@@ -39,9 +38,9 @@ const idChecked = checked(RunId.OnCreate, (id: string) => `a new run under ${JSO
 
 /**
  * The door `door` checked: a new run's and a run written back's checked before the layer writes, and the pass's settle with its record.
- * @param door The Run door's layer: the keyspace's, or the memory's made a door.
+ * @param door The Run door's layer over a keyspace, on a file or in memory.
  */
-function runDoorChecked(door: RunDoorShape) {
+export function runDoorChecked(door: RunDoorShape) {
   return {
     ...door,
     runs: {
@@ -67,12 +66,6 @@ function runDoorChecked(door: RunDoorShape) {
 }
 
 /**
- * The door over the synchronous layer `layer`, checked (`runDoorChecked`): the memory stand-in's.
- * @param layer The run store the door is over.
- */
-export const runDoorOver = (layer: RunsLayer) => runDoorChecked(doorOf<RunsLayer, RunId>(layer));
-
-/**
  * The Run door over the keyspace of the store `home`, a person's markers files beside it.
  * @param home The store's root folder.
  */
@@ -80,7 +73,7 @@ const keyspaceDoor = (home: string) => runDoorChecked(runRecords(home, markedKey
 
 /**
  * The Run door, as the service a program yields: a reference whose default is rooted (`rootedDoor`) — the door over the keyspace of the
- * store's root the program is given, refused `Invalid` where it was given none — and a test gives `runDoorMemory()` with no root at all
+ * store's root the program is given, refused `Invalid` where it was given none — and a test gives `runDoorMemory()`
  * (`docs/architecture.md`, *The Run door*).
  */
 export const RunDoor = Context.Reference<RunDoorShape>('agent-orchestrator/RunDoor', {

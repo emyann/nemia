@@ -7,6 +7,7 @@
  * leaves the frame off the status (`servedStatus`), the list asked by state lays it. Pure; the pieces of the record's life are
  * `run-status.store.ts` (kept) and `run-status.verb.ts` (observed).
  */
+import { createHash } from 'node:crypto';
 import { isObject } from 'effect/Predicate';
 import { RUN_STATES, type Run as RunObject, type RunClock, type RunState, type RunUnjudged } from 'objects';
 import type { MeasuredToNow } from '../../contracts/measured-to-now.contract.ts';
@@ -130,6 +131,12 @@ export const comparedText = (record: unknown) => {
   const { wallMs: _wallMs, clock: _clock, ...still } = isObject(status) ? status : {};
   return sortedText({ ...rest, anchor: kept, status: still });
 };
+
+/**
+ * The sha-256 of `compared`, the text two records are compared by.
+ * @param compared The record's compared text (`comparedText`).
+ */
+export const fingerprintOf = (compared: string) => createHash('sha256').update(compared).digest('hex');
 
 /**
  * The status a record serves. A plain list leaves the frame's seven parts off (`asOf` undefined); a list asked by state lays them, a

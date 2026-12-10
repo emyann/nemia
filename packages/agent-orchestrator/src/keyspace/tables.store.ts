@@ -15,7 +15,10 @@ export type Cell = string | number | null;
 
 /**
  * A write of one row of a table: its verb, the row's place, the revision the writer read it at (null where it names none), the columns
- * a create or an update sets (a delete's are not read), and the names of the Files of its namespace the row names.
+ * a create or an update sets (a delete's are not read), the names of the Files of its namespace the row names, the columns a create or
+ * an update sets to the write's own revision (`revisionColumns`, where a row keeps the revision a part of it last moved at), and the key
+ * the write is announced under (`published`, where it is not the table's own key: a write of a part that must not wake what the row's
+ * key wakes).
  */
 export type TableWriteOf = {
   readonly verb: WriteVerb;
@@ -24,6 +27,8 @@ export type TableWriteOf = {
   readonly expected: number | null;
   readonly columns: Readonly<Record<string, Cell>>;
   readonly files: readonly string[];
+  readonly revisionColumns?: readonly string[];
+  readonly published?: string;
 };
 
 /** A row as a table write leaves it: its place and its revisions. */
@@ -113,16 +118,18 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
         pointed.refused === 'dangling' ? `/registry/files/${write.namespace}/${dangling[0] ?? ''}` : (referrers[0] ?? null),
       );
     const w = decided.written;
-    const names = Object.keys(write.columns);
+    const moved = new Set(write.revisionColumns ?? []);
+    const names = [...Object.keys(write.columns).filter((n) => !moved.has(n)), ...moved];
+    const valueOf = (n: string) => (moved.has(n) ? w.revision : (write.columns[n] ?? null));
     if (write.verb === 'create')
       yield* sql.unsafe(
         `INSERT INTO ${table} (namespace, name, revision, created_revision${names.map((n) => `, ${n}`).join('')}) VALUES (?, ?, ?, ?${names.map(() => ', ?').join('')})`,
-        [write.namespace, write.name, w.revision, w.createRevision, ...names.map((n) => write.columns[n] ?? null)],
+        [write.namespace, write.name, w.revision, w.createRevision, ...names.map(valueOf)],
       );
     else if (write.verb === 'update')
       yield* sql.unsafe(`UPDATE ${table} SET revision = ?${names.map((n) => `, ${n} = ?`).join('')} WHERE namespace = ? AND name = ?`, [
         w.revision,
-        ...names.map((n) => write.columns[n] ?? null),
+        ...names.map(valueOf),
         write.namespace,
         write.name,
       ]);

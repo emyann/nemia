@@ -17,7 +17,7 @@ import { aRun } from '../../test/run-walks.ts';
 import { RunId } from '../record/record.model.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { runDoorMemory } from '../runs/memory.store.ts';
-import { EngineService, engineOf } from '../runtime-client.ts';
+import { engineOf, runWith } from '../runtime-client.ts';
 import type { Run } from '../record/record.ts';
 import { freshTokenSweepMemory, tokenSweepOnce, type TokenSweepMemory } from './sweep.verb.ts';
 import { mintToken, readToken, tokenDoorAt } from './token.store.ts';
@@ -45,18 +45,19 @@ const minted = (home: string, task: string, run: string | null, step: string | n
 /** Whether the store still keeps the record of `token`. */
 const kept = (home: string, token: string) => readToken(home, token) !== null;
 
-/** One sweep pass of `limit` tokens over the run records `runs`, those of `forget` then forgotten, and the stand-in engine; what it answered. */
+/** One sweep pass of `limit` tokens over the run records `runs`, those of `forget` then forgotten, and the stand-in engine. */
 const swept = async (
   home: string,
   runs: readonly Run[],
   more: { memory?: TokenSweepMemory; limit?: number; forget?: readonly string[] } = {},
 ) =>
-  Effect.runPromise(
+  runWith(
+    engineOf(engine().layer),
     Effect.gen(function* () {
       for (const run of runs) yield* (yield* RunDoor).runs.create(run);
       for (const id of more.forget ?? []) yield* (yield* RunDoor).runs.forget(RunId.read(id));
       return yield* tokenSweepOnce(more.memory ?? freshTokenSweepMemory(), more.limit);
-    }).pipe(Effect.provide(door()), Effect.provide(tokenDoorAt(home)), Effect.provideService(EngineService, engineOf(engine().layer))),
+    }).pipe(Effect.provide(door()), Effect.provide(tokenDoorAt(home))),
   );
 
 /** A run whose implement step's current task is `task`, called off at `cancelledAt` and with the check task `check`, where given. */

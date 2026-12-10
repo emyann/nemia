@@ -18,7 +18,8 @@
  * A store's feed file from before the table (`<store>/feed.jsonl`) is imported by the rooted layer at the next call that reaches the
  * store (`feedImported`): each line that reads, in file order, and the file's digest, in one transaction, then the file is deleted. A
  * digest already recorded imports nothing, so a restart between the commit and the delete finishes it and a line is never imported twice.
- * The file is renamed aside before it is read, so a line appended meanwhile starts a new file instead of being deleted with the old one.
+ * The file is renamed aside before it is read, so a line appended meanwhile starts a new file instead of being deleted with the old one;
+ * that new file is taken up in the same call, after the first, so a call leaves no file of before behind.
  *
  * A layer carries nothing between passes: the fold of the feed a process has read so far (`FeedMemo`) is its caller's, kept by `emitFeed`
  * (`feed.verb.ts`) and handed to `feedPass` with the door.
@@ -299,7 +300,7 @@ export const feedImported = (root: string, keyspace: Keyspace) =>
     const aside = asideFile(root);
     const there = (path: string) => fs.statSync(path, { throwIfNoEntry: false }) !== undefined;
     if (!there(aside) && !there(file)) return Effect.void;
-    return Effect.gen(function* () {
+    const take = Effect.gen(function* () {
       if (!there(aside)) yield* Effect.try({ try: () => fs.renameSync(file, aside), catch: () => undefined }).pipe(Effect.ignore);
       const bytes = yield* Effect.try({ try: () => fs.readFileSync(aside), catch: () => undefined }).pipe(
         Effect.orElseSucceed(() => undefined),
@@ -341,6 +342,10 @@ export const feedImported = (root: string, keyspace: Keyspace) =>
           `the feed file ${file} was imported into the store's feed table (${counted.imported} lines, ${counted.skipped} skipped, ${bytes.length} bytes) and deleted`,
         );
     });
+    return Effect.andThen(
+      take,
+      Effect.suspend(() => (there(file) ? take : Effect.void)),
+    );
   });
 
 /**

@@ -3796,7 +3796,7 @@ reads: inbox, costs   # what of the store this step reads and never writes, from
   median and p90 of what it cost a run, every try and round of it summed, and the median and most of its tries a run; and the same for
   the whole run, over the runs every session of which was measured, with the rounds each loop ran to acceptance. The steps follow the
   newest run's order, then any other met: a step a newer run no longer has still shows while it was measured in the window. The facts
-  are `wf stats`'s (`factsRead`), read newest first until the window is full (`costsRead`), never the whole store's journals; a figure
+  are `wf stats`'s, read off the rows of the newest finished runs (`costsRead`), never a journal; a figure
   nothing measured is left out, never 0. It mounts nothing. What a run of the workflow should cost is the workflow's to say, in the
   step's note: the package holds no line.
 

@@ -69,7 +69,6 @@ import {
   ASKS_PREFIX,
   claimKey,
   runKey,
-  runStatsKey,
   childClaimKey,
   saidKey,
   runMarkKey,
@@ -77,6 +76,8 @@ import {
   RUN_MARKERS,
 } from './run-keys.ts';
 import { runsMoved } from './moved.store.ts';
+import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
+import { triesMoved } from './tries-moved.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
 import { runRowColumns } from '../run-status/index.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
@@ -524,7 +525,6 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           'SELECT parent, node, part FROM run_children WHERE child = ?',
           [id],
         );
-        const stats = yield* tx.get(runStatsKey(id));
         const strays = [...(yield* tx.list(asksPrefix(id))), ...(yield* tx.list(runMarksPrefix(id)))].map((r) => r.key);
         const asks = yield* asksOf(tx, id);
         const [words] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM run_said WHERE run = ?', [id]);
@@ -533,10 +533,6 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           [id],
         );
         const marks = row === undefined ? [] : RUN_MARKERS.filter((m) => row[m] !== null && row[m] !== undefined);
-        if (stats !== undefined) {
-          yield* tx.write(runStatsKey(id), { verb: 'delete', expected: null, value: '' });
-          removed.push(runStatsKey(id));
-        }
         for (const key of strays) {
           yield* tx.write(key, { verb: 'delete', expected: null, value: '' });
           removed.push(key);
@@ -556,6 +552,7 @@ const forgottenRows = (ks: Keyspace, id: string) =>
         if (card !== undefined && claim !== undefined && claim.run === id)
           yield* tx.put('card_claims', { verb: 'delete', namespace: '', name: card, expected: null, columns: {}, files: [] });
         yield* runRemoved(tx, id);
+        yield* triesForgotten(tx, id);
         if (place !== undefined) yield* runPutIfThere(tx, place.parent, 'child');
         return removed;
       }),
@@ -610,6 +607,7 @@ function runWrites(home: string, open: Opened, held: Held) {
               if (row === undefined) return false;
               const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
               yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
+              yield* triesFiled(tx, run);
               return true;
             }),
           ),
@@ -628,7 +626,9 @@ function runWrites(home: string, open: Opened, held: Held) {
               if (spent.write) {
                 const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
                 yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
+                yield* triesFiled(tx, run);
               }
+              if (spent.rows !== undefined) yield* triesSettled(tx, run.id, spent.rows);
               const waiting = waitingOf(run.id, yield* asksOf(tx, run.id));
               yield* asksSetAside(tx, run.id, spentNames(run, spent.asks, spent.rounds, spent.voided ?? [], waiting));
               return true;
@@ -962,7 +962,9 @@ const runKeyspaceHeld = (home: string) =>
  */
 export const markedKeyspace = (home: string) =>
   Effect.flatMap(runKeyspace(home), () =>
-    Effect.flatMap(kindKeyspace(home, RUN_MARK_FILES), (keyspace) => Effect.as(runsMoved(keyspace), keyspace)),
+    Effect.flatMap(kindKeyspace(home, RUN_MARK_FILES), (keyspace) =>
+      Effect.as(Effect.andThen(runsMoved(keyspace), triesMoved(keyspace)), keyspace),
+    ),
   );
 
 /**
@@ -974,5 +976,6 @@ export const markedKeyspaceHeld = (home: string) =>
     Effect.flatMap(runKeyspaceHeld(home), (ks) =>
       ks === undefined ? kindKeyspaceHeld(home, RUN_MARK_FILES) : kindKeyspace(home, RUN_MARK_FILES),
     ),
-    (keyspace) => (keyspace === undefined ? Effect.succeed(keyspace) : Effect.as(runsMoved(keyspace), keyspace)),
+    (keyspace) =>
+      keyspace === undefined ? Effect.succeed(keyspace) : Effect.as(Effect.andThen(runsMoved(keyspace), triesMoved(keyspace)), keyspace),
   );

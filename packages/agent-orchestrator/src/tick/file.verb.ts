@@ -64,7 +64,7 @@ import { noteFiledCheck, withinEffect } from '../meter/tally.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { keysOf } from '../stats/index.ts';
 import type { WorkflowCosts } from '../costs/index.ts';
-import { costsRead } from '../costs/costs.verb.ts';
+import { costsRead } from '../stats/rows.store.ts';
 import { serversFiling, unsignedStep } from '../factory/servers/servers.verb.ts';
 import { trustRunHome } from '../trust/home.verb.ts';
 import { DEFAULT_NAMESPACE } from '../factory/factory.ts';
@@ -312,7 +312,7 @@ const fileTry = Effect.fnUntraced(function* (f: Filing, r: Retry, out: Tried) {
  */
 const costsFor = Effect.fnUntraced(function* (f: Filing, step: StepSpec, resumed: boolean) {
   if (resumed || isRemoteHarness(step.harness) || !step.reads?.includes('costs')) return undefined;
-  return yield* costsRead(f.e, f.run);
+  return yield* costsRead(f.run);
 });
 
 /** What a try of a step on a remote agent is told of itself (`remoteBrief`): a new task, never a session continued. */

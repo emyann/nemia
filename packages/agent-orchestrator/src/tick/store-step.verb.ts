@@ -290,9 +290,9 @@ const feedErrorOf = (
 
 /**
  * Each run of the working set that is finished and owed nothing more taken out of it, its row closed while the stamp its record was
- * read at still holds (`leavesWorkingSet`): its status written, its stats tried by the recording sweep at that stamp, its worktrees freed
+ * read at still holds (`leavesWorkingSet`): its status written, its worktrees freed
  * or kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. Where nothing sweeps (the working set
- * has no `finished` hub) no stats and no worktree are owed. A write that named the run since leaves the
+ * has no `finished` hub) no worktree is owed. A write that named the run since leaves the
  * mark open, and the run is reconciled again on that write's account.
  * @param ws The working set.
  * @param feedSaid Whether the feed has said the last words of every run reconciled.
@@ -312,7 +312,6 @@ const leaving = Effect.fnUntraced(function* (ws: WorkingSet, feedSaid: boolean) 
     const leaves = leavesWorkingSet({
       finished: true,
       statusSettled: true,
-      statsSettled: !swept || ws.statsTried.get(id) === stamp,
       worktreeSettled: !swept || keeps || !freeing || !fs.existsSync(path.join(home, 'worktrees', id)),
       feedSaid,
     });

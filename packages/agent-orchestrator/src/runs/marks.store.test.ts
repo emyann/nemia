@@ -10,7 +10,6 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
-import { runDoorMemory } from './memory.store.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
@@ -166,26 +165,4 @@ describe("a run's stamp and the ids it takes", () => {
     assert.equal(act(door.runs.taken(idOf('t-free'))), false);
     assert.equal(runKey('t-free').endsWith('t-free'), true);
   });
-});
-
-describe("a stamp that leaves out a reader's markers", () => {
-  const doors = [
-    ['keyspace', () => doorFrom(RunDoor, runDoorKeyspace(scratch('wf-marks-leave-')))],
-    ['memory', () => doorFrom(RunDoor, runDoorMemory())],
-  ] as const;
-  for (const [name, open] of doors)
-    test(`on the ${name} door, a labels write moves the full stamp and not the facts' stamp; a cancel moves both`, () => {
-      const door = open();
-      act(door.runs.create(aRun('m-left')));
-      const id = idOf('m-left');
-      const stamp = (facts?: true) => act(door.runs.stamp(id, facts === undefined ? undefined : { facts }));
-      const [full, kept] = [stamp(), stamp(true)];
-      act(door.labels.put(id, { team: 'core' }));
-      assert.notEqual(stamp(), full);
-      assert.equal(stamp(true), kept);
-      act(door.labels.put(id, {}));
-      assert.equal(stamp(true), kept);
-      act(door.runs.cancel(id));
-      assert.notEqual(stamp(true), kept);
-    });
 });

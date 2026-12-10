@@ -801,7 +801,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
   });
   s.test('REFUSED: finished runs write no state line for a denial read late — the one-shot alone, once, judged at rest', async () => {
     emptyStore();
-    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED)));
+    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED, true)));
     await tick();
     for (const r of runs) settle(task(r, 'plan'), 'succeeded', SIGNED);
     await ticks(3);

@@ -7,8 +7,8 @@
  * marked once, on the later run of its workflow folder and factory.
  *
  * Every story plants its runs in the one store and takes them out once it ends, so the next reads none of them. What `factsOf` and
- * `statsOf` decide off hand-built timelines is the tables of `src/stats/stats.test.ts`; the record of a run's facts,
- * `src/stats/run-stats.store.boundary.test.ts`; the words the client prints of them, `apps/cli`'s `rest-lines.test.ts`.
+ * `statsOf` decide off hand-built timelines is the tables of `src/stats/stats.test.ts`; the rows of a run's facts,
+ * `src/runs/tries.store.test.ts`; the words the client prints of them, `apps/cli`'s `rest-lines.test.ts`.
  * Its store is its own at `ROOT`, given as `ENV`.
  */
 import { beforeAll, describe, test } from 'vitest';

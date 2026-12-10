@@ -239,11 +239,15 @@ describe('the oldest store still works: a pass, `nemia get runs`, `nemia decide`
         [['land'], false],
         'the record written back keeps the fact under `approvedFirst`, and the retired word goes',
       );
-      assert.equal(
-        (await pass()).runs.find((a) => a.run.id === 'landed')?.status,
-        'succeeded',
-        'and the next pass, reading it back, agrees',
+      const next = await pass();
+      assert.notEqual(
+        next.runs.find((a) => a.run.id === 'landed')?.status,
+        'awaiting approval',
+        'and the next pass, which a finished run at rest no longer needs, does not hold it at its gate',
       );
+      const again = (await listed()).runs.find((r) => r.run.id === 'landed')?.listed;
+      assert.ok(again && 'waitingOnYou' in again);
+      assert.deepEqual(again.waitingOnYou, [], 'and the list, reading the record back, agrees');
     },
   );
   s.test('each record the pass wrote holds the names its keys have now alone, and what a newer nemia wrote', () => {

@@ -41,6 +41,7 @@ import {
   docRecordAt,
   docRecordsOf,
   RUNS_MIGRATION,
+  TRIES_MIGRATION,
   tableWrite,
   type Cell,
   type DocRecord,
@@ -221,7 +222,8 @@ export const KEYSPACE_MIGRATIONS = {
     yield* sql`DELETE FROM kine WHERE name >= '/registry/revisions/' AND name < '/registry/revisions0'`;
   }),
   '0008_runs': RUNS_MIGRATION,
-  '0009_feed': Effect.gen(function* () {
+  '0009_tries': TRIES_MIGRATION,
+  '0010_feed': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`CREATE TABLE feed (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL)`;
     yield* sql`CREATE TABLE feed_imports

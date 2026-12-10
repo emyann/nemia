@@ -59,6 +59,11 @@ export const TABLE_ABOUT: Record<string, string> = {
   proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
   proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
   run_asks: 'The asks of each run, waiting and spent, one row for each, with the step they are about.',
+  tries:
+    'The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.',
+  checks: 'The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.',
+  run_facts:
+    'The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.',
   run_children: 'The runs a run started from a node of its own, one row for each, with the node and the run it started.',
   run_forgetting: 'The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.',
   run_said: 'The words said to each run, in order, one row for each.',

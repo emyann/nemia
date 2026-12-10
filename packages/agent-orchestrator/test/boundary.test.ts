@@ -233,6 +233,8 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/runs/rows.store.ts',
     'src/runs/run-files.store.ts',
     'src/runs/run-lists.store.ts',
+    'src/runs/tries-moved.store.ts',
+    'src/runs/tries.store.ts',
   ],
   'src/runs/claims.store.ts': [
     'src/door/door.store.ts',

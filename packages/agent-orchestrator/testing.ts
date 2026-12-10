@@ -64,16 +64,7 @@ import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
 import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
-import {
-  askKey,
-  askKeyOf,
-  asksPrefix,
-  CLAIMS_PREFIX,
-  RUN_FORGETTING_PREFIX,
-  runKey,
-  RUNS_PREFIX,
-  runStatsKey,
-} from './src/runs/run-keys.ts';
+import { askKey, askKeyOf, asksPrefix, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX, runKey, RUNS_PREFIX } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
@@ -961,7 +952,7 @@ export const emptyRuns = (root: string) => {
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
 
 /**
- * A key of the store `root` deleted, there or not, with the stats record of the run it is the record of (the record points at it).
+ * A key of the store `root` deleted, there or not.
  * @param root The store's root folder.
  * @param key The key.
  */
@@ -971,7 +962,6 @@ export const dropRecord = (root: string, key: string) => {
     dropKey(root, key);
     return;
   }
-  if (place.of === 'run') dropKey(root, runStatsKey(place.id));
   if (keyspaceRead(root) === undefined) return;
   Effect.runSync(
     keyspaceNow(root)
@@ -999,7 +989,6 @@ export {
   claimKey,
   forgettingKey,
   runKey,
-  runStatsKey,
   runMarkKey,
   runMarksPrefix,
   runStatusKey,

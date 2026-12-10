@@ -1009,7 +1009,7 @@ test("a small seed is read by the daemon's own code as its counts say, and nothi
   assert.deepEqual(record.finished, { first: 'measure-done-00001', last: 'measure-done-00012' });
   assert.deepEqual(record.open, ['measure-open-01', 'measure-open-02']);
   assert.ok(record.bytes.wf > 0 && record.bytes.engine > 0 && record.bytes.volume > 0);
-  assert.equal(record.statsRecords.count, 12, 'each finished run holds the stats record a daemon leaves');
+  assert.equal(record.statsRecords.count, 12, 'each finished run holds the run_facts row a daemon leaves');
   assert.ok(record.bytes.db > 0 && record.bytes.frozen > 0, 'the database and the frozen store are sized apart');
   assert.deepEqual(fs.readdirSync(out).sort(), ['ae', 'seed.json', 'volume', 'wf']);
   const tmp = scratch('store-measure-seeded-tmp-');

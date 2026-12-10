@@ -334,10 +334,11 @@ describe("the factories are read as objects and made the pages' view: the Factor
 test("a factory's servers are McpServer objects beside Nemia's builtin ones, each header masked, and the mask is sent back as it came", async (t) => {
   const sent = serving(t, (url, method) => {
     if (url.startsWith('/api/namespaces/mill/mcpservers') && method === 'GET')
-      return mcpServerList(mcpServerObject({ state: 'connected', tools: 3 }), {
-        ...mcpServerObject(),
-        metadata: { ...mcpServerObject().metadata, name: 'linear' },
-      });
+      return mcpServerList(
+        mcpServerObject({ state: 'connected', tools: 3 }),
+        { ...mcpServerObject(), metadata: { ...mcpServerObject().metadata, name: 'linear' } },
+        { ...mcpServerObject({ origin: 'builtin', state: 'needs-auth' }), metadata: { ...mcpServerObject().metadata, name: 'notes' } },
+      );
     if (url.startsWith('/api/mcpservers'))
       return mcpServerList({ ...mcpServerObject(), metadata: { name: 'github', creationTimestamp: 'x', resourceVersion: 'y' } });
     return mcpServerObject();
@@ -349,6 +350,11 @@ test("a factory's servers are McpServer objects beside Nemia's builtin ones, eac
       ['github', 'connected', 3, { 'X-MCP-Toolsets': HEADER_MASK }],
       ['linear', null, undefined, { 'X-MCP-Toolsets': HEADER_MASK }],
     ],
+  );
+  assert.deepEqual(
+    read.added.map((one) => [one.name, one.state]),
+    [['notes', 'needs-auth']],
+    'a server the factory added is apart from its own record',
   );
   assert.deepEqual(
     read.builtin.map((one) => one.name),

@@ -247,7 +247,7 @@ export const contentNow = (place: ProposalPlace, factory: string, kind: Proposab
     case 'Hire':
       return orNone(hireObject(place.home, factory, name), servedNow);
     case 'McpServer':
-      return orNone(mcpServerObject(place.home, factory, name), servedNow);
+      return orNone(mcpServerObject(place.home, factory, name, 'recorded'), servedNow);
     case 'LibraryAdd':
       return Effect.gen(function* () {
         const ref = refOf(name);

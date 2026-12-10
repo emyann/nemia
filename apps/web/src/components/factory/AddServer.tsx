@@ -80,7 +80,7 @@ export function AddServerForm({
 
 /**
  * The Add box in its dialog: offers each MCP server of your library the factory lacks, and writes the add. It reads the page's servers
- * (already read by the route's loader) and never reads them again.
+ * (already read by the route's loader), and reads them once after an add, for the new row's state.
  * @param props.factory The factory's name.
  * @param props.isOpen Whether the box is open.
  * @param props.onClose Called to close it, after an add too.
@@ -95,6 +95,7 @@ export function AddServer({ factory, isOpen, onClose }: { factory: string; isOpe
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['library-adds', factory] }),
         queryClient.invalidateQueries({ queryKey: ['library'] }),
+        queryClient.invalidateQueries({ queryKey: factoryServersQuery(factory).queryKey, exact: true }),
       ]);
       onClose();
     },

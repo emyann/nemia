@@ -16,12 +16,7 @@
     },
     {
       "term": "Account sign-in",
-      "meaning": "a harness's own account signed in to from a page, held in the engine's memory by the harness's name until it connects, is cancelled or its time passes: the address to open, the one-time code pasted back and kept nowhere, the account it signs in (`harnessSignIn`, `harnessSignInCode`, `packages/agent-runtime/src/service/harness-sign-in.ts`).",
-      "type": "HarnessSignInState",
-      "lifecycle": {
-        "is": "not-a-lifecycle",
-        "why": "its word is a server sign-in's, moved by the one machine in sign-in-machine.ts; this state only carries it with the address and the account"
-      }
+      "meaning": "a harness's own account signed in to from a page, held in the engine's memory by the harness's name until it connects, is cancelled or its time passes: the address to open, the one-time code pasted back and kept nowhere, the account it signs in (`harnessSignIn`, `harnessSignInCode`, `packages/agent-runtime/src/service/harness-sign-in.ts`)."
     },
     {
       "term": "Admission",

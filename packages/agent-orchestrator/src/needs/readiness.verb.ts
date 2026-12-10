@@ -719,9 +719,7 @@ function harnessPiecesOf(home: string, memo: NeedsMemo, facts: ReadinessFacts, w
       ];
     const later = 'whether it is still good shows only when a session or the quota is refused';
     if (read === 'met' && status.state !== 'set')
-      return [
-        needPiece(need, 'harness', read, undefined, undefined, harness, `${need.message}: signed in with a Claude account, and ${later}`),
-      ];
+      return [needPiece(need, 'harness', read, undefined, undefined, harness, `${need.message}: signed in with an account, and ${later}`)];
     if (read !== 'met') return [needPiece(need, 'harness', read, undefined, undefined, harness)];
     const warning = tokenWarningLine(status);
     if (warning !== undefined)

@@ -6,7 +6,7 @@
  */
 import { queryOptions } from '@tanstack/react-query';
 import type { Schema } from 'effect';
-import { Fix, type FixStart, HarnessSignIn, HarnessSignInCode, HarnessTurn, Readiness, ServerRead } from 'objects';
+import { Fix, type FixStart, HarnessSignIn, HarnessSignInCode, HarnessTurn, Readiness, ServerRead, type SignInStateWord } from 'objects';
 import { askOnMount } from './mounted.ts';
 import { call, partOf, read, write } from './objects.ts';
 
@@ -90,8 +90,14 @@ const SIGN_IN_ASKED = 'The sign-in may have changed: read its state again before
 export const startHarnessSignIn = (harness: string) =>
   call((c) => c.readiness.signIn({ params: { harness } }), write(HarnessSignIn, SIGN_IN_ASKED));
 
-/** How often a waiting sign-in is read. */
-const SIGN_IN_EVERY_MS = 2_000;
+/** How often a sign-in is read in each word it stands in: every 2 seconds while one waits, never else. */
+const SIGN_IN_READ_EVERY_MS: Readonly<Record<SignInStateWord, number | false>> = {
+  none: false,
+  waiting: 2_000,
+  connected: false,
+  expired: false,
+  failed: false,
+};
 
 /**
  * `harness`'s sign-in as the server holds it, read every 2 seconds while it waits and no more once it ends.
@@ -101,7 +107,7 @@ export const harnessSignInQuery = (harness: string) =>
   queryOptions({
     queryKey: ['readiness', 'sign-ins', harness],
     queryFn: () => call((c) => c.readiness.signInState({ params: { harness } }), read(HarnessSignIn)),
-    refetchInterval: (query) => (query.state.data?.state === 'waiting' ? SIGN_IN_EVERY_MS : false),
+    refetchInterval: (query) => (query.state.data ? SIGN_IN_READ_EVERY_MS[query.state.data.state] : false),
   });
 
 /**

@@ -132,9 +132,9 @@ export function tokenAgeWords(status: ClaudeTokenStatus) {
     : `set ${day}, ${-left} day${left === -1 ? '' : 's'} past its year`;
 }
 
-/** The way to a new sign-in: the Setup page's Sign in with Claude, or, where the server cannot sign in so, a token made, kept,
+/** The way to a new sign-in: the Setup page's sign-in, or, where the server cannot sign in so, a token made, kept,
  * and the daemon started again to load it. */
-export const TOKEN_RENEWAL = `sign in with Claude on the Setup page, or ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set, then nemia service restart`;
+export const TOKEN_RENEWAL = `sign in on the Setup page, or ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set, then nemia service restart`;
 
 /**
  * The warning of a kept token near or past its year, naming the fix (`TOKEN_RENEWAL`): none for a token younger than `TOKEN_WARN_DAYS`
@@ -220,7 +220,7 @@ export const tokenOriginOf = (env: Record<string, string | undefined>, home: str
 
 /**
  * Takes away the token the store keeps where the daemon loaded it (`kept`): the file first, then the variable from `env`, the process's
- * own, so the sessions the daemon starts next sign in with what Claude Code stored instead (it reads the variable before a stored
+ * own, so the sessions the daemon starts next sign in with what the harness stored instead (it reads the variable before a stored
  * sign-in). A variable the daemon's own environment set (`given`) is never changed. Answers whether it took the token away.
  * @param env The daemon's environment, whose variable is deleted.
  * @param home The store's root, whose token file is removed.

@@ -108,7 +108,6 @@ const accountOf = (answer: unknown) => {
  * The real ask: one `query()` with no turn ever begun and no setting source, `claudeAuthenticate(true)` asked for the address (a
  * Claude subscription, never a Console or API-key login), whose manual address ends on claude.ai showing a code. `submit` hands the
  * code on and waits for the sign-in to be stored.
- * @param how The folder the session runs in and the Claude Code program it runs, or undefined to let the SDK find one.
  */
 export const claudeLogin: ClaudeLoginAsk = async ({ cwd, executable }) => {
   const abort = new AbortController();

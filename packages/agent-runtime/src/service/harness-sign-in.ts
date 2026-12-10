@@ -21,7 +21,7 @@ import {
   type ClaudeLoginSession,
 } from '../harness/claude/login.ts';
 import { declarationOf, type HarnessConfig } from './options.ts';
-import { signInMove, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
+import { signInForgets, signInMove, signInWaits, type SignInEvent, type SignInWord } from './sign-in-machine.ts';
 
 /** Why an account sign-in is refused: another waits (`held`), none waits to take a code (`none-waiting`), the harness has no
  * account sign-in, or the ask or the paste is refused. */
@@ -63,7 +63,7 @@ const wordsHeld = () => {
   const move = (name: string, event: SignInEvent, said: Omit<HarnessSignInState, 'state'> = {}) => {
     const moved = signInMove(read(name).state, event);
     if (moved.kind !== 'edge') return moved;
-    if (moved.to === 'none') states.delete(name);
+    if (signInForgets(moved.to)) states.delete(name);
     else states.set(name, { ...said, state: moved.to });
     return moved;
   };
@@ -87,21 +87,31 @@ export const takesAccountSignIn = (harnesses: Record<string, HarnessConfig>, nam
   return declared !== undefined && 'needs' in declared && declared.needs?.signIn.fixes.some((f) => f.account === true) === true;
 };
 
-/** The refusal of a harness with no account sign-in: the harnesses that have one, so the next ask names one. */
+/**
+ * The refusal of a harness with no account sign-in: the harnesses that have one, so the next ask names one.
+ * @param name The harness asked.
+ * @param takers The harnesses that have an account sign-in.
+ */
 export const noAccountSignIn = (name: string, takers: readonly string[]) =>
   new HarnessSignInRefused({
     message: `\`${name}\` has no account sign-in on this engine. ${takers.length ? `Ask one that does: ${takers.join(', ')}.` : 'None of its harnesses has one.'}`,
     reason: 'no-account-sign-in',
   });
 
-/** The refusal of a code where none waits for one. */
+/**
+ * The refusal of a code where none waits for one.
+ * @param name The harness the code was pasted for.
+ */
 export const noneWaiting = (name: string) =>
   new HarnessSignInRefused({
     message: `no sign-in of \`${name}\` waits for a code. Press Sign in again, approve in your browser, then paste the code it shows.`,
     reason: 'none-waiting',
   });
 
-/** The refusal of a start where one waits. */
+/**
+ * The refusal of a start where one waits.
+ * @param name The harness whose sign-in waits.
+ */
 export const startHeld = (name: string) =>
   new HarnessSignInRefused({
     message: `a sign-in of \`${name}\` already waits. Finish it in your browser, or cancel it and sign in again.`,
@@ -199,7 +209,7 @@ export const harnessSignInVerbsOf = (
     const refused = refusedFor(name);
     if (refused) return yield* Effect.fail(refused);
     const session = sessions.get(name);
-    if (session === undefined || signIns.read(name).state !== 'waiting' || submitting.has(name))
+    if (session === undefined || !signInWaits(signIns.read(name).state) || submitting.has(name))
       return yield* Effect.fail(noneWaiting(name));
     const code = claudeLoginCodeOf(pasted.trim());
     if (code.kind === 'refused') return yield* Effect.fail(codeRefusal(name, code.reason));

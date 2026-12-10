@@ -214,7 +214,7 @@ install instead of starting a second one.
 
 This installs the version this release was tested with into `~/.agent-workflows/tools/harnesses/<harness>/<version>`, without root,
 and links its program into the tools folder's `bin`, which sessions find first. Then sign it in, as the user the daemon runs as. The
-check lists each way to do it. For Claude Code, press Sign in with Claude on the Setup page: it signs in your Claude subscription (Pro or Max,
+check lists each way to do it. For Claude Code, press Sign in to claude on the Setup page: it signs in your Claude subscription (Pro or Max,
 not an API key). Open the address it shows, approve with your account, then paste back the short code claude.ai shows. Sessions that start
 afterwards use the new sign-in, with no restart; a token kept with `nemia claude-token set` is taken away, so revoke it on your Claude
 account. On a server that cannot sign in this way, make a token with `claude setup-token` on a machine with a browser and keep it with

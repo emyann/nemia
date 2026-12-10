@@ -4,7 +4,7 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { EngineShape } from './engine.ts';
 import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { mcpStateRefusal } from './options.ts';
-import { SIGN_OUT_ENDS, signInMove } from './sign-in-machine.ts';
+import { SIGN_OUT_ENDS, signInMove, signInWaits } from './sign-in-machine.ts';
 import { claudeLoginCodeOf } from '../harness/claude/login.ts';
 import { codeRefusal, noAccountSignIn, noneWaiting, startHeld, type HarnessSignInState } from './harness-sign-in.ts';
 
@@ -113,7 +113,7 @@ export const accountSignInHeld = (names: readonly string[]) => {
     harnessSignInCode: (name, pasted) => {
       const refused = refusedFor(name);
       if (refused) return Effect.fail(refused);
-      if (read(name).state !== 'waiting') return Effect.fail(noneWaiting(name));
+      if (!signInWaits(read(name).state)) return Effect.fail(noneWaiting(name));
       const code = claudeLoginCodeOf(pasted.trim());
       if (code.kind === 'refused') return Effect.fail(codeRefusal(name, code.reason));
       codes.count += 1;

@@ -5,7 +5,7 @@ import { fed, openFold, partOf, photograph, themeOf, stepBar } from '../board.ts
 import { expectCount, expectDrawn, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { png } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storeRecord, keptSteps } from '../world.ts';
+import { dropStoredRun, OUT, store, storeRecord, keptSteps, taskJournalDropped, taskJournalWritten } from '../world.ts';
 
 /**
  * A run of seven steps, each ending another way, written for this page's visit and taken back before it ends: every page shares the
@@ -117,12 +117,13 @@ function writeRun(root: string) {
   ];
   const tasks: string[] = [];
   const taskOf = (step: string) => {
-    const task = path.join(root, 'engine', 'tasks', `${id}-${step}.jsonl`);
+    const task = `${id}-${step}`;
     tasks.push(task);
     return task;
   };
   const ran = (step: string, end: { observed: string; reason: string; settled: string; closedOut?: boolean }, closeout?: object | string) =>
-    write(
+    taskJournalWritten(
+      root,
       taskOf(step),
       lines([
         {
@@ -228,7 +229,7 @@ function writeRun(root: string) {
       2,
     ),
   );
-  return [dir, files, ...tasks] satisfies string[];
+  return { files: [dir, files], tasks } satisfies { files: string[]; tasks: string[] };
 }
 
 /**
@@ -385,7 +386,8 @@ export default {
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(OUTCOME.id);
       fed(OUTCOME.id, 'removed');
     }

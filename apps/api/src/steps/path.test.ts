@@ -7,11 +7,10 @@
  * The path is read off the journal alone, so no harness is asked.
  */
 import { root } from '../../test/harness.ts';
-import { keepSteps, plantRun } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { lifecycleGraph } from 'agent-orchestrator';
 import { app } from '../app.ts';
@@ -20,11 +19,7 @@ import { LIFECYCLE_STATES, type StepPath } from 'objects';
 const T0 = Date.parse('2026-09-29T08:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 const jsonl = (lines: object[]) => lines.map((line) => `${JSON.stringify(line)}\n`).join('');
-const write = (file: string, text: string) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
-const journal = (taskId: string, events: object[]) => write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), jsonl(events));
+const journal = (taskId: string, events: object[]) => taskJournalWritten(root, taskId, jsonl(events));
 
 const filed = (extra: object = {}) => ({ kind: 'filed', at: at(0), brief: 'Do it.', cwd: root, harness: 'codex', ...extra });
 /** One attempt of turn `n` of a task, from its intent to its signed end at seconds `s` on. */

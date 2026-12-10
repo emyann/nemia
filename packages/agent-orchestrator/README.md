@@ -4610,7 +4610,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `models.json` | the models each harness lists, by canonical id, as the harness answered the daemon (`recordedModels`): what a load, a start, a retry and the template lint judge a model by, and what `GET /api/models` serves | the daemon, at its start and every hour (`askedModels`), a harness's answer replacing its own entry whole | not touched |
 | `feed` table (`db/state.db`) | what the tick judged of each run and step, a line each time it changed, and a line each time a daemon takes the store (`nemia watch`) | the daemon: its tick, and `up`'s start | kept: the run's lines stay, and the next pass writes its one `removed` |
 | `forgetting/<id>.json` | the engine's tasks of a run `wf rm` removed, until the engine forgets them | `wf rm`; the tick lifts it | written, then lifted once each task is forgotten |
-| `engine/` | the engine's board: tasks, journal, feed | the engine | each task of the run forgotten through the runtime's `forget`, once settled |
+| `tasks` and `task_events` tables (`db/state.db`), and `engine/` | the engine's tasks and their events, as rows (`src/task-events/`), and under `engine/` the bodies and the harnesses' records | the engine | each task of the run forgotten through the runtime's `forget`, once settled |
 | `wf/<id>/run`, in the repository (`wf/<id>/<step>` for a fork) | the run's line of work, or a fork's | the tick | kept; `--delete-branches` |
 
 **What it leaves for the daemon.** What a run froze (its workflow, its carried files, its agents) is kept once and shared by every run
@@ -5010,7 +5010,7 @@ for the same reason, and so does the `wf` command.
 | `feed` table (`db/state.db`) | what the tick judged of each run and each step, a line each time it changed, and a line each time a daemon takes the store, one for each pause of the store put and lifted, the daemon's to append (`src/feed/feed.ts`, `src/feed/feed.store.ts`): what `nemia watch` reads and follows, and nothing decides on |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's |
 | `checks/` | each check's stderr |
-| `engine/` | the engine's board: `AE_ROOT` for `ae watch` |
+| `engine/` | the engine's bodies and the harnesses' records; its tasks and their feed are rows of `db/state.db` (`src/task-events/`), which `ae watch` does not read |
 | `workflows/` | your workflows, beside the repository's, as the board lists them |
 
 `assess()` is pure and has no idea the runtime exists — the same split as the runtime's `decide`, one layer up. Every

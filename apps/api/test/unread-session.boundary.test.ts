@@ -5,7 +5,7 @@
  * afresh on every request. A boundary test: the run file and the capture are the job's own files, which the test engine has no model of.
  */
 import { root } from './harness.ts';
-import { keepSteps, plantRun } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,8 +29,9 @@ const jobOf = (taskId: string) => path.join(root, 'engine', 'runs', 'claude', `a
 
 /** A task filed on `claude`, spawned once and not ended: a job at work, its run file held by this process, its capture `said`. */
 const atWork = (taskId: string, said: object[]) => {
-  write(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     jsonl([
       { kind: 'filed', at: at(-9), brief: 'Build it.', cwd: '/code/app', maxAttempts: 1, harness: 'claude' },
       { kind: 'starting', at: at(-8), attempt: 1 },

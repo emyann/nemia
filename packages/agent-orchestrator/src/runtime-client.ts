@@ -38,6 +38,9 @@ import {
   type TaskView,
   type TranscriptEvent,
   Engine as RuntimeEngine,
+  filesBodies,
+  JournalError,
+  type BodiedJournalOps,
   refusalWords,
   memoryBytesOf,
   type EngineShape,
@@ -52,6 +55,8 @@ import { reservedFor } from './service/index.ts';
 import { PROGRAM_HARNESS } from './program/program.ts';
 import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf } from './harness/harness.ts';
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
+import { keyspaceAt, keyspaceFile } from './keyspace/keyspace.store.ts';
+import { taskEventRows } from './task-events/task-events.store.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';
 import type { AttemptMemory, EnginePhase } from './views/views-words.ts';
 import { fromThrow } from './door/door.store.ts';
@@ -290,6 +295,7 @@ export const engine = (env: Env) => {
   return engineOf(
     RuntimeEngine.layer({
       root: engineRoot(root),
+      journal: taskStoreOps(root),
       harnesses,
       harnessBin: toolsBinDir(root),
       holder: holderOption(root),
@@ -305,6 +311,48 @@ export const engine = (env: Env) => {
 
 /** Where the runtime keeps its own store, under this store's `WF_ROOT`: the one root every process on this store shares. */
 const engineRoot = (root: string) => path.join(root, 'engine');
+
+/** A store's failure as the runtime's journal says it: no reason, the words of what failed. */
+const journalFailure = (cause: { readonly message: string }) => new JournalError({ taskId: '*', message: cause.message });
+
+/**
+ * The runtime's journal over the store `root`: its tasks as rows of the store's database (`src/task-events`), each body a file under
+ * `<root>/engine/bodies/` (the runtime's own `filesBodies`). Every process that builds the engine reads and writes this one store. It
+ * offers no `subscribe`: nothing here watches the journal, and a store that cannot signal is allowed.
+ * @param root The store's root folder.
+ * @public
+ */
+export const taskStoreOps = (root: string) => {
+  const rows = taskEventRows(keyspaceAt(keyspaceFile(root)));
+  const asJournal = <A>(effect: Effect.Effect<A, Invalid>) => Effect.mapError(effect, journalFailure);
+  return {
+    bodies: filesBodies(engineRoot(root)),
+    list: asJournal(rows.list),
+    read: (taskId) => Effect.mapError(rows.read(taskId), (cause) => new JournalError({ taskId, message: cause.message })),
+    append: (taskId, entry) =>
+      rows.append(taskId, entry).pipe(
+        Effect.catchTag('TaskRefused', (refused) =>
+          Effect.fail(
+            new JournalError({
+              taskId,
+              reason: refused.reason,
+              message:
+                refused.reason === 'not-filed'
+                  ? `${taskId} has no journal in the store's tasks: it was forgotten, or never filed, and is not written to again. File a new task.`
+                  : `${taskId} is filed already, and a task is filed once. File the new task under another id, or leave \`id\` out.`,
+            }),
+          ),
+        ),
+        Effect.mapError((cause) => (cause instanceof JournalError ? cause : new JournalError({ taskId, message: cause.message }))),
+      ),
+    feed: (after) => asJournal(rows.feed(after)),
+    feedLines: (taskIds) => asJournal(rows.feedLines(taskIds)),
+    forget: (taskIds) => asJournal(rows.forget(taskIds)),
+    warm: rows.warm,
+    marked: asJournal(rows.marked),
+    mark: (taken) => asJournal(rows.mark(taken)),
+  } satisfies BodiedJournalOps as BodiedJournalOps;
+};
 
 /**
  * The engines holding the sessions this one only reads, as the runtime takes them: one entry per harness a holder can hold

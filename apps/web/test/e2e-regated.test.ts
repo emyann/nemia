@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { afterAll, test } from 'vitest';
-import { REGATED, regatedFiles, takeBackRegated, writeRegated } from './e2e/seed.ts';
+import { REGATED, regatedFiles, regatedJournalsDropped, takeBackRegated, writeRegated } from './e2e/seed.ts';
 import { listedState, setApiEnv, setStore, statusPass } from './e2e/world.ts';
 import { scratch } from 'test-kit/scratch';
 
@@ -42,6 +42,7 @@ test('taken back files first, a pass between lists REGATED finished, whose recor
   const root = regatedStore('files-first');
   assert.notEqual(passedState(), 'finished');
   for (const file of regatedFiles(root)) fs.rmSync(file, { recursive: true, force: true });
+  regatedJournalsDropped(root);
   assert.equal(passedState(), 'finished', 'its journals gone and its record there, a pass judges it finished');
 });
 

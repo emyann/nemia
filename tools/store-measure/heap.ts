@@ -164,7 +164,7 @@ async function chosen(root: string, fence: Fence) {
         runs: runs.length,
         finishedRuns: runs.filter((r) => FINISHED.has(r.status)).length,
         openRuns: runs.filter((r) => !FINISHED.has(r.status)).length,
-        tasks: tasksIn(root),
+        tasks: await tasksIn(root),
       },
     };
   } finally {

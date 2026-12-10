@@ -1,5 +1,5 @@
 import './harness.ts';
-import { keepSteps, plantRun } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -494,9 +494,9 @@ function signedOffRun(root: string) {
   const at = new Date().toISOString();
   const work = path.join(root, 'runs', 'r-hub', 'work', 'write');
   fs.mkdirSync(work, { recursive: true });
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(
-    path.join(root, 'engine', 'tasks', 'r-hub-write.jsonl'),
+  taskJournalWritten(
+    root,
+    'r-hub-write',
     [
       { kind: 'filed', at, brief: 'Write it.', cwd: work, maxAttempts: 1, harness: 'claude' },
       { kind: 'starting', at, attempt: 1 },

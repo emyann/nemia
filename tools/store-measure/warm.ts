@@ -235,7 +235,7 @@ async function measured(asked: WarmAsked, root: string, fence: Fence) {
     const { listed } = await listedWithin(s);
     const runs = listed.items.length;
     const finishedRuns = listed.items.filter((r) => FINISHED.has(r.status.status)).length;
-    const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: tasksIn(root) };
+    const counts = { runs, finishedRuns, openRuns: runs - finishedRuns, tasks: await tasksIn(root) };
     timer.times.length = 0;
     const cost = await profiled(pass, asked.passes, fence, root);
     const statusStep = spreadOf(timer.times);

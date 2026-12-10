@@ -47,6 +47,7 @@ import {
   plantMarker,
   plantRun,
   runsNow,
+  taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
 const repo = scratch('nemia-api-queue-repo-');
@@ -430,9 +431,9 @@ const at = (minute: number) => `2026-09-16T10:${String(minute).padStart(2, '0')}
 
 /** A task filed and waiting for a session: in flight. */
 const pending = (taskId: string) => {
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(
-    path.join(root, 'engine', 'tasks', `${taskId}.jsonl`),
+  taskJournalWritten(
+    root,
+    taskId,
     `${JSON.stringify({ kind: 'filed', at: at(0), brief: 'Implement it.', cwd: repo, maxAttempts: 1, harness: 'codex' })}\n`,
   );
 };

@@ -14,7 +14,7 @@
  *
  * And the daemon's other sweep, of the store's disk (`disk`): that `up` forks it once its first pass answered and hands its reading on.
  */
-import { markerText, plantMarker, plantRun, runRecord, runsNow, runText } from '../testing.ts';
+import { markerText, plantMarker, plantRun, runRecord, runsNow, runText, taskIdsOf } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -596,6 +596,28 @@ describe(
       await until(t, () => gone(id), `the daemon frees ${id}`, { everyMs: 50 });
       await Effect.runPromise(Fiber.interrupt(daemon));
       assert.equal(runRecord(ROOT, id).pruned?.worktrees.length, 1);
+    });
+    s.test('the daemon imports the journals of before at its start, before its first pass: the rows hold the task then', async (t) => {
+      const tasks = path.join(ROOT, 'engine', 'tasks');
+      fs.mkdirSync(tasks, { recursive: true });
+      const planted = 'planted-journal-task';
+      fs.writeFileSync(
+        path.join(tasks, `${planted}.jsonl`),
+        `${JSON.stringify({ kind: 'filed', at: '2026-12-10T10:00:00.000Z', brief: 'Do it.' })}\n`,
+      );
+      const from = new Date().toISOString();
+      const daemon = Effect.runFork(
+        Effect.scoped(up(engine(), { every: 20, repo: ROOT, holder: 'up' })).pipe(
+          Effect.provide(stage.place().layer),
+          Effect.provide(storeConfigLayer(ENV)),
+          Effect.provide(Logger.layer([])),
+        ),
+      );
+      t.onTestFinished(() => Effect.runPromise(Fiber.interrupt(daemon)));
+      await until(t, () => recentPasses(ROOT).some((pass) => pass.at >= from), 'the daemon has passed once', { everyMs: 20 });
+      assert.ok(taskIdsOf(ROOT).includes(planted), 'by its first pass the journal on disk is rows');
+      assert.equal(fs.existsSync(path.join(tasks, `${planted}.jsonl`)), false, 'and the file is moved aside');
+      await Effect.runPromise(Fiber.interrupt(daemon));
     });
     s.test(
       'the daemon measures the store with no person: `up` forks the sweep once its first pass answered, and hands each pass after its reading',

@@ -1,11 +1,20 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Locator, Page } from 'playwright';
 import { openFold, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { CARDS, DIAMOND, FACTORIES, FAKE, hiringStarts, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, keptSteps, OUT, store, storedRecord, storedSteps, storeRecord } from '../world.ts';
+import {
+  dropStoredRun,
+  keptSteps,
+  OUT,
+  store,
+  storedRecord,
+  storedSteps,
+  storeRecord,
+  taskJournalDropped,
+  taskJournalWritten,
+} from '../world.ts';
 
 /** The runner's viewport, put back before the page ends. */
 const WIDE = { width: 1280, height: 800 };
@@ -81,8 +90,8 @@ const TASK = [
 
 /**
  * READER's record, as `wf start --after --from` freezes it, from DIAMOND's `bottom`'s: waiting on `running` with nothing filed; or,
- * `filed`, after the diamond's top, which landed, its step filed with TASK, its journal and its line on the engine's feed written as the
- * runtime writes them. Each file it writes is returned, to be taken back; its record, the keyspace's, by `dropStoredRun`.
+ * `filed`, after the diamond's top, which landed, its step filed with TASK, its journal, rows of the store, written as the runtime writes
+ * them. Each task it writes is returned, to be taken back; its record, the keyspace's, by `dropStoredRun`.
  */
 function written(filed: boolean) {
   const bottom = storedRecord(DIAMOND.bottom.id) as {
@@ -106,10 +115,8 @@ function written(filed: boolean) {
   storeRecord(READER.id, JSON.stringify(run, null, 2));
   if (!filed) return [] satisfies string[];
   const event = { kind: 'filed', at: new Date().toISOString(), brief: TASK, cwd: bottom.repo, maxAttempts: 1 };
-  const journal = path.join(store!, 'engine', 'tasks', `${task}.jsonl`);
-  fs.writeFileSync(journal, `${JSON.stringify(event)}\n`);
-  fs.appendFileSync(path.join(store!, 'engine', 'feed.jsonl'), `${JSON.stringify({ taskId: task, event })}\n`);
-  return [journal] satisfies string[];
+  taskJournalWritten(store!, task, `${JSON.stringify(event)}\n`);
+  return [task] satisfies string[];
 }
 
 /**
@@ -218,14 +225,12 @@ export default {
    * list shows what each pick would hand, badged where it has not landed — on the checkout's `dev` in FACTORIES' `hiring`, made able to
    * start it and taken back after, the default factory working on no repository; an inbox card's `from:` is changed through the same list
    * and taken back; and once its step is filed, its run page draws its task in parts, each run handed a block headed by how. The page
-   * writes READER and takes it back, its journal and its feed line with it, so each visit reads the store as seeded.
+   * writes READER and takes it back, its journal with it, so each visit reads the store as seeded.
    */
   name: 'context',
   route: '/workflows',
   expect: async (page) => {
-    const feed = path.join(store!, 'engine', 'feed.jsonl');
-    const fed = fs.readFileSync(feed, 'utf8');
-    let files = written(false);
+    let tasks = written(false);
     try {
       const starts = hiringStarts(store!);
       try {
@@ -237,13 +242,12 @@ export default {
       }
       await goto(page, '/inbox');
       await wideThenPhone(page, (what) => onTheCard(page, what));
-      files = written(true);
+      tasks = written(true);
       await goto(page, `/runs/${READER.id}`);
       await wideThenPhone(page, (what) => onTheRunPage(page, what));
     } finally {
       dropStoredRun(READER.id);
-      for (const file of files) fs.rmSync(file, { force: true });
-      fs.writeFileSync(feed, fed);
+      for (const task of tasks) taskJournalDropped(store!, task);
       await page.setViewportSize(WIDE);
     }
     await goto(page, '/workflows');

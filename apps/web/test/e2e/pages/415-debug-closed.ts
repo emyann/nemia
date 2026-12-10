@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fed, LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store, storedRecordText, storeRecord } from '../world.ts';
+import { OUT, store, storedRecordText, storeRecord, taskJournalWritten, taskJournalDropped } from '../world.ts';
 
 /** How long a change on the feed may take to show, as the `live` page holds the board to. */
 const LIVE_MS = 3_000;
@@ -23,7 +22,6 @@ export default {
     const step = SESSION.step;
     const first = `${id}-${step}`;
     const review = `${first}-closed`;
-    const journal = path.join(store!, 'engine', 'tasks', `${review}.jsonl`);
     const seeded = storedRecordText(id);
     const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SESSION.step), first);
     await expectVisible(lifecycle.locator('[data-state="completed"][data-lit]'), `${step}'s task settled: completed lit`);
@@ -43,7 +41,7 @@ export default {
         { kind: 'closed', at },
         { kind: 'settled', at, outcome: 'succeeded' },
       ];
-      fs.writeFileSync(journal, closed.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
+      taskJournalWritten(store!, review, closed.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
       storeRecord(id, JSON.stringify(run, null, 2));
       fed(id, step, 'succeeded, closed');
 
@@ -72,7 +70,7 @@ export default {
       await expectVisible(close.and(page.locator('[data-taken]')), 'scrubbed back to the newest, the close taken again');
     } finally {
       storeRecord(id, seeded);
-      fs.rmSync(journal, { force: true });
+      taskJournalDropped(store!, review);
       fed(id, step, 'succeeded');
     }
     await expectVisible(panel.locator(`[data-path="${first}"]`), 'with the review taken back, the panel draws the first task', LIVE_MS);

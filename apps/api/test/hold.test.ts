@@ -56,6 +56,7 @@ import {
   runRows,
   runsNow,
   runText,
+  taskJournalWritten,
 } from 'agent-orchestrator/testing';
 
 /** The environment this file's api and programs read: the harness's, at shipped defaults, with neither of the daemon's two ceilings set. */
@@ -92,12 +93,8 @@ function branch(name: string, merge: boolean) {
 
 const T0 = Date.parse('2026-09-23T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
-const write = (file: string, text: string) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
 const journal = (taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((event) => `${JSON.stringify(event)}\n`).join(''));
 const filed = { kind: 'filed', at: at(0), brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' };
 
 /** A step's task that ran once and signed off with `closeout` — its attempt with the usage the engine read of it, when it read one. */

@@ -16,7 +16,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { captured } from '../src/local.ts';
 import { servedStore } from './served.ts';
-import { askNames, keepSteps, plantRun } from 'agent-orchestrator/testing';
+import { askNames, keepSteps, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const BIN = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 const SCRATCH = scratch('nemia-local-');
@@ -98,8 +98,7 @@ function seedGated(root: string) {
     },
     { kind: 'settled', at, outcome: 'succeeded' },
   ];
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'engine', 'tasks', `${task}.jsonl`), journal.map((line) => `${JSON.stringify(line)}\n`).join(''));
+  taskJournalWritten(root, task, journal.map((line) => `${JSON.stringify(line)}\n`).join(''));
 }
 
 test('with no daemon and the start off, a moved read is refused, exit 2, naming `nemia up` and the install, never --local', async () => {

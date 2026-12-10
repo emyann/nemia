@@ -527,7 +527,8 @@ async function chatMeasured(orch: Orchestrator, place: Place, fence: Fence, env:
     return { cold: medianOf(cold), warm: medianOf(warm) };
   };
   const task = orch.nemiaChatPlace(root).tasks.at(-1) ?? null;
-  const journalled = task !== null && fs.existsSync(path.join(root, 'engine', 'tasks', `${task}.jsonl`));
+  const { taskIdsOf } = await import('./test/store.ts');
+  const journalled = task !== null && taskIdsOf(root).includes(task);
   return {
     asked: { task, events: listed.events.length, cursor: listed.cursor },
     measures: {
@@ -705,14 +706,14 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   measures.tickPass = measured;
   measures.tickPassInformed = (await tickMeasured(orch, place, fence, env, wf, repeat, true)).measured;
   fence.disarm();
-  const tasks = filesOf(path.join(wf, 'engine', 'tasks'), '.jsonl');
+  const rows = (await import('./test/store.ts')).taskRowsCounted(wf);
   return {
     counts: {
       runs: filesOf(path.join(wf, 'runs'), '.json').length + filesOf(path.join(wf, 'imported', 'runs'), '.json').length,
       finishedRuns: listing.filter((r) => FINISHED.has(r.status)).length,
       openRuns: listing.filter((r) => !FINISHED.has(r.status)).length,
-      tasks: tasks.length,
-      journalBytes: tasks.reduce((sum, name) => sum + fs.statSync(path.join(wf, 'engine', 'tasks', name)).size, 0),
+      tasks: rows.tasks,
+      journalBytes: rows.bytes,
       feedLines: feed.lines,
       cards: { listed: cards.length, started: cards.filter((c) => c.status.runs.length > 0).length },
       unreadable: { runs: unjudged, passLines: pass?.unreadable?.length ?? 0 },

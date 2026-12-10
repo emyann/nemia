@@ -5,7 +5,7 @@ import { fed, openFold, partOf, photograph, themeOf, isRunAction } from '../boar
 import { expectCount, expectNone, expectVisible, Refused, settled, WAIT_MS, watch } from '../checks.ts';
 import { attachedFiles, DRAFT_TRANSCRIPT, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { heard, OUT, store } from '../world.ts';
+import { heard, OUT, store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
 
 export default {
   /**
@@ -23,10 +23,7 @@ export default {
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
-    const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
-    const engineFeed = path.join(store!, 'engine', 'feed.jsonl');
-    const feedBefore = fs.readFileSync(engineFeed, 'utf8');
-    const seeded = fs.readFileSync(journal, 'utf8');
+    const seeded = taskJournalOf(store!, taskId);
     const conversation = path.join(store!, DRAFT_TRANSCRIPT);
     const seededConversation = fs.readFileSync(conversation, 'utf8');
     const { run: runFile } = attachedFiles(store!, `ae/${taskId}/1`);
@@ -133,11 +130,10 @@ export default {
           },
           { kind: 'settled', at: end, outcome: 'succeeded' },
         ];
-        fs.appendFileSync(journal, ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
-        fs.appendFileSync(engineFeed, ended.map((event) => `${JSON.stringify({ taskId, event })}\n`).join(''));
+        taskJournalAppended(store!, taskId, ended.map((event) => `${JSON.stringify(event)}\n`).join(''));
         fs.writeFileSync(runFile, JSON.stringify({ ...(JSON.parse(listed) as object), state: 'completed' }));
         fed(SAYING.run, SAYING.step, 'succeeded');
-        const journalled = fs.readFileSync(journal, 'utf8');
+        const journalled = taskJournalOf(store!, taskId);
         const heardBefore = heard.length;
         await fieldOf(refused).fill(SAYING.words);
         const [answered] = await Promise.all([refused.waitForResponse(said, { timeout: WAIT_MS }), sendOf(refused).click()]);
@@ -158,7 +154,8 @@ export default {
           throw new Refused('the words stay in the box after a refusal, to send again');
         if (heard.length !== heardBefore)
           throw new Refused(`nothing reaches the say file on a refusal — it heard ${JSON.stringify(heard.slice(heardBefore))}`);
-        if (fs.readFileSync(journal, 'utf8') !== journalled) throw new Refused(`nothing is journalled on a refusal — ${journal} changed`);
+        if (taskJournalOf(store!, taskId) !== journalled)
+          throw new Refused(`nothing is journalled on a refusal — the journal of ${taskId} changed`);
         await settled(refused);
         await photograph(refused, path.join(OUT, `say-refused-${await themeOf(refused)}.png`), { fullPage: true });
         const expected = `request answered 409: POST ${answered.url()}`;
@@ -179,8 +176,7 @@ export default {
         'the page following draft stops following once its session has ended, before its conversation is taken back from under the stream',
       );
     } finally {
-      fs.writeFileSync(journal, seeded);
-      fs.writeFileSync(engineFeed, feedBefore);
+      taskJournalWritten(store!, taskId, seeded);
       fs.writeFileSync(conversation, seededConversation);
       fs.writeFileSync(runFile, listed);
       fs.rmSync(attachedFiles(store!, `ae/${taskId}/1`).say, { force: true });

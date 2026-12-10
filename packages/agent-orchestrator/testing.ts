@@ -106,6 +106,8 @@ import { TOKEN_FILES } from './src/token/token.store.ts';
 import { workflowsOf } from './src/summary/reads.verb.ts';
 export { credentialKeptNow, mintStandingToken } from './src/token/token.store.ts';
 import { CardName } from './src/inbox/inbox.model.ts';
+import { taskEntriesInserted, taskEventRows } from './src/task-events/task-events.store.ts';
+export { taskStoreOps } from './src/runtime-client.ts';
 
 /**
  * A program over the Factory door run at once at the store `home` (`StoreRoot`), a refusal thrown as itself: how a test reads and writes
@@ -1409,6 +1411,38 @@ export const kindsTakenUp = (root: string) => {
 };
 
 /**
+ * Entries written as the next rows of the task `taskId` in the store `root`, its row made where it has none: a string is a line's
+ * text (kept as a string where it is no JSON), any other entry its JSON.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ * @param entries The entries to write, in order.
+ */
+export const taskEntriesWritten = (root: string, taskId: string, entries: readonly unknown[]) =>
+  Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEntriesInserted(keyspace, taskId, entries)));
+
+/**
+ * The entries of the task `taskId` in the store `root`, in order, parsed as its rows hold them; none for a task with no row.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ */
+export const taskEntriesOf = (root: string, taskId: string) =>
+  Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEventRows(Effect.succeed(keyspace)).read(taskId)));
+
+/**
+ * The raw text of every entry's row of the task `taskId` in the store `root`, in order: what is stored, not what it parses to.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ */
+export const taskDocsOf = (root: string, taskId: string) =>
+  Effect.runSync(
+    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
+      Effect.map(keyspace.rows.all<{ doc: string }>('SELECT doc FROM task_events WHERE task = ? ORDER BY seq', [taskId]), (rows) =>
+        rows.map((row) => row.doc),
+      ),
+    ),
+  );
+
+/**
  * A session token planted at the store `root`, as its row: the token itself, so a request may present it, and what it vouches for. A
  * session token the door would mint is minted by the door (`mintToken`); this one is for a test that needs a token of its own choosing.
  * @param root The store's root folder.
@@ -1432,6 +1466,59 @@ export const plantSessionToken = (root: string, token: string, record: TokenFile
           record.holds,
           record.asks ? 1 : 0,
         ],
+      ),
+    ),
+  );
+
+/**
+ * The task `taskId` of the store `root` made to hold the lines of `text`, a journal file's text, in place of what it held: a line is a
+ * row, a line that is no JSON a row holding its text. For a test that writes a journal as the files store did.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ * @param text The journal's text.
+ */
+export const taskJournalWritten = (root: string, taskId: string, text: string) => {
+  taskForgotten(root, taskId);
+  const lines = text.split('\n').filter(Boolean);
+  if (lines.length > 0) taskEntriesWritten(root, taskId, lines);
+};
+
+/**
+ * The task `taskId` of the store `root` taken out with its rows, there or not.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ */
+export const taskForgotten = (root: string, taskId: string) =>
+  void Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (ks) => taskEventRows(Effect.succeed(ks)).forget([taskId])));
+
+/**
+ * The lines of `text` appended to the task `taskId` of the store `root`, as `taskJournalWritten` reads them.
+ * @param root The store's root folder.
+ * @param taskId The task.
+ * @param text The lines' text.
+ */
+export const taskJournalAppended = (root: string, taskId: string, text: string) =>
+  taskEntriesWritten(root, taskId, text.split('\n').filter(Boolean));
+
+/**
+ * The ids of the tasks the store `root` holds, in order: none where it has no rows.
+ * @param root The store's root folder.
+ */
+export const taskIdsOf = (root: string) =>
+  Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => taskEventRows(Effect.succeed(keyspace)).list));
+
+/**
+ * What the store `root` holds of the runtime's tasks: how many, their events, and the bytes of their entries as JSON lines.
+ * @param root The store's root folder.
+ */
+export const taskRowsCounted = (root: string) =>
+  Effect.runSync(
+    Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
+      Effect.map(
+        keyspace.rows.all<{ tasks: number; events: number; bytes: number }>(
+          'SELECT (SELECT COUNT(*) FROM tasks) AS tasks, COUNT(*) AS events, COALESCE(SUM(LENGTH(doc) + 1), 0) AS bytes FROM task_events',
+        ),
+        ([row]) => row ?? { tasks: 0, events: 0, bytes: 0 },
       ),
     ),
   );

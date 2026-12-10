@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
 import { fed, LEDGER, openDebug, partOf, photograph, themeOf, isRunAction } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { FAKE, SESSION } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store, storedRecordText, storeRecord } from '../world.ts';
+import { OUT, store, storedRecordText, storeRecord, taskJournalWritten, taskJournalDropped } from '../world.ts';
 
 /** How long a change on the feed may take to show, as the `live` page holds the board to. */
 const LIVE_MS = 3_000;
@@ -31,7 +30,6 @@ export default {
     const step = SESSION.step;
     const first = `${id}-${step}`;
     const second = `${first}-2`;
-    const journal = path.join(store!, 'engine', 'tasks', `${second}.jsonl`);
     const seeded = storedRecordText(id);
     const part = partOf(page.locator(LEDGER), SESSION.step);
     const { panel, lifecycle } = await openDebug(part, first);
@@ -55,7 +53,7 @@ export default {
         { kind: 'stop-requested', at },
         { kind: 'settled', at, outcome: 'stopped' },
       ];
-      fs.writeFileSync(journal, stopped.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
+      taskJournalWritten(store!, second, stopped.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
       storeRecord(id, JSON.stringify(run, null, 2));
       await page.waitForTimeout(QUIET_MS);
       if (reads !== 0)
@@ -90,7 +88,7 @@ export default {
       await expectVisible(completed, 'where it ended: completed lit');
     } finally {
       storeRecord(id, seeded);
-      fs.rmSync(journal, { force: true });
+      taskJournalDropped(store!, second);
       fed(id, step, 'succeeded');
     }
     await expectCount(

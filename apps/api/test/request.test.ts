@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Logger, Option, References, Tracer } from 'effect';
-import { addFactory, attachWorkflow, keepSteps, plantCard, plantRun } from 'agent-orchestrator/testing';
+import { addFactory, attachWorkflow, keepSteps, plantCard, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../src/app.ts';
 import { tookOf } from '../src/request/request.ts';
 import { until, WAITED } from 'agent-runtime/testing';
@@ -169,8 +169,6 @@ const at = '2026-09-25T09:00:00.000Z';
 /** A run of one step that signed off, its card beside it in the inbox: what a store holds by the hundred. */
 function aFinishedRun(id: string) {
   const taskId = `${id}-implement`;
-  const journal = path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
-  fs.mkdirSync(path.dirname(journal), { recursive: true });
   const events = [
     { kind: 'filed', at, brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' },
     { kind: 'starting', at, attempt: 1 },
@@ -186,7 +184,7 @@ function aFinishedRun(id: string) {
     },
     { kind: 'settled', at, outcome: 'succeeded' },
   ];
-  fs.writeFileSync(journal, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantRun(
     root,

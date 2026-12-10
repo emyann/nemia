@@ -35,6 +35,7 @@ import {
   runsNow,
   runText,
   stepsRecorded,
+  taskIdsOf,
 } from 'agent-orchestrator/testing';
 /**
  * The scratch repository, a git repository, as `nemia start` reads its HEAD: read in the default factory by `?repo=`, which the factory
@@ -191,7 +192,7 @@ const tells = (said: string, head: string, facts: string[]) => {
 const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 /** The tasks filed with the engine: a journal each. */
-const filedTasks = () => (fs.existsSync(path.join(root, 'engine', 'tasks')) ? fs.readdirSync(path.join(root, 'engine', 'tasks')) : []);
+const filedTasks = () => taskIdsOf(root);
 
 test("a condition's keys and a workflow node's are listed on the spec, the route as its line writes it", () => {
   const condition = (route: NonNullable<Parameters<typeof specOf>[0]['route']>) =>

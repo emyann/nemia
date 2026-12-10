@@ -376,6 +376,7 @@ function unmigrated(file: string, first: number) {
     10: ['card_files', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'audit_events'],
     11: ['feed_imports', 'feed'],
     12: ACCESS_TABLES,
+    13: ['tasks', 'task_events', 'task_imports'],
   };
   if (first >= 4 && first < 12)
     raw(

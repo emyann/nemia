@@ -45,7 +45,8 @@ root.
 ## The design system kit
 
 - `src/components/ui/ds` and `.claude/skills/ds-{theme,build,spec}` are another repository's files, as its registry ships them (`@ds`
-  in `components.json`).
+  in `components.json`). The kit's `RELEASE.json` pins the skills with the kit: its version, and the digests of each skill file under
+  `project`, which `test/kit-skills.test.ts` holds the folder to, file for file.
 - `node src/components/ui/ds/changed.mjs`, from `apps/web`, says whether a kit file differs from the release's record (`RELEASE.json`):
   exit 0 none does, 1 some do, 2 it cannot tell; run it before an update, since the update overwrites every file that differs. It
   prints the update's command, which covers every item the board holds (`npx shadcn add @ds/ds --overwrite -y` while it holds no

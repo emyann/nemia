@@ -36,7 +36,7 @@
     },
     "approved": {
       "type": "array",
-      "description": "Each candidate you approve: a file implement drew beside a file the repository's own checks compare against, which the approve step moves over that file after your pass. Name every one you approve and none you do not; empty when the change holds no candidate.",
+      "description": "Each candidate you approve: a file implement drew beside a file the repository's own checks compare against, which the approve-candidates step moves over that file after your pass. Name every one you approve and none you do not; empty when the change holds no candidate.",
       "items": {
         "type": "object",
         "properties": {

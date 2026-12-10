@@ -66,14 +66,14 @@ spec:
           - "${{ case(parameters.github, 'github', '') }}"
         claude:
           context: 400k
-    - name: approve
+    - name: approve-candidates
       after:
         - review
       place: git
       run: "node \"${WF_CARRIED_FILES:?nemia check: approve.ts is read from the frozen carried files of a run, which sets this: run this node in a run}/approve.ts\" --github ${{ parameters.github }} --command \"${{ parameters.approveCommand }}\""
     - name: land
       after:
-        - approve
+        - approve-candidates
       place: git
       waitsFor:
         - "${{ case(parameters.github, 'turn', '') }}"

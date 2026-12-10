@@ -1,5 +1,5 @@
 /**
- * sdlc's approve node (`sdlc/carried/approve.ts`), driven as the run drives it: in a scratch repository on a run's branch whose
+ * sdlc's approve-candidates node (`sdlc/carried/approve.ts`), driven as the run drives it: in a scratch repository on a run's branch whose
  * `origin` is a bare repository, with a closeout of review in `WF_CLOSEOUT` and a recording command standing for the factory's
  * `approveCommand`. A closeout naming two candidates runs the command with exactly those paths, commits once, and on GitHub pushes the
  * branch (through `pull-request.ts branch`, which makes no call to GitHub); in the checkout it pushes nothing. No name and a command

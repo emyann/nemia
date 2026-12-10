@@ -327,23 +327,27 @@ test('the land steps are wait nodes, with no session, no agent and no workspace,
     }
 });
 
-test("the approve step of build and quick is a command node of grace's, after review, that runs approve.ts with the factory's command, and land follows it", () => {
+test("the approve-candidates step of build and quick is a command node of grace's, after review, that runs approve.ts with the factory's command, and land follows it", () => {
   for (const workflow of ['build', 'quick'])
     for (const [name, github, command] of [
       ['set', 'true', 'node x/approve.ts'],
       ['plain', 'false', 'true'],
     ] as const) {
       const steps = loaded(name, workflow);
-      const approve = steps.find((step) => step.name === 'approve');
-      assert.deepEqual(approve?.after, ['review'], `${name}: ${workflow}/approve follows review`);
+      const approve = steps.find((step) => step.name === 'approve-candidates');
+      assert.deepEqual(approve?.after, ['review'], `${name}: ${workflow}/approve-candidates follows review`);
       assert.equal(
         typeof approve?.agent === 'object' ? approve.agent.name : approve?.agent,
         'grace',
-        `${name}: ${workflow}/approve acts as grace`,
+        `${name}: ${workflow}/approve-candidates acts as grace`,
       );
-      assert.ok(approve?.run?.includes('approve.ts'), `${name}: ${workflow}/approve runs approve.ts`);
+      assert.ok(approve?.run?.includes('approve.ts'), `${name}: ${workflow}/approve-candidates runs approve.ts`);
       assert.ok(approve?.run?.includes(`--github ${github}`) && approve.run.includes(`--command "${command}"`), approve?.run);
-      assert.deepEqual(steps.find((step) => step.name === 'land')?.after, ['approve'], `${name}: ${workflow}/land follows approve`);
+      assert.deepEqual(
+        steps.find((step) => step.name === 'land')?.after,
+        ['approve-candidates'],
+        `${name}: ${workflow}/land follows approve`,
+      );
     }
 });
 

@@ -51,7 +51,7 @@ spec:
       default: "true"
     approveCommand:
       type: string
-      description: "A command of the factory's own that the approve step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
+      description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
       default: "true"
     pullRequestLabels:
       type: string
@@ -112,13 +112,13 @@ spec:
         name: front-door
   hires:
     build/design: seldon
-    build/approve: grace
+    build/approve-candidates: grace
     build/implement: grace
     build/review: agora
     front-door/answer: iris
     front-door/door: iris
     intake/intake: iris
     janitor/argus: argus
-    quick/approve: grace
+    quick/approve-candidates: grace
     quick/implement: grace
     quick/review: agora

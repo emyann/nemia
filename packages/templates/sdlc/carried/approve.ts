@@ -1,5 +1,5 @@
 /**
- * `node approve.ts --github <true|false> --command "<command>"` — what the approve node of `build` and `quick` runs after review has
+ * `node approve.ts --github <true|false> --command "<command>"` — what the approve-candidates node of `build` and `quick` runs after review has
  * passed and before the landing: it has the repository's own command approve the candidates review named, commits what the command
  * changed, and, on GitHub, pushes the commit through `pull-request.ts branch` so the condition `ci` judges it. It runs with no session,
  * in the workspace of its first parent, told that parent's closeout (`WF_CLOSEOUT`) and the file it answers in (`WF_ANSWER`).

@@ -1102,7 +1102,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   const signedOff = (run: (typeof DIAMOND_RUNS)[number], began: number, ended: number, memory?: typeof DIAMOND.memory) =>
     taskJournalWritten(
       root,
-      `${task(run)}`,
+      task(run),
       lines([
         filed(run, began),
         { kind: 'starting', at: ago(began), attempt: 1 },
@@ -1131,7 +1131,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   work(running.id, false);
   taskJournalWritten(
     root,
-    `${task(running)}`,
+    task(running),
     lines([
       { ...filed(running, 1.2), permissionMode: DIAMOND.ranIn.filed },
       { kind: 'starting', at: ago(1.1), attempt: 1 },

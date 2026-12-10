@@ -83,7 +83,7 @@ test('the copy is kept while the latest import is within the hold, removed once 
   Effect.runSync(journalsImported(engine, keyspace));
   const [imported] = Effect.runSync(keyspace.rows.all<{ at: string }>('SELECT at FROM task_imports'));
   const day = 24 * 60 * 60 * 1000;
-  const when = Date.parse(imported!.at);
+  const when = Date.parse(imported.at);
   assert.equal(Effect.runSync(importedCopyRemoved(engine, keyspace, when + day, 14 * day)), false);
   assert.ok(fs.existsSync(importedDir(engine)));
   fs.mkdirSync(path.join(engine, 'tasks'), { recursive: true });
@@ -108,6 +108,6 @@ test('through the runtime, a brief past the body threshold is a file, the row na
     }).pipe(Effect.provide(Journal.layer(taskStoreOps(root)))),
   );
   const [row] = Effect.runSync(keyspace.rows.all<{ doc: string }>("SELECT doc FROM task_events WHERE task = 'long'"));
-  assert.ok(!row!.doc.includes('Write the long brief'), 'the row holds a reference, not the text');
+  assert.ok(!row.doc.includes('Write the long brief'), 'the row holds a reference, not the text');
   assert.ok(fs.readdirSync(path.join(root, 'engine', 'bodies')).length > 0, 'the body is a file under the engine folder');
 });

@@ -22,7 +22,16 @@ import type { StepSpec } from '../step/step.ts';
 import { scratch } from 'test-kit/scratch';
 import { importsIn } from 'test-kit/imports';
 import { provisionDeps } from '../runner.ts';
-import { checkoutParts, keepCheckoutInstalled, keepWorktreeInstalled, lockfileParts, worktreeParts } from './worktree.store.ts';
+import {
+  checkoutParts,
+  clearDeps,
+  emptyClearing,
+  keepCheckoutInstalled,
+  keepWorktreeInstalled,
+  lockfileParts,
+  reinstalledNotes,
+  worktreeParts,
+} from './worktree.store.ts';
 
 const ROOT = scratch('wf-deps-');
 
@@ -794,6 +803,32 @@ test("a run's worktree whose lockfile moved is cleared and provisioned again bef
   assert.equal(fs.readFileSync(third, 'utf8'), "module.exports = 'main-third';\n");
   assert.equal(fs.statSync(third).nlink, links - 1, "the worktree's hardlink was unlinked, never written through");
   assert.equal(await keepWorktreeInstalled(home, run, main, wt), undefined, 'and then it is current');
+});
+
+test("a worktree's node_modules is cleared by a rename out of it, the checkout's hardlinked file keeps its content, and the next filing provisions it again", async () => {
+  const { home, run, main, wt } = await aRunWorktree();
+  const third = path.join(main, 'node_modules/third/index.js');
+  const links = fs.statSync(third).nlink;
+  assert.ok(fs.existsSync(path.join(wt, 'node_modules')));
+  assert.equal(await keepWorktreeInstalled(home, run, main, wt, true), undefined, 'a tree a held session has is left as it is');
+  assert.equal(await clearDeps(home, wt), 1);
+  assert.equal(fs.existsSync(path.join(wt, 'node_modules')), false, 'no node_modules is left in the worktree');
+  assert.equal(fs.readFileSync(third, 'utf8'), "module.exports = 'main-third';\n");
+  assert.equal(fs.statSync(third).nlink, links - 1, "the worktree's hardlink was unlinked, never written through");
+  assert.deepEqual(fs.readdirSync(path.join(home, 'worktrees', '.clearing')), [], 'what was moved aside is removed');
+
+  fs.mkdirSync(path.join(home, 'worktrees', '.clearing', 'cut-short'), { recursive: true });
+  await emptyClearing(home);
+  assert.deepEqual(fs.readdirSync(path.join(home, 'worktrees', '.clearing')), [], 'a removal cut short is finished');
+
+  const again = await keepWorktreeInstalled(home, run, main, wt, true);
+  assert.equal(again?.act, 'provision', 'a session held open that is answered finds its dependencies again');
+  assert.equal(typeof again?.ms, 'number');
+  assert.ok(fs.existsSync(path.join(wt, 'node_modules/third/index.js')), 'the package is there again');
+  assert.ok(
+    again && reinstalledNotes(main, again).some((note) => note.includes('provisioned in') && /\d s/.test(note)),
+    'the log says the time',
+  );
 });
 
 test("a tree that is not a run's worktree, is one link, or is none is never cleared; one with none is provisioned; a failed install is said and tried again", async () => {

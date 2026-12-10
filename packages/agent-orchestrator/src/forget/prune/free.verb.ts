@@ -30,6 +30,8 @@ import { endLeftBehind, LEFT_GRACE } from './left-behind.verb.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
 import { RunId } from '../../record/record.model.ts';
 import type { FreeJudged } from '../../../contracts/free-turn.contract.ts';
+import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
+import { clearIdleDeps } from './deps.verb.ts';
 
 /** The sweep's pace when it is given none. */
 const FREE_EVERY: Duration.Input = '5 seconds';
@@ -46,12 +48,13 @@ export const FREE_AGAIN = 10 * 60 * 1000;
 /**
  * What the sweeps of one daemon remember: each candidate judged and not freed, with the stamp of its run and the time it was judged
  * (`left`), which a sweep reads to leave a judgement that still stands alone (`freeTurn`), and what was last said of each run left
- * (`said`), to say a thing once. Lost at a restart, every candidate is judged again and each standing refusal said once more.
+ * (`said`), to say a thing once, and since when each resting run's dependencies have waited to be cleared (`resting`,
+ * `deps.verb.ts`). Lost at a restart, every candidate is judged again and each standing refusal said once more.
  */
-export type FreeMemory = { left: Map<string, FreeJudged>; said: Map<string, string> };
+export type FreeMemory = { left: Map<string, FreeJudged>; said: Map<string, string>; resting: Map<string, DepsSeen> };
 
 /** What a daemon's sweeps remember when it starts: nothing. */
-export const freshFreeMemory = () => ({ left: new Map(), said: new Map() }) satisfies FreeMemory;
+export const freshFreeMemory = () => ({ left: new Map(), said: new Map(), resting: new Map() }) satisfies FreeMemory;
 
 /** What one sweep did: each run it freed, as its prune answered, and each line it said of a run it left. */
 type Freed = { readonly freed: readonly Pruning[]; readonly said: readonly string[] };
@@ -296,7 +299,8 @@ export const paced = <A, E, R>(once: () => Effect.Effect<A, E, R>, pace: Pace<A>
   );
 
 /**
- * The retention, for as long as the daemon runs: a sweep (`freeOnce`) over what `answers` gives then — the runs the working set holds,
+ * The retention, for as long as the daemon runs: a sweep (`freeOnce`), then the clearing of resting runs' dependencies
+ * (`clearIdleDeps`), over what `answers` gives then — the runs the working set holds,
  * which a finished run stays among until its worktrees are freed — woken when a run reaches finished (`finished`, which the run
  * controller publishes to) and again after `FREE_EVERY` (`paced`), whichever comes first. Each run it freed is said to `settled`, which the
  * run controller reads to let the run leave the working set.
@@ -308,9 +312,23 @@ export const free = (answers: () => readonly Answered[], finished?: PubSub.PubSu
   const memory = freshFreeMemory();
   return paced(
     () =>
-      freeOnce(answers(), memory).pipe(
-        Effect.tap(({ freed }) => (settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void)),
-      ),
+      Effect.suspend(() => {
+        const asked = answers();
+        return freeOnce(asked, memory).pipe(
+          Effect.tap(({ freed }) =>
+            settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void,
+          ),
+          Effect.tap(() =>
+            clearIdleDeps(asked, memory).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning(
+                  `The dependencies of resting runs could not be cleared this sweep: ${whyOf(cause)}; the next sweep tries again, or set WF_KEEP_WORKTREES=1 to keep them`,
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     {
       every: FREE_EVERY,
       words: 'The worktrees of finished runs could not be freed this sweep',

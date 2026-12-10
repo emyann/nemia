@@ -231,6 +231,34 @@ describe('the proposal story: an agent proposes, the person approves, it is appl
   });
 });
 
+test('approving one proposal reads that one: with the objects of the other nineteen gone, it applies', async () => {
+  const tree = factory('many');
+  const names: string[] = [];
+  for (let at = 0; at < 20; at += 1) {
+    const p = await run(
+      proposeProgram(
+        agentOf('implementer', 'many'),
+        'many',
+        { title: 'A change', objects: [await devChanged('many', `Body ${at}.\n`)] },
+        PLACE,
+      ),
+    );
+    names.push(p.metadata.name);
+  }
+  const last = names[19] ?? '';
+  const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
+  const others = await Effect.runPromise(
+    keyspace.rows.all<{ readonly objects_file: string }>("SELECT objects_file FROM proposals WHERE namespace = 'many' AND name != ?", [
+      last,
+    ]),
+  );
+  assert.equal(others.length, 19);
+  for (const row of others) fs.rmSync(path.join(ROOT, 'files', 'many', row.objects_file));
+  const applied = await run(approveProgram(OWNER, 'many', last, PLACE));
+  assert.equal(applied.status.phase, 'applied', applied.status.message);
+  assert.match(planIn(tree), /Body 19\./);
+});
+
 test('REFUSED stale: the workflow written between propose and approve leaves the proposal stale and the tree as the other write left it', async () => {
   const tree = factory('stale');
   const proposed = await run(
@@ -747,17 +775,12 @@ test('a claim that names no holder is failed by the next pass', async () => {
   const name = await approvedRunEnd('unheld', 'r-unheld');
   const read = await run(proposalGet('unheld', name));
   const { phase: _phase, ...status } = read.status;
-  const claimed = await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
+  await run(Effect.flatMap(ProposalDoor, (d) => d.proposals.move(read, 'claim', status, thisProcess())));
   const keyspace = await Effect.runPromise(proposalKeyspace(ROOT));
-  const key = `/registry/proposals/unheld/${name}`;
-  const { applyingBy: _held, ...bare } = claimed.status;
-  const { resourceVersion: _revision, ...metadata } = claimed.metadata;
   await Effect.runPromise(
-    keyspace.write(key, {
-      verb: 'update',
-      expected: Number(claimed.metadata.resourceVersion),
-      value: JSON.stringify({ ...claimed, metadata, status: bare }),
-    }),
+    keyspace.within((tx) =>
+      tx.rows.run("UPDATE proposals SET doc = json_remove(doc, '$.status.applyingBy') WHERE namespace = 'unheld' AND name = ?", [name]),
+    ),
   );
   assert.equal((await run(proposalGet('unheld', name))).status.applyingBy, undefined);
   assert.deepEqual(

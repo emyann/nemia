@@ -4,11 +4,11 @@
  * store's root can be asked: the import of the proposal files of before the keyspace, moved aside once imported, a key the keyspace holds
  * kept, a file that does not read left where it is.
  */
-import { expect, test, vi } from 'vitest';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, Layer } from 'effect';
+import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { acted, doorFrom, settled, walkedOn } from '../../test/door-walks.ts';
 import { aProposal, DECLINED_BY, PROPOSAL_WALKS } from '../../test/proposal-walks.ts';
@@ -17,25 +17,20 @@ import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import {
   ProposalDoor,
   proposalKeyspace,
-  proposalPhasesLayer,
-  proposalRecords,
   proposalsImported,
+  proposalsMoved,
   proposalsRewritten,
   type ProposalDoorShape,
 } from './proposal.store.ts';
 import { proposalDoorMemory } from './memory.store.ts';
 
 /** The rooted door at `root`: each method given the store's root, as a program composed at it is. */
-function rootedAt(root: string, index?: ReturnType<typeof proposalPhasesLayer>) {
+function rootedAt(root: string) {
   const door = Effect.runSync(ProposalDoor);
-  const kept = index === undefined ? undefined : Effect.runSync(Effect.scoped(Layer.build(index)));
   const given = Object.fromEntries(
     Object.entries(door.proposals).map(([name, method]) => [
       name,
-      (...args: never[]) => {
-        const run = Effect.provideService((method as (...a: never[]) => Effect.Effect<unknown>)(...args), StoreRoot, root);
-        return kept === undefined ? run : Effect.provideContext(run, kept);
-      },
+      (...args: never[]) => Effect.provideService((method as (...a: never[]) => Effect.Effect<unknown>)(...args), StoreRoot, root),
     ]),
   );
   return { proposals: given } as unknown as ProposalDoorShape;
@@ -47,11 +42,10 @@ for (const [name, body] of walkedOn(PROPOSAL_WALKS, () => {
 }))
   test(`keyspace: ${name}`, body);
 
-for (const [name, body] of walkedOn(PROPOSAL_WALKS, () => ({
-  door: doorFrom(ProposalDoor, proposalDoorMemory()),
-  root: '/memory',
-  layer: 'memory',
-})))
+for (const [name, body] of walkedOn(PROPOSAL_WALKS, () => {
+  const root = scratch('wf-proposal-memory-');
+  return { door: doorFrom(ProposalDoor, proposalDoorMemory(root)), root, layer: 'memory' };
+}))
   test(`memory: ${name}`, body);
 
 /** The file of the proposal `name` of `factory` in the store `root`, as stores before the keyspace kept it. */
@@ -145,43 +139,46 @@ test('a store with no keyspace and no proposal file is read as holding no propos
   assert.deepEqual(fs.readdirSync(root), []);
 });
 
-test('a read by phase with an index decodes only the records whose revision moved', async () => {
+test('a read by phase reads the phase column: the Files of the proposals outside the phases are not read', async () => {
   const root = scratch('wf-proposal-phases-');
-  const door = rootedAt(root, proposalPhasesLayer());
+  const door = rootedAt(root);
   const names = ['implementer-aaaaa', 'implementer-bbbbb', 'implementer-ccccc'];
   for (const name of names) await settled(door.proposals.create(aProposal(name)));
   const made = await settled(door.proposals.read('acme', 'implementer-aaaaa'));
   assert.ok(made);
   await settled(door.proposals.move(made, 'approve', { ...made.status }));
-  const keyspace = Effect.runSync(keyspaceAt(keyspaceFile(root)));
-  const get = vi.spyOn(keyspace, 'get');
-  const list = vi.spyOn(keyspace, 'list');
-  const first = await settled(door.proposals.inPhases('acme', ['approved']));
+  const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+  const named = await Effect.runPromise(
+    keyspace.rows.all<{ readonly name: string; readonly objects_file: string }>('SELECT name, objects_file FROM proposals ORDER BY name'),
+  );
+  for (const row of named) if (row.name !== 'implementer-aaaaa') fs.rmSync(path.join(root, 'files', 'acme', row.objects_file));
   assert.deepEqual(
-    first.map((p) => p.metadata.name),
+    (await settled(door.proposals.inPhases('acme', ['approved']))).map((p) => p.metadata.name),
     ['implementer-aaaaa'],
   );
-  expect(get).toHaveBeenCalledTimes(3);
-  get.mockClear();
-  const again = await settled(door.proposals.inPhases('acme', ['approved']));
-  assert.deepEqual(again, first);
-  expect(get).not.toHaveBeenCalled();
-  expect(list).not.toHaveBeenCalled();
-  const other = await settled(door.proposals.read('acme', 'implementer-bbbbb'));
-  assert.ok(other);
-  await settled(door.proposals.move(other, 'approve', { ...other.status }));
-  get.mockClear();
-  const moved = await settled(door.proposals.inPhases('acme', ['approved']));
-  assert.deepEqual(moved.map((p) => p.metadata.name).sort(), ['implementer-aaaaa', 'implementer-bbbbb']);
-  expect(get).toHaveBeenCalledTimes(1);
-  const approved = moved.find((p) => p.metadata.name === 'implementer-aaaaa');
-  assert.ok(approved);
-  await settled(door.proposals.move(approved, 'decline', { ...approved.status, declinedBy: DECLINED_BY }));
-  const left = await settled(door.proposals.inPhases('acme', ['approved']));
-  assert.deepEqual(
-    left.map((p) => p.metadata.name),
-    ['implementer-bbbbb'],
+});
+
+test('a second open moves nothing: the records Kine held are rows of the tables, and Kine holds none', async () => {
+  const root = scratch('wf-proposal-moved-');
+  const raw = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+  await Effect.runPromise(
+    raw.write('/registry/proposals/acme/implementer-aaaaa', {
+      verb: 'create',
+      expected: null,
+      value: JSON.stringify({
+        ...aProposal('implementer-aaaaa'),
+        metadata: { ...aProposal('implementer-aaaaa').metadata, resourceVersion: undefined },
+      }),
+    }),
   );
+  const held = await Effect.runPromise(raw.get('/registry/proposals/acme/implementer-aaaaa'));
+  assert.ok(held);
+  assert.equal(await Effect.runPromise(proposalsMoved(root, raw)), 1);
+  assert.equal(await Effect.runPromise(proposalsMoved(root, raw)), 0);
+  assert.deepEqual((await Effect.runPromise(raw.list('/registry/proposals/'))).records, []);
+  const read = await settled(rootedAt(root).proposals.read('acme', 'implementer-aaaaa'));
+  assert.equal(read?.metadata.resourceVersion, String(held.revision), 'a moved proposal keeps its revision');
+  assert.equal(read?.spec.objects.length, 1);
 });
 
 /** A record of a proposal as an older release wrote it: no title, and the reason it may carry as `why`. */
@@ -217,8 +214,6 @@ test('records of before titles fail to list, are rewritten once the store is ope
   for (const [key, value] of records)
     await Effect.runPromise(raw.write(`/registry/proposals/${key}`, { verb: 'create', expected: null, value }));
   const before = await Effect.runPromise(raw.get('/registry/proposals/zeta/titled-eeeee'));
-  const unrewritten = proposalRecords(Effect.succeed(raw));
-  assert.deepEqual(await acted(unrewritten.proposals.listed('acme')), { refused: 'Invalid' });
 
   const door = rootedAt(root);
   const acme = await settled(door.proposals.list('acme'));
@@ -231,10 +226,9 @@ test('records of before titles fail to list, are rewritten once the store is ope
   assert.deepEqual(applied?.status.approvedBy, approvedBy);
   const zeta = await settled(door.proposals.list('zeta'));
   assert.deepEqual(zeta.map((p) => p.spec.title).sort(), ['Already titled', 'First line']);
-  const after = await Effect.runPromise(raw.get('/registry/proposals/zeta/titled-eeeee'));
-  assert.equal(after?.revision, before?.revision, 'a record with a title keeps its revision');
-  for (const record of (await Effect.runPromise(raw.list('/registry/proposals/'))).records)
-    assert.equal(record.value.includes('"why"'), false, record.key);
+  const after = zeta.find((p) => p.metadata.name === 'titled-eeeee');
+  assert.equal(after?.metadata.resourceVersion, String(before?.revision), 'a record with a title keeps its revision');
+  assert.deepEqual((await Effect.runPromise(raw.list('/registry/proposals/'))).records, [], 'every record moved out of Kine');
 
   assert.equal(await Effect.runPromise(proposalsRewritten(raw)), 0, 'a second open writes nothing');
 });

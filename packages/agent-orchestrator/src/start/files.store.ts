@@ -1,16 +1,18 @@
 /**
  * The File door: the one way a program reads and writes the files a factory keeps for a start to hand its run's steps (`objects`'
- * `FileObject`, uploaded by `POST /api/namespaces/<namespace>/files`). Each File is a record of the keyspace
- * (`src/keyspace/keyspace.store.ts`) under Kubernetes' registry layout, `/registry/files/<namespace>/<id>`, holding its file object, its
+ * `FileObject`, uploaded by `POST /api/namespaces/<namespace>/files`). Each File is a row of the keyspace's `files` table
+ * (`src/keyspace/keyspace.store.ts`, written by its shared table write) at its namespace and id, holding its file object, its
  * `digest` sha256 of its bytes; the bytes stay a file, `files/<namespace>/<id>` under the store's root, which no record holds. A File is
  * written first as `<id>.part`, as its bytes come, hashed as they are written (`begin`), then kept (`keep`: the part renamed to its bytes,
- * then its record made) or let go of (`drop`: its record deleted, then its bytes); a start finds one by its id in its own namespace
+ * then its row made) or let go of (`drop`: its row deleted, then its bytes); a start finds one by its id in its own namespace
  * (`read`), and a record that carries one names it by its pointer (`pointer`, objects' `FilePointer`), which the keyspace holds to a live
- * File.
+ * File: a card's by the key `/registry/files/<namespace>/<id>` (`fileKey`), a proposal's by the columns of its row, which are foreign keys
+ * to `files`. A proposal's objects and its result are Files too (`bytesKept`).
  *
- * Every File no inbox card names — a card's record, or a card file not yet taken up — is let go of `FILE_KEPT_FOR` after it was
- * uploaded (`pruned`, which each upload and each card's removal asks first, as `fileLetGo` decides): its record deleted through the
- * keyspace, which refuses while a live record points to it (`referenced`, the File kept), then its bytes. The same pass removes bytes and
+ * Every File no inbox card and no proposal names — a card's record, or a card file not yet taken up — is let go of `FILE_KEPT_FOR`
+ * after it was uploaded (`pruned`, which each upload and each card's removal asks first, as `fileLetGo` decides, its candidates chosen in
+ * SQL): its row deleted through the keyspace, which refuses while a live record points to it (`referenced`, the File kept), then its bytes.
+ * The same pass removes bytes and
  * parts no live record names that are older than a day, what a write cut off between its bytes and its record left: read afresh on each
  * pass, nothing carried between them. A run copies what it is handed into its own `inputs/`, so a File let go of takes nothing from a run,
  * and a card keeps its Files while its text names their ids.
@@ -31,8 +33,7 @@ import { FILE_ID_PREFIX, FILE_KEPT_FOR, FileObject, type FilePointer } from 'obj
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { FACTORY_NAME } from '../factory/factory.ts';
 import { fileLetGo } from '../inbox/index.ts';
-import { firstPiece } from '../piece/piece.ts';
-import { keyspaceAt, keyspaceFile, type KeyRecord, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Cell, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { Conflict, Missing, type Refusal } from '../refusal/refusal.ts';
 
 /** A File's id: the prefix, then 32 hexadecimal digits of a random number, so no id is guessed from another. */
@@ -52,8 +53,12 @@ const formerFileIn = Schema.decodeUnknownOption(
 /** A File kept: written as objects' `FileObject` decodes it. */
 const fileChecked = checked(FileObject, (file: FileObject) => `the file ${file.id}`);
 
-/** The keyspace's prefix of every File, and of the namespace `namespace`'s. */
+/** The keyspace's prefix of the keys Files are pointed to by. */
 const PREFIX = '/registry/files/';
+
+/** A File's columns in the `files` table, other than its place: what a write of its row sets. */
+const columnsOf = (file: FileObject) =>
+  ({ digest: file.digest, size: file.size, created_at: file.createdAt, doc: JSON.stringify(file) }) satisfies Record<string, Cell>;
 
 /**
  * The key of the File `id` of `namespace` in the keyspace, what a record that points to it names in its write's `points`.
@@ -143,12 +148,8 @@ export type FileDoorShape = {
   };
 };
 
-/** The File a record holds, by its namespace (the key's), or undefined where it does not read. */
-function heldOf(record: KeyRecord) {
-  const namespace = firstPiece(record.key.slice(PREFIX.length), '/');
-  const file = Option.getOrUndefined(fileIn(record.value));
-  return file === undefined ? undefined : { namespace, file };
-}
+/** A row of the `files` table as a prune or a read selects it. */
+type FileRow = { readonly namespace: string; readonly name: string; readonly revision: number; readonly doc: string };
 
 /** The keyspace a door's read reads, or undefined where the store holds none yet. */
 type Held = Effect.Effect<Keyspace | undefined, Refusal>;
@@ -158,31 +159,43 @@ const readIn = (held: Held, home: string, namespace: string, id: string) =>
   Effect.gen(function* () {
     if (!FILE_ID.test(id) || !namespaceKept(namespace)) return undefined;
     const keyspace = yield* held;
-    const record = keyspace === undefined ? undefined : yield* keyspace.get(fileKey(namespace, id));
-    const file = record === undefined ? undefined : heldOf(record)?.file;
+    const rows =
+      keyspace === undefined
+        ? []
+        : yield* keyspace.rows.all<FileRow>('SELECT namespace, name, revision, doc FROM files WHERE namespace = ? AND name = ?', [
+            namespace,
+            id,
+          ]);
+    const file = rows[0] === undefined ? undefined : Option.getOrUndefined(fileIn(rows[0].doc));
     if (file === undefined) return undefined;
     const bytes = path.join(filesDir(home, namespace), id);
     return fs.statSync(bytes, { throwIfNoEntry: false })?.isFile() ? ({ file, path: bytes } satisfies FileHeld) : undefined;
   });
 
 /**
- * The record `record` of `keyspace` let go of where `fileLetGo` says, deleted through the keyspace, which refuses while a live record
+ * The row `row` of `keyspace` let go of where `fileLetGo` says, deleted through the keyspace, which refuses while a live record
  * points to it, then its bytes under `home`: the File's name as `<namespace>/<id>` where it was let go of, undefined where it is kept.
  */
-const recordPruned = (keyspace: Keyspace, record: KeyRecord, home: string, named: ReadonlySet<string>, now: number) =>
+const recordPruned = (keyspace: Keyspace, row: FileRow, home: string, named: ReadonlySet<string>, now: number) =>
   Effect.gen(function* () {
-    const one = heldOf(record);
-    if (one === undefined) {
-      yield* Effect.logWarning(`the record ${record.key} does not read as a File, and was kept: say so to whoever keeps this nemia`);
+    const file = Option.getOrUndefined(fileIn(row.doc));
+    if (file === undefined) {
+      yield* Effect.logWarning(
+        `the row ${row.namespace}/${row.name} does not read as a File, and was kept: say so to whoever keeps this nemia`,
+      );
       return undefined;
     }
-    const at = Date.parse(one.file.createdAt);
+    const at = Date.parse(file.createdAt);
     const writtenAt = Number.isNaN(at) ? 0 : at;
-    if (!fileLetGo({ writtenAt, named: named.has(one.file.id) }, Math.floor(now), FILE_KEPT_FOR)) return undefined;
-    const deleted = yield* Effect.result(keyspace.write(record.key, { verb: 'delete', expected: record.revision, value: '' }));
+    if (!fileLetGo({ writtenAt, named: named.has(file.id) }, Math.floor(now), FILE_KEPT_FOR)) return undefined;
+    const deleted = yield* Effect.result(
+      keyspace.within((tx) =>
+        tx.put('files', { verb: 'delete', namespace: row.namespace, name: row.name, expected: row.revision, columns: {}, files: [] }),
+      ),
+    );
     if (deleted._tag === 'Failure') return undefined;
-    fs.rmSync(path.join(filesDir(home, one.namespace), one.file.id), { force: true });
-    return `${one.namespace}/${one.file.id}`;
+    fs.rmSync(path.join(filesDir(home, row.namespace), file.id), { force: true });
+    return `${row.namespace}/${file.id}`;
   });
 
 /**
@@ -213,14 +226,29 @@ const prunedIn = (held: Held, home: string, now: number) =>
     const keyspace = yield* held;
     for (const card of keyspace === undefined ? [] : (yield* keyspace.list(CARDS)).records)
       for (const id of card.value.match(FILE_IDS) ?? []) named.add(id);
-    const records = keyspace === undefined ? [] : (yield* keyspace.list(PREFIX)).records;
+    const cutoff = new Date(Math.floor(now) - FILE_KEPT_FOR).toISOString();
+    const candidates =
+      keyspace === undefined
+        ? []
+        : yield* keyspace.rows.all<FileRow>(
+            `SELECT f.namespace, f.name, f.revision, f.doc FROM files AS f
+              WHERE f.created_at <= ? AND NOT EXISTS (
+                SELECT 1 FROM proposals AS p WHERE p.namespace = f.namespace AND (p.objects_file = f.name OR p.result_file = f.name))
+              ORDER BY f.namespace, f.name`,
+            [cutoff],
+          );
     const gone: string[] = [];
-    const live = new Set<string>();
-    for (const record of records) {
-      const pruned = keyspace === undefined ? undefined : yield* recordPruned(keyspace, record, home, named, now);
-      if (pruned === undefined) live.add(record.key);
-      else gone.push(pruned);
+    const letGo = new Set<string>();
+    for (const row of candidates) {
+      const pruned = keyspace === undefined ? undefined : yield* recordPruned(keyspace, row, home, named, now);
+      if (pruned !== undefined) {
+        gone.push(pruned);
+        letGo.add(fileKey(row.namespace, row.name));
+      }
     }
+    const live = new Set<string>();
+    for (const row of keyspace === undefined ? [] : yield* keyspace.rows.all<FileRow>('SELECT namespace, name, revision, doc FROM files'))
+      if (!letGo.has(fileKey(row.namespace, row.name))) live.add(fileKey(row.namespace, row.name));
     return [...gone, ...(yield* fromThrow(() => strayPruned(home, live, now)))];
   });
 
@@ -251,7 +279,7 @@ function partBegun(home: string, namespace: string) {
 }
 
 /**
- * The File `file` begun in `namespace` kept: its part renamed to its bytes under `home`, then its record made in the keyspace `open`
+ * The File `file` begun in `namespace` kept: its part renamed to its bytes under `home`, then its row made in the keyspace `open`
  * opens.
  */
 const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace: string, file: FileObject) =>
@@ -266,38 +294,107 @@ const keptIn = (open: Effect.Effect<Keyspace, Refusal>, home: string, namespace:
       fs.renameSync(path.join(dir, `${kept.id}.part`), path.join(dir, kept.id));
     });
     const keyspace = yield* open;
-    yield* keyspace.write(fileKey(namespace, kept.id), { verb: 'create', expected: null, value: JSON.stringify(kept) }).pipe(
-      Effect.mapError(
-        (err) =>
-          new Conflict({
-            message: `${namespace} keeps a file ${kept.id} already (${err.refusal}): upload it again, under an id of its own.`,
-          }),
-      ),
-    );
+    yield* keyspace
+      .within((tx) => tx.put('files', { verb: 'create', namespace, name: kept.id, expected: null, columns: columnsOf(kept), files: [] }))
+      .pipe(
+        Effect.mapError(
+          (err) =>
+            new Conflict({
+              message: `${namespace} keeps a file ${kept.id} already (${err.refusal}): upload it again, under an id of its own.`,
+            }),
+        ),
+      );
     return kept;
   });
 
 /**
- * The File `id` of `namespace` let go of: its record deleted from the keyspace `held` holds, refused while a live record points to it,
+ * A File made of `bytes` kept in the transaction `tx` of the caller: its bytes written under `home` first, then its row made, so a
+ * transaction rolled back leaves bytes no row names, which the prune removes a day later. What a record that holds more than a record
+ * should (a proposal's objects, its result) is kept by.
+ * @param tx The caller's transaction.
+ * @param home The store's root, whose `files/<namespace>/` holds the bytes.
+ * @param namespace The File's namespace, a factory's name.
+ * @param name The File's own name.
+ * @param mediaType The File's media type.
+ * @param bytes The File's content.
+ * @param now When it is kept, as an ISO 8601 time.
+ * @param at The revision a File moved from Kine's table keeps, none for a new File: its row is then inserted as it stood, moving no head.
+ */
+export const bytesKept = Effect.fnUntraced(function* (
+  tx: KeyTxn,
+  home: string,
+  namespace: string,
+  name: string,
+  mediaType: string,
+  bytes: Uint8Array,
+  now: string,
+  at?: number,
+) {
+  const id = `${FILE_ID_PREFIX}${crypto.randomBytes(16).toString('hex')}`;
+  const file = {
+    id,
+    name,
+    mediaType,
+    size: bytes.byteLength,
+    digest: `sha256:${crypto.createHash('sha256').update(bytes).digest('hex')}`,
+    createdAt: now,
+  } satisfies FileObject;
+  yield* fromThrow(() => {
+    const dir = filesDir(home, namespace);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, `${id}.part`), bytes);
+    fs.renameSync(path.join(dir, `${id}.part`), path.join(dir, id));
+  });
+  if (at === undefined)
+    yield* tx.put('files', { verb: 'create', namespace, name: id, expected: null, columns: columnsOf(file), files: [] });
+  else {
+    const columns = columnsOf(file);
+    yield* tx.rows.run(
+      `INSERT INTO files (namespace, name, revision, created_revision, digest, size, created_at, doc) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [namespace, id, at, at, columns.digest, columns.size, columns.created_at, columns.doc],
+    );
+  }
+  return file;
+});
+
+/**
+ * The bytes of the File `id` of `namespace` under `home`, read whole: a proposal's objects and result, which a record holds in a File.
+ * @param home The store's root.
+ * @param namespace The File's namespace.
+ * @param id The File's id.
+ */
+export const bytesRead = (home: string, namespace: string, id: string) =>
+  fromThrow(() => new Uint8Array(fs.readFileSync(path.join(filesDir(home, namespace), id))));
+
+/**
+ * The File `id` of `namespace` let go of: its row deleted from the keyspace `held` holds, refused while a live record points to it,
  * then its part and bytes under `home`.
  */
 const droppedIn = (held: Held, home: string, namespace: string, id: string) =>
   Effect.gen(function* () {
     if (!FILE_ID.test(id) || !namespaceKept(namespace)) return;
     const keyspace = yield* held;
-    const record = keyspace === undefined ? undefined : yield* keyspace.get(fileKey(namespace, id));
-    if (keyspace !== undefined && record !== undefined)
-      yield* keyspace.write(record.key, { verb: 'delete', expected: null, value: '' }).pipe(
-        Effect.mapError(
-          (err) =>
-            new Conflict({
-              message:
-                err.refusal === 'referenced'
-                  ? `the file ${id} of ${namespace} is named by the record ${err.pointer ?? 'of another key'}, and was kept: remove that first.`
-                  : `the file ${id} of ${namespace} changed while it was let go of: let go of it again.`,
-            }),
-        ),
-      );
+    const rows =
+      keyspace === undefined
+        ? []
+        : yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM files WHERE namespace = ? AND name = ?', [
+            namespace,
+            id,
+          ]);
+    if (keyspace !== undefined && rows.length > 0)
+      yield* keyspace
+        .within((tx) => tx.put('files', { verb: 'delete', namespace, name: id, expected: null, columns: {}, files: [] }))
+        .pipe(
+          Effect.mapError(
+            (err) =>
+              new Conflict({
+                message:
+                  err.refusal === 'referenced'
+                    ? `the file ${id} of ${namespace} is named by the record ${err.pointer ?? 'of another key'}, and was kept: remove that first.`
+                    : `the file ${id} of ${namespace} changed while it was let go of: let go of it again.`,
+              }),
+          ),
+        );
     yield* fromThrow(() => {
       for (const name of [`${id}.part`, id]) fs.rmSync(path.join(filesDir(home, namespace), name), { force: true });
     });
@@ -369,11 +466,23 @@ export const filesImported = Effect.fnUntraced(function* (home: string, keyspace
       yield* Effect.logWarning(`${former.file} was not imported: its bytes, ${bytes}, are gone. Upload the file again.`);
       continue;
     }
-    const key = fileKey(former.namespace, former.id);
-    if ((yield* keyspace.get(key)) === undefined) {
+    const held = yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM files WHERE namespace = ? AND name = ?', [
+      former.namespace,
+      former.id,
+    ]);
+    if (held.length === 0) {
       const file = { ...read, digest: yield* fromThrow(() => digestOf(bytes)) } satisfies FileObject;
       yield* keyspace
-        .write(key, { verb: 'create', expected: null, value: JSON.stringify(file) })
+        .within((tx) =>
+          tx.put('files', {
+            verb: 'create',
+            namespace: former.namespace,
+            name: former.id,
+            expected: null,
+            columns: columnsOf(file),
+            files: [],
+          }),
+        )
         .pipe(Effect.mapError((err) => new Conflict({ message: `${err.key} was written while it was imported: run again.` })));
       made += 1;
     }

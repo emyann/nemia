@@ -7,7 +7,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { definitionsNumbered } from '../definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { DEFINITIONS_PREFIX, revisionTable, type WatchedKind } from './kind-watch.ts';
-import { prefixesOf } from './kind-watch.store.ts';
+import { prefixesOf, tablesOf } from './kind-watch.store.ts';
 
 /**
  * The revision each object of `kind` stands at, as of one read of its records, the revision a write of its spec waits on (`specOf`,
@@ -28,5 +28,6 @@ export const kindRevisions = Effect.fn('kindRevisions')(function* (kind: Watched
       held.set(prefix, numbered.held);
     }
   }
+  for (const table of tablesOf(kind)) held.set(`table:${table}`, yield* keyspace.tableRevisions(table));
   return { of: revisionTable(kind, held), specOf: revisionTable(kind, held, true), head } as const;
 });

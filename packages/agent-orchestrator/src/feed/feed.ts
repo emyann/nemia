@@ -345,7 +345,7 @@ export const freshFold = () => ({ said: new Map(), shots: new Map() }) satisfies
 export type FeedMemo = { cursor: number; fold: FeedFold };
 
 /** A fold of nothing: what a process that has read no feed starts from. */
-export const freshMemo = () => ({ cursor: 0, fold: freshFold() }) satisfies FeedMemo as FeedMemo;
+export const freshMemo = () => ({ cursor: 0, fold: freshFold() }) satisfies FeedMemo;
 
 /** Where the fold keeps what a line is about, derived the same from a v0 line and a v1 one. */
 const foldKey = (involved: Involved) => `${involved.kind}/${involved.name}`;

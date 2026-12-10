@@ -141,10 +141,14 @@ test('a watch of the runs not finished answers on a store whose full list is pas
       0,
       w.events.findIndex((e) => e.type === 'BOOKMARK'),
     );
-    assert.deepEqual(initial.map((e) => [e.type, name(e)]).sort(), [
-      ['ADDED', 'b-asks'],
-      ['ADDED', 'b-moves'],
-    ]);
+    assert.ok(
+      initial.every((e) => e.type === 'ADDED'),
+      'the initial state is ADDED',
+    );
+    assert.deepEqual(
+      initial.map(name).sort((a, b) => a.localeCompare(b)),
+      ['b-asks', 'b-moves'],
+    );
     standIn().settle('b-moves-write', 'succeeded', { startedAt: at(30), spawnedAt: at(30), endedAt: at(40), exitCode: 0, closeout: DONE });
     await app.request('/api/runs?limit=1');
     await w.wait(() => w.events.some((e) => e.type === 'DELETED' && name(e) === 'b-moves'), 'b-moves DELETED');

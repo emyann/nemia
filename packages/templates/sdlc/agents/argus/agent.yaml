@@ -8,7 +8,6 @@ spec:
   skills:
     - read-the-stats
     - groom-the-inbox
-    - git
   overridable:
     - fence
   harness: claude

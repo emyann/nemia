@@ -380,7 +380,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
         checked,
         foldersTold(home, run, reads, told.step),
         yield* costsFor(f, step, Boolean(resumeFrom)),
-        { say: told.say, targets: told.targets, workspace: record.workspace ?? run.workspace },
+        { say: told.say, contract: told.contract, targets: told.targets, workspace: record.workspace ?? run.workspace },
         undefined,
         reads.answers,
       );
@@ -523,6 +523,7 @@ const fileRound = Effect.fnUntraced(function* (f: Filing, r: Round, looped: stri
   if (!(yield* asked('view', e.view(taskId))).state.brief) {
     const said = {
       say: landing.say,
+      contract: landing.contract,
       targets: landing.targets,
       costs: yield* costsFor(f, target, Boolean(record.taskId && sessionIn(f.reads.views, record.taskId))),
       deps: isRemoteHarness(target.harness) ? undefined : (yield* depsBefore(f, r.target, record.workspace ?? run.workspace))?.deps,
@@ -579,7 +580,7 @@ function roundSpec(
         undefined,
         foldersTold(home, run, reads, told.step),
         said.costs,
-        { say: said.say, workspace: record.workspace ?? run.workspace },
+        { say: said.say, contract: said.contract, workspace: record.workspace ?? run.workspace },
         undefined,
         reads.answers,
       ) + heldSaid(pictured),
@@ -816,6 +817,7 @@ export const fileReady = Effect.fn('fileReady')(function* (f: Filing, due: Due, 
       closeoutOf: yield* closeoutsAfterMerge(e, run, step, f.reads.signedOff),
       costs: yield* costsFor(f, step, false),
       say: landing.say,
+      contract: landing.contract,
       targets: landing.targets,
     };
     const pictured = picturesFor(home, f, step);
@@ -925,7 +927,7 @@ function readySpec(
           said.checked,
           foldersTold(home, run, reads, told.step),
           said.costs,
-          { say: said.say, targets: said.targets, workspace: place.workspace },
+          { say: said.say, contract: said.contract, targets: said.targets, workspace: place.workspace },
           place.merge,
           reads.answers,
         ) + heldSaid(pictured),

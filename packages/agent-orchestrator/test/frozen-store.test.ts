@@ -78,7 +78,7 @@ const started = (dir: string) => runPlaced(startRun({ brief: 'build a thing', re
 /** What the keyspace says of deleting `key`: the refusal's name, or `deleted` where it was. */
 const deleting = async (key: string) => {
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-  const result = await Effect.runPromise(Effect.result(keyspace.write(key, { verb: 'delete', expected: null, value: '' })));
+  const result = await Effect.runPromise(Effect.result(keyspace.docWrite(key, { verb: 'delete', expected: null, value: '' })));
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
 
@@ -246,11 +246,11 @@ describe('the sweep removes frozen content no run names', () => {
       );
     const hex = await kept();
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const old = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(old);
     const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
     await Effect.runPromise(
-      keyspace.write(frozenKey(hex), {
+      keyspace.docWrite(frozenKey(hex), {
         verb: 'update',
         expected: old.revision,
         value: JSON.stringify({ createdAt: stale, keptAt: stale }),
@@ -260,13 +260,13 @@ describe('the sweep removes frozen content no run names', () => {
     assert.deepEqual(await pruned(Date.now()), [], 'a keep stamped it: the sweep leaves it');
     assert.ok(fs.existsSync(frozenDir(ROOT, hex)));
     const aside = path.join(frozenDir(ROOT), `.gone-${hex}-x`);
-    const current = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const current = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(current);
-    await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: current.revision, value: '' }));
+    await Effect.runPromise(keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: current.revision, value: '' }));
     fs.renameSync(frozenDir(ROOT, hex), aside);
     assert.equal(await kept(), hex);
     assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'a.txt')), 'written again');
-    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record made');
+    assert.ok(await Effect.runPromise(keyspace.docGet(frozenKey(hex))), 'and its record made');
     await pruned(Date.now());
     assert.equal(fs.existsSync(aside), false, 'what was moved aside is removed');
   });
@@ -287,11 +287,11 @@ describe('the sweep removes frozen content no run names', () => {
     const door = frozenRecords(Effect.succeed(interleaved), ROOT);
     swept = true;
     const hex = await Effect.runPromise(door.frozen.keep(files));
-    const old = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const old = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(old);
     const stale = new Date(Date.now() - 2 * FROZEN_KEPT_FOR).toISOString();
     await Effect.runPromise(
-      keyspace.write(frozenKey(hex), {
+      keyspace.docWrite(frozenKey(hex), {
         verb: 'update',
         expected: old.revision,
         value: JSON.stringify({ createdAt: stale, keptAt: stale }),
@@ -300,7 +300,7 @@ describe('the sweep removes frozen content no run names', () => {
     swept = false;
     assert.equal(await Effect.runPromise(door.frozen.keep(files)), hex);
     assert.ok(fs.existsSync(path.join(frozenDir(ROOT, hex), 'b.txt')), 'the folder is there');
-    assert.ok(await Effect.runPromise(keyspace.get(frozenKey(hex))), 'and its record');
+    assert.ok(await Effect.runPromise(keyspace.docGet(frozenKey(hex))), 'and its record');
     assert.deepEqual(
       heldNames().filter((name) => name.startsWith('.gone-')),
       [],

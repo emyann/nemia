@@ -1,9 +1,8 @@
 /**
- * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are records of the
- * keyspace
- * (`src/keyspace/keyspace.store.ts`), `/registry/factories/<name>`, `/registry/servers/<name>` — the default
- * factory's included, whose servers are its alone — and `/registry/applied/<name>` (`factory-keys.ts`), each holding the text of the file
- * it was, so a key the model does not name is kept. This is the door's layer for them: each method reads the store's factories at once
+ * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are rows of the
+ * keyspace's tables (`src/keyspace/keyspace.store.ts`), `factories`, `access`, `servers` — the default
+ * factory's included, whose servers are its alone — and `applied` (`factory-keys.ts` names each row by the key it is published under),
+ * each holding the text of the file it was, so a key the model does not name is kept. This is the door's layer for them: each method reads the store's factories at once
  * as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and writes what that answers, each write of
  * several records in one transaction (`within`), so an access mode written beside the generation it counts, or a move of the volumes, is
  * all-or-nothing.
@@ -20,7 +19,9 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { fromThrow } from '../../door/door.store.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../../keyspace/import.store.ts';
-import { KeyRefused, type Keyspace, type KeyRecord, type KeyTxn } from '../../keyspace/keyspace.store.ts';
+import { KeyRefused, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
+import type { DocTable } from '../../keyspace/keyspace.ts';
+import type { DocRecord } from '../../keyspace/tables.store.ts';
 import { Conflict, type Refusal } from '../../refusal/refusal.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoryNameRefusal, type Factory } from '../factory.ts';
@@ -59,32 +60,32 @@ const raced = (err: KeyRefused) =>
 const racedOn = <A>(body: Effect.Effect<A, Refusal | KeyRefused>) =>
   Effect.mapError(body, (err) => (err instanceof KeyRefused ? raced(err) : err)) satisfies Effect.Effect<A, Refusal>;
 
-/** The records under `prefix` as a listing of the keyspace `keyspace` answers them. */
-const listedIn = (keyspace: Keyspace) => (prefix: string) => Effect.map(keyspace.list(prefix), (listing) => listing.records);
+/** The records of a table as a listing of the keyspace `keyspace` answers them. */
+const listedIn = (keyspace: Keyspace) => (table: DocTable) => Effect.map(keyspace.docList(table), (listing) => listing.records);
 
 /**
  * What the store holds of its factories, read through `list`, one listing of each prefix: the snapshot the judgement of `factory.store.ts`
  * reads.
  */
-const snapshotOf = (home: string, list: (prefix: string) => Effect.Effect<readonly KeyRecord[]>) =>
+const snapshotOf = (home: string, list: (table: DocTable) => Effect.Effect<readonly DocRecord[]>) =>
   Effect.gen(function* () {
     const texts = new Map<string, { text: string; revision: number }>();
-    for (const r of yield* list(FACTORIES_PREFIX)) texts.set(r.key.slice(FACTORIES_PREFIX.length), { text: r.value, revision: r.revision });
+    for (const r of yield* list('factories')) texts.set(r.key.slice(FACTORIES_PREFIX.length), { text: r.value, revision: r.revision });
     const statuses = new Map<string, string>();
-    for (const r of yield* list(APPLIED_PREFIX)) statuses.set(r.key.slice(APPLIED_PREFIX.length), r.value);
+    for (const r of yield* list('applied')) statuses.set(r.key.slice(APPLIED_PREFIX.length), r.value);
     return { home, texts, statuses } satisfies FactoryHeld;
   });
 
-/** The record at `key` in `tx` written as `text` says: made where there is none, replaced where there is one. */
+/** The row at `key` in `tx` written as `text` says: made where there is none, replaced where there is one. */
 const putIn = (tx: KeyTxn, key: string, text: string) =>
-  Effect.flatMap(tx.get(key), (there) =>
-    tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: there?.revision ?? null, value: text }),
+  Effect.flatMap(tx.docGet(key), (there) =>
+    tx.docWrite(key, { verb: there === undefined ? 'create' : 'update', expected: there?.revision ?? null, value: text }),
   );
 
-/** The record at `key` in `tx` deleted: whether there was one. */
+/** The row at `key` in `tx` deleted: whether there was one. */
 const dropIn = (tx: KeyTxn, key: string) =>
-  Effect.flatMap(tx.get(key), (there) =>
-    there === undefined ? Effect.succeed(false) : Effect.as(tx.write(key, { verb: 'delete', expected: there.revision, value: '' }), true),
+  Effect.flatMap(tx.docGet(key), (there) =>
+    there === undefined ? Effect.succeed(false) : Effect.as(tx.docWrite(key, { verb: 'delete', expected: there.revision, value: '' }), true),
   );
 
 /** What each group of the records reads: the store's root, how the keyspace opens, a snapshot of the factories, one record's text. */
@@ -107,7 +108,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         const text = yield* fromThrow(() => createdFactory(home, factory));
         const keyspace = yield* open;
         yield* keyspace
-          .write(factoryKey(factory.name), { verb: 'create', expected: null, value: text })
+          .docWrite(factoryKey(factory.name), { verb: 'create', expected: null, value: text })
           .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? factoryTaken(factory.name) : raced(err))));
         return factoryKey(factory.name);
       }),
@@ -117,10 +118,10 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         return yield* keyspace
           .within((tx) =>
             Effect.gen(function* () {
-              const snap = yield* snapshotOf(home, tx.list);
+              const snap = yield* snapshotOf(home, tx.docList);
               const { file, text } = yield* fromThrow(() => rewriteFactoryAt(snap, factory));
               if (text !== undefined)
-                yield* tx.write(factoryKey(factory.name), {
+                yield* tx.docWrite(factoryKey(factory.name), {
                   verb: 'update',
                   expected: snap.texts.get(factory.name)?.revision ?? null,
                   value: text,
@@ -136,7 +137,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         return yield* keyspace
           .within((tx) =>
             Effect.gen(function* () {
-              const snap = yield* snapshotOf(home, tx.list);
+              const snap = yield* snapshotOf(home, tx.docList);
               const file = yield* fromThrow(() => removedFactory(snap, name));
               yield* dropIn(tx, factoryKey(name));
               for (const { key } of FOLDER_RECORDS) yield* dropIn(tx, key(name));
@@ -152,10 +153,10 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
         return yield* keyspace
           .within((tx) =>
             Effect.gen(function* () {
-              const snap = yield* snapshotOf(home, tx.list);
+              const snap = yield* snapshotOf(home, tx.docList);
               const { moved, left, writes } = volumesMovedAt(snap);
               for (const w of writes)
-                yield* tx.write(factoryKey(w.name), {
+                yield* tx.docWrite(factoryKey(w.name), {
                   verb: 'update',
                   expected: snap.texts.get(w.name)?.revision ?? null,
                   value: w.text,
@@ -163,7 +164,7 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               const taken = skillOverridesTakenAt(snap, new Set(writes.map((w) => w.name)));
               for (const t of taken) {
                 yield* fromThrow(() => skillOverridesFolded(home, t.name, t.skills));
-                yield* tx.write(factoryKey(t.name), { verb: 'update', expected: snap.texts.get(t.name)?.revision ?? null, value: t.text });
+                yield* tx.docWrite(factoryKey(t.name), { verb: 'update', expected: snap.texts.get(t.name)?.revision ?? null, value: t.text });
               }
               return { moved, left, skillOverrides: taken.map((t) => t.file) };
             }),
@@ -185,7 +186,7 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
         yield* keyspace
           .within((tx) =>
             Effect.gen(function* () {
-              const before = (yield* tx.get(accessKey(name)))?.value;
+              const before = (yield* tx.docGet(accessKey(name)))?.value;
               const text = accessText(mode);
               if (text === undefined) yield* dropIn(tx, accessKey(name));
               else yield* putIn(tx, accessKey(name), text);
@@ -196,14 +197,14 @@ const accessRecords = ({ home, open, recordOf }: Context) =>
                   return undefined;
                 }
               });
-              const snap = yield* snapshotOf(home, tx.list);
+              const snap = yield* snapshotOf(home, tx.docList);
               const filed = readFactoriesAt(snap).some((f) => f.name === name && !('error' in f));
               if (was === mode || !filed) return;
               const { text: counted } = yield* fromThrow(() =>
                 rewriteFactoryAt(snap, readFactoryAt(snap, name), 'Nothing was written.', true),
               );
               if (counted !== undefined)
-                yield* tx.write(factoryKey(name), {
+                yield* tx.docWrite(factoryKey(name), {
                   verb: 'update',
                   expected: snap.texts.get(name)?.revision ?? null,
                   value: counted,
@@ -228,7 +229,7 @@ const serversRecords = ({ open, recordOf }: Context) =>
                 yield* dropIn(tx, serversKey(name));
                 return;
               }
-              const was = (yield* tx.get(serversKey(name)))?.value;
+              const was = (yield* tx.docGet(serversKey(name)))?.value;
               yield* putIn(tx, serversKey(name), serversTextOf(was, servers));
             }),
           )
@@ -247,7 +248,7 @@ const statusRecords = ({ open, recordOf }: Context) =>
         return yield* keyspace
           .within((tx) =>
             Effect.gen(function* () {
-              if ((yield* tx.get(appliedKey(name)))?.value === text) return false;
+              if ((yield* tx.docGet(appliedKey(name)))?.value === text) return false;
               yield* putIn(tx, appliedKey(name), text);
               return true;
             }),
@@ -273,7 +274,7 @@ export function factoryRecords(home: string, open: Open, held: Held = open) {
   const recordOf = (key: string) =>
     Effect.gen(function* () {
       const keyspace = yield* held;
-      return keyspace === undefined ? undefined : (yield* keyspace.get(key))?.value;
+      return keyspace === undefined ? undefined : (yield* keyspace.docGet(key))?.value;
     });
   const read = (name: string, notDone: string) => Effect.flatMap(snapshot, (snap) => fromThrow(() => readFactoryAt(snap, name, notDone)));
   const context = { home, open, snapshot, recordOf, read };

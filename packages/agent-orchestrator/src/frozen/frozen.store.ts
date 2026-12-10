@@ -25,7 +25,8 @@ import { appliesOf } from '../skills/index.ts';
 import { Context, Effect, Option, Schema } from 'effect';
 import { fromThrow, rootedDoor } from '../door/door.store.ts';
 import { raced } from '../runs/marks.store.ts';
-import { keyspaceAt, keyspaceFile, type KeyRecord, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
+import type { DocRecord } from '../keyspace/tables.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { formerHomeOf } from './former.store.ts';
 import { workflowFilesDigest, workflowFilesOf, type WorkflowFile } from './files.store.ts';
@@ -221,7 +222,7 @@ type LetGo = { readonly gone: string[]; readonly aside: string[] };
  * Each record past its grace deleted through the keyspace, which refuses while a run names it, and its folder moved aside in the same
  * transaction: a refused one is kept, whole.
  */
-const recordsLetGo = (keyspace: Keyspace, parent: string, records: readonly KeyRecord[], now: number) =>
+const recordsLetGo = (keyspace: Keyspace, parent: string, records: readonly DocRecord[], now: number) =>
   Effect.gen(function* () {
     const done: LetGo = { gone: [], aside: [] };
     for (const record of records) {
@@ -230,7 +231,7 @@ const recordsLetGo = (keyspace: Keyspace, parent: string, records: readonly KeyR
       const moved = yield* Effect.result(
         keyspace.within((tx) =>
           Effect.gen(function* () {
-            yield* tx.write(record.key, { verb: 'delete', expected: record.revision, value: '' });
+            yield* tx.docWrite(record.key, { verb: 'delete', expected: record.revision, value: '' });
             return yield* fromThrow(() => movedAside(parent, hex));
           }),
         ),
@@ -247,7 +248,7 @@ const strayAside = (keyspace: Keyspace, parent: string, hex: string) =>
   keyspace
     .within((tx) =>
       Effect.gen(function* () {
-        if ((yield* tx.get(frozenKey(hex))) !== undefined) return undefined;
+        if ((yield* tx.docGet(frozenKey(hex))) !== undefined) return undefined;
         return yield* fromThrow(() => movedAside(parent, hex));
       }),
     )
@@ -284,9 +285,9 @@ const stamped = (keyspace: Keyspace, parent: string, hex: string) =>
     Effect.gen(function* () {
       if (fs.statSync(path.join(parent, hex), { throwIfNoEntry: false })?.isDirectory() !== true) return false;
       const at = new Date().toISOString();
-      const was = yield* tx.get(frozenKey(hex));
+      const was = yield* tx.docGet(frozenKey(hex));
       const created = was === undefined ? undefined : Option.getOrUndefined(recordIn(was.value))?.createdAt;
-      yield* tx.write(frozenKey(hex), {
+      yield* tx.docWrite(frozenKey(hex), {
         verb: was === undefined ? 'create' : 'update',
         expected: was === undefined ? null : was.revision,
         value: JSON.stringify({ createdAt: created ?? at, keptAt: at }),
@@ -328,7 +329,7 @@ export function frozenRecords(open: Effect.Effect<Keyspace, Refusal>, home: stri
       pruned: (now) =>
         Effect.gen(function* () {
           const keyspace = yield* open;
-          const records = (yield* keyspace.list(frozenKey(''))).records;
+          const records = (yield* keyspace.docList('frozen')).records;
           const first = yield* recordsLetGo(keyspace, parent, records, now);
           const second = yield* straysLetGo(keyspace, parent, new Set(records.map((r) => r.key)), now);
           yield* removed([...first.aside, ...second.aside]);

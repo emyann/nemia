@@ -8,7 +8,7 @@
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
-import { keyspaceWrite, pointersHold, type Held, type TableName, type WriteVerb } from './keyspace.ts';
+import { keyspaceWrite, pastPrefix, pointersHold, tableRowOf, type DocTable, type Held, type TableName, type WriteVerb } from './keyspace.ts';
 
 /** A column's value as a write sets it. */
 export type Cell = string | number | null;
@@ -65,14 +65,20 @@ const filesAbsent = (namespace: string, names: readonly string[]) =>
     return absent;
   });
 
-/** The rows that name the File `name` of `namespace`: `proposals` rows by their columns, and Kine's records pointing to its key. */
-const filesReferrers = (namespace: string, name: string) =>
+/**
+ * The rows that name the row `name` of `namespace` of `table`: Kine's records pointing to its key, and for a File the `proposals`
+ * rows that name it by their columns.
+ */
+const referrersOf = (table: TableName, namespace: string, name: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const proposals = yield* sql<{ readonly name: string }>`SELECT name FROM proposals
-      WHERE namespace = ${namespace} AND (objects_file = ${name} OR result_file = ${name}) ORDER BY name`;
+    const proposals =
+      table === 'files'
+        ? yield* sql<{ readonly name: string }>`SELECT name FROM proposals
+      WHERE namespace = ${namespace} AND (objects_file = ${name} OR result_file = ${name}) ORDER BY name`
+        : [];
     const pointers = yield* sql<{ readonly name: string }>`SELECT name FROM kine_pointers
-      WHERE target = ${`/registry/files/${namespace}/${name}`} ORDER BY name`;
+      WHERE target = ${tableKeyOf(table, namespace, name)} ORDER BY name`;
     return [...proposals.map((row) => tableKeyOf('proposals', namespace, row.name)), ...pointers.map((row) => row.name)];
   });
 
@@ -105,7 +111,7 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
     );
     if ('refused' in decided) return yield* refuse(decided.refused, null);
     const dangling = write.verb === 'delete' ? [] : yield* filesAbsent(write.namespace, write.files);
-    const referrers = write.verb === 'delete' && table === 'files' ? yield* filesReferrers(write.namespace, write.name) : [];
+    const referrers = write.verb === 'delete' ? yield* referrersOf(table, write.namespace, write.name) : [];
     const pointed = pointersHold({ verb: write.verb, dangling: dangling.length, referrers: referrers.length });
     if ('refused' in pointed)
       return yield* refuse(
@@ -131,4 +137,52 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
       VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0})`;
     yield* sql`UPDATE store_revision SET head = ${w.revision}`;
     return { namespace: write.namespace, name: write.name, revision: w.revision, createRevision: w.createRevision } satisfies TableRowAt;
+  });
+
+/** A record of a doc table as the keyspace reads it: its key, its text, its revision and its life's first. */
+export type DocRecord = { readonly key: string; readonly value: string; readonly revision: number; readonly createRevision: number };
+
+/** A row of a doc table as a read selects it. */
+type DocRow = { readonly name: string; readonly revision: number; readonly created_revision: number; readonly doc: string };
+
+/** A doc table's row as the record it holds, under the key the row is published under. */
+const docRecordOf = (table: DocTable, row: DocRow) =>
+  ({ key: tableKeyOf(table, '', row.name), value: row.doc, revision: row.revision, createRevision: row.created_revision }) satisfies DocRecord;
+
+/**
+ * The record a key under a doc table's prefix names, none where the table holds no such row.
+ * @param key The key of the row, `/registry/<table>/<name>`.
+ */
+export const docRecordAt = (key: string) =>
+  Effect.gen(function* () {
+    const at = tableRowOf(key);
+    if (at === undefined || at.namespace !== '' || at.table === 'files' || at.table === 'proposals')
+      return yield* Effect.die(new Error(`${key} is no row of a doc table: read it through its own door.`));
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql.unsafe<DocRow>(`SELECT name, revision, created_revision, doc FROM ${at.table} WHERE namespace = '' AND name = ?`, [at.name]);
+    const row = rows[0];
+    return row === undefined ? undefined : docRecordOf(at.table as DocTable, row);
+  });
+
+/**
+ * The SQL of the records of a doc table whose names fall in a range, its two parameters the range's ends: a range over the table's
+ * primary key (`namespace`, `name`), so a list by a prefix of the name reads the rows of the range and no other.
+ * @param table The table.
+ */
+export const DOC_RANGE_SQL = (table: DocTable) =>
+  `SELECT name, revision, created_revision, doc FROM ${table} WHERE namespace = '' AND name >= ? AND name < ? ORDER BY name`;
+
+/**
+ * The records of a doc table, by key: every one, or those whose name begins with `under`, read as a range of the primary key.
+ * @param table The table.
+ * @param under The prefix of the names listed, none for every record.
+ */
+export const docRecordsOf = (table: DocTable, under = '') =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows =
+      under === ''
+        ? yield* sql.unsafe<DocRow>(`SELECT name, revision, created_revision, doc FROM ${table} WHERE namespace = '' ORDER BY name`)
+        : yield* sql.unsafe<DocRow>(DOC_RANGE_SQL(table), [under, pastPrefix(under)]);
+    return rows.map((row) => docRecordOf(table, row));
   });

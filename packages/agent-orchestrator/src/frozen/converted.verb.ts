@@ -109,7 +109,7 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
   let known = KNOWN.get(home);
   if (known !== undefined && 'done' in known) return { converted: 0, aside: 0, waiting: 0 } satisfies FrozenConversion;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  if (known === undefined && (yield* keyspace.get(FROZEN_CONVERTED_KEY)) !== undefined) {
+  if (known === undefined && (yield* keyspace.docGet(FROZEN_CONVERTED_KEY)) !== undefined) {
     KNOWN.set(home, { done: true });
     return { converted: 0, aside: 0, waiting: 0 } satisfies FrozenConversion;
   }
@@ -134,7 +134,7 @@ export const frozenConverted = Effect.fn('frozenConverted')(function* (views: re
   KNOWN.set(home, known);
   if (waiting.size === 0) {
     yield* keyspace
-      .write(FROZEN_CONVERTED_KEY, { verb: 'create', expected: null, value: JSON.stringify({ at: new Date().toISOString() }) })
+      .docWrite(FROZEN_CONVERTED_KEY, { verb: 'create', expected: null, value: JSON.stringify({ at: new Date().toISOString() }) })
       .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.die(err))));
     KNOWN.set(home, { done: true });
   }

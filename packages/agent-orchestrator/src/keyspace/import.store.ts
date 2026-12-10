@@ -3,7 +3,7 @@
  * before, and names no aggregate. A kind (`ImportKind`) says the folders its files are in, how to list them, how one file reads (the key
  * it goes to, its record's value and the keys it points to) and where it is moved aside; `kindKeyspace` opens the store's keyspace with
  * its files imported, every file asked of `importAct` (`import.ts`, proved by `contracts/kind-import.contract.ts`) before anything is
- * written or moved, then each record whose key is not held made in one transaction, then each file read moved aside under
+ * written or moved, then each record whose key is not held made in one transaction (a key under a table's prefix as that table's row), then each file read moved aside under
  * `<store>/imported/`, never over a file there and never deleted. A file over the keyspace's ceiling stops the import whole, refused
  * `Invalid` naming it; a file that does not read as its kind stays where it is, said in the log.
  *
@@ -19,6 +19,7 @@ import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace } from './keyspace.store.ts';
+import { tableOfKey } from './keyspace.ts';
 
 /** How one file of a kind reads: its record's value and the keys it points to, or why it is no record of its kind. */
 type KindRead = { readonly value: string; readonly points?: readonly string[] } | { readonly unreadable: string };
@@ -136,7 +137,8 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
         const moved: KindFile[] = [];
         let wrote = 0;
         for (const f of files) {
-          const held = f.read === 'reads' && (yield* tx.get(f.one.key)) !== undefined;
+          const inTable = tableOfKey(f.one.key) !== undefined;
+          const held = f.read === 'reads' && (yield* inTable ? tx.docGet(f.one.key) : tx.get(f.one.key)) !== undefined;
           const doing = importAct({ read: f.read, size: f.size, held }, RECORD_CEILING);
           if (doing === 'leave' && f.record !== undefined && 'unreadable' in f.record)
             yield* Effect.logWarning(`${f.one.file} was not imported: ${f.record.unreadable}; move it aside, or remove it`);
@@ -144,7 +146,8 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
           if (doing !== 'write' || f.record === undefined || !('value' in f.record)) continue;
           const points: string[] = [];
           for (const target of f.record.points ?? []) if ((yield* tx.get(target)) !== undefined) points.push(target);
-          yield* tx.write(f.one.key, { verb: 'create', expected: null, value: f.record.value, points });
+          if (inTable) yield* tx.docWrite(f.one.key, { verb: 'create', expected: null, value: f.record.value });
+          else yield* tx.write(f.one.key, { verb: 'create', expected: null, value: f.record.value, points });
           moved.push(f.one);
           wrote++;
         }

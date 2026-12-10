@@ -1,36 +1,36 @@
 /**
- * The keys of a factory's records in the keyspace (`src/keyspace/keyspace.store.ts`): the factory itself, its access mode, its servers
- * and the
- * controller's status of it, each under a prefix of its own and the factory's name, the default factory's too where it has one (its
- * servers). Pure: the key a record of the factory `name` is at, and the name a key says.
+ * The keys a factory's rows are said under: the factory itself (`factories`), its access mode (`access`), its servers (`servers`) and the
+ * controller's status of it (`applied`), each a row of a table of its own named by the factory's name — the default factory's too where it
+ * has one (its servers) — and published to the process's hub, and said in a refusal, as `/registry/<table>/<name>`. Pure: the key a row
+ * of the factory `name` is under, and the name a key says.
  */
 
-/** The prefix of every factory's record: what `<root>/factories/<name>.json` held. */
+/** The prefix of the keys of the `factories` table: what `<root>/factories/<name>.json` held. */
 export const FACTORIES_PREFIX = '/registry/factories/';
 
-/** The prefix of every factory's access mode record, which only the person writes. */
+/** The prefix of the keys of the `access` table, which only the person writes. */
 export const ACCESS_PREFIX = '/registry/access/';
 
-/** The prefix of every factory's servers record: what `<root>/factories/<name>/servers.json` held. */
+/** The prefix of the keys of the `servers` table: what `<root>/factories/<name>/servers.json` held. */
 export const SERVERS_PREFIX = '/registry/servers/';
 
-/** The prefix of every factory's applied status: what `<root>/factories/<name>/status.json` held. */
+/** The prefix of the keys of the `applied` table: what `<root>/factories/<name>/status.json` held. */
 export const APPLIED_PREFIX = '/registry/applied/';
 
 /**
- * The key of the factory `name`'s record.
+ * The key of the factory `name`'s row.
  * @param name The factory's name.
  */
 export const factoryKey = (name: string) => `${FACTORIES_PREFIX}${name}`;
 
 /**
- * The key of the factory `name`'s access mode record.
+ * The key of the factory `name`'s access mode row.
  * @param name The factory's name.
  */
 export const accessKey = (name: string) => `${ACCESS_PREFIX}${name}`;
 
 /**
- * The key of the factory `name`'s servers record.
+ * The key of the factory `name`'s servers row.
  * @param name The factory's name.
  */
 export const serversKey = (name: string) => `${SERVERS_PREFIX}${name}`;

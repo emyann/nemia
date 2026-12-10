@@ -93,7 +93,7 @@ export default {
     const factory = FACTORIES.bare;
     const record = path.join(store!, 'factories', factory, 'library.json');
     const section = page.locator('[data-factory-library-servers]');
-    const harnessWas = harnessFolder();
+    const harnessWas = harnessFolder(path.join(store!, 'factories', factory, 'harness', 'claude'));
     try {
       await expectVisible(section, "From your library, on the factory's MCP page");
       await expectVisible(section.locator('[data-server-add-none]'), 'nothing is added from the library yet');

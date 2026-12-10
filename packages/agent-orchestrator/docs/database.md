@@ -17,13 +17,13 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 
 ## changes
 
-The log of changes to the tables below, one row for each write, which a watch of a kind replays.
+A log of every write to the store, one row each, which clients that follow changes read.
 
 ### Columns
 
 | Column | Type | Null | Default | Key |
 | --- | --- | --- | --- | --- |
-| `revision` | INTEGER | yes |  | primary key |
+| `revision` | INTEGER | no |  | primary key |
 | `kind` | TEXT | no |  |  |
 | `namespace` | TEXT | no |  |  |
 | `name` | TEXT | no |  |  |
@@ -67,7 +67,7 @@ The files the store keeps, one row for each, with their digest, size and documen
 
 ## kind_moves
 
-For each kind of record that has its own table, the revision at which it moved there.
+For each kind of record stored in its own table, the revision at which it moved there.
 
 ### Columns
 
@@ -84,7 +84,7 @@ The first table of the store: a row for each version of a record, found by its k
 
 | Column | Type | Null | Default | Key |
 | --- | --- | --- | --- | --- |
-| `id` | INTEGER | yes |  | primary key |
+| `id` | INTEGER | no |  | primary key, autoincrement |
 | `name` | TEXT | yes |  |  |
 | `created` | INTEGER | yes |  |  |
 | `deleted` | INTEGER | yes |  |  |
@@ -182,7 +182,7 @@ The proposals, one row for each, with their phase, title and the files they use.
 
 ## store_revision
 
-The store’s one revision counter: its latest revision and the one it has compacted up to.
+The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.
 
 ### Columns
 

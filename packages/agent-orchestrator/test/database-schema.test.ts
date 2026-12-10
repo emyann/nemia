@@ -20,7 +20,8 @@ const running = (statement: string) =>
 test('the committed document is what the migrations give', async () => {
   const generated = schemaDocument(await Effect.runPromise(databaseSchema()));
   assert.deepEqual(staleness(fs.readFileSync(SCHEMA_DOC, 'utf8'), generated), []);
-  for (const key of Object.keys(KEYSPACE_MIGRATIONS)) assert.ok(generated.includes(key.slice(key.indexOf('_') + 1)), key);
+  for (const key of Object.keys(KEYSPACE_MIGRATIONS))
+    assert.ok(generated.includes(`| ${Number.parseInt(key, 10)} | \`${key.slice(key.indexOf('_') + 1)}\` |`), key);
   assert.ok(generated.includes('## effect_sql_migrations'));
 });
 
@@ -52,4 +53,17 @@ test('REFUSED: a sentence for a table that is gone', async () => {
   const schema = await Effect.runPromise(databaseSchema());
   const without = { ...schema, tables: schema.tables.filter((t) => t.name !== 'kine') };
   assert.throws(() => schemaDocument(without), /TABLE_ABOUT[\s\S]*kine/);
+});
+
+test('an integer primary key is not null, and an autoincrement one says so', async () => {
+  const more = {
+    ...KEYSPACE_MIGRATIONS,
+    '0099_extra': running('CREATE TABLE extra (id INTEGER PRIMARY KEY AUTOINCREMENT, label TEXT)'),
+    '0098_plain': running('CREATE TABLE plain (name TEXT PRIMARY KEY, n INTEGER)'),
+  };
+  const schema = await Effect.runPromise(databaseSchema(more));
+  const id = schema.tables.find((t) => t.name === 'extra')?.columns.find((c) => c.name === 'id');
+  assert.ok(id?.notNull && id.autoincrement);
+  const name = schema.tables.find((t) => t.name === 'plain')?.columns.find((c) => c.name === 'name');
+  assert.ok(name && !name.notNull && !name.autoincrement);
 });

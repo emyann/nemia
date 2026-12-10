@@ -57,7 +57,9 @@ export const faultsOf = (dist: string) => {
     ),
     ...((html.get('database') ?? '').includes('effect_sql_migrations')
       ? []
-      : ['the database page lists no tables: write packages/agent-orchestrator/docs/database.md again']),
+      : [
+          'the database page lists no tables: write packages/agent-orchestrator/docs/database.md again with `node packages/agent-orchestrator/test/database-schema.ts`',
+        ]),
     ...(figures('how-a-run-lives').length > 0 ? [] : ['how a run lives draws no sequence']),
     ...homeOf('input-required', 'runtime', 'the lifecycle'),
     ...homeOf('untrusted', 'nemia', "Nemia's machine"),

@@ -14,7 +14,7 @@ import { KEYSPACE_MIGRATIONS } from '../src/keyspace/keyspace.store.ts';
 type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** A column of a table, as SQLite reports it. */
-export type Column = { name: string; type: string; notNull: boolean; default: string | null; key: number };
+export type Column = { name: string; type: string; notNull: boolean; default: string | null; key: number; autoincrement: boolean };
 
 /** A foreign key of a table: its columns, the table and columns they point at, and what a delete of the target does. */
 export type ForeignKey = { columns: string[]; table: string; target: string[]; onDelete: string };
@@ -39,15 +39,15 @@ const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 
 /** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
 export const TABLE_ABOUT: Record<string, string> = {
-  changes: 'The log of changes to the tables below, one row for each write, which a watch of a kind replays.',
+  changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
   effect_sql_migrations: 'The migrations this file has applied. Each release applies the ones it is missing.',
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
-  kind_moves: 'For each kind of record that has its own table, the revision at which it moved there.',
+  kind_moves: 'For each kind of record stored in its own table, the revision at which it moved there.',
   kine: 'The first table of the store: a row for each version of a record, found by its key.',
   kine_pointers: 'The records that point at other records, so that a record still in use is never deleted.',
   proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
   proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
-  store_revision: 'The store’s one revision counter: its latest revision and the one it has compacted up to.',
+  store_revision: 'The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.',
   sweeps: 'When the store last swept its old records, and the revision it swept up to.',
 };
 
@@ -68,7 +68,7 @@ export const databaseSchema = (migrations: Migrations = KEYSPACE_MIGRATIONS) =>
       sql: string;
     }>`SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`;
     const tables: Table[] = [];
-    for (const { name } of rows) {
+    for (const { name, sql: ddl } of rows) {
       const columns = yield* sql<{
         name: string;
         type: string;
@@ -112,7 +112,21 @@ export const databaseSchema = (migrations: Migrations = KEYSPACE_MIGRATIONS) =>
       }
       tables.push({
         name,
-        columns: columns.map((c) => ({ name: c.name, type: c.type, notNull: c.notnull === 1, default: c.dflt_value, key: c.pk })),
+        columns: columns.map((c) => {
+          const rowid =
+            c.pk === 1 &&
+            columns.filter((o) => o.pk > 0).length === 1 &&
+            c.type.toUpperCase() === 'INTEGER' &&
+            !/WITHOUT\s+ROWID/i.test(ddl);
+          return {
+            name: c.name,
+            type: c.type,
+            notNull: c.notnull === 1 || rowid,
+            default: c.dflt_value,
+            key: c.pk,
+            autoincrement: rowid && /\bAUTOINCREMENT\b/i.test(ddl),
+          };
+        }),
         foreignKeys,
         indexes,
       });
@@ -129,16 +143,16 @@ export const databaseSchema = (migrations: Migrations = KEYSPACE_MIGRATIONS) =>
 const grid = (head: string[], rows: string[][]) =>
   [head, head.map(() => '---'), ...rows].map((row) => `| ${row.map((cell) => cell.replaceAll('|', '\\|')).join(' | ')} |`).join('\n');
 
-/** A list of names as code, or a dash for none. */
+/** A list of names as code, joined by commas. */
 const codes = (names: string[]) => names.map((n) => `\`${n}\``).join(', ');
 
 /**
  * The document for a schema, in markdown. Throws, naming `TABLE_ABOUT`, for a table with no sentence there and for a sentence whose
  * table the migrations no longer leave.
  * @param schema The database as `databaseSchema` read it.
- * @param about What each table holds, by table name: `TABLE_ABOUT` by default.
  */
-export const schemaDocument = (schema: Schema, about: Record<string, string> = TABLE_ABOUT) => {
+export const schemaDocument = (schema: Schema) => {
+  const about = TABLE_ABOUT;
   const names = schema.tables.map((t) => t.name);
   const missing = names.filter((n) => about[n] === undefined);
   if (missing.length > 0)
@@ -152,7 +166,13 @@ export const schemaDocument = (schema: Schema, about: Record<string, string> = T
     );
   const sections = schema.tables.map((table) => {
     const keyOf = (column: Column) =>
-      column.key === 0 ? '' : table.columns.filter((c) => c.key > 0).length > 1 ? `primary key (${column.key})` : 'primary key';
+      column.key === 0
+        ? ''
+        : table.columns.filter((c) => c.key > 0).length > 1
+          ? `primary key (${column.key})`
+          : column.autoincrement
+            ? 'primary key, autoincrement'
+            : 'primary key';
     return [
       `## ${table.name}`,
       about[table.name],

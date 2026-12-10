@@ -333,3 +333,66 @@ test('the secrets of a store answer for the session token alone, and two stores 
   assert.equal(sessionSecrets(home)('another-secret', 't-1'), undefined);
   assert.notEqual(sessionSecrets(home)(SESSION_SECRET, 't-1'), sessionSecrets(aStore())(SESSION_SECRET, 't-1'));
 });
+
+/** A session token's record minted for `task`. */
+const sessionOf = (task: string) => ({
+  agent: 'implementer',
+  holds: 'agent' as const,
+  factory: null,
+  run: 'r-1',
+  workflow: null,
+  step: 'implement',
+  attempt: 1,
+  task,
+});
+
+/** What `tokens.page` answers at the root `home`, as the door gives it. */
+const pagedOf = (home: string, after: string | null, limit: number) =>
+  Effect.runSync(
+    Effect.provide(
+      Effect.flatMap(TokenDoor, (door) => door.tokens.page(after, limit)),
+      tokenDoorAt(home),
+    ),
+  );
+
+/** What `tokens.remove` answers at the root `home` for `held`. */
+const removedOf = (home: string, held: readonly { digest: string; revision: number }[]) =>
+  Effect.runSync(
+    Effect.provide(
+      Effect.flatMap(TokenDoor, (door) => door.tokens.remove(held)),
+      tokenDoorAt(home),
+    ),
+  );
+
+test('tokens.page answers session tokens in digest order from a cursor, with their revisions, and a record that does not decode as none', () => {
+  const home = aStore();
+  const digests = ['t-1', 't-2', 't-3'].map((task) => tokenDigest(mintToken(home, sessionOf(task)))).sort();
+  plantKey(home, `/registry/tokens/${'f'.repeat(64)}`, 'not a record');
+  const first = pagedOf(home, null, 2);
+  assert.deepEqual(
+    first.map((p) => p.digest),
+    digests.slice(0, 2),
+  );
+  assert.ok(first.every((p) => p.record !== null && p.revision > 0));
+  const rest = pagedOf(home, first[1]?.digest ?? null, 5);
+  assert.deepEqual(
+    rest.map((p) => p.digest),
+    [digests[2], 'f'.repeat(64)],
+  );
+  assert.equal(rest[1]?.record, null, 'a record that does not decode is answered as none');
+});
+
+test('tokens.remove deletes each token still at the revision it was listed at, and nothing twice', () => {
+  const home = aStore();
+  const token = mintToken(home, sessionOf('t-1'));
+  const moved = mintToken(home, sessionOf('t-2'));
+  const listed = pagedOf(home, null, 10).map((p) => ({ digest: p.digest, revision: p.revision }));
+  const one = listed.find((p) => p.digest === tokenDigest(token));
+  const other = listed.find((p) => p.digest === tokenDigest(moved));
+  assert.ok(one !== undefined && other !== undefined);
+  plantKey(home, `/registry/tokens/${other.digest}`, JSON.stringify(sessionOf('t-2')));
+  assert.equal(removedOf(home, [one, other]), 1, 'the rewritten one is left');
+  assert.equal(readToken(home, token), null);
+  assert.notEqual(readToken(home, moved), null, 'a token rewritten since it was listed is kept');
+  assert.equal(removedOf(home, [one]), 0, 'the second remove deletes nothing and does not fail');
+});

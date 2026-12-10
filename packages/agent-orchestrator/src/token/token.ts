@@ -9,8 +9,12 @@
  */
 import { OWNER_USER } from 'objects';
 import type { CallerOfToken, TokenExpired } from '../../contracts/session-caller.contract.ts';
+import type { TokenLife, TokenLifeOf, TokenRun, TokenTask } from '../../contracts/token-life.contract.ts';
+import { checkTasksOf, type Run } from '../record/record.ts';
 
 export type { TokenNeed } from '../../contracts/session-caller.contract.ts';
+
+export type { TokenLife, TokenLifeOf, TokenRun, TokenTask };
 
 export type { CallerOf, StandingRecord, TokenRecord, TokenSubject } from '../../contracts/session-caller.contract.ts';
 
@@ -51,4 +55,47 @@ export const callerOf: CallerOfToken = (presented, need, standing, record, live,
     step: record.step,
     asks: record.asks,
   };
+};
+
+/**
+ * Where a session token stands (`live`, `pending`, `ended`), from what its run's record and the engine say of its session: the one
+ * judgement a request (`liveSession`) and the token sweep share, proved by `contracts/token-life.contract.ts`.
+ * @param run What the token's run's record says of the session.
+ * @param task What the engine says of the session's task.
+ */
+export const tokenLife: TokenLifeOf = (run, task) => {
+  if (task.settled || run.kind === 'gone' || run.kind === 'cancelled') return 'ended';
+  if (task.filed && (run.kind === 'none' || (run.kind === 'open' && run.current))) return 'live';
+  return 'pending';
+};
+
+/**
+ * What a run's record says of the session a token was minted for: no run, a run the store holds no record of (`undefined`), a run called
+ * off, or an open run, and whether the token's task is its step's current task or one of the step's current check tasks.
+ * @param record The token's record: its run, its step and its task.
+ * @param run The run's record, undefined where the store holds none.
+ */
+export const tokenRunOf = (
+  record: { readonly run: string | null; readonly step: string | null; readonly task: string },
+  run: Run | undefined,
+) => {
+  if (record.run === null) return { kind: 'none' } satisfies TokenRun as TokenRun;
+  if (run === undefined) return { kind: 'gone' } satisfies TokenRun as TokenRun;
+  if (run.cancelledAt !== undefined) return { kind: 'cancelled' } satisfies TokenRun as TokenRun;
+  const step = record.step === null ? undefined : run.steps[record.step];
+  const checks = step?.check ? checkTasksOf(step.check).map(([, id]) => id) : [];
+  return {
+    kind: 'open',
+    current: step !== undefined && (step.taskId === record.task || checks.includes(record.task)),
+  } satisfies TokenRun as TokenRun;
+};
+
+/**
+ * What the engine's state of a task says of it, as the token judgement reads it: filed once its journal holds a filing, settled once it
+ * ran to an outcome.
+ * @param state The task's state as the engine's view answers it.
+ */
+export const tokenTaskOf = (state: { readonly filedAt?: string | undefined; readonly settled?: string | null | undefined }) => {
+  const settled = Boolean(state.settled);
+  return { filed: Boolean(state.filedAt) || settled, settled } satisfies TokenTask as TokenTask;
 };

@@ -11,7 +11,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { keysUnder, runFolderNames, runRecord } from '../testing.ts';
+import { runFolderNames, runIds, runRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -210,7 +210,7 @@ describe("a start whose run's home cannot be trusted is refused, and leaves no r
   });
   test("REFUSED: a harness's file that does not read refuses the start Invalid, naming the file, and nothing is started", async () => {
     const kept = fs.existsSync(UNHOMED_FILE) ? fs.readFileSync(UNHOMED_FILE, 'utf8') : undefined;
-    const runs = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
+    const runs = () => [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
     const before = runs();
     fs.mkdirSync(path.dirname(UNHOMED_FILE), { recursive: true });
     fs.writeFileSync(UNHOMED_FILE, '[]');

@@ -8,7 +8,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` in it: its runs start
  * in repositories no factory holds.
  */
-import { keepSteps, keysUnder, listRuns, plantRun, runRecord, runText, stepsOfRecord, stepsRecorded } from '../testing.ts';
+import { keepSteps, listRuns, plantRun, runIds, runRecord, runText, stepsOfRecord, stepsRecorded } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -190,7 +190,7 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
     assert.equal(runRecord(ROOT, id).workflowDir, dir);
   });
   s.test('REFUSED: a name the repository does not have, naming both places and the workflows it has', async () => {
-    const before = keysUnder(ROOT, '/registry/runs/').length;
+    const before = runIds(ROOT).length;
     await assert.rejects(
       Promise.resolve().then(() => workflowFolder('kyes', process.cwd(), repo)),
       (e: Error & { exitCode?: number }) => {
@@ -204,7 +204,7 @@ describe('every key a step sets reaches the runtime, on every filing — and a c
         return true;
       },
     );
-    assert.equal(keysUnder(ROOT, '/registry/runs/').length, before, 'no run is written');
+    assert.equal(runIds(ROOT).length, before, 'no run is written');
   });
   s.test('the first filing carries every key implement sets, and a job files no background session', async () => {
     assert.deepEqual((await tick(id)).filed, ['implement']);

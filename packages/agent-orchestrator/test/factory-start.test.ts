@@ -14,8 +14,8 @@
 
  */
 import { factoryKey } from '../src/factory/door/index.ts';
-import { clearFactories, dropFactory, factoryNamesAt, factoryText, plantFactory, runFolderNames, runText } from '../testing.ts';
-import { cardText, factoriesNow, keysUnder, plantKey, recordText, runRecord, stepsOfRecord } from '../testing.ts';
+import { clearFactories, dropFactory, factoryNamesAt, factoryText, plantFactory, runFolderNames, runIds, runText } from '../testing.ts';
+import { cardText, factoriesNow, plantKey, recordText, runRecord, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -77,7 +77,7 @@ async function refusedBy(act: () => unknown, tag: 'Missing' | 'Invalid' | 'Confl
 }
 
 /** The runs written under the store: none after a refusal. */
-const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];
+const runsWritten = () => [...runFolderNames(ROOT), ...runIds(ROOT)] satisfies string[];
 
 /** `refusedBy`, and no run written by it. */
 async function startRefused(act: () => unknown, tag: 'Missing' | 'Invalid', ...facts: string[]) {

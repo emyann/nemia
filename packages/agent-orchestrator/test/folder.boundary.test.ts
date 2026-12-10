@@ -26,7 +26,7 @@
  * - `<folder>/given` is the run's to empty and write each time the step is filed: a link there is never followed, or the filing would
  *   remove and write wherever it points.
  */
-import { cardKey, cardNames, cardText, dropRecord, keysUnder, plantRun, runFolderNames, runRecord, runText } from '../testing.ts';
+import { cardKey, cardNames, cardText, dropRecord, plantRun, runFolderNames, runIds, runRecord, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -233,7 +233,7 @@ test('a folder team starts from a directory that is no repository, and its recor
 });
 
 test('a folder team refuses --repo, --no-worktree and --after a run that is not there, before anything is written', async () => {
-  const before = [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
+  const before = [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
   const named = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, repoNamed: true, workflowDir: TEAM })));
   assert.equal(named.exitCode, 2);
   assert.match(named.message, /^--repo .*: this workflow's steps say `place: folder`/);
@@ -248,7 +248,7 @@ test('a folder team refuses --repo, --no-worktree and --after a run that is not 
   assert.ok(waiting.message.startsWith('--after some-run-a1b2: '), waiting.message);
   assert.ok(waiting.message.includes('no run some-run-a1b2'), waiting.message);
 
-  assert.deepEqual([...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort(), before, 'nothing was written');
+  assert.deepEqual([...runFolderNames(ROOT), ...runIds(ROOT)].sort(), before, 'nothing was written');
   assert.deepEqual(gitAsked(), []);
 });
 

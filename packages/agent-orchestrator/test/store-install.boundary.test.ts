@@ -7,7 +7,7 @@
  *
  * Its store is its own at `ROOT`, given as `ENV`.
  */
-import { keysUnder, runRecord, runText } from '../testing.ts';
+import { runIds, runRecord, runText } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -299,7 +299,7 @@ test("a worktree whose main packages could only be linked — its store on anoth
 
 test('nemia start refuses a .worktreeinclude line outside the repository, by name, before a run is written', async () => {
   const repo = aNodeRepo('/.env.local\n../x\nC:\\x\n.git/hooks\n');
-  const runs = keysUnder(ROOT, '/registry/runs/').length;
+  const runs = runIds(ROOT).length;
   await assert.rejects(
     () => isolated(repo),
     (err: Error & { exitCode?: number }) => {
@@ -312,7 +312,7 @@ test('nemia start refuses a .worktreeinclude line outside the repository, by nam
       return true;
     },
   );
-  assert.equal(keysUnder(ROOT, '/registry/runs/').length, runs);
+  assert.equal(runIds(ROOT).length, runs);
   assert.ok(
     await runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: folder(), isolate: false })),
     '--no-worktree cuts nothing and copies nothing, so it has nothing to refuse',
@@ -406,7 +406,7 @@ const oneStep = () => {
   return dir;
 };
 
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** A card's text: its frontmatter keys, and its body. */
 const cardText = (keys: string, body: string) => `---\n${keys}\n---\n${body}\n`;

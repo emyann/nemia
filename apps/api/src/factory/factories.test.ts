@@ -32,11 +32,11 @@ import {
   factoryText,
   hireAgent,
   keepSteps,
-  keysUnder,
   plantFactory,
   plantRun,
   removeFactory,
   runFolderNames,
+  runIds,
   runsNow,
   setSchedule,
   writeStatus,
@@ -103,7 +103,7 @@ const get = async <T>(url: string) => {
 };
 const said = (body: unknown) => (body as { error: string }).error;
 const names = (listings: WorkflowListing[]) => listings.map((w) => w.name);
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 const post = (url: string, body: unknown) =>
   app.request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

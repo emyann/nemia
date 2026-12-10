@@ -11,7 +11,7 @@
  * in repositories no factory holds. No story leaves a run the tick of another would read: each passes only the runs it started.
  */
 import { frozenDir } from '../src/record/places.store.ts';
-import { askNames, askText, keysUnder, rewriteRun, runRecord, runText, stepsOfRecord } from '../testing.ts';
+import { askNames, askText, rewriteRun, runIds, runRecord, runText, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -779,7 +779,7 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
     }
     fs.rmSync(path.join(noSchema, 'review.schema.json'));
   });
-  const runs = () => keysUnder(ROOT, '/registry/runs/').length;
+  const runs = () => runIds(ROOT).length;
   const given = fs.mkdtempSync(path.join(ROOT, 'given-'));
   const a = path.join(given, 'a', 'notes.md');
   const declaring = (respond: string) =>

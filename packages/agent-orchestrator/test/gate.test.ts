@@ -15,11 +15,11 @@ import {
   askWhere,
   cardText,
   dropAsk,
-  keysUnder,
   listRuns,
   markCancelled,
   plantAsk,
   plantRun,
+  runIds,
   runRecord,
   runText,
   stepsOfRecord,
@@ -154,7 +154,7 @@ const refusedAs =
     for (const fact of facts) assert.ok(err.message.includes(fact), `${err.message} does not name ${fact}`);
     return true;
   };
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** `nemia start --gate plan` on `plan → implement → review`, run until plan has signed off and waits at its gate (or as `phase` says). */
 const heldAtGate = async (phase: EnginePhase = 'succeeded') => {

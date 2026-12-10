@@ -15,7 +15,6 @@ import {
   askText,
   askWhere,
   keepSteps,
-  keysUnder,
   listRuns,
   markCancelled,
   plantAsk,
@@ -23,6 +22,7 @@ import {
   readAnswers,
   retryAsk,
   runFolderNames,
+  runIds,
   runRecord,
   runsNow,
   runText,
@@ -1639,7 +1639,7 @@ describe('telling a running step something with `nemia say`, and the try that co
     await tick(run.id);
     ended(taskId(), 'working');
     record = storedText(run.id);
-    beside = [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
+    beside = [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
     const told = await stage.runWith(
       b.e,
       SAY.handler({ runId: run.id, step: 'implement', text: 'Widen the scope to apps/api too.', caller: OWNER }),
@@ -1650,7 +1650,7 @@ describe('telling a running step something with `nemia say`, and the try that co
   });
   s.test('it writes nothing of its own: the record untouched, no file beside it', () => {
     assert.equal(storedText(run.id), record);
-    assert.deepEqual([...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort(), beside, 'the engine journal is the record');
+    assert.deepEqual([...runFolderNames(ROOT), ...runIds(ROOT)].sort(), beside, 'the engine journal is the record');
   });
   s.test('`nemia get runs` notes the step said to, once and then twice', async () => {
     assert.deepEqual((await stage.runWith(b.e, list(b.e, runRecord(ROOT, run.id)))).steps[0], {
@@ -2328,7 +2328,7 @@ describe("a `--continue` of a try whose session could not start continues the se
 });
 
 describe("REFUSED at `nemia start`: a step named for what a run cuts under a step's name — its check, its try, the run's own line — exit 2, by name, no run written", () => {
-  const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+  const runsWritten = () => runIds(ROOT).length;
   const rows: Array<[string, () => string, string[]]> = [
     [
       "a step named for another step's check",

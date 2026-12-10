@@ -25,6 +25,7 @@ import {
   plantCard,
   plantRun,
   recordText,
+  runIds,
   runRecord,
   runText,
 } from '../testing.ts';
@@ -218,7 +219,7 @@ const started = async (brief: string, createdAt: string, opts: { isolate?: boole
   return runRecord(ROOT, run.id);
 };
 const at = (minute: number) => `2026-09-16T09:${String(minute).padStart(2, '0')}:00.000Z`;
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** What `nemia argv` printed, line by line, over `e` (the stage's engine when none is named). */
 const printedBy = async (t: TestContext, argv: string[], e?: Engine) => {

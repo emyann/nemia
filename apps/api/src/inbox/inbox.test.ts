@@ -25,13 +25,13 @@ import {
   emptyCards,
   emptyRuns,
   hireAgent,
-  keysUnder,
   markerText,
   plantCard,
   plantFactory,
   plantRun,
   removeFactory,
   runFolderNames,
+  runIds,
   runsNow,
 } from 'agent-orchestrator/testing';
 import { runWith } from '../../test/builtin-place.ts';
@@ -93,7 +93,7 @@ hireAgent({ factory: 'desk', agent: 'implementer', step: 'dev/implement' });
 
 const inbox = path.join(root, 'inbox');
 const cards = () => cardNames(root).map((n) => `${n}.md`);
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 const JSON_TYPE = { 'content-type': 'application/json' };
 
 /** The factory a card's namespace names: none for `default`. */

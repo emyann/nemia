@@ -12,7 +12,7 @@
  * pure `storeRootRefusal` (`src/start/store-root.test.ts`); an ending after a step starting under a root every rule carries is the
  * start of `mounts.test.ts`'s story.
  */
-import { agentDirOf, keysUnder, plantFactory, runFolderNames, runsNow, runText } from '../testing.ts';
+import { agentDirOf, plantFactory, runFolderNames, runIds, runsNow, runText } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -75,10 +75,7 @@ function aRepo(allow?: readonly string[]) {
 }
 
 /** The runs the store holds, by id. */
-const runsWritten = () =>
-  keysUnder(ROOT, '/registry/runs/')
-    .map((key) => key.slice('/registry/runs/'.length))
-    .sort();
+const runsWritten = () => runIds(ROOT).sort();
 
 /** Whether the run `id` is written to disk. */
 const written = (id: string) => runsWritten().includes(id);
@@ -387,7 +384,7 @@ describe("nemia start copies the workflow folder whole into the run's own, read-
   test('REFUSED: a link in the folder, named, and neither a run directory nor a record is left', async () => {
     const dir = folder('linked', lines({ implement: '' }));
     fs.symlinkSync(path.join(ROOT, 'notes.md'), path.join(dir, 'helper.ts'));
-    const dirs = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
+    const dirs = () => [...runFolderNames(ROOT), ...runIds(ROOT)].sort();
     const before = dirs();
     await refused(() => started(dir), path.join(dir, 'helper.ts'));
     assert.deepEqual(dirs(), before, 'no run directory either');

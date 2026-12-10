@@ -6,7 +6,7 @@
  * The test's store is its own, at `ROOT`, given to every program as `ENV`.
 
  */
-import { keysUnder, markCancelled, runRecord, runText } from '../testing.ts';
+import { markCancelled, runIds, runRecord, runText } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -238,7 +238,7 @@ const aParent = async (
   return { run, wt, branch: `wf/${run.id}/implement` };
 };
 
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 test('REFUSED at `nemia start`, before a run is written: --after an unknown run, a run given twice, a cancelled one — and the CLI refuses --after with no run, a misspelt --after, a flag given twice and a second brief, and reads --after=<runId>, and accepts a parent of another base branch', async () => {

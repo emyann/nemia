@@ -16,6 +16,7 @@ import {
   keysUnder,
   plantRun,
   runFolderNames,
+  runIds,
   runRecord,
   runsNow,
   runText,
@@ -206,7 +207,7 @@ const aRepoWith = (...workflows: string[]) => {
   return repo;
 };
 
-const runsWritten = () => keysUnder(ROOT, '/registry/runs/').length;
+const runsWritten = () => runIds(ROOT).length;
 
 /** A run record, as `start()` writes one — only what the listing reads of it matters here. */
 const writeRecord = (id: string, from?: Run['from']) =>

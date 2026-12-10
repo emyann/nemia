@@ -28,11 +28,10 @@ import {
   attachWorkflow,
   hireAgent,
   keepSteps,
-  keysUnder,
   plantMarker,
   plantRun,
   runFolderNames,
-  runKey,
+  runIds,
   runsNow,
   runText,
   stepsRecorded,
@@ -189,7 +188,7 @@ const tells = (said: string, head: string, facts: string[]) => {
 };
 
 /** The files in the store's runs directory: a record per run, and anything else anyone wrote there. */
-const runFiles = () => [...runFolderNames(root), ...keysUnder(root, '/registry/runs/')].sort();
+const runFiles = () => [...runFolderNames(root), ...runIds(root)].sort();
 
 /** The tasks filed with the engine: a journal each. */
 const filedTasks = () => (fs.existsSync(path.join(root, 'engine', 'tasks')) ? fs.readdirSync(path.join(root, 'engine', 'tasks')) : []);
@@ -586,7 +585,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
       assert.match(id, /^add-a-cache-keep-it-small-[a-z0-9]+$/);
       assert.equal(res.headers.get('location'), `/api/runs/${id}`);
 
-      assert.deepEqual(runFiles(), [runKey(id)], 'the record alone: the run froze its folders in the store, and made none of its own');
+      assert.deepEqual(runFiles(), [id], 'the record alone: the run froze its folders in the store, and made none of its own');
       const run = runsNow(root).runs.read(id);
       assert.ok(
         fs.existsSync(path.join(root, 'frozen', String(run.workflowFiles))),
@@ -634,7 +633,7 @@ describe('a person starts runs from the board: the record as `nemia start` write
   s.test(
     "a start as the board sends it is not refused: same-origin through vite's `/api` proxy, which rewrites Host to the api's and leaves the origin header the board's page; and one from a client outside a browser, which sends no Sec-Fetch-Site",
     async () => {
-      const records = () => keysUnder(root, '/registry/runs/').length;
+      const records = () => runIds(root).length;
       const before = records();
       for (const headers of [
         { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', origin: 'http://localhost:5173', host: '127.0.0.1:8787' },

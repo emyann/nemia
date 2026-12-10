@@ -32,7 +32,7 @@ const taskOf = Effect.fnUntraced(function* (task: string) {
 const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
   const run = record.run === null ? undefined : yield* (yield* RunDoor).runs.find(RunId.read(record.run), () => {});
   const of = tokenRunOf(record, run);
-  if (of.kind === 'gone' || of.kind === 'cancelled' || (of.kind === 'open' && !of.current)) return false;
+  if (tokenLife(of, { filed: true, settled: false }) !== 'live') return false;
   return tokenLife(of, yield* taskOf(record.task)) === 'live';
 });
 

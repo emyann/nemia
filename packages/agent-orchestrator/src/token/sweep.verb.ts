@@ -58,7 +58,9 @@ export const tokenSweepOnce = Effect.fn('tokenSweepOnce')(function* (memory: Tok
     const run = runOf(t.record);
     return run === undefined ? [] : [{ ...t, run }];
   });
-  const asking = [...new Set(judged.filter((t) => t.run.kind !== 'gone' && t.run.kind !== 'cancelled').map((t) => t.record.task))];
+  const asking = [
+    ...new Set(judged.filter((t) => tokenLife(t.run, { filed: false, settled: false }) !== 'ended').map((t) => t.record.task)),
+  ];
   const listed = asking.length > 0 ? yield* asked('list', (yield* EngineService).list(asking)) : { views: [], unreadable: [] };
   const views = new Map(listed.views.map((v) => [v.id, v]));
   const unreadable = new Set(listed.unreadable.map((u) => u.taskId));

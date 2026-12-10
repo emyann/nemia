@@ -293,18 +293,7 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
       Effect.gen(function* () {
         const keyspace = yield* held;
         const record = keyspace === undefined ? undefined : yield* keyspace.get(`${TOKENS}${tokenDigest(token)}`);
-        return record === undefined
-          ? null
-          : Option.match(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(record.value), {
-              onNone: () => null,
-              onSome: (filed) =>
-                ({
-                  ...filed,
-                  holds: filed.holds ?? 'agent',
-                  asks: filed.asks ?? false,
-                  workflow: filed.workflow ?? null,
-                }) satisfies TokenFiled,
-            });
+        return record === undefined ? null : sessionRecordOf(record.value);
       }),
     page: (after, limit) =>
       Effect.gen(function* () {

@@ -423,17 +423,6 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       "the run's row is no step's and no try's",
     );
   });
-  s.test('a pass over the finished run writes no row again: the run is not touched and is not owed another pass', async () => {
-    const stamp = () =>
-      stage.runWith(
-        b.e,
-        Effect.flatMap(RunDoor, (d) => d.runs.stamps()),
-      );
-    const before = (await stamp()).get(id);
-    assert.ok(before !== undefined, 'the run is in the store');
-    await tick(2);
-    assert.equal((await stamp()).get(id), before, 'the rows are written once, so a further pass writes nothing of the run');
-  });
   s.test("the run's clock: its five parts add up to its wall, each pinned to the minutes the story let pass", async () => {
     const run = runRecord(ROOT, id);
     const runSteps = stepsOf(run);
@@ -577,6 +566,17 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       minutes.filter((x) => x.s === 'pass.ms' && x.t < '2026-10-06T11:00:00.000Z').reduce((n, x) => n + x.n, 0),
       "the hour's passes, its minutes' summed",
     );
+  });
+  s.test('a pass over the finished run writes no row again: the run is not touched and is not owed another pass', async () => {
+    const stamp = () =>
+      stage.runWith(
+        b.e,
+        Effect.flatMap(RunDoor, (d) => d.runs.stamps()),
+      );
+    const before = (await stamp()).get(id);
+    assert.ok(before !== undefined, 'the run is in the store');
+    await tick(2);
+    assert.equal((await stamp()).get(id), before, 'the rows are written once, so a further pass writes nothing of the run');
   });
 });
 

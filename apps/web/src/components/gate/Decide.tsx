@@ -205,7 +205,30 @@ function offerSaid(offer: Extract<Answer, { case: 'answer' | 'try-again' | 'deni
   if (offer.case === 'answer') return OFFERS.answer.said;
   if (offer.case === 'denied') return OFFERS.denied.said(offer.calls);
   const { said } = OFFERS['try-again'];
+  if (offer.failed?.move === 'recheck') return said.machine;
+  if (offer.failed?.move === 'person') return said.person;
   return !offer.recheck ? said.unsigned : offer.unfinished ? said.unfinished : said.refused;
+}
+
+/** The way an offer's box starts on: its check run again where it did not finish or the store says so, a new session where denied. */
+const modeAt = (offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>) => {
+  if (offer.case === 'denied') return 'fresh';
+  const again = offer.case === 'try-again' && (offer.unfinished || offer.failed?.move === 'recheck' || offer.failed?.move === 'person');
+  return again ? 'recheck' : 'continue';
+};
+
+/** The one check a recheck names where only a person can mend it: the person's fix was of that check, and the rest are run as before. */
+const checkNamed = (offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>, rechecking: boolean) =>
+  rechecking && offer.case === 'try-again' && offer.failed?.move === 'person' ? { check: offer.failed.check } : {};
+
+/** What a check says where only a person can mend it, whole, above the box: the person does it first, then rechecks. */
+function PersonsWords({ offer }: { offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }> }) {
+  if (offer.case !== 'try-again' || offer.failed?.move !== 'person') return null;
+  return (
+    <Body size="small" data-whole className="font-mono break-words">
+      {offer.failed.check}: {offer.failed.whole}
+    </Body>
+  );
 }
 
 /**
@@ -221,9 +244,7 @@ function offerSaid(offer: Extract<Answer, { case: 'answer' | 'try-again' | 'deni
  */
 function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }> }) {
   const [message, setMessage] = useState('');
-  const [mode, setMode] = useState<RetryMode>(
-    offer.case === 'try-again' && offer.unfinished ? 'recheck' : offer.case === 'denied' ? 'fresh' : 'continue',
-  );
+  const [mode, setMode] = useState<RetryMode>(modeAt(offer));
   const field = useId();
   const rechecking = mode === 'recheck';
   const ask = useAsk(runId, offer.step, () => setMessage(''));
@@ -254,13 +275,14 @@ function OfferRow({ runId, offer }: { runId: string; offer: Extract<Answer, { ca
           <strong>{offer.step}</strong> {offerSaid(offer)}
         </p>
       )}
+      <PersonsWords offer={offer} />
       <form
         aria-label={words.form(offer.step)}
         className="space-y-2"
         onSubmit={(event) => {
           event.preventDefault();
           const said = !rechecking && (offer.case === 'answer' || message.trim()) ? { message } : {};
-          ask.mutate({ mode, ...said });
+          ask.mutate({ mode, ...said, ...checkNamed(offer, rechecking) });
         }}
       >
         <TextField

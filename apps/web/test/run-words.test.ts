@@ -144,13 +144,16 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
       assert.equal(PERSON[state].sentence !== null, waits.includes(state), state);
       assert.equal(waitKindOf[state] !== null, waits.includes(state), state);
     }
-    assert.equal(sentenceOf({ kind: 'budget', step: 'land', done: 0 }), PERSON['budget-exhausted'].sentence!({ step: 'land', done: 0 }));
+    assert.equal(
+      sentenceOf({ kind: 'budget', step: 'land', done: 0, unblock: null }),
+      PERSON['budget-exhausted'].sentence!({ step: 'land', done: 0 }),
+    );
     assert.equal(waitKindOf['budget-exhausted'], 'budget');
     assert.equal(waitOf(landing('budget exhausted'))?.kind, 'budget');
   });
   test('REFUSED: a check that did not finish is said as no refusal, and nobody is told to call the run off', () => {
     const row = landing('failed ✗ check (unfinished)');
-    assert.deepEqual(waitOf(row), { kind: 'unfinished', step: 'land', done: 3 });
+    assert.deepEqual(waitOf(row), { kind: 'unfinished', step: 'land', done: 3, failed: null, unblock: null });
     assert.doesNotMatch(waitSentence(row), /refused|call the run off/);
     assert.equal(waitOf(landing('failed ✗ check (exit 1)'))?.kind, 'check', 'a numeric exit is the refusal');
     assert.equal(waitOf(landing('failed ✗ check (exit 137)'))?.kind, 'check');
@@ -167,7 +170,7 @@ describe("waitOf, waitSentence, openWord, waitTag: the one sentence and the butt
   });
   test("REFUSED: a held run at its gate, as the api lists it with no step waiting, says the hold's sentence, not an approval's", () => {
     const atGate = summary([...DONE, ['land', 'awaiting approval']], { status: 'running', moving: false, holding, waitingOnYou: [] });
-    assert.deepEqual(waitOf(atGate), { kind: 'hold', step: null, done: 3 });
+    assert.deepEqual(waitOf(atGate), { kind: 'hold', step: null, done: 3, unblock: null });
     assert.equal(waitSentence(atGate), ROWS.hold.says);
     assert.doesNotMatch(waitSentence(atGate), /you hold/i, "the hold is said, never as the reader's");
     const liftsItself = { ...atGate, holding: { ...holding, waitingOnYou: false } };
@@ -351,7 +354,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
   });
   test('what a run in flight does now: the step it is on, its tone, and no duration at all', () => {
     const working = summary([...DONE.slice(0, 1), ['implement', 'running (working)'], ['review', 'waiting'], ['land', 'waiting']]);
-    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', budget: null, words: [] });
+    assert.deepEqual(nowOf(working), { step: 'implement', tone: 'alive', budget: null, words: [], cause: null });
     const checking = summary([...DONE.slice(0, 1), ['implement', 'checking']]);
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail]);
     assert.equal(nowOf(checking)?.tone, 'alive');

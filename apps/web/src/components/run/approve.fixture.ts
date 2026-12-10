@@ -35,7 +35,7 @@ const PENDING = { phase: 'pending', reason: 'Pending', on: null, via: null, mess
 /** A step of `RUN`, by its name and its codes, with nothing a person is asked. */
 const step = (
   name: string,
-  codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED | typeof WAITED | typeof PENDING,
+  codes: typeof VERIFIED | typeof APPROVAL | typeof BLOCKED | typeof WAITED | typeof PENDING | typeof FAILED_CODES,
   i: number | null,
 ) => ({
   name,
@@ -189,3 +189,89 @@ export const WAITS_ON_RUNS: WaitingRun = {
   waitingOnYou: [],
   waitingOnYouWords: [],
 };
+
+/** A step of `RUN` whose check failed, with the check as the store serves it. */
+const FAILED_CODES = {
+  phase: 'failed',
+  reason: 'CheckFailed',
+  on: null,
+  via: null,
+  message: 'failed ✗ check',
+  verdict: { result: 'failed', exit: 1 },
+} as const;
+
+/** A check as the store serves it, the fields a failed one differs by given. */
+const checkOf = (name: string, over: Partial<NonNullable<WaitingRun['steps'][number]['check']>>) => ({
+  name,
+  command: 'npm test',
+  started: null,
+  ended: null,
+  taskId: null,
+  verdict: null,
+  unblock: null,
+  oomKilled: null,
+  refused: null,
+  ...over,
+});
+
+/** `RUN` with its `implement` step's check failed: `check` is what the store serves of it, and `unblock` the move it says. */
+const failedCheck = (check: NonNullable<WaitingRun['steps'][number]['check']>) =>
+  ({
+    ...RUN,
+    gates: [],
+    status: 'waiting',
+    reason: 'AwaitingAnswer',
+    steps: [
+      step('design', VERIFIED, 0),
+      { ...step('implement', FAILED_CODES, 1), check },
+      step('review', PENDING, null),
+      step('land', PENDING, null),
+    ],
+    waitingOnYou: ['implement'],
+    waitingOnYouWords: ['retry implement'],
+  }) satisfies WaitingRun;
+
+/** A check that ran a command, the machine's OOM killer ended a process of: the store says to run it again. */
+export const LOCAL_OOM = failedCheck(
+  checkOf('local', {
+    taskId: 't-1-local',
+    verdict: { result: 'failed', exit: 137 },
+    unblock: 'recheck',
+    oomKilled: 'machine',
+    refused: { exit: 'exit 137', stdout: null, stderr: { lines: ['Killed'], truncated: false }, unreadable: null },
+  }),
+);
+
+/** A check that waits on a condition its writer wrote False: the store says the change failed it, so the step is tried again. */
+export const CI_RED = failedCheck(
+  checkOf('ci', {
+    command: 'condition: ci',
+    unblock: 'retry',
+    condition: {
+      name: 'ci',
+      try: 1,
+      status: 'False',
+      message: 'e2e shard 4 failed. Read the Actions run for its lines.',
+      writtenAt: '2026-10-12T16:40:00.000Z',
+      lastTransitionTime: '2026-10-12T16:40:00.000Z',
+      unblock: null,
+    },
+  }),
+);
+
+/** A condition whose writer said only a person can mend it: the store says so, and the card says Fix it. */
+export const TURN_UNFINISHED = failedCheck(
+  checkOf('turn', {
+    command: 'condition: turn',
+    unblock: 'person',
+    condition: {
+      name: 'turn',
+      try: 1,
+      status: 'False',
+      message: 'A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.',
+      writtenAt: '2026-10-12T16:40:00.000Z',
+      lastTransitionTime: '2026-10-12T16:40:00.000Z',
+      unblock: 'person',
+    },
+  }),
+);

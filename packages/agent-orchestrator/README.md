@@ -2355,6 +2355,11 @@ checks:
   step says). `True` passes the check, `False` refuses it as a failed check does (and counts against `retries:`), `Unknown`, nothing
   written, or a write for another try leaves the step `checking`: the verdict of an earlier try is never the new try's
   (`conditionStanding`, proved by `contracts/condition-standing.contract.ts`).
+- **A `False` can say who unblocks it**: `--unblock recheck|retry|person` (allowed with `False` only), since only its writer knows whose
+  its `False` is. `person` files no `retries:` try and spends none, as `FailStep` does: the step waits on you, offered `--recheck`.
+  `recheck` runs the check again, and nothing else, while `retries:` has tries left, as a machine's memory kill does. `retry`, or none,
+  is a refusal as before. The same word is served on the check (`unblock`, `checkUnblock`, proved by
+  `contracts/check-unblock.contract.ts`), where the board offers Recheck, Try again or Fix it by it.
 - **The step's own session never writes it**: the api refuses it `Forbidden` (`own-step`), as it refuses a program a condition its
   `writes:` does not name (`unwritten`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).

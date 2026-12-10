@@ -164,7 +164,7 @@ describe('needOf: what a step needs from a person — its question, its blocked 
     );
     assert.deepEqual(
       offersOf(run(steps, ['plan', 'theme'])),
-      [{ step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false }],
+      [{ step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null }],
       "a gate's step is answered where its closeout is, not among the answers",
     );
     const note = 'try 2 asked (--continue, with your answer) — the next tick files it';
@@ -184,10 +184,30 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       step('implement', 'succeeded · BLOCKED', { needs: 'Which database?' }),
       step('quiet', 'succeeded · BLOCKED'),
       step('theme', 'failed ✗ check (exit 1)', {
-        check: { name: 'check', command: 'npm test', started: null, ended: null, taskId: 't-c', verdict: EXIT_1, refused: null },
+        check: {
+          name: 'check',
+          command: 'npm test',
+          started: null,
+          ended: null,
+          taskId: 't-c',
+          verdict: EXIT_1,
+          unblock: null,
+          oomKilled: null,
+          refused: null,
+        },
       }),
       step('lint', 'failed ✗ check (unfinished)', {
-        check: { name: 'check', command: 'npm run lint', started: null, ended: null, taskId: 't-l', verdict: UNFINISHED, refused: null },
+        check: {
+          name: 'check',
+          command: 'npm run lint',
+          started: null,
+          ended: null,
+          taskId: 't-l',
+          verdict: UNFINISHED,
+          unblock: null,
+          oomKilled: null,
+          refused: null,
+        },
       }),
       step('docs', 'unsigned'),
       step('notes', 'denied', { denied: { words: 'denied: Write(/tmp/w/notes.md)', calls: ['Write(/tmp/w/notes.md)'] } }),
@@ -205,9 +225,9 @@ describe('offersOf: what the Decide section offers a step, and nothing on a run 
       [
         { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
         { step: 'quiet', case: 'answer', kind: 'retry', needs: null, questions: [] },
-        { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false },
-        { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true },
-        { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false },
+        { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null },
+        { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null },
+        { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null },
         { step: 'notes', case: 'denied', kind: 'retry', calls: 'denied: Write(/tmp/w/notes.md)' },
         { step: 'review', case: 'enough', kind: 'approve' },
       ],
@@ -377,7 +397,17 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     const steps = [
       step('tokens', 'over budget $4.25 of $3', {
         raise: byTry,
-        check: { name: 'check', command: 'npm test', started: null, ended: null, taskId: 't-c', verdict: EXIT_1, refused: null },
+        check: {
+          name: 'check',
+          command: 'npm test',
+          started: null,
+          ended: null,
+          taskId: 't-c',
+          verdict: EXIT_1,
+          unblock: null,
+          oomKilled: null,
+          refused: null,
+        },
       }),
       step('review', 'over budget — implement $2.10 of $2', { raise: byRound }),
       step('lint', 'budget exhausted $3.02 of $3', { raise: ended }),
@@ -391,6 +421,8 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
           ended: null,
           taskId: 't-t',
           verdict: UNFINISHED,
+          unblock: null,
+          oomKilled: null,
           refused: null,
         },
       }),
@@ -474,11 +506,21 @@ describe('raiseTo, answersOf, gateOffered: a raise and its answers, and a gate o
     );
     const lint = step('lint', 'failed ✗ check (unfinished)', {
       raise: null,
-      check: { name: 'check', command: 'npm run lint', started: null, ended: null, taskId: 't-l', verdict: UNFINISHED, refused: null },
+      check: {
+        name: 'check',
+        command: 'npm run lint',
+        started: null,
+        ended: null,
+        taskId: 't-l',
+        verdict: UNFINISHED,
+        unblock: null,
+        oomKilled: null,
+        refused: null,
+      },
     });
     assert.deepEqual(
       offersOf(run([lint], ['lint'])),
-      [{ step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true }],
+      [{ step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null }],
       'a check that did not finish within its budget: the api carries no raise, and the board offers a try again, its recheck first',
     );
   });

@@ -744,6 +744,44 @@ describe('retriesDue of a check the machine killed: run again as its check by `r
   for (const [name, o, is] of rows) test(name, () => assert.deepEqual(due(o), is));
 });
 
+describe('retriesDue of a condition its writer said who unblocks (`nemia condition --unblock`)', () => {
+  const ci: StepSpec[] = [
+    { ...step('implement'), checks: [{ name: 'ci', condition: 'ci', after: [] }], retries: 1 },
+    step('review', ['implement']),
+  ];
+  const writtenFalse = (unblock?: 'recheck' | 'retry' | 'person') => ({
+    steps: {
+      implement: {
+        taskId: 't1',
+        check: { taskId: 'c1' },
+        conditions: {
+          ci: {
+            step: 'implement',
+            name: 'ci',
+            try: 1,
+            status: 'False' as const,
+            message: 'red',
+            at: '2026-01-01T00:00:00Z',
+            transitionedAt: '2026-01-01T00:00:00Z',
+            by: null,
+            ...(unblock ? { unblock } : {}),
+          },
+        },
+      },
+      review: { taskId: null },
+    },
+  });
+  const due = (extra: Partial<Run>) =>
+    retriesDue(ci, onTry([], 'c1', extra), phases({ t1: 'succeeded', c1: 'failed' }), signedDone, asked, () => 1) satisfies Retry[];
+  test('the writer said person: no try is filed, the step waits on a person', () => assert.deepEqual(due(writtenFalse('person')), []));
+  test('the writer said recheck: the check is run again by retries', () =>
+    assert.deepEqual(due(writtenFalse('recheck')), [{ step: 'implement', try: 2, mode: 'recheck', by: 'retries' }]));
+  test('the writer said retry, or nothing: the session continued, as for any refusal', () => {
+    assert.deepEqual(due(writtenFalse('retry')), [{ step: 'implement', try: 2, mode: 'continue', by: 'retries' }]);
+    assert.deepEqual(due(writtenFalse()), [{ step: 'implement', try: 2, mode: 'continue', by: 'retries' }]);
+  });
+});
+
 describe('a recheck `retries:` filed: the same task, marked retried, counted by retriesSpent and by no turn', () => {
   let retried!: StepRecord;
   beforeAll(() => {

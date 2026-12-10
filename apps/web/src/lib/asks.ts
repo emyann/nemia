@@ -13,6 +13,7 @@ import type { RunDetail, StepView } from './runView';
 import { STEP_FACTS, stepState } from './status.ts';
 import type { Frozen } from './frozen.ts';
 import type { StepStatusWord } from 'objects';
+import { failedCheckOf, failedInputOf, type FailedCheck } from './failedCheck.ts';
 
 /** Whether a step's own word is a question put to a person: only `blocked`, a step that signed off asking. */
 const OWN_ASKS: Readonly<Record<StepStatusWord, boolean>> = {
@@ -190,7 +191,14 @@ export const askedIn = (closeout: Frozen<Pick<StepCloseout, 'questions'>> | null
  */
 export type Offer =
   | { step: string; case: 'answer'; kind: 'retry'; needs: string | null; questions: readonly Frozen<Question>[] }
-  | { step: string; case: 'try-again'; kind: 'retry'; recheck: boolean; unfinished: boolean }
+  | {
+      step: string;
+      case: 'try-again';
+      kind: 'retry';
+      recheck: boolean;
+      unfinished: boolean;
+      failed: FailedCheck | null;
+    }
   | { step: string; case: 'denied'; kind: 'retry'; calls: string | null }
   | ({
       step: string;
@@ -243,8 +251,12 @@ export function offersOf(run: Offerable) {
     if (answers === 'answer') {
       return [{ step: step.name, case: 'answer', kind: 'retry', needs: step.needs, questions: askedIn(step.closeout) }];
     }
-    if (answers === 'recheck') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished }];
-    if (answers === 'retry') return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false }];
+    if (answers === 'recheck') {
+      const failed = failedCheckOf(failedInputOf(step.check));
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: true, unfinished, failed }];
+    }
+    if (answers === 'retry')
+      return [{ step: step.name, case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null }];
     if (answers === 'denied') return [{ step: step.name, case: 'denied', kind: 'retry', calls: step.denied?.words ?? null }];
     if (answers === 'enough') return [{ step: step.name, case: 'enough', kind: 'approve' }];
     return [];

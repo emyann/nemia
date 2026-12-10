@@ -70,8 +70,26 @@ const pass = ({ id, e }: Walk) => runWith(e, advanceRun(runRecord(ROOT, id)));
 const checks = ({ b }: Walk) => b.filings.filter((f) => f.includes('-check'));
 
 /** What the writer says of the condition `ci-green` for the try `n` of implement, through the verb a person or a program writes by. */
-const write = ({ id, e }: Walk, status: 'True' | 'False' | 'Unknown', n: number, message: string) =>
-  runWith(e, CONDITION.handler({ runId: id, step: 'implement', condition: 'ci-green', status, try: n, message, caller: OWNER }));
+const write = (
+  { id, e }: Walk,
+  status: 'True' | 'False' | 'Unknown',
+  n: number,
+  message: string,
+  unblock?: 'recheck' | 'retry' | 'person',
+) =>
+  runWith(
+    e,
+    CONDITION.handler({
+      runId: id,
+      step: 'implement',
+      condition: 'ci-green',
+      status,
+      try: n,
+      message,
+      caller: OWNER,
+      ...(unblock ? { unblock } : {}),
+    }),
+  );
 
 /** The row `nemia get runs` gives the step `implement`. */
 const rowOf = async ({ id, e }: Walk) => {
@@ -155,4 +173,32 @@ test('a False files the check that refuses the step, the next try is filed, and 
   assert.deepEqual((await pass(w)).tried, [], 'no try is left');
   const { decision } = await runWith(w.e, decideRun(w.id));
   assert.equal(decision.kind, 'awaiting');
+});
+
+test('a False written with --unblock person files no try though a retry is left, and the run waits on a person', async () => {
+  const w = await signedOff();
+  await write(w, 'False', 1, 'a merge is left unfinished. Abort it.', 'person');
+  await pass(w);
+  w.b.settle(checks(w)[0] ?? '', 'failed', { exitCode: 1 });
+  assert.deepEqual((await pass(w)).tried, [], 'a person’s fix is no try spent');
+  const { decision } = await runWith(w.e, decideRun(w.id));
+  assert.equal(decision.kind, 'awaiting');
+});
+
+test('a False written with --unblock recheck runs the check again by retries, the step’s session left alone', async () => {
+  const w = await signedOff();
+  await write(w, 'False', 1, 'the runner was lost', 'recheck');
+  await pass(w);
+  w.b.settle(checks(w)[0] ?? '', 'failed', { exitCode: 1 });
+  assert.deepEqual((await pass(w)).tried, ['implement']);
+  assert.equal(
+    w.b.specs.find((s) => s.id === `${w.id}-implement-try2`),
+    undefined,
+    'no session is filed for it',
+  );
+});
+
+test('--unblock is refused with any status but False', async () => {
+  const w = await signedOff();
+  await assert.rejects(write(w, 'True', 1, 'green', 'person'));
 });

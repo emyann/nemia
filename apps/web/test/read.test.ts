@@ -36,9 +36,17 @@ const attempts = (startedAt: string, endedAt: string | null) =>
 
 /** A check that started at `started` and ended at `ended`, null while it runs. */
 const checked = (started: string, ended: string | null) =>
-  ({ name: 'check', command: 'npm test', started, ended, taskId: 't-c', verdict: null, refused: null }) satisfies NonNullable<
-    StepView['check']
-  >;
+  ({
+    name: 'check',
+    command: 'npm test',
+    started,
+    ended,
+    taskId: 't-c',
+    verdict: null,
+    unblock: null,
+    oomKilled: null,
+    refused: null,
+  }) satisfies NonNullable<StepView['check']>;
 
 /** The run `runViewOf` is shown: two steps, the first given an agent, its own fields `own`, in `namespace`. */
 const object = (own: Partial<StepView>, namespace?: string) => {

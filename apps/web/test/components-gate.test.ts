@@ -276,9 +276,9 @@ test("the answers: a box for a step that asks, Try again for a refused check wit
   const html = offersMarkup(
     [
       { step: 'implement', case: 'answer', kind: 'retry', needs: 'Which database?', questions: [] },
-      { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false },
-      { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true },
-      { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false },
+      { step: 'theme', case: 'try-again', kind: 'retry', recheck: true, unfinished: false, failed: null },
+      { step: 'lint', case: 'try-again', kind: 'retry', recheck: true, unfinished: true, failed: null },
+      { step: 'docs', case: 'try-again', kind: 'retry', recheck: false, unfinished: false, failed: null },
     ],
     [{ step: 'plan', try: 2, note: 'try 2 asked (--continue, with your answer) — the next tick files it' }],
   );

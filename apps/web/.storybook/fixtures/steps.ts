@@ -105,7 +105,7 @@ export const tryOf = (n: number, codes: Codes, ended: boolean, closeout: StepClo
   on: codes.on,
   via: codes.via,
   message: codes.message,
-  check: codes.verdict === null ? null : { name: 'check', command: 'npm test', started: null, ended: null, taskId: `t-design-${n}-check`, verdict: codes.verdict, refused: null },
+  check: codes.verdict === null ? null : { name: 'check', command: 'npm test', started: null, ended: null, taskId: `t-design-${n}-check`, verdict: codes.verdict, unblock: null, oomKilled: null, refused: null },
   closeout,
   unreadable: null,
   answer: null,
@@ -284,6 +284,8 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
   ended: null,
   taskId: `t-land-1-${name}`,
   verdict: null,
+  unblock: null,
+  oomKilled: null,
   refused: null,
   condition: {
     name,
@@ -292,6 +294,7 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
     message: status === null ? null : `${name} written ${status}`,
     writtenAt: status === null ? null : NOW.toISOString(),
     lastTransitionTime: status === null ? null : NOW.toISOString(),
+    unblock: null,
   },
 });
 

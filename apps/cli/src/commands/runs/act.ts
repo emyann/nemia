@@ -6,6 +6,7 @@
 import {
   type Args,
   CANCEL_WORDS,
+  CHECK_UNBLOCKS,
   DEFAULT_NAMESPACE,
   type RunConditionWritten,
   type Event,
@@ -189,10 +190,11 @@ export async function condition(args: Args) {
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
   const status = textArg(args, 'status') === 'True' ? 'True' : textArg(args, 'status') === 'False' ? 'False' : 'Unknown';
+  const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
   const written = await asked('condition', (c) =>
     c.runs.condition({
       params: { namespace, name, step, condition: textArg(args, 'condition') ?? '' },
-      payload: { status, try: tried, message: textArg(args, 'message') ?? '' },
+      payload: { status, try: tried, message: textArg(args, 'message') ?? '', ...(unblock === undefined ? {} : { unblock }) },
     }),
   );
   said(conditionLines(written, name, step));

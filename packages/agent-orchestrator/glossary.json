@@ -1583,6 +1583,16 @@
     {
       "term": "Reconcile",
       "meaning": "to read one run from the store and judge it, once: the run controller's step for a key of a run, which leaves the run in the working set or lets it go (`reconciled`, `packages/agent-orchestrator/src/tick/reconcile.verb.ts`)."
+    },
+    {
+      "term": "Unblock",
+      "meaning": "what unblocks a step's check that did not pass: `recheck` (the machine failed it, run it again), `retry` (the change failed it, try the step again, told what the check said) or `person` (no step can mend it, a person's own fix first). One judgement (`checkUnblock`, proved by `packages/agent-orchestrator/contracts/check-unblock.contract.ts`, in `packages/agent-orchestrator/src/check/check-unblock.ts`), served on each check's `unblock` and read by `retries:`; a condition's writer says it with `nemia condition --status False --unblock <word>`.",
+      "type": "CheckUnblock"
+    },
+    {
+      "term": "Killed by",
+      "meaning": "whose memory ran out where the kernel's OOM killer ended a process of a check, served on its `oomKilled`: the `machine`'s, or the check's own `limit`; null where it killed none.",
+      "type": "OomKilledBy"
     }
   ]
 }

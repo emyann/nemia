@@ -34,6 +34,7 @@ export {
   type Verdict,
   verdictWord,
 } from './check.ts';
+export { checkUnblock } from './check-unblock.ts';
 export {
   checkFailureAction,
   checkFailurePolicyLine,

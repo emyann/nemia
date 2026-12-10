@@ -3,7 +3,7 @@
  * runs` and `nemia decide` say of them (`tryNote`, `retryLines`, `answerLines`, `deniedOffer`, `overBudgetLine`). Pure; the ask itself,
  * and the record of a try, are `retry-ask.ts`'s, and what `nemia retry` refuses (`retryRefusal`) is `retry-refusal.ts`'s.
  */
-import type { StepSpec } from '../step/step.ts';
+import { stepChecks, type StepSpec } from '../step/step.ts';
 import {
   DENIED_SHOWN,
   oneLine,
@@ -49,7 +49,7 @@ import { allowRuleOf, disallowedBy, type DeniedAt } from '../keys/index.ts';
 import { heldLater } from '../round/round.ts';
 import { answersOr } from '../question/index.ts';
 import type { MostSpent, RaiseVerdictOf } from '../../contracts/raise.contract.ts';
-import type { RaiseBy } from 'objects';
+import type { CheckUnblock, RaiseBy } from 'objects';
 import type { OutOfMemoryKill } from '../../contracts/out-of-memory.contract.ts';
 import { blockedRecheck, blockedRecheckRead, type TipOf } from './blocked-recheck.ts';
 import { waitFiled } from '../wait-node/index.ts';
@@ -60,6 +60,17 @@ import { waitFiled } from '../wait-node/index.ts';
  * check again rather than continue the session (`retriesDue`).
  */
 export type CheckKillOf = (step: string) => OutOfMemoryKill | undefined;
+
+/**
+ * What the writer of a step's failed condition said unblocks it (`--unblock`), by the conditions its checks wait on that were written
+ * False for the try it is on: the first that said one, or undefined where none did. Pure.
+ * @param step The step, whose checks name the conditions they wait on.
+ * @param record The step's record, which holds what was written for the try it is on.
+ */
+export const writtenUnblock = (step: Pick<StepSpec, 'check' | 'checks'>, record: StepRecord | undefined) =>
+  stepChecks(step)
+    .flatMap((c) => (c.condition === undefined ? [] : [record?.conditions?.[c.condition]]))
+    .find((w) => w?.status === 'False' && w.unblock !== undefined)?.unblock;
 
 /** Whether the machine, not the check's own limit, ran out of memory and killed a process of a step's current check. */
 const machineKilled = (checkKillOf: CheckKillOf, step: string) => checkKillOf(step)?.by === 'machine';
@@ -536,9 +547,16 @@ function ownRetry(
   const { step, record, status, modes, steps } = at;
   const verdict = reads.verdictOf(step.name);
   const left = retriesSpent(record) < (step.retries ?? 0);
-  const ownRefusal = personsRefusal(step, verdict) === undefined;
+  const written = writtenUnblock(step, record);
+  const ownRefusal = personsRefusal(step, verdict) === undefined && written !== 'person';
   const meaning = stepMeaningOf(status);
-  if (meaning.checkFailed && record.check && modes.includes('recheck') && machineKilled(reads.checkKillOf, step.name) && left)
+  if (
+    meaning.checkFailed &&
+    record.check &&
+    modes.includes('recheck') &&
+    (machineKilled(reads.checkKillOf, step.name) || written === 'recheck') &&
+    left
+  )
     return { mode: 'recheck', by: 'retries' } satisfies Pick<Retry, 'mode' | 'by'>;
   if (meaning.checkFailed && record.check && refusedCheck(checksPhase(record.check, reads.phaseOf), verdict) && ownRefusal && left)
     return { mode: 'continue', by: 'retries' } satisfies Pick<Retry, 'mode' | 'by'>;
@@ -693,8 +711,16 @@ export function retryOffers(
     const spent = step.retries ? `; retries: ${step.retries}, ${retriesSpent(run.steps[step.name])} spent` : '';
     const record = run.steps[step.name];
     const machine = machineOffered(step.name, status, modes, checkKillOf);
-    const recheck = recheckFirst(command, d.unfinishedCheck.includes(step.name), raise, spent, machine, blockedOffered(status, modes), () =>
-      personsOffered(step, status, modes, verdictOf),
+    const written = stepMeaningOf(status).checkFailed && modes.includes('recheck') ? writtenUnblock(step, record) : undefined;
+    const recheck = recheckFirst(
+      command,
+      d.unfinishedCheck.includes(step.name),
+      raise,
+      spent,
+      machine,
+      blockedOffered(status, modes),
+      () => personsOffered(step, status, modes, verdictOf),
+      written,
     );
     if (recheck) {
       offer(...recheck);
@@ -803,6 +829,7 @@ function recheckFirst(
   machine: boolean,
   blocked: boolean,
   persons: () => number | undefined,
+  written?: CheckUnblock,
 ) {
   if (blocked)
     return [`${command} --recheck`, BLOCKED_RECHECK, `  (or answer its session: ${command} --message "<answer>"${spent})`] satisfies
@@ -812,6 +839,18 @@ function recheckFirst(
     return [
       `${command} --recheck`,
       'the machine ran out of memory and killed a process of its check, under its own limit: no verdict on the work. Run the check again, and nothing else, once the machine has room',
+      `  (or continue its session, told what happened: ${command}${spent})`,
+    ] satisfies [string, string, string] | undefined;
+  if (written === 'recheck')
+    return [
+      `${command} --recheck`,
+      'the writer of its condition says the machine failed it, which is no verdict on the work. Run the check again, and nothing else, once the machine is well',
+      `  (or continue its session, told what happened: ${command}${spent})`,
+    ] satisfies [string, string, string] | undefined;
+  if (written === 'person' && !raise)
+    return [
+      `${command} --recheck`,
+      'the writer of its condition says only a person can mend it, so no retry was spent on it. Do what its message says, then run the check again, and nothing else',
       `  (or continue its session, told what happened: ${command}${spent})`,
     ] satisfies [string, string, string] | undefined;
   if (unfinished)

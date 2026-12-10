@@ -1,7 +1,9 @@
 /** A step's session output and its check's, as a run's page is given them: the end of each, and what a refused check said. */
 import { Effect } from 'effect';
-import { attemptVerdict, checkVerdictOf, verdictWord, type CheckVerdict } from '../check/index.ts';
-import { phaseOfView } from '../views/views-words.ts';
+import type { CheckUnblock, OomKilledBy } from 'objects';
+import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, verdictWord, type CheckVerdict } from '../check/index.ts';
+import { outOfMemory } from '../out-of-memory/index.ts';
+import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
 import type { Views } from '../summary/reads.verb.ts';
 import { checkTasksOf, type Run, type StepRecord } from '../record/record.ts';
 import { checkLine, hasChecks, stepChecks, type StepSpec } from '../step/step.ts';
@@ -34,6 +36,10 @@ export type StepCheck = {
    * did not finish, `running` while it runs, and `unknown` for a task the engine has no record of. Null until the run files it.
    */
   verdict: CheckVerdict | null;
+  /** What unblocks the check where it failed or did not finish (`checkUnblock`), null where it has nothing to unblock. */
+  unblock: CheckUnblock | null;
+  /** Whose memory ran out where the OOM killer ended a process of the check, null where it killed none. */
+  oomKilled: OomKilledBy | null;
   /** The condition a check waits on, as it stands for the try the step is on: present on that check alone. */
   condition?: {
     name: string;
@@ -42,6 +48,7 @@ export type StepCheck = {
     message: string | null;
     writtenAt: string | null;
     lastTransitionTime: string | null;
+    unblock: CheckUnblock | null;
   };
   refused: {
     exit: string;
@@ -127,6 +134,32 @@ export async function refusedStderr(e: Engine, run: Run, views: Views) {
 const unreadableOutput = (run: Run, taskId: string, err: unknown) =>
   `Could not read the output of its check (task ${taskId}): ${err instanceof Error ? err.message : String(err)}. \`nemia decide ${run.id}\` reads it the same way from the command line.`;
 
+/** What unblocks a check that ran a command, off its verdict, whose memory the OOM killer took and the step's policy (`checkUnblock`). */
+const unblockOf = (verdict: CheckVerdict, killedBy: OomKilledBy | null, policy: StepSpec['checkFailurePolicy']) =>
+  checkUnblock({ result: verdict.result, killedBy, action: checkFailureAction(policy, verdict.exit ?? 'unfinished'), written: null });
+
+/**
+ * A condition's check as the record stands for the try the step is on: the written condition, and what its writer says unblocks it
+ * (`checkUnblock`, a status written False being a refusal).
+ */
+const conditionOf = (name: string, current: StepRecord) => {
+  const written = current.conditions?.[name];
+  const asked = written?.unblock ?? null;
+  const result = written?.status === 'False' ? 'failed' : written?.status === 'True' ? 'passed' : 'running';
+  return {
+    unblock: checkUnblock({ result, killedBy: null, action: 'Count', written: asked }),
+    condition: {
+      name,
+      try: (current.tries?.length ?? 0) + 1,
+      status: written?.status ?? null,
+      message: written?.message ?? null,
+      writtenAt: written?.at ?? null,
+      lastTransitionTime: written?.transitionedAt ?? null,
+      unblock: asked,
+    },
+  };
+};
+
 /**
  * A check of one try, off the engine's view of its task: the command, its verdict, and once it refused, what it exited with and
  * the end of its stderr, read before for every refused check (`refusedStderr`) — its stdout left unread (`StepCheck`). The verdict is
@@ -139,16 +172,34 @@ const unreadableOutput = (run: Run, taskId: string, err: unknown) =>
  * @param stderr What each refused check printed on stderr, by its task (`refusedStderr`).
  * @param name The check's name: `check` for a step's `check: <line>`; a named check whose task the engine does not hold is not filed yet.
  */
-function checkIn(command: string, taskId: string | undefined, views: Views, stderr: CheckStderr, name = 'check') {
+function checkIn(
+  command: string,
+  taskId: string | undefined,
+  views: Views,
+  stderr: CheckStderr,
+  name = 'check',
+  policy: StepSpec['checkFailurePolicy'] = undefined,
+) {
   const view = taskId === undefined ? undefined : views.get(taskId);
   if (!taskId || (name !== 'check' && view === undefined))
-    return { name, command, started: null, ended: null, taskId: null, verdict: null, refused: null } satisfies StepCheck as StepCheck;
+    return {
+      name,
+      command,
+      started: null,
+      ended: null,
+      taskId: null,
+      verdict: null,
+      unblock: null,
+      oomKilled: null,
+      refused: null,
+    } satisfies StepCheck as StepCheck;
   const attempt = view?.state.attempts.at(-1);
   const phase = phaseOfView(view);
   const verdict = checkVerdictOf(phase, attemptVerdict(view?.state.attempts.at(-1)));
   const exit = verdictWord(verdict.exit ?? 'unfinished');
   const refused = refusedIn(views)(taskId);
   const said = stderr.get(taskId) ?? NO_LINES;
+  const killedBy = outOfMemory(killedMemoryOf(view), undefined)?.by ?? null;
   return {
     name,
     command,
@@ -156,6 +207,8 @@ function checkIn(command: string, taskId: string | undefined, views: Views, stde
     ended: attempt?.endedAt ?? null,
     taskId,
     verdict,
+    unblock: unblockOf(verdict, killedBy, policy),
+    oomKilled: killedBy,
     refused: refused
       ? {
           exit,
@@ -214,20 +267,9 @@ export async function checksOf(e: Engine, run: Run, steps: readonly StepSpec[], 
 export const checksIn = (step: StepSpec, check: StepRecord['check'], views: Views, stderr: CheckStderr, current?: StepRecord) =>
   stepChecks(step).map((c) => {
     const taskId = check ? Object.fromEntries(checkTasksOf(check))[c.name] : undefined;
-    const filed = checkIn(checkLine(c), taskId, views, stderr, c.name);
+    const filed = checkIn(checkLine(c), taskId, views, stderr, c.name, step.checkFailurePolicy);
     if (c.condition === undefined || current === undefined) return filed;
-    const written = current.conditions?.[c.condition];
-    return {
-      ...filed,
-      condition: {
-        name: c.condition,
-        try: (current.tries?.length ?? 0) + 1,
-        status: written?.status ?? null,
-        message: written?.message ?? null,
-        writtenAt: written?.at ?? null,
-        lastTransitionTime: written?.transitionedAt ?? null,
-      },
-    } satisfies StepCheck;
+    return { ...filed, ...conditionOf(c.condition, current) } satisfies StepCheck;
   });
 
 /**

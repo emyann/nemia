@@ -116,6 +116,21 @@ export const CHECK_RESULTS = ['passed', 'failed', 'unfinished', 'running', 'unkn
 /** One of `CHECK_RESULTS`. */
 export type CheckResult = (typeof CHECK_RESULTS)[number];
 
+/**
+ * What unblocks a check that did not pass: `recheck`, the machine failed it, so run it again; `retry`, the change failed it, so try the
+ * step again, told what the check said; `person`, no step can mend it, so a person does what the check says first.
+ */
+export const CHECK_UNBLOCKS = ['recheck', 'retry', 'person'] as const;
+
+/** One of `CHECK_UNBLOCKS`. */
+export type CheckUnblock = (typeof CHECK_UNBLOCKS)[number];
+
+/** Whose memory ran out where the kernel's OOM killer ended a process of a check: the `machine`'s, or the check's own `limit`. */
+export const OOM_KILLED_BY = ['machine', 'limit'] as const;
+
+/** One of `OOM_KILLED_BY`. */
+export type OomKilledBy = (typeof OOM_KILLED_BY)[number];
+
 /** The kinds of place a run's steps work in, as a step's `place:` says them: a repository (`git`), or a folder. */
 export const PLACE_KINDS = ['git', 'folder'] as const;
 

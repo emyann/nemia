@@ -26,16 +26,17 @@ import { parseWorkflow } from 'agent-orchestrator/workflow';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import {
-  approvalKey,
+  approvalAsk,
   askNames,
-  plantRecord,
-  recordText,
-  retryAskKey,
-  runKey,
-  runsNow,
-  testPlace,
-  plantMarker,
+  askText,
+  askWhere,
   keepSteps,
+  plantMarker,
+  plantRun,
+  retryAsk,
+  runsNow,
+  runText,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -61,9 +62,9 @@ const PLAN = { outcome: 'done', summary: '## The plan\n\n- parse the flag\n- sto
  * off and not gated, and `sketch`, gated by its own `gate: true` and not filed.
  */
 const gatedRun = (id: string) => {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -93,7 +94,7 @@ const gatedRun = (id: string) => {
   );
   signedOff(`${id}-plan`, PLAN);
   signedOff(`${id}-tokens`, { outcome: 'done', summary: 'Picked them.', needs: null, artifacts: [] });
-  return recordText(root, runKey(id)) ?? '';
+  return runText(root, id) ?? '';
 };
 
 const R = 'r-gate';
@@ -132,7 +133,7 @@ const asked = (run = R) => {
 /** Nothing was written: no ask nor approval, and the run's record as it was. */
 const nothingWritten = (why: string, run = R) => {
   assert.deepEqual(asked(run), [], `no file beside the run: ${why}`);
-  assert.equal(recordText(root, runKey(run)) ?? '', record.replaceAll(R, run), `the run's record untouched: ${why}`);
+  assert.equal(runText(root, run) ?? '', record.replaceAll(R, run), `the run's record untouched: ${why}`);
 };
 
 /** What the package's `approveRun` refuses, word for word: what `nemia approve` prints. */
@@ -189,9 +190,9 @@ const where: Question = {
 
 /** A run of `design → implement`, started `--gate design`, whose design signed off asking `cut` and `where`: it waits at its gate. */
 const askingRun = (id: string) => {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -281,7 +282,7 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
       await refused422(await approveOver('design', { answers: [{ question: cut.title, chose: ['a'] }] }, BOARD, id), id),
       /^"Where do the answers go\?" is not answered/,
     );
-    assert.ok(recordText(root, approvalKey(id, 'design', 1)) === undefined, 'no approval file');
+    assert.ok(askText(root, id, approvalAsk('design', 1)) === undefined, 'no approval file');
     const noList = await approveOver('design', { answers: 'a' }, BOARD, id);
     assert.equal(noList.status, 400, 'answers that are no list `RunApprove` reads');
     assert.ok(((await noList.json()) as { field?: string }).field?.startsWith('payload.answers'));
@@ -296,7 +297,7 @@ describe('POST …/approve: what it refuses — a body, a run or step not there,
         JSON.stringify(answers),
       );
     }
-    assert.ok(recordText(root, approvalKey(none, 'plan', 1)) === undefined, 'no approval file');
+    assert.ok(askText(root, none, approvalAsk('plan', 1)) === undefined, 'no approval file');
   });
 });
 
@@ -317,7 +318,7 @@ describe('POST …/approve with `budgets`: the caps a person gives the later ste
     gatedRun(id);
     const res = await approveOver('plan', { budgets: [{ step: 'review', usd: 4 }] }, BOARD, id);
     assert.equal(res.status, 202, await res.clone().text());
-    const written = JSON.parse(recordText(root, approvalKey(id, 'plan', 1)) ?? '') as { budgets?: unknown };
+    const written = JSON.parse(askText(root, id, approvalAsk('plan', 1)) ?? '') as { budgets?: unknown };
     assert.deepEqual(written.budgets, { review: 4 });
     const plan = (await object(id)).status.steps.find((s) => s.name === 'plan');
     assert.equal(plan?.gate?.budgets?.from, 'approved');
@@ -416,7 +417,7 @@ describe('a person approves a gate on the board: the need on the list and the de
           try: 1,
           at: undefined,
           message: 'Ship the second reading.',
-          file: approvalKey(R, 'plan', 1),
+          file: askWhere(root, R, { of: 'gate', step: 'plan', n: 1 }),
           actor: SEATED,
           loop: false,
           next: 'waiting',
@@ -424,7 +425,7 @@ describe('a person approves a gate on the board: the need on the list and the de
         },
       );
       assert.ok(!Number.isNaN(Date.parse(took.at)), took.at);
-      assert.deepEqual(JSON.parse(recordText(root, approvalKey(R, 'plan', 1)) ?? ''), {
+      assert.deepEqual(JSON.parse(askText(root, R, approvalAsk('plan', 1)) ?? ''), {
         step: 'plan',
         try: 1,
         at: took.at,
@@ -432,7 +433,7 @@ describe('a person approves a gate on the board: the need on the list and the de
         actor: SEATED,
       });
       assert.deepEqual(asked(), ['approve-plan-1']);
-      assert.equal(recordText(root, runKey(R)) ?? '', record, "the api wrote nothing of the run's record");
+      assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
       assert.equal(standIn().stopped.length, 0, 'and stopped nothing');
     },
   );
@@ -471,7 +472,7 @@ describe('a person approves a gate on the board: the need on the list and the de
     assert.equal(res.status, 202, await res.clone().text());
     const wordless = (await res.json()) as Approved;
     assert.equal(wordless.message, null);
-    const { at: when, ...written } = JSON.parse(recordText(root, approvalKey(id, 'plan', 1)) ?? '');
+    const { at: when, ...written } = JSON.parse(askText(root, id, approvalAsk('plan', 1)) ?? '');
     assert.deepEqual([written, when], [{ step: 'plan', try: 1, actor: SEATED }, wordless.at]);
     assert.deepEqual((await object(id)).status.steps[0].gate, {
       awaiting: false,
@@ -492,7 +493,7 @@ describe('a person approves a gate on the board: the need on the list and the de
       const answered = (await res.json()) as Approved;
       const words = approvedAnswerText('design', [cut, where], answers, 'Go.', actorWords(SEATED));
       assert.equal(answered.message, words);
-      const written = JSON.parse(recordText(root, approvalKey(id, 'design', 1)) ?? '') as { message: string };
+      const written = JSON.parse(askText(root, id, approvalAsk('design', 1)) ?? '') as { message: string };
       assert.equal(written.message, words);
       assert.ok(words.startsWith("The person's answers to design's questions:"), words);
       assert.ok(words.endsWith('Note: Go.\n\nAnswered by: owner, on harness'), words);
@@ -528,7 +529,7 @@ describe('a person sends a step back from its gate: refused without words, asked
     async () => {
       const back = await ask('plan', { mode: 'continue', message: 'Store the flag before you parse it.' }, id);
       assert.equal(back.status, 202, await back.clone().text());
-      assert.deepEqual(await back.json(), { try: 2, file: retryAskKey(id, 'plan', 2), stopFirst: false });
+      assert.deepEqual(await back.json(), { try: 2, file: askWhere(root, id, { of: 'try', step: 'plan', n: 2 }), stopFirst: false });
       const plan = (await object(id)).status.steps[0];
       assert.deepEqual(plan.asked, {
         try: 2,
@@ -571,7 +572,7 @@ describe('a person sends a step back from its gate: refused without words, asked
       ];
       const back = await ask('design', { mode: 'continue', message: 'Cut it smaller.', answers }, asks);
       assert.equal(back.status, 202, await back.clone().text());
-      const written = JSON.parse(recordText(root, retryAskKey(asks, 'design', 2)) ?? '') as { message: string };
+      const written = JSON.parse(askText(root, asks, retryAsk('design', 2)) ?? '') as { message: string };
       assert.equal(written.message, answerText([cut, where], answers, 'Cut it smaller.', actorWords(SEATED)));
       assert.deepEqual(asked(asks), ['retry-design-2']);
     },

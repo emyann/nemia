@@ -16,9 +16,10 @@ import type { OfferCase } from './asks.ts';
 import type { Hue } from './meaning.ts';
 import type { StepState } from './status.ts';
 import type { WaitVerb } from '../../contracts/wait-action.contract.ts';
+import type { FailedCheck } from '../../contracts/failed-check.contract.ts';
 
 /** A wait on a person, as its words read it: the step that waits, none for a wait of the run's own, and how many steps are done. */
-export type Wait = { step: string | null; done: number };
+export type Wait = { step: string | null; done: number; failed?: FailedCheck | null };
 
 /** The words of a wait: the card's tag, its one sentence, and its button, given the step whose work there is to read, if one. */
 interface WaitWords {
@@ -62,7 +63,23 @@ export const OPENS = 'Open the run';
 export const WAIT_ACTIONS = {
   approve: { face: 'Approve', named: (step: string) => `Approve ${step}` },
   answer: { face: 'Answer', named: (step: string) => `Answer ${step}` },
+  recheck: { face: 'Recheck', named: (step: string) => `Recheck ${step}` },
+  retry: { face: 'Try again', named: (step: string) => `Try again ${step}` },
+  fix: { face: 'Fix it', named: (step: string) => `Fix it ${step}` },
 } as const satisfies Record<WaitVerb, { face: string; named: (step: string) => string }>;
+
+/** The most characters of a failed check's cause a card's line keeps; the whole is on hover. */
+export const CAUSE_MAX = 48;
+
+/** The causes the board names itself, from codes: a memory kill, a check that did not finish, a check that says no more than it failed. */
+export const CAUSE_WORDS = { memory: 'out of memory', unfinished: 'did not finish', failed: 'failed' } as const;
+
+/** Whose failure a check's is, in one word, and what it means on hover: by the move the store says unblocks it. */
+export const CHECK_CAUSES = {
+  machine: { word: 'machine', meaning: 'The machine failed it, not the work: run the check again.' },
+  change: { word: 'change', meaning: 'The change failed it: try the step again, told what the check said.' },
+  person: { word: 'person', meaning: 'Only a person can mend it: do what its check says, then run the check again.' },
+} as const satisfies Record<FailedCheck['word'], { word: string; meaning: string }>;
 
 /** A count up to twelve in a word, capitalised; in digits past it. */
 const COUNTED = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
@@ -157,7 +174,7 @@ export const PERSON: Record<StepState, PersonWords> = {
     rail: 'retry',
     meaning:
       'Its check failed: the command the run judges it by did not exit 0. Nothing after it starts until you try it again or run its check again.',
-    tag: () => 'check failed',
+    tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check failed'),
     sentence: (wait) => `${named(wait.step)} failed its check. Try it again or call the run off.`,
     open: () => 'Read the check',
   },
@@ -247,7 +264,7 @@ export const RUN_WAITS: Record<'hold' | 'after' | 'unfinished', WaitWords> = {
   },
   after: { tag: () => 'waits on a run', sentence: () => 'It waits on a run that will not finish without you.', open: opens },
   unfinished: {
-    tag: () => 'check unfinished',
+    tag: (wait) => (wait.failed ? `${wait.failed.check}: ${wait.failed.cause}` : 'check unfinished'),
     sentence: (wait) => `${named(wait.step)}'s check did not finish, so nothing judged its work. Run the check again.`,
     open: () => 'Read the check',
   },
@@ -382,6 +399,8 @@ export const OFFERS = {
         "gave no closeout the run accepts — none, one short of a field it declares, or one naming a file the run does not have; the CLI's decide says which",
       unfinished: 'has a check that did not finish: no verdict on the work',
       refused: 'was refused by its check',
+      machine: 'failed its check by the machine, not the work: run the check again',
+      person: 'failed its check where only a person can mend it: do what its check says, then run the check again',
     },
     form: (step: string) => `Try ${step} again`,
     field: toTell,

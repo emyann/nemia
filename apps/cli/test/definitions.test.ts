@@ -17,7 +17,7 @@ import { scratch } from 'test-kit/scratch';
 import { ambient } from './ambient.ts';
 import { configWritten } from '../src/context.ts';
 import { type Said, servedStore, write } from './served.ts';
-import { recordText, runKey } from 'agent-orchestrator/testing';
+import { runText } from 'agent-orchestrator/testing';
 
 const CLI = path.join(import.meta.dirname, '..', 'bin', 'nemia.ts');
 
@@ -174,7 +174,7 @@ test('`nemia copy agents/<name> --file` copies a file into yours under the name 
   const started = ok(await store.nemia(['agents', 'run', 'user', 'archivist', '--brief', 'File the notes.']), 'run');
   const id = /^(\S+) {2}a try of archivist started: nemia get runs shows how it goes, and its page on the board$/m.exec(started)?.[1];
   assert.ok(id !== undefined, started);
-  assert.ok(recordText(store.root, runKey(id)) !== undefined, 'its run is in the store');
+  assert.ok(runText(store.root, id) !== undefined, 'its run is in the store');
 });
 
 test('`nemia delete workflows/<name>` removes a folder of yours; `apply` of an Agent, a Skill or a Workflow makes it where none is, and rewrites it', async () => {

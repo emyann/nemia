@@ -32,23 +32,23 @@ import { mayFileOf } from '../src/tick/advance.verb.ts';
 import { resumePause, putPause } from '../src/pause/pause.store.ts';
 import { acceptanceIn, approvalIn, askIn, roundAskIn, runsDir } from '../src/record/record.store.ts';
 import {
-  askKey,
-  forgettingKey,
-  asksPrefix,
-  claimKey,
+  askNames,
+  askText,
+  claimText,
   dropMarker,
-  keysUnder,
   markCancelled,
+  markerKeys,
+  plantAsk,
+  plantForgetting,
   plantMarker,
-  plantRecord,
-  recordText,
+  plantRun,
   runFilesImported,
   runFolderNames,
   runKey,
-  runMarkKey,
-  runMarksPrefix,
   runsNow,
+  runText,
 } from '../testing.ts';
+import { askKey, askName, claimKey, runMarkKey } from '../src/runs/run-keys.ts';
 
 const ROOT = scratch('wf-run-store-');
 const store = runsNow(ROOT);
@@ -66,7 +66,7 @@ const made = (id: string) => {
 const pruned = (id: string) => plantMarker(ROOT, id, 'pruned', JSON.stringify({ at, worktrees: [] }, null, 2));
 
 /** The record at the run's key, read as JSON. */
-const stored = (id: string) => JSON.parse(recordText(ROOT, runKey(id)) ?? 'null') as Record<string, unknown> | null;
+const stored = (id: string) => JSON.parse(runText(ROOT, id) ?? 'null') as Record<string, unknown> | null;
 
 /** The Run door over the keyspace of this file's store. */
 const door = doorFrom(RunDoor, runDoorKeyspace(ROOT));
@@ -80,7 +80,7 @@ test('a store written before the open flags has each run marked once, the first 
   const fresh = scratch('wf-open-marks-');
   const unmarked = doorFrom(RunDoor, runDoorKeyspace(fresh));
   const ids = ['r-unmarked-a', 'r-unmarked-b'];
-  for (const id of ids) plantRecord(fresh, runKey(id), JSON.stringify(aRun(id)));
+  for (const id of ids) plantRun(fresh, id, JSON.stringify(aRun(id)));
   const first = act(unmarked.runs.opened()) as string[];
   assert.deepEqual(
     ids.filter((id) => !first.includes(id)),
@@ -107,7 +107,7 @@ test('a record of an older shape reads through the door as the one Run type, and
     slotHeldAt: '2026-09-01T00:01:00.000Z',
     keyNobodyNames: 'kept as it was',
   };
-  plantRecord(ROOT, runKey(id), JSON.stringify(older));
+  plantRun(ROOT, id, JSON.stringify(older));
   const read = act(door.runs.read(RunId.read(id)));
   assert.ok(!('refused' in read), 'an older record reads');
   assert.equal(read.steps.implement?.tries?.[0]?.cause, 'retries', "a try's former `then` is read as its cause");
@@ -119,29 +119,29 @@ test('a record of an older shape reads through the door as the one Run type, and
 describe('a record in the store, read and written back through the door: what it holds is what it held', () => {
   test('a record stored under an id runId would not mint still reads through the door, and is written back (RunId on read is nominal)', () => {
     const id = 'Old_Id';
-    plantRecord(ROOT, runKey(id), JSON.stringify(aRun(id)));
+    plantRun(ROOT, id, JSON.stringify(aRun(id)));
     const read = act(door.runs.read(RunId.read(id)));
     assert.ok(!('refused' in read), 'a stored id is read as it is');
     assert.equal(act(door.runs.rewrite(read)), true);
   });
   test('a new run at an id with a record is refused before a byte of the first is written over', () => {
     const run = made('r-exclusive');
-    const text = recordText(ROOT, runKey(run.id));
+    const text = runText(ROOT, run.id);
     assert.deepEqual(act(door.runs.create({ ...run, brief: 'another' })), { refused: 'Conflict' });
-    assert.equal(recordText(ROOT, runKey(run.id)), text);
+    assert.equal(runText(ROOT, run.id), text);
   });
   test('a record read and written back moves no byte, a key no nemia writes included', () => {
     const id = 'r-bytes';
     made(id);
     store.runs.rewrite({ ...store.runs.read(id), laterKey: { kept: [1, 2] } } as unknown as Run);
-    const text = recordText(ROOT, runKey(id));
+    const text = runText(ROOT, id);
     assert.equal(store.runs.rewrite(store.runs.read(id)), true);
-    assert.equal(recordText(ROOT, runKey(id)), text);
+    assert.equal(runText(ROOT, id), text);
     assert.deepEqual(stored(id)?.laterKey, { kept: [1, 2] });
   });
   test('a record that is not JSON is left out of the list and said, and the other runs are listed', () => {
     made('r-listed');
-    plantRecord(ROOT, runKey('r-not-json'), '{ not json');
+    plantRun(ROOT, 'r-not-json', '{ not json');
     const said: string[] = [];
     try {
       const ids = store.runs.list((line) => said.push(line)).map((run) => run.id);
@@ -209,26 +209,26 @@ describe('whether a person called a run off: a pause, a hold and a record gone, 
 });
 
 /** One ask of each kind a person writes, with the key the tick reads it at and its reader's words for a record there that is not one. */
-const asksOfEachKind = (id: string) => {
-  const made: Array<{ asked: PersonRequest; key: string; stray: (text: string) => unknown }> = [
+const asksOfEachKind = () => {
+  const made: Array<{ asked: PersonRequest; name: string; stray: (text: string) => unknown }> = [
     {
       asked: { kind: 'retry', of: 'try', ask: { step: 'implement', try: 2, mode: 'fresh', message: 'again', at } },
-      key: askKey(id, { of: 'try', step: 'implement', n: 2 }),
+      name: askName({ of: 'try', step: 'implement', n: 2 }),
       stray: (text) => askIn(text, 'implement', 2),
     },
     {
       asked: { kind: 'retry', of: 'round', ask: { step: 'review', round: 3, at } },
-      key: askKey(id, { of: 'round', step: 'review', n: 3 }),
+      name: askName({ of: 'round', step: 'review', n: 3 }),
       stray: (text) => roundAskIn(text, 'review', 3),
     },
     {
       asked: { kind: 'approve', of: 'gate', ask: { step: 'implement', try: 1, at, message: 'yes' } },
-      key: askKey(id, { of: 'gate', step: 'implement', n: 1 }),
+      name: askName({ of: 'gate', step: 'implement', n: 1 }),
       stray: (text) => approvalIn(text, 'implement', 1),
     },
     {
       asked: { kind: 'approve', of: 'loop', ask: { step: 'review', try: 1, at, message: 'good enough' } },
-      key: askKey(id, { of: 'loop', step: 'review', n: 1 }),
+      name: askName({ of: 'loop', step: 'review', n: 1 }),
       stray: (text) => acceptanceIn(text, 'review', 1),
     },
   ];
@@ -237,11 +237,11 @@ const asksOfEachKind = (id: string) => {
 
 test('an ask of each kind is written at the key the tick reads it by, holding the ask alone, and answered where it is', () => {
   const run = made('r-write-asks');
-  for (const { asked, key } of asksOfEachKind(run.id)) {
+  for (const { asked, name } of asksOfEachKind()) {
     const n = asked.of === 'round' ? asked.ask.round : asked.of === 'base' ? asked.ask.merge.try : asked.ask.try;
-    assert.equal(store.asks.where(run.id, { of: asked.of, step: asked.ask.step, n }), key);
+    const key = store.asks.where(run.id, { of: asked.of, step: asked.ask.step, n });
     assert.deepEqual(store.asks.write(run.id, asked), { written: true, where: key });
-    assert.deepEqual(JSON.parse(recordText(ROOT, key) ?? ''), asked.ask, `${asked.of} is written as the ask alone`);
+    assert.deepEqual(JSON.parse(askText(ROOT, run.id, name) ?? ''), asked.ask, `${asked.of} is written as the ask alone`);
   }
   const read = store.asks.read(run.id);
   assert.equal(read.asks.length, 1);
@@ -254,37 +254,44 @@ test('a merge ask is written at its target and try, holding its loop, round, bas
   const run = made('r-write-merge');
   const merge = { target: 'implement', try: 3, onto: 'main', sha: 'a'.repeat(40) };
   const key = store.asks.where(run.id, { of: 'base', step: 'implement', n: 3 });
-  assert.equal(key, `${asksPrefix(run.id)}merge-implement-3`);
   assert.deepEqual(store.asks.write(run.id, { kind: 'refresh', of: 'base', ask: { step: 'review', round: 2, at, merge } }), {
     written: true,
     where: key,
   });
-  assert.deepEqual(JSON.parse(recordText(ROOT, key) ?? ''), { loop: 'review', round: 2, onto: 'main', sha: 'a'.repeat(40), at });
+  assert.deepEqual(JSON.parse(askText(ROOT, run.id, 'merge-implement-3') ?? ''), {
+    loop: 'review',
+    round: 2,
+    onto: 'main',
+    sha: 'a'.repeat(40),
+    at,
+  });
   assert.deepEqual(store.asks.read(run.id).rounds, [{ step: 'review', round: 2, at, merge }]);
 });
 
 test("an ask written where a record that is not one stands is refused with the tick's words for it, and leaves it as it was", () => {
   const run = made('r-write-stray');
-  for (const { asked, key, stray } of asksOfEachKind(run.id)) {
-    plantRecord(ROOT, key, 'not json');
+  for (const { asked, name, stray } of asksOfEachKind()) {
+    plantAsk(ROOT, run.id, name, 'not json');
     const words = stray('not json');
     assert.equal(typeof words, 'string');
+    const n = asked.of === 'round' ? asked.ask.round : asked.of === 'base' ? asked.ask.merge.try : asked.ask.try;
+    const key = store.asks.where(run.id, { of: asked.of, step: asked.ask.step, n });
     assert.deepEqual(store.asks.write(run.id, asked), { written: false, where: key, stray: words });
-    assert.equal(recordText(ROOT, key), 'not json');
+    assert.equal(askText(ROOT, run.id, name), 'not json');
   }
 });
 
 test('a record at an ask key that reads as no ask is held as a stray, and a take-back sets it aside with its text kept whole', () => {
   const run = made('r-back-stray');
-  for (const { asked, key } of asksOfEachKind(run.id)) {
+  for (const { asked, name } of asksOfEachKind()) {
     const n = asked.of === 'round' ? asked.ask.round : asked.of === 'base' ? asked.ask.merge.try : asked.ask.try;
     const askKeyed = { of: asked.of, step: asked.of === 'base' ? asked.ask.merge.target : asked.ask.step, n };
-    plantRecord(ROOT, key, 'not json');
+    plantAsk(ROOT, run.id, name, 'not json');
     assert.equal(store.asks.held(run.id, askKeyed), 'stray');
     const taken = store.asks.takeBack(run.id, askKeyed, { at });
     assert.equal(taken?.stray, true);
-    assert.equal(recordText(ROOT, key), undefined, 'nothing is left at the key');
-    assert.deepEqual(JSON.parse(recordText(ROOT, taken?.where ?? '') ?? ''), { stray: 'not json', takenBack: { at } });
+    assert.equal(askText(ROOT, run.id, name), undefined, 'nothing is left at the key');
+    assert.deepEqual(JSON.parse(askText(ROOT, run.id, `done/${name}`) ?? ''), { stray: 'not json', takenBack: { at } });
     assert.equal(store.asks.held(run.id, askKeyed), 'none');
     assert.equal(store.asks.write(run.id, asked).written, true, 'the ask is written once the stray is set aside');
   }
@@ -320,8 +327,8 @@ test("a run forgotten loses its record, its claim and its asks, key by key, then
     runMarkKey(run.id, 'pruned'),
     `runs/${run.id}/`,
   ]);
-  assert.deepEqual(keysUnder(ROOT, asksPrefix(run.id)), []);
-  assert.deepEqual(keysUnder(ROOT, runMarksPrefix(run.id)), [], 'no marker is left');
+  assert.deepEqual(askNames(ROOT, run.id), []);
+  assert.deepEqual(markerKeys(ROOT, run.id), [], 'no marker is left');
   assert.deepEqual(
     runFolderNames(ROOT).filter((name) => name === run.id || name.startsWith(`${run.id}.`)),
     [],
@@ -368,7 +375,7 @@ const fromCard = (id: string, card: string) => ({ ...aRun(id), from: { inbox: ca
 describe("a card's claim: a record at /registry/claims/<card>, written with its run in one transaction", () => {
   test('a run from a card writes its claim naming it, and no listing of runs, taken id or stamp reads it', () => {
     act(door.runs.create(fromCard('c-unread-run', 'c-unread')));
-    assert.deepEqual(JSON.parse(recordText(ROOT, claimKey('c-unread')) ?? ''), { run: 'c-unread-run' });
+    assert.deepEqual(JSON.parse(claimText(ROOT, 'c-unread') ?? ''), { run: 'c-unread-run' });
     assert.deepEqual(
       {
         listed: store.runs.list(() => {}).some((r) => r.id === 'c-unread'),
@@ -382,14 +389,14 @@ describe("a card's claim: a record at /registry/claims/<card>, written with its 
   test('REFUSED: the loser of a card leaves no record under its id, and the claim names the first run', () => {
     act(door.runs.create(fromCard('c-won', 'c-twice')));
     assert.deepEqual(act(door.runs.create(fromCard('c-lost', 'c-twice'))), { refused: 'Conflict' });
-    assert.equal(recordText(ROOT, runKey('c-lost')), undefined);
+    assert.equal(runText(ROOT, 'c-lost'), undefined);
     assert.equal(fs.existsSync(path.join(runsDir(ROOT), 'c-lost')), false);
-    assert.deepEqual(JSON.parse(recordText(ROOT, claimKey('c-twice')) ?? ''), { run: 'c-won' });
+    assert.deepEqual(JSON.parse(claimText(ROOT, 'c-twice') ?? ''), { run: 'c-won' });
   });
   test('a run forgotten takes its claim with it, so its card starts again', () => {
     act(door.runs.create(fromCard('c-again-1', 'c-again')));
     store.runs.forget('c-again-1');
-    assert.equal(recordText(ROOT, claimKey('c-again')), undefined);
+    assert.equal(claimText(ROOT, 'c-again'), undefined);
     assert.equal(act(door.runs.create(fromCard('c-again-2', 'c-again'))), undefined);
   });
 });
@@ -425,12 +432,9 @@ describe("a store's run files imported into its keyspace once, moved aside under
   test("a run's record, its asks, its claim and its marker become rows of its tables, and each file is moved aside", () => {
     const root = planted();
     assert.equal(imported(root), 4);
-    assert.equal(JSON.parse(recordText(root, runKey('i-run')) ?? '{}').id, 'i-run');
-    assert.deepEqual(keysUnder(root, asksPrefix('i-run')), [
-      `${asksPrefix('i-run')}approve-implement-1`,
-      `${asksPrefix('i-run')}done/retry-implement-1`,
-    ]);
-    assert.deepEqual(JSON.parse(recordText(root, claimKey('i-card')) ?? '{}'), { run: 'i-run' });
+    assert.equal(JSON.parse(runText(root, 'i-run') ?? '{}').id, 'i-run');
+    assert.deepEqual(askNames(root, 'i-run'), ['approve-implement-1', 'done/retry-implement-1']);
+    assert.deepEqual(JSON.parse(claimText(root, 'i-card') ?? '{}'), { run: 'i-run' });
     assert.deepEqual(filesUnder(path.join(root, 'imported')), [
       'runs/i-run.asks/approve-implement-1',
       'runs/i-run.asks/done/retry-implement-1',
@@ -451,8 +455,8 @@ describe("a store's run files imported into its keyspace once, moved aside under
     fs.writeFileSync(path.join(root, 'started', 'i-gone.json'), JSON.stringify({ run: 'i-nobody' }));
     fs.writeFileSync(path.join(root, 'started', 'i-other.json'), JSON.stringify({ run: 'i-run' }));
     assert.equal(imported(root), 4);
-    assert.equal(recordText(root, claimKey('i-gone')), undefined);
-    assert.equal(recordText(root, claimKey('i-other')), undefined);
+    assert.equal(claimText(root, 'i-gone'), undefined);
+    assert.equal(claimText(root, 'i-other'), undefined);
     assert.ok(fs.existsSync(path.join(root, 'imported', 'started', 'i-gone.json')));
     assert.ok(fs.existsSync(path.join(root, 'imported', 'started', 'i-other.json')));
   });
@@ -461,25 +465,21 @@ describe("a store's run files imported into its keyspace once, moved aside under
     fs.writeFileSync(path.join(root, 'runs', 'i-huge.json'), JSON.stringify({ ...aRun('i-huge'), brief: 'x'.repeat(RECORD_CEILING) }));
     assert.deepEqual(imported(root), { refused: 'Invalid' });
     assert.equal(fs.existsSync(path.join(root, 'imported')), false);
-    assert.equal(
-      act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => keyspace.get(runKey('i-run')))),
-      undefined,
-      'no record made: read off the keyspace without importing again',
+    assert.deepEqual(
+      act(
+        Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
+          keyspace.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE name = ?', ['i-run']),
+        ),
+      ),
+      [],
+      'no run row made: read off the keyspace without importing again',
     );
   });
   test('a key the keyspace already holds is never written over, and the file is still moved aside', () => {
     const root = planted();
-    act(
-      Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
-        keyspace.write(runKey('i-run'), {
-          verb: 'create',
-          expected: null,
-          value: JSON.stringify({ ...fromCard('i-run', 'i-card'), brief: 'kept' }),
-        }),
-      ),
-    );
+    plantRun(root, 'i-run', JSON.stringify({ ...fromCard('i-run', 'i-card'), brief: 'kept' }));
     imported(root);
-    assert.equal(JSON.parse(recordText(root, runKey('i-run')) ?? '{}').brief, 'kept');
+    assert.equal(JSON.parse(runText(root, 'i-run') ?? '{}').brief, 'kept');
     assert.ok(fs.existsSync(path.join(root, 'imported', 'runs', 'i-run.json')));
   });
   test('a file moved aside never lands over one moved before it', () => {
@@ -497,7 +497,7 @@ describe("a store's run files imported into its keyspace once, moved aside under
     fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'not json');
     imported(root);
     assert.equal(fs.readFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'utf8'), 'not json');
-    assert.equal(recordText(root, askKey('i-run', { of: 'try', step: 'implement', n: 2 })), undefined);
+    assert.equal(askText(root, 'i-run', askName({ of: 'try', step: 'implement', n: 2 })), undefined);
   });
   test('an ask that is JSON but no ask of the kind its name says stays where it is, so it never holds its name in the keyspace', () => {
     const root = planted();
@@ -505,9 +505,9 @@ describe("a store's run files imported into its keyspace once, moved aside under
     fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), stray);
     imported(root);
     assert.equal(fs.readFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'utf8'), stray);
-    assert.equal(recordText(root, askKey('i-run', { of: 'try', step: 'implement', n: 2 })), undefined);
+    assert.equal(askText(root, 'i-run', askName({ of: 'try', step: 'implement', n: 2 })), undefined);
     assert.ok(
-      recordText(root, askKey('i-run', { of: 'gate', step: 'implement', n: 1 })) !== undefined,
+      askText(root, 'i-run', askName({ of: 'gate', step: 'implement', n: 1 })) !== undefined,
       'and the asks that read are imported',
     );
   });
@@ -523,8 +523,8 @@ describe("what `nemia delete runs` and `nemia prune --artifacts` read of the sto
   test('every run id with a record is listed, read or not, and none from a forgetting marker alone', () => {
     const listed = () => store.runs.ids().filter((id) => id.startsWith('r-ids-')) satisfies string[];
     made('r-ids-read');
-    plantRecord(ROOT, runKey('r-ids-torn'), '{ "id": ');
-    plantRecord(ROOT, forgettingKey('r-ids-forgotten'), JSON.stringify({ run: 'r-ids-forgotten', taskIds: [] }));
+    plantRun(ROOT, 'r-ids-torn', '{ "id": ');
+    plantForgetting(ROOT, 'r-ids-forgotten', JSON.stringify({ run: 'r-ids-forgotten', taskIds: [] }));
     assert.deepEqual(listed(), ['r-ids-read', 'r-ids-torn']);
     assert.ok(!store.runs.list(() => {}).some((run) => run.id === 'r-ids-torn'), 'where list leaves the torn record out');
   });

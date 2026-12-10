@@ -11,7 +11,7 @@
  * in repositories no factory holds. No story leaves a run the tick of another would read: each passes only the runs it started.
  */
 import { frozenDir } from '../src/record/places.store.ts';
-import { askKeyOf, askNames, keysUnder, recordText, rewriteRun, runKey, runRecord, stepsOfRecord } from '../testing.ts';
+import { askNames, askText, rewriteRun, runIds, runRecord, runText, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -757,7 +757,7 @@ describe('a run given inputs', () => {
   });
   s.test('a run given none has no key on its record, no inputs directory, and a brief without the line', async () => {
     const plain = await stage.runPlaced(startRun({ brief: 'add a flag', repo, workflowDir: twoSteps(), isolate: false }));
-    const record = JSON.parse(recordText(ROOT, runKey(plain.id)) ?? '');
+    const record = JSON.parse(runText(ROOT, plain.id) ?? '');
     assert.equal(Object.hasOwn(record, 'inputs'), false);
     assert.equal(fs.existsSync(path.join(ROOT, 'runs', plain.id, 'inputs')), false, 'no inputs directory');
     await pass(plain.id);
@@ -779,7 +779,7 @@ describe('REFUSED at `nemia start`, before a run is written — exit 2, by kind 
     }
     fs.rmSync(path.join(noSchema, 'review.schema.json'));
   });
-  const runs = () => keysUnder(ROOT, '/registry/runs/').length;
+  const runs = () => runIds(ROOT).length;
   const given = fs.mkdtempSync(path.join(ROOT, 'given-'));
   const a = path.join(given, 'a', 'notes.md');
   const declaring = (respond: string) =>
@@ -949,7 +949,7 @@ describe('a blocked step asks questions in two fields, and is answered by their 
     const asks = askNames(ROOT, id)
       .filter((n) => !n.startsWith('done/'))
       .filter((f) => f !== 'done');
-    const ask = JSON.parse(recordText(ROOT, askKeyOf(id, asks[0])) ?? '');
+    const ask = JSON.parse(askText(ROOT, id, asks[0]) ?? '');
     const expected = answerText(
       [cut, where, when],
       [

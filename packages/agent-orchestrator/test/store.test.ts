@@ -10,19 +10,21 @@
  * records, and a difference throws (`verifyRest` in tick.verb.ts).
  */
 import {
-  askKeyOf,
   askNames,
-  dropRecord,
+  askText,
+  askWhere,
+  dropAsk,
+  dropRun,
+  freezeFolder,
   listRuns,
-  plantRecord,
+  markCancelled,
+  plantAsk,
+  plantRun,
   readAnswers,
   readAsks,
-  recordText,
-  runKey,
   runRecord,
   runsNow,
-  markCancelled,
-  freezeFolder,
+  runText,
 } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -125,7 +127,7 @@ const aRun = (id: string, steps: Run['steps']) =>
 
 /** What the daemon does to the run's json, and the only thing it does to it. */
 const writeRun = (run: Run) =>
-  plantRecord(ROOT, runKey(run.id), JSON.stringify({ ...run, stepsFiles: run.stepsFiles ?? freezeFolder(ROOT, run.workflowDir) }, null, 2));
+  plantRun(ROOT, run.id, JSON.stringify({ ...run, stepsFiles: run.stepsFiles ?? freezeFolder(ROOT, run.workflowDir) }, null, 2));
 
 /**
  * Just enough engine: what each task is doing, how it signed off if it did, and a `file` the test
@@ -240,14 +242,14 @@ test("REFUSED at shipped defaults: a run is never started under an id the store 
   assert.notEqual(second.id, first.id, "the id drawn again: the first run's record has it");
 
   const runs = path.join(ROOT, 'runs');
-  dropRecord(ROOT, runKey(first.id));
+  dropRun(ROOT, first.id);
   fs.rmSync(path.join(runs, first.id), { recursive: true, force: true });
-  plantRecord(ROOT, askKeyOf(first.id, 'retry-implement-2'), '{}');
+  plantAsk(ROOT, first.id, 'retry-implement-2', '{}');
   draws = 0;
   const third = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
   assert.notEqual(third.id, first.id, 'drawn again: the asks its record left have the id');
 
-  dropRecord(ROOT, askKeyOf(first.id, 'retry-implement-2'));
+  dropAsk(ROOT, first.id, 'retry-implement-2');
   fs.mkdirSync(path.join(runs, first.id));
   draws = 0;
   const fourth = await runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: WORKFLOW, isolate: false }));
@@ -537,8 +539,8 @@ test('a pass that filed try 2 and died before writing the run down is adopted, n
 
 test('an ask file the run cannot read is not honoured, and not touched: the pass says so, and files nothing', async () => {
   const { run, e, filings } = await throughCheck('check: npm test', 'failed', 1);
-  plantRecord(ROOT, askKeyOf(run.id, 'retry-implement-2'), 'try harder');
-  plantRecord(ROOT, askKeyOf(run.id, 'retry-review-2'), JSON.stringify({ mode: 'harder' }));
+  plantAsk(ROOT, run.id, 'retry-implement-2', 'try harder');
+  plantAsk(ROOT, run.id, 'retry-review-2', JSON.stringify({ mode: 'harder' }));
   const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
   assert.deepEqual(pass.tried, []);
   assert.ok(
@@ -659,7 +661,8 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   await toReview(b, run.id, 3, true);
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, run.id)))).filed, [], 'at the cap, nothing after the loop');
 
-  const { file } = await runWith(b.e, acceptRun(run.id, undefined, ENOUGH));
+  await runWith(b.e, acceptRun(run.id, undefined, ENOUGH));
+  const [accepted = ''] = askNames(ROOT, run.id).filter((name) => name.startsWith('accept-'));
   const early = await refusal(runWith(b.e, roundRun(run.id)));
   assert.match(
     early,
@@ -680,7 +683,7 @@ test('an acceptance a tick has acted on is not a file to delete: the round refus
   );
   assert.doesNotMatch(late, /take that acceptance back|--off/, 'and does not send them to take it back');
 
-  dropRecord(ROOT, file);
+  dropAsk(ROOT, run.id, accepted);
   assert.equal(
     runRecord(ROOT, run.id).acceptances,
     undefined,
@@ -746,7 +749,7 @@ test('REFUSED at read: an ask file whose message is not text, is empty, or rides
       'it carries a message and asks for a recheck, which files no session to read it',
     ],
   } as const;
-  for (const [name, [held]] of Object.entries(refused)) plantRecord(ROOT, askKeyOf(run.id, name), JSON.stringify(held));
+  for (const [name, [held]] of Object.entries(refused)) plantAsk(ROOT, run.id, name, JSON.stringify(held));
   const pass = await runWith(e, advanceRun(runRecord(ROOT, run.id)));
   assert.deepEqual(pass.tried, []);
   for (const [name, [, why]] of Object.entries(refused)) {
@@ -762,9 +765,9 @@ test('REFUSED at read: an ask file whose message is not text, is empty, or rides
   assert.deepEqual([readAsks(ROOT, run.id).asks, readAnswers(ROOT, run.id)], [[], []]);
   assert.equal(filings.length, 2);
 
-  for (const name of Object.keys(refused)) dropRecord(ROOT, askKeyOf(run.id, name));
+  for (const name of Object.keys(refused)) dropAsk(ROOT, run.id, name);
   const legacy = { step: 'implement', try: 2, mode: 'recheck', at };
-  plantRecord(ROOT, askKeyOf(run.id, 'retry-implement-2'), `${JSON.stringify(legacy, null, 2)}\n`);
+  plantAsk(ROOT, run.id, 'retry-implement-2', `${JSON.stringify(legacy, null, 2)}\n`);
   assert.deepEqual(
     readAsks(ROOT, run.id),
     { asks: [legacy], rounds: [], notes: [] },
@@ -811,8 +814,8 @@ const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 test("REFUSED by name at shipped defaults: a file at an ask's name that is not an ask — `nemia retry` and `nemia retry --round` name it and say to take it back, never to wait for an ask no pass honours", async () => {
   const { run, e, filings } = await throughCheck('check: npm test', 'failed', 1);
-  const file = askKeyOf(run.id, 'retry-implement-2');
-  plantRecord(ROOT, file, '{}');
+  const file = askWhere(ROOT, run.id, { of: 'try', step: 'implement', n: 2 });
+  plantAsk(ROOT, run.id, 'retry-implement-2', '{}');
   assert.equal((await runWith(e, list(e, runRecord(ROOT, run.id)))).steps[0].note, undefined, '`nemia get runs` shows nothing asked');
   assert.deepEqual((await runWith(e, advanceRun(runRecord(ROOT, run.id)))).tried, [], 'and no pass honours it');
   await assert.rejects(
@@ -824,9 +827,9 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
       ),
     ),
   );
-  assert.equal(recordText(ROOT, file), '{}', 'not written over');
+  assert.equal(askText(ROOT, run.id, 'retry-implement-2'), '{}', 'not written over');
   assert.equal(filings.length, 2);
-  dropRecord(ROOT, file);
+  dropAsk(ROOT, run.id, 'retry-implement-2');
   await runWith(e, retryRun(run.id, 'implement', { mode: 'continue' }));
   assert.deepEqual(
     (await runWith(e, advanceRun(runRecord(ROOT, run.id)))).tried,
@@ -839,8 +842,8 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
   await runWith(b.e, advanceRun(runRecord(ROOT, looping.id)));
   await toReview(b, looping.id, 1, true);
   assert.deepEqual((await runWith(b.e, advanceRun(runRecord(ROOT, looping.id)))).looped, [], 'out of rounds, on the first');
-  const roundFile = askKeyOf(looping.id, 'round-review-2');
-  plantRecord(ROOT, roundFile, '[]');
+  const roundFile = askWhere(ROOT, looping.id, { of: 'round', step: 'review', n: 2 });
+  plantAsk(ROOT, looping.id, 'round-review-2', '[]');
   await assert.rejects(
     runWith(b.e, roundRun(looping.id)),
     refusedWith(
@@ -849,7 +852,7 @@ test("REFUSED by name at shipped defaults: a file at an ask's name that is not a
       ),
     ),
   );
-  assert.equal(recordText(ROOT, roundFile), '[]');
+  assert.equal(askText(ROOT, looping.id, 'round-review-2'), '[]');
 });
 
 test('a step whose harness blocked its session says what the harness waits for — on `nemia get runs` and in its decision, read afresh each pass', async () => {
@@ -941,7 +944,7 @@ test('REFUSED at shipped defaults: a pass that read a run before `nemia delete r
   const after = await pass;
   assert.equal(after.status, 'succeeded');
   assert.ok(after.run.tips, "the pass after it finished had its branch's tip to write");
-  assert.ok(recordText(ROOT, runKey(p.run.id)) === undefined, 'and did not write them into a record it made again');
+  assert.ok(runText(ROOT, p.run.id) === undefined, 'and did not write them into a record it made again');
   assert.deepEqual(
     listRuns(ROOT).filter((r) => r.id === p.run.id),
     [],

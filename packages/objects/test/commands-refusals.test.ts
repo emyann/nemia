@@ -308,3 +308,15 @@ test('REFUSED: the retired `say --as` and `chat speakers|allow|disallow`, each n
   assert.equal(retiredIn(['say', 'r-1', 'impl', 'hi']), undefined);
   assert.ok(![...RETIRED_COMMANDS.keys()].some((name) => COMMAND_WORDS.some((w) => w.name === name)), 'no retired name is a command');
 });
+
+test('REFUSED: nemia condition --unblock with a word that is none of the three, and beside a status that is not False', () => {
+  const line = ['r-1', 'implement', 'ci'];
+  names(refusedBy('condition', [...line, '--status', 'False', '--unblock', 'later']), '--unblock', 'recheck', 'retry', 'person');
+  names(refusedBy('condition', [...line, '--status', 'True', '--unblock', 'person']), '--unblock', '--status False');
+  for (const unblock of ['recheck', 'retry', 'person'])
+    assert.equal(
+      refusedBy('condition', [...line, '--status', 'False', '--unblock', unblock]),
+      null,
+      `--unblock ${unblock} beside False is taken`,
+    );
+});

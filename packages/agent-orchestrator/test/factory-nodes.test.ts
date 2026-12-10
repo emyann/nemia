@@ -3,7 +3,7 @@
  * `Invalid`, exit 2, naming the node and the attach that offers it. The rest of what a start in a factory refuses is
  * `factory-start.test.ts`'s. The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { clearFactories, runFolderNames, keysUnder, addFactoryAt, attachWorkflowAt } from '../testing.ts';
+import { addFactoryAt, attachWorkflowAt, clearFactories, runFolderNames, runIds } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -20,7 +20,7 @@ const ENV: Record<string, string | undefined> = { ...process.env, WF_ROOT: ROOT,
 const stage = staged({ runWith: runEngine, main: told, engineOf, env: ENV });
 
 /** The runs written under the store: none after a refusal. */
-const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];
+const runsWritten = () => [...runFolderNames(ROOT), ...runIds(ROOT)] satisfies string[];
 
 describe('a workflow node whose workflow the factory does not offer refuses the start, and a node it offers does not', () => {
   let repo!: string;

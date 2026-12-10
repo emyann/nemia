@@ -5,7 +5,7 @@
  *
  * Walked through the real engine over journals this file writes, and the git place. Its store is at `root`, given as `ENV`.
  */
-import { plantFactory, plantRecord, runKey, runsNow, plantMarker, keepSteps } from '../../testing.ts';
+import { keepSteps, plantFactory, plantMarker, plantRun, runsNow } from '../../testing.ts';
 import { describe, test } from 'vitest';
 import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -132,9 +132,9 @@ const FACTORY = 'radiused';
 function writeRun(run: { id: string; repo: string; baseRef: string } & Record<string, unknown>) {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   plantFactory(root, FACTORY, JSON.stringify({ volumes: [], workflows: [], hires: {}, schedules: {}, radius: RADIUS }));
-  plantRecord(
+  plantRun(
     root,
-    runKey(run.id),
+    run.id,
     JSON.stringify({
       workspace: run.repo,
       branch: 'main',

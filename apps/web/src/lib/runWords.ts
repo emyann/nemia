@@ -8,10 +8,12 @@ import { format, formatDistanceStrict, isSameDay, isSameYear } from 'date-fns';
 import type { RunView } from './api/judged.ts';
 import type { NowStands } from '../../contracts/now-chip.contract.ts';
 import { chipTone, nowStandsOf, type ChipTone } from './nowChip.ts';
-import { actorWords, type WaitOn } from 'objects';
+import { actorWords, type CheckUnblock, type WaitOn } from 'objects';
 import { stepState, waitsOnPerson, type StepState } from './status.ts';
 import { timeOfDay, unreadable, UNREADABLE, zoneOf } from './timeOfDay.ts';
 import { durationWords } from './duration.ts';
+import { failedCheckOf, failedInputOf } from './failedCheck.ts';
+import type { CheckCause } from '../../contracts/failed-check.contract.ts';
 import { ANY_WAIT, NOW_WORDS, OPENS, PERSON, RUN_WAITS, stateWordsOf, type Wait as Waited } from './words.ts';
 
 /** Every kind of wait on a person the page has a sentence for. */
@@ -52,7 +54,8 @@ export const waitKindOf: Record<StepState, WaitKind | null> = {
 };
 
 /** A step of a row as the words read it: its name, its codes, and its check's verdict. */
-type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'>;
+type CodedStep = Pick<RunView['steps'][number], 'name' | 'phase' | 'reason' | 'on' | 'via' | 'verdict'> &
+  Partial<Pick<RunView['steps'][number], 'check'>>;
 
 /** What the words read of a row of the light answer: of each step its name and its codes, and of the run who it waits on. */
 type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waitingOnYou'> & { steps: ReadonlyArray<CodedStep> };
@@ -60,8 +63,11 @@ type WaitingRow = Pick<RunView, 'cancelledAt' | 'holding' | 'waiting' | 'waiting
 /** A row whose button is worded: a `WaitingRow` that says of each step the task of its work too, none for a step not filed yet. */
 type OpenedRow = WaitingRow & { steps: ReadonlyArray<CodedStep & Pick<RunView['steps'][number], 'taskId'>> };
 
-/** A wait: its kind, the step that waits, none for a wait of the run's own, and how many of the run's steps are done. */
-type Wait = Waited & { kind: WaitKind };
+/**
+ * A wait: its kind, the step that waits, none for a wait of the run's own, how many of the run's steps are done and, for a wait on a
+ * check, the failed check the card names and what the store says unblocks it (null for every other kind).
+ */
+type Wait = Waited & { kind: WaitKind; unblock: CheckUnblock | null };
 
 /**
  * The kind of wait a step is on its row: its state's (`waitKindOf`), but `unfinished` where its check did not finish (its verdict's
@@ -83,12 +89,15 @@ const stateOn = (row: WaitingRow, step: CodedStep) => stepState(step, Boolean(ro
  */
 export function waitOf(row: WaitingRow) {
   const done = row.steps.filter((step) => ['verified', 'unverified'].includes(stateOn(row, step))).length;
-  if (row.holding?.waitingOnYou) return { kind: 'hold', step: null, done } satisfies Wait | null;
+  if (row.holding?.waitingOnYou) return { kind: 'hold', step: null, done, unblock: null } satisfies Wait | null;
   for (const step of row.steps) {
     const kind = kindOn(row, step);
-    if (kind && row.waitingOnYou.includes(step.name)) return { kind, step: step.name, done } satisfies Wait | null;
+    if (kind && row.waitingOnYou.includes(step.name)) {
+      const failed = kind === 'check' || kind === 'unfinished' ? failedCheckOf(failedInputOf(step.check ?? null)) : null;
+      return { kind, step: step.name, done, failed, unblock: failed?.move ?? null } satisfies Wait | null;
+    }
   }
-  return (row.waiting?.waitingOnYou ? { kind: 'after', step: null, done } : null) satisfies Wait | null;
+  return (row.waiting?.waitingOnYou ? { kind: 'after', step: null, done, unblock: null } : null) satisfies Wait | null;
 }
 
 /**
@@ -164,6 +173,8 @@ export type Now = {
   tone: ChipTone;
   budget: { spent: number; cap: number; capSaid: string; over: boolean } | null;
   words: NowPart[];
+  /** Whose failure a waiting check's is, null where the run waits on no failed check (`failedCheckOf`). */
+  cause: { word: CheckCause; said: string } | null;
 };
 
 /** A row as NOW reads it: its wait, and of each step its codes, its frozen spec, its current try, its budget and what it spent. */
@@ -280,6 +291,7 @@ export function nowOf(row: NowRow) {
     tone: chipTone({ stands, yours }),
     budget: step.budget ? { spent: step.spent?.usd ?? 0, cap: step.budget.usd, capSaid: step.budget.said, over: step.budget.over } : null,
     words: asked ? askedWords(row, wait, drawn) : waitWords(row, stands, drawn.state, drawn.on),
+    cause: wait?.failed ? { word: wait.failed.word, said: `${wait.failed.check}: ${wait.failed.whole}` } : null,
   };
 }
 

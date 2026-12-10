@@ -6,12 +6,16 @@
 # is refused by tools/guards/test/ci-workflow.test.ts, not by this comment.
 name: ci
 
-# A pull request is tested by pull_request, which runs the fork's code against a token that can only read. The sibling trigger that
-# would run it against a writable token is named nowhere in this file, and ci-workflow.test.ts refuses the word anywhere in its text.
+# A merge group, which GitHub's merge queue builds to test a pull request on the base before it merges, is tested by merge_group, which
+# the required ci context must report on. A pull request is tested by pull_request, which runs the fork's code against a token that can
+# only read. The sibling trigger that would run it against a writable token is named nowhere in this file, and ci-workflow.test.ts
+# refuses the word anywhere in its text.
 on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 # Nothing here writes to the repository: the token reads the code and no more.
@@ -22,7 +26,8 @@ permissions:
 # failure, so cancelling main's run would leave a landed commit red without having been tested. cancel-in-progress alone does not hold
 # that: GitHub keeps at most one run pending per group and cancels the older pending one whatever it says, so when three pushes reach
 # main close together the middle one's run is cancelled before it starts, and a re-run of an older commit cancels the newest pending run
-# (2026-11-13, run 43518000520). So main's group names the commit, and no run on main waits behind another; a branch's names its ref.
+# (2026-11-13, run 43518000520). So main's group names the commit, and no run on main waits behind another; a branch's names its ref, and so does a merge
+# group's: its ref is its own (gh-readonly-queue/...), so no merge group's run cancels another's.
 concurrency:
   group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -36,12 +41,12 @@ concurrency:
 # step's bound stays under its job's, or the job's fires first and names no step. ci-workflow.test.ts refuses a job or a network step
 # without a bound.
 #
-# Every job but the gate and gitleaks runs its work only when the push or the pull request reached what it checks, which
+# Every job but the gate and gitleaks runs its work only when the push, the pull request or the merge group reached what it checks, which
 # tools/guards/due.ts decides from turbo's inputs and graph, or from its own table where a job runs no turbo task; a path every job runs
 # on (the lockfile, turbo.json, this file, due.ts), a path no job claims, a dispatch, a first push and a range git cannot resolve are
 # due everywhere. Measured on PR #1030 (2026-11-19): five docs files waited 44 minutes on three runs of every job. Each job checks out
-# the whole history (due.ts diffs from the commit before this push, or the pull request's base, which the shallow default has not, and
-# a range git cannot resolve runs everything), sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
+# the whole history (due.ts diffs from the commit before this push, the pull request's base, or the merge group's base sha to its head,
+# which the shallow default has not, and a range git cannot resolve runs everything), sets up node, and asks due.ts before npm ci, which a job that is not due never pays for.
 # Every later step is conditioned on that answer, or runs on failure() alone: a skipped step leaves the job success, so the gate's
 # whitelist below stands, and due.ts writes a line to the run's summary saying which ran and why. A workflow-level paths: would skip
 # the whole of ci, the gate with it, and its required context would never report; a job-level if: cannot reach a matrix leg.
@@ -95,6 +100,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
           LEG: ${{ matrix.workspace }}
         run: node tools/guards/due.ts test
@@ -109,13 +116,13 @@ jobs:
       # The floor's legs run on main alone. A pull request runs its suites on the line's latest, and the push to main that lands it
       # runs them on both: over 400 ci runs (2026-11-12 to 11-14) the two versions disagreed twice, both times the latest failing where
       # the floor passed, never the floor alone, while the floor's legs were a third of a push's runner time, and under load a run's
-      # wall time was its wait for a runner. A floor's leg on a pull request says so and runs nothing; main's ci, which the landing
+      # wall time was its wait for a runner. A floor's leg on a pull request or a merge group says so and runs nothing; main's ci, which the landing
       # waits on, is where a failure of the floor alone is read.
       - name: The floor's suite is main's to run
-        if: steps.due.outputs.due == 'true' && (matrix.node == '24.16.0' && github.event_name == 'pull_request')
-        run: echo "node ${{ matrix.node }} is the floor engines.node claims. Its legs run on a push to main, not on a pull request - this leg ran no suite."
+        if: steps.due.outputs.due == 'true' && (matrix.node == '24.16.0' && (github.event_name == 'pull_request' || github.event_name == 'merge_group'))
+        run: echo "node ${{ matrix.node }} is the floor engines.node claims. Its legs run on a push to main, not on a pull request or a merge group - this leg ran no suite."
       - run: npm ci
-        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || github.event_name != 'pull_request')
+        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
         timeout-minutes: 10
       # Both runs pass --force: turbo.json hashes no environment (envMode loose passes it through without hashing it, WF_TEST_SHARD as
       # well as TZ), so without it the second run replays the first from the cache and the second timezone is never tested.
@@ -124,7 +131,7 @@ jobs:
       # one turbo command serves every leg, sharded or not. On the orchestrator's four legs it reads 1/2 or 2/2 and the hole expands
       # to --shard=<i>/2; on every other leg it is empty, the hole expands to nothing and that package's suite runs whole.
       - name: test under TZ=UTC
-        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || github.event_name != 'pull_request')
+        if: steps.due.outputs.due == 'true' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group'))
         run: npx turbo run test --force --filter=${{ matrix.workspace }}
         env:
           TZ: UTC
@@ -135,7 +142,7 @@ jobs:
       # the eight that are not the web's came to 21 runner-minutes a push for a zone no code of theirs can read. A workspace that grows
       # a local-time read needs its second zone back here.
       - name: test under TZ=America/New_York
-        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'web' && (matrix.node != '24.16.0' || github.event_name != 'pull_request'))
+        if: steps.due.outputs.due == 'true' && (matrix.workspace == 'web' && (matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')))
         run: npx turbo run test --force --filter=${{ matrix.workspace }}
         env:
           TZ: America/New_York
@@ -159,6 +166,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts lint
       - run: npm ci
@@ -185,6 +194,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts typecheck
       - run: npm ci
@@ -231,6 +242,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
           LEG: ${{ matrix.leg }}
         run: node tools/guards/due.ts contracts
@@ -281,6 +294,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts e2e
       - run: npm ci
@@ -365,6 +380,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts e2e-look
       - run: npm ci
@@ -402,7 +419,7 @@ jobs:
 
   e2e-stories:
     # Every story in Chromium through Vitest (npm run stories, from apps/web): its render, its play function, axe and its approved
-    # picture (apps/web/test/approved), beside e2e-look, which runs the look's tests. It reads no static build: the stories' Vitest
+    # picture (apps/web/test/approved), or its candidate (apps/web/test/candidates) where the branch holds one, beside e2e-look, which runs the look's tests. It reads no static build: the stories' Vitest
     # serves them from Vite. Under CI it runs one story file a core, as many as the runner reports (storiesWorkersOf,
     # apps/web/.storybook/workers.ts), on a runner that runs nothing else, and says the bound in its log; 307 s one file at a time
     # (Actions run 44995965960, 2026-11-22). Bounded at 20, above its Chromium install's 15 on a cache miss.
@@ -426,6 +443,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts e2e-stories
       - run: npm ci
@@ -457,7 +476,7 @@ jobs:
         timeout-minutes: 15
         working-directory: apps/web
       - name: Run every story
-        # Each compared against its approved picture, the runner being the pinned place, Ubuntu 24.04 and the lockfile's Chromium
+        # Each compared against its candidate where the branch holds one, else its approved picture, the runner being the pinned place, Ubuntu 24.04 and the lockfile's Chromium
         # (apps/web/test/e2e/stories/pinned.ts), as on the server a step draws them on.
         if: steps.due.outputs.due == 'true'
         run: npm run stories
@@ -493,6 +512,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts build
       - run: npm ci
@@ -670,8 +691,12 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
         run: |
-          if [ -n "$BASE" ]; then
+          if [ -n "$GROUP_BASE" ]; then
+            range="$GROUP_BASE..$GROUP_HEAD"
+          elif [ -n "$BASE" ]; then
             range="$BASE..$HEAD_SHA"
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
             range="$BEFORE..$GITHUB_SHA"
@@ -718,6 +743,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts design-system
       - run: npm ci
@@ -784,6 +811,8 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
         run: node tools/guards/due.ts guards
       - run: npm ci
@@ -805,7 +834,7 @@ jobs:
     # A dispatched run — the release workflow's, on the release pull request's head — also posts the ci context as a commit status. Its
     # check runs belong to a check suite no pull request is linked to, so the pull request never counts them; a status belongs to the
     # commit, and one posted with this token is set by GitHub Actions, the app branch protection pins. This job alone may write one,
-    # and on a push or a pull request it posts none: there the check run counts. tools/guards/test/ci-workflow.test.ts holds the lines.
+    # and on a push, a pull request or a merge group it posts none: there the check run counts. tools/guards/test/ci-workflow.test.ts holds the lines.
     permissions:
       statuses: write
     steps:

@@ -6,7 +6,7 @@
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `own-step`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`).
  */
-import { CONDITION_WORDS, WRITTEN_CONDITION_STATUSES } from 'objects';
+import { CHECK_UNBLOCKS, CONDITION_WORDS, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -56,6 +56,22 @@ const programWrites = Effect.fnUntraced(function* (caller: ConditionInput['calle
   return declaredWrites(yield* listedAt(yield* StoreRoot), caller.factory, caller.agent);
 });
 
+/** Refuses an `--unblock` written beside a status that is not False, naming the form that is taken. */
+const unblockAllowed = ({
+  runId,
+  step,
+  condition,
+  status,
+  unblock,
+}: Pick<ConditionInput, 'runId' | 'step' | 'condition' | 'status' | 'unblock'>) =>
+  unblock !== undefined && status !== 'False'
+    ? Effect.fail(
+        new Invalid({
+          message: `--unblock says who unblocks a False, and here the status is ${status}. Write --status False, or leave --unblock out: nemia condition ${runId} ${step} ${condition} --status False --unblock ${unblock}.`,
+        }),
+      )
+    : Effect.void;
+
 /**
  * What `nemia condition` takes: the run, the step, the condition's name, its status, the try it speaks of and the writer's words, and the
  * caller the request is, which the api reads off the request's token: required, so no path takes the person by default.
@@ -67,6 +83,7 @@ export const ConditionInput = Schema.Struct({
   status: Schema.Literals(WRITTEN_CONDITION_STATUSES),
   try: Schema.Finite,
   message: Schema.String,
+  unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
   caller: ConditionCaller,
 });
 export type ConditionInput = typeof ConditionInput.Type;
@@ -82,12 +99,13 @@ export const CONDITION: Served<
     at: string;
     transitionedAt: string;
     by: string | null;
+    unblock?: (typeof CHECK_UNBLOCKS)[number];
   },
   ConditionInput
 > = {
   ...CONDITION_WORDS,
   input: ConditionInput,
-  handler: Effect.fnUntraced(function* ({ runId, step, condition, status, try: n, message, caller }: ConditionInput) {
+  handler: Effect.fnUntraced(function* ({ runId, step, condition, status, try: n, message, unblock, caller }: ConditionInput) {
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
@@ -109,6 +127,7 @@ export const CONDITION: Served<
       { run: runId, step, condition, try: n },
       { waitsOn, currentTry },
     );
+    yield* unblockAllowed({ runId, step, condition, status, unblock });
     if (refused === 'own-step')
       return yield* Effect.fail(
         new Forbidden({
@@ -143,6 +162,7 @@ export const CONDITION: Served<
       message,
       at: new Date().toISOString(),
       by: caller.kind === 'agent' ? caller.agent : null,
+      ...(unblock === undefined ? {} : { unblock }),
     });
   }),
 };

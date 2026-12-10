@@ -62,6 +62,15 @@ function Opened({ run, step, said, onClose }: { run: string; step: string; said:
   );
 }
 
+/** The data mark a card's button carries, by what it does: `data-approve`, `data-answer`, `data-recheck`, `data-retry`, `data-fix`. */
+function markOf({ verb, step }: Action) {
+  if (verb === 'approve') return { 'data-approve': step };
+  if (verb === 'answer') return { 'data-answer': step };
+  if (verb === 'recheck') return { 'data-recheck': step };
+  if (verb === 'retry') return { 'data-retry': step };
+  return { 'data-fix': step };
+}
+
 /**
  * A waiting card's button, `action`: its verb alone on its face, Approve or Answer, whatever the step's name, and the verb with the step
  * as its name and its hover (`WAIT_ACTIONS`); and the modal it opens, named so too: the step's part at M, as the run's page draws it.
@@ -77,7 +86,7 @@ export function WaitAction({ run, action }: { run: { id: string }; action: Actio
   const close = () => setOpen(false);
   const { face, named } = WAIT_ACTIONS[action.verb];
   const said = named(action.step);
-  const marked = action.verb === 'approve' ? { 'data-approve': action.step } : { 'data-answer': action.step };
+  const marked = markOf(action);
   return (
     <>
       <span title={said} className="inline-flex">

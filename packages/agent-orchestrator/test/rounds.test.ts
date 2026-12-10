@@ -10,7 +10,7 @@
  * The store is the file's own, at `ROOT`, given as `ENV`, with `WF_DEFAULT_FACTORY_STARTS` on it: its runs start
  * in repositories no factory holds.
  */
-import { askKeyOf, askNames, dropRecord, plantRecord, recordText, runKey, runRecord, markCancelled } from '../testing.ts';
+import { askNames, askText, dropAsk, markCancelled, plantAsk, runRecord, runText } from '../testing.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -298,8 +298,8 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.deepEqual((closeouts.review as { output?: object }).output, { findings: FOUND, again: true }, 'the last findings');
   });
   s.test('a round ask file the run cannot read is not honoured, and not touched: the pass says so, and files nothing', async () => {
-    plantRecord(ROOT, askKeyOf(id, 'round-review-4'), 'once more, please');
-    plantRecord(ROOT, askKeyOf(id, 'round-review-5'), '[]');
+    plantAsk(ROOT, id, 'round-review-4', 'once more, please');
+    plantAsk(ROOT, id, 'round-review-5', '[]');
     const filed = stage.board().filings.length;
     const pass = await tick(id);
     assert.deepEqual(pass.looped, []);
@@ -309,18 +309,16 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.deepEqual(asksOf(id, 'round'), ['round-review-4', 'round-review-5']);
     assert.equal(stage.board().filings.length, filed);
     assert.equal((await over(takeBackAsk(id, 'round', 'review'))).stray, true, 'the stray at the next round is taken back, kept as it was');
-    dropRecord(ROOT, askKeyOf(id, 'round-review-5'));
+    dropAsk(ROOT, id, 'round-review-5');
   });
-  let file = '';
   s.test('`nemia retry --round` takes it once more, once: the ask written whole, and no record', async () => {
     const { hints } = await typedOn(['retry', id, 'review', '--round']);
-    file = askKeyOf(id, 'round-review-4');
     assert.deepEqual(
-      [recordText(ROOT, file) !== undefined, hints],
+      [askText(ROOT, id, 'round-review-4') !== undefined, hints],
       [true, []],
       'the ask `nemia round` wrote, and no hint: this is the spelling to type',
     );
-    const ask = JSON.parse(recordText(ROOT, file) ?? '');
+    const ask = JSON.parse(askText(ROOT, id, 'round-review-4') ?? '');
     assert.deepEqual([ask.step, ask.round, ask.budget, taskOf(id, 'implement')], ['review', 4, undefined, `${id}-implement-try4`]);
     assert.deepEqual(asksOf(id, 'round'), ['round-review-4'], "a person's once more is an ask, written whole");
     await assert.rejects(over(roundRun(id)), refusedAs('Conflict', "round 4 of review's loop is already asked for"));
@@ -331,11 +329,11 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.match(specOf(`${id}-implement-try5`).brief, /^## Round 4, past rounds: 3\n/);
     assert.equal(specOf(`${id}-implement-try5`).priority, ASKED_PRIORITY, "a person's round: the turn they wait on goes first");
     assert.deepEqual(asksOf(id, 'round'), [], 'consumed');
-    assert.ok(recordText(ROOT, askKeyOf(id, 'done/round-review-4')) !== undefined, 'moved whole');
+    assert.ok(askText(ROOT, id, 'done/round-review-4') !== undefined, 'moved whole');
     await assert.rejects(over(roundRun(id)), refusedAs('Conflict', "round 4 of review's loop is still running"));
   });
   s.test('an ask a pass filed and wrote down, then died before moving, is spent: it files nothing', async () => {
-    plantRecord(ROOT, file, recordText(ROOT, askKeyOf(id, 'done/round-review-4')) ?? '');
+    plantAsk(ROOT, id, 'round-review-4', askText(ROOT, id, 'done/round-review-4') ?? '');
     const again = await tick(id);
     assert.deepEqual([again.looped, again.filed, asksOf(id, 'round')], [[], [], []]);
     assert.equal(stage.board().filings.filter((f) => f === `${id}-implement-try5`).length, 1);
@@ -343,7 +341,6 @@ describe('three rounds, then a person accepts the work as it stands', () => {
   s.test('an acceptance file the run cannot read is not honoured, and not touched: the loop is still out of rounds', async () => {
     await toReview(id, true);
     assert.deepEqual((await tick(id)).filed, [], 'round 4 asks again, past its cap: nothing after the loop');
-    const accept = askKeyOf(id, 'accept-review-4');
     const bad = [
       ['{ not json', 'unreadable'],
       ['[]', 'not an acceptance nemia approve wrote'],
@@ -352,29 +349,32 @@ describe('three rounds, then a person accepts the work as it stands', () => {
       ['{"at":"2026-09-20T14:05:00.000Z","message":"  "}', 'its message is empty'],
     ] as const;
     for (const [written, why] of bad) {
-      plantRecord(ROOT, accept, written);
+      plantAsk(ROOT, id, 'accept-review-4', written);
       const pass = await tick(id);
       assert.deepEqual([pass.filed, pass.status], [[], 'waiting'], written);
       assert.ok(
         pass.notes.some((n) => n.includes(why)),
         `${written}: ${pass.notes.join(' | ')}`,
       );
-      assert.equal(recordText(ROOT, accept) ?? '', written, 'not touched');
+      assert.equal(askText(ROOT, id, 'accept-review-4') ?? '', written, 'not touched');
       assert.equal((await over(list(stage.board().e, runRecord(ROOT, id)))).steps[1].message, 'rounds exhausted');
     }
     await typedOn(['approve', id, 'review', '--off']);
-    assert.equal(recordText(ROOT, accept), undefined, 'the stray is taken back by `nemia approve --off`, set aside as it was');
+    assert.equal(askText(ROOT, id, 'accept-review-4'), undefined, 'the stray is taken back by `nemia approve --off`, set aside as it was');
   });
   let at = '';
   s.test(
     "`nemia approve` of the loop out of rounds ends it on a person's word, refused without `--message`: the acceptance written whole, beside the asks, and no record; the former `nemia accept` still runs as it",
     async () => {
-      const accepted = askKeyOf(id, 'accept-review-4');
       await assert.rejects(typedOn(['approve', id, 'review']), refusedAs('Invalid', '--message'));
       assert.deepEqual(asksOf(id, 'accept'), [], 'refused without your words: nothing written');
       const { hints } = await typedOn(['approve', id, 'review', '--message', ENOUGH]);
-      assert.deepEqual([recordText(ROOT, accepted) !== undefined, hints], [true, []], 'the file `nemia accept` wrote, and no hint');
-      const acceptance = JSON.parse(recordText(ROOT, accepted) ?? '');
+      assert.deepEqual(
+        [askText(ROOT, id, 'accept-review-4') !== undefined, hints],
+        [true, []],
+        'the file `nemia accept` wrote, and no hint',
+      );
+      const acceptance = JSON.parse(askText(ROOT, id, 'accept-review-4') ?? '');
       at = acceptance.at;
       assert.deepEqual([acceptance.step, acceptance.try, acceptance.message], ['review', 4, ENOUGH], 'written whole');
       await assert.rejects(
@@ -382,7 +382,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
         refusedAs('Conflict', 'try 4 of review is already accepted'),
         'the former spelling, typed on purpose: `nemia accept` still runs, as `nemia approve` of the loop, which has accepted try 4',
       );
-      assert.equal(JSON.parse(recordText(ROOT, runKey(id)) ?? '').acceptances, undefined, 'no record');
+      assert.equal(JSON.parse(runText(ROOT, id) ?? '').acceptances, undefined, 'no record');
       assert.deepEqual(runRecord(ROOT, id).acceptances, [acceptance], 'the tick composes it on read');
       await assert.rejects(over(acceptRun(id, undefined, ENOUGH)), refusedAs('Conflict', 'try 4 of review is already accepted'));
       await assert.rejects(
@@ -391,9 +391,9 @@ describe('three rounds, then a person accepts the work as it stands', () => {
       );
       await typedOn(['approve', id, 'review', '--off']);
       assert.deepEqual(asksOf(id, 'accept'), [], 'nothing waiting on it filed, the acceptance is taken back: set aside, never deleted');
-      assert.ok(recordText(ROOT, askKeyOf(id, 'done/accept-review-4'))?.includes('takenBack'), 'kept under done/ with when');
+      assert.ok(askText(ROOT, id, 'done/accept-review-4')?.includes('takenBack'), 'kept under done/ with when');
       await over(acceptRun(id, undefined, ENOUGH));
-      at = JSON.parse(recordText(ROOT, accepted) ?? '').at;
+      at = JSON.parse(askText(ROOT, id, 'accept-review-4') ?? '').at;
       const l = await over(list(stage.board().e, runRecord(ROOT, id)));
       assert.equal(l.steps[1].message, 'unverified · done');
       namesFor('the note', l.steps[1].note, `accepted as it stands at ${at}`, 'its findings open');
@@ -426,7 +426,7 @@ describe('three rounds, then a person accepts the work as it stands', () => {
     assert.deepEqual(offers, [], 'the loop is over');
     namesFor('accepted', accepted.review, `${at.slice(11, 16)}Z`, ENOUGH);
     await typedOn(['approve', id, 'ship', '--message', 'the findings are filed as follow-up']);
-    assert.ok(recordText(ROOT, askKeyOf(id, 'approve-ship-1')) !== undefined, 'the same verb, at a gate: the approval');
+    assert.ok(askText(ROOT, id, 'approve-ship-1') !== undefined, 'the same verb, at a gate: the approval');
     assert.equal((await tick(id)).status, 'succeeded');
   });
 });
@@ -466,7 +466,7 @@ describe('a loop past its budget waits for a person to raise it, then goes round
       const { hints } = await typedOn(['round', id, '--budget', '10']);
       assert.equal(hints.length, 1, 'one hint line');
       names(hints[0], 'nemia round is now nemia retry --round', `nemia retry ${id} `);
-      const ask = JSON.parse(recordText(ROOT, askKeyOf(id, 'round-review-2')) ?? '');
+      const ask = JSON.parse(askText(ROOT, id, 'round-review-2') ?? '');
       assert.deepEqual([ask.step, ask.round, ask.budget], ['review', 2, 10], 'the ask `nemia retry --round --budget 10` writes');
       const asked = await over(list(stage.board().e, runRecord(ROOT, id)));
       assert.deepEqual([asked.steps.map((x) => x.message), asked.waitingOnYou], [['verified ✓', 'unverified · done'], []]);

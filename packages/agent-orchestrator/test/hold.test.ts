@@ -11,8 +11,7 @@
  * store is its own, at `ROOT`, given as `ENV`.
 
  */
-import { askKeyOf, askNames, dropRecord, keysUnder, listRuns, plantKey, plantRecord, recordText, runRecord } from '../testing.ts';
-import { runMarkKey } from '../src/runs/run-keys.ts';
+import { askNames, askText, dropMarker, listRuns, markerText, plantAsk, plantMarker, runIds, runRecord } from '../testing.ts';
 import { RunDoor } from '../src/runs/runs.store.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';
@@ -84,8 +83,7 @@ const stage = staged({ runWith, main: told, engineOf, env: ENV });
 
 const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null };
 const world = () => stage.place().world;
-const holdKeyOf = (id: string) => runMarkKey(id, 'hold');
-const holdText = (id: string) => recordText(ROOT, holdKeyOf(id));
+const holdText = (id: string) => markerText(ROOT, id, 'hold');
 /** A pass's read of where every run's branches stand, written to `standing.json` as the tick writes it: what `nemia get runs` reads. */
 const aPass = (e: Engine) => stage.runWith(e, passStanding(listRuns(ROOT)));
 /** One pass of the tick over `run`, as read now or as given. */
@@ -98,7 +96,7 @@ const tick = (b: Board, run: Run | string) => stage.runWith(b.e, advanceRun(type
 const asOlder = (id: string) => {
   const { by, ...older } = JSON.parse(holdText(id) ?? '') as { by?: string };
   assert.equal(by, os.userInfo().username, `a hold put with no --by is put by the OS user`);
-  plantKey(ROOT, holdKeyOf(id), JSON.stringify(older, null, 2));
+  plantMarker(ROOT, id, 'hold', JSON.stringify(older, null, 2));
 };
 
 /** A repository with one commit. */
@@ -348,7 +346,7 @@ describe('a run held until another succeeds: said by every screen with why and w
   s.test('a hold written between the read and the filing holds: the pass checks the file at the filing', async () => {
     const other = await aStarted(repo, 'read before its hold');
     const stale = runRecord(ROOT, other.id);
-    plantKey(ROOT, holdKeyOf(other.id), JSON.stringify({ at: 'by hand', until: [target.id] }));
+    plantMarker(ROOT, other.id, 'hold', JSON.stringify({ at: 'by hand', until: [target.id] }));
     await tick(b, stale);
     assert.ok(!b.filings.includes(`${other.id}-implement`), 'a run read before the hold was put is not filed on that read');
   });
@@ -446,7 +444,7 @@ describe('a run held until another succeeds: said by every screen with why and w
       assert.doesNotMatch(screen, VERBS, screen);
       assert.equal((await stage.runWith(b.e, decideRun(asking.id))).decision.kind, 'running');
       assert.equal(runRecord(ROOT, asking.id).steps.implement.taskId, `${asking.id}-implement`, 'the step and its closeout are untouched');
-      plantRecord(ROOT, askKeyOf(asking.id, 'retry-implement-2'), JSON.stringify({ mode: 'continue' }));
+      plantAsk(ROOT, asking.id, 'retry-implement-2', JSON.stringify({ mode: 'continue' }));
       const filings = [...b.filings];
       const pass = await tick(b, asking.id);
       assert.deepEqual(
@@ -748,15 +746,15 @@ describe('REFUSED by name at shipped defaults: what `nemia hold` refuses — its
       }),
     );
     before = holdText(already.id) ?? '';
-    held = [...heldBefore, holdKeyOf(already.id), holdKeyOf(worded.id)].sort();
+    held = [...heldBefore, already.id, worded.id].sort();
     assert.deepEqual(holdFiles(), held, 'the two runs held on purpose are the hold files this story adds');
     id = run.id;
     u = ['hold', id, '--until', target.id];
     return t.end;
   });
   const holdFiles = () =>
-    keysUnder(ROOT, '/registry/runmarks/')
-      .filter((key) => key.endsWith('/hold'))
+    runIds(ROOT)
+      .filter((held) => markerText(ROOT, held, 'hold') !== undefined)
       .sort();
   const rows: Array<[string, () => [string[], string, string[]]]> = [
     ['both', () => [['hold', 'r-x', '--until', 'a', '--off'], 'Invalid', ['nemia hold takes --until or --off, not both']]],
@@ -948,7 +946,7 @@ test('a hold a pass reads while it files its checks stops the rest of that pass,
   vi.spyOn(b.e, 'file').mockImplementation((spec: Parameters<Engine['file']>[0]) => {
     if (!held && spec.id?.endsWith('-check')) {
       held = true;
-      plantKey(ROOT, holdKeyOf(id), JSON.stringify({ at: 'by hand', until: [other.id] }));
+      plantMarker(ROOT, id, 'hold', JSON.stringify({ at: 'by hand', until: [other.id] }));
     }
     return file(spec);
   });
@@ -963,7 +961,7 @@ test('a hold a pass reads while it files its checks stops the rest of that pass,
           Effect.sync(() => {
             if (!lifted && holdText(id) !== undefined) {
               lifted = true;
-              dropRecord(ROOT, holdKeyOf(id));
+              dropMarker(ROOT, id, 'hold');
             }
           }),
         );
@@ -1020,7 +1018,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
     const readThenChanged = (...args: Parameters<typeof real.runs.read>) =>
       Effect.tap(
         real.runs.read(...args),
-        Effect.sync(() => plantKey(ROOT, holdKeyOf(run.id), JSON.stringify(put))),
+        Effect.sync(() => plantMarker(ROOT, run.id, 'hold', JSON.stringify(put))),
       );
     const door = { ...real, runs: { ...real.runs, read: readThenChanged } };
     return yield* unhold(run.id).pipe(Effect.provideService(RunDoor, door));
@@ -1041,7 +1039,7 @@ test('REFUSED at shipped defaults: a hold put again while the tick or --off lift
     const real = yield* RunDoor;
     const putAfterAnother = (...args: Parameters<typeof real.holds.put>) =>
       Effect.suspend(() => {
-        if (holdText(race.id) === undefined) plantKey(ROOT, holdKeyOf(race.id), JSON.stringify(first));
+        if (holdText(race.id) === undefined) plantMarker(ROOT, race.id, 'hold', JSON.stringify(first));
         return real.holds.put(...args);
       });
     const door = { ...real, holds: { ...real.holds, put: putAfterAnother } };
@@ -1137,8 +1135,12 @@ test('the whole decision of a loop a person accepted as it stands, once a pass h
   committed(runRecord(ROOT, loop.id).steps.implement.workspace!, 'loop.ts');
   await stage.runWith(b.e, acceptRun(loop.id, 'review', 'as it stands'));
   const [accepted] = askNames(ROOT, loop.id).filter((f) => f.startsWith('accept-review-'));
-  const file = askKeyOf(loop.id, accepted);
-  plantRecord(ROOT, file, JSON.stringify({ ...JSON.parse(recordText(ROOT, file) ?? ''), at: '2026-09-17T08:00:00.000Z' }));
+  plantAsk(
+    ROOT,
+    loop.id,
+    accepted,
+    JSON.stringify({ ...JSON.parse(askText(ROOT, loop.id, accepted) ?? ''), at: '2026-09-17T08:00:00.000Z' }),
+  );
   await tick(b, loop.id);
   await aPass(b.e);
   const repo = runRecord(ROOT, loop.id).repo!;
@@ -1182,7 +1184,7 @@ describe("a hold's file written by hand is read as it is: a why or a by that is 
   });
   for (const bad of [7, null, '', ' \n\t ', ['x'], { a: 1 }]) {
     test(`why and by of ${JSON.stringify(bad)} read as none`, () => {
-      plantKey(ROOT, holdKeyOf(run.id), JSON.stringify({ at: 't', until: ['a-1'], why: bad, by: bad }));
+      plantMarker(ROOT, run.id, 'hold', JSON.stringify({ at: 't', until: ['a-1'], why: bad, by: bad }));
       const read = runRecord(ROOT, run.id).hold!;
       assert.ok(!('why' in read) && !('by' in read), JSON.stringify(read));
       assert.equal(holdWord([{ run: 'a-1' }], read), 'held until a-1 succeeds');
@@ -1190,15 +1192,15 @@ describe("a hold's file written by hand is read as it is: a why or a by that is 
   }
   test('a long why and by read as one line, each within its cap', () => {
     const long = `${'many words\n'.repeat(30)}end`;
-    plantKey(ROOT, holdKeyOf(run.id), JSON.stringify({ at: 't', until: ['a-1'], why: long, by: `  op\nerator ${'x'.repeat(100)}` }));
+    plantMarker(ROOT, run.id, 'hold', JSON.stringify({ at: 't', until: ['a-1'], why: long, by: `  op\nerator ${'x'.repeat(100)}` }));
     const read = runRecord(ROOT, run.id).hold!;
     assert.ok(read.why!.length <= WHY_CAP && read.why!.endsWith('…') && !/\s\s|\n/.test(read.why!), read.why);
     assert.ok(read.by!.length <= BY_CAP && read.by!.startsWith('op erator x') && read.by!.endsWith('…'), read.by);
   });
   test('a file with no why and no by, as older code wrote it', () => {
-    plantKey(ROOT, holdKeyOf(run.id), JSON.stringify({ at: 't', until: ['a-1'] }));
+    plantMarker(ROOT, run.id, 'hold', JSON.stringify({ at: 't', until: ['a-1'] }));
     assert.deepEqual(runRecord(ROOT, run.id).hold, { at: 't', until: ['a-1'] });
-    dropRecord(ROOT, holdKeyOf(run.id));
+    dropMarker(ROOT, run.id, 'hold');
   });
 });
 

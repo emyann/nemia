@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { recordOf, RunObject } from 'agent-orchestrator';
 import type { Run as RunAnswer } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
@@ -38,7 +38,7 @@ const record = (id: string) => ({
   steps: { implement: { taskId: `t-${id}` } },
 });
 fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
-plantRecord(root, runKey(R), JSON.stringify(record(R)));
+plantRun(root, R, JSON.stringify(record(R)));
 beforeEachTest(() => {
   Effect.runSync(engine().file({ id: `t-${R}`, brief: 'Do it.', cwd: '/code/app', harness: 'claude' }));
   standIn().settle(`t-${R}`, 'succeeded', {

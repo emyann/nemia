@@ -18,7 +18,7 @@ import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
-import { approvalKey, plantRecord, recordText, runKey, markerText, keepSteps } from 'agent-orchestrator/testing';
+import { approvalAsk, askText, keepSteps, markerText, plantRun, runText } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-10-02T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
@@ -81,9 +81,9 @@ const bindImplementerToEdit = () =>
 
 /** A run of `plan → implement`, started `--gate plan`, whose plan signed off: it waits at its gate. */
 const gatedRun = (id: string) => {
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -139,18 +139,14 @@ test('REFUSED 403 ungranted: an approval at a gate by a token holding edit, whic
   gatedRun('r-roles-edit');
   const res = await post('/api/namespaces/default/runs/r-roles-edit/steps/plan/approve', { message: 'Go.' }, EDITOR);
   assert.deepEqual(await refusalOf(res), [403, 'ungranted']);
-  assert.equal(
-    recordText(root, approvalKey('r-roles-edit', 'plan', 1)) !== undefined,
-    false,
-    'no approval was written: the step still waits',
-  );
+  assert.equal(askText(root, 'r-roles-edit', approvalAsk('plan', 1)) !== undefined, false, 'no approval was written: the step still waits');
 });
 
 test('a token holding admin answers the same approval, and it is written', async () => {
   gatedRun('r-roles-admin');
   const res = await post('/api/namespaces/default/runs/r-roles-admin/steps/plan/approve', { message: 'Go.' }, ADMIN);
   assert.equal(res.status, 202);
-  assert.equal(recordText(root, approvalKey('r-roles-admin', 'plan', 1)) !== undefined, true);
+  assert.equal(askText(root, 'r-roles-admin', approvalAsk('plan', 1)) !== undefined, true);
 });
 
 test('REFUSED 403 ungranted: a command out of an agent’s reach (a token’s mint) is held, and no role grants it', async () => {
@@ -199,7 +195,7 @@ describe('a session is judged by its roles as every caller is', () => {
     const url = '/api/namespaces/default/runs/r-roles-held';
     const asked = () => app.request(url, { method: 'DELETE', headers: headersOf(session) });
     assert.deepEqual(await refusalOf(await asked()), [403, 'ungranted']);
-    assert.equal(recordText(root, runKey('r-roles-held')) !== undefined, true, 'the run is still there');
+    assert.equal(runText(root, 'r-roles-held') !== undefined, true, 'the run is still there');
     bindImplementerToEdit();
     assert.notDeepEqual(await refusalOf(await asked()), [403, 'ungranted']);
   });

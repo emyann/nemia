@@ -59,7 +59,7 @@ export async function askTry(
   namespace: string,
   runId: string,
   step: string,
-  how: { mode: RetryMode; model?: string; message?: string; budget?: number; answers?: readonly QuestionAnswer[] },
+  how: { mode: RetryMode; model?: string; message?: string; budget?: number; check?: string; answers?: readonly QuestionAnswer[] },
 ) {
   const asked = await runs.retry(namespace, runId, step, how, TRY_MAY);
   return decoded(retryRoute(namespace, runId, step), AskedTrySchema, asked, TRY_MAY);

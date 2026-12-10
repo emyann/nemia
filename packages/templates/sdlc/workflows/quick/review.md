@@ -48,6 +48,8 @@ and its verdict is in the check you are handed.
 
 ### Either way
 
+**Candidates: read each beside the file it replaces.** Where implement committed candidates (files drawn beside a file the repository's own checks compare against, named in its `artifacts`), read each next to its file, and name each you approve in `approved`: `candidate`, its path from the workspace's root, and `replaces`, the path of the file it takes the place of. A candidate you would not approve is a finding, with `again: true`, and is not named. After your pass the approve-candidates step moves exactly what you named over the files they replace, and refuses while a candidate is left unnamed, so name every one you approve and leave none you do not. `approved` is empty where the change holds no candidate.
+
 **Say whether the branch holds the base** as it is when you review. The base is the branch the repository's own checkout is on, and
 from your workspace git names its tip `main-worktree/HEAD`, whatever that branch is called:
 `git merge-base --is-ancestor main-worktree/HEAD HEAD` answers by its exit code alone, and

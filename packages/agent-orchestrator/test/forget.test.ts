@@ -21,16 +21,17 @@
 import {
   askNames,
   askText,
-  dropRecord,
+  dropRun,
+  forgettingText,
   listRuns,
-  plantAsk,
-  plantRecord,
+  markCancelled,
   markerText,
-  recordText,
+  plantAsk,
+  plantRun,
   runKey,
   runRecord,
   runsNow,
-  markCancelled,
+  runText,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -167,8 +168,8 @@ const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
 const hasBranch = (repo: string, branch: string) => world().tip(repo, branch) !== null;
 const markerOf = (id: string) => runForgettingKey(id);
 
-/** Whether the `nemia delete runs` marker at `key` stands. */
-const stands = (key: string) => recordText(ROOT, key) !== undefined;
+/** Whether the marker `nemia delete runs` keeps of the run `id` stands. */
+const stands = (id: string) => forgettingText(ROOT, id) !== undefined;
 /** The ids of the tasks the engine has a record of. */
 const listed = async () => (await Effect.runPromise(e().list())).views.map((v) => v.id);
 /** The directories `repo` has a checkout in under the store's worktrees, as its place lists them. */
@@ -258,7 +259,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     );
     assert.ok(!fs.existsSync(wt) && !under('worktrees', id), 'its worktree is gone');
     assert.ok(hasBranch(repo, runRecord(ROOT, id).steps.implement.branch!), 'its branch kept');
-    assert.ok(recordText(ROOT, runKey(id)) !== undefined, 'and its record');
+    assert.ok(runText(ROOT, id) !== undefined, 'and its record');
   });
   s.test(
     '`nemia prune --artifacts` lists its files and what `nemia delete runs` would forget of the engine, asked dry; `--yes` removes them alone',
@@ -275,7 +276,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.equal(board().forgets.length, before, 'a preview asks the engine nothing: what rm would forget is no longer counted');
       const done = await stage.runWith(e(), prune(id, { artifacts: true, yes: true }));
       assert.deepEqual([done.kind, done.worktrees], ['pruned', []]);
-      assert.ok(!under('runs', id, 'artifacts') && under('runs', id, 'inputs', 'kept.md') && recordText(ROOT, runKey(id)) !== undefined);
+      assert.ok(!under('runs', id, 'artifacts') && under('runs', id, 'inputs', 'kept.md') && runText(ROOT, id) !== undefined);
       assert.ok(runRecord(ROOT, id).pruned?.artifacts, 'the mark says its files went');
       assert.deepEqual(
         tasks.filter((task) => !board().tasks.has(task)),
@@ -304,9 +305,9 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         'the engine lists none of them',
       );
       assert.ok(left.includes(kept), "another run's task is the engine's still");
-      assert.ok(!stands(markerOf(id)), 'no marker is left');
+      assert.ok(!stands(id), 'no marker is left');
       assert.ok(
-        recordText(ROOT, runKey(id)) === undefined && !under('runs', id) && markerText(ROOT, id, 'pruned') === undefined,
+        runText(ROOT, id) === undefined && !under('runs', id) && markerText(ROOT, id, 'pruned') === undefined,
         'its record, files and mark are gone',
       );
       assert.ok(hasBranch(repo, branch), 'its branch is kept');
@@ -396,7 +397,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       [[`wf/${run.id}/${LINE_NAME}`, true]],
       'what it was asked, honoured',
     );
-    assert.ok(recordText(ROOT, runKey(run.id)) === undefined && !under('worktrees', run.id));
+    assert.ok(runText(ROOT, run.id) === undefined && !under('worktrees', run.id));
     assert.deepStrictEqual(await stage.runWith(e(), forgetRun(run.id)), await program({}), 'no record left: both say so the same');
   });
   s.test('a folder run is forgotten with its folders, and its task on the engine', async () => {
@@ -413,7 +414,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     assert.equal(runRecord(ROOT, run.id).steps.implement.workspace?.startsWith(path.join(ROOT, 'runs', run.id)), true, 'a folder run');
     const forgot = await stage.runWith(e(), forgetRun(run.id));
     assert.deepEqual([forgot.kind, forgot.folder, forgot.engine?.forgotten], ['forgotten', true, [`${run.id}-implement`]]);
-    assert.ok(!(await listed()).includes(`${run.id}-implement`) && !stands(markerOf(run.id)));
+    assert.ok(!(await listed()).includes(`${run.id}-implement`) && !stands(run.id));
   });
   s.test(
     'a run whose tasks the engine no longer knows is forgotten; so is a record that froze no workflow and whose folder is gone; a run with no record is no such run, and what was left under its id removed',
@@ -433,7 +434,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         steps: { implement: { taskId: 'legacy-run-9z9z-implement' } },
         createdAt: '2026-01-01T00:00:00Z',
       };
-      plantRecord(ROOT, runKey(legacy.id), JSON.stringify(legacy, null, 2));
+      plantRun(ROOT, legacy.id, JSON.stringify(legacy, null, 2));
       fs.rmSync(legacyDir, { recursive: true });
       assert.throws(
         () => stepsOf(runRecord(ROOT, legacy.id)),
@@ -470,9 +471,9 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     names(sibling.printed.join('\n'), `${id}-implement  no such run — nothing to forget`);
     assert.ok(under('checks', `${id}-implement-check.stderr`), "the live run's check log stays");
     const torn = 'torn-record-x2';
-    plantRecord(ROOT, runKey(torn), '{ "id": ');
+    plantRun(ROOT, torn, '{ "id": ');
     fs.writeFileSync(path.join(ROOT, 'checks', `${torn}-review-check.stderr`), "a torn run's\n");
-    tt.onTestFinished(() => dropRecord(ROOT, runKey(torn)));
+    tt.onTestFinished(() => dropRun(ROOT, torn));
     const prefix = await typed('rm', 'torn-record');
     assert.equal(prefix.error?.exitCode, 2);
     names(prefix.printed.join('\n'), 'torn-record  no such run — nothing to forget');
@@ -480,7 +481,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
     board().settle(`${id}-implement`, 'succeeded', SIGNED);
     await pass(id);
     assert.equal((await stage.runWith(e(), forgetRun(id))).kind, 'forgotten');
-    dropRecord(ROOT, runKey(torn));
+    dropRun(ROOT, torn);
   });
 });
 
@@ -526,7 +527,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         'four refused on their lines, the run beside them forgotten, its worktree removed',
       );
       for (const id of [running.id, readyRun.id, asked.id, parent.run.id])
-        assert.ok(recordText(ROOT, runKey(id)) !== undefined && under('worktrees', id, LINE_NAME), `${id}: record and worktree kept`);
+        assert.ok(runText(ROOT, id) !== undefined && under('worktrees', id, LINE_NAME), `${id}: record and worktree kept`);
       assert.ok(askText(ROOT, asked.id, 'retry-implement-2') !== undefined, 'and the ask');
       assert.deepEqual(board().stopped, [], 'nothing stopped: cancelling is its own verb');
     },
@@ -538,7 +539,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       const forgot = await stage.runWith(e(), forgetRun(ids.running));
       assert.deepEqual([forgot.kind, forgot.engine], ['refused', undefined]);
       assert.equal(board().forgets.length, before, 'no forget asked');
-      assert.ok(!stands(markerOf(ids.running)), 'and no marker written');
+      assert.ok(!stands(ids.running), 'and no marker written');
       assert.ok((await listed()).includes(`${ids.running}-implement`));
     },
   );
@@ -581,7 +582,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         'cancelled at',
         `nemia get runs ${run.id}`,
       );
-      assert.ok(recordText(ROOT, runKey(run.id)) !== undefined && under('worktrees', run.id, LINE_NAME));
+      assert.ok(runText(ROOT, run.id) !== undefined && under('worktrees', run.id, LINE_NAME));
       board().settle(`${run.id}-implement-check`, 'stopped');
       assert.equal((await stage.runWith(e(), forgetRun(run.id))).kind, 'forgotten');
 
@@ -613,7 +614,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
       assert.ok(fs.existsSync(path.join(p.wt, 'uncommitted.txt')) && worktreesOf(at).includes(p.wt), 'the worktree and its work stay');
       assert.ok(hasBranch(at, p.branch), 'the branch stays');
       assert.ok(
-        recordText(ROOT, runKey(p.run.id)) !== undefined && markerText(ROOT, p.run.id, 'cancelled') !== undefined,
+        runText(ROOT, p.run.id) !== undefined && markerText(ROOT, p.run.id, 'cancelled') !== undefined,
         'the record and its cancellation stay',
       );
       assert.ok(!under('forgetting', `${p.run.id}.json`), 'no task written down to forget');
@@ -635,9 +636,9 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         JSON.stringify(forgot.left),
       );
       assert.deepEqual([forgot.engine, board().forgets.length], [undefined, before], 'no forget asked');
-      assert.ok(!stands(markerOf(p.run.id)), 'its marker lifted');
+      assert.ok(!stands(p.run.id), 'its marker lifted');
       assert.ok(
-        recordText(ROOT, runKey(p.run.id)) !== undefined && (await listed()).includes(`${p.run.id}-implement`),
+        runText(ROOT, p.run.id) !== undefined && (await listed()).includes(`${p.run.id}-implement`),
         'its record and its task kept',
       );
       fs.rmSync(stray, { recursive: true });
@@ -663,7 +664,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         names(printed[0], `${id}${suffix}  not forgotten`, suffix, `nemia delete runs ${id}.`);
       }
       assert.ok(
-        recordText(ROOT, runKey(id)) !== undefined &&
+        runText(ROOT, id) !== undefined &&
           markerText(ROOT, id, 'cancelled') !== undefined &&
           askText(ROOT, id, 'retry-implement-2') !== undefined,
       );
@@ -697,10 +698,10 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
           ),
         );
       names(String(await recovered(e(), '../x')), '"../x"', 'nemia delete runs add-a-flag-x1y2');
-      plantRecord(ROOT, runKey('garbled'), '{ not json');
+      plantRun(ROOT, 'garbled', '{ not json');
       names(String(await recovered(e(), 'garbled')), 'is not JSON');
-      assert.ok(recordText(ROOT, runKey('garbled')) !== undefined, 'and nothing removed');
-      dropRecord(ROOT, runKey('garbled'));
+      assert.ok(runText(ROOT, 'garbled') !== undefined, 'and nothing removed');
+      dropRun(ROOT, 'garbled');
 
       const run = await stage.runPlaced(startRun({ brief: 'its journal will not read', repo: aRepo(), workflowDir: folder() }));
       await pass(run.id);
@@ -728,7 +729,7 @@ describe('`nemia delete runs` refused, then allowed: each run that holds it name
         (x: unknown) => x,
       );
       assert.equal(face, boom);
-      assert.ok(recordText(ROOT, runKey(run.id)) !== undefined, 'nothing removed');
+      assert.ok(runText(ROOT, run.id) !== undefined, 'nothing removed');
       board().settle(`${run.id}-implement`, 'succeeded', SIGNED);
     },
   );
@@ -749,7 +750,7 @@ describe('REFUSED before any run is read: what `nemia delete runs` does not take
       assert.equal(error?.exitCode, 2, '`..` would be the store itself');
       assert.equal(printed.length, 1);
       names(printed[0], `${id}  not forgotten`, JSON.stringify(id), 'WF_ROOT', 'nemia delete runs add-a-flag-x1y2');
-      assert.ok(recordText(ROOT, runKey(p.run.id)) !== undefined && under('worktrees', p.run.id, LINE_NAME));
+      assert.ok(runText(ROOT, p.run.id) !== undefined && under('worktrees', p.run.id, LINE_NAME));
     });
 });
 
@@ -771,14 +772,14 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
       const said = await typed('rm', run.id);
       assert.equal(said.error?.exitCode, 2);
       names(said.printed[0], `${run.id}  no such run`, `${task} has not settled yet`);
-      assert.ok(stands(markerOf(run.id)), 'it is still not settled: the marker stands');
+      assert.ok(stands(run.id), 'it is still not settled: the marker stands');
 
       board().settle(task, 'succeeded', BLOCKED);
       const done = await tick();
       assert.equal(done.forgetting?.length, 1, JSON.stringify(done.forgetting));
       names(done.forgetting?.[0]?.text, `${run.id} (removed)`, 'the engine forgot 1 task');
       assert.equal(done.forgetting?.[0]?.warn, undefined);
-      assert.ok(!(await listed()).includes(task) && !stands(markerOf(run.id)), 'forgotten on the engine, and the marker lifted');
+      assert.ok(!(await listed()).includes(task) && !stands(run.id), 'forgotten on the engine, and the marker lifted');
       assert.equal((await tick()).forgetting, undefined, 'a pass with no marker says nothing of it');
     },
   );
@@ -791,7 +792,7 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
     board().settle(task, 'succeeded', BLOCKED);
     const again = await stage.runWith(e(), forgetRun(run.id));
     assert.deepEqual([again.kind, again.engine?.forgotten, again.engine?.waiting], ['missing', [task], []]);
-    assert.ok(!(await listed()).includes(task) && !stands(markerOf(run.id)));
+    assert.ok(!(await listed()).includes(task) && !stands(run.id));
   });
   s.test(
     "a marker beside the run's record is a `nemia delete runs` not finished: a pass forgets nothing of it; one that does not read is said each pass, with how a person removes it",
@@ -829,19 +830,19 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
           [[p.run.id, 'forgotten', marker, []]],
         );
         names(said.forgot[0]?.engine?.refusal, 'read-only');
-        assert.ok(recordText(ROOT, runKey(p.run.id)) === undefined, 'the record is gone');
+        assert.ok(runText(ROOT, p.run.id) === undefined, 'the record is gone');
         assert.deepEqual(files.forgetting.read(p.run.id), [task], 'the marker keeps its id');
         const before = board().forgets.length;
         const done = await tick();
         assert.equal(board().forgets.length, before + 1, 'a pass asks again');
         assert.deepEqual([done.forgetting?.length, done.forgetting?.[0].warn], [1, true]);
         names(done.forgetting?.[0]?.text, `${p.run.id} (removed)`, 'forget: the store is read-only.', `${marker} keeps their ids`);
-        assert.ok(stands(marker), 'the marker stands');
+        assert.ok(stands(p.run.id), 'the marker stands');
       } finally {
         delete refusing.whole;
       }
       await tick();
-      assert.ok(!stands(marker) && !(await listed()).includes(task), 'once the engine forgets, a pass lifts it');
+      assert.ok(!stands(p.run.id) && !(await listed()).includes(task), 'once the engine forgets, a pass lifts it');
     },
   );
   s.test(
@@ -887,14 +888,14 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
         const done = await tick();
         assert.deepEqual([done.forgetting?.length, done.forgetting?.[0].warn], [1, true], JSON.stringify(done.forgetting));
         names(done.forgetting?.[0]?.text, `${run.id} (removed)`, message, `${marker} keeps their ids`);
-        assert.ok(stands(marker), 'the marker stands');
+        assert.ok(stands(run.id), 'the marker stands');
       } finally {
         delete refusing.task;
       }
       const cleared = await tick();
       names(cleared.forgetting?.[0]?.text, `${run.id} (removed)`, 'the engine forgot 1 task');
       assert.equal(cleared.forgetting![0].warn, undefined);
-      assert.ok(!(await listed()).includes(refused) && !stands(marker), 'once the refusal clears, a pass lifts it');
+      assert.ok(!(await listed()).includes(refused) && !stands(run.id), 'once the refusal clears, a pass lifts it');
     },
   );
   s.test(
@@ -915,12 +916,11 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
       );
 
       const unfiled = await stage.runPlaced(startRun({ brief: 'add a flag', repo: aRepo(), workflowDir: oneStep() }));
-      const record = runKey(unfiled.id);
-      const written = recordText(ROOT, record) ?? '';
+      const written = runText(ROOT, unfiled.id) ?? '';
       assert.deepEqual((await pass(unfiled.id)).filed, ['implement']);
       board().settle(`${unfiled.id}-implement`, 'succeeded', SIGNED);
       await pass(unfiled.id);
-      plantRecord(ROOT, record, written);
+      plantRun(ROOT, unfiled.id, written);
       assert.deepEqual(runTasks(runRecord(ROOT, unfiled.id)), [], 'the record names no task');
       const step = await stage.runWith(e(), runsForgetting([unfiled.id]));
       assert.deepEqual(step.counted.get(unfiled.id)?.forgotten, [`${unfiled.id}-implement`], 'prune counts the step adopted');
@@ -934,8 +934,7 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
     '`runsForgetting` says of a run whose record does not read that it was not counted, and why, and counts the other runs',
     async () => {
       const p = await aParent(aRepo(), { work: 'c.txt' });
-      const file = runKey('garbled-c3d4');
-      plantRecord(ROOT, file, '{ not json');
+      plantRun(ROOT, 'garbled-c3d4', '{ not json');
       try {
         const { counted, uncounted } = await stage.runWith(e(), runsForgetting(['garbled-c3d4', p.run.id]));
         assert.deepEqual([...counted.keys()], [p.run.id]);
@@ -944,7 +943,7 @@ describe('the engine refuses to forget: a task left unsettled waits with its mar
         names(uncounted[0].text, 'garbled-c3d4', 'nemia delete runs', 'not counted');
         assert.ok(uncounted[0].text.length > 'garbled-c3d4: '.length + 60, 'and why');
       } finally {
-        dropRecord(ROOT, file);
+        dropRun(ROOT, 'garbled-c3d4');
       }
       await stage.runWith(e(), forgetRun(p.run.id));
       assert.deepEqual(

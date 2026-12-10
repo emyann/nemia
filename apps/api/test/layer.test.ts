@@ -15,7 +15,7 @@ import { app, appOf, liveOf, runtime } from '../src/app.ts';
 import { ReadMemo } from '../src/layer.ts';
 import { Engine, StoreRoot } from '../src/store.ts';
 import { engine, Informer } from 'agent-orchestrator';
-import { dropRecord, plantRecord, runKey, runStatusKey, keepSteps } from 'agent-orchestrator/testing';
+import { dropRun, dropRunStatus, keepSteps, plantRun } from 'agent-orchestrator/testing';
 import { root } from './harness.ts';
 
 /** The board's list of the runs not finished: the RunList asked by state, which reads the tasks. */
@@ -37,9 +37,9 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
       },
     };
     const id = 'r-layer-engine';
-    plantRecord(
+    plantRun(
       root,
-      runKey(id),
+      id,
       JSON.stringify({
         id,
         repo: '/code/app',
@@ -55,8 +55,8 @@ describe("appOf: a mounted router reads the engine and the store's root of the a
       }),
     );
     onTestFinished(() => {
-      dropRecord(root, runKey(id));
-      dropRecord(root, runStatusKey(id));
+      dropRun(root, id);
+      dropRunStatus(root, id);
     });
     const { app: served, runtime: ownRuntime } = appOf(Layer.merge(liveOf(), Layer.succeed(Engine)(counted)));
     const own = passing(served, ownRuntime);

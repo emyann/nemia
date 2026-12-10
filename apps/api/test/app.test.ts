@@ -39,17 +39,7 @@ import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
 import type { RunList } from 'objects';
-import {
-  plantAsk,
-  plantRecord,
-  recordText,
-  runKey,
-  runsNow,
-  plantMarker,
-  dropMarker,
-  freezeFolder,
-  keepSteps,
-} from 'agent-orchestrator/testing';
+import { dropMarker, freezeFolder, keepSteps, plantAsk, plantMarker, plantRun, runsNow, runText } from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
 
@@ -57,7 +47,7 @@ const NOWHERE = scratch('nemia-api-nowhere-');
 const writeRun = (run: { id: string } & Record<string, unknown>) => {
   fs.mkdirSync(path.join(root, 'runs'), { recursive: true });
   const frozen = run.stepsFiles === undefined && typeof run.workflowDir === 'string' ? freezeFolder(root, run.workflowDir) : undefined;
-  plantRecord(root, runKey(run.id), JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
+  plantRun(root, run.id, JSON.stringify(frozen === undefined ? run : { ...run, stepsFiles: frozen }));
 };
 
 const at = '2026-09-12T00:10:00.000Z';
@@ -1273,7 +1263,7 @@ describe("GET /api/runs/:id and a step's log refuse: an unknown run or step is a
   test('a run id cannot name a key outside its own: one holding a `/` names no run, though a record is held at the key it spells', async () => {
     writeRun({ ...r2, id: '../escape' });
     assert.equal(
-      (JSON.parse(recordText(root, runKey('../escape')) ?? '{}') as { id?: string }).id,
+      (JSON.parse(runText(root, '../escape') ?? '{}') as { id?: string }).id,
       '../escape',
       'a record is held at the key the id spells: reading the id as a key serves it',
     );
@@ -1891,12 +1881,16 @@ describe("a step's check read on the board: its command, and once it refused its
       taskId: 'r-20-build-check',
       verdict: { result: 'passed', exit: 0 },
       refused: null,
+      unblock: null,
+      oomKilled: null,
     });
     assert.deepEqual(checkOf('lint'), {
       command: 'npm run lint',
       taskId: 'r-20-lint-check',
       verdict: { result: 'running', exit: null },
       refused: null,
+      unblock: null,
+      oomKilled: null,
     });
     assert.deepEqual(checkOf('test'), {
       command: 'npm test',
@@ -1908,6 +1902,8 @@ describe("a step's check read on the board: its command, and once it refused its
         stderr: { lines: ['npm error Test failed.'], truncated: false },
         unreadable: null,
       },
+      unblock: 'retry',
+      oomKilled: null,
     });
     assert.deepEqual(
       checkOf('e2e'),
@@ -1921,6 +1917,8 @@ describe("a step's check read on the board: its command, and once it refused its
           stderr: { lines: [], truncated: false },
           unreadable: null,
         },
+        unblock: 'recheck',
+        oomKilled: null,
       },
       'stopped before it printed: no number, no stderr file, and, as for any check that kept no stdout, its log: the word of its harness, read by the id its end was recorded under with no observe, that its session printed nothing',
     );
@@ -2162,7 +2160,14 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
         outputLeftOut: [],
         ...more,
       });
-      const passed = (taskId: string) => ({ command: 'npm test', taskId, verdict: { result: 'passed', exit: 0 }, refused: null });
+      const passed = (taskId: string) => ({
+        command: 'npm test',
+        taskId,
+        verdict: { result: 'passed', exit: 0 },
+        refused: null,
+        unblock: null,
+        oomKilled: null,
+      });
       const [implement, review] = run.steps;
       assert.deepEqual([implement.message, implement.note, implement.attempts], ['verified ✓', 'round 2 of 3', once]);
       const implementTries = await triesOf(app, 'r-50', 'implement');
@@ -2188,6 +2193,8 @@ describe("a step's tries and its closeout: every try of a looped step off one ob
               taskId: 'r-50-implement-check',
               verdict: { result: 'failed', exit: 1 },
               refused: { exit: 'exit 1', stdout: null, stderr: { lines: ['npm error Test failed.'], truncated: false }, unreadable: null },
+              unblock: 'retry',
+              oomKilled: null,
             },
             closeout: closeout(said.implement),
             unreadable: null,

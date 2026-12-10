@@ -12,7 +12,7 @@
  * runner, a read of the templates or the library costing a few seconds a page.
  */
 import { root } from './harness.ts';
-import { plantAccess, plantRecord, runKey, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantAccess, plantRun } from 'agent-orchestrator/testing';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -40,9 +40,9 @@ const repo = path.join(root, 'pf-repo');
 
 const RUNS = names('r-paged', SOME);
 for (const id of RUNS)
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',

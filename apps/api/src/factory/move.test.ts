@@ -30,12 +30,11 @@ import {
   cardNames,
   cardText,
   factoryText,
-  plantCard,
-  plantRecord,
-  recordText,
-  runKey,
-  testPlace,
   keepSteps,
+  plantCard,
+  plantRun,
+  runText,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { reconcileOnce, StoreRoot, storeConfigLayer, TokenDoor, tokenDoorAt, volumeBase } from 'agent-orchestrator';
 import { scratch } from 'test-kit/scratch';
@@ -194,9 +193,9 @@ const fileOf = (s: Store, name: string) => {
  * between, leaves the store's files as they are, SQLite's own index (`db/state.db-shm`) among them.
  */
 function runFrom(s: Store, id: string, card: string, repo: string) {
-  plantRecord(
+  plantRun(
     s.home,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,
@@ -213,7 +212,7 @@ function runFrom(s: Store, id: string, card: string, repo: string) {
       from: { inbox: card },
     }),
   );
-  assert.ok(recordText(s.home, runKey(id)) !== undefined, `${id} is a record of the store`);
+  assert.ok(runText(s.home, id) !== undefined, `${id} is a record of the store`);
 }
 
 /** A session's token minted on `s`'s store for a task no engine runs: a token whose session has ended. */

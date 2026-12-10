@@ -1,7 +1,7 @@
 import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { Clock as ClockGlyph } from 'lucide-react';
-import { Body, Cell, Label, Row, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
+import { Body, Cell, Label, Row, Tag, Title as TitleType, TooltipTrigger } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import type { RunView } from '@/lib/api/judged';
 import type { RunClock as Clock } from '@/lib/api/runs';
@@ -12,7 +12,8 @@ import { ink } from '@/lib/meaning';
 import { waitersOf } from '@/lib/nowChip';
 import { assigneeName, nowOf, presentWait, type Now } from '@/lib/runWords';
 import { says, type RunLayout, type RunSays, type RunSize } from '@/lib/runSays';
-import { ENDED, NOW_WORDS, OPENS } from '@/lib/words';
+import { stepAnchor } from '@/lib/asks';
+import { CHECK_CAUSES, ENDED, NOW_WORDS, OPENS } from '@/lib/words';
 import { HeldTooltip } from './HeldTooltip';
 import { CutButton } from './CutButton';
 import { cutRing } from './cut';
@@ -74,6 +75,7 @@ const endedOf = (run: PartRun) =>
     tone: 'rest',
     budget: null,
     words: [run.outcome ? ENDED[run.outcome].word : ENDED.succeeded.word],
+    cause: null,
   }) satisfies Now;
 
 /** What the part reads once for every size: the run's step now (`nowOf`, or how it ended), its tone, its slots and its ladder. */
@@ -200,7 +202,7 @@ function WordsSaid({ run, look, among, cut }: { run: PartRun; look: Look; among:
   const words = look.now.words;
   if (words.length === 0) return null;
   const whole = words.map((part) => (typeof part === 'string' ? part : part.run)).join(' ');
-  const said = run.waiting?.word || run.holding?.word;
+  const said = look.now.cause?.said ?? (run.waiting?.word || run.holding?.word);
   return (
     <span {...saying('words')} className={cn('min-w-0', cut && 'truncate')}>
       <Words
@@ -506,7 +508,14 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
       </Typed>
       <Title run={run} look={look} still={still} end={titleEnd} heading />
       <span className={s.now()}>
-        {(xl || action === undefined) && <WordsSaid run={run} look={look} among={among} />}
+        {(xl || action === undefined || look.now.cause !== null) && (
+          <WordsSaid run={run} look={look} among={among} cut={look.now.cause !== null} />
+        )}
+        {look.now.cause && (
+          <Tag data-cause={look.now.cause.word} variant="outlined" title={CHECK_CAUSES[look.now.cause.word].meaning} className="uppercase">
+            {CHECK_CAUSES[look.now.cause.word].word}
+          </Tag>
+        )}
         <span className={s.end()}>
           {!xl && waiters > 0 && (
             <span {...saying('waitedBy')} className="inline-flex">
@@ -531,7 +540,14 @@ function RunBig(props: RunProps & { look: Look; among: readonly PartRun[] }) {
           <CostSaid run={run} size="small" />
           <span {...saying('action')} className="flex basis-full flex-wrap items-center justify-end gap-2">
             {action}
-            <CutButton to="/runs/$runId" params={{ runId: run.id }} quiet beside={action !== undefined} className={still}>
+            <CutButton
+              to="/runs/$runId"
+              params={{ runId: run.id }}
+              hash={look.now.cause ? stepAnchor(look.now.step) : undefined}
+              quiet
+              beside={action !== undefined}
+              className={still}
+            >
               {OPENS}
             </CutButton>
           </span>

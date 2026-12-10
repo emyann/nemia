@@ -16,7 +16,7 @@ import path from 'node:path';
 import { Effect, Schema } from 'effect';
 import type { Keyspace } from '../keyspace/keyspace.store.ts';
 import { approvedFirstIn } from '../former/former.ts';
-import { RUNS_PREFIX } from '../runs/run-keys.ts';
+import { RUNS_PREFIX } from '../runs/index.ts';
 
 /** Where an open run's mark was kept before the run's row (`moved.store.ts`): what a store converted before its runs moved still holds. */
 const OPENRUNS_PREFIX = '/registry/openruns/';

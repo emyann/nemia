@@ -1,14 +1,15 @@
 /**
  * What makes a run at rest (`atRest`), and which runs the engine's feed takes out of the tick's memo (`evictedBy`): pure, so each guard is
  * made to refuse on data. That every input moves a run's stamp is
- * proven on a store in working-set.test.ts. And the one list of a run's inputs (`RUN_INPUTS`): every marker the keyspace names for a run
- * is a
- * stamped input of it (`STAMPED_KEYS`), and every stamped input a key it names.
+ * proven on a store in working-set.test.ts. And the one list of a run's inputs (`RUN_INPUTS`): every marker a run has
+ * is a stamped input of it (`STAMPED_PARTS`), and every stamped input a part whose write moves the stamp.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { RUN_MARKERS } from '../runs/run-keys.ts';
-import { atRest, evictedBy, restBlockers, RUN_INPUTS, STAMPED_KEYS, type RestFacts } from './rest.ts';
+import type { RunPart } from '../../contracts/run-write.contract.ts';
+import { runWriteMoves } from '../run-status/run-row.ts';
+import { atRest, evictedBy, restBlockers, RUN_INPUTS, STAMPED_PARTS, type RestFacts } from './rest.ts';
 
 /** A run at rest: succeeded, frozen, every task settled, nothing due, nothing done, nothing said, nothing of another run read. */
 const RESTING: RestFacts = {
@@ -107,7 +108,7 @@ test('a task on the feed takes out the run whose id and a dash begin it — a st
  */
 const listBreaks = (markers: readonly string[]) => {
   const named = [...markers, 'said'].sort();
-  const declared = Object.keys(STAMPED_KEYS)
+  const declared = Object.keys(STAMPED_PARTS)
     .filter((input) => input !== 'record' && input !== 'asks')
     .sort();
   return [
@@ -116,9 +117,23 @@ const listBreaks = (markers: readonly string[]) => {
   ];
 };
 
-test('every marker the keyspace names for a run is a stamped input of RUN_INPUTS, and every stamped input a key it names', () => {
+test("every marker a run has is a stamped input of RUN_INPUTS, and every stamped input is written as a part of the run's row", () => {
   assert.deepEqual(listBreaks(RUN_MARKERS), []);
-  for (const input of Object.keys(STAMPED_KEYS)) assert.equal(RUN_INPUTS[input as keyof typeof RUN_INPUTS], 'stamp', input);
+  for (const input of Object.keys(STAMPED_PARTS)) assert.equal(RUN_INPUTS[input as keyof typeof RUN_INPUTS], 'stamp', input);
+});
+
+/** The stamped inputs whose part, written, does not move the stamp. */
+const unmoved = (parts: Readonly<Record<string, RunPart>>) =>
+  Object.entries(parts)
+    .filter(([, part]) => !runWriteMoves(part).stamp)
+    .map(([input]) => input);
+
+test('every stamped input is written as a part whose write moves the stamp', () => {
+  assert.deepEqual(unmoved(STAMPED_PARTS), []);
+});
+
+test('REFUSED: a stamped input written as a part that does not move the stamp', () => {
+  assert.deepEqual(unmoved({ ...STAMPED_PARTS, said: 'status' }), ['said']);
 });
 
 test('REFUSED: a marker the keyspace names that the list does not, and a stamped input no marker is named so', () => {

@@ -1,8 +1,9 @@
 /**
- * A card's claim (agent-orchestrator, src/inbox/card-claim.ts): the one record that says which run holds a card, at
- * `/registry/claims/<card>`, written by the Run door alone. A run started from a card takes its claim in the transaction that makes its
- * record (`create`); a card node of that run sends the card back by releasing it (`release`), the record left saying which run held it;
- * a later start from the card takes a released claim over; forgetting the run that a claim names removes it. Whether a card is started
+ * A card's claim (agent-orchestrator, src/inbox/card-claim.ts): the one row of `card_claims` that says which run holds a card, named
+ * `cards/<card>/claim` where a person reads it, written by the Run door alone. A run started from a card takes its claim in the
+ * transaction that makes its record (`create`); a card node of that run sends the card back by releasing it (`release`), the row left
+ * saying which run held it; a later start from the card takes a released claim over; forgetting the run that a claim names removes it.
+ * Whether a card is started
  * is read from its claim, never from the runs that ever named it: a card is started while a run holds its claim unreleased. A card with
  * no claim at all — a store from before claims, or a run imported without one — keeps every run from it as holding it, as before.
  * Pure, read on every listing and every start, stored nowhere but in the claim itself.

@@ -71,7 +71,7 @@ export default {
         took.try !== 3 ||
         typeof took.at !== 'string' ||
         took.message !== message ||
-        took.file !== `/registry/asks/${id}/${file}`
+        took.file !== `runs/${id}/asks/${file}`
       ) {
         throw new Refused(
           `the api answers with the step, the try accepted, when, the words and the acceptance's file — it answered ${JSON.stringify(took)}`,

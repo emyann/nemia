@@ -76,10 +76,10 @@ import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
 import { triesForgotten } from './src/runs/tries.store.ts';
 import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
+import { askName } from './src/runs/run-names.ts';
 import {
-  askName,
   ASKS_PREFIX,
-  claimKey,
+  CLAIMS_PREFIX,
   FORGETTING_PREFIX,
   RUN_FORGETTING_PREFIX,
   runKey,
@@ -799,7 +799,7 @@ const RUN_ROW_PREFIXES = [
   RUNS_PREFIX,
   RUNSTATUS_PREFIX,
   RUN_FORGETTING_PREFIX,
-  claimKey(''),
+  CLAIMS_PREFIX,
   ASKS_PREFIX,
   RUNMARKS_PREFIX,
   FORGETTING_PREFIX,

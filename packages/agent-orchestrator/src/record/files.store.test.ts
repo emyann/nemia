@@ -182,7 +182,7 @@ describe("a run's labels are a person's record beside the run's: composed on eve
   test('`nemia delete runs` removes the labels record with the run', () => {
     put('r-labels-rm');
     files.labels.put('r-labels-rm', { team: 'core' });
-    assert.ok(files.runs.forget('r-labels-rm').includes('/registry/runmarks/r-labels-rm/labels'));
+    assert.ok(files.runs.forget('r-labels-rm').includes('runs/r-labels-rm/labels'));
     assert.deepEqual(markerKeys(ROOT, 'r-labels-rm'), []);
   });
 });

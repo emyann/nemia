@@ -516,7 +516,8 @@ export const recordIn = (id: string, text: string, where: string, share?: (key: 
   });
 
 /**
- * A person's asks of a run, each a record of the keyspace under the run's asks (`askKey`, `src/runs/run-keys.ts`), named as its file was:
+ * A person's asks of a run, each a row of `run_asks`, named `runs/<id>/asks/<name>` (`askNamed`, `src/runs/run-names.ts`), its name as its
+ * file was:
  * `retry-<step>-<n>` (`nemia retry`), `round-<step>-<round>` (`nemia retry --round`), `merge-<step>-<n>` (`nemia refresh --base`),
  * `approve-<step>-<n>` (`nemia approve` at a gate), `accept-<step>-<n>` (a loop a person ended as it stands) and `route-<step>-<n>`
  * (`nemia route`). The verb creates the ask, whole, and never touches it again; once the run's record answers it, the pass that writes the

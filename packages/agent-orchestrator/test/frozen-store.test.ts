@@ -11,7 +11,8 @@ import { steeredClock } from './steered.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { StoreWrites } from '../src/pace/pace.store.ts';
 import { FrozenDoor, frozenRecords } from '../src/frozen/frozen.store.ts';
-import { FROZEN_KEPT_FOR } from '../src/frozen/frozen-keys.ts';
+import { FROZEN_KEPT_FOR, frozenKey as frozenKeyOf } from '../src/frozen/frozen-keys.ts';
+import { tableKeyOf } from '../src/keyspace/index.ts';
 import { frozenSweep, frozenSweepOnce } from '../src/frozen/sweep.verb.ts';
 import { trustRunHome } from '../src/trust/home.verb.ts';
 import { parseWorkflow } from '../src/workflow.ts';
@@ -325,4 +326,8 @@ describe('the sweep removes frozen content no run names', () => {
     await clock.adjust(1_000);
     await until(t, () => clock.asked.filter((ms) => ms === 600_000).length === 2, 'a second pass done', { bell: clock.bell });
   });
+});
+
+test('a frozen record is the row of the frozen table its key names', () => {
+  assert.equal(frozenKeyOf('ab12'), tableKeyOf('frozen', '', 'ab12'));
 });

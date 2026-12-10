@@ -16,8 +16,11 @@ import type {
 import type { ShrinkDue } from '../../contracts/frozen-steps.contract.ts';
 import type { Run } from '../record/record.ts';
 
-/** Where every frozen record is: a row of the `frozen` table, named by the hex of its content. */
-const FROZEN_PREFIX = tableKeyOf('frozen', '', '');
+/**
+ * Where every frozen record is: a row of the `frozen` table, named by the hex of its content. A literal, since the verifier models no call
+ * here; `frozen-store.test.ts` holds it to `tableKeyOf`.
+ */
+const FROZEN_PREFIX = '/registry/frozen/';
 
 /** The `conversions` row that says every run was converted to the frozen store: written once by the tick, read once per process. */
 export const FROZEN_CONVERTED_KEY = tableKeyOf('conversions', '', 'frozen');

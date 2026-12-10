@@ -37,6 +37,8 @@ import zlib from 'node:zlib';
 import {
   dropStoredRun,
   keptStepsAt,
+  storeAskAt,
+  storeMarkerAt,
   storeAsk,
   storeRunAt,
   storeFactory,
@@ -1150,7 +1152,7 @@ export function seedDiamond(repo: string, root: string, now = Date.now()) {
   record(bottom, 2.0, { taskId: null });
   record(beside, 1.9, { taskId: null });
   record(cancelled, 1.8, { taskId: null });
-  write(path.join(root, 'runs', `${cancelled.id}.cancelled`), ago(1.7));
+  storeMarkerAt(root, cancelled.id, 'cancelled', ago(1.7));
   record(orphan, 1.6, { taskId: null });
 }
 
@@ -2013,13 +2015,12 @@ function seedDecisions(root: string, repo: string, base: string, now: number) {
     0.4,
     done('One reading of it, and nothing to change.', [path.join(root, 'runs', LANDED.id, 'artifacts', 'review', LANDED.shot)]),
   );
-  write(
-    path.join(root, 'runs', `${LANDED.id}.asks`, 'approve-review-1'),
-    JSON.stringify({ step: 'review', try: 1, at: ago(0.35) }, null, 2),
-  );
+  storeAskAt(root, LANDED.id, 'approve-review-1', JSON.stringify({ step: 'review', try: 1, at: ago(0.35) }, null, 2));
   const prunedAt = ago(0.1);
-  write(
-    path.join(root, 'runs', `${LANDED.id}.pruned`),
+  storeMarkerAt(
+    root,
+    LANDED.id,
+    'pruned',
     JSON.stringify(
       {
         at: prunedAt,

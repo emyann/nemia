@@ -8,7 +8,10 @@ import type { CompactTo, KeyspaceWrite, PointersHold, SchemaDueOf, WatchStartOf 
 
 export type { Held, PointerRefusal, WriteRefusal, WriteVerb } from '../../contracts/keyspace.contract.ts';
 
-/** The tables whose rows are one text, `doc`, a cluster-scoped record kept as it was: the factories' records, the frozen store's, the conversions' marks and the definition index. */
+/**
+ * The tables whose rows are one text, `doc`, a cluster-scoped record kept as it was: the factories' records, the frozen store's, the
+ * conversions' marks and the definition index.
+ */
 export const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
 
 /** A table of `DOC_TABLES`. */

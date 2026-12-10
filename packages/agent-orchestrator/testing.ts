@@ -241,7 +241,10 @@ const heldAt = (keyspace: Keyspace, key: string) => (docTableOf(key) === undefin
 export const plantKey = (home: string, key: string, text: string) => {
   const keyspace = keyspaceNow(home);
   const held = Effect.runSync(heldAt(keyspace, key));
-  const write = held === undefined ? ({ verb: 'create', expected: null, value: text } as const) : ({ verb: 'update', expected: held.revision, value: text } as const);
+  const write =
+    held === undefined
+      ? ({ verb: 'create', expected: null, value: text } as const)
+      : ({ verb: 'update', expected: held.revision, value: text } as const);
   void Effect.runSync(docTableOf(key) === undefined ? keyspace.write(key, write) : keyspace.docWrite(key, write));
 };
 
@@ -787,7 +790,9 @@ export const keysUnder = (root: string, prefix: string) => {
   if (keyspace === undefined) return [];
   const table = docTableOf(prefix);
   if (table !== undefined)
-    return Effect.runSync(keyspace.docList(table)).records.map((record) => record.key).filter((key) => key.startsWith(prefix));
+    return Effect.runSync(keyspace.docList(table))
+      .records.map((record) => record.key)
+      .filter((key) => key.startsWith(prefix));
   return Effect.runSync(keyspace.keys(prefix));
 };
 
@@ -964,8 +969,9 @@ const dropKey = (root: string, key: string) => {
   const keyspace = keyspaceNow(root);
   const gone = { verb: 'delete', expected: null, value: '' } as const;
   return void Effect.runSync(
-    (docTableOf(key) === undefined ? keyspace.write(key, gone) : keyspace.docWrite(key, gone))
-      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
+    (docTableOf(key) === undefined ? keyspace.write(key, gone) : keyspace.docWrite(key, gone)).pipe(
+      Effect.catchTag('KeyRefused', () => Effect.void),
+    ),
   );
 };
 

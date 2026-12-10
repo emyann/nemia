@@ -479,7 +479,6 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     await Effect.runPromise(Scope.close(again, Exit.void));
   });
 
-  /** A row of Kine's table written raw, as a release before the move left it. */
   const kineRow = (file: string, id: number, name: string, value: string, life: { prev?: number; create?: number; deleted?: true } = {}) =>
     raw(
       file,
@@ -702,7 +701,6 @@ describe('a copy of the file and its rebuilding', () => {
 });
 
 describe('the factories, the frozen store, the conversion marks and the definition index are rows of tables', () => {
-  /** What an Effect died of, as the message it died with. */
   const died = async <A, E>(effect: Effect.Effect<A, E>) => {
     const exit = await Effect.runPromiseExit(effect);
     if (Exit.isSuccess(exit)) return undefined;
@@ -723,10 +721,7 @@ describe('the factories, the frozen store, the conversion marks and the definiti
     const file = fileOf();
     const ks = await Effect.runPromise(keyspaceAt(file));
     const first = await Effect.runPromise(ks.docWrite('/registry/access/acme', create('one')));
-    assert.deepEqual(
-      [first.key, first.value, first.revision],
-      ['/registry/access/acme', 'one', 1],
-    );
+    assert.deepEqual([first.key, first.value, first.revision], ['/registry/access/acme', 'one', 1]);
     const second = await Effect.runPromise(ks.docWrite('/registry/access/acme', update('two', first.revision)));
     assert.equal(second.revision, 2);
     assert.equal(second.createRevision, 1);
@@ -769,8 +764,13 @@ describe('the factories, the frozen store, the conversion marks and the definiti
       listed.records.map((r) => r.key),
       [0, 1, 2, 3, 4].map((n) => `/registry/definitions/acme/agent/n${n}`),
     );
-    const plan = raw(file, `EXPLAIN QUERY PLAN ${DOC_RANGE_SQL('definitions')}`, ['acme/agent/', 'acme/agent0']).map((r) => String(r.detail));
-    assert.ok(plan.every((line) => line.includes('SEARCH') && line.includes('sqlite_autoindex_definitions_1')), plan.join('; '));
+    const plan = raw(file, `EXPLAIN QUERY PLAN ${DOC_RANGE_SQL('definitions')}`, ['acme/agent/', 'acme/agent0']).map((r) =>
+      String(r.detail),
+    );
+    assert.ok(
+      plan.every((line) => line.includes('SEARCH') && line.includes('sqlite_autoindex_definitions_1')),
+      plan.join('; '),
+    );
   });
 
   test('the row a key names is the inverse of the key a row is published under', () => {

@@ -2,9 +2,10 @@
  * The Factory door's records: a factory, its access mode, its servers and what the controller last observed of it are rows of the
  * keyspace's tables (`src/keyspace/keyspace.store.ts`), `factories`, `access`, `servers` — the default
  * factory's included, whose servers are its alone — and `applied` (`factory-keys.ts` names each row by the key it is published under),
- * each holding the text of the file it was, so a key the model does not name is kept. This is the door's layer for them: each method reads the store's factories at once
- * as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and writes what that answers, each write of
- * several records in one transaction (`within`), so an access mode written beside the generation it counts, or a move of the volumes, is
+ * each holding the text of the file it was, so a key the model does not name is kept. This is the door's layer for them: each method
+ * reads the store's factories at once as a snapshot (`FactoryHeld`), judges it by `factory.store.ts` — which writes no record — and writes
+ * what that answers, each write of several records in one transaction (`within`), so an access mode written beside the generation it
+ * counts, or a move of the volumes, is
  * all-or-nothing.
  *
  * A store's files from before the keyspace — `factories/<name>.json`, and `servers.json` and `status.json` in a factory's
@@ -19,9 +20,8 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { fromThrow } from '../../door/door.store.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../../keyspace/import.store.ts';
-import { KeyRefused, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
+import { KeyRefused, type DocRecord, type Keyspace, type KeyTxn } from '../../keyspace/keyspace.store.ts';
 import type { DocTable } from '../../keyspace/keyspace.ts';
-import type { DocRecord } from '../../keyspace/tables.store.ts';
 import { Conflict, type Refusal } from '../../refusal/refusal.ts';
 import { DEFAULT_NAMESPACE } from 'objects';
 import { factoryNameRefusal, type Factory } from '../factory.ts';
@@ -85,7 +85,9 @@ const putIn = (tx: KeyTxn, key: string, text: string) =>
 /** The row at `key` in `tx` deleted: whether there was one. */
 const dropIn = (tx: KeyTxn, key: string) =>
   Effect.flatMap(tx.docGet(key), (there) =>
-    there === undefined ? Effect.succeed(false) : Effect.as(tx.docWrite(key, { verb: 'delete', expected: there.revision, value: '' }), true),
+    there === undefined
+      ? Effect.succeed(false)
+      : Effect.as(tx.docWrite(key, { verb: 'delete', expected: there.revision, value: '' }), true),
   );
 
 /** What each group of the records reads: the store's root, how the keyspace opens, a snapshot of the factories, one record's text. */
@@ -164,7 +166,11 @@ const factoryRecordsOf = ({ home, open, snapshot, read }: Context) =>
               const taken = skillOverridesTakenAt(snap, new Set(writes.map((w) => w.name)));
               for (const t of taken) {
                 yield* fromThrow(() => skillOverridesFolded(home, t.name, t.skills));
-                yield* tx.docWrite(factoryKey(t.name), { verb: 'update', expected: snap.texts.get(t.name)?.revision ?? null, value: t.text });
+                yield* tx.docWrite(factoryKey(t.name), {
+                  verb: 'update',
+                  expected: snap.texts.get(t.name)?.revision ?? null,
+                  value: t.text,
+                });
               }
               return { moved, left, skillOverrides: taken.map((t) => t.file) };
             }),

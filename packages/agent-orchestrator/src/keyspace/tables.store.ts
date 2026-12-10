@@ -8,7 +8,16 @@
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
-import { keyspaceWrite, pastPrefix, pointersHold, tableRowOf, type DocTable, type Held, type TableName, type WriteVerb } from './keyspace.ts';
+import {
+  keyspaceWrite,
+  pastPrefix,
+  pointersHold,
+  tableRowOf,
+  type DocTable,
+  type Held,
+  type TableName,
+  type WriteVerb,
+} from './keyspace.ts';
 
 /** A column's value as a write sets it. */
 export type Cell = string | number | null;
@@ -147,7 +156,12 @@ type DocRow = { readonly name: string; readonly revision: number; readonly creat
 
 /** A doc table's row as the record it holds, under the key the row is published under. */
 const docRecordOf = (table: DocTable, row: DocRow) =>
-  ({ key: tableKeyOf(table, '', row.name), value: row.doc, revision: row.revision, createRevision: row.created_revision }) satisfies DocRecord;
+  ({
+    key: tableKeyOf(table, '', row.name),
+    value: row.doc,
+    revision: row.revision,
+    createRevision: row.created_revision,
+  }) satisfies DocRecord;
 
 /**
  * The record a key under a doc table's prefix names, none where the table holds no such row.
@@ -159,7 +173,10 @@ export const docRecordAt = (key: string) =>
     if (at === undefined || at.namespace !== '' || at.table === 'files' || at.table === 'proposals')
       return yield* Effect.die(new Error(`${key} is no row of a doc table: read it through its own door.`));
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql.unsafe<DocRow>(`SELECT name, revision, created_revision, doc FROM ${at.table} WHERE namespace = '' AND name = ?`, [at.name]);
+    const rows = yield* sql.unsafe<DocRow>(
+      `SELECT name, revision, created_revision, doc FROM ${at.table} WHERE namespace = '' AND name = ?`,
+      [at.name],
+    );
     const row = rows[0];
     return row === undefined ? undefined : docRecordOf(at.table as DocTable, row);
   });

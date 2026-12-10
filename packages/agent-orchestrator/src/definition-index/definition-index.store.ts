@@ -1,8 +1,9 @@
 /**
  * The definition index: a file a definition lives in stays a file, and the keyspace holds one record for each, so a definition has a
- * revision to be watched from. The row `<scope>/<kind>/<name>` of the `definitions` table (`/registry/definitions/<scope>/<kind>/<name>`) holds `{ digest, path }` — where the definition is and a
- * digest of what it holds — of an agent, a skill or a workflow of a factory's tree (its scope the factory's name), of the person's library
- * (`_library`) or of Nemia's builtin (`_builtin`, where a builtin template and a builtin skill are). The daemon's sweep (`indexSweep`)
+ * revision to be watched from. The row `<scope>/<kind>/<name>` of the `definitions` table (`/registry/definitions/<scope>/<kind>/<name>`)
+ * holds `{ digest, path }` — where the definition is and a digest of what it holds — of an agent, a skill or a workflow of a factory's tree
+ * (its scope the factory's name), of the person's library (`_library`) or of Nemia's builtin (`_builtin`, where a builtin template and
+ * a builtin skill are). The daemon's sweep (`indexSweep`)
  * reads each file and writes a record only where it differs from what the index holds (`recordDue`), a record whose file is gone
  * deleted, so a revision moves exactly when a definition's files do. The name is escaped by `encodeURIComponent`.
  */
@@ -21,9 +22,8 @@ import type { DefinitionThere } from '../agents/agents.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { workflowsIn } from '../folder/folder.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
-import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, tableKeyOf } from '../keyspace/keyspace.store.ts';
 import { REPO_SCOPE, revisionTable, WATCHED_KINDS } from '../list-watch/index.ts';
-import { tableKeyOf } from '../keyspace/tables.store.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
@@ -328,7 +328,11 @@ export const indexSweep = Effect.fn('indexSweep')(function* () {
           const record = held.get(row);
           const due = recordDue(record?.value ?? null, wanted.get(row) ?? null);
           if ('keep' in due) continue;
-          yield* tx.docWrite(tableKeyOf('definitions', '', row), { verb: due.write, expected: record?.revision ?? null, value: wanted.get(row) ?? '' });
+          yield* tx.docWrite(tableKeyOf('definitions', '', row), {
+            verb: due.write,
+            expected: record?.revision ?? null,
+            value: wanted.get(row) ?? '',
+          });
           written += 1;
         }
         return written;

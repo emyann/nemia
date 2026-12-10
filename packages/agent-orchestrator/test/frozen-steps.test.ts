@@ -172,7 +172,9 @@ describe("a test plants a run's steps as the store keeps them", () => {
       JSON.stringify({ ...record('r-agents'), stepsFiles: keepSteps(root, STEPS), agentFiles: { build: agents } }),
     );
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
-    const result = await Effect.runPromise(Effect.result(keyspace.docWrite(frozenKey(agents), { verb: 'delete', expected: null, value: '' })));
+    const result = await Effect.runPromise(
+      Effect.result(keyspace.docWrite(frozenKey(agents), { verb: 'delete', expected: null, value: '' })),
+    );
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
 });

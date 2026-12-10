@@ -33,10 +33,21 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
-import { docRecordAt, docRecordsOf, tableKeyOf, tableWrite, type Cell, type DocRecord, type TableRefused, type TableRowAt, type TableWriteOf } from './tables.store.ts';
+import {
+  docRecordAt,
+  docRecordsOf,
+  tableKeyOf,
+  tableWrite,
+  type Cell,
+  type DocRecord,
+  type TableRefused,
+  type TableRowAt,
+  type TableWriteOf,
+} from './tables.store.ts';
 import { DOC_TABLES, pastPrefix, tableOfKey, tableRowOf, type DocTable, type TableName } from './keyspace.ts';
 
-export type { Cell } from './tables.store.ts';
+export type { Cell, DocRecord } from './tables.store.ts';
+export { tableKeyOf } from './tables.store.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
@@ -298,7 +309,10 @@ export type Keyspace = {
   /** The record of a doc table's row named by its key, undefined where none. */
   readonly docGet: (key: string) => Effect.Effect<DocRecord | undefined>;
   /** Every record of a doc table whose name begins with `under` (a range of its primary key), by key, and the head they were read at. */
-  readonly docList: (table: DocTable, under?: string) => Effect.Effect<{ readonly records: readonly DocRecord[]; readonly revision: number }>;
+  readonly docList: (
+    table: DocTable,
+    under?: string,
+  ) => Effect.Effect<{ readonly records: readonly DocRecord[]; readonly revision: number }>;
   /** A doc table's row written as the text says, in a transaction of its own: refused `KeyRefused` as `keyspaceWrite` says. */
   readonly docWrite: (key: string, write: KeyWriteOf) => Effect.Effect<DocRecord, KeyRefused>;
   readonly revisions: (prefix: string) => Effect.Effect<ReadonlyMap<string, number>>;
@@ -371,8 +385,9 @@ const compactedNow = Effect.gen(function* () {
 });
 
 /**
- * Dies where `key` (or a prefix of keys) is under a doc table, one that has moved out of Kine's with its keys kept: its rows are read and written through the table
- * (`KeyTxn.put`, `docGet`, `docList`, `docWrite`), so a read or a write of Kine's table here would see or leave nothing another reader
+ * Dies where `key` (or a prefix of keys) is under a doc table, one that has moved out of Kine's with its keys kept: its rows are read
+ * and written through the table (`KeyTxn.put`, `docGet`, `docList`, `docWrite`), so a read or a write of Kine's table here would see
+ * or leave nothing another reader
  * sees. A defect of the caller, not a refusal.
  * @param key The key, or a prefix of keys.
  */
@@ -380,7 +395,11 @@ const kineOnly = (key: string) => {
   const table = tableOfKey(key);
   return table === undefined || !DOC_TABLES.some((doc) => doc === table)
     ? Effect.void
-    : Effect.die(new Error(`${key} is held by the ${table} table, not by Kine's: read and write it through the table (\`put\`, \`docGet\`, \`docList\`, \`docWrite\`).`));
+    : Effect.die(
+        new Error(
+          `${key} is held by the ${table} table, not by Kine's: read and write it through the table (\`put\`, \`docGet\`, \`docList\`, \`docWrite\`).`,
+        ),
+      );
 };
 
 /** The latest row of `key`, its tombstone included, or undefined where the store holds none. */
@@ -714,7 +733,7 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
 };
 
 /**
- * A doc table's row written as `put` writes it, named by its key: its text is the row's `doc`. Dies where the key names no row of a doc table.
+ * A doc table's row written as `put` writes it, named by its key: its text is the row's `doc`. Dies where the key names no other row.
  * @param put The transaction's `put`.
  * @param key The key of the row.
  * @param write The write: its verb, the revision the writer read and the text.
@@ -765,6 +784,37 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
     ),
   );
 
+/** An effect run in a transaction of `client`. */
+const inTxnOver =
+  (client: Context.Context<SqlClient.SqlClient>) =>
+  <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+    Effect.provide(
+      Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)),
+      client,
+    );
+
+/**
+ * The keyspace's reads and write of the doc tables over `client`: a row by its key, a table's rows (a range of its primary key where
+ * a prefix is given) with the head they were read at, and a row written in a transaction of its own and published once committed.
+ * @param client The opened client.
+ */
+const docsOver = (client: Context.Context<SqlClient.SqlClient>) => {
+  const inTxn = inTxnOver(client);
+  const read = <A>(effect: Effect.Effect<A, SqlError.SqlError, SqlClient.SqlClient>) =>
+    Effect.withTracerEnabled(Effect.orDie(Effect.provide(effect, client)), false);
+  return {
+    docGet: (key) => read(docRecordAt(key)),
+    docList: (table, under) =>
+      Effect.withTracerEnabled(Effect.orDie(inTxn(Effect.all({ records: docRecordsOf(table, under), revision: headNow }))), false),
+    docWrite: (key, write) =>
+      refusing(
+        Effect.tap(inTxn(docWritten(txnOf(client, []).put, key, write)), (record) =>
+          Effect.andThen(read(headNow), writesPublished([record.key])),
+        ),
+      ),
+  } satisfies Pick<Keyspace, 'docGet' | 'docList' | 'docWrite'>;
+};
+
 /**
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
  * run keeps its trace bounded whatever the number of runs; a write is traced. A write reads the head once it has committed, so the WAL's
@@ -773,11 +823,7 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
  * daemon's loops: a write, a transaction and a body each publish the keys they wrote, and one that is refused or rolled back none.
  */
 function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
-  const inTxn = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-    Effect.provide(
-      Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)),
-      client,
-    );
+  const inTxn = inTxnOver(client);
   const read = <A>(effect: Effect.Effect<A, SqlError.SqlError, SqlClient.SqlClient>) =>
     Effect.withTracerEnabled(Effect.orDie(Effect.provide(effect, client)), false);
   const committed = <A, E, R>(effect: Effect.Effect<A, E, R>, wrote: (answered: A) => readonly string[]) =>
@@ -787,16 +833,7 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     get: (key) => read(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))),
     list: (prefix) => Effect.withTracerEnabled(Effect.orDie(inTxn(Effect.all({ records: liveUnder(prefix), revision: headNow }))), false),
     keys: (prefix) => read(keysUnder(prefix)),
-    docGet: (key) => read(docRecordAt(key)),
-    docList: (table, under) =>
-      Effect.withTracerEnabled(Effect.orDie(inTxn(Effect.all({ records: docRecordsOf(table, under), revision: headNow }))), false),
-    docWrite: (key, write) =>
-      refusing(
-        committed(
-          inTxn(docWritten(txnOf(client, []).put, key, write)),
-          (record) => [record.key],
-        ),
-      ),
+    ...docsOver(client),
     revisions: (prefix) => read(revisionsUnder(prefix)),
     touched: (prefix) => read(revisionsUnder(prefix, true)),
     write: (key, write) => refusing(committed(inTxn(writeOne(key, write)), (record) => [record.key])),

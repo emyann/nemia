@@ -6,7 +6,7 @@ import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { definitionsNumbered } from '../definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { DEFINITIONS_PREFIX, revisionTable, type WatchedKind } from './kind-watch.ts';
+import { revisionTable, type WatchedKind } from './kind-watch.ts';
 import { prefixesOf, tablesOf } from './kind-watch.store.ts';
 
 /**
@@ -21,13 +21,8 @@ export const kindRevisions = Effect.fn('kindRevisions')(function* (kind: Watched
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const held = new Map<string, ReadonlyMap<string, number>>();
   const head = yield* keyspace.head;
-  for (const prefix of prefixesOf(kind)) {
-    if (prefix !== DEFINITIONS_PREFIX) held.set(prefix, yield* keyspace.touched(prefix));
-    else {
-      const numbered = yield* definitionsNumbered();
-      held.set(prefix, numbered.held);
-    }
-  }
-  for (const table of tablesOf(kind)) held.set(`table:${table}`, yield* keyspace.tableRevisions(table));
+  for (const prefix of prefixesOf(kind)) held.set(prefix, yield* keyspace.touched(prefix));
+  for (const table of tablesOf(kind))
+    held.set(`table:${table}`, table === 'definitions' ? (yield* definitionsNumbered()).held : yield* keyspace.tableRevisions(table));
   return { of: revisionTable(kind, held), specOf: revisionTable(kind, held, true), head } as const;
 });

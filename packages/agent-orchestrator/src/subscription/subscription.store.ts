@@ -34,9 +34,8 @@ import { lineAsRead } from '../feed/index.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
-import type { KeyRefused, Keyspace } from '../keyspace/keyspace.store.ts';
+import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
-import { tableKeyOf } from '../keyspace/tables.store.ts';
 import { Delivery, FeedCursor, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
 import type { KeptDelivery, Subscription } from './subscription.ts';
 import { selectorsOfWake } from './former-wake.ts';
@@ -150,7 +149,7 @@ const STATE = '.state.json';
 
 /**
  * The prefix of the keys the daemon's loops wake on when a subscription or a delivery is written: where the rows of `subscriptions` and
- * `deliveries` are published (`tableKeyOf`, `src/keyspace/tables.store.ts`).
+ * `deliveries` are published (`tableKeyOf`, `src/keyspace/keyspace.ts`).
  */
 export const SUBSCRIPTIONS_PREFIX = tableKeyOf('subscriptions', '', '');
 

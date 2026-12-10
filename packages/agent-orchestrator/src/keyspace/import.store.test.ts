@@ -165,3 +165,27 @@ test('a file planted while the mark was fresh is imported though the change time
   fs.utimesSync(path.join(root, 'toys'), before.atime, before.mtime);
   assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
 });
+
+test('a pointer to a row of a table is kept where the row is live, and dropped where it is not', async () => {
+  const root = scratch('wf-import-');
+  const kind: ImportKind = {
+    name: 'pointing',
+    folders: (home) => [path.join(home, 'toys')],
+    files: (home) =>
+      namesIn(path.join(home, 'toys'), '.json').map((name) => ({
+        file: path.join(home, 'toys', `${name}.json`),
+        key: `/registry/toys/${name}`,
+        aside: asideOf(home, path.join(home, 'toys', `${name}.json`)),
+        read: (text: string) => ({ value: text, points: ['/registry/factories/held', '/registry/factories/gone'] }),
+      })),
+  };
+  const opened = await Effect.runPromise(kindKeyspace(root, kind));
+  const held = await Effect.runPromise(opened.docWrite('/registry/factories/held', { verb: 'create', expected: null, value: '{}' }));
+  planted(root, 'a', '{"a":1}');
+  const refused = await Effect.runPromise(
+    Effect.flatMap(kindKeyspace(root, kind), (ks) =>
+      Effect.flip(ks.docWrite('/registry/factories/held', { verb: 'delete', expected: held.revision, value: '' })),
+    ),
+  );
+  assert.equal(refused.refusal, 'referenced');
+});

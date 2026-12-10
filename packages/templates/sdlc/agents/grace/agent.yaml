@@ -7,7 +7,6 @@ spec:
   description: "Builds the change a spec describes, herself, in one session, with the tests that prove it; answers each review finding in the next round."
   skills:
     - implement-a-change
-    - git
   output:
     path: agents/grace/output.schema.json
   overridable:

@@ -30,6 +30,7 @@ CLAUDE.md merge=union
 /apps/web/src/components/ui/ds/** linguist-vendored
 /apps/web/.claude/** linguist-vendored
 /.claude/skills/shadcn/** linguist-vendored
-/.claude/skills/react-aria/** linguist-vendored
 /.claude/skills/tsverify/** linguist-vendored
 /package-lock.json linguist-generated
+# The store's database document, written from the migrations by `node packages/agent-orchestrator/test/database-schema.ts`: written again, never edited.
+/packages/agent-orchestrator/docs/database.md linguist-generated

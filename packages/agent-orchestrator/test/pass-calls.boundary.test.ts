@@ -5,7 +5,7 @@
  * journals, files what it did not or files in another order, fails here, whatever else it still gets right. With them, the processes a
  * pass over a repository run starts for its place's verbs, each counted once, in the `place` phase (`passStanding`, `advancePass`).
  *
- * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against
+ * The store is the file's own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against
  * the records.
  */
 import { runRecord } from '../testing.ts';

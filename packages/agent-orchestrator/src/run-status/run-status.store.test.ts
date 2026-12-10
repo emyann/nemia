@@ -1,15 +1,17 @@
 /**
- * The keyspace's records of runs' observed status (`runStatusesWritten`, `runStatusesHeld`): the first observation of a run creates its
- * record, the same again keeps it so the head stands, a status that moved updates it, a run gone deletes it, a run left unjudged is
- * recorded as so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are.
+ * The status columns of the runs' rows (`runStatusesWritten`, `runStatusesHeld`): the first observation of a run writes its row, the same
+ * again keeps it so the head stands, a status that moved updates it, a run with no row is passed over, a run left unjudged is recorded as
+ * so, and a status past what a record holds is recorded as a run left unjudged while the others are written as they are.
  */
 import { test, vi } from 'vitest';
 import { scratch } from 'test-kit/scratch';
 import assert from 'node:assert/strict';
-import { Effect } from 'effect';
+import { Effect, PubSub } from 'effect';
+import { StoreWrites } from '../pace/pace.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
-import { runStatusKey } from '../runs/run-keys.ts';
+import { runKey, runStatusKey } from '../runs/run-keys.ts';
+import { plantRecord } from '../../testing.ts';
 import type { StatusDoc, StatusRecord } from './run-status.ts';
 import { recordIn, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
 
@@ -19,8 +21,34 @@ const stored = () => {
   const run = <A, E>(effect: Effect.Effect<A, E, StoreRoot>) => Effect.runPromise(effect.pipe(Effect.provide(StoreRoot.layer(home))));
   const keyspace = () => run(keyspaceAt(keyspaceFile(home)));
   const head = () => run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.head));
-  const text = (id: string) => run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.get(runStatusKey(id)))).then((r) => r?.value);
-  return { run, head, keyspace, text };
+  const text = (id: string) =>
+    run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
+        k.rows.all<{ readonly status: string | null }>('SELECT status FROM runs WHERE name = ?', [id]),
+      ),
+    ).then((r) => r[0]?.status ?? undefined);
+  const planted = (ids: Iterable<string>) => {
+    for (const id of ids) plantRecord(home, runKey(id), '{}');
+  };
+  const columns = (id: string) =>
+    run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
+        k.rows.all<{ readonly stamp_revision: number; readonly open: number; readonly revision: number }>(
+          'SELECT stamp_revision, open, revision FROM runs WHERE name = ?',
+          [id],
+        ),
+      ),
+    ).then((r) => r[0]);
+  const labels = (id: string) =>
+    run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
+        k.rows.all<{ readonly key: string; readonly value: string }>(
+          "SELECT key, value FROM labels WHERE kind = 'runs' AND name = ? ORDER BY key",
+          [id],
+        ),
+      ),
+    ).then((rows) => rows.map((row) => ({ key: row.key, value: row.value })));
+  return { run, head, keyspace, text, planted, columns, labels };
 };
 
 const metadata = {
@@ -54,8 +82,9 @@ const cardRecordOf = (padding: string) => {
 const manyRecords = (n: number, phase = 'running') =>
   new Map<string, StatusDoc>(Array.from({ length: n }, (_, i) => [`run${i}`, recordOf(phase)] as const));
 
-test('a first observation creates the record, the same again keeps it, a moved status updates it, a run gone deletes it', async () => {
+test('a first observation writes the row, the same again keeps it, a moved status updates it, a run with no row is passed over', async () => {
   const s = stored();
+  s.planted(['aaaa']);
   await s.run(runStatusesWritten(new Map([['aaaa', recordOf('running')]])));
   const created = (await s.run(runStatusesHeld())).get('aaaa');
   assert.ok(created !== undefined, 'the run is recorded');
@@ -65,12 +94,32 @@ test('a first observation creates the record, the same again keeps it, a moved s
   await s.run(runStatusesWritten(new Map([['aaaa', recordOf('finished')]])));
   const updated = (await s.run(runStatusesHeld())).get('aaaa');
   assert.ok(updated !== undefined && updated.revision > created.revision, 'a moved status is one write');
-  await s.run(runStatusesWritten(new Map(), new Set(['aaaa'])));
-  assert.equal((await s.run(runStatusesHeld())).size, 0, 'a run the store no longer has leaves no record');
+  assert.equal(
+    await s.run(runStatusesWritten(new Map([['gone', recordOf('running')]]))),
+    0,
+    'a run the store has no row of is passed over',
+  );
+  assert.equal((await s.run(runStatusesHeld())).has('gone'), false);
+});
+
+test("a status is written beside the row without moving the run's stamps or opening it, and its labels with it", async () => {
+  const s = stored();
+  s.planted(['aaaa']);
+  const before = await s.columns('aaaa');
+  await s.run(runStatusesWritten(new Map([['aaaa', recordOf('running')]])));
+  const after = await s.columns('aaaa');
+  assert.ok(before !== undefined && after !== undefined && after.revision > before.revision, 'the row moves');
+  assert.equal(after.stamp_revision, before.stamp_revision, 'the stamp stands');
+  assert.equal(after.open, before.open, 'a status opens nothing');
+  assert.deepEqual(await s.labels('aaaa'), [
+    { key: 'factory', value: 'default' },
+    { key: 'workflow', value: 'w' },
+  ]);
 });
 
 test('a status past what a record holds is recorded as a run left unjudged, and the others are written as they are', async () => {
   const s = stored();
+  s.planted(['big', 'small', 'card']);
   await s.run(
     runStatusesWritten(
       new Map([
@@ -98,6 +147,7 @@ test('a status past what a record holds is recorded as a run left unjudged, and 
 
 test('a run left unjudged is recorded with its words and state, and recorded again it is kept', async () => {
   const s = stored();
+  s.planted(['aaaa']);
   const left = { metadata, unjudged: { error: 'a journal does not read', steps: [], state: 'inFlight' } } satisfies StatusDoc;
   assert.equal(await s.run(runStatusesWritten(new Map([['aaaa', left]]))), 1);
   const read = recordIn((await s.text('aaaa')) ?? '');
@@ -106,22 +156,21 @@ test('a run left unjudged is recorded with its words and state, and recorded aga
   assert.equal((await s.run(runStatusesHeld())).size, 0, 'a held status is a judged one');
 });
 
-test('statuses observed again are not written, and a process reads the records it compares, once each', async () => {
+test('statuses observed again are not written', async () => {
   const s = stored();
   const observed = manyRecords(5);
+  s.planted(observed.keys());
   await s.run(runStatusesWritten(observed));
   const keyspace = await s.keyspace();
-  const get = vi.spyOn(keyspace, 'get');
-  const txn = vi.spyOn(keyspace, 'txn');
+  const within = vi.spyOn(keyspace, 'within');
   assert.equal(await s.run(runStatusesWritten(observed)), 0);
-  assert.equal(get.mock.calls.length, 5);
-  assert.equal(txn.mock.calls.length, 0, 'nothing is written');
-  get.mockRestore();
-  txn.mockRestore();
+  assert.equal(within.mock.calls.length, 0, 'nothing is written');
+  within.mockRestore();
 });
 
 test('a moved status is written and the others are left at their revision', async () => {
   const s = stored();
+  s.planted(manyRecords(3).keys());
   await s.run(runStatusesWritten(manyRecords(3)));
   const before = await s.run(runStatusesHeld());
   assert.equal(await s.run(runStatusesWritten(new Map([...manyRecords(3), ['run0', recordOf('finished')]]))), 1);
@@ -130,16 +179,27 @@ test('a moved status is written and the others are left at their revision', asyn
   assert.equal(after.get('run0')?.record.status.phase, 'finished');
 });
 
-test('records read for some runs are read for those alone', async () => {
+test('statuses read for some runs are read for those alone', async () => {
   const s = stored();
+  s.planted(manyRecords(50).keys());
   await s.run(runStatusesWritten(manyRecords(50)));
-  const keyspace = await s.keyspace();
-  const get = vi.spyOn(keyspace, 'get');
-  const list = vi.spyOn(keyspace, 'list');
   const held = await s.run(runStatusesHeld(['run1', 'run2']));
   assert.deepEqual([...held.keys()].sort(), ['run1', 'run2']);
-  assert.equal(get.mock.calls.length, 2);
-  assert.equal(list.mock.calls.length, 0);
-  get.mockRestore();
-  list.mockRestore();
+});
+
+test("a status write is announced under the run's status key and never under its record's, so the run controller does not wake on its own write", async () => {
+  const s = stored();
+  s.planted(['aaaa']);
+  const hub = Effect.runSync(PubSub.sliding<string>(64));
+  const names = await s.run(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sub = yield* PubSub.subscribe(hub);
+        yield* runStatusesWritten(new Map([['aaaa', recordOf('running')]]));
+        return yield* PubSub.takeBetween(sub, 0, 100);
+      }),
+    ).pipe(Effect.provideService(StoreWrites, hub)),
+  );
+  assert.deepEqual(names, [runStatusKey('aaaa')]);
+  assert.notEqual(runStatusKey('aaaa'), runKey('aaaa'));
 });

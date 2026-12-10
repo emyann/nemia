@@ -252,23 +252,6 @@ test('a folder team refuses --repo, --no-worktree and --after a run that is not 
   assert.deepEqual(gitAsked(), []);
 });
 
-test("REFUSED: a folder team whose agent is given the git place's skill, which has no repository to act on — before anything is written", async () => {
-  const team = path.join(ROOT, 'workflows', 'gitted-note');
-  fs.mkdirSync(team, { recursive: true });
-  fs.writeFileSync(path.join(team, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-  fs.mkdirSync(path.join(ROOT, 'workflows', 'agents'), { recursive: true });
-  fs.writeFileSync(path.join(ROOT, 'workflows', 'agents', 'clerk.md'), '---\ndescription: Writes notes.\nskills: git\n---\nWrite.\n');
-  fs.writeFileSync(path.join(team, 'write.md'), '---\nworkspace: folder\nagent: clerk\n---\nwrite the note\n');
-  const before = [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort();
-  const refused = await rejection(() => runPlaced(startRun({ brief: 'x', repo: NOT_A_REPO, workflowDir: team })));
-  assert.equal(refused.exitCode, 2);
-  assert.ok(refused.message.startsWith('write: its agent is given the skill `git`'), refused.message);
-  assert.ok(refused.message.includes('`place: folder`'), refused.message);
-  assert.match(refused.message, /Take `git` off the agent's `skills:`/);
-  assert.deepEqual([...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')].sort(), before, 'nothing was written');
-  assert.deepEqual(gitAsked(), []);
-});
-
 test("a folder team whose agent is given one of Nemia's builtin skills starts: it acts on no repository, and is found by name", async () => {
   const team = path.join(ROOT, 'workflows', 'grilled-note');
   fs.mkdirSync(team, { recursive: true });

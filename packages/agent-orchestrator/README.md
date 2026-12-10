@@ -895,8 +895,8 @@ beside `agents/` in each place agents are, in order: the workflow's own folder o
 (`.claude/agents/`, `.claude/skills/`), then the store's `workflows/`. The first place that has a name wins, so the repository's
 wins over the store's, and a workflow of the store finds its own first. A name one repository has in both `workflows/` and `.claude/`
 is refused, naming both. A folder team, which has no repository, reads the `.claude/` of the directory it was started from. Where no
-place has a name, Nemia's own skills are looked in last: the place's (`place/`, `PLACE_SKILLS`), then its builtin skills (`skills/`,
-`BUILTIN_SKILLS`), the two sharing no name. A step still names every skill it takes: nothing of Nemia's loads unnamed.
+place has a name, Nemia's own skills are looked in last: its builtin skills (`skills/`,
+`BUILTIN_SKILLS`). A step still names every skill it takes: nothing of Nemia's loads unnamed.
 
 The store's `workflows/` and Nemia's builtins are the store's library, served in no namespace (`/api/skills`, `/api/agents`,
 `/api/mcpservers`, `/api/workflows`), and a factory reads from it only what it has added. An agent or an MCP server is added with `nemia library add <kind> <name> --factory
@@ -1218,6 +1218,7 @@ it is between two engineers. A later step is told:
 - its own prose
 - **the original request** (the spec — you cannot judge completeness without it), and the files a person gave
   the run with it (`wf start --input`), by name, in one line under it
+- what its workspace is, as its run's place says it (`PlaceDeclared.contract`), under `## Your workspace`: a fact of the run, told to every step that starts a session of its own and never to a remote agent
 - where to look: `git diff <baseRef>`, and who was there before it
 - what a step it waits on declared in its closeout — **only if it asks**, with `input:` (below)
 - in a round of a loop, what the loop hands on: the reviewer's findings to the step it loops back to,
@@ -1728,8 +1729,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   the keyspace refuses to delete it while a run names it. A reader asks `stepsOf`, which reads by the digest and remembers what it read.
   A run that has filed names its steps, always; one that has filed nothing and names none takes its folder as it stands. A store kept
   before is converted when it is first opened by this release: a copy of the file is made first (`db/state.db.before-steps`), each
-  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the key
-  `/registry/conversions/steps` says when, and `shrunk: true` once the file is rebuilt.
+  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the row `steps` of the `conversions` table says when, and `shrunk: true` once the file is rebuilt.
 - The run commits what a step left **before** filing its check and never after, so what a suite leaves
   behind is not committed under the step's name.
 - **The step filed after a checked step is handed what the check said**, in its brief, under
@@ -2228,7 +2228,7 @@ frozen at start; the node's `sent` is `{ run, at }`, and the child's brief is th
 it was started (`childBrief`); with **`brief: card`** (`NODE_BRIEFS`) it is the run's own card as it was given — its body, labels and
 files, the files within the run's factory only — read through the Card door from the card the run was started from, else the run's
 brief, then why it was started and the reason the producer signed off with, so a routing workflow hands a raw card on as it came.
-A node starts one run: the node's claim (`/registry/runmarks/<run>/started/<node>`) is written in the transaction that makes the child's
+A node starts one run: the node's claim (a `run_children` row of the run) is written in the transaction that makes the child's
 record, so a pass that started a child and died before writing `sent` finds it again and adopts it, and a second start is refused
 (`childStartedTwice`). A start the factory refuses (a workflow it does not offer or wire) is written on the node as `refused` and tried
 again on each pass, so the run waits, with the refusal as the node's sentence, until the factory is fixed.
@@ -2241,7 +2241,7 @@ refuses a closeout whose parts cannot be started back to its agent (`partsRefusa
 starts anything, writing `refused` for a list that is empty or refused. Each part's run is briefed by its title and brief, handed the
 parent as context, carries the parent's labels, names its parent and its part (`startedBy`, `{ run, node, part }`), and is started
 `--after` the runs of the parts it needs, so a part waits for those that it needs, and a part whose need failed or was called off waits for
-a person while the others go on. Each part has its own claim (`/registry/runmarks/<run>/started/<node>/<part>`), written in the
+a person while the others go on. Each part has its own claim (a `run_children` row of the run, one for the part), written in the
 transaction that makes its run, so a pass that died between two starts adopts the runs that stand and starts the rest, never one twice.
 The node's `sent` is `{ runs: [{ part, run, at }] }`, written once every part has its run, and the parent ends then. No card is filed for
 a part, and each run keeps its own spec, approval, timing and cost.
@@ -2382,7 +2382,7 @@ spec:
   token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 256Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the ask and the harness are part of the task's id, so a daemon whose ask or harness changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the task's id holds a digest of everything it is filed with (its harness, its ask, its brief, its folder, its command, its environment and the secrets it is named; `programTaskId`), with the conditions it writes and the factory's generation, so a daemon that files a program another way stops each task filed the old way and files it again in one beat, and a beat after it, or a daemon restarted, files nothing twice. A reader that files nothing (a program's status, a waiting step's writer, an api started with `--no-tick` beside the daemon) finds the task under the id the controller's record holds for that factory and program (`filedIdOf`), never one it works out from its own process's environment. A carried file's content is not read into it: a change of the factory's carried files comes with a new generation. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
@@ -3126,7 +3126,7 @@ board's Lift…) does. Every screen says `held until a person lifts it`, with it
 `waiting on you`: the hold is the person's word already given, so nothing of the run is asked of them, and
 the board's bell stays quiet. Its file says `until: []`, so a restart keeps it. Any run, a folder run too, may take this hold.
 
-The hold is a person's fact in a record of its own, `/registry/runmarks/<id>/hold`, `{ at, until, why?, by }`, beside
+The hold is a person's fact in a record of its own, the `hold` column of the run's row, `{ at, until, why?, by }`, beside
 the record, as `cancelled` is. `wf hold` writes it, the tick removes it when it lifts the hold (only the
 hold it read: one put again since stays), `wf hold --off` removes it, and `wf rm` removes it with the run. `wf rm` of a run another run
 is held until says so and names the `wf hold … --off` that lets it go.
@@ -3160,7 +3160,7 @@ two and the keys a feed line or a selector reads itself (`run`, `step`, `agent`,
 - **Where they are set**: a card's `labels:` map in its frontmatter; `--label key=value` on `nemia inbox add` and `nemia start`;
   `nemia label runs/<id> team=core old-` and `nemia label cards/<name> …`, kubectl's shape, a changed value taking `--overwrite`; and the
   board, on a card's page and a run's.
-- **Where they are kept**: a card's in its own file; a run's in `/registry/runmarks/<id>/labels`, a person's record beside the run's, composed on read
+- **Where they are kept**: a card's in its own file; a run's in the `labels` column of its row, a person's record beside the run's, composed on read
   and never written into it, so a relabel never races the tick's rewrite of the record. `nemia delete runs` removes it.
 - **Inherited once, at creation**: from the card and from every `--after` and `--from` run. A key the runs agree on is copied, the
   card's beat the runs', a typed `--label` beats both and `--label key-` drops one; a key two runs disagree on is left out, and the start
@@ -3529,7 +3529,7 @@ $ nemia edit factories/pipao
 $ nemia delete factories/pipao
 ```
 
-- **A factory is the record `/registry/factories/<name>`** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
+- **A factory is the row `<name>` of the `factories` table** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
   all included; its name is the record's. `wf factory
   add` creates it whole, so a reader never sees half of one and two adds of one
   name file one. A key beside `volumes` is kept when the record is read; a file
@@ -3754,7 +3754,7 @@ there while the run is not over: a harness resumes a session only from the folde
 and no task of it is at work, and its record is converted to the store (`agentFiles`: a record not yet converted points to no frozen key, so a home it named would stand unpinned), the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
 `homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
 trust and moves the copy under `imported/frozen/<id>/home`. A failed run is not over, and waits. Once every run is converted the store
-says so (`/registry/conversions/home`) and a later process reads that key alone.
+says so (the row `home` of the `conversions` table) and a later process reads that row alone.
 
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
 whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
@@ -3796,7 +3796,7 @@ reads: inbox, costs   # what of the store this step reads and never writes, from
   median and p90 of what it cost a run, every try and round of it summed, and the median and most of its tries a run; and the same for
   the whole run, over the runs every session of which was measured, with the rounds each loop ran to acceptance. The steps follow the
   newest run's order, then any other met: a step a newer run no longer has still shows while it was measured in the window. The facts
-  are `wf stats`'s (`factsRead`), read newest first until the window is full (`costsRead`), never the whole store's journals; a figure
+  are `wf stats`'s, read off the rows of the newest finished runs (`costsRead`), never a journal; a figure
   nothing measured is left out, never 0. It mounts nothing. What a run of the workflow should cost is the workflow's to say, in the
   step's note: the package holds no line.
 
@@ -4439,12 +4439,11 @@ written to `$WF_ROOT/tick-stats.json`, over the last pass's. Nothing decides on 
   (`reconciled`, `src/tick/reconcile.verb.ts`) in the working set (`src/tick/working-set.verb.ts`). What decides across runs — the cap's
   admission, the queue's starts, the pause, the proposals, the inbox, the feed — is the store step (`src/tick/store-step.verb.ts`), asked by
   a key of its own. A run that is over leaves the working set once nothing more is owed (`leavesWorkingSet`, proved by
-  `contracts/working-set.contract.ts`), its open mark (`/registry/openruns/<id>`, written by the Run door beside every write that names the run) is
-  closed through the Run door while its stamp is the one read, and only a write that names it brings it back. A start reads the runs not
-  finished and no other. A store written before the marks existed gets them once, at the daemon's first start. The working set lives in the
-  daemon's memory and nowhere else, and a restart rebuilds it from the marks: it never decides what a full read would not.
+  `contracts/working-set.contract.ts`), only a write that names it brings it back. A start reads the rows of the runs not
+  finished and no other. The working set lives in the
+  daemon's memory and nowhere else, and a restart rebuilds it from those rows: it never decides what a full read would not.
   The tests that tick set `WF_VERIFY_REST=1`, which judges every run the informer answers in full as well, throws where the two differ,
-  and refuses an unfinished record with no open mark and a mark that names no record. It takes `1` or `0`, and unset or empty is off;
+  and refuses an unfinished run whose row is not open. It takes `1` or `0`, and unset or empty is off;
   anything else is refused by name, exit 2 (`verifiesRest`).
 
 ## Calling a run off
@@ -4460,7 +4459,7 @@ the engine has tasks, not runs, and "file nothing further" is not a fact any one
 Stopping the session ends the work burning right now; the mark on the run is what stops the next
 tick cheerfully filing the step after it.
 
-The mark is a record of its own — `/registry/runmarks/<id>/cancelled`, not a field in the run's json — and that
+The mark is a column of its own — `cancelled` in the run's row, not a field in the run's json — and that
 is not fussiness. The json has a writer that rewrites it constantly: a tick reads the record,
 spends seconds observing sessions and cutting worktrees, then writes back what it filed. `wf
 cancel` is a second writer, and the whole point of it is to be typed while that daemon is running.
@@ -4590,12 +4589,12 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | path | what it is | written by | `wf rm` |
 |---|---|---|---|
 | `db/state.db`, its `-wal` and `-shm` | the store's keyspace: each run's record, the claim it holds on its card, and its asks for a try or a round, approvals at a gate, acceptances of a loop out of rounds, and those spent under `done/` | `wf start`, `wf retry` (and `--round`), `wf approve`; the tick, while the run's record exists | the run's records removed, its record first |
-| `/registry/runmarks/<id>/cancelled` | when it was called off | `wf cancel` | removed |
-| `/registry/runmarks/<id>/pruned` | when `wf prune` removed its worktrees, and each with its size | `wf prune` | removed |
+| `runs.cancelled` | when it was called off | `wf cancel` | removed |
+| `runs.pruned` | when `wf prune` removed its worktrees, and each with its size | `wf prune` | removed |
 | `runs/<id>/inputs/` | files given with `wf start --input` | `wf start` | removed |
 | `runs/<id>/work/<step>/given/` | a folder step's copy of the run's inputs and of the folders it waits on | the tick, as it makes the folder | removed with the run |
 | `runs/<id>/artifacts/<step>/` | a step's files | the step; the tick collects into it | removed |
-| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
+| `frozen/<hex>/`, and the row `<hex>` of the `frozen` table | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |
@@ -4721,7 +4720,7 @@ has is refused, not handed off.
 - **a folder run** (`place: folder`): its steps' folders are its work, kept until `wf rm`.
 - whatever `wf rm` refuses, and for the same reasons: a step waiting at its gate, an ask no pass has spent.
 
-**A pruned run is marked, and read as over.** `wf prune` writes `/registry/runmarks/<id>/pruned` — when, and each worktree
+**A pruned run is marked, and read as over.** `wf prune` writes the `pruned` column of the run's row — when, and each worktree
 with its size — before it removes anything, so a pass that reads the run mid-prune files nothing into a
 worktree about to go. The mark is a person's fact beside the record, composed on read as a cancellation is.
 `wf get runs` prints `(pruned)` beside the run, `wf decide` says when and what it kept, and the board's run page
@@ -4927,7 +4926,7 @@ holding a concurrency slot forever.
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `Missing`, `Conflict` or `Invalid` |
-| `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin place skills, `PLACE_SKILLS`, then its builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |
+| `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |
 | `src/plan/plan.store.ts` | a plan folder's cards read from disk (`readPlan`) |
 | `src/config/config.store.ts` | the `WF_` environment, each variable an Effect `Config` with its default, read by a plain reader that refuses a value the variable does not take by name, exit 2 (`wfRoot`, `maxConcurrent`, `maxRuns`, `verifiesRest`); at the bottom of the store's tree, and reads no disk |
 | `src/inbox/inbox.store.ts` | the inbox's cards read, filed, queued, dropped (`readInbox`, `addToInbox`, `queueInInbox`, `dropFromInbox`) through the Card door (`CardDoor`, `src/cards/cards.store.ts`), and a path named as a card (`inboxNameAt(home, path)`) |
@@ -4983,14 +4982,14 @@ for the same reason, and so does the `wf` command.
 
 | path | |
 |---|---|
-| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia delete runs`'s at `/registry/forgetting/<id>`; the factories, their levels, servers and status are records under `/registry/` too |
+| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, in the run's row of the `runs` table (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`), its words in `run_said`, and `nemia delete runs`'s in `run_forgetting`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
 | `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
-| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its record is `/registry/frozen/<hex>`, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
-| `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. `/registry/conversions/frozen` says the conversion is done |
+| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its row is `<hex>` of the `frozen` table, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
+| `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. the row `frozen` of the `conversions` table says the conversion is done |
 | `inbox/` | cards before they are started, one `<name>.md` each (`wf get cards`); a card started leaves it |
 | `queue/` | a queued card's last start that did not happen, `<name>.json`, the tick's to write: the card's text, the repository tried, why, and whether it was a refusal |
-| `factories/` | a factory each, the record `/registry/factories/<name>` holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
+| `factories/` | a factory each, the row `<name>` of the `factories` table holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf get runs` and `wf decide` judge the cap on runs in flight by |
 | `standing.json` | where the result branches stood on the last pass, the tick's to write (`src/standing/standing.store.ts`): for each repository, place and base branch, the place's `standing` answer or the words it was not read with, and when |

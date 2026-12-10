@@ -482,10 +482,10 @@ const RUNS: Record<string, Walk[]> = {
   ],
   'runs.taken': [
     {
-      name: "an id is taken by a record or a person's file alone, and free with neither",
+      name: 'an id is taken by a record or a forgetting marker alone, and free with neither',
       walk: ({ door }) => {
         made(door, 'w-taken');
-        act(door.holds.put(idOf('w-taken-held'), ['x'], {}));
+        act(door.forgetting.write(idOf('w-taken-held'), []));
         return ['w-taken', 'w-taken-held', 'w-taken-free'].map((id) => act(door.runs.taken(idOf(id))));
       },
       says: [true, true, false],
@@ -616,6 +616,8 @@ const RUNS: Record<string, Walk[]> = {
     {
       name: 'the prune marker is read by its own reader, and none for a run with none',
       walk: ({ door }) => {
+        made(door, 'w-pruned');
+        made(door, 'w-pruned-none');
         act(door.runs.prune(idOf('w-pruned'), { at, worktrees: [] }));
         return [act(door.runs.pruned(idOf('w-pruned'))), act(door.runs.pruned(idOf('w-pruned-none')))];
       },
@@ -862,6 +864,7 @@ const HOLDS: Record<string, Walk[]> = {
     {
       name: 'a hold is lifted only as it was put: not one put at another time, and the one standing',
       walk: ({ door }) => {
+        made(door, 'w-lift');
         const hold = act(door.holds.put(idOf('w-lift'), ['other-run'], {})) as { at: string };
         return [
           act(door.holds.lift(idOf('w-lift'), '2020-01-01T00:00:00.000Z')),
@@ -897,6 +900,7 @@ const HOLDS: Record<string, Walk[]> = {
     {
       name: 'a refresh ask is put once: a second answers null, and it stands until lifted',
       walk: ({ door }) => {
+        made(door, 'w-refresh');
         const first = act(door.refresh.put(idOf('w-refresh'))) as { at: string } | null;
         return [Boolean(first?.at), act(door.refresh.put(idOf('w-refresh'))), act(door.refresh.stands(idOf('w-refresh')))];
       },
@@ -907,6 +911,7 @@ const HOLDS: Record<string, Walk[]> = {
     {
       name: 'a refresh ask lifted says it was there, and lifted again that it was not',
       walk: ({ door }) => {
+        made(door, 'w-refresh-lift');
         act(door.refresh.put(idOf('w-refresh-lift')));
         return [
           act(door.refresh.lift(idOf('w-refresh-lift'))),
@@ -1071,9 +1076,9 @@ const FORGETTING: Record<string, Walk[]> = {
   ],
   'forgetting.where': [
     {
-      name: "a run's marker is found at its key under /registry/forgetting/",
+      name: "a run's marker is found at its key under /registry/run_forgetting/",
       walk: ({ door }) => act(door.forgetting.where(idOf('w-fg-where'))),
-      says: '/registry/forgetting/w-fg-where',
+      says: '/registry/run_forgetting/w-fg-where',
     },
   ],
 };

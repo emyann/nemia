@@ -3,7 +3,8 @@
  * before, and names no aggregate. A kind (`ImportKind`) says the folders its files are in, how to list them, how one file reads (the key
  * it goes to, its record's value and the keys it points to) and where it is moved aside; `kindKeyspace` opens the store's keyspace with
  * its files imported, every file asked of `importAct` (`import.ts`, proved by `contracts/kind-import.contract.ts`) before anything is
- * written or moved, then each record whose key is not held made in one transaction, then each file read moved aside under
+ * written or moved, then each record whose key is not held made in one transaction (a key under a doc table's prefix as its row), then
+ * each file read moved aside under
  * `<store>/imported/`, never over a file there and never deleted. A file over the keyspace's ceiling stops the import whole, refused
  * `Invalid` naming it; a file that does not read as its kind stays where it is, said in the log.
  *
@@ -19,7 +20,7 @@ import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Cell, type Keyspace, type KeyTxn } from './keyspace.store.ts';
-import type { TableName } from './keyspace.ts';
+import { isDocTable, tableOfKey, tableRowOf, type TableName } from './keyspace.ts';
 
 /**
  * How one file of a kind reads: its record's value and the keys it points to (a record of Kine's table), or the columns of its row
@@ -124,6 +125,33 @@ const looked = (one: KindFile) => {
   return { one, read: 'unreadable' in record ? 'unreadable' : 'reads', size: Buffer.byteLength(text, 'utf8'), record } satisfies Looked;
 };
 
+/** Whether `key` is under a doc table's prefix, its record a row of that table. */
+const inDocTable = (key: string) => {
+  const table = tableOfKey(key);
+  return table !== undefined && isDocTable(table);
+};
+
+/** The record held at `key`: a row where the key is under a doc table's prefix, a record of Kine's otherwise. */
+const heldAt = (tx: KeyTxn, key: string) => (inDocTable(key) ? tx.docGet(key) : tx.get(key));
+
+/** Whether a record is live at `key`: a row of the table the key is under, a record of Kine's otherwise. */
+const liveAt = (tx: KeyTxn, key: string) =>
+  Effect.gen(function* () {
+    const at = tableRowOf(key);
+    if (at === undefined) return (yield* tx.get(key)) !== undefined;
+    const rows = yield* tx.rows.all(`SELECT 1 AS one FROM ${at.table} WHERE namespace = ? AND name = ?`, [at.namespace, at.name]);
+    return rows.length > 0;
+  });
+
+/**
+ * The record at `key` made as `value` says, pointing to `points` where Kine holds it, a row where the key is under a doc table's
+ * prefix.
+ */
+const madeAt = (tx: KeyTxn, key: string, value: string, points: readonly string[]) =>
+  inDocTable(key)
+    ? tx.docWrite(key, { verb: 'create', expected: null, value })
+    : tx.write(key, { verb: 'create', expected: null, value, points });
+
 /**
  * The record `record` of the file `one` made, at its key of Kine's table or in its table's row with the rows that hang from it, in the
  * transaction `tx` is.
@@ -136,15 +164,15 @@ const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { reado
       if (record.then !== undefined) yield* record.then(tx);
     } else if ('value' in record && one.key !== undefined) {
       const points: string[] = [];
-      for (const target of record.points ?? []) if ((yield* tx.get(target)) !== undefined) points.push(target);
-      yield* tx.write(one.key, { verb: 'create', expected: null, value: record.value, points });
+      for (const target of record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
+      yield* madeAt(tx, one.key, record.value, points);
     }
   });
 
 /** Whether the record of `one` is held already: its key is live, or its row is there. */
 const isHeld = (tx: KeyTxn, one: KindFile) =>
   one.row === undefined
-    ? Effect.map(tx.get(one.key), (record) => record !== undefined)
+    ? Effect.map(heldAt(tx, one.key), (record) => record !== undefined)
     : Effect.map(
         tx.rows.all(`SELECT 1 AS one FROM ${one.row.table} WHERE namespace = ? AND name = ?`, [one.row.namespace, one.row.name]),
         (rows) => rows.length > 0,

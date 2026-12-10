@@ -10,13 +10,11 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
-import { runDoorMemory } from './memory.store.ts';
-import type { RunMarker } from './run-keys.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
-import { forgettingKey, keysUnder, markerKeys, markerText, plantMarker, plantRecord, runKey, runMarksPrefix } from '../../testing.ts';
+import { forgettingKey, keysUnder, markerKeys, plantRecord, runKey, runMarksPrefix } from '../../testing.ts';
 
 const at = '2026-11-26T09:00:00.000Z';
 const idOf = (id: string) => RunId.read(id) satisfies RunId;
@@ -158,38 +156,13 @@ describe("a run's stamp and the ids it takes", () => {
     act(door.labels.put(idOf('m-stamp-a'), {}));
     assert.notEqual(stamps().get('m-stamp-a'), written.get('m-stamp-a'));
   });
-  test('a new run is refused an id only a marker, only a forgetting marker or only a directory holds', () => {
+  test('a new run is refused an id only a forgetting marker or only a directory holds', () => {
     const root = scratch('wf-marks-taken-');
     const door = doorFrom(RunDoor, runDoorKeyspace(root));
-    plantMarker(root, 't-marker', 'refresh', '{}');
     plantRecord(root, forgettingKey('t-forgetting'), JSON.stringify({ run: 't-forgetting', taskIds: [] }));
     fs.mkdirSync(path.join(root, 'runs', 't-dir'), { recursive: true });
-    for (const id of ['t-marker', 't-forgetting', 't-dir']) assert.equal(act(door.runs.taken(idOf(id))), true, id);
+    for (const id of ['t-forgetting', 't-dir']) assert.equal(act(door.runs.taken(idOf(id))), true, id);
     assert.equal(act(door.runs.taken(idOf('t-free'))), false);
-    assert.equal(markerText(root, 't-marker', 'refresh'), '{}');
     assert.equal(runKey('t-free').endsWith('t-free'), true);
   });
-});
-
-describe("a stamp that leaves out a reader's markers", () => {
-  const doors = [
-    ['keyspace', () => doorFrom(RunDoor, runDoorKeyspace(scratch('wf-marks-leave-')))],
-    ['memory', () => doorFrom(RunDoor, runDoorMemory())],
-  ] as const;
-  for (const [name, open] of doors)
-    test(`on the ${name} door, a labels write moves the full stamp and not the one that leaves labels out; a cancel moves both`, () => {
-      const door = open();
-      act(door.runs.create(aRun('m-left')));
-      const id = idOf('m-left');
-      const leaving: ReadonlySet<RunMarker> = new Set(['labels']);
-      const stamp = (left?: ReadonlySet<RunMarker>) => act(door.runs.stamp(id, left === undefined ? undefined : { leaving: left }));
-      const [full, kept] = [stamp(), stamp(leaving)];
-      act(door.labels.put(id, { team: 'core' }));
-      assert.notEqual(stamp(), full);
-      assert.equal(stamp(leaving), kept);
-      act(door.labels.put(id, {}));
-      assert.equal(stamp(leaving), kept);
-      act(door.runs.cancel(id));
-      assert.notEqual(stamp(leaving), kept);
-    });
 });

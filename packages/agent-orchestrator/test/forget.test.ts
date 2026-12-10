@@ -25,15 +25,12 @@ import {
   listRuns,
   plantAsk,
   plantRecord,
-  forgettingKey,
   markerText,
   recordText,
   runKey,
-  runMarkKey,
   runRecord,
   runsNow,
   markCancelled,
-  plantMarker,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -64,6 +61,8 @@ import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { typed as onHandler } from './typed.ts';
 import { forgetTyped, type Typed } from './forgetting.ts';
+import { runForgettingKey } from '../src/runs/run-keys.ts';
+import { runsDir } from '../src/record/record.store.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
 
@@ -166,7 +165,7 @@ const pass = (id: string) => stage.runWith(e(), advanceRun(runRecord(ROOT, id)))
 const tick = () => stage.runWith(e(), tickRun({ repo: ROOT }));
 const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
 const hasBranch = (repo: string, branch: string) => world().tip(repo, branch) !== null;
-const markerOf = (id: string) => forgettingKey(id);
+const markerOf = (id: string) => runForgettingKey(id);
 
 /** Whether the `nemia delete runs` marker at `key` stands. */
 const stands = (key: string) => recordText(ROOT, key) !== undefined;
@@ -451,12 +450,14 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.ok(said.forgot[0].files.includes(runKey(legacy.id)), said.forgot[0].files.join(', '));
       names(said.forgot[0].unfrozen, 'no frozen steps');
 
-      plantMarker(ROOT, 'gone-run-3c4d', 'cancelled', '2026-09-16T00:00:00.000Z');
+      const leftDir = path.join(runsDir(ROOT), 'gone-run-3c4d');
+      fs.mkdirSync(path.join(leftDir, 'artifacts'), { recursive: true });
+      fs.writeFileSync(path.join(leftDir, 'artifacts', 'left.txt'), 'left');
       const leftover = await typed('rm', 'gone-run-3c4d');
       assert.equal(leftover.error?.exitCode, 2);
       assert.equal(leftover.printed.length, 1);
-      names(leftover.printed[0], 'gone-run-3c4d  no such run', runMarkKey('gone-run-3c4d', 'cancelled'));
-      assert.equal(markerText(ROOT, 'gone-run-3c4d', 'cancelled'), undefined);
+      names(leftover.printed[0], 'gone-run-3c4d  no such run');
+      assert.equal(fs.existsSync(leftDir), false, 'and what was left under its id is removed');
     },
   );
   s.test("a run with no record takes no live run's check logs, nor those of a run whose record does not read", async (tt) => {

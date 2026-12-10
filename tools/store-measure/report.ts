@@ -16,12 +16,11 @@
  *   read of git, a write outside the copy and a signal (`installFence`). What the pass files lands in the copy's journals and goes no
  *   further.
  * - `runList`, `stats`: `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
- *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the daemon's recording of every
- *   run's stats on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads the
- *   records it wrote (`/registry/runstats/`) and opens no journal; the header gives their number and size. `runListHundred`:
- *   `GET /api/runs?limit=100`, the same
- *   way, the page the list answered by default before it answered 20, so a `--compare` against a baseline before tells the page's cut
- *   from the item's.
+ *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the writing of every
+ *   run's stats rows on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads
+ *   the rows it wrote (`run_facts`, `tries`, `checks`) and opens no journal; the header gives their number and size. `runListHundred`:
+ *   `GET /api/runs?limit=100`, the same way, the page the list answered by default before it answered 20, so a `--compare` against a
+ *   baseline before tells the page's cut from the item's.
  * - `runSummaries`: the board's frame read, the RunList asked by state (`GET /api/runs?fieldSelector=status.state!=finished`), which
  *   judges every run to count it, over apps as `runList` is, kept under the key the baselines timed `GET /api/runs-summaries` by, the
  *   read it replaced, so a `--compare` reads the frame's time against the old summaries' on one store.
@@ -87,6 +86,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Duration, Effect, Layer, Logger, Option, Stream } from 'effect';
 import type { ChatFollow, ChatFollowed, ChatReads, Pass } from 'agent-orchestrator';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, placeRefused, readOnlyPlace, type Fence } from './fence.ts';
@@ -697,8 +697,8 @@ async function measure(asked: Asked, root: string, fence: Fence) {
 }
 
 /**
- * The daemon's recording of every run's stats on the copy (`statsRecorded`), over an engine that reads the journals as a pass does: the
- * cold call is the one journal walk the stats now cost, which writes each finished run's record; the warm call, with each record standing,
+ * The writing of every run's stats rows on the copy (`statsRecorded`), over an engine that reads the journals as a pass does: the
+ * cold call is the one journal walk the stats now cost, which writes the rows of each finished run; the warm call, with the rows standing,
  * walks none.
  * @param orch The orchestrator's entry.
  * @param place The place the copy is read through.
@@ -713,7 +713,7 @@ async function statsRecordingMeasured(orch: Orchestrator, place: Place, fence: F
   return { cold, warm } satisfies Measured;
 }
 
-/** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
+/** `GET /api/stats`, which only reads the rows the pass wrote, asked as the other reads are. */
 const statsReads = async (
   fresh: () => Promise<Built>,
   get: (app: App, url: string) => Promise<unknown>,
@@ -724,18 +724,27 @@ const statsReads = async (
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
 });
 
-/** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the stats records. */
+/** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the rows of the stats. */
 const storeCounts = async (wf: string) => ({ invariantRefusals: await invariantRefusals(wf), statsRecords: await statsRecordsOf(wf) });
 
 /**
- * The stats records the copy at `wf` holds: their number, their bytes and the largest's.
+ * The rows the copy at `wf` holds of its finished runs' stats (`run_facts`, with the rows of their tries): the runs, their bytes in all
+ * and the largest run's.
  * @param wf The store's root.
  */
 export async function statsRecordsOf(wf: string) {
-  const { runStatsHeld, StoreRoot } = await import('agent-orchestrator');
-  const held = await Effect.runPromise(Effect.provideService(runStatsHeld(), StoreRoot, wf));
-  const sizes = [...held.values()].map((one) => Buffer.byteLength(one.text));
-  return { count: sizes.length, bytes: sizes.reduce((n, size) => n + size, 0), largestBytes: Math.max(0, ...sizes) };
+  const db = new DatabaseSync(path.join(wf, 'db', 'state.db'), { readOnly: true });
+  try {
+    const sizes = db
+      .prepare(
+        'SELECT length(f.doc) + COALESCE((SELECT SUM(COALESCE(length(t.doc), 0) + 64) FROM tries t WHERE t.run = f.run), 0) AS bytes FROM run_facts f',
+      )
+      .all()
+      .map((row) => Number(row['bytes']));
+    return { count: sizes.length, bytes: sizes.reduce((n, size) => n + size, 0), largestBytes: Math.max(0, ...sizes) };
+  } finally {
+    db.close();
+  }
 }
 
 /** The commit the checkout of this file is at, or `unknown`. */

@@ -35,7 +35,7 @@ export type Holding = { run: Run; hold: Hold };
  * fix keeps the run to hold (`Invalid`); a run not there (`Missing`); and what `holdRefusal` refuses (`Conflict`) — a run cancelled,
  * pruned or succeeded, asked of the engine only for a run nothing else refuses, a run already held; and of each run named: twice, the run
  * itself, one not there, cancelled, already succeeded or released — and one that already waits on this run, through `--after` or a hold.
- * Writes the record `/registry/runmarks/<id>/hold`, once: a hold two people put at once is the first one's, and the second is refused as
+ * Writes the `hold` of the run's row, once: a hold two people put at once is the first one's, and the second is refused as
  * already held. Dies of anything else the store or the engine throws.
  *
  * @param said The person's words for why (`--why`), and who they are (`--by`): without a name, the user this process runs as, and none when

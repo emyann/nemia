@@ -22,15 +22,14 @@ import { confirmRule, readProposed, writeProposed } from '../auto/auto.store.ts'
 import { POLICY_PROPOSE } from '../auto/auto.verb.ts';
 import { ruleWords } from '../auto/auto.ts';
 import { engineOf, runWith } from '../runtime-client.ts';
-import { RunDoor } from '../runs/runs.store.ts';
-import { runDoorMemory } from '../runs/memory.store.ts';
+import { RunDoor, runDoorKeyspace } from '../runs/runs.store.ts';
 import { main } from '../cli/main.ts';
 import type { Env } from '../config/config.store.ts';
 
 const ROOT = scratch('wf-policy-reach-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT };
 const stage = staged({ runWith, main, engineOf, env: ENV });
-const door = eachTest(runDoorMemory);
+const door = eachTest(() => runDoorKeyspace(ROOT));
 
 /** A repository whose `workflows/` holds the tests' team and `plain`, one gated step with no check. */
 function repoWithWorkflows() {

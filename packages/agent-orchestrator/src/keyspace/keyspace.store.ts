@@ -13,15 +13,17 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
- * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `cards`,
- * `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and `card_files` hanging from them, each row
+ * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
+ * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
+ * `card_files` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
  * before it is refused `gone`. The heads of the sweeps are in `sweeps`.
  *
  * The table changes over releases by Effect's Migrator, its migrations `KEYSPACE_MIGRATIONS`: a change of the table is a migration
- * appended there. The Migrator applies what a file lacks and skips a file a newer release wrote; the loader refuses that file
+ * appended there, after which `docs/database.md` is written again by `node packages/agent-orchestrator/test/database-schema.ts`. The
+ * Migrator applies what a file lacks and skips a file a newer release wrote; the loader refuses that file
  * (`schemaDue`), inside the Migrator's own transaction, and the open is refused `Invalid`, naming `nemia upgrade`, the file untouched.
  *
  * One client per file per process (`keyspaceAt`), kept for the process's life; a failed open is not kept, so the next asks again, and
@@ -34,10 +36,23 @@ import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
 import { Context, Data, Duration, Effect, Layer, Scope, Semaphore } from 'effect';
 import { SqlClient, SqlError } from 'effect/sql';
 import { Invalid } from '../refusal/refusal.ts';
-import { tableKeyOf, tableWrite, type Cell, type TableRefused, type TableRowAt, type TableWriteOf } from './tables.store.ts';
-import type { TableName } from './keyspace.ts';
+import {
+  docRecordAt,
+  docRecordsOf,
+  CARDS_MIGRATION,
+  RUNS_MIGRATION,
+  TRIES_MIGRATION,
+  tableWrite,
+  type Cell,
+  type DocRecord,
+  type TableRefused,
+  type TableRowAt,
+  type TableWriteOf,
+} from './tables.store.ts';
+import { DOC_TABLES, isDocTable, pastPrefix, tableKeyOf, tableOfKey, tableRowOf, type DocTable, type TableName } from './keyspace.ts';
 
-export type { Cell } from './tables.store.ts';
+export type { Cell, DocRecord } from './tables.store.ts';
+export { tableKeyOf } from './keyspace.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
@@ -53,51 +68,6 @@ import {
 
 /** The largest record the keyspace holds, in bytes: 1.5 MiB, etcd's limit. */
 export const RECORD_CEILING = 1_572_864;
-
-/**
- * The part of migration `0007_cards` that copies the latest live Kine row of each key under the prefixes of cards, tries, subscriptions,
- * deliveries, catalogs and audit entries into their tables, then deletes those rows and the cards' pointers: values are copied as they are,
- * and only JSON fields are extracted.
- */
-const kindsMoved = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  const moved = [
-    ['cards', '/registry/cards/', ', filed_at', ", COALESCE(json_extract(kv.value, '$.filedAt'), '')"],
-    ['card_tries', '/registry/cardtries/', '', ''],
-    ['subscriptions', '/registry/subscriptions/', '', ''],
-    ['deliveries', '/registry/deliveries/', '', ''],
-    ['catalogs', '/registry/catalogs/', '', ''],
-  ] as const;
-  for (const [table, prefix, columns, values] of moved) {
-    const past = `${prefix.slice(0, -1)}0`;
-    yield* sql.unsafe(
-      `INSERT INTO ${table} (namespace, name, revision, created_revision${columns}, doc)
-    SELECT '', substr(kv.name, ${prefix.length + 1}), kv.id, kv.create_revision${values}, CAST(kv.value AS TEXT)
-    FROM kine AS kv
-    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ? AND mkv.name < ? GROUP BY mkv.name) AS maxkv
-    ON maxkv.id = kv.id
-    WHERE kv.deleted = 0`,
-      [prefix, past],
-    );
-  }
-  yield* sql`INSERT INTO card_files (card_namespace, card, namespace, file)
-    SELECT '', substr(kp.name, 17), substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1), substr(kp.target, 17 + instr(substr(kp.target, 17), '/'))
-    FROM kine_pointers AS kp
-    WHERE kp.name >= '/registry/cards/' AND kp.name < '/registry/cards0' AND kp.target >= '/registry/files/' AND kp.target < '/registry/files0'
-      AND EXISTS (SELECT 1 FROM cards AS c WHERE c.namespace = '' AND c.name = substr(kp.name, 17))
-      AND EXISTS (SELECT 1 FROM files AS f WHERE f.namespace = substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1)
-        AND f.name = substr(kp.target, 17 + instr(substr(kp.target, 17), '/')))`;
-  yield* sql`INSERT INTO audit_events (day, received_at, audit_id, username, doc)
-    SELECT substr(json_extract(kv.value, '$.requestReceivedTimestamp'), 1, 10), json_extract(kv.value, '$.requestReceivedTimestamp'),
-      json_extract(kv.value, '$.auditID'), COALESCE(json_extract(kv.value, '$.user.username'), ''), CAST(kv.value AS TEXT)
-    FROM kine AS kv
-    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= '/registry/auditevents/' AND mkv.name < '/registry/auditevents0' GROUP BY mkv.name) AS maxkv
-    ON maxkv.id = kv.id
-    WHERE kv.deleted = 0 AND json_extract(kv.value, '$.requestReceivedTimestamp') IS NOT NULL AND json_extract(kv.value, '$.auditID') IS NOT NULL`;
-  yield* sql`DELETE FROM kine_pointers WHERE name >= '/registry/cards/' AND name < '/registry/cards0'`;
-  for (const prefix of ['cards', 'cardtries', 'subscriptions', 'deliveries', 'catalogs', 'auditevents'])
-    yield* sql.unsafe('DELETE FROM kine WHERE name >= ? AND name < ?', [`/registry/${prefix}/`, `/registry/${prefix}0`]);
-});
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
@@ -222,20 +192,10 @@ export const KEYSPACE_MIGRATIONS = {
 )`;
     yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('proposals', (SELECT head FROM store_revision))`;
   }),
-  '0007_cards': Effect.gen(function* () {
+  '0007_factories': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`ALTER TABLE changes ADD COLUMN was TEXT`;
-    yield* sql.unsafe(`CREATE TABLE cards
-(
-	namespace TEXT NOT NULL,
-	name TEXT NOT NULL,
-	revision INTEGER NOT NULL,
-	created_revision INTEGER NOT NULL,
-	filed_at TEXT NOT NULL,
-	doc TEXT NOT NULL,
-	PRIMARY KEY (namespace, name)
-)`);
-    for (const table of ['card_tries', 'subscriptions', 'deliveries', 'catalogs'])
+    for (const table of DOC_TABLES) {
+      const prefix = `/registry/${table}/`;
       yield* sql.unsafe(`CREATE TABLE ${table}
 (
 	namespace TEXT NOT NULL,
@@ -245,42 +205,25 @@ export const KEYSPACE_MIGRATIONS = {
 	doc TEXT NOT NULL,
 	PRIMARY KEY (namespace, name)
 )`);
-    yield* sql`CREATE TABLE card_files
-(
-	card_namespace TEXT NOT NULL DEFAULT '',
-	card TEXT NOT NULL,
-	namespace TEXT NOT NULL,
-	file TEXT NOT NULL,
-	PRIMARY KEY (card_namespace, card, namespace, file),
-	FOREIGN KEY (card_namespace, card) REFERENCES cards (namespace, name) ON DELETE CASCADE,
-	FOREIGN KEY (namespace, file) REFERENCES files (namespace, name)
-)`;
-    yield* sql`CREATE INDEX card_files_file_index ON card_files (namespace, file)`;
-    yield* sql`CREATE TABLE labels
-(
-	kind TEXT NOT NULL,
-	namespace TEXT NOT NULL,
-	name TEXT NOT NULL,
-	key TEXT NOT NULL,
-	value TEXT NOT NULL,
-	PRIMARY KEY (kind, namespace, name, key)
-)`;
-    yield* sql`CREATE INDEX labels_kind_key_value_index ON labels (kind, key, value)`;
-    yield* sql`CREATE TABLE audit_events
-(
-	day TEXT NOT NULL,
-	received_at TEXT NOT NULL,
-	audit_id TEXT NOT NULL,
-	username TEXT NOT NULL,
-	doc TEXT NOT NULL,
-	PRIMARY KEY (received_at, audit_id)
-)`;
-    yield* sql`CREATE INDEX audit_events_day_index ON audit_events (day)`;
-    yield* sql`CREATE INDEX audit_events_username_index ON audit_events (username, day)`;
-    yield* kindsMoved;
-    for (const table of ['cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs'])
-      yield* sql`INSERT INTO kind_moves (kind, revision) VALUES (${table}, (SELECT head FROM store_revision))`;
+      yield* sql.unsafe(
+        `INSERT INTO ${table} (namespace, name, revision, created_revision, doc)
+      SELECT '', substr(kv.name, ?), kv.id, kv.create_revision, CAST(kv.value AS TEXT)
+      FROM kine AS kv
+      JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ? AND mkv.name < ? GROUP BY mkv.name) AS maxkv
+      ON maxkv.id = kv.id
+      WHERE kv.deleted = 0`,
+        [prefix.length + 1, prefix, pastPrefix(prefix)],
+      );
+      yield* sql.unsafe(`DELETE FROM kine_pointers WHERE name >= ? AND name < ?`, [prefix, pastPrefix(prefix)]);
+      yield* sql.unsafe(`DELETE FROM kine WHERE name >= ? AND name < ?`, [prefix, pastPrefix(prefix)]);
+      yield* sql.unsafe(`INSERT INTO kind_moves (kind, revision) VALUES (?, (SELECT head FROM store_revision))`, [table]);
+    }
+    yield* sql`DELETE FROM kine_pointers WHERE name >= '/registry/revisions/' AND name < '/registry/revisions0'`;
+    yield* sql`DELETE FROM kine WHERE name >= '/registry/revisions/' AND name < '/registry/revisions0'`;
   }),
+  '0008_runs': RUNS_MIGRATION,
+  '0009_tries': TRIES_MIGRATION,
+  '0010_cards': CARDS_MIGRATION,
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */
@@ -333,6 +276,12 @@ export type KeyTxn = {
   readonly get: (key: string) => Effect.Effect<KeyRecord | undefined>;
   readonly list: (prefix: string) => Effect.Effect<readonly KeyRecord[]>;
   readonly write: (key: string, write: KeyWriteOf) => Effect.Effect<KeyRecord, KeyRefused>;
+  /** The record of a doc table's row named by its key, undefined where none. */
+  readonly docGet: (key: string) => Effect.Effect<DocRecord | undefined>;
+  /** Every record of a doc table, by key. */
+  readonly docList: (table: DocTable, under?: string) => Effect.Effect<readonly DocRecord[]>;
+  /** A doc table's row, named by its key, written as the text says (`put` with `{ doc }`): refused `KeyRefused` as `keyspaceWrite` says. */
+  readonly docWrite: (key: string, write: KeyWriteOf) => Effect.Effect<DocRecord, KeyRefused>;
   /** A row of a table written (`tableWrite`): the revision it is at, its change logged, refused `KeyRefused` naming the row's key. */
   readonly put: (table: TableName, write: TableWriteOf) => Effect.Effect<TableRowAt, KeyRefused>;
   readonly rows: KeyRows;
@@ -366,6 +315,15 @@ export type Keyspace = {
   readonly get: (key: string) => Effect.Effect<KeyRecord | undefined>;
   readonly list: (prefix: string) => Effect.Effect<{ readonly records: readonly KeyRecord[]; readonly revision: number }>;
   readonly keys: (prefix: string) => Effect.Effect<readonly string[]>;
+  /** The record of a doc table's row named by its key, undefined where none. */
+  readonly docGet: (key: string) => Effect.Effect<DocRecord | undefined>;
+  /** Every record of a doc table whose name begins with `under` (a range of its primary key), by key, and the head they were read at. */
+  readonly docList: (
+    table: DocTable,
+    under?: string,
+  ) => Effect.Effect<{ readonly records: readonly DocRecord[]; readonly revision: number }>;
+  /** A doc table's row written as the text says, in a transaction of its own: refused `KeyRefused` as `keyspaceWrite` says. */
+  readonly docWrite: (key: string, write: KeyWriteOf) => Effect.Effect<DocRecord, KeyRefused>;
   readonly revisions: (prefix: string) => Effect.Effect<ReadonlyMap<string, number>>;
   readonly touched: (prefix: string) => Effect.Effect<ReadonlyMap<string, number>>;
   readonly write: (key: string, write: KeyWriteOf) => Effect.Effect<KeyRecord, KeyRefused>;
@@ -423,9 +381,6 @@ const textOf = (value: Row['value']) => (value === null ? '' : typeof value === 
 const recordOf = (row: Row) =>
   ({ key: row.name, value: textOf(row.value), revision: row.id, createRevision: row.create_revision }) satisfies KeyRecord;
 
-/** The first string after every string `prefix` begins: its last character moved one up, the upper end of a range of names. */
-const pastPrefix = (prefix: string) => `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;
-
 /** The highest revision the store has given, by a write of Kine's table or of another: `store_revision`'s head, 0 for a new file. */
 const headNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -440,20 +395,28 @@ const compactedNow = Effect.gen(function* () {
   return rows[0]?.compacted ?? 0;
 });
 
-/** The prefix of the keys of the Files, which the `files` table holds: a key under it is live where a row names it. */
-const FILES_PREFIX = '/registry/files/';
-
-/** The File a key under `FILES_PREFIX` names, as its namespace and id; undefined for another key. */
-const fileOfKey = (key: string) => {
-  if (!key.startsWith(FILES_PREFIX)) return undefined;
-  const rest = key.slice(FILES_PREFIX.length);
-  const at = rest.indexOf('/');
-  return at < 0 ? undefined : { namespace: rest.slice(0, at), name: rest.slice(at + 1) };
+/**
+ * Dies where `key` (or a prefix of keys) is under a doc table, one that has moved out of Kine's with its keys kept: its rows are read
+ * and written through the table (`KeyTxn.put`, `docGet`, `docList`, `docWrite`), so a read or a write of Kine's table here would see
+ * or leave nothing another reader
+ * sees. A defect of the caller, not a refusal.
+ * @param key The key, or a prefix of keys.
+ */
+const kineOnly = (key: string) => {
+  const table = tableOfKey(key);
+  return table === undefined || !isDocTable(table)
+    ? Effect.void
+    : Effect.die(
+        new Error(
+          `${key} is held by the ${table} table, not by Kine's: read and write it through the table (\`put\`, \`docGet\`, \`docList\`, \`docWrite\`).`,
+        ),
+      );
 };
 
 /** The latest row of `key`, its tombstone included, or undefined where the store holds none. */
 const latestRow = (key: string) =>
   Effect.gen(function* () {
+    yield* kineOnly(key);
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<Row>`SELECT id, name, deleted, create_revision, value FROM kine WHERE name = ${key} ORDER BY id DESC LIMIT 1`;
     return rows[0];
@@ -465,9 +428,9 @@ const notLive = (targets: readonly string[]) =>
     const missing: string[] = [];
     const sql = yield* SqlClient.SqlClient;
     for (const target of new Set(targets)) {
-      const file = fileOfKey(target);
-      if (file !== undefined) {
-        const rows = yield* sql`SELECT 1 AS one FROM files WHERE namespace = ${file.namespace} AND name = ${file.name}`;
+      const at = tableRowOf(target);
+      if (at !== undefined) {
+        const rows = yield* sql.unsafe(`SELECT 1 AS one FROM ${at.table} WHERE namespace = ? AND name = ?`, [at.namespace, at.name]);
         if (rows.length === 0) missing.push(target);
         continue;
       }
@@ -533,6 +496,7 @@ const byKey = (a: KeyRecord, b: KeyRecord) => (a.key < b.key ? -1 : a.key > b.ke
 /** The live keys that begin with `prefix`, by key, no value read: what a reader that asks only which keys there are pays. */
 const keysUnder = (prefix: string) =>
   Effect.gen(function* () {
+    yield* kineOnly(prefix);
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ readonly name: string }>`SELECT kv.name FROM kine AS kv
       JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ${prefix} AND mkv.name < ${pastPrefix(prefix)} GROUP BY mkv.name) AS maxkv
@@ -550,6 +514,7 @@ const keysUnder = (prefix: string) =>
  */
 const revisionsUnder = (prefix: string, deleted = false) =>
   Effect.gen(function* () {
+    yield* kineOnly(prefix);
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{ readonly name: string; readonly id: number }>`SELECT kv.name, kv.id FROM kine AS kv
       JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ${prefix} AND mkv.name < ${pastPrefix(prefix)} GROUP BY mkv.name) AS maxkv
@@ -566,6 +531,7 @@ const revisionsUnder = (prefix: string, deleted = false) =>
  */
 const valuesBefore = (revision: number, prefix: string) =>
   Effect.gen(function* () {
+    yield* kineOnly(prefix);
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<{
       readonly name: string;
@@ -589,6 +555,7 @@ const settingsNow = Effect.gen(function* () {
 /** The live records whose key begins with `prefix`, by key, each its latest row that deletes nothing. */
 const liveUnder = (prefix: string) =>
   Effect.gen(function* () {
+    yield* kineOnly(prefix);
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql<Row>`SELECT kv.id, kv.name, kv.deleted, kv.create_revision, kv.value FROM kine AS kv
       JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ${prefix} AND mkv.name < ${pastPrefix(prefix)} GROUP BY mkv.name) AS maxkv
@@ -664,6 +631,7 @@ const kindSince = (
     if ('refused' in start) return { refused: start.refused } satisfies SinceKind;
     const changes: (KeyChange & { readonly prefix: string })[] = [];
     for (const prefix of sources.prefixes) {
+      yield* kineOnly(prefix);
       const rows = yield* sql<Row>`SELECT id, name, deleted, create_revision, value FROM kine
                 WHERE id > ${start.replayAfter} AND name >= ${prefix} AND name < ${pastPrefix(prefix)} ORDER BY id`;
       for (const row of rows) changes.push({ ...recordOf(row), deleted: row.deleted !== 0, prefix });
@@ -762,20 +730,24 @@ const refusing = <A>(effect: Effect.Effect<A, KeyRefused | SqlError.SqlError>) =
  * @param client The opened client the body's reads and writes run on.
  * @param wrote Where each key the body wrote is noted, once its write succeeded.
  */
-const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
-  ({
+const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) => {
+  const put: KeyTxn['put'] = (table, write) =>
+    refusing(
+      Effect.provide(
+        tableWrite(table, write, RECORD_CEILING).pipe(
+          Effect.catchTag('TableRefused', (refused) => Effect.fail(keyRefusedOf(table, refused))),
+          Effect.tap(() => Effect.sync(() => void wrote.push(write.published ?? tableKeyOf(table, write.namespace, write.name)))),
+        ),
+        client,
+      ),
+    );
+  return {
     rows: rowsOver(client),
     head: Effect.orDie(Effect.provide(headNow, client)),
-    put: (table, write) =>
-      refusing(
-        Effect.provide(
-          tableWrite(table, write, RECORD_CEILING).pipe(
-            Effect.catchTag('TableRefused', (refused) => Effect.fail(keyRefusedOf(table, refused))),
-            Effect.tap(() => Effect.sync(() => void wrote.push(tableKeyOf(table, write.namespace, write.name)))),
-          ),
-          client,
-        ),
-      ),
+    put,
+    docGet: (key) => Effect.orDie(Effect.provide(docRecordAt(key), client)),
+    docList: (table, under) => Effect.orDie(Effect.provide(docRecordsOf(table, under), client)),
+    docWrite: (key, write) => docWritten(put, key, write),
     get: (key) =>
       Effect.orDie(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))).pipe(
         Effect.provide(client),
@@ -783,7 +755,25 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
     list: (prefix) => Effect.orDie(Effect.provide(liveUnder(prefix), client)),
     write: (key, write) =>
       refusing(Effect.provide(writeOne(key, write), client).pipe(Effect.tap(() => Effect.sync(() => void wrote.push(key))))),
-  }) satisfies KeyTxn;
+  } satisfies KeyTxn;
+};
+
+/**
+ * A doc table's row written as `put` writes it, named by its key: its text is the row's `doc`. Dies where the key names no other row.
+ * @param put The transaction's `put`.
+ * @param key The key of the row.
+ * @param write The write: its verb, the revision the writer read and the text.
+ */
+const docWritten = (put: KeyTxn['put'], key: string, write: KeyWriteOf) => {
+  const at = tableRowOf(key);
+  if (at === undefined || at.namespace !== '' || !isDocTable(at.table))
+    return Effect.die(new Error(`${key} is no row of a doc table: write it through its own door.`));
+  const text = write.verb === 'delete' ? '' : write.value;
+  return Effect.map(
+    put(at.table, { verb: write.verb, namespace: '', name: at.name, expected: write.expected, columns: { doc: text }, files: [] }),
+    (done) => ({ key, value: text, revision: done.revision, createRevision: done.createRevision }) satisfies DocRecord,
+  );
+};
 
 /** The file's content copied to `file` (`VACUUM INTO`), answering false where `file` is already there. */
 const copiedTo = (client: Context.Context<SqlClient.SqlClient>, file: string) =>
@@ -820,6 +810,37 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
     ),
   );
 
+/** An effect run in a transaction of `client`. */
+const inTxnOver =
+  (client: Context.Context<SqlClient.SqlClient>) =>
+  <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+    Effect.provide(
+      Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)),
+      client,
+    );
+
+/**
+ * The keyspace's reads and write of the doc tables over `client`: a row by its key, a table's rows (a range of its primary key where
+ * a prefix is given) with the head they were read at, and a row written in a transaction of its own and published once committed.
+ * @param client The opened client.
+ */
+const docsOver = (client: Context.Context<SqlClient.SqlClient>) => {
+  const inTxn = inTxnOver(client);
+  const read = <A>(effect: Effect.Effect<A, SqlError.SqlError, SqlClient.SqlClient>) =>
+    Effect.withTracerEnabled(Effect.orDie(Effect.provide(effect, client)), false);
+  return {
+    docGet: (key) => read(docRecordAt(key)),
+    docList: (table, under) =>
+      Effect.withTracerEnabled(Effect.orDie(inTxn(Effect.all({ records: docRecordsOf(table, under), revision: headNow }))), false),
+    docWrite: (key, write) =>
+      refusing(
+        Effect.tap(inTxn(docWritten(txnOf(client, []).put, key, write)), (record) =>
+          Effect.andThen(read(headNow), writesPublished([record.key])),
+        ),
+      ),
+  } satisfies Pick<Keyspace, 'docGet' | 'docList' | 'docWrite'>;
+};
+
 /**
  * The keyspace over a client already opened and migrated. A read makes no span, as a file read made none: a list that reads a record per
  * run keeps its trace bounded whatever the number of runs; a write is traced. A write reads the head once it has committed, so the WAL's
@@ -828,11 +849,7 @@ const shrunkOver = (client: Context.Context<SqlClient.SqlClient>) =>
  * daemon's loops: a write, a transaction and a body each publish the keys they wrote, and one that is refused or rolled back none.
  */
 function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
-  const inTxn = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-    Effect.provide(
-      Effect.flatMap(SqlClient.SqlClient, (sql) => sql.withTransaction(effect)),
-      client,
-    );
+  const inTxn = inTxnOver(client);
   const read = <A>(effect: Effect.Effect<A, SqlError.SqlError, SqlClient.SqlClient>) =>
     Effect.withTracerEnabled(Effect.orDie(Effect.provide(effect, client)), false);
   const committed = <A, E, R>(effect: Effect.Effect<A, E, R>, wrote: (answered: A) => readonly string[]) =>
@@ -842,6 +859,7 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     get: (key) => read(Effect.map(latestRow(key), (row) => (row === undefined || row.deleted !== 0 ? undefined : recordOf(row)))),
     list: (prefix) => Effect.withTracerEnabled(Effect.orDie(inTxn(Effect.all({ records: liveUnder(prefix), revision: headNow }))), false),
     keys: (prefix) => read(keysUnder(prefix)),
+    ...docsOver(client),
     revisions: (prefix) => read(revisionsUnder(prefix)),
     touched: (prefix) => read(revisionsUnder(prefix, true)),
     write: (key, write) => refusing(committed(inTxn(writeOne(key, write)), (record) => [record.key])),
@@ -863,6 +881,7 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
         inTxn(
           Effect.gen(function* () {
             const sql = yield* SqlClient.SqlClient;
+            yield* kineOnly(prefix);
             const head = yield* headNow;
             const start = watchStart(revision, yield* compactedNow, head);
             if ('refused' in start) return { refused: start.refused } satisfies Since;

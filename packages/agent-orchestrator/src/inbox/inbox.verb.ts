@@ -5,7 +5,7 @@
  */
 import { modelsText, type RunModels } from '../start/index.ts';
 import { setting } from '../config/config.store.ts';
-import { DEFAULT_NAMESPACE } from 'objects';
+import { DEFAULT_NAMESPACE, type Run as RunObject } from 'objects';
 import path from 'node:path';
 import { Cause, Effect, Exit } from 'effect';
 import { WorkflowError } from '../step/step.ts';
@@ -54,12 +54,13 @@ import { cardFilesAt, workflowPlace } from './place.store.ts';
 import { filedNames, inboxCards, readableFactories, triggeringOf } from './inbox.store.ts';
 import { startRun, startedSteps, type StartedRun } from '../start/start.verb.ts';
 import { cardWorkRuns, judgedNow, type SummaryHow } from '../summary/summary.verb.ts';
-import { statusHead, statusSnapshot } from '../run-status/status-cache.verb.ts';
+import { StoreRoot } from '../config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { keyspaceHead } from '../list-watch/kind-watch.store.ts';
 import { contextRefusal } from '../start/index.ts';
 import { factoryOrNone } from '../factory/door/factories.store.ts';
 import { defaultStartRefusal, type Factory } from '../factory/factory.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
-import { StoreRoot } from '../config/root.store.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { keptParent, passParents, type Parents } from '../views/views.verb.ts';
 import { over, type Engine } from '../runtime-client.ts';
@@ -694,21 +695,33 @@ export const startQueued = Effect.fn('startQueued')(function* (
 });
 
 /**
- * Each run of a card's work (`cardWorkRuns`) with its phase, read from the status memory's rows alone (`statusSnapshot`): no run is listed
- * or read whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
+ * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read
+ * whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
  * Answers the rows too, which the waits walk.
  * @param e The engine, which a phase judged now is read through.
  * @param how The store's root, which a phase judged now is read at.
  */
 const cardRunsObserved = Effect.fnUntraced(function* (e: Engine, how: SummaryHow) {
-  const { entries } = yield* statusSnapshot();
-  const rows = [...entries]
-    .map(([id, { row }]) => ({
-      id,
-      ...(row.from === null ? {} : { from: { inbox: row.from } }),
-      ...(row.startedBy === null ? {} : { startedBy: row.startedBy }),
-      createdAt: row.creationTimestamp,
-      phase: row.phase,
+  const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
+  const held = yield* keyspace.rows.all<{
+    readonly name: string;
+    readonly card: string | null;
+    readonly created_at: string | null;
+    readonly phase: string | null;
+    readonly parent: string | null;
+    readonly node: string | null;
+    readonly part: string | null;
+  }>(`SELECT r.name, r.card, r.created_at, r.phase, c.parent, c.node, c.part FROM runs AS r
+    LEFT JOIN run_children AS c ON c.child = r.name WHERE r.status IS NOT NULL`);
+  const rows = held
+    .map((row) => ({
+      id: row.name,
+      ...(row.card === null ? {} : { from: { inbox: row.card } }),
+      ...(row.parent === null || row.node === null
+        ? {}
+        : { startedBy: { run: row.parent, node: row.node, ...(row.part === null || row.part === '' ? {} : { part: row.part }) } }),
+      createdAt: row.created_at ?? '',
+      phase: row.phase as RunObject['status']['phase'] | null,
     }))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const door = (yield* RunDoor).runs;
@@ -754,7 +767,7 @@ const inboxJudgedAfresh = Effect.fnUntraced(function* (e: Engine, how: SummaryHo
  * @param memo The informer.
  */
 const inboxKey = Effect.fnUntraced(function* (memo: SummaryHow['memo']) {
-  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}|${yield* statusHead()}`;
+  return `${yield* (yield* CardDoor).cards.head()}|${memo.pass ?? ''}|${yield* keyspaceHead()}`;
 });
 
 /**

@@ -1,25 +1,21 @@
 /**
  * Which run a key the store wrote names (agent-orchestrator, src/runs/run-keys.ts, `runOfKey`): what the run controller's wake reads to
- * put a run on its work queue. A key names a run when it is the run's record (`/registry/runs/<id>`), one of its asks
- * (`/registry/asks/<id>/…`), one of its markers (`/registry/runmarks/<id>/…`), its stats record (`/registry/runstats/<id>`) or the marker
- * `nemia delete runs` keeps of it (`/registry/forgetting/<id>`): the run is the first segment after the prefix. Its observed status
- * (`/registry/runstatus/<id>`) names none, since the run controller alone writes it and its own write must not wake it; nor does any
- * other key (a card, a claim, a proposal, a factory), which the step across runs wakes on instead. That a run named holds no slash, an id
- * and never a path, rests on `firstSegment`'s law of the same words, which the solver cannot yet prove: both are held on generated
- * inputs by `src/runs/run-keys.test.ts`, and return to these specs when the verifier can prove them.
+ * put a run on its work queue. A key names a run when it is the key a write of the run's row is published under (`/registry/runs/<id>`:
+ * its record, its asks, the words said to it, its children's claims and its markers are written with its row, in the `runs` table and the
+ * tables beside it) or the row `nemia delete runs` keeps of it (`/registry/run_forgetting/<id>`): the run is the first segment after
+ * the prefix. Its tries' and checks' rows are written in the transaction of a write of its row, and publish no key of their own. A write
+ * of its observed status, a column of its row
+ * the run controller alone writes, is published under `/registry/runstatus/<id>` and names none, since the controller's own write must
+ * not wake it; nor does any other key (a card, a card's claim, a proposal, a factory), which the step across runs wakes on instead.
+ * That a run named holds no slash, an id and never a path, rests on `firstSegment`'s law of the same words, which the solver cannot
+ * yet prove: both are held on generated inputs by `src/runs/run-keys.test.ts`, and return to these specs when the verifier can prove them.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** The prefixes of the keys that name a run, its id the first segment after each. */
-const RUN_NAMING_PREFIXES = [
-  '/registry/runs/',
-  '/registry/asks/',
-  '/registry/runmarks/',
-  '/registry/runstats/',
-  '/registry/forgetting/',
-] as const;
+const RUN_NAMING_PREFIXES = ['/registry/runs/', '/registry/run_forgetting/'] as const;
 
-/** Where the run controller writes each run's observed status: no key under it names a run to wake. */
+/** Where a write of each run's observed status, the run controller's alone, is published: no key under it names a run to wake. */
 const OWN_STATUS_PREFIX = '/registry/runstatus/';
 
 /** The text of `key` after `prefix` up to its next slash, or null where `key` is not under `prefix`. */
@@ -68,7 +64,7 @@ export type FirstSegment = Implementation<typeof firstSegmentSpec>;
 const runOfKeySpec = spec<(key: string) => string | null>({
   ensures: {
     aRunsKeyNamesIt: {
-      description: "A key under a run's record, asks, markers, stats or forgetting names the run its first segment there says",
+      description: "A key under a run's row or its forgetting names the run its first segment there says",
       condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? output === namedUnder(key) : true),
     },
     ownStatusNamesNone: {
@@ -80,7 +76,8 @@ const runOfKeySpec = spec<(key: string) => string | null>({
       condition: ({ output }) => (output === null ? true : output.length > 0),
     },
     otherKeysNameNone: {
-      description: 'A key under none of the prefixes that name a run (a card, a claim, a proposal, a factory) names no run',
+      description:
+        "A key under none of the prefixes that name a run (a card, a card's claim, a proposal, a factory, and the asks, markers and stats records of before the run's tables) names no run",
       condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? true : output === null),
     },
   },

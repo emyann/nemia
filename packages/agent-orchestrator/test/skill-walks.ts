@@ -1,7 +1,7 @@
 /**
  * The Skill door's contract (`SkillDoor`, `src/skills/skill-door.store.ts`), as walks (`door-walks.ts`): every method's rows, run on the
  * files by `src/skills/skill-door.store.test.ts` and on the memory stand-in by `src/skills/skill-memory.store.test.ts`. A skill written is
- * listed, there at a version, read back as its card entry and its text, found before a builtin place skill of its name, changed at its
+ * listed, there at a version, read back as its card entry and its text, found before a builtin skill of its name, changed at its
  * version — whole, or its `preload:` alone — and copied whole into the library; its other text files (`others`) read back at any depth,
  * replaced whole by a write that gives them, and left by one that gives none; and the write check: a stale version, a new skill at a
  * name taken, a name that is no skill's, a version of one gone, no description and one with a line break, a file at a path out of the
@@ -18,7 +18,7 @@ import type { SkillDoorShape } from '../src/skills/skill-door.store.ts';
 import { SkillName } from '../src/agents/agents.model.ts';
 import { renderSkill, type SkillDraft } from '../src/skills/index.ts';
 import type { SkillChange } from '../src/skills/skills.store.ts';
-import { BUILTIN_SKILLS, PLACE_SKILLS } from '../src/skills/read.store.ts';
+import { BUILTIN_SKILLS } from '../src/skills/read.store.ts';
 import { WorkflowError } from '../src/step/step.ts';
 
 type Walk = DoorWalk<SkillDoorShape>;
@@ -79,35 +79,24 @@ const sourceOn = (side: Side) => {
 export const SKILL_WALKS: Readonly<Record<string, readonly Walk[]>> = {
   'skills.found': [
     {
-      name: 'a builtin place skill no root holds, found last; a name none holds is none, where every root was looked in',
+      name: 'a name none holds is none, where every root was looked in, and the builtin skills last',
       walk: (side) => {
         const found = foundOn(side);
-        return { git: shown(found.at.get('git')), nothing: shown(found.at.get('nothing')), looked: found.looked };
+        return { nothing: shown(found.at.get('nothing')), looked: found.looked };
       },
       says: {
-        git: path.join(PLACE_SKILLS, 'git'),
         nothing: undefined,
-        looked: ['<root>/workflows/skills', PLACE_SKILLS, BUILTIN_SKILLS],
+        looked: ['<root>/workflows/skills', BUILTIN_SKILLS],
       },
     },
     {
-      name: "a builtin skill of Nemia no root holds, found after the place's; a skill of yours of its name comes first",
+      name: 'a builtin skill of Nemia no root holds, found last; a skill of yours of its name comes first',
       walk: (side) => {
         const builtin = shown(foundOn(side).at.get('grilling'));
         made(side, aSkill('grilling'));
         return { builtin, yours: shown(foundOn(side).at.get('grilling')) };
       },
       says: { builtin: path.join(BUILTIN_SKILLS, 'grilling'), yours: '<root>/workflows/skills/grilling' },
-    },
-    {
-      name: 'a skill of yours, before the builtin place skill of its name, which is found after every root',
-      walk: (side) => {
-        made(side, aSkill('zeta'));
-        const before = [...foundOn(side).all.keys()].filter((name) => name === 'zeta' || name === 'git');
-        made(side, aSkill('git'));
-        return { before, git: shown(foundOn(side).at.get('git')) };
-      },
-      says: { before: ['zeta', 'git'], git: '<root>/workflows/skills/git' },
     },
     {
       name: 'REFUSED: a name in both places of one repository is refused, never chosen',

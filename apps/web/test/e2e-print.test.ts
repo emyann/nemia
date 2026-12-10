@@ -129,14 +129,6 @@ test('a keyspace whose records a page wrote and took back passes, its new rows a
   assert.equal(leftOver(before, fingerprint(root), PAGES), null);
 });
 
-test('a stats record the daemon wrote when a run came to rest is no write of a page', () => {
-  const root = store();
-  keyspaceWith(root, [['/registry/proposals/acme/kept', '{}', false]]);
-  const before = fingerprint(root);
-  keyspaceWith(root, [['/registry/runstats/r1', '{}', false]]);
-  assert.equal(leftOver(before, fingerprint(root), PAGES), null);
-});
-
 test('a status record the controller wrote as a list was asked is no write of a page', () => {
   const root = store();
   keyspaceWith(root, [['/registry/proposals/acme/kept', '{}', false]]);

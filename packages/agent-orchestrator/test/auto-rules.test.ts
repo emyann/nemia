@@ -44,8 +44,7 @@ import { AgentDoor } from '../src/agents/agent-door.store.ts';
 import { agentDoorMemory } from '../src/agents/agent-memory.store.ts';
 import { AgentName } from '../src/agents/agents.model.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
-import { RunDoor } from '../src/runs/runs.store.ts';
-import { runDoorMemory } from '../src/runs/memory.store.ts';
+import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-auto-rules-');
@@ -53,8 +52,8 @@ const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1' };
 /** The CLI's `main`, loaded only if a checkpoint types a command: these stories call the verbs, and its import is the slowest. */
 const main: Parameters<typeof staged>[0]['main'] = async (...argv) => (await import('../src/cli/main.ts')).main(...argv);
 const stage = staged({ runWith, main, engineOf, env: ENV });
-/** The Run door of the test running now, in memory: every run a story plants, and every admission it asks, reads this one. */
-const door = eachTest(runDoorMemory);
+/** The Run door of the test running now, over the store's keyspace: every run a story plants, every admission it asks, reads this one. */
+const door = eachTest(() => runDoorKeyspace(ROOT));
 
 const NOW = new Date('2026-10-06T12:00:00.000Z');
 

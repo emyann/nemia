@@ -1,13 +1,6 @@
 {
   "version": 2,
   "skills": {
-    "react-aria": {
-      "source": "react-aria.adobe.com",
-      "sourceUrl": "https://react-aria.adobe.com",
-      "sourceType": "well-known",
-      "computedHash": "d633a69f70c56e9ed3bbb998e9860f0fbda45f9a0e9a798bf239ff679a095818",
-      "wellKnownDigest": "sha256:ffc7cd806e4e648bf353d5a5538946bbc882560444a5fae24176e68f239337a3"
-    },
     "shadcn": {
       "source": "shadcn/ui",
       "sourceType": "github",

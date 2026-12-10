@@ -12,7 +12,7 @@
  * its judgement rests on sightings of its harnesses that no stamp or feed line announces. In memory alone: nothing is written for it, and
  * a process started again starts with none and judges every run afresh.
  *
- * The runs' lists are not served from it: they are answered from the status cache (`status-cache.verb.ts`), the memory of the status
+ * The runs' lists are not served from it: they are answered by queries of the `runs` table (`run-list.verb.ts`), which holds the status
  * the run controller records of each run. The informer serves the run object and its sub-resources.
  *
  * A request waits while the first pass of a process fills the informer (`firstPass`, `informerFilling`): each read through it
@@ -37,7 +37,6 @@ import { cardReadsMemo, type CardReads, type InboxListing } from '../inbox/index
 import type { Refusal } from '../refusal/refusal.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
-import { StampIndex } from '../runs/stamps.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { isRepositoryRun, type Run } from '../record/record.ts';
 import { type Judgements, type Judgement, type JudgedOrWhy, judgementsOf, restingOf, sameJudgement } from '../summary/judgement.verb.ts';
@@ -246,24 +245,6 @@ const INFORMER_CHECKS = { stamp: 'stampHeld', feed: 'quiet', tips: 'tipsHeld' } 
 >;
 
 /**
- * Dies naming the run whose stamp the process's index holds otherwise than a whole read of the keyspace does (`WF_VERIFY_REST`):
- * a write the changes it replays missed.
- * @param read Reads the stamps, which it does through no index where given none.
- * @param stamps The stamps the index gave.
- */
-const stampsVerified = (read: () => Effect.Effect<ReadonlyMap<string, string>, Refusal>, stamps: ReadonlyMap<string, string>) =>
-  Effect.gen(function* () {
-    const whole = yield* Effect.provideService(read(), StampIndex, undefined);
-    const wrong = [...new Set([...stamps.keys(), ...whole.keys()])].find((id) => stamps.get(id) !== whole.get(id));
-    if (wrong !== undefined)
-      return yield* Effect.die(
-        new Error(
-          `The stamp index holds a different stamp for ${wrong} than the keyspace does (WF_VERIFY_REST): the changes it replays miss a write.`,
-        ),
-      );
-  });
-
-/**
  * The stamp of each of `ids` the store holds, one read each, by the run's id.
  * @param stamp Reads a run's stamp, where it has one.
  * @param ids The runs whose stamps are read.
@@ -296,7 +277,6 @@ export const informerReadNow = Effect.fn('informerReadNow')(function* <T>(
   const readTo = memo.cursor;
   const door = (yield* RunDoor).runs;
   const stamps = ids === undefined ? yield* door.stamps() : yield* stampsOf(door.stamp, ids);
-  if (verify && ids === undefined) yield* stampsVerified(door.stamps, stamps);
   const heads = new Map<string, ReadonlyMap<string, string>>();
   const now = (repo: string) => {
     const at = path.resolve(repo);

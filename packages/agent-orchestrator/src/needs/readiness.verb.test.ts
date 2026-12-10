@@ -445,7 +445,7 @@ test.skipIf(INSTALLED_BESIDE_NODE)(
   },
 );
 
-test('the read finds the runs their needs may hold by their open marks: it lists no run and reads no finished one', async () => {
+test('the read finds the runs their needs may hold by their open flags: it lists no run and reads no finished one', async () => {
   const home = scratch('wf-readiness-open-');
   const runs = <A, E>(program: (door: RunDoorShape) => Effect.Effect<A, E>) =>
     Effect.runPromise(Effect.provideService(Effect.flatMap(RunDoor, program), StoreRoot, home));

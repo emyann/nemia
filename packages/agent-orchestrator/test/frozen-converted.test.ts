@@ -69,13 +69,13 @@ async function oldRun(kept = false) {
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
   if (!kept) {
     for (const hex of Object.values(hexes)) {
-      await Effect.runPromise(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' }));
+      await Effect.runPromise(keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: null, value: '' }));
       unlocked(frozenDir(root, hex));
       fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
     }
   }
-  const marked = await Effect.runPromise(keyspace.get(FROZEN_CONVERTED_KEY));
-  if (marked !== undefined) await Effect.runPromise(keyspace.write(FROZEN_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }));
+  const marked = await Effect.runPromise(keyspace.docGet(FROZEN_CONVERTED_KEY));
+  if (marked !== undefined) await Effect.runPromise(keyspace.docWrite(FROZEN_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }));
   const converting = await freshConversion();
   const pass = (views: readonly { id: string; phase: string }[] = []) =>
     Effect.runPromise(converting(views as never).pipe(Effect.provide(StoreRoot.layer(root))));
@@ -84,7 +84,7 @@ async function oldRun(kept = false) {
 
 /** The refusal the keyspace gives a delete of `key`, or `deleted`. */
 const deleting = async (keyspace: Awaited<ReturnType<typeof oldRun>>['keyspace'], key: string) => {
-  const result = await Effect.runPromise(Effect.result(keyspace.write(key, { verb: 'delete', expected: null, value: '' })));
+  const result = await Effect.runPromise(Effect.result(keyspace.docWrite(key, { verb: 'delete', expected: null, value: '' })));
   return result._tag === 'Success' ? 'deleted' : result.failure.refusal;
 };
 
@@ -107,7 +107,7 @@ describe('the conversion of a run written before the frozen store', () => {
       'no copy is left under the run',
     );
     assert.deepEqual(fs.readdirSync(path.join(old.root, 'imported', 'frozen', old.id)).sort(), [...FORMER].sort());
-    assert.ok((await Effect.runPromise(old.keyspace.get(FROZEN_CONVERTED_KEY))) !== undefined, 'the store says it is converted');
+    assert.ok((await Effect.runPromise(old.keyspace.docGet(FROZEN_CONVERTED_KEY))) !== undefined, 'the store says it is converted');
   });
   test('a run with a task at work is converted but keeps its copies until the task settles, and the pass after moves them aside without copying again', async () => {
     const old = await oldRun();
@@ -122,7 +122,7 @@ describe('the conversion of a run written before the frozen store', () => {
       [...FORMER].sort(),
       'its copies stay',
     );
-    assert.equal(await Effect.runPromise(old.keyspace.get(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
+    assert.equal(await Effect.runPromise(old.keyspace.docGet(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
     const was = fs.statSync(frozenDir(old.root, old.hexes.agent)).mtimeMs;
     assert.deepEqual(await old.pass([{ id: `${old.id}-build`, phase: 'succeeded' }]), { converted: 0, aside: 1, waiting: 0 });
     assert.equal(fs.statSync(frozenDir(old.root, old.hexes.agent)).mtimeMs, was, 'what the store holds is not written again');
@@ -130,7 +130,7 @@ describe('the conversion of a run written before the frozen store', () => {
       fs.readdirSync(old.own).filter((name) => FORMER.includes(name)),
       [],
     );
-    assert.ok((await Effect.runPromise(old.keyspace.get(FROZEN_CONVERTED_KEY))) !== undefined);
+    assert.ok((await Effect.runPromise(old.keyspace.docGet(FROZEN_CONVERTED_KEY))) !== undefined);
   });
   test('a run whose copies cannot be read is left waiting, and the pass still converts the healthy run beside it and returns', async () => {
     const bad = await oldRun();
@@ -139,7 +139,7 @@ describe('the conversion of a run written before the frozen store', () => {
     assert.deepEqual(await good.pass(), { converted: 1, aside: 1, waiting: 1 });
     assert.equal(runRecord(good.root, good.id).agentFiles?.build, good.hexes.agent, 'the healthy run is converted');
     assert.equal(runRecord(bad.root, bad.id).agentFiles, undefined, 'the other keeps its record as it was');
-    assert.equal(await Effect.runPromise(good.keyspace.get(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
+    assert.equal(await Effect.runPromise(good.keyspace.docGet(FROZEN_CONVERTED_KEY)), undefined, 'not marked while a run waits');
     fs.rmSync(bad.own, { recursive: true, force: true });
   });
   test('content the store already holds is not written again', async () => {

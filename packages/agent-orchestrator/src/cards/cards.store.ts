@@ -30,7 +30,7 @@ import { cardLabels, inboxNameOf, parseInboxCard, type MissedStart } from '../in
 import { CardName, MissedStart as MissedStartModel } from '../inbox/inbox.model.ts';
 import { asideOf, entriesIn, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from '../keyspace/import.store.ts';
 import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace/rows.store.ts';
-import { labelled, labelsDrop, labelsPut, type LabelSelectors } from '../keyspace/labels.store.ts';
+import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
 import { claimKey } from '../runs/run-keys.ts';
@@ -254,7 +254,7 @@ export const cardUnindexed = (tx: KeyTxn, name: string) => labelsDrop(tx, 'Card'
  */
 export const cardIndexed = (tx: KeyTxn, name: string, text: string) =>
   Effect.gen(function* () {
-    yield* labelsPut(tx, 'Card', '', name, labelsOfText(name, text));
+    yield* labelsWritten(tx, 'Card', '', name, labelsOfText(name, text));
     yield* tx.rows.run('DELETE FROM card_files WHERE card_namespace = ? AND card = ?', ['', name]);
     for (const file of yield* filesNamed(tx, text))
       yield* tx.rows.run('INSERT INTO card_files (card_namespace, card, namespace, file) VALUES (?, ?, ?, ?)', [
@@ -361,7 +361,7 @@ const indexed = (keyspace: Keyspace) =>
         Effect.forEach(
           lacking,
           (row) =>
-            labelsPut(
+            labelsWritten(
               tx,
               'Card',
               '',

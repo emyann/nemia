@@ -8,8 +8,8 @@
  * The cause is read from codes and the check's own words, in this order: the kernel's OOM killer ended a process of it (`oomKilled`,
  * either memory's), `out of memory`; it did not finish, `did not finish`; its condition's writer said why (`message`), the whole of that
  * message beside, and its first sentence (`lead`) as the cause; else the last line it refused with (`lastLine`: the last non-blank line
- * of its stderr, else of its stdout, picked and trimmed by `lastSaidLine`, held by test/failed-check.test.ts); else how it exited (`exit 1`, `failed`). The function cuts, and never
- * re-words: a cause is the start of what the store said.
+ * of its stderr, else of its stdout, picked and trimmed by `lastSaidLine`, held by test/failed-check.test.ts); else how it exited
+ * (`exit 1`, `failed`). The function cuts, and never re-words: a cause is the start of what the store said.
  *
  * `CheckUnblock` is objects' `CHECK_UNBLOCKS` word.
  */

@@ -12,7 +12,6 @@ import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { listedAt } from '../factory/door/factories.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
-import { declaredPrograms } from '../program/program.verb.ts';
 import { Conflict, Forbidden, Invalid, Missing } from '../refusal/refusal.ts';
 import { stepChecks } from '../step/step.ts';
 import { tryOf } from '../record/record.ts';
@@ -41,9 +40,11 @@ const ConditionCaller = Schema.Union([
  * @param agent The program's name, as its token names it.
  * @public
  */
-export const declaredWrites = (listing: readonly FactoryListing[], factory: string | null, agent: string) => [
-  ...(declaredPrograms(listing.filter((l) => l.name === factory)).find((d) => d.name === agent)?.program.writes ?? []),
-];
+export const declaredWrites = (listing: readonly FactoryListing[], factory: string | null, agent: string) => {
+  const found = listing.find((l) => l.name === factory);
+  if (found === undefined || 'error' in found || found.tree === undefined) return [];
+  return [...(Object.entries(found.programs ?? {}).find(([name]) => name === agent)?.[1].writes ?? [])];
+};
 
 /**
  * The conditions the program `caller` is writes, as its factory declares it: none where it is no longer declared; null where the caller is

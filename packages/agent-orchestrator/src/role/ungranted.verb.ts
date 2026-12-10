@@ -93,7 +93,7 @@ export const ungrantedSwept = (now: Date) =>
     door.calls.removeDaysBefore(new Date(now.getTime() - UNGRANTED_KEPT_DAYS * DAY_MS).toISOString().slice(0, 10)),
   );
 
-/** Every record kept, by the key it is kept under. */
+/** Every record kept. */
 export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.calls.list());
 
 /**
@@ -102,28 +102,28 @@ export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.calls.li
  * @param namespace The factory the request reached, or null for every call.
  */
 export const ungrantedCallsList = (namespace: string | null) =>
-  Effect.map(ungrantedOf, (kept) =>
-    ungrantedGroupsOf(
-      [...kept.values()].map((entry) => entry.record).filter((record) => namespace === null || record.request.factory === namespace),
-    ).map(({ row, firstAt, lastAt }) => {
-      const name = crypto
-        .createHash('sha256')
-        .update(JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.request]))
-        .digest('hex')
-        .slice(0, 32);
-      const status = { ...row, lastAt };
-      return {
-        apiVersion: API_VERSION,
-        kind: 'UngrantedCall',
-        metadata: {
-          name,
-          ...(row.request.factory === null ? {} : { namespace: row.request.factory }),
-          creationTimestamp: firstAt,
-          resourceVersion: valueVersion({ status }),
-        },
-        status,
-      } satisfies UngrantedCall;
-    }),
+  Effect.map(
+    Effect.flatMap(UngrantedDoor, (door) => door.calls.list(namespace ?? undefined)),
+    (kept) =>
+      ungrantedGroupsOf(kept).map(({ row, firstAt, lastAt }) => {
+        const name = crypto
+          .createHash('sha256')
+          .update(JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.request]))
+          .digest('hex')
+          .slice(0, 32);
+        const status = { ...row, lastAt };
+        return {
+          apiVersion: API_VERSION,
+          kind: 'UngrantedCall',
+          metadata: {
+            name,
+            ...(row.request.factory === null ? {} : { namespace: row.request.factory }),
+            creationTimestamp: firstAt,
+            resourceVersion: valueVersion({ status }),
+          },
+          status,
+        } satisfies UngrantedCall;
+      }),
   );
 
 /**

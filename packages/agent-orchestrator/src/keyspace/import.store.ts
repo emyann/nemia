@@ -24,11 +24,13 @@ import { isDocTable, tableOfKey, tableRowOf, type TableName } from './keyspace.t
 
 /**
  * How one file of a kind reads: its record's value and the keys it points to (a record of Kine's table), or the columns of its row
- * and what writes the rows that hang from it, in the same transaction (a row of a table), or why it is no record of its kind.
+ * and what writes the rows that hang from it, in the same transaction (a row of a table), or what inserts its plain row (a table with
+ * no revision: `held` of the file says how to tell it is there), or why it is no record of its kind.
  */
 type KindRead =
   | { readonly value: string; readonly points?: readonly string[] }
   | { readonly columns: Readonly<Record<string, Cell>>; readonly then?: (tx: KeyTxn) => Effect.Effect<void> }
+  | { readonly insert: (tx: KeyTxn) => Effect.Effect<void> }
   | { readonly unreadable: string };
 
 /** The row of a table a file's record goes to. */
@@ -42,7 +44,11 @@ type KindFile = {
   readonly file: string;
   readonly aside: string;
   readonly read: (text: string) => KindRead;
-} & ({ readonly key: string; readonly row?: undefined } | { readonly row: KindRow; readonly key?: undefined });
+} & (
+  | { readonly key: string; readonly row?: undefined; readonly held?: undefined }
+  | { readonly row: KindRow; readonly key?: undefined; readonly held?: undefined }
+  | { readonly held: { readonly text: string; readonly params: readonly Cell[] }; readonly key?: undefined; readonly row?: undefined }
+);
 
 /**
  * A kind of record whose files a store kept before the keyspace: its name (one import per kind and store), the folders its files are in
@@ -162,6 +168,8 @@ const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { reado
       const { table, namespace, name } = one.row;
       yield* tx.put(table, { verb: 'create', namespace, name, expected: null, columns: record.columns, files: [] });
       if (record.then !== undefined) yield* record.then(tx);
+    } else if ('insert' in record) {
+      yield* record.insert(tx);
     } else if ('value' in record && one.key !== undefined) {
       const points: string[] = [];
       for (const target of record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
@@ -171,12 +179,14 @@ const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { reado
 
 /** Whether the record of `one` is held already: its key is live, or its row is there. */
 const isHeld = (tx: KeyTxn, one: KindFile) =>
-  one.row === undefined
-    ? Effect.map(heldAt(tx, one.key), (record) => record !== undefined)
-    : Effect.map(
-        tx.rows.all(`SELECT 1 AS one FROM ${one.row.table} WHERE namespace = ? AND name = ?`, [one.row.namespace, one.row.name]),
-        (rows) => rows.length > 0,
-      );
+  one.held !== undefined
+    ? Effect.map(tx.rows.all(one.held.text, one.held.params), (rows) => rows.length > 0)
+    : one.row === undefined
+      ? Effect.map(heldAt(tx, one.key), (record) => record !== undefined)
+      : Effect.map(
+          tx.rows.all(`SELECT 1 AS one FROM ${one.row.table} WHERE namespace = ? AND name = ?`, [one.row.namespace, one.row.name]),
+          (rows) => rows.length > 0,
+        );
 
 /**
  * Import the store `home`'s files of `kind` into `keyspace`, once: every file asked first, the import stopped `Invalid` naming one over

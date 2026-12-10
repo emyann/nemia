@@ -747,7 +747,7 @@
     },
     {
       "term": "Standing token",
-      "meaning": "a token the owner mints with `nemia token add <name> --user <user>` (`POST /api/tokens`), printed once and kept only as the record its sha-256 digest names in the store's keyspace, `/registry/persontokens/<digest>`, a name checked and taken in one transaction: `{ name, createdAt, expiresAt?, user, mintedBy }` (`packages/agent-orchestrator/src/token/token.store.ts`); listed by name with `nemia token ls` and retired with `nemia token rm <name>`. It signs in a user, the name `user` says (`callerOf`): the owner for the owner's own devices, or another user, who holds what the RoleBindings and ClusterRoleBindings that name it grant (`User` subjects) and reaches no further than its floor (`Token floor`) and its bindings, at every access mode (`grantAnswered`). It may expire (`--expires`, `expiresAt`, an ISO time: from then on a request presenting it is refused `token-expired`, judged by `tokenExpired`; none never expires). A record of before users, with no user, signs in no one until the daemon's start moves it (`usersMoved`). The MCP port takes any user's. The store's own, named `local`, is kept in `<WF_ROOT>/credential` at mode 0600 by the daemon at its start (`credentialKept`), and the owner's `nemia` on the store's machine presents it.",
+      "meaning": "a token the owner mints with `nemia token add <name> --user <user>` (`POST /api/tokens`), printed once and kept only as the row its sha-256 digest names in the `standing_tokens` table of the store's keyspace, a name checked and taken in one transaction: `{ name, createdAt, expiresAt?, user, mintedBy }` (`packages/agent-orchestrator/src/token/token.store.ts`); listed by name with `nemia token ls` and retired with `nemia token rm <name>`. It signs in a user, the name `user` says (`callerOf`): the owner for the owner's own devices, or another user, who holds what the RoleBindings and ClusterRoleBindings that name it grant (`User` subjects) and reaches no further than its floor (`Token floor`) and its bindings, at every access mode (`grantAnswered`). It may expire (`--expires`, `expiresAt`, an ISO time: from then on a request presenting it is refused `token-expired`, judged by `tokenExpired`; none never expires). A token of before users, with no user, was taken up by the keyspace's migration `0012_access` as the owner's, and an agent's was left behind. The MCP port takes any user's. The store's own, named `local`, is kept in `<WF_ROOT>/credential` at mode 0600 by the daemon at its start (`credentialKept`), and the owner's `nemia` on the store's machine presents it.",
       "type": "StandingTokenFiled",
       "retired": [
         {
@@ -767,10 +767,6 @@
     {
       "term": "User",
       "meaning": "who a standing token signs in: a name the token proves, with no object of its own, as in Kubernetes (`StandingTokenFiled.user`). The owner is the user `owner` (`OWNER_USER`), bound to `admin` by the built-in ClusterRoleBinding `system:owner`, and an in-process program is the owner too (`OWNER`); any other user holds what the bindings naming it grant. A name takes no `:`, so no user is named `system:…`."
-    },
-    {
-      "term": "Users moved",
-      "meaning": "the one-time move, run at the daemon's start, of each standing token of before users to a user (`usersMoved`, `packages/agent-orchestrator/src/token/users.verb.ts`): a token with no holder or the person's signs in `owner`; an agent's signs in a user named after the agent, bound by a binding written first to the roles it held. It is level-triggered and idempotent: a record already moved is left as it is."
     },
     {
       "term": "Token need",
@@ -1057,7 +1053,7 @@
     },
     {
       "term": "Role door",
-      "meaning": "the one way a program reads and writes access control: the records of roles and role bindings in the keyspace, a factory's under `/registry/roles/<factory>/<name>` and `/registry/rolebindings/<factory>/<name>`, the store-wide ones under `/registry/clusterroles/<name>` and `/registry/clusterrolebindings/<name>`, each write checked by objects' Schemas (`packages/agent-orchestrator/src/role/role.store.ts`).",
+      "meaning": "the one way a program reads and writes access control: the rows of roles and role bindings in the keyspace, a factory's in the `roles` and `role_bindings` tables, the store-wide ones in `cluster_roles` and `cluster_role_bindings`, and who each binding names in `binding_subjects`, each write checked by objects' Schemas (`packages/agent-orchestrator/src/role/role.store.ts`).",
       "type": "RoleDoorShape",
       "retired": [
         {

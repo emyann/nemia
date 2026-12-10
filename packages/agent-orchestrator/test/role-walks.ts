@@ -244,4 +244,88 @@ export const ROLE_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { refused: 'Invalid' },
     },
   ],
+  'subjects.naming': [
+    {
+      name: 'none written names none',
+      walk: async ({ door }) => await settled(door.subjects.naming('User', 'ops')),
+      says: { bindings: [], clusterBindings: [] },
+    },
+    {
+      name: 'the bindings that name the subject, a factory’s and the store’s, and no other',
+      walk: async ({ door }) => {
+        const roleRef = { kind: 'Role', name: 'reader' } as const;
+        const viewRef = { kind: 'ClusterRole', name: 'view' } as const;
+        await settled(
+          door.bindings.write({
+            namespace: 'acme',
+            name: 'b',
+            since: 'then',
+            spec: {
+              roleRef,
+              subjects: [
+                { kind: 'User', name: 'ops' },
+                { kind: 'Agent', name: 'reviewer' },
+              ],
+            },
+          }),
+        );
+        await settled(
+          door.bindings.write({
+            namespace: 'acme',
+            name: 'c',
+            since: 'then',
+            spec: { roleRef, subjects: [{ kind: 'Agent', name: 'reviewer' }] },
+          }),
+        );
+        await settled(
+          door.clusterBindings.write({
+            namespace: null,
+            name: 'd',
+            since: 'then',
+            spec: { roleRef: viewRef, subjects: [{ kind: 'User', name: 'ops' }] },
+          }),
+        );
+        const ops = await settled(door.subjects.naming('User', 'ops'));
+        const anyone = await settled(door.subjects.naming('User', null));
+        const agent = await settled(door.subjects.naming('Agent', 'reviewer'));
+        return [
+          [ops.bindings.map((r) => r.name), ops.clusterBindings.map((r) => r.name)],
+          [anyone.bindings.map((r) => r.name), anyone.clusterBindings.map((r) => r.name)],
+          [agent.bindings.map((r) => r.name), agent.clusterBindings.map((r) => r.name)],
+          (await settled(door.subjects.naming('User', 'nobody'))).bindings.length,
+        ];
+      },
+      says: [[['b'], ['d']], [['b'], ['d']], [['b', 'c'], []], 0],
+    },
+    {
+      name: 'a binding rewritten with fewer subjects no longer names the one left out, and one removed names none',
+      walk: async ({ door }) => {
+        const roleRef = { kind: 'Role', name: 'reader' } as const;
+        const two = {
+          roleRef,
+          subjects: [
+            { kind: 'User', name: 'ops' },
+            { kind: 'User', name: 'dev' },
+          ],
+        } as const;
+        await settled(door.bindings.write({ namespace: 'acme', name: 'b', since: 'then', spec: two }));
+        const before = (await settled(door.subjects.naming('User', 'dev'))).bindings.length;
+        await settled(
+          door.bindings.write({
+            namespace: 'acme',
+            name: 'b',
+            since: 'then',
+            spec: { roleRef, subjects: [{ kind: 'User', name: 'ops' }] },
+          }),
+        );
+        const rewritten = [
+          (await settled(door.subjects.naming('User', 'dev'))).bindings.length,
+          (await settled(door.subjects.naming('User', 'ops'))).bindings.length,
+        ];
+        await settled(door.bindings.remove('acme', 'b'));
+        return [before, rewritten, (await settled(door.subjects.naming('User', 'ops'))).bindings.length];
+      },
+      says: [1, [0, 1], 0],
+    },
+  ],
 };

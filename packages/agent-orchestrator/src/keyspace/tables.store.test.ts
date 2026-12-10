@@ -175,11 +175,10 @@ test('a watch of a kind from before its move is gone, from the move on it replay
   const start = (from: number, compacted: number, movedAt: number, head: number) =>
     movedAt > from ? ({ refused: 'gone' } as const) : ({ replayAfter: from, compacted, head } as const);
   raw(file, "UPDATE kind_moves SET revision = 1 WHERE kind = 'files'");
-  assert.deepEqual(await Effect.runPromise(keyspace.sinceKind(0, { prefixes: [], tables: ['files'] }, start)), { refused: 'gone' });
+  assert.deepEqual(await Effect.runPromise(keyspace.sinceKind(0, { tables: ['files'] }, start)), { refused: 'gone' });
   const made = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_a'))));
-  const since = await Effect.runPromise(keyspace.sinceKind(1, { prefixes: ['/registry/t/'], tables: ['files'] }, start));
+  const since = await Effect.runPromise(keyspace.sinceKind(1, { tables: ['files'] }, start));
   assert.deepEqual(since, {
-    changes: [],
     tableChanges: [
       {
         table: 'files',

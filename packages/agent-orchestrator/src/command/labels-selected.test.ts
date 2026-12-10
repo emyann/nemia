@@ -16,7 +16,7 @@ import { eachTest, runGiven, runOver } from '../../test/placed.ts';
 import { names } from '../../test/assessed.ts';
 import { COMMANDS } from './commands.verb.ts';
 import { removedVerb } from '../../test/removed-verbs.ts';
-import { advanceRun, startRun, runWith as runEngine } from '../runner.ts';
+import { advanceRun, startRun, runWith as runEngine, statsRecorded } from '../runner.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import type { RunsListed } from '../list/list.ts';
 import { engineOf } from '../runtime-client.ts';
@@ -94,6 +94,7 @@ test('nemia stats -l sums the facts of the runs the selector takes alone', async
   await ended('the bare one');
   filed.labels.put(core.id, { team: 'core' });
   const STATS = COMMANDS.find((c) => c.name === 'stats')!;
+  await runWith(noEngine(), statsRecorded());
   const tries = async (args: Record<string, readonly string[]>) =>
     ((await runWith(noEngine(), STATS.handler(args))) as { all: { total: { tries: number } } }).all.total.tries;
   assert.equal(await tries({}), 2, 'every run’s try');

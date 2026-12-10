@@ -8,7 +8,7 @@
  * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
  * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
  * daemon that has run on the store leaves them, a finished run's open mark is closed where its stamp is still the one read, as
- * the daemon closes it (a finished run holds none, so a start reads none of them), and one `GET /api/stats` records the batch's finished
+ * the daemon closes it (a finished run holds none, so a start reads none of them), and `statsRecorded` records the batch's finished
  * runs as the daemon's sweep does (`/registry/runstats/`; `seed.json`'s `statsRecords` counts them), so every read and start measured
  * after it finds the records a daemon leaves. A finished run is a build run's shape: four
  * session steps in a chain (`plan`, `make`, `check`, `finish`), `make` tried twice, about 4 KB of closeout a step, a folder place. A run
@@ -23,8 +23,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Context, Effect, Layer } from 'effect';
 import { installFence, SEEDED } from './fence.ts';
-import { commitHere, copyEnvOf, getJson, machineNow, statsRecordsOf } from './report.ts';
-import { passOf, serving } from './served.ts';
+import { commitHere, copyEnvOf, machineNow, statsRecordsOf } from './report.ts';
+import { passOf, recordingOf, serving } from './served.ts';
 
 /** What the seed was asked. */
 export type SeedAsked = { out: string; finished: number; open: number; batch: number };
@@ -323,6 +323,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
       const journal = runtime.Journal.filesOps(ae);
       const now = Date.now();
       const pass = passOf(served, fence);
+      const recordedStats = recordingOf(served, fence);
       const create = (record: { id: string }) =>
         Effect.runPromise(
           Effect.flatMap(orch.RunDoor, (door) => door.runs.create(record as never)).pipe(
@@ -344,7 +345,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
           throw new Error(`the pass after finished runs ${from}-${to} failed: ${(err as Error).message}`, { cause: err });
         }
         for (let n = from; n <= to; n++) await closed(orch, rootLayer, finishedId(n));
-        await getJson(served.built.app, '/api/stats', served.token);
+        await recordedStats();
         progress(`finished ${to} of ${asked.finished}`);
       }
       if (asked.finished > 0) await marked(runtime, ae, progress);

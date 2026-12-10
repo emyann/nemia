@@ -13,6 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
+import type { RunMarker } from '../runs/run-keys.ts';
 import type { Actor, CardAct, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -688,8 +689,12 @@ export type RunStore = {
      * false where a write named the run since and the mark stands.
      */
     readonly close: (id: string, stamp: string) => boolean;
-    /** One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. */
-    readonly stamp: (id: string) => string | undefined;
+    /**
+     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `leaving`, the stamp of what remains
+     * where
+     * a write of each marker in it is left out: a marker a reader takes no input of, so its write moves no stamp of that reader's.
+     */
+    readonly stamp: (id: string, options?: { readonly leaving?: ReadonlySet<RunMarker> }) => string | undefined;
     /**
      * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
      * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
@@ -806,6 +811,8 @@ export type RunStore = {
      * and the run reads as labelled by none. The caller has judged the map (`labelsRefusal`).
      */
     readonly put: (id: string, labels: Labels) => void;
+    /** The labels a person put on the run, read alone off their record: `{}` where it has none, or the run is not held. */
+    readonly of: (id: string) => Labels;
   };
   readonly refresh: {
     /**

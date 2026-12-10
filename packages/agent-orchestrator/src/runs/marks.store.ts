@@ -260,6 +260,12 @@ const smallMethods = ({ inside, held }: Marking) =>
         ),
     },
     labels: {
+      of: (id) =>
+        Effect.flatMap(held, (ks) =>
+          ks === undefined || !ownKey(id)
+            ? Effect.succeed({})
+            : Effect.map(ks.get(runMarkKey(id, 'labels')), (there) => (there === undefined ? {} : (labelsIn(there.value) ?? {}))),
+        ),
       put: (id, labels: Labels) =>
         inside((tx) =>
           Object.keys(labels).length === 0

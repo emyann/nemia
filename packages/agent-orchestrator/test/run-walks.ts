@@ -927,6 +927,20 @@ const HOLDS: Record<string, Walk[]> = {
 };
 
 const LABELS: Record<string, Walk[]> = {
+  'labels.of': [
+    {
+      name: "a run's labels are read alone as they were put, and as none where it has none or a put of none took them away",
+      walk: ({ door }) => {
+        made(door, 'w-labels-of');
+        const none = act(door.labels.of(idOf('w-labels-of')));
+        act(door.labels.put(idOf('w-labels-of'), { team: 'core', tier: 'gold' }));
+        const put = act(door.labels.of(idOf('w-labels-of')));
+        act(door.labels.put(idOf('w-labels-of'), {}));
+        return { none, put, gone: act(door.labels.of(idOf('w-labels-of'))) };
+      },
+      says: { none: {}, put: { team: 'core', tier: 'gold' }, gone: {} },
+    },
+  ],
   'labels.put': [
     {
       name: "a run's labels are put whole, read back composed onto the run, replaced whole by the next put, and taken away by an empty one",

@@ -1,22 +1,57 @@
 /**
  * A run's stats record: what the stats aggregate of a run whose tasks have all settled (`RunStatsRecord`), kept once at
- * `/registry/runstats/<id>` (`run-stats.store.ts`) so a stats read answers it without opening a journal. A record answers only under the
- * stamp of the run's files it was recorded under and in the shape this code reads (`RUN_STATS_VERSION`); `statsSourceOf` says which, as
- * `contracts/run-stats.contract.ts` proves. Pure.
+ * `/registry/runstats/<id>` (`run-stats.store.ts`), written by the daemon's recording when the run comes to rest and answered by the stats
+ * read in the shape this code reads (`RUN_STATS_VERSION`) with no journal opened: `statsSourceOf`, `recordingDue` and `migrationsDue`
+ * decide,
+ * as `contracts/run-stats.contract.ts` proves. Pure.
  */
-import type { HeldStats, StatsSourceOf } from '../../contracts/run-stats.contract.ts';
-import type { Labels } from '../labels/labels.ts';
+import type { HeldShape, MigrationsDue, RecordingDue, StatsSourceOf } from '../../contracts/run-stats.contract.ts';
+import type { RunMarker } from '../runs/run-keys.ts';
 import type { RunFrozen } from './marks.ts';
 import type { RunFact, RunKeys, TryFact } from './stats.ts';
 
 /**
- * The shape of a run's stats record. A change of a fact's fields (`TryFact`, `RunFact`, `RunFrozen`) is a change of this number, so a
- * record of the former shape is read again and rewritten (`statsSourceOf`); `test` holds the field list beside it.
+ * The shape of a run's stats record. A change of a fact's fields (`TryFact`, `RunFact`, `RunFrozen`) is a change of this number, and comes
+ * with a migration of the records held (`RUN_STATS_MIGRATIONS`, `migrations.verb.ts`) that brings each to the new shape at the daemon's
+ * start; `test` holds the field list beside it.
  */
-export const RUN_STATS_VERSION = 2;
+export const RUN_STATS_VERSION = 3 as const;
 
-/** The start of the stamp of a partial record, which no run's stamp starts with. */
-const PARTIAL = 'partial:';
+/**
+ * Which of a run's markers are a person's marks, left out of the stamp a stats record is written under: a label, a prune or an
+ * assignment changes nothing the stats count, so it never sends a run back to its journals. Every other marker moves how a run goes
+ * or ends.
+ */
+const STATS_LEFT_OUT_MARKERS = {
+  labels: true,
+  pruned: true,
+  assignee: true,
+  unassigned: true,
+  cancelled: false,
+  hold: false,
+  unheld: false,
+  refresh: false,
+  released: false,
+} as const satisfies Record<RunMarker, boolean>;
+
+/** The markers of `STATS_LEFT_OUT_MARKERS` that are left out, as the Run door's stamp takes them (`runs.stamp`). */
+export const STATS_LEAVING: ReadonlySet<RunMarker> = new Set(
+  (Object.keys(STATS_LEFT_OUT_MARKERS) as RunMarker[]).filter((marker) => STATS_LEFT_OUT_MARKERS[marker]),
+);
+
+/**
+ * A stamp the Run door's keyspace read joined (`label=revision;…`) of a record written before a person's marks were left out, without the
+ * parts of the markers `STATS_LEFT_OUT_MARKERS` leaves out: what its record stands under now.
+ * @param stamp The stamp of a record of a former version.
+ */
+export const formerFactsStamp = (stamp: string) =>
+  stamp
+    .split(';')
+    .filter((part) => {
+      const label = part.slice(0, Math.max(0, part.indexOf('=')));
+      return !(label.startsWith('mark:') && STATS_LEAVING.has(label.slice('mark:'.length) as RunMarker));
+    })
+    .join(';');
 
 /** What a run's facts have of its keys, each fact's own copy left out of the record. */
 type Own = Pick<RunKeys, 'factory' | 'workflow' | 'repo'>;
@@ -25,14 +60,15 @@ type Own = Pick<RunKeys, 'factory' | 'workflow' | 'repo'>;
 export type RunStatsFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
 
 /**
- * What the keyspace keeps of a run's stats: the stamp of its files it was recorded under, the shape's `version`, the run's keys once, the
- * labels a person put on it (`labels`, so a selector is judged with no read of the run), and its facts, each without the keys they share.
+ * What the keyspace keeps of a run's stats: the stamp of the run's facts it was written under, the shape's `version`, the run's keys once,
+ * whether a journal of the run did not read (`unreadable`, its facts then only what it froze), and its facts, each without the keys they
+ * share. A person's marks, a run's labels among them, are read where they live, never kept here.
  */
 export type RunStatsRecord = {
   version: number;
   stamp: string;
   keys: Own;
-  labels: Labels;
+  unreadable: boolean;
   frozen: Omit<RunFrozen, keyof RunKeys>;
   tries: Array<Omit<TryFact, keyof RunKeys>>;
   runs: Array<Omit<RunFact, keyof RunKeys>>;
@@ -43,16 +79,15 @@ const bare = <T extends RunKeys>({ run: _run, factory: _factory, workflow: _work
 
 /**
  * The record of a run's facts.
- * @param stamp The stamp of the run's files the facts were read under.
+ * @param stamp The stamp of the run's facts the facts were read under.
  * @param facts The run's facts, as `factsRead` gives them.
- * @param labels The labels a person put on the run, `{}` where it has none.
  */
-export const recordOf = (stamp: string, facts: RunStatsFacts, labels: Labels) =>
+export const recordOf = (stamp: string, facts: RunStatsFacts) =>
   ({
     version: RUN_STATS_VERSION,
     stamp,
     keys: { factory: facts.frozen.factory, workflow: facts.frozen.workflow, repo: facts.frozen.repo },
-    labels,
+    unreadable: false,
     frozen: bare(facts.frozen),
     tries: facts.tries.map(bare),
     runs: facts.runs.map(bare),
@@ -73,29 +108,6 @@ export const factsOfRecord = (id: string, record: RunStatsRecord) => {
 };
 
 /**
- * The record of a run whose facts are not final yet, that holds what it froze alone: its stamp is `partial:` and the `key` of what the
- * frozen items were read from, which no run's stamp is, so it is never answered (`statsSourceOf`), and the read that finds it takes
- * `frozen` from it, where its key is still the run's, rather than hash the run's rendered skills again.
- * @param frozen What the run froze, as `frozenOf` gives it.
- * @param key What `frozen` was read from (`frozenKey`): the steps and pins the run's record holds.
- * @param labels The labels a person put on the run.
- */
-export const partialOf = (frozen: RunFrozen, key: string, labels: Labels) =>
-  recordOf(`${PARTIAL}${key}`, { frozen, tries: [], runs: [] }, labels);
-
-/**
- * Whether a record holds what a run froze alone (`partialOf`).
- * @param record The run's stats record.
- */
-export const isPartial = (record: RunStatsRecord) => record.stamp.startsWith(PARTIAL);
-
-/**
- * The key a partial record was made under, or null for a record that is not one.
- * @param record The run's stats record.
- */
-export const partialKeyOf = (record: RunStatsRecord) => (isPartial(record) ? record.stamp.slice(PARTIAL.length) : null);
-
-/**
  * Whether a record is of a run finished and not merged: a run fact of it says its branches are not on their base, which a person's merge
  * changes with no write to the run's files.
  * @param record The run's stats record.
@@ -107,16 +119,38 @@ export const unmergedOf = (record: RunStatsRecord) => record.runs.some((r) => r.
  * @param record The run's stats record.
  */
 export const heldOf = (record: RunStatsRecord) =>
-  ({ stamp: record.stamp, version: record.version, unmerged: unmergedOf(record) }) satisfies HeldStats;
+  ({ version: record.version, unmerged: unmergedOf(record) }) satisfies NonNullable<HeldShape>;
 
 /**
- * Where a run's facts come from, given the record held of it, the stamp of its files and the shape read now: what
- * `contracts/run-stats.contract.ts` proves.
+ * The record of a run a journal of which did not read: what it froze alone, marked `unreadable`, so the stats name it as they name a run
+ * they cannot read.
+ * @param stamp The stamp of the run's facts it was written under.
+ * @param frozen What the run froze, as `frozenOf` gives it.
+ */
+export const unreadableOf = (stamp: string, frozen: RunFrozen) =>
+  ({ ...recordOf(stamp, { frozen, tries: [], runs: [] }), unreadable: true }) satisfies RunStatsRecord;
+
+/**
+ * What the stats read answers of a run, given the record held of it and the shape read now: what `contracts/run-stats.contract.ts` proves.
  * @param held What the keyspace holds of the run's record, null where none.
- * @param stamp The stamp of the run's files now.
  * @param version The shape the code reads.
  */
-export const statsSourceOf: StatsSourceOf = (held, stamp, version) => {
-  if (held === null || held.stamp !== stamp || held.version !== version) return 'read';
+export const statsSourceOf: StatsSourceOf = (held, version) => {
+  if (held === null || held.version !== version) return 'none';
   return held.unmerged ? 'recordMergedNow' : 'record';
 };
+
+/**
+ * Whether the recording reads a run at rest from its journals, as `contracts/run-stats.contract.ts` proves.
+ * @param held The stamp and shape of the record held of the run, null where none.
+ * @param stamp The stamp of the run's facts now.
+ * @param version The shape the code writes.
+ */
+export const recordingDue: RecordingDue = (held, stamp, version) => held === null || held.version !== version || held.stamp !== stamp;
+
+/**
+ * The migrations that bring a record of `version` to the current shape, in order, as `contracts/run-stats.contract.ts` proves.
+ * @param version The shape of the record held.
+ * @param known The shapes a migration brings a record to, ascending.
+ */
+export const migrationsDue: MigrationsDue = (version, known) => known.filter((shape) => shape > version);

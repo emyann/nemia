@@ -2,7 +2,6 @@
 import { STATS_KEYS, STATS_WORDS } from 'objects';
 import { Effect, Schema } from 'effect';
 import { tried } from '../runtime-client.ts';
-import { setting } from '../config/config.store.ts';
 import { statsQueryOf, type QueryKey, type Stats } from './index.ts';
 import { statsRun } from './stats.verb.ts';
 import type { Args } from '../command/command.ts';
@@ -51,7 +50,6 @@ export const STATS: Served<Stats, StatsInput> = {
     const selectors = yield* selectorsIn(args);
     const query = yield* tried(() => statsQueryOf(givenOf(args), (key) => `--${key}`));
     return yield* statsRun(selectors.length ? { ...query, selectors } : query, new Date(), {
-      verify: yield* setting('verifyRest'),
       series: kept?.series,
     });
   }),

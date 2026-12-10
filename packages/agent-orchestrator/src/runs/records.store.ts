@@ -439,8 +439,10 @@ function runReads(home: string, held: Held) {
       return record === undefined ? undefined : yield* composedOf(home, record, yield* asksOf(id), yield* marksOf(id), said, pause);
     });
   const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'fromCards' | 'claims'> = {
-    stamp: (id) =>
-      Effect.flatMap(held, (ks) => (ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id))))),
+    stamp: (id, options) =>
+      Effect.flatMap(held, (ks) =>
+        ks === undefined ? Effect.succeed(undefined) : racedOn(ks.within((tx) => runStampIn(tx, id, options?.leaving))),
+      ),
     read: (id) =>
       Effect.gen(function* () {
         const record = yield* recordOf(id);

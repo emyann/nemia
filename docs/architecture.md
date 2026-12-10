@@ -775,15 +775,15 @@ that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
 `src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each run whose tasks have all settled has a stats record
-(`/registry/runstats/<id>`, `src/stats/run-stats.ts`) written once by the stats read or the daemon's sweep and answered while the stamp of the run's
-files stands, since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
+(`/registry/runstats/<id>`, `src/stats/run-stats.ts`) written once by the daemon's recording when the run comes to rest (the only time its journals are read for the stats), read only
+by the stats, and brought to a new shape by a migration at the daemon's start (`src/stats/migrations.verb.ts`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
 its record, its files in the store, its tasks on the feed and its branches' tips stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
 The informer is a cache of a pure function, in memory only, which a restart rebuilds; a stats record is a derived record of the keyspace, rewritten
-when its stamp or its shape moves.
+when the run's facts move, and migrated when its shape does.
 
 ## The rules
 

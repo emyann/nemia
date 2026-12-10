@@ -32,3 +32,5 @@ CLAUDE.md merge=union
 /.claude/skills/shadcn/** linguist-vendored
 /.claude/skills/tsverify/** linguist-vendored
 /package-lock.json linguist-generated
+# The store's database document, written from the migrations by `node packages/agent-orchestrator/test/database-schema.ts`: written again, never edited.
+/packages/agent-orchestrator/docs/database.md linguist-generated

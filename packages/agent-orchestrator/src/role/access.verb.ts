@@ -10,11 +10,11 @@ import type { Served } from '../command/entry.verb.ts';
 import { FactoryDoor } from '../factory/door/factories.store.ts';
 import { FactoryName } from '../factory/factory.model.ts';
 import { Missing } from '../refusal/refusal.ts';
-import { ungrantedRowsOf } from '../stats/index.ts';
 import type { BoundGrant, GrantCaller } from './grant.ts';
 import { grantOf } from './grant.ts';
 import { boundGrantsFor } from './grant.verb.ts';
 import { ungrantedOf } from './ungranted.verb.ts';
+import { ungrantedRowsOf } from './ungranted.ts';
 import type { UngrantedRecord } from './ungranted.model.ts';
 import { callVerdictOf } from './verdict.ts';
 
@@ -74,12 +74,7 @@ const refusedBy = (factory: string) =>
     const mine = kept.filter((record) => record.factory === factory || record.request.factory === factory);
     const bound = new Map<string | null, readonly BoundGrant[]>();
     for (const factoryOf of new Set(mine.map((record) => record.request.factory))) bound.set(factoryOf, yield* boundGrantsFor(factoryOf));
-    return ungrantedRowsOf(
-      mine.filter((record) => refusedNow(record, factory, bound)),
-      null,
-      '9999-12-31',
-      () => true,
-    );
+    return ungrantedRowsOf(mine.filter((record) => refusedNow(record, factory, bound)));
   });
 
 /**

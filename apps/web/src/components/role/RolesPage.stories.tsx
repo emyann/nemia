@@ -59,6 +59,36 @@ export const Factory: Story = {
   },
 };
 
+/** A narrow column (360 px): the sections stack, each table scrolls inside its own box, and the page never scrolls sideways. */
+export const StoreNarrow: Story = {
+  tags: ['network'],
+  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
+  render: (args) => (
+    <div className="@container/page" style={{ width: 360 }}>
+      <RolesPage {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement);
+    await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth);
+  },
+};
+
+/** A wide window (1100 px, inside the 1200 px the pictures are drawn at): the tables fill the width, and the frame caps a wider one. */
+export const StoreWide: Story = {
+  tags: ['network'],
+  parameters: { msw: reads([ROWS.storeWide, ROWS.other]) },
+  render: (args) => (
+    <div className="@container/page" style={{ width: 1100 }}>
+      <RolesPage {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = await loaded(canvasElement);
+    await expect(page.querySelectorAll('[data-ungranted]').length).toBeGreaterThan(0);
+  },
+};
+
 /** The reads still out: each section's shape. */
 export const Reading: Story = {
   render: () => (

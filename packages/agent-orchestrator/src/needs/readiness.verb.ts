@@ -57,7 +57,7 @@ import {
   sessionsSliceOf,
   type MemoryFit,
 } from '../service/index.ts';
-import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME, TOKEN_RENEWAL } from '../sign-in/sign-in.store.ts';
+import { claudeTokenStatus, tokenAgeWords, tokenWarningLine, TOKEN_MAKER, TOKEN_NAME } from '../sign-in/sign-in.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { lastInstallsOf, type LastInstall } from './fix.verb.ts';
@@ -486,6 +486,16 @@ function toolsPiece(home: string, facts: ReadinessFacts) {
  */
 const needFixes = (need: Need, state: NeedState, at?: FixAt, fixes = need.fixes ?? []) =>
   fixes.flatMap<ReadinessFix>((fix, index) => {
+    if (fix.kind === 'signs-in')
+      return [
+        {
+          message: `${fix.message}. Where this server cannot sign in this way, run ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set here`,
+          command: fix.command,
+          startable: false,
+          index,
+          kind: 'signs-in',
+        },
+      ] satisfies ReadinessFix[];
     if ((fix.kind === 'removes') !== (state === 'met')) return [] satisfies ReadinessFix[];
     if (fix.kind === 'typed') return [typed(fix.message, fix.command)] satisfies ReadinessFix[];
     return [
@@ -716,7 +726,9 @@ function harnessPiecesOf(home: string, memo: NeedsMemo, facts: ReadinessFacts, w
         ),
       ];
     const later = 'whether it is still good shows only when a session or the quota is refused';
-    if (read !== 'met' || status.state !== 'set') return [needPiece(need, 'harness', read, undefined, undefined, harness)];
+    if (read === 'met' && status.state !== 'set')
+      return [needPiece(need, 'harness', read, undefined, undefined, harness, `${need.message}: signed in with an account, and ${later}`)];
+    if (read !== 'met') return [needPiece(need, 'harness', read, undefined, undefined, harness)];
     const warning = tokenWarningLine(status);
     if (warning !== undefined)
       return [
@@ -724,7 +736,13 @@ function harnessPiecesOf(home: string, memo: NeedsMemo, facts: ReadinessFacts, w
           { name: need.name, area: 'harness', cost: 'run' },
           'met',
           warning,
-          [typed(`make a new one: ${TOKEN_RENEWAL}`, `${TOKEN_MAKER} && nemia ${TOKEN_NAME} set && nemia service restart`)],
+          [
+            ...needFixes(need, 'met').filter((fix) => fix.kind === 'signs-in'),
+            typed(
+              `make a new token where this server cannot sign in: ${TOKEN_MAKER} on a machine with a browser`,
+              `${TOKEN_MAKER} && nemia ${TOKEN_NAME} set && nemia service restart`,
+            ),
+          ],
           harness,
         ),
       ];

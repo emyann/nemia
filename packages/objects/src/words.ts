@@ -802,6 +802,8 @@ export const KINDS = [
   'Skill',
   'Template',
   'Program',
+  'UngrantedCall',
+  'User',
   'Subscription',
   'Event',
   'Proposal',
@@ -1056,9 +1058,10 @@ export type UpgradeStreamEventName = (typeof UPGRADE_STREAM_EVENTS)[number];
 /**
  * What a need's fix is (`NeedFix.kind`): one the server runs to put the need in place (`puts`, a fix that says no kind); one a person
  * types on the server, since it asks them for what a fix task cannot read, a code pasted back (`typed`); and one that takes a met need
- * away, a harness deactivated (`removes`), refused while an unfinished run needs it.
+ * away, a harness deactivated (`removes`), refused while an unfinished run needs it; and one a person makes from the board with no command,
+ * an account signed in to by a page of its own (`signs-in`), which the server's fix endpoint never starts.
  */
-export const FIX_KINDS = ['puts', 'typed', 'removes'] as const;
+export const FIX_KINDS = ['puts', 'typed', 'removes', 'signs-in'] as const;
 
 /** One of `FIX_KINDS`. */
 export type FixKind = (typeof FIX_KINDS)[number];

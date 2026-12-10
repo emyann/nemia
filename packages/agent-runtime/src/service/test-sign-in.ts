@@ -4,7 +4,9 @@ import type { RemoteMcpServer } from '../harness/seam.ts';
 import type { EngineShape } from './engine.ts';
 import { callbackRefused, McpSignInRefused, signInKeyOf, type McpSignInStarted, type McpSignInState } from './mcp-sign-in.ts';
 import { mcpStateRefusal } from './options.ts';
-import { SIGN_OUT_ENDS, signInMove } from './sign-in-machine.ts';
+import { SIGN_OUT_ENDS, signInMove, signInWaits } from './sign-in-machine.ts';
+import { claudeLoginCodeOf } from '../harness/claude/login.ts';
+import { codeRefusal, noAccountSignIn, noneWaiting, startHeld, type HarnessSignInState } from './harness-sign-in.ts';
 
 /**
  * The four sign-in verbs over a stand-in's memory, and the road each takes: by the browser where the server names a callback port,
@@ -76,4 +78,55 @@ export const signInHeld = () => {
     states.set(key, state);
   };
   return { verbs, read: { signIns, signOuts, callbacks, settleSignIn } };
+};
+
+/**
+ * The four account sign-in verbs over a stand-in's memory, for the harnesses `names`: a start answers waiting with an address and a bound,
+ * a code is judged as the real verb judges it (`claudeLoginCodeOf`), counted and never kept, and settles the sign-in `connected` with a
+ * fixed account, a cancel answers none. A harness not among `names` is refused as one with no account sign-in. It spawns nothing.
+ * @param names The harnesses the stand-in has.
+ */
+export const accountSignInHeld = (names: readonly string[]) => {
+  const states = new Map<string, HarnessSignInState>();
+  const started: string[] = [];
+  const codes = { count: 0 };
+  const read = (name: string) => states.get(name) ?? ({ state: 'none' } satisfies HarnessSignInState);
+  const refusedFor = (name: string) => (names.includes(name) ? undefined : noAccountSignIn(name, names));
+  const verbs: Pick<EngineShape, 'harnessSignIn' | 'harnessSignInState' | 'harnessSignInCode' | 'harnessSignInCancel'> = {
+    harnessSignIn: (name) => {
+      const refused = refusedFor(name);
+      if (refused) return Effect.fail(refused);
+      if (signInMove(read(name).state, 'start').kind === 'refused') return Effect.fail(startHeld(name));
+      const state = {
+        state: 'waiting',
+        url: 'https://claude.ai/oauth/authorize?state=stand-in',
+        until: new Date(Date.UTC(2026, 9, 22, 12, 5)).toISOString(),
+      } satisfies HarnessSignInState;
+      started.push(name);
+      states.set(name, state);
+      return Effect.succeed(state);
+    },
+    harnessSignInState: (name) => {
+      const refused = refusedFor(name);
+      return refused ? Effect.fail(refused) : Effect.sync(() => read(name));
+    },
+    harnessSignInCode: (name, pasted) => {
+      const refused = refusedFor(name);
+      if (refused) return Effect.fail(refused);
+      if (!signInWaits(read(name).state)) return Effect.fail(noneWaiting(name));
+      const code = claudeLoginCodeOf(pasted.trim());
+      if (code.kind === 'refused') return Effect.fail(codeRefusal(name, code.reason));
+      codes.count += 1;
+      const state = { state: 'connected', account: { email: 'person@example.com', plan: 'max' } } satisfies HarnessSignInState;
+      states.set(name, state);
+      return Effect.succeed(state);
+    },
+    harnessSignInCancel: (name) => {
+      const refused = refusedFor(name);
+      if (refused) return Effect.fail(refused);
+      states.delete(name);
+      return Effect.succeed({ state: 'none' } satisfies HarnessSignInState);
+    },
+  };
+  return { verbs, read: { accountSignIns: started, accountCodes: codes } };
 };

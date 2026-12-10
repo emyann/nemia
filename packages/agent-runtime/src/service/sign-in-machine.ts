@@ -50,6 +50,18 @@ export const signInMove: SignInMoved = (from: SignInWord, event: SignInEvent) =>
   return from === 'waiting' ? { kind: 'edge', to: event } : { kind: 'stays' };
 };
 
+/**
+ * Whether a sign-in in `word` waits on a person: the one word a code can be taken in.
+ * @param word The word the engine holds for the sign-in.
+ */
+export const signInWaits = (word: SignInWord) => word === 'waiting';
+
+/**
+ * Whether `word` holds nothing, so a store forgets the sign-in rather than keeps it.
+ * @param word The word a move answers.
+ */
+export const signInForgets = (word: SignInWord) => word === 'none';
+
 /** Every move `signInMove` makes between two words, read off it: each word asked each event. */
 const signInEdges = () =>
   (Object.keys(SIGN_IN_SAYS) as SignInWord[]).flatMap((from) =>

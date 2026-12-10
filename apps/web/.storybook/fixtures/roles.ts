@@ -4,7 +4,7 @@
  * fails the typecheck here first, and the handlers that answer the page's reads.
  */
 import { http, HttpResponse } from 'msw';
-import type { ClusterRole, ClusterRoleBinding, Role, RoleBinding, Stats } from 'objects';
+import type { ClusterRole, ClusterRoleBinding, Role, RoleBinding, UngrantedCall, UngrantedRow } from 'objects';
 import { heldBindingOf, heldRoleOf, type HeldBinding, type HeldRole } from '../../src/lib/roles';
 
 /** The factory every fixture here is in. */
@@ -107,8 +107,8 @@ export const CLUSTER_BINDINGS: ClusterRoleBinding[] = [
   clusterBindingOf('admins', 'admin', [{ kind: 'Program', name: 'land', namespace: FACTORY }]),
 ];
 
-/** A row of the stats' ungranted calls. */
-type Row = Stats['ungranted'][number];
+/** A row of the ungranted calls. */
+type Row = UngrantedRow;
 
 /** A row: who made the call, where it ran, the request and how many times it was recorded. */
 export const rowOf = (
@@ -178,22 +178,26 @@ export const HELD_BINDINGS: HeldBinding[] = [...FACTORY_BINDINGS, ...CLUSTER_BIN
 /** A page of `items` of `kind`, as the api lists them. */
 const listed = (kind: string, items: readonly unknown[]) => ({ apiVersion: 'nemia/v1', kind: `${kind}List`, metadata: { resourceVersion: '1' }, items });
 
-/** What the api answers the page's stats read with: the rows, and nothing else of the stats the page reads. */
-const statsOf = (ungranted: readonly Row[]) => ({
-  from: null,
-  to: '2026-11-15',
-  by: null,
-  filters: {},
-  all: {},
-  groups: [],
-  unreadable: [],
-  health: {},
-  ungranted,
-});
+/** A row as the call object the api lists, named by its place in the list. */
+const callOf = (row: Row, at: number) =>
+  ({
+    apiVersion: 'nemia/v1',
+    kind: 'UngrantedCall',
+    metadata: {
+      name: `call-${at}`,
+      ...(row.request.factory === null ? {} : { namespace: row.request.factory }),
+      creationTimestamp: '2026-11-15T10:00:00.000Z',
+      resourceVersion: String(at),
+    },
+    status: { ...row, lastAt: '2026-11-15T10:00:00.000Z' },
+  }) satisfies UngrantedCall;
 
 /** The handlers that answer the page's reads with these rows and the roles and bindings of the factory and the store. */
 export const reads = (rows: readonly Row[], over: { factoryRoles?: Role[]; factoryBindings?: RoleBinding[] } = {}) => [
-  http.get('/api/stats', () => HttpResponse.json(statsOf(rows))),
+  http.get('/api/ungrantedcalls', () => HttpResponse.json(listed('UngrantedCall', rows.map(callOf)))),
+  http.get(`/api/namespaces/${FACTORY}/ungrantedcalls`, () =>
+    HttpResponse.json(listed('UngrantedCall', rows.map(callOf).filter((call) => call.status.request.factory === FACTORY))),
+  ),
   http.get(`/api/namespaces/${FACTORY}/roles`, () => HttpResponse.json(listed('Role', over.factoryRoles ?? FACTORY_ROLES))),
   http.get(`/api/namespaces/${FACTORY}/rolebindings`, () => HttpResponse.json(listed('RoleBinding', over.factoryBindings ?? FACTORY_BINDINGS))),
   http.get('/api/clusterroles', () => HttpResponse.json(listed('ClusterRole', CLUSTER_ROLES))),

@@ -254,6 +254,15 @@ for (const era of ERAS)
   });
 
 for (const era of ERAS)
+  test(`${era}: no tool, for an admin-bound caller, reaches a harness's account sign-in or its code`, async () => {
+    const client = await connected(app, era, userToken(`port-signin-${era}`, `port-signin-${era}`, 'admin'));
+    const { tools } = await client.listTools();
+    await client.close();
+    const reaching = tools.filter((t) => JSON.stringify(t).includes('sign-ins')).map((t) => t.name);
+    assert.deepEqual(reaching, []);
+  });
+
+for (const era of ERAS)
   test(`${era}: tools/call hold on a planted run holds it, through the endpoint the tool is linked to`, async () => {
     const id = `r-port-held-${era}`;
     planted(id);

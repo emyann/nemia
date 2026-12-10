@@ -9,6 +9,7 @@ import { InterruptRefused, InterruptUnsent } from './interrupt.ts';
 import { AnswerRefused, AnswerUnsent } from './answer.ts';
 import { McpStateRefused } from './mcp-state.ts';
 import { McpSignInRefused } from './mcp-sign-in.ts';
+import { HarnessSignInRefused } from './harness-sign-in.ts';
 import { EngineRefused, ListRefused, QuotaRefused, TranscriptRefused } from './engine.ts';
 import { ForgetRefused } from './forget.ts';
 import { KeptRefused } from './kept.ts';
@@ -38,6 +39,7 @@ const REFUSALS = new Set(
     QuotaRefused,
     McpStateRefused,
     McpSignInRefused,
+    HarnessSignInRefused,
     EngineRefused,
     BodyRefused,
     ForgetRefused,

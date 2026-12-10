@@ -190,6 +190,7 @@ export const READS: { readonly [K in ApiGetName]: ReadBound } = {
   'readiness.fixOf': { shape: 'one', why: 'its output is the tail the orchestrator keeps of it (FIX_TAIL_BYTES), never the whole' },
   'readiness.fixOutput': { shape: 'stream', why: 'sent one chunk at a time, never built as one answer' },
   'readiness.turnOf': ONE,
+  'readiness.signInState': ONE,
   'folders.list': { shape: 'one', why: 'at most 50 folder names of one folder (FOLDER_NAMES_MOST)' },
   'upgrades.upgradeOf': { shape: 'one', why: 'its output is the tail the orchestrator keeps of it, never the whole' },
   'upgrades.output': { shape: 'stream', why: 'sent one chunk at a time, never built as one answer' },

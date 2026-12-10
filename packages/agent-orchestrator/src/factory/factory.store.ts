@@ -1,5 +1,5 @@
 /**
- * The factories' judgement over what the store holds of them: a factory is a record of the keyspace, `/registry/factories/<name>`, whose
+ * The factories' judgement over what the store holds of them: a factory is a row of the `factories` table, named for the factory, whose
  * value is the text of the file it was — `{ "volumes": [...], "workflows": [...], "hires": {...} }`, every key a later `nemia` writes
  * kept — and this file reads and judges those texts as a snapshot of them (`FactoryHeld`): read (`readFactoriesAt`, `readFactoryAt`),
  * what a filing (`createdFactory`) or a write back (`rewriteFactoryAt`) would write, a removal's refusals (`removedFactory`), and, once, a

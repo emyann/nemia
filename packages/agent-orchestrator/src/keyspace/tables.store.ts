@@ -10,8 +10,10 @@ import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
 import {
   keyspaceWrite,
+  isDocTable,
   pastPrefix,
   pointersHold,
+  tableKeyOf,
   tableRowOf,
   type DocTable,
   type Held,
@@ -37,15 +39,6 @@ export type TableWriteOf = {
 
 /** A row as a table write leaves it: its place and its revisions. */
 export type TableRowAt = { readonly namespace: string; readonly name: string; readonly revision: number; readonly createRevision: number };
-
-/**
- * The key a table's row is published under to the process's `StoreWrites` hub, as Kine's keys are.
- * @param table The table.
- * @param namespace The row's namespace, empty for a cluster-scoped row.
- * @param name The row's name.
- */
-export const tableKeyOf = (table: TableName, namespace: string, name: string) =>
-  `/registry/${table}/${namespace === '' ? '' : `${namespace}/`}${name}`;
 
 /** The size of a row's `doc` column in bytes, which the keyspace's ceiling bounds. */
 const docSize = (columns: Readonly<Record<string, Cell>>) => {
@@ -170,7 +163,7 @@ const docRecordOf = (table: DocTable, row: DocRow) =>
 export const docRecordAt = (key: string) =>
   Effect.gen(function* () {
     const at = tableRowOf(key);
-    if (at === undefined || at.namespace !== '' || at.table === 'files' || at.table === 'proposals')
+    if (at === undefined || at.namespace !== '' || !isDocTable(at.table))
       return yield* Effect.die(new Error(`${key} is no row of a doc table: read it through its own door.`));
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql.unsafe<DocRow>(

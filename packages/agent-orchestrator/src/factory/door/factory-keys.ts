@@ -4,18 +4,19 @@
  * has one (its servers) — and published to the process's hub, and said in a refusal, as `/registry/<table>/<name>`. Pure: the key a row
  * of the factory `name` is under, and the name a key says.
  */
+import { tableKeyOf } from '../../keyspace/index.ts';
 
 /** The prefix of the keys of the `factories` table: what `<root>/factories/<name>.json` held. */
-export const FACTORIES_PREFIX = '/registry/factories/';
+export const FACTORIES_PREFIX = tableKeyOf('factories', '', '');
 
 /** The prefix of the keys of the `access` table, which only the person writes. */
-export const ACCESS_PREFIX = '/registry/access/';
+export const ACCESS_PREFIX = tableKeyOf('access', '', '');
 
 /** The prefix of the keys of the `servers` table: what `<root>/factories/<name>/servers.json` held. */
-export const SERVERS_PREFIX = '/registry/servers/';
+export const SERVERS_PREFIX = tableKeyOf('servers', '', '');
 
 /** The prefix of the keys of the `applied` table: what `<root>/factories/<name>/status.json` held. */
-export const APPLIED_PREFIX = '/registry/applied/';
+export const APPLIED_PREFIX = tableKeyOf('applied', '', '');
 
 /**
  * The key of the factory `name`'s row.

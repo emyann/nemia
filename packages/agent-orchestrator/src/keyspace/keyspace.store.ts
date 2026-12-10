@@ -36,7 +36,6 @@ import { Invalid } from '../refusal/refusal.ts';
 import {
   docRecordAt,
   docRecordsOf,
-  tableKeyOf,
   tableWrite,
   type Cell,
   type DocRecord,
@@ -44,10 +43,10 @@ import {
   type TableRowAt,
   type TableWriteOf,
 } from './tables.store.ts';
-import { DOC_TABLES, pastPrefix, tableOfKey, tableRowOf, type DocTable, type TableName } from './keyspace.ts';
+import { DOC_TABLES, isDocTable, pastPrefix, tableKeyOf, tableOfKey, tableRowOf, type DocTable, type TableName } from './keyspace.ts';
 
 export type { Cell, DocRecord } from './tables.store.ts';
-export { tableKeyOf } from './tables.store.ts';
+export { tableKeyOf } from './keyspace.ts';
 import { writesPublished } from '../pace/pace.store.ts';
 import {
   compactTo,
@@ -393,7 +392,7 @@ const compactedNow = Effect.gen(function* () {
  */
 const kineOnly = (key: string) => {
   const table = tableOfKey(key);
-  return table === undefined || !DOC_TABLES.some((doc) => doc === table)
+  return table === undefined || !isDocTable(table)
     ? Effect.void
     : Effect.die(
         new Error(
@@ -740,7 +739,7 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
  */
 const docWritten = (put: KeyTxn['put'], key: string, write: KeyWriteOf) => {
   const at = tableRowOf(key);
-  if (at === undefined || at.namespace !== '' || !DOC_TABLES.includes(at.table as DocTable))
+  if (at === undefined || at.namespace !== '' || !isDocTable(at.table))
     return Effect.die(new Error(`${key} is no row of a doc table: write it through its own door.`));
   const text = write.verb === 'delete' ? '' : write.value;
   return Effect.map(

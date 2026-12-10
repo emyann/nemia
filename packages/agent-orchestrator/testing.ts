@@ -57,7 +57,7 @@ import { tokenDoorAt } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
-import { DOC_TABLES, tableOfKey, type DocTable } from './src/keyspace/keyspace.ts';
+import { isDocTable, tableOfKey } from './src/keyspace/keyspace.ts';
 import { create } from './src/runs/marks.store.ts';
 import { openedRuns } from './src/runs/open-marks.store.ts';
 import { runsImported } from './src/runs/records.store.ts';
@@ -226,7 +226,7 @@ const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(
 /** The table a key or a prefix is under where it is a doc table's, none for a key of Kine's. */
 const docTableOf = (key: string) => {
   const table = tableOfKey(key);
-  return table !== undefined && DOC_TABLES.some((t) => t === table) ? (table as DocTable) : undefined;
+  return table !== undefined && isDocTable(table) ? table : undefined;
 };
 
 /** The record at `key` in `keyspace`, read from its table where a doc table holds the key. */

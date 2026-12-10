@@ -7,8 +7,8 @@
  *
  * Level-triggered: each pass reads the disk, the records and the observed statuses. The first pass of a process streams `runs/`
  * (`formerHomeRunsOf`, one run at a time) and the runs still waiting are remembered by the process, the later passes looking at those
- * alone. Once a scan leaves nothing waiting the key `/registry/conversions/home` is written, and every process after reads that one key and
- * nothing more.
+ * alone. Once a scan leaves nothing waiting the row `home` of the `conversions` table is written, and every process after reads that
+ * one row and nothing more.
  */
 import fs from 'node:fs';
 import { Effect } from 'effect';

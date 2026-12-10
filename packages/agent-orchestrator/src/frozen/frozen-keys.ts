@@ -3,6 +3,7 @@
  * run's record points to, whether a run is at work, what the conversion does with a run written before the store, and what the sweep does
  * with each thing it finds in it (`contracts/frozen-sweep.contract.ts`). Pure.
  */
+import { tableKeyOf } from '../keyspace/index.ts';
 import type { FrozenLetGo } from '../../contracts/frozen-sweep.contract.ts';
 import type {
   ConversionOf,
@@ -15,18 +16,18 @@ import type {
 import type { ShrinkDue } from '../../contracts/frozen-steps.contract.ts';
 import type { Run } from '../record/record.ts';
 
-/** Where every frozen record is: a record's key is the hex of its content beneath it. */
-const FROZEN_PREFIX = '/registry/frozen/';
+/** Where every frozen record is: a row of the `frozen` table, named by the hex of its content. */
+const FROZEN_PREFIX = tableKeyOf('frozen', '', '');
 
-/** The key whose value says every run of the store was converted to the frozen store: written once by the tick, read once per process. */
-export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
+/** The `conversions` row that says every run was converted to the frozen store: written once by the tick, read once per process. */
+export const FROZEN_CONVERTED_KEY = tableKeyOf('conversions', '', 'frozen');
 
 /** The key whose value says every record of the store was moved off its inline steps: written once at open, read once per process. */
-export const STEPS_CONVERTED_KEY = '/registry/conversions/steps';
+export const STEPS_CONVERTED_KEY = tableKeyOf('conversions', '', 'steps');
 
 /** The key whose value says every run's own copy of its factory's home was kept in the frozen store: written once by the tick,
  * read once per process. */
-export const HOME_CONVERTED_KEY = '/registry/conversions/home';
+export const HOME_CONVERTED_KEY = tableKeyOf('conversions', '', 'home');
 
 /**
  * The key of the frozen record of the content under `hex`.

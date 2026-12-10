@@ -20,7 +20,7 @@ import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Keyspace, type KeyTxn } from './keyspace.store.ts';
-import { tableOfKey } from './keyspace.ts';
+import { tableOfKey, tableRowOf } from './keyspace.ts';
 
 /** How one file of a kind reads: its record's value and the keys it points to, or why it is no record of its kind. */
 type KindRead = { readonly value: string; readonly points?: readonly string[] } | { readonly unreadable: string };
@@ -117,6 +117,15 @@ const looked = (one: KindFile) => {
 /** The record held at `key`: a row where the key is under a table's prefix, a record of Kine's otherwise. */
 const heldAt = (tx: KeyTxn, key: string) => (tableOfKey(key) === undefined ? tx.get(key) : tx.docGet(key));
 
+/** Whether a record is live at `key`: a row of the table the key is under, a record of Kine's otherwise. */
+const liveAt = (tx: KeyTxn, key: string) =>
+  Effect.gen(function* () {
+    const at = tableRowOf(key);
+    if (at === undefined) return (yield* tx.get(key)) !== undefined;
+    const rows = yield* tx.rows.all(`SELECT 1 AS one FROM ${at.table} WHERE namespace = ? AND name = ?`, [at.namespace, at.name]);
+    return rows.length > 0;
+  });
+
 /**
  * The record at `key` made as `value` says, pointing to `points` where Kine holds it, a row where the key is under a doc table's
  * prefix.
@@ -157,7 +166,7 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
           if (doing === 'aside') moved.push(f.one);
           if (doing !== 'write' || f.record === undefined || !('value' in f.record)) continue;
           const points: string[] = [];
-          for (const target of f.record.points ?? []) if ((yield* tx.get(target)) !== undefined) points.push(target);
+          for (const target of f.record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
           yield* madeAt(tx, f.one.key, f.record.value, points);
           moved.push(f.one);
           wrote++;

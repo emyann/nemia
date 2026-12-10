@@ -5,8 +5,8 @@
  *
  * Level-triggered: each pass reads the disk and the records. The first pass of a process streams `runs/` (`formerRunsOf`, one run at a
  * time, never a list of every record) and reads the record of each run that holds a folder of the former layout; the runs still waiting are
- * remembered by the process and the later passes look at those alone. Once a scan leaves nothing waiting the key
- * `/registry/conversions/frozen` is written, and every process after reads that one key and nothing more.
+ * remembered by the process and the later passes look at those alone. Once a scan leaves nothing waiting the row
+ * `frozen` of the `conversions` table is written, and every process after reads that one key and nothing more.
  */
 import fs from 'node:fs';
 import { Effect } from 'effect';

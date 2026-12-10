@@ -17,6 +17,12 @@ export const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen'
 /** A table of `DOC_TABLES`. */
 export type DocTable = (typeof DOC_TABLES)[number];
 
+/**
+ * Whether a table is a doc table, one whose rows are one text.
+ * @param table The table.
+ */
+export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
+
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
 export type TableName = 'files' | 'proposals' | DocTable;
 
@@ -31,6 +37,15 @@ const TABLE_NAMES: readonly TableName[] = ['files', 'proposals', ...DOC_TABLES];
  * @param key The key, or a prefix of keys.
  */
 export const tableOfKey = (key: string) => TABLE_NAMES.find((table) => key.startsWith(`/registry/${table}/`));
+
+/**
+ * The key a table's row is published under to the process's `StoreWrites` hub, as Kine's keys are.
+ * @param table The table.
+ * @param namespace The row's namespace, empty for a cluster-scoped row.
+ * @param name The row's name.
+ */
+export const tableKeyOf = (table: TableName, namespace: string, name: string) =>
+  `/registry/${table}/${namespace === '' ? '' : `${namespace}/`}${name}`;
 
 /**
  * The row a key under a moved table's prefix names: its table, its namespace (empty for a cluster-scoped table) and its name; undefined

@@ -2,7 +2,7 @@
  * sdlc's agents carry their fences with them, as a factory's tree gets them rendered: the lines several agents share are written once,
  * in `sdlc/fences/` (each with its reason beside it), and each agent names the files its role takes, as a `{ path }` item of its list.
  *
- * - The four read-only agents (Seldon, Agora, Iris, Argus) run `dontAsk`, name the place's `git` skill, and take the read set and its
+ * - The four read-only agents (Seldon, Agora, Iris, Argus) run `dontAsk` and take the read set and its
  *   denies (`read-only.allow.yaml`, `read-only.deny.yaml`): git's questions and the text tools, a proposal of a change, and the denies of
  *   what those would let git write a file, run a program or read outside the repository by, and of every form of gh and of an
  *   assignment before nemia.
@@ -110,10 +110,9 @@ function shortOf(fences: Record<string, Fence>, root: string) {
     rules.filter((rule) => !list.includes(rule)).map((rule) => `${agent}: ${what} ${rule}`);
   return [
     ...READ_ONLY.flatMap((agent) => {
-      const { mode, skills, allowed, denied } = fence(agent);
+      const { mode, allowed, denied } = fence(agent);
       return [
         ...(mode === 'dontAsk' ? [] : [`${agent}: runs ${String(mode)}`]),
-        ...(skills.includes('git') ? [] : [`${agent}: names no git skill`]),
         ...lacks(agent, linesOf('read-only.allow.yaml'), allowed, 'allows no'),
         ...lacks(agent, HELP, allowed, 'allows no'),
         ...lacks(agent, linesOf('store-reads.allow.yaml'), allowed, 'allows no'),
@@ -192,19 +191,18 @@ test('REFUSED: a line cut from a fence file is named on every agent that takes t
   );
 });
 
-test('REFUSED: a deny over the runs, and a read-only agent in another mode or with no git skill, are named', () => {
+test('REFUSED: a deny over the runs, and a read-only agent in another mode, are named', () => {
   const fences = fencesOf('shipped');
   const seldon = fences.seldon;
   const planted = {
     ...fences,
-    seldon: { ...seldon, mode: 'auto', skills: seldon.skills.filter((skill) => skill !== 'git') },
+    seldon: { ...seldon, mode: 'auto' },
     grace: { ...fences.grace, denied: [...fences.grace.denied, `Edit(${STORE}/runs/**)`] },
     iris: { ...fences.iris, allowed: [...fences.iris.allowed, 'Bash(gh pr view:*)'] },
   };
   assert.deepEqual(shortOf(planted, STORE), [
     'iris: allows gh, Bash(gh pr view:*)',
     'seldon: runs auto',
-    'seldon: names no git skill',
     `grace: denies its runs, Edit(${STORE}/runs/**)`,
   ]);
 });

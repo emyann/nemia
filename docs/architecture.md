@@ -337,7 +337,7 @@ at each spawn (the task names the secret, and no journal or feed line holds the 
 to the api is the person for presenting no token** — every route it answers, loopback included, needs one, and one presenting none is
 refused `token-required`; a token is its agent while its try is live — its run there, not called off, the step's current task the one
 it was minted for, and that task filed and not settled (Nemia's, while her keeper session is the live one) — and refused otherwise,
-`unknown-token` or `session-ended`, which the api answers 401; a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). A standing token is a user's: `nemia token add <name> --user <user>` mints one that signs in that user (a name the token proves, no stored object: Kubernetes' User), kept as
+`unknown-token` or `session-ended`, which the api answers 401 (a session token's record is deleted by the token sweep, `src/token/sweep.verb.ts`, once `tokenLife` says it has ended: its task settled, its run forgotten or called off); a standing token may carry an expiry (`expiresAt`, an ISO time, kept beside `createdAt`; none, as in every record minted before, never expires) which `callerOf` judges on each request against the clock `sessionCaller` reads (`tokenExpired`, the one judge of the 401 `token-expired` and of the list's `expired`). A standing token is a user's: `nemia token add <name> --user <user>` mints one that signs in that user (a name the token proves, no stored object: Kubernetes' User), kept as
 the record `/registry/persontokens/<digest>` of the keyspace under the name of the device it is for. The owner is the user `owner`, bound to `admin` by the built-in ClusterRoleBinding `system:owner`, and a request with no token (an in-process program) is the owner too. The owner's tokens are the board's, paired or linked into its HttpOnly cookie; an MCP host's; and the store's own, `local`, which the daemon keeps the board's, paired or linked into its HttpOnly
 cookie; an MCP host's; and the store's own, `local`, which the daemon keeps in `<WF_ROOT>/credential` (0600) at its start
 (`credentialKept`) and the owner's `nemia` on that machine presents. A token of any other user (`--user`, with `--expires`) holds what the
@@ -520,6 +520,7 @@ The sweeps `up` forks, none of them a controller:
 | `clones` | clones a factory's volume again where its folder is gone; it writes no status | the timer alone: a clone is a folder a person or another process removes | 30 s | `src/factory/clones/clones.verb.ts` |
 | `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
+| `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
 | `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (`/registry/forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
 | `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
 | `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
@@ -673,7 +674,7 @@ and `list`, given a holder's path. Their files layers (`agentFiles(home)`, `skil
 is the very bytes today's writers write and no database is its source; their memory stand-ins (`agentDoorMemory`, `skillDoorMemory`, in
 `STAND_INS`) are held to the files by one table of walks each (`test/agent-walks.ts`, `test/skill-walks.ts`). Which root a name is read
 from is one pure, proved decider for both layers and both doors (`lookedUp`, `src/skills/skills.ts`, `contracts/lookup.contract.ts`),
-the place's skills, then Nemia's builtin skills, found last. A write checks the name on create, then what the draft renders to through the model's `Agent` or
+Nemia's builtin skills, found last. A write checks the name on create, then what the draft renders to through the model's `Agent` or
 `Skill`, then the version it was read at, judged by `definitionVersionRefusal` (`src/agents/agents.ts`,
 `contracts/definition-version.contract.ts`) before either layer acts; the place, a link, a sidecar and a step still naming an agent stay
 the files' own refusals. What still calls the agent and skill stores — the folder's load for its synchronous readers and the version,

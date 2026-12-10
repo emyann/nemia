@@ -423,11 +423,10 @@ test('a skill named with its folder is listed on its agent as written, found, wi
   }
 });
 
-test("the skill of Nemia's builtin place, the git place's, is Nemia's builtin, as its skills are, and no folder of the repository", () => {
-  const place = path.join(path.dirname(BUILTIN_SKILLS), 'place', 'git');
-  assert.equal(sourceOf(place, repo, root), 'builtin');
-  assert.equal(sourceOf(path.join(BUILTIN, 'grill-me'), repo, root), 'builtin');
-  assert.equal(foundInOf(place, repo, root), null);
+test("one of Nemia's builtin skills is Nemia's builtin, and no folder of the repository", () => {
+  const skill = path.join(BUILTIN, 'grill-me');
+  assert.equal(sourceOf(skill, repo, root), 'builtin');
+  assert.equal(foundInOf(skill, repo, root), null);
 });
 
 test("REFUSED: where the repository has a skill is said for none of yours or Nemia's, nor the repository itself, nor a folder outside it", () => {
@@ -532,9 +531,7 @@ test("each skill says where it is held: the repository's, yours and Nemia's", as
 
 test("a builtin skill's page is its object at ?origin=builtin, and an origin none of the four is refused", async () => {
   assert.equal((await pageOf('builtin', 'no-such')).status, 404, '`builtin` is an origin a page is read from');
-  const git = await pageOf('builtin', 'git');
-  assert.equal(git.status, 200, "the git place's skill, which a step's page says is builtin, has its page there");
-  assert.equal(rowOf(await listed(), 'builtin', 'git'), undefined, 'though the picker offers it nowhere');
+  assert.equal((await pageOf('builtin', 'git')).status, 404, 'Nemia keeps no git skill: it has no page');
   assert.equal((await pageOf('nope', 'mine')).status, 422, 'an origin that is none of the four is refused');
 });
 

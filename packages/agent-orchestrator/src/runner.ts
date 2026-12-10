@@ -24,7 +24,7 @@
  * `agents/read.store.ts` and `skills/read.store.ts` (the agents and the skills a folder's steps may name, read), `lookup.store.ts` (the
  * workflow folders a place holds), `agents.store.ts`, `roster.store.ts`, `fills.store.ts`, `try.store.ts`, `custom.store.ts` and
  * `skills.store.ts` (an agent, the agents of both places read, the steps each fills, an agent's try folder written, a person's custom
- * instructions for one, and a skill read and written), `place.store.ts` (a place skill's verbs run and heard), `plan.store.ts` (a plan
+ * instructions for one, and a skill read and written), `place.store.ts` (a place's verbs run and heard), `plan.store.ts` (a plan
  * folder read), `inbox.store.ts` (the inbox's cards filed, queued and dropped), `factory.store.ts` (the factories, `factoriesDir`),
  * `config.store.ts` (the `WF_` environment) and `root.store.ts` (the store's root as the service a program is given, `StoreRoot`)
  * and `telemetry.store.ts` (what a daemon's process logs and exports, `telemetryLayer`). They import neither the runtime nor a verb,
@@ -184,7 +184,7 @@ export {
   workflowPageRefused,
   workflowsIn,
 } from './folder/folder.store.ts';
-export { cardSkills, isBuiltinPlace, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
+export { cardSkills, lookupRoots, oneFolder, preloads, skillsFor, skillVersion } from './skills/read.store.ts';
 export { BUILTIN_SKILLS, type Places, volumeSkillsOf, homeSkillsOff, type HeldSkill, type LibraryVolume } from './skills/read.store.ts';
 export { givenToRunOf, offeredNamesOf, skillGetsOf, skillUseRefusal, skillUseStateOf } from './skills/index.ts';
 export {

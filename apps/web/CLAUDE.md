@@ -496,8 +496,8 @@ What no test of the board refuses, and the next author pays for again: what its 
 e2e page*.
 
 - The board's route files carry a `$` (`runs.$runId.tsx`), TanStack's mark of a parameter. A read-only step has `git diff` and
-  `git grep` refused for any spelling of one: the `git` skill, *Read what changed*, says which spelling passes
-  (`'apps/web/src/routes/runs.?runId.tsx'`).
+  `git grep` refused for any spelling of one: name the file by a pathspec with `?` where the `$` is, single-quoted
+  (`'apps/web/src/routes/runs.?runId.tsx'`), since git matches a pathspec as a glob.
 
 ### The kit, the look and the colours
 

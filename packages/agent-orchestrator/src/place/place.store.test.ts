@@ -14,7 +14,7 @@ import { placeOver, unreadBy } from '../../test/place-over.ts';
 
 /** A place none of whose verbs may be asked: each fails the test that asks it. */
 const UNASKED: Place = {
-  declared: { say: {} as Place['declared']['say'] },
+  declared: { contract: '', say: {} as Place['declared']['say'] },
   ask: (verb) => Effect.die(new Error(`${verb} was asked of a place this test answers itself`)),
   askNow: (verb) => assert.fail(`${verb} was asked of a place this test answers itself`),
 };

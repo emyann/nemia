@@ -58,7 +58,7 @@ import {
 } from './ci-log.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds } from './exec.ts';
-import { followRuns, runsScope } from './follow.ts';
+import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
@@ -881,7 +881,7 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
 
 /** The runs of the factory that are not finished, as the api serves them. */
 function unfinished() {
-  const args = ['get', 'runs', ...runsScope(), '--field-selector', 'status.state!=finished', '-o', 'json'];
+  const args = ['get', 'runs', ...runsScope(), ...UNFINISHED, '-o', 'json'];
   const ran = run('nemia', args);
   if (ran.status !== 0) throw new Unread(`\`nemia ${args.join(' ')}\` failed: ${ran.err}`);
   return parsed<{ items?: ServedRun[] }>("the factory's runs", ran.out).items ?? [];

@@ -63,6 +63,7 @@ type Seen = {
   err: () => string;
   reaches: (log: string, count: number) => Promise<void>;
   count: (log: string) => number;
+  first: (log: string) => string;
 };
 
 /**
@@ -105,16 +106,23 @@ async function following(
       check();
     });
   try {
-    await during({ err: () => said, reaches, count: (log) => lines(path.join(dir, log)) });
+    await during({
+      err: () => said,
+      reaches,
+      count: (log) => lines(path.join(dir, log)),
+      first: (log) => fs.readFileSync(path.join(dir, log), 'utf8').split('\n')[0] ?? '',
+    });
   } finally {
     if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
   }
 }
 
 test.each(PROGRAMS)('$name: a line of the watch makes a second pass long before its backstop, with one watch started', async (program) => {
-  await following(program, { NEMIA_WATCH: 'line', [program.backstop]: '600' }, async ({ reaches, count }) => {
+  await following(program, { NEMIA_WATCH: 'line', [program.backstop]: '600' }, async ({ reaches, count, first }) => {
     await reaches('passes.log', 2);
     assert.equal(count('watch.log'), 1);
+    const argv: string[] = JSON.parse(first('watch.log'));
+    assert.equal(argv[argv.indexOf('--field-selector') + 1], 'status.state!=finished');
   });
 });
 

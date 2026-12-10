@@ -72,7 +72,8 @@
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
  *   `ungrantedList`, `userList`: `GET /api/ungrantedcalls` and `GET /api/users`, the Roles page's two reads, over apps as `runList` is; and
  *   `rolesBesideStats`, the two asked together while `GET /api/stats` is asked beside them, as the page asks them
- *   beside a stats tab, timed to the later of the two Roles reads (the stats read is not waited for). The bar: each answers within 1 s, alone or beside a stats read.
+ *   beside a stats tab, timed to the later of the two Roles reads (the stats read is not waited for).
+ *   The bar: each answers within 1 s, alone or beside a stats read.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,
  * and the length of that call's answer as JSON (`bytes`). The runs the reads pick, the cards and the factories are listed at the most a

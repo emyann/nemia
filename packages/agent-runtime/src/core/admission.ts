@@ -5,13 +5,13 @@
  * Pure: the pass hands it the views it built off its one observation (`tick` in `engine/engine.ts`) and one reading of the machine,
  * and journals what it returns.
  */
-import type { AdmissionPass, AdmissionWait, AdmitOne, Holder, MachineMemory, PassWait } from '../../contracts/admission.contract.ts';
+import type { AdmissionPass, AdmissionWait, AdmitOne, Holder, MachineMemory, PassWait, PoolCeiling } from '../../contracts/admission.contract.ts';
 import type { RunsUnder, Sizing } from '../../contracts/runs-under.contract.ts';
 import { RUNS_IN, type TaskPhase } from './session.ts';
 import type { TaskResources } from './domain.ts';
 import { memoryBytesOf } from './memory.ts';
 
-export type { AdmissionPass, AdmissionWait, Admitted, Holder, MachineMemory, Waiter } from '../../contracts/admission.contract.ts';
+export type { AdmissionPass, AdmissionWait, Admitted, Holder, MachineMemory, PoolCeiling, Waiter } from '../../contracts/admission.contract.ts';
 export type { RunsUnder } from '../../contracts/runs-under.contract.ts';
 
 /**
@@ -65,7 +65,7 @@ const keptLeft = (kept: number, need: number) => (need >= kept ? 0 : kept - need
  */
 export const admitOne: AdmitOne = (one) => {
   const keptPlace = one.kept && one.keptSlots > 0;
-  if (!keptPlace && one.inPool >= one.ceiling) return { for: 'slot', pool: one.pool, ceiling: one.ceiling };
+  if (!keptPlace && one.ceiling !== null && one.inPool >= one.ceiling) return { for: 'slot', pool: one.pool, ceiling: one.ceiling };
   const room = one.roomBytes;
   const withheld = one.kept ? 0 : one.keptBytes;
   if (room !== null && one.needBytes > 0 && one.needBytes > room - withheld) return memoryWait(one.needBytes, room - withheld, withheld);
@@ -85,7 +85,7 @@ export const admitOne: AdmitOne = (one) => {
  * fill its kept places first, so its count under the ceiling is its holders less those in a kept place; the kept holders' needs use
  * up the kept memory first. A waiter that waits never stops the ones after it, as a scheduler goes on to the next Pod: a smaller one
  * behind it may fit. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
- * @param pass The ceiling, the room kept, the machine's memory (null where it was not read), the holders of a slot and the waiters in
+ * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null where it was not read), the holders of a slot and the waiters in
  * turn.
  */
 export const admitting = (pass: AdmissionPass) => {
@@ -110,7 +110,7 @@ export const admitting = (pass: AdmissionPass) => {
   const waits: { id: string; wait: AdmissionWait }[] = [];
   for (const w of pass.waiting) {
     const answer = admitOne({
-      ceiling: pass.ceiling,
+      ceiling: Object.hasOwn(pass.ceilings, w.pool) ? (pass.ceilings[w.pool] ?? null) : pass.ceiling,
       inPool: inPool.get(w.pool) ?? 0,
       keptSlots: keptSlots.get(w.pool) ?? pass.kept.slots,
       roomBytes: room,
@@ -159,6 +159,8 @@ export type AdmissionView = {
  */
 export type AdmissionRule = {
   ceiling?: number;
+  /** The pools that have a ceiling of their own, in place of `ceiling`, or none (null): a pool with none never waits for a slot. */
+  ceilings?: Readonly<Record<string, PoolCeiling>>;
   unschedulable?: () => boolean;
   poolOf: (harness: string | undefined) => string;
   machine?: () => MachineMemory | undefined;
@@ -307,6 +309,7 @@ export function toAdmit(views: readonly AdmissionView[], rule: AdmissionRule) {
     .map((v) => ({ id: v.id, pool: poolOf(v.state.harness), needBytes: needOf(v, rule), kept: turnPriority(v) >= kept.priority }));
   return admitting({
     ceiling,
+    ceilings: rule.ceilings ?? {},
     kept: { slots: kept.slots, bytes: kept.bytes },
     machine: rule.machine?.() ?? null,
     holders,

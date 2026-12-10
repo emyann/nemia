@@ -78,6 +78,7 @@ A task submitted as `queued` waits for permission to start. Permission can come 
 - **The engine itself, under its limit.** `maxConcurrent` sets how many sessions of each pool can work at once. When a slot frees up,
   it goes to the waiting task with the highest `priority`, then the earliest submitted, then the lowest id. Nothing running is stopped
   to make room. One pure function makes this choice: `toAdmit` (`packages/agent-runtime/src/core/admission.ts`).
+- A pool can have a limit of its own, or none (`poolCeilings`). A pool with none is limited by the machine's memory alone.
 
 An engine can be marked `unschedulable`, like a Kubernetes node. While it is, nothing queued starts, and work already running
 continues. The orchestrator submits every step's task as queued, with its run's momentum as the priority, and gives the engine its

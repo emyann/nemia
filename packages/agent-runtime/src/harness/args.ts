@@ -130,7 +130,7 @@ export type HarnessArgs = {
   env?: Record<string, string>;
   /**
    * Variables the session's process holds from secrets, as a Pod's container gives `env[].valueFrom.secretKeyRef`: the variable, and
-   * the name of the secret its value is, `{ "WF_SESSION_TOKEN": "session-token" }`. Only names are journalled with the task; the engine's
+   * the name of the secret its value is, `{ "API_TOKEN": "api-token" }`. Only names are journalled with the task; the engine's
    * `secrets` gives each value at every spawn and it is written nowhere. Read and refused as `env` is, and a variable may not be in both.
    * Refused unless an object whose keys are variable names and whose values are non-empty strings with no NUL in them.
    */
@@ -586,12 +586,12 @@ const commandArgsRefusalOf = ({ command, env, secretEnv, niceness, terminationMe
 const secretEnvRefusalOf = (secretEnv: unknown, env: HarnessArgs['env']) => {
   if (secretEnv === undefined) return undefined;
   if (typeof secretEnv !== 'object' || secretEnv === null || Array.isArray(secretEnv)) {
-    return `\`secretEnv\` is not a map of variables to secrets. Give an object of variable names to secret names, like { "WF_SESSION_TOKEN": "session-token" }, or leave it out.`;
+    return `\`secretEnv\` is not a map of variables to secrets. Give an object of variable names to secret names, like { "API_TOKEN": "api-token" }, or leave it out.`;
   }
   const given = secretEnv as Record<string, unknown>;
   const name = Object.keys(given).find((key) => !ENV_NAME.test(key));
   if (name !== undefined) {
-    return `\`secretEnv.${name}\` is not a variable's name. Name it with letters, digits and underscores, a letter or an underscore first, like WF_SESSION_TOKEN.`;
+    return `\`secretEnv.${name}\` is not a variable's name. Name it with letters, digits and underscores, a letter or an underscore first, like API_TOKEN.`;
   }
   const secret = Object.keys(given).find((key) => !(isArg(given[key]) && given[key] !== ''));
   if (secret !== undefined) {

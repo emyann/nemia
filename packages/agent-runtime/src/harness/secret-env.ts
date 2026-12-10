@@ -37,7 +37,16 @@ export const secreted = (ops: RunnerOps, secrets: Secrets | undefined) =>
     spawn: (r) => {
       const named = Object.entries(r.config?.secretEnv ?? {});
       if (named.length === 0) return ops.spawn(r);
-      const task = r.resource?.[TASK_LABEL] ?? r.name;
+      const task = r.resource?.[TASK_LABEL];
+      if (task === undefined) {
+        return Effect.fail(
+          new RunnerError({
+            verb: 'spawn',
+            refused: true,
+            message: `${r.name} carries no task id to ask \`secrets\` for: spawn it through the engine.`,
+          }),
+        );
+      }
       const asked: SecretAsked[] = named.map(([variable, secret]) => ({ variable, secret, value: secrets?.(secret, task) }));
       const decided = secretEnvOf(asked);
       if (decided.kind === 'refused') {

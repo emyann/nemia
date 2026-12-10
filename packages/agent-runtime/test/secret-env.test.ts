@@ -68,7 +68,13 @@ describe("a task's secretEnv: the value reaches its process alone, and a secret 
     const value = valueOf(given);
     const holding = filesUnder(root).filter((f) => fs.readFileSync(f, 'utf8').includes(value));
     assert.deepEqual(holding, []);
-    assert.ok(filesUnder(root).length > 3, 'the engine wrote its journal, its feed and the run file');
+    const journal = fs.readFileSync(path.join(root, 'tasks', `${given}.jsonl`), 'utf8');
+    assert.ok(journal.includes('secretEnv') && journal.includes('"one"'), "the task's journal names the secret, and the scan covers it");
+    assert.ok(
+      fs.readFileSync(path.join(root, 'feed.jsonl'), 'utf8').includes('secretEnv'),
+      'the feed holds the filing, and the scan covers it',
+    );
+    assert.ok(filesUnder(path.join(root, 'runs')).length > 0, 'the run file is under the root');
   });
   s.test('a task naming a secret the engine does not give is unstartable, naming the variable, and the process never ran', async () => {
     const state = await attempt(missing);

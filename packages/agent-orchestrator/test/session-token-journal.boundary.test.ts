@@ -96,7 +96,15 @@ describe("a step's session and its check are given their token at their spawn, a
     const given = spawned.filter((r) => r.config?.secretEnv?.[SESSION_TOKEN] !== undefined);
     assert.ok(given.length >= 2, 'the session and its check were each spawned with a token');
     const everything = filesUnder(ROOT).map((f) => fs.readFileSync(f, 'utf8'));
-    assert.ok(filesUnder(path.join(ROOT, 'engine')).length > 0, "the runtime wrote its task's journal under the store");
+    const taskIds = given.map((r) => r.resource?.task ?? '');
+    for (const task of taskIds) {
+      const journal = fs.readFileSync(path.join(ROOT, 'engine', 'tasks', `${task}.jsonl`), 'utf8');
+      assert.ok(journal.includes(SESSION_SECRET), "the task's journal names the secret, and the scan covers it");
+    }
+    assert.ok(
+      fs.readFileSync(path.join(ROOT, 'engine', 'feed.jsonl'), 'utf8').includes(SESSION_SECRET),
+      'the feed holds the filing, and the scan covers it',
+    );
     for (const r of given) {
       const task = r.resource?.task ?? '';
       const token = r.secretEnv?.[SESSION_TOKEN] ?? '';

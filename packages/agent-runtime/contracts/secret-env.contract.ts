@@ -26,7 +26,7 @@ export type SecretEnv =
   | { readonly kind: 'given'; readonly env: readonly SecretGiven[] }
   | { readonly kind: 'refused'; readonly unanswered: readonly string[] };
 
-/** Whether `asked` names one variable twice: `config.secretEnv` is a map, so a filing never does. */
+/** The laws of `secretEnvOf`: refuse the spawn when a secret is unanswered, name each one so, else hand every variable its value. */
 const secretEnvSpec = spec<(asked: readonly SecretAsked[]) => SecretEnv>({
   ensures: {
     aSecretNotGivenRefusesTheSpawn: {

@@ -4,7 +4,7 @@ metadata:
   name: sdlc
   description: "For building software on a repository, each change reviewed before it lands. Five workflows: front-door routes a raw card in the sprint and ready to work (sdlc's own labels, sdlc/stage=sprint and sdlc/state=ready-to-work) to the workflow it needs, intake turns an idea into an intent with the person, build takes an intent through a written spec, the code and its review to the base branch, quick builds a change its card settles with no spec, and janitor reads how the work went and proposes corrections. Five agents fill their steps: a product engineer, an architect, a lead engineer, a code reviewer and a janitor. A person decides at intake's end and on build's spec, and the front door asks only where it cannot tell; build and quick each land once their review passes, by the factory's landing program and with no session. To approve before a landing, gate the review: start the run with --gate review."
 spec:
-  version: 10.1.0
+  version: 10.2.0
   rules:
     path: RULES.md
   parameters:
@@ -48,6 +48,10 @@ spec:
     implementCheck:
       type: string
       description: "A command of the factory's own that the implement step's check of build and of quick runs on each round's tree, from the workspace's root, either way: after sdlc's own scripts and before anything is pushed or the local check runs, so a non-zero exit refuses the round with nothing pushed. A script of the factory's own is written as node \"$WF_CARRIED_FILES/<script>.ts\", a file the factory keeps once in its carried folder. sh runs it inside { ...; }, so it is a whole command, its quotes and braces balanced. true, the default, checks nothing."
+      default: "true"
+    approveCommand:
+      type: string
+      description: "A command of the factory's own that the approve-candidates step of build and quick runs after review has passed and before the landing, from the workspace's root, with each candidate review approved (a path from the root, single-quoted) after it, and also where review approved none. A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which it may not write over; the command moves each approved candidate over the file it replaces, and refuses, exit non-zero naming the fix, where a candidate was left unnamed or a name is no candidate. The step commits what it changed and, where github is true, pushes the branch so CI judges the result. It is written inside a double-quoted shell word, so it holds no double quote, no $ and no backtick. true, the default, approves nothing and changes nothing."
       default: "true"
     pullRequestLabels:
       type: string
@@ -108,11 +112,13 @@ spec:
         name: front-door
   hires:
     build/design: seldon
+    build/approve-candidates: grace
     build/implement: grace
     build/review: agora
     front-door/answer: iris
     front-door/door: iris
     intake/intake: iris
     janitor/argus: argus
+    quick/approve-candidates: grace
     quick/implement: grace
     quick/review: agora

@@ -308,8 +308,13 @@
     },
     {
       "term": "Approved picture",
-      "meaning": "a story's picture in the dark theme, Nemia's default, committed under `apps/web/test/approved/<story id>.png` and drawn in the pinned place (Ubuntu 24.04, the lockfile's Chromium: `apps/web/test/e2e/stories/pinned.ts`); the stories project compares every run of a story against it and fails on a difference (`apps/web/.storybook/compare.ts`), `npm run stories -- --update` writes those that differ, to commit with the change, and `apps/web/test/e2e/stories/changed.ts` hands those a change added, changed and removed. The folder owes one to every story and holds none astray (`unapprovedOf`, `apps/web/.storybook/approved.ts`, proved by `apps/web/contracts/approved-pictures.contract.ts`).",
+      "meaning": "a story's picture in the dark theme, Nemia's default, committed under `apps/web/test/approved/<story id>.png` and drawn in the pinned place (Ubuntu 24.04, the lockfile's Chromium: `apps/web/test/e2e/stories/pinned.ts`); the stories project compares every run of a story against it, or its candidate where the branch holds one, and fails on a difference (`apps/web/.storybook/compare.ts`), no run writes one, an approval moves a candidate over it, and `apps/web/test/e2e/stories/changed.ts` hands those a change added, changed and removed. The folder owes one to every story and holds none astray (`unapprovedOf`, `apps/web/.storybook/approved.ts`, proved by `apps/web/contracts/approved-pictures.contract.ts`).",
       "type": "Unapproved"
+    },
+    {
+      "term": "Candidate picture",
+      "meaning": "a story's picture drawn beside its approved one and never over it, `apps/web/test/candidates/<picture>.png`, by `npm run stories -- --candidates` in the pinned place (`apps/web/test/e2e/stories/pinned.ts`). A review names the candidates it approves, and `apps/web/test/e2e/stories/approve.ts` moves exactly those over the approved pictures, all or nothing: a candidate no review named never reaches one (`approvalOf`, `apps/web/.storybook/approved.ts`, proved by `apps/web/contracts/approve-candidates.contract.ts`).",
+      "type": "Approval"
     },
     {
       "term": "Light canary",

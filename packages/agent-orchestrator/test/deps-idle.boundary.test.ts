@@ -22,6 +22,8 @@ import type { Env } from '../src/config/config.store.ts';
 
 const ROOT = scratch('wf-deps-idle-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
+/** The hour a run rests before its dependencies are cleared, as the person approved it, written out. */
+const HOUR = 60 * 60 * 1000;
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_MAX_RUNS: undefined, WF_KEEP_WORKTREES: undefined };
 
 const aRun = (id: string, brief = 'add a flag') =>
@@ -62,15 +64,19 @@ const sweep = (ids: readonly string[], memory: ReturnType<typeof freshFreeMemory
 const hasModules = (worktree: string) => fs.existsSync(path.join(worktree, 'node_modules'));
 
 describe('a resting run keeps its dependencies for an hour, then they go', () => {
+  test('the hour is an hour', () => {
+    assert.equal(DEPS_IDLE, HOUR);
+  });
+
   test('the first sweep starts the clock, one before the hour keeps them, one past it clears them and leaves the checkout', async () => {
     const worktree = planted('d-idle');
     const memory = freshFreeMemory();
     const time = { now: 0 };
     assert.deepEqual(await sweep(['d-idle'], memory, time), []);
-    time.now = DEPS_IDLE - 1;
+    time.now = HOUR - 1;
     assert.deepEqual(await sweep(['d-idle'], memory, time), []);
     assert.ok(hasModules(worktree));
-    time.now = DEPS_IDLE;
+    time.now = HOUR;
     assert.deepEqual(await sweep(['d-idle'], memory, time), ['d-idle']);
     assert.equal(hasModules(worktree), false);
     assert.ok(fs.existsSync(path.join(worktree, 'package.json')), 'the checkout is kept');
@@ -82,7 +88,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     const memory = freshFreeMemory();
     const time = { now: 0 };
     await sweep(['d-busy'], memory, time, ENV, false);
-    time.now = DEPS_IDLE * 5;
+    time.now = HOUR * 5;
     assert.deepEqual(await sweep(['d-busy'], memory, time, ENV, false), []);
     assert.ok(hasModules(worktree));
     assert.equal(memory.resting.has('d-busy'), false);
@@ -94,10 +100,10 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     const time = { now: 0 };
     await sweep(['d-moved'], memory, time);
     plantRun(ROOT, 'd-moved', JSON.stringify(aRun('d-moved', 'a different brief')));
-    time.now = DEPS_IDLE;
+    time.now = HOUR;
     assert.deepEqual(await sweep(['d-moved'], memory, time), [], 'its stamp moved, so the hour starts here');
     assert.ok(hasModules(worktree));
-    time.now = DEPS_IDLE * 2;
+    time.now = HOUR * 2;
     assert.deepEqual(await sweep(['d-moved'], memory, time), ['d-moved']);
   });
 
@@ -107,7 +113,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     const time = { now: 0 };
     const keeping: Env = { ...ENV, WF_KEEP_WORKTREES: '1' };
     await sweep(['d-kept'], memory, time, keeping);
-    time.now = DEPS_IDLE * 2;
+    time.now = HOUR * 2;
     assert.deepEqual(await sweep(['d-kept'], memory, time, keeping), []);
     assert.ok(hasModules(worktree));
   });
@@ -118,7 +124,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     const memory = freshFreeMemory();
     const time = { now: 0 };
     await sweep(ids, memory, time);
-    time.now = DEPS_IDLE;
+    time.now = HOUR;
     assert.equal((await sweep(ids, memory, time)).length, DEPS_A_SWEEP);
     assert.equal((await sweep(ids, memory, time)).length, 1);
     assert.deepEqual(
@@ -136,7 +142,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
     const memory = freshFreeMemory();
     const time = { now: 0 };
     await sweep(['d-link'], memory, time);
-    time.now = DEPS_IDLE;
+    time.now = HOUR;
     assert.deepEqual(await sweep(['d-link'], memory, time), []);
     assert.ok(fs.lstatSync(path.join(worktree, 'node_modules')).isSymbolicLink());
   });
@@ -148,7 +154,7 @@ describe('a resting run keeps its dependencies for an hour, then they go', () =>
       const memory = freshFreeMemory();
       const time = { now: 0 };
       await sweep(['d-held'], memory, time);
-      time.now = DEPS_IDLE;
+      time.now = HOUR;
       assert.deepEqual(await sweep(['d-held'], memory, time), []);
       assert.ok(hasModules(worktree));
       child.kill();

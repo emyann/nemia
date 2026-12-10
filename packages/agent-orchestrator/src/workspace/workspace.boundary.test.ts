@@ -810,6 +810,7 @@ test("a worktree's node_modules is cleared by a rename out of it, the checkout's
   const third = path.join(main, 'node_modules/third/index.js');
   const links = fs.statSync(third).nlink;
   assert.ok(fs.existsSync(path.join(wt, 'node_modules')));
+  assert.equal(await keepWorktreeInstalled(home, run, main, wt, true), undefined, 'a tree a held session has is left as it is');
   assert.equal(await clearDeps(home, wt), 1);
   assert.equal(fs.existsSync(path.join(wt, 'node_modules')), false, 'no node_modules is left in the worktree');
   assert.equal(fs.readFileSync(third, 'utf8'), "module.exports = 'main-third';\n");
@@ -820,8 +821,8 @@ test("a worktree's node_modules is cleared by a rename out of it, the checkout's
   await emptyClearing(home);
   assert.deepEqual(fs.readdirSync(path.join(home, 'worktrees', '.clearing')), [], 'a removal cut short is finished');
 
-  const again = await keepWorktreeInstalled(home, run, main, wt);
-  assert.equal(again?.act, 'provision');
+  const again = await keepWorktreeInstalled(home, run, main, wt, true);
+  assert.equal(again?.act, 'provision', 'a session held open that is answered finds its dependencies again');
   assert.equal(typeof again?.ms, 'number');
   assert.ok(fs.existsSync(path.join(wt, 'node_modules/third/index.js')), 'the package is there again');
   assert.ok(

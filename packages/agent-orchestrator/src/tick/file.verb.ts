@@ -170,12 +170,12 @@ const homeUntrusted = (f: Filing, step: StepSpec) => {
  * A run's worktree brought to its lockfile before step `name` files a try, a round or a check in it (`keepWorktreeInstalled`), within
  * the pass's `act`, its notes the step's: what it did, or undefined where nothing was due — and for a run that cuts no worktree.
  */
-const depsBefore = Effect.fnUntraced(function* (f: Filing, name: string, workspace: string) {
+const depsBefore = Effect.fnUntraced(function* (f: Filing, name: string, workspace: string, absentOnly = false) {
   const { run } = f;
   if (!isRepositoryRun(run) || !run.isolate) return undefined;
   const again: Reinstalled | undefined = yield* withinEffect(
     'act',
-    Effect.promise(() => keepWorktreeInstalled(f.home, run.id, run.repo, workspace)),
+    Effect.promise(() => keepWorktreeInstalled(f.home, run.id, run.repo, workspace, absentOnly)),
   );
   if (again) f.notes.push(...reinstalledNotes(run.repo, again).map((note) => `${name}: ${note}`));
   return again;
@@ -345,7 +345,8 @@ const checkRefusalsHanded = Effect.fnUntraced(function* (f: Filing, files: strin
 /**
  * Send a try to the engine, told what its place says to it (`PlaceTold`): filed as a task of its own, or given as the answer to the
  * task held open (`answers`). Answers with the engine's refusal of the answer, or undefined. A try filed as a task of its own on a local
- * harness is filed on a tree brought to its lockfile (`depsBefore`), and told where that failed; a held session keeps the tree it has.
+ * harness is filed on a tree brought to its lockfile (`depsBefore`), and told where that failed; a held session keeps the tree it has, and
+ * finds one again where a sweep cleared it while the run rested.
  */
 const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec, taskId: string, answers: boolean, landing: PlaceTold) {
   const home = yield* StoreRoot;
@@ -362,7 +363,7 @@ const sendTry = Effect.fnUntraced(function* (f: Filing, r: Retry, step: StepSpec
   const checked = remote ? [] : yield* checksHandedRead(run, reads.steps, step).pipe(over(asRead(f)));
   const status = triedFrom(step, run, reads.phaseOf, reads.signedOff, reads.asked, reads.steps, reads.spendOf);
   const told: Told = { ...(yield* toldOf(run, step)), ...landing };
-  const deps = remote || answers ? undefined : (yield* depsBefore(f, r.step, record.workspace ?? run.workspace))?.deps;
+  const deps = remote ? undefined : (yield* depsBefore(f, r.step, record.workspace ?? run.workspace, answers))?.deps;
   const pictured = answers ? undefined : picturesAgain(home, f, step, resumeFrom);
   const composed = remote
     ? remoteBrief(step, run, reads.steps, closeouts, remoteTry(r, status), undefined, reads.answers)

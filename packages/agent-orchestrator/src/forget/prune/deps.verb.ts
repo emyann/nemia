@@ -8,11 +8,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { Clock, Effect } from 'effect';
+import { Cause, Clock, Effect } from 'effect';
 import { setting } from '../../config/config.store.ts';
 import { StoreRoot } from '../../config/root.store.ts';
 import { RunDoor } from '../../runs/runs.store.ts';
 import { isRepositoryRun } from '../../record/record.ts';
+import { RunId } from '../../record/record.model.ts';
 import { processesNow } from '../../runtime-client.ts';
 import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.store.ts';
 import { freedBytes } from './freed.store.ts';
@@ -25,7 +26,7 @@ export const DEPS_IDLE = 60 * 60 * 1000;
 /** The most runs one sweep clears the dependencies of: a store with many resting runs is cleared over as many sweeps as that takes. */
 export const DEPS_A_SWEEP = 4;
 
-/** Each `node_modules` the run `id` holds in its worktrees under `<home>/worktrees/<id>/`, by worktree. */
+/** Each worktree of the run `id` under `<home>/worktrees/<id>/` whose root holds a `node_modules` directory: one `lstat` each. */
 function installedOf(home: string, id: string) {
   const at = path.join(home, 'worktrees', id);
   let names: fs.Dirent[];
@@ -37,12 +38,7 @@ function installedOf(home: string, id: string) {
   return names.flatMap((n) => {
     if (!n.isDirectory()) return [];
     const worktree = path.join(at, n.name);
-    try {
-      const modules = depsFolders(worktree);
-      return modules.length ? [{ worktree, modules }] : [];
-    } catch {
-      return [];
-    }
+    return fs.lstatSync(path.join(worktree, 'node_modules'), { throwIfNoEntry: false })?.isDirectory() ? [worktree] : [];
   });
 }
 
@@ -64,7 +60,13 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
   memory: { readonly resting: Map<string, DepsSeen> },
 ) {
   const home = yield* StoreRoot;
-  yield* Effect.promise(() => emptyClearing(home));
+  yield* Effect.tryPromise(() => emptyClearing(home)).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning(
+        `What an earlier clearing left in ${path.join(home, 'worktrees', '.clearing')} could not be removed (${Cause.pretty(cause)}): remove that folder by hand; the next sweep tries again`,
+      ),
+    ),
+  );
   if (yield* setting('keepWorktrees')) {
     memory.resting.clear();
     return [] as string[];
@@ -98,28 +100,31 @@ export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
       return path.resolve(path.join(home, 'worktrees'));
     }
   })();
-  const processes = processesNow(LEFT_MARKS).map((p) => ({
-    runOf: runOfEnvironment(p.env, home),
-    cwd: p.cwdDeleted ? undefined : p.cwd,
-  }));
-  const free = due.filter((c) => {
-    const id = c.answer.run.id;
-    return !processes.some((p) => p.runOf === id || worksIn(p.cwd, path.join(real, id)));
-  });
+  const holds = (id: string) =>
+    processesNow(LEFT_MARKS).some(
+      (p) => runOfEnvironment(p.env, home) === id || worksIn(p.cwdDeleted ? undefined : p.cwd, path.join(real, id)),
+    );
+  const free = due.filter((c) => !holds(c.answer.run.id));
+  const door = (yield* RunDoor).runs;
   const cleared: string[] = [];
   for (const { answer, installed } of free.slice(0, DEPS_A_SWEEP)) {
     const id = answer.run.id;
     const outcome = yield* Effect.gen(function* () {
-      const bytes = (yield* freedBytes(installed.flatMap((i) => i.modules))).reduce((sum, n) => sum + n, 0);
-      yield* Effect.tryPromise(() => Promise.all(installed.map((i) => clearDeps(home, i.worktree))));
-      return { bytes };
+      const modules = installed.flatMap((worktree) => depsFolders(worktree));
+      const bytes = (yield* freedBytes(modules)).reduce((sum, n) => sum + n, 0);
+      if ((yield* door.stamp(RunId.read(id))) !== stamps.get(id) || holds(id)) return { moved: true as const, bytes: 0 };
+      yield* Effect.tryPromise(() => Promise.all(installed.map((worktree) => clearDeps(home, worktree))));
+      return { moved: false as const, bytes };
     }).pipe(Effect.result);
+    if (outcome._tag === 'Success' && outcome.success.moved) continue;
     if (outcome._tag === 'Success') {
       cleared.push(id);
       memory.resting.delete(id);
       yield* Effect.logInfo(depsClearedLine(id, installed.length, outcome.success.bytes)).pipe(Effect.annotateLogs({ run: id }));
     } else {
-      yield* Effect.logWarning(`${id}  dependencies not cleared: ${String(outcome.failure)}`).pipe(Effect.annotateLogs({ run: id }));
+      yield* Effect.logWarning(
+        `${id}  dependencies not cleared: ${String(outcome.failure)}; the next sweep tries again — where it keeps failing, remove the worktrees' node_modules by hand, or set WF_KEEP_WORKTREES=1 to keep them`,
+      ).pipe(Effect.annotateLogs({ run: id }));
     }
   }
   yield* Effect.annotateCurrentSpan({

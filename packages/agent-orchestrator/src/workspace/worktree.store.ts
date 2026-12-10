@@ -504,10 +504,13 @@ export type Reinstalled = {
  * @param runId The run's id, whose `worktrees/<run>/` alone is written.
  * @param repo The repository's checkout folder.
  * @param worktree The worktree's root folder.
+ * @param absentOnly Whether to act only where the worktree has no `node_modules`, as for a session held open that is answered: a tree it
+ *   has is never cleared under it, and one a daemon's sweep cleared is provisioned again.
  */
-export async function keepWorktreeInstalled(home: string, runId: string, repo: string, worktree: string) {
+export async function keepWorktreeInstalled(home: string, runId: string, repo: string, worktree: string, absentOnly = false) {
   const modules = lstatOf(path.join(worktree, 'node_modules'));
   const tree = !modules ? 'none' : modules.isSymbolicLink() ? 'shared' : 'own';
+  if (absentOnly && tree !== 'none') return undefined satisfies Reinstalled | undefined;
   const due = worktreeDeps({
     ours: isRunWorktree(home, runId, repo, worktree),
     lockfile: fs.statSync(path.join(worktree, 'package-lock.json'), { throwIfNoEntry: false })?.isFile() ?? false,
@@ -703,9 +706,11 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     });
   }
   const to = inputsGiven(run);
+  const cutAt = path.join(home, 'worktrees', run.id, cutName(frozen, routed));
+  const tookUp = fs.existsSync(cutAt);
   const asked = yield* madeBy(place, {
     repo: run.repo,
-    at: path.join(home, 'worktrees', run.id, cutName(frozen, routed)),
+    at: cutAt,
     run: run.id,
     leaf: cutName(frozen, routed),
     from: plan.kind === 'merge' ? of(plan.from).branch : plan.from ? of(plan.from).branch : run.baseRef,
@@ -726,7 +731,9 @@ export const workspaceFor = Effect.fn('workspaceFor')(function* (
     notes: [
       ...followed,
       ...made.notes,
-      ...(again?.act === 'reprovision' ? reinstalledNotes(run.repo, again) : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
+      ...(again && (again.act === 'reprovision' || tookUp)
+        ? reinstalledNotes(run.repo, again)
+        : [...keptNotes(run.repo, kept), ...depsNotes(deps)]),
     ],
   });
 });

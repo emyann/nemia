@@ -312,14 +312,23 @@ export const free = (answers: () => readonly Answered[], finished?: PubSub.PubSu
   const memory = freshFreeMemory();
   return paced(
     () =>
-      Effect.gen(function* () {
+      Effect.suspend(() => {
         const asked = answers();
-        const swept = yield* freeOnce(asked, memory);
-        yield* clearIdleDeps(asked, memory);
-        return swept;
-      }).pipe(
-        Effect.tap(({ freed }) => (settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void)),
-      ),
+        return freeOnce(asked, memory).pipe(
+          Effect.tap(({ freed }) =>
+            settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void,
+          ),
+          Effect.tap(() =>
+            clearIdleDeps(asked, memory).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logWarning(
+                  `The dependencies of resting runs could not be cleared this sweep: ${whyOf(cause)}; the next sweep tries again, or set WF_KEEP_WORKTREES=1 to keep them`,
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     {
       every: FREE_EVERY,
       words: 'The worktrees of finished runs could not be freed this sweep',

@@ -313,8 +313,9 @@ export const free = (answers: () => readonly Answered[], finished?: PubSub.PubSu
   return paced(
     () =>
       Effect.gen(function* () {
-        const swept = yield* freeOnce(answers(), memory);
-        yield* clearIdleDeps(answers(), memory);
+        const asked = answers();
+        const swept = yield* freeOnce(asked, memory);
+        yield* clearIdleDeps(asked, memory);
         return swept;
       }).pipe(
         Effect.tap(({ freed }) => (settled ? Effect.forEach(freed, (p) => PubSub.publish(settled, p.id), { discard: true }) : Effect.void)),

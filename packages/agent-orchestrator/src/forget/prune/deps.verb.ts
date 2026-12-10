@@ -16,8 +16,8 @@ import { isRepositoryRun } from '../../record/record.ts';
 import { processesNow } from '../../runtime-client.ts';
 import { clearDeps, depsFolders, emptyClearing } from '../../workspace/worktree.store.ts';
 import { freedBytes } from './freed.store.ts';
+import type { DepsSeen } from '../../../contracts/deps-idle.contract.ts';
 import { depsClearedLine, depsIdle, LEFT_MARKS, runOfEnvironment, worksIn, type Answered } from './prune.ts';
-import type { FreeMemory } from './free.verb.ts';
 
 /** How long a run rests at one stamp before its dependencies are cleared: most gates and questions are answered within it. */
 export const DEPS_IDLE = 60 * 60 * 1000;
@@ -59,7 +59,10 @@ function installedOf(home: string, id: string) {
  * @param answers What the working set holds of each run.
  * @param memory What the sweeps remember: its clocks are read and written here.
  */
-export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (answers: readonly Answered[], memory: FreeMemory) {
+export const clearIdleDeps = Effect.fn('clearIdleDeps')(function* (
+  answers: readonly Answered[],
+  memory: { readonly resting: Map<string, DepsSeen> },
+) {
   const home = yield* StoreRoot;
   yield* Effect.promise(() => emptyClearing(home));
   if (yield* setting('keepWorktrees')) {

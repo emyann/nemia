@@ -70,7 +70,7 @@ export const RunningAndDown: Story = {
 /** A program the runtime has not admitted yet, with why, beside one that runs. */
 const waitingItems = [
   program('ci-writer', ['ci'], { phase: 'Running', restarts: 0, since: '2026-11-26T12:00:00.000Z' }),
-  program('land', ['landed'], {
+  program('ci-watch', ['checked'], {
     phase: 'Waiting',
     restarts: 0,
     since: '2026-12-09T13:47:00.000Z',
@@ -80,7 +80,7 @@ const waitingItems = [
 
 /** The waiting program says Waiting since its filing, and why. */
 const showsWaiting: Story['play'] = async ({ canvasElement }) => {
-  const row = canvasElement.querySelector('[data-factory-program="land"]');
+  const row = canvasElement.querySelector('[data-factory-program="ci-watch"]');
   await expect(row?.querySelector('[data-program-phase="Waiting"]')).not.toBeNull();
   await expect(row?.textContent).toContain('Waiting since');
   await expect(row?.querySelector('[data-program-fix]')?.textContent).toContain('waits for memory');

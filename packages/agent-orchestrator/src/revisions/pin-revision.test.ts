@@ -47,7 +47,7 @@ test('a pin names its definition at the revision it is served at, after an unrel
   const at = coderOf(pins)?.n;
   assert.ok(at !== undefined && at > 0, 'the agent is pinned at a revision the index holds');
 
-  plantRecord(s.home, '/registry/probe/moved', 'a write that is no definition');
+  plantRecord(s.home, '/registry/conversions/moved', 'a write that is no definition');
   await s.run(indexSweep());
 
   assert.equal(

@@ -7,6 +7,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import { testPlace } from '../place/memory/index.ts';
 import { eachTest, runOver } from './placed.ts';
@@ -14,7 +16,7 @@ import { engineOf, runWith as runEngine } from '../src/runtime-client.ts';
 import { FACTORY_SERVER_RM, FACTORY_SERVERS } from '../src/factory/servers/servers.verb.ts';
 import { mcpServerList, mcpServerMetadata, mcpServerObject } from '../src/factory/object/mcp-server.verb.ts';
 import { libraryAddsFile, writeLibraryAdds, writeLibraryServers } from '../src/library/library.store.ts';
-import { addFactoryAt, plantKey, writeFactoryServers } from '../testing.ts';
+import { addFactoryAt, writeFactoryServers } from '../testing.ts';
 
 const ROOT = process.env.WF_ROOT ?? '';
 
@@ -81,7 +83,9 @@ test("the record's own server wins a name an add holds, and is read once", async
 
 test('adds that cannot be read are left out, and the record is listed', async () => {
   writeFactoryServers(ROOT, factory(), { docs: DOCS });
-  plantKey(ROOT, libraryAddsFile(ROOT, factory()), '{');
+  const adds = libraryAddsFile(ROOT, factory());
+  fs.mkdirSync(path.dirname(adds), { recursive: true });
+  fs.writeFileSync(adds, '{');
   assert.deepEqual(
     (await listed()).map((s) => s.name),
     ['docs'],

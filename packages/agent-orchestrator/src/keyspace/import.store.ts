@@ -8,7 +8,7 @@
  * `<store>/imported/`, never over a file there and never deleted. A file over the keyspace's ceiling stops the import whole, refused
  * `Invalid` naming it; a file that does not read as its kind stays where it is, said in the log.
  *
- * Level-triggered, as the runs' import is (`src/runs/records.store.ts`, `runKeyspace`): the import is due whenever the kind's
+ * Level-triggered: the import is due whenever the kind's
  * folders moved since this process last imported them (their change times, and their names while a change time is fresh: the mark),
  * so a file a person or an older process drops beside the keyspace is imported at the next open. A failed import is not kept, so the
  * next open imports again.
@@ -224,7 +224,7 @@ const kindImported = Effect.fnUntraced(function* (home: string, kind: ImportKind
 /**
  * How long after a folder's change time its names are listed into the mark, in milliseconds: the window in which a file may be made
  * without moving the change time (the file system's tick). A folder changed longer ago than that is witnessed by its change time alone,
- * since any entry made, renamed or removed after moves it, as the runs' own import reads it (`plantedMark`).
+ * since any entry made, renamed or removed after moves it.
  */
 export const IMPORT_FRESH = 2000;
 

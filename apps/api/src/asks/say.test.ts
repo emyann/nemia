@@ -21,10 +21,9 @@ import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import {
   keepSteps,
-  keysUnder,
+  storeRows,
   plantMarker,
   plantRun,
-  recordText,
   runFolderNames,
   runIds,
   runRows,
@@ -108,7 +107,9 @@ const written = () => ({
       .sort()
       .map((f) => [f, fs.readFileSync(path.join(root, 'runs', f), 'utf8')]),
   ),
-  records: Object.fromEntries(keysUnder(root, '/registry/').map((key) => [key, recordText(root, key)])),
+  records: Object.fromEntries(
+    Object.entries(storeRows(root)).filter(([table]) => !['runs', 'labels', 'changes', 'store_revision'].includes(table)),
+  ),
   runs: Object.fromEntries(runIds(root).map((id) => [id, runRows(root, id)])),
   said: [...standIn().said],
 });
@@ -227,10 +228,8 @@ describe("a person's words to a working session: the package's `sayRun` hands th
       const summary = (await listedOf(app(), R)).status;
       assert.equal(summary.steps.find((s) => s.name === 'implement')!.note, 'said to 1×', 'and on the list');
       const { said: _now, ...stored } = written();
-      const recorded = (key: string) => key.startsWith('/registry/runstatus/');
-      const unrecorded = { ...stored, records: Object.fromEntries(Object.entries(stored.records).filter(([key]) => !recorded(key))) };
       assert.deepEqual(
-        unrecorded,
+        stored,
         records,
         "the runs' records untouched, and no file of the api's: the list recorded each run's status, as a process with no controller does",
       );

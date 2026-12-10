@@ -117,9 +117,7 @@ const bytesUnder = (dir: string) =>
 const held = () => ({
   ...(fs.existsSync(FACTORIES) ? bytesUnder(FACTORIES) : {}),
   ...Object.fromEntries(
-    ['factories', 'levels', 'servers', 'applied'].flatMap((kind) =>
-      keysUnder(ROOT, `/registry/${kind}/`).map((key) => [key, recordText(ROOT, key)]),
-    ),
+    ['factories', 'servers', 'applied'].flatMap((kind) => keysUnder(ROOT, `/registry/${kind}/`).map((key) => [key, recordText(ROOT, key)])),
   ),
 });
 

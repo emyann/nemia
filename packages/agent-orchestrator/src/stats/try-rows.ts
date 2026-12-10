@@ -1,6 +1,7 @@
 /**
  * What the pass writes of a run's tries, checks and the run itself, and what the stats read back (`tries`, `checks` and `run_facts`,
- * the baseline `0013_tables`): which rows are due (`filedDue`, `settleDue`, as `contracts/try-rows.contract.ts` proves), a run's record as the
+ * the baseline `0013_tables`): which rows are due (`filedDue`, `settleDue`, as `contracts/try-rows.contract.ts` proves), a run's record as
+ * the
  * tries and checks it names (`filedOf`), and a fact as its rows and back (`tryRowOf`, `checkRowsOf`, `runFactsRowOf`, `factsOfRows`).
  * A figure with a column of its own is a column; the rest of a fact is JSON in `doc`. Pure.
  */

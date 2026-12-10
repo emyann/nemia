@@ -61,7 +61,10 @@ async function refusedWith(effect: Effect.Effect<unknown, Refused & { readonly m
 function raw(file: string, sql: string, params: readonly (string | number)[] = []) {
   const db = new DatabaseSync(file);
   try {
-    return db.prepare(sql).all(...params);
+    return db
+      .prepare(sql)
+      .all(...params)
+      .map((row) => ({ ...row }));
   } finally {
     db.close();
   }
@@ -223,12 +226,12 @@ describe('a pointer never dangles', () => {
 
   const card = (tx: KeyTxn, name: string, files: readonly string[]) =>
     tx
-      .put('cards', { verb: 'create', namespace: '', name, expected: null, columns: { filed_at: 'now', doc: 'c' }, files })
+      .put('cards', { verb: 'create', namespace: FILE.namespace, name, expected: null, columns: { filed_at: 'now', doc: 'c' }, files })
       .pipe(
         Effect.tap(() =>
           Effect.forEach(files, (f) =>
             tx.rows.run('INSERT INTO card_files (card_namespace, card, namespace, file) VALUES (?, ?, ?, ?)', [
-              '',
+              FILE.namespace,
               name,
               FILE.namespace,
               f,

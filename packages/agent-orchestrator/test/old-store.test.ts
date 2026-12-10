@@ -21,7 +21,19 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { listRuns, rewriteRun, runRecord, runText, stepsOfRecord, stepsRecorded } from '../testing.ts';
+import {
+  keepSteps,
+  listRuns,
+  plantAsk,
+  plantMarker,
+  plantRun,
+  rewriteRun,
+  runRecord,
+  runText,
+  stepsOfRecord,
+  stepsRecorded,
+} from '../testing.ts';
+import { approvedFirstIn } from '../src/former/former.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -52,14 +64,45 @@ const SIGNED = { outcome: 'done', summary: 'did it', artifacts: [], needs: null 
 /** What the engine's own pass answers here: nothing admitted, nothing started, no view — every task is read off the stand-in. */
 const QUIET = { tasks: 0, actions: [], running: {}, views: [] };
 
-/** The fixture copied into the scratch store, its placeholders made this store's: the fixture itself is never written. */
+/**
+ * The fixture put into the scratch store, its placeholders made this store's: its workflow folders copied, and each run planted as a
+ * record of the Run door with the steps it names kept in the frozen store; the fixture itself is never written.
+ */
 const copied = (base: string) => {
-  for (const entry of fs.readdirSync(FIXTURE, { recursive: true, withFileTypes: true })) {
+  const text = (from: string) => fs.readFileSync(from, 'utf8').replaceAll('@ROOT@', ROOT).replaceAll('@BASE@', base);
+  for (const entry of fs.readdirSync(path.join(FIXTURE, 'workflows'), { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const from = path.join(entry.parentPath, entry.name);
     const to = path.join(ROOT, path.relative(FIXTURE, from));
     fs.mkdirSync(path.dirname(to), { recursive: true });
-    fs.writeFileSync(to, fs.readFileSync(from, 'utf8').replaceAll('@ROOT@', ROOT).replaceAll('@BASE@', base));
+    fs.writeFileSync(to, text(from));
+  }
+  const runs = path.join(FIXTURE, 'runs');
+  for (const entry of fs
+    .readdirSync(runs, { recursive: true, withFileTypes: true })
+    .sort(
+      (a, b) => Number(b.name.endsWith('.json') && b.parentPath === runs) - Number(a.name.endsWith('.json') && a.parentPath === runs),
+    )) {
+    if (!entry.isFile()) continue;
+    const from = path.join(entry.parentPath, entry.name);
+    const [first = '', ...rest] = path.relative(runs, from).split(path.sep);
+    if (first.endsWith('.json')) {
+      const { workflow, ...record } = JSON.parse(text(from)) as Record<string, unknown> & { workflow?: unknown[] };
+      plantRun(
+        ROOT,
+        first.slice(0, -'.json'.length),
+        JSON.stringify(
+          workflow === undefined
+            ? record
+            : {
+                ...record,
+                stepsFiles: keepSteps(ROOT, workflow),
+                approvedFirst: approvedFirstIn({ ...record, workflow: workflow as never }),
+              },
+        ),
+      );
+    } else if (first.endsWith('.asks')) plantAsk(ROOT, first.slice(0, -'.asks'.length), rest.join('/').replace(/\.json$/, ''), text(from));
+    else if (first.endsWith('.pruned')) plantMarker(ROOT, first.slice(0, -'.pruned'.length), 'pruned', text(from));
   }
 };
 

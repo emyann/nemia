@@ -6,9 +6,8 @@
  * The feed was a file before (`<root>/feed.jsonl`), and its cursor a whole number of bytes. A cursor of that feed is told apart from every
  * cursor of the table by its spelling alone, and is answered `expired` with the feed's end, once: its reader starts again from that end,
  * as a Kubernetes client lists again on an expired `resourceVersion`. A cursor past the end is answered the same way, being of another
- * store or of one rebuilt. Anything else is refused. What the two spellings are — digits alone, and `f` with a decimal id — is a regular
- * expression's, which tsverify does not read: `src/feed/spelling.ts` holds them and `src/feed/cursor.test.ts` tests them, a row
- * each, and the laws here hold whatever they answer. Pure.
+ * store or of one rebuilt. Anything else is refused. What the two spellings are — digits alone, and `f` with a decimal id — is `src/feed/spelling.ts`'s, declared below as pure
+ * and taken as given: `src/feed/cursor.test.ts` tests them, a row each, and the laws here hold whatever they answer. Pure.
  */
 import { assume, type Implementation, spec } from '@emyann/tsverify';
 import { bytesOfBefore, idSpelled } from '../src/feed/spelling.ts';

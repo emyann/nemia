@@ -9,6 +9,10 @@ add a flag
 This run waits on a person's approval (`nemia approve`) at `ship`, after you: a person reads the work there before it
 goes further.
 
+## Your workspace
+
+Your workspace is a git working tree, on the branch the run gave your step. What you commit there is your step's result: the steps after you start from it, and a person decides what is merged. What you leave uncommitted is committed for you when your step ends, in one commit under your step's name.
+
 ## Where to look
 
 This workspace has already been worked in by: review.

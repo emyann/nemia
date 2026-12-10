@@ -21,7 +21,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import { loadWorkflows } from '../src/workflows/workflows.store.ts';
 import { noCodingStyle, pluginOf } from '../src/agents/agents.ts';
-import { BUILTIN_SKILLS, PLACE_SKILLS } from '../src/skills/read.store.ts';
+import { BUILTIN_SKILLS } from '../src/skills/read.store.ts';
 import { PRECEDENCE } from '../src/brief/index.ts';
 import { headedLayers } from '../src/workflow/index.ts';
 import { WorkflowError } from '../src/workflow.ts';
@@ -265,9 +265,7 @@ describe('a step whose rendered folder is gone is told its layers and its skills
       /Write about tides\.\n\nNo skill is loaded with the Skill tool for this step[^\n]*\n\n## Skill `write-a-note`\n\nHow to write a note\./,
     );
     assert.ok(
-      write.brief.includes(
-        `/workflows/skills, ${PLACE_SKILLS}, ${BUILTIN_SKILLS}. Sign off blocked if you need it.\n\n## What was asked for`,
-      ),
+      write.brief.includes(`/workflows/skills, ${BUILTIN_SKILLS}. Sign off blocked if you need it.\n\n## What was asked for`),
       write.brief,
     );
     assert.match(

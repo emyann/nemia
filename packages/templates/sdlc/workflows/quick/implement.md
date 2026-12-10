@@ -96,8 +96,8 @@ tests to make it look smaller: the review reads every line.
 landing refuses rather than lands: on GitHub, CI judges the commit your check pushes and nothing judges the merged tree afterwards —
 the landing program merges at the head `ci` judged — so GitHub may call the pull request unmergeable; in this checkout, the landing program stages your branch
 on the base as it is then, runs the local check on the merged tree, and takes a merge that conflicts or breaks it back. The measure counts your own change alone, from the base you merged last. The base is the branch the repository's own checkout is on, and from your worktree git names its tip
-`main-worktree/HEAD`, whatever that branch is called. Commit your work, then `git merge main-worktree/HEAD`, made as the `git` skill
-says a merge is made: keep both meanings in each conflict, and sign off `blocked` where both cannot hold. Then run again the tests of
+`main-worktree/HEAD`, whatever that branch is called. Commit your work, then `git merge main-worktree/HEAD`:
+keep both meanings in each conflict, and sign off `blocked` where both cannot hold. Then run again the tests of
 what the merge touched: those of each file of yours it changed, and of each file it changed that your code or your tests read.
 Measure again whatever your change wrote by a measure, a baseline or a count that only shrinks: the number was true of the tree before
 the merge. Say in your summary the commit you merged, or that git answered `Already up to date`. You merge the base into your

@@ -22,6 +22,8 @@ const MISE_PIN = 'v2026.11.5';
 
 /** The git place's declaration. */
 export const declared: PlaceDeclared = {
+  contract:
+    "Your workspace is a git working tree, on the branch the run gave your step. What you commit there is your step's result: the steps after you start from it, and a person decides what is merged. What you leave uncommitted is committed for you when your step ends, in one commit under your step's name.",
   say: {
     look: ['git diff {baseRef}', 'git status'],
     readResult: 'git -C {repo} diff {baseRef}...{branch}',

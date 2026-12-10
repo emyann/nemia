@@ -39,6 +39,7 @@ const VERBS: { readonly [V in PlaceVerb]: (held: Held, request: PlaceRequests[V]
 
 /** What the test place declares of itself: nothing denied, and each sentence in words that name the handle, never a command. */
 export const declared: PlaceDeclared = {
+  contract: 'Your workspace is a working tree of the test place, on the branch the run gave your step.',
   say: {
     look: ['read the files of your workspace against the commit {baseRef} of the test place'],
     readResult: 'ask the test place of {repo} what {branch} changed since {baseRef} (report)',

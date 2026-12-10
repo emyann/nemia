@@ -189,11 +189,11 @@ What the `create-an-agent` skill (`packages/agent-orchestrator/skills/create-an-
 - `apps/web/src/components/look` — the look's own parts (the cut frame, tag and button, the plate, the sticker and stat tile, the
   breakdown and its preview, the rail, the scan lines, the pager, the text link, the copy id, the radio tile (the kit's block, copied in), the meaning tag (an at-work word in its own violet, at the kit Tag's metrics), the run at its five sizes, a conversation's trace and its marker) behind one door, each with its stories beside it; Nemia's Storybook
   (`npm run storybook`, from `apps/web`) shows them to a person, and `apps/web/CLAUDE.md`, *The look's parts*, says which to take.
-- What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its skill, and its code, given as
+- What Nemia has built in: the git place `place/git` (`packages/agent-orchestrator/place/git`: its code, given as
   `gitPlaceLayer`), the skills the api lists as builtin
   (`BUILTIN_SKILLS`, the package's own `skills/`: `create-an-agent`, `adapt-a-skill`, and `grilling` and `grill-me`, Iris's interview, vendored
   unchanged, pinned in the package's `skills-lock.json` and credited in its `THIRD_PARTY_NOTICES.md`), which a step that names one finds
-  last, after every place and the place's skills, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
+  last, after every place, the MCP servers it offers a factory (`BUILTIN_SERVERS`,
   `packages/agent-orchestrator/servers/`), and Nemia's own agent once the Nemia slices build it. A person's
   factories get no workflow or agent from the package.
 - `packages/templates/` — the templates Nemia ships (npm name `templates`), each in the template layout: `sdlc`, the team that builds

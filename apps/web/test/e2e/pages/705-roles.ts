@@ -4,7 +4,7 @@ import { expectCount, expectVisible, Refused, settled } from '../checks.ts';
 import { DIAMOND, FACTORIES } from '../seed.ts';
 import { mintSessionToken } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredKey, OUT, store } from '../world.ts';
+import { dropStoredSessionToken, OUT, store } from '../world.ts';
 
 /** The factory the agent's call reaches. */
 const FACTORY = FACTORIES.hiring.name;
@@ -24,7 +24,7 @@ export default {
   route: `/factories/${FACTORY}/roles`,
   expect: async (page) => {
     const api = (at: string) => new URL(at, page.url()).href;
-    const { token, key } = mintSessionToken(store!, {
+    const { token } = mintSessionToken(store!, {
       agent: AGENT,
       factory: null,
       run: null,
@@ -66,7 +66,7 @@ export default {
     } finally {
       await page.request.delete(api(`/api/clusterrolebindings/${AGENT}`), { data: {} });
       await page.request.delete(api(`/api/clusterroles/${AGENT}`), { data: {} });
-      dropStoredKey(key);
+      dropStoredSessionToken(token);
       ungrantedTakenBack();
     }
   },

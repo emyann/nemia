@@ -5,7 +5,7 @@ import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS, watch } fr
 import { mintStandingToken, serveExposed } from '../served.ts';
 import type { PageSpec } from '../visit.ts';
 import { TOKEN_COOKIE as COOKIE } from 'objects';
-import { dropStoredKey, OUT, store, storedKeys } from '../world.ts';
+import { dropStoredStandingToken, OUT, store, storedStandingTokenNames } from '../world.ts';
 
 /** The name the page mints its token under, taken back at its end. */
 const NAME = 'board-e2e';
@@ -77,7 +77,7 @@ export default {
       await here.close();
     }
 
-    const before = new Set(storedKeys('/registry/persontokens/'));
+    const before = new Set(storedStandingTokenNames());
     const seat = await serveExposed();
     const context = await page
       .context()
@@ -147,7 +147,7 @@ export default {
       await context.close();
       await seat.stop();
       {
-        for (const key of storedKeys('/registry/persontokens/')) if (!before.has(key)) dropStoredKey(key);
+        for (const name of storedStandingTokenNames()) if (!before.has(name)) dropStoredStandingToken(name);
       }
     }
   },

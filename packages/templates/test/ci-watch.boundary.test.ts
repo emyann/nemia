@@ -6,7 +6,8 @@
  *
  * The pure decisions are proved by `contracts/ci-write.contract.ts`; here is only that the watcher reads them from the world and acts
  * on them: green and red at the step's head, a head that is not the step's, a step that has not reached its condition, the one re-run of a
- * red across a restart (read from `run_attempt`), a dispatch, a repository with no CI, a write already served, and `base-ci`.
+ * red across a restart (read from `run_attempt`), a dispatch, a repository with no CI, a write already served, and `base-ci`; and
+ * who each False says unblocks it (`--unblock`).
  *
  * Its subject is a spawned script, git and `gh`: a boundary file.
  */
@@ -120,6 +121,7 @@ function pass(runs: string, rules: readonly Rule[], more: Record<string, string>
       status: at('--status'),
       message: at('--message'),
       tried: at('--try'),
+      unblock: argv.includes('--unblock') ? at('--unblock') : null,
     };
   });
   const calls = gh.calls();
@@ -166,6 +168,7 @@ test('a green context at the step’s head writes True for the step’s try, and
     r.written.map((w) => [w.run, w.step, w.name, w.status, w.tried]),
     [['r-1', 'implement', 'ci', 'True', '1']],
   );
+  assert.equal(r.written[0]?.unblock, null, 'only a False says who unblocks it');
   assert.match(r.written[0]?.message ?? '', new RegExp(head.slice(0, 12)));
 });
 
@@ -179,6 +182,7 @@ test('a red whose log names a failing line writes False, naming the head, the jo
   assert.equal(r.written.length, 1);
   const [said] = r.written;
   assert.equal(said?.status, 'False');
+  assert.equal(said?.unblock, 'retry', "the change's own red: the step is tried again");
   assert.ok(said?.message.includes(head.slice(0, 12)), 'the head');
   assert.ok(said?.message.includes(CI_URL), 'the Actions address');
   assert.doesNotMatch(said?.message ?? '', /AssertionError/);
@@ -231,9 +235,26 @@ test('a red the logs do not call the change’s is re-run once; the first attemp
   assert.equal(red.code, 0, red.err);
   assert.equal(asked(red.calls, 'run rerun').length, 0);
   assert.deepEqual(
-    red.written.map((w) => w.status),
-    ['False'],
-    'a red of the re-run itself is the verdict',
+    red.written.map((w) => [w.status, w.unblock]),
+    [['False', 'retry']],
+    "a red of the re-run itself is the verdict, and the change's",
+  );
+});
+
+test('a red due again whose re-run GitHub refuses writes False for a recheck: CI is due again, and no try of the change mends it', () => {
+  const { repo, head } = placed();
+  const r = pass(runOf(implement(repo)), [
+    { when: 'run rerun', status: 1, err: 'HTTP 403: Resource not accessible by integration' },
+    { when: 'pr list', out: pull(head, [RED]) },
+    { when: 'actions/jobs/5678/logs', out: 'Run npm ci\nnpm error network timeout' },
+    { when: 'actions/jobs/5678', out: JSON.stringify({ run_attempt: 1 }) },
+    { when: 'actions/runs/1234', out: JSON.stringify({ run_attempt: 1 }) },
+  ]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(asked(r.calls, 'run rerun 1234 --failed').length, 1, 'the re-run was asked');
+  assert.deepEqual(
+    r.written.map((w) => [w.status, w.unblock]),
+    [['False', 'recheck']],
   );
 });
 
@@ -339,6 +360,7 @@ test('base-ci: green at the merge commit writes True; red after a re-run writes 
     [['base-ci', 'False']],
   );
   assert.match(red.written[0]?.message ?? '', /turned the base branch red/);
+  assert.equal(red.written[0]?.unblock, 'person', 'the merge is on the base already: no step mends it');
   assert.match(red.written[0]?.message ?? '', /Then: nemia retry \S+ land --recheck$/m, 'a wait node takes only a recheck');
   assert.equal(asked(red.calls, 'run rerun').length, 0, 'a run past its first attempt is not re-run again');
 });
@@ -353,6 +375,36 @@ test('base-ci: a red on its first attempt is re-run once and written Unknown', (
   assert.deepEqual(
     r.written.map((w) => w.status),
     ['Unknown'],
+  );
+});
+
+test('base-ci: a red due again whose re-run GitHub refuses, and a merge cancelled where the base’s tip holding it is red, write False for a recheck', () => {
+  const { repo } = placed();
+  const refused = [
+    { when: 'run rerun', status: 1, err: 'HTTP 403: Resource not accessible by integration' },
+    ...merged([atMerge('failure')]).map((rule) =>
+      rule.when === 'actions/runs/1234' ? { ...rule, out: JSON.stringify({ run_attempt: 1 }) } : rule,
+    ),
+  ];
+  const again = pass(landed(repo, landing(repo)), refused);
+  assert.equal(asked(again.calls, 'run rerun 1234 --failed').length, 1, again.err);
+  assert.deepEqual(
+    again.written.map((w) => [w.name, w.status, w.unblock]),
+    [['base-ci', 'False', 'recheck']],
+  );
+  const TIP = 'f'.repeat(40);
+  const cancelled = [
+    { when: 'commits/main', out: JSON.stringify({ sha: TIP }) },
+    { when: `compare/${MERGE}...${TIP}`, out: JSON.stringify({ status: 'ahead' }) },
+    { when: `commits/${TIP}/check-runs`, out: JSON.stringify({ check_runs: [atMerge('failure')] }) },
+    { when: `commits/${TIP}/status`, out: JSON.stringify({ statuses: [] }) },
+    ...merged([atMerge('cancelled')]),
+  ];
+  const r = pass(landed(repo, landing(repo)), cancelled);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((w) => [w.name, w.status, w.unblock]),
+    [['base-ci', 'False', 'recheck']],
   );
 });
 
@@ -428,8 +480,9 @@ test('REFUSED: a conflict outside the derived files writes False, pushes nothing
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status]),
-    [['ci', 'False']],
+    r.written.map((x) => [x.name, x.status, x.unblock]),
+    [['ci', 'False', 'retry']],
+    'the step merges its base itself on its next try',
   );
   assert.ok(r.written[0]?.message.includes('git merge main-worktree/HEAD'), 'says the merge to type');
   assert.equal(remoteTip(w), run.tip);
@@ -444,8 +497,8 @@ test('a conflict where the factory names no refresh writes False and pushes noth
   const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', '--refresh', '']);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.name, x.status]),
-    [['ci', 'False']],
+    r.written.map((x) => [x.name, x.status, x.unblock]),
+    [['ci', 'False', 'retry']],
   );
   assert.equal(remoteTip(w), run.tip);
 });
@@ -459,8 +512,24 @@ test('a step with no workspace of its own (the land step) is never refreshed her
   const r = pass(runOf(first, landing), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
   assert.equal(r.code, 0, r.err);
   assert.deepEqual(
-    r.written.map((x) => [x.step, x.status]),
-    [['land', 'False']],
+    r.written.map((x) => [x.step, x.status, x.unblock]),
+    [['land', 'False', 'person']],
+    'a wait node has no try that merges the base',
   );
+  assert.equal(remoteTip(w), run.tip);
+});
+
+test('REFUSED: a merge left unfinished in the step’s worktree is not refreshed over: False, for a person, nothing pushed', () => {
+  const w = world('clean');
+  const run = w.runs['r-1'];
+  gitIn(run.run, 'merge', '-q', '--no-ff', '--no-commit', 'main');
+  const conflicting = [{ when: 'pr list', out: JSON.stringify([listed('r-1', run.tip, 'CONFLICTING')]) }];
+  const r = pass(runOf(implement(run.run)), conflicting, {}, ['--wait-on-ci', 'true', ...REFRESH]);
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(
+    r.written.map((x) => [x.name, x.status, x.unblock]),
+    [['ci', 'False', 'person']],
+  );
+  assert.ok(r.written[0]?.message.includes(run.run), 'names the worktree');
   assert.equal(remoteTip(w), run.tip);
 });

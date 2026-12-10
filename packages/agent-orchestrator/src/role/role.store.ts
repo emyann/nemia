@@ -1,24 +1,27 @@
 /**
- * The Role door: the one way a program reads and writes access control, a record of the keyspace per object, held where Kubernetes holds
- * them: a factory's roles at `/registry/roles/<factory>/<name>` and role bindings at `/registry/rolebindings/<factory>/<name>`, the
- * store-wide ones at `/registry/clusterroles/<name>` and `/registry/clusterrolebindings/<name>`, each holding when it was written and its
- * spec. An Effect service, `RoleDoor`, its default rooted (`rootedDoor`); a test gives it `roleDoorMemory()` (`memory.store.ts`), the same
- * code over a keyspace in memory. Both are built by `roleDoorOver` over `roleRecords`, so a write is checked one way on both: the names,
- * and the spec as objects' Schemas decode it, a rule naming a resource or verb the api does not serve refused. No record predates the
- * door, so there is nothing to import. Every function here takes the store's root as a required `home: string`.
+ * The Role door: the one way a program reads and writes access control, a row per object in the tables of the keyspace: a factory's roles
+ * in `roles` and role bindings in `role_bindings`, the store-wide ones in `cluster_roles` and `cluster_role_bindings`, each holding when
+ * it was written and its spec as the row's `doc`, written by the keyspace's one shared write (a watch of the kind replays it from the
+ * change log). A binding's subjects are rows of `binding_subjects`, written with it in one transaction, so who a binding names is read
+ * through the subject index (`naming`) and no binding that names no one of the kind is read. An Effect service, `RoleDoor`, its default
+ * rooted (`rootedDoor`); a test gives it `roleDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. Both are built by
+ * `roleDoorOver` over `roleRecords`, so a write is checked one way on both: the names, and the spec as objects' Schemas decode it, a rule
+ * naming a resource or verb the api does not serve refused. Every function here takes the store's root as a required `home: string`.
  */
 import fs from 'node:fs';
 import { Context, Effect, Result, Schema } from 'effect';
-import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec } from 'objects';
+import { ClusterRoleBindingSpec, RoleBindingSpec, RoleSpec, type RoleSubject } from 'objects';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { factoryNameRefusal } from '../factory/factory.ts';
 import { agentNameRefusal } from '../agents/agents.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { BINDINGS_NAMING_SQL } from '../keyspace/access-tables.store.ts';
+import { keyspaceAt, keyspaceFile, type KeyTxn, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { tableKeyOf, type AccessTable } from '../keyspace/index.ts';
 import { firstRefusal } from '../record/record.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 
-/** The prefixes of the keyspace that hold the bindings, a factory's and the store's: what a reader of who is bound wakes on. */
-export const BINDINGS_PREFIXES = ['/registry/rolebindings/', '/registry/clusterrolebindings/'] as const;
+/** The keys the bindings are announced under when written, a factory's and the store's: what a reader of who is bound wakes on. */
+export const BINDINGS_PREFIXES = ['/registry/role_bindings/', '/registry/cluster_role_bindings/'] as const;
 
 /**
  * One object of access control as the store keeps it: its namespace (null where store-wide), its name, when it was written, its spec,
@@ -47,26 +50,31 @@ export type RoleCollection<Spec> = {
   readonly remove: (namespace: string | null, name: string, origin?: RoleRecord<Spec>['origin']) => Effect.Effect<boolean, Refusal>;
 };
 
-/** The Role door's shape: the four collections. */
+/** The bindings that name a subject: a factory's and the store's, each by namespace and name. */
+type BindingsNaming = {
+  readonly bindings: readonly RoleRecord<RoleBindingSpec>[];
+  readonly clusterBindings: readonly RoleRecord<ClusterRoleBindingSpec>[];
+};
+
+/** The Role door's shape: the four collections, and the subjects the bindings name. */
 export type RoleDoorShape = {
   readonly roles: RoleCollection<RoleSpec>;
   readonly clusterRoles: RoleCollection<RoleSpec>;
   readonly bindings: RoleCollection<RoleBindingSpec>;
   readonly clusterBindings: RoleCollection<ClusterRoleBindingSpec>;
+  readonly subjects: {
+    /** The bindings (of factories and store-wide) naming a subject of `kind`: the one called `name`, or any where `name` is null. */
+    readonly naming: (kind: RoleSubject['kind'], name: string | null) => Effect.Effect<BindingsNaming, Refusal>;
+  };
 };
 
-/** Each collection: where it is kept, whether a namespace holds it, the Schema of its spec and what it is called in a refusal. */
+/** Each collection: its table, whether a namespace holds it, the Schema of its spec and what it is called in a refusal. */
 const COLLECTIONS = {
-  roles: { prefix: '/registry/roles/', namespaced: true, schema: RoleSpec, what: 'role' },
-  clusterRoles: { prefix: '/registry/clusterroles/', namespaced: false, schema: RoleSpec, what: 'cluster role' },
-  bindings: { prefix: '/registry/rolebindings/', namespaced: true, schema: RoleBindingSpec, what: 'role binding' },
-  clusterBindings: {
-    prefix: '/registry/clusterrolebindings/',
-    namespaced: false,
-    schema: ClusterRoleBindingSpec,
-    what: 'cluster role binding',
-  },
-} as const;
+  roles: { table: 'roles', namespaced: true, schema: RoleSpec, what: 'role' },
+  clusterRoles: { table: 'cluster_roles', namespaced: false, schema: RoleSpec, what: 'cluster role' },
+  bindings: { table: 'role_bindings', namespaced: true, schema: RoleBindingSpec, what: 'role binding' },
+  clusterBindings: { table: 'cluster_role_bindings', namespaced: false, schema: ClusterRoleBindingSpec, what: 'cluster role binding' },
+} as const satisfies Record<string, { table: AccessTable; namespaced: boolean; schema: Schema.Top; what: string }>;
 
 /** Each name refused (`Invalid`) where it is no factory's or no object's; what both layers check before they touch a record. */
 function named(namespace: string | null, name: string) {
@@ -120,6 +128,7 @@ export function roleDoorOver(door: RoleDoorShape) {
     clusterRoles: checkedCollection(door.clusterRoles, COLLECTIONS.clusterRoles.schema, COLLECTIONS.clusterRoles.what),
     bindings: checkedCollection(door.bindings, COLLECTIONS.bindings.schema, COLLECTIONS.bindings.what),
     clusterBindings: checkedCollection(door.clusterBindings, COLLECTIONS.clusterBindings.schema, COLLECTIONS.clusterBindings.what),
+    subjects: door.subjects,
   } satisfies RoleDoorShape;
 }
 
@@ -150,79 +159,97 @@ function recordIn<Spec>(text: string, key: string, namespace: string | null, nam
   } satisfies RoleRecord<Spec>;
 }
 
-/** The records the collection kept under `entry` holds, in every namespace: the template's own alone where `only` says `template`. */
-function recordsIn<Spec>(
+/** A row of a table of access control as a read selects it. */
+type AccessRow = { readonly namespace: string; readonly name: string; readonly doc: string };
+
+/** One collection's entry: its table, whether a namespace holds it, and the Schema of its spec. */
+type Entry = { readonly table: AccessTable; readonly namespaced: boolean; readonly schema: Schema.Top };
+
+/** The record a row holds, in the namespace the collection says (none where store-wide). */
+const recordOf = <Spec>(entry: Entry, row: AccessRow) =>
+  fromThrow(() =>
+    recordIn<Spec>(
+      row.doc,
+      tableKeyOf(entry.table, row.namespace, row.name),
+      entry.namespaced ? row.namespace : null,
+      row.name,
+      entry.schema,
+    ),
+  );
+
+/** The rows of `entry`'s table the query `text` selects, as records; none where the store holds no keyspace. */
+const recordsOf = <Spec>(
   held: Effect.Effect<Keyspace | undefined, Refusal>,
-  entry: { readonly prefix: string; readonly namespaced: boolean; readonly schema: Schema.Top },
-  only: 'template' | undefined,
-) {
-  return Effect.gen(function* () {
+  entry: Entry,
+  text: string,
+  params: readonly (string | null)[],
+) =>
+  Effect.gen(function* () {
     const keyspace = yield* held;
     if (keyspace === undefined) return [];
-    const { records } = yield* keyspace.list(entry.prefix);
+    const rows = yield* keyspace.rows.all<AccessRow>(text, params);
     const out: RoleRecord<Spec>[] = [];
-    for (const record of records) {
-      const rest = record.key.slice(entry.prefix.length);
-      const slash = entry.namespaced ? rest.indexOf('/') : -1;
-      if (entry.namespaced && slash < 0) continue;
-      const namespace = entry.namespaced ? rest.slice(0, slash) : null;
-      const name = entry.namespaced ? rest.slice(slash + 1) : rest;
-      const read = yield* fromThrow(() => recordIn<Spec>(record.value, record.key, namespace, name, entry.schema));
-      if (only === undefined || read.origin === only) out.push(read);
-    }
+    for (const row of rows) out.push(yield* recordOf<Spec>(entry, row));
     return out;
   });
-}
 
-/** The collection kept under `prefix`, as the door's shape; a read asks `held`, and answers none where it answers no keyspace. */
-function collectionOf<Spec>(
-  open: Effect.Effect<Keyspace, Refusal>,
-  held: Effect.Effect<Keyspace | undefined, Refusal>,
-  entry: { readonly prefix: string; readonly namespaced: boolean; readonly schema: Schema.Top },
-) {
-  const under = (namespace: string | null) => (entry.namespaced ? `${entry.prefix}${namespace ?? ''}/` : entry.prefix);
-  const keyOf = (namespace: string | null, name: string) => `${under(namespace)}${name}`;
+/** The columns a binding's row has beside its doc: the role it refers to. */
+const roleOf = (spec: unknown) => {
+  const ref: unknown = typeof spec === 'object' && spec !== null ? Reflect.get(spec, 'roleRef') : undefined;
+  const kind: unknown = typeof ref === 'object' && ref !== null ? Reflect.get(ref, 'kind') : undefined;
+  const name: unknown = typeof ref === 'object' && ref !== null ? Reflect.get(ref, 'name') : undefined;
+  return { role_kind: typeof kind === 'string' ? kind : null, role_name: typeof name === 'string' ? name : null };
+};
+
+/** The collection kept in `entry`'s table, as the door's shape; a read asks `held`, and answers none where it answers no keyspace. */
+function collectionOf<Spec>(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>, entry: Entry) {
+  const select = `SELECT namespace, name, doc FROM ${entry.table}`;
+  const scope = (namespace: string | null) => (entry.namespaced ? (namespace ?? '') : '');
+  const bound = entry.table === 'role_bindings' || entry.table === 'cluster_role_bindings';
+  const kind = entry.table === 'role_bindings' ? 'RoleBinding' : 'ClusterRoleBinding';
   return {
     list: (namespace) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(namespace, 'any'));
-        const keyspace = yield* held;
-        if (keyspace === undefined) return [];
-        const { records } = yield* keyspace.list(under(namespace));
-        const out: RoleRecord<Spec>[] = [];
-        for (const record of records) {
-          const name = record.key.slice(under(namespace).length);
-          out.push(yield* fromThrow(() => recordIn<Spec>(record.value, record.key, namespace, name, entry.schema)));
-        }
-        return out;
+        return yield* recordsOf<Spec>(held, entry, `${select} WHERE namespace = ? ORDER BY name`, [scope(namespace)]);
       }),
-    templated: () => recordsIn<Spec>(held, entry, 'template'),
-    every: () => recordsIn<Spec>(held, entry, undefined),
+    templated: () => recordsOf<Spec>(held, entry, `${select} WHERE origin = 'template' ORDER BY namespace, name`, []),
+    every: () => recordsOf<Spec>(held, entry, `${select} ORDER BY namespace, name`, []),
     read: (namespace, name) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(namespace, name));
-        const keyspace = yield* held;
-        const record = keyspace === undefined ? undefined : yield* keyspace.get(keyOf(namespace, name));
-        return record === undefined
-          ? undefined
-          : yield* fromThrow(() => recordIn<Spec>(record.value, record.key, namespace, name, entry.schema));
+        const [one] = yield* recordsOf<Spec>(held, entry, `${select} WHERE namespace = ? AND name = ?`, [scope(namespace), name]);
+        return one;
       }),
     write: (record) =>
       Effect.gen(function* () {
         yield* fromThrow(() => named(record.namespace, record.name));
         const keyspace = yield* open;
-        const key = keyOf(record.namespace, record.name);
-        const value = JSON.stringify({
+        const namespace = scope(record.namespace);
+        const doc = JSON.stringify({
           since: record.since,
           spec: record.spec,
           ...(record.origin === 'template' ? { origin: record.origin } : {}),
           ...(record.factory === undefined ? {} : { factory: record.factory }),
         });
+        const subjects: readonly RoleSubject[] = bound ? subjectsOf(record.spec) : [];
         yield* keyspace
           .within((tx) =>
-            Effect.flatMap(tx.get(key), (there) =>
-              tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value }),
-            ),
+            Effect.gen(function* () {
+              const there = yield* tx.rows.all(`SELECT 1 AS one FROM ${entry.table} WHERE namespace = ? AND name = ?`, [
+                namespace,
+                record.name,
+              ]);
+              yield* tx.put(entry.table, {
+                verb: there.length === 0 ? 'create' : 'update',
+                namespace,
+                name: record.name,
+                expected: null,
+                columns: { origin: record.origin ?? 'user', ...(bound ? roleOf(record.spec) : {}), doc },
+                files: [],
+              });
+              if (bound) yield* subjectsWritten(tx, kind, namespace, record.name, subjects);
+            }),
           )
           .pipe(Effect.mapError(raced));
         return record;
@@ -232,17 +259,54 @@ function collectionOf<Spec>(
         yield* fromThrow(() => named(namespace, name));
         const keyspace = yield* held;
         if (keyspace === undefined) return false;
-        const key = keyOf(namespace, name);
+        const at = scope(namespace);
         return yield* keyspace
           .within((tx) =>
-            Effect.flatMap(tx.get(key), (there) =>
-              there === undefined ? Effect.succeed(false) : Effect.as(tx.write(key, { verb: 'delete', expected: null, value: '' }), true),
-            ),
+            Effect.gen(function* () {
+              const there = yield* tx.rows.all(`SELECT 1 AS one FROM ${entry.table} WHERE namespace = ? AND name = ?`, [at, name]);
+              if (there.length === 0) return false;
+              yield* tx.put(entry.table, { verb: 'delete', namespace: at, name, expected: null, columns: {}, files: [] });
+              if (bound) yield* subjectsWritten(tx, kind, at, name, []);
+              return true;
+            }),
           )
           .pipe(Effect.mapError(raced));
       }),
   } satisfies RoleCollection<Spec>;
 }
+
+/** The subjects a binding's spec names, as the Schema decoded them; none for a spec that carries none. */
+const subjectsOf = (spec: unknown) => {
+  const subjects: unknown = typeof spec === 'object' && spec !== null ? Reflect.get(spec, 'subjects') : undefined;
+  const none: readonly RoleSubject[] = [];
+  return Array.isArray(subjects) ? (subjects as readonly RoleSubject[]) : none;
+};
+
+/** A binding's subject rows made as `subjects` says, in the transaction `tx` is: the ones there are deleted first. */
+const subjectsWritten = (
+  tx: KeyTxn,
+  binding: 'RoleBinding' | 'ClusterRoleBinding',
+  namespace: string,
+  name: string,
+  subjects: readonly RoleSubject[],
+) =>
+  Effect.gen(function* () {
+    yield* tx.rows.run('DELETE FROM binding_subjects WHERE binding_kind = ? AND namespace = ? AND binding = ?', [binding, namespace, name]);
+    for (const [ord, subject] of subjects.entries())
+      yield* tx.rows.run(
+        'INSERT INTO binding_subjects (binding_kind, namespace, binding, ord, subject_kind, subject_name, subject_namespace, subject_workflow) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          binding,
+          namespace,
+          name,
+          ord,
+          subject.kind,
+          subject.name,
+          'namespace' in subject ? (subject.namespace ?? null) : null,
+          'workflow' in subject ? subject.workflow : null,
+        ],
+      );
+  });
 
 /**
  * The four collections of the keyspace `open` opens when a method runs, as the door's shape. A read asks `held`, and answers none where it
@@ -251,11 +315,29 @@ function collectionOf<Spec>(
  * @param held The keyspace a read reads, or undefined where the store holds none yet; `open` where every read may make it.
  */
 export function roleRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal> = open) {
+  const naming: RoleDoorShape['subjects']['naming'] = (kind, name) =>
+    Effect.gen(function* () {
+      const params = name === null ? [kind] : [kind, name];
+      const bindings = yield* recordsOf<RoleBindingSpec>(
+        held,
+        COLLECTIONS.bindings,
+        BINDINGS_NAMING_SQL('role_bindings', 'RoleBinding', name !== null),
+        params,
+      );
+      const clusterBindings = yield* recordsOf<ClusterRoleBindingSpec>(
+        held,
+        COLLECTIONS.clusterBindings,
+        BINDINGS_NAMING_SQL('cluster_role_bindings', 'ClusterRoleBinding', name !== null),
+        params,
+      );
+      return { bindings, clusterBindings };
+    });
   return {
     roles: collectionOf<RoleSpec>(open, held, COLLECTIONS.roles),
     clusterRoles: collectionOf<RoleSpec>(open, held, COLLECTIONS.clusterRoles),
     bindings: collectionOf<RoleBindingSpec>(open, held, COLLECTIONS.bindings),
     clusterBindings: collectionOf<ClusterRoleBindingSpec>(open, held, COLLECTIONS.clusterBindings),
+    subjects: { naming },
   } satisfies RoleDoorShape;
 }
 

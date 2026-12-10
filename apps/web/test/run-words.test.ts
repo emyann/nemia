@@ -359,7 +359,7 @@ describe('railSaid, barSaid, nowOf: what the rail and a run in flight say of its
     assert.deepEqual(nowOf(checking)?.words, [PERSON.checking.rail]);
     assert.equal(nowOf(checking)?.tone, 'alive');
     const queued = summary([['design', 'waiting']]);
-    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', budget: null, words: [] });
+    assert.deepEqual(nowOf(queued), { step: 'design', tone: 'waits', budget: null, words: [], cause: null });
     const paused = summary([...DONE.slice(0, 1), ['implement', 'waiting on the pause']]);
     assert.deepEqual(nowOf(paused)?.words, [PAUSED.rail], 'a check the pause holds says so, as its chip does');
     assert.equal(nowOf(paused)?.tone, 'rest');

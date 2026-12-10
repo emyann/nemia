@@ -47,7 +47,7 @@ const lastLineOf = (lines: readonly string[] | undefined) =>
 
 /**
  * The line a refused check ends on: the last non-blank line of its errors, else of its output, trimmed; null where it printed none.
- * @param refused What the check refused with, null where it did not refuse.
+ * @param refused What the failed check printed, null where it did not fail.
  */
 export const lastSaidLine = (refused: Pick<NonNullable<StepCheck['refused']>, 'stdout' | 'stderr'> | null) =>
   refused === null ? null : (lastLineOf(refused.stderr.lines) ?? lastLineOf(refused.stdout?.lines));

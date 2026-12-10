@@ -235,7 +235,7 @@ export const LocalFailedNarrow: Given = {
 };
 
 /** The same card where the page is wide. */
-export const LocalFailedWide: Given = { ...LocalFailedNarrow, render: boxed(760) };
+export const LocalFailedWide: Given = { args: { run: LOCAL_OOM }, render: boxed(760), play: LocalFailedNarrow.play };
 
 /** A failed `ci` the change failed, where the page is narrow: the writer's first sentence, Try again and the change's word. */
 export const CiFailedNarrow: Given = {
@@ -252,7 +252,7 @@ export const CiFailedNarrow: Given = {
 };
 
 /** The same card where the page is wide. */
-export const CiFailedWide: Given = { ...CiFailedNarrow, render: boxed(760) };
+export const CiFailedWide: Given = { args: { run: CI_RED }, render: boxed(760), play: CiFailedNarrow.play };
 
 /** A failed `turn` only a person can mend, where the page is narrow: the writer's sentence cut short, Fix it and the person's word. */
 export const TurnFailedNarrow: Given = {
@@ -269,4 +269,4 @@ export const TurnFailedNarrow: Given = {
 };
 
 /** The same card where the page is wide. */
-export const TurnFailedWide: Given = { ...TurnFailedNarrow, render: boxed(760) };
+export const TurnFailedWide: Given = { args: { run: TURN_UNFINISHED }, render: boxed(760), play: TurnFailedNarrow.play };

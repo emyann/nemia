@@ -89,7 +89,7 @@ const failedCheckSpec = spec<(check: FailedCheckInput | null) => FailedCheck | n
         output === null || c === null || !saidByItsWords(c) || c.message === null || c.message.startsWith(output.whole),
     },
     elseItsLastLine: {
-      description: "With no writer's words, the cause is the start of the last line the check refused with",
+      description: "With no writer's words, the cause is the start of the last line the failed check printed",
       condition: ({ input: [c], output }) =>
         output === null || c === null || !saidByItsWords(c) || c.message !== null || c.lastLine === null || output.whole === c.lastLine,
     },

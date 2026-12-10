@@ -12,7 +12,7 @@ import type { Run, SpentRows } from '../record/record.ts';
 import { RunId } from '../record/record.model.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { EngineService, type Engine } from '../runtime-client.ts';
+import { EngineService, type Engine, type TaskView } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { viewedOnce } from '../views/views.verb.ts';
 import { rowsHeldOf } from './rows.store.ts';
@@ -22,7 +22,7 @@ import { checkRowsOf, filedOf, runFactsRowOf, settleDue, tryKey, tryRowOf } from
 
 /** What the pass hands of a run: its tasks' views, whether the run is over, and whether a gate wait was timed on this pass. */
 export type RowsRead = {
-  readonly views: ReadonlyMap<string, { readonly state: { readonly settled?: unknown } }>;
+  readonly views: ReadonlyMap<string, TaskView>;
   readonly over: boolean;
   readonly gatesTimedNow: boolean;
 };
@@ -82,7 +82,14 @@ export const rowsDue = Effect.fnUntraced(function* (e: Engine, run: Run, read: R
   const due = new Set(settleDue(tries));
   const runDue = read.over && !held.facts;
   if (due.size === 0 && !runDue) return undefined;
-  const facts = yield* Effect.exit(factsRead(e, run, sayOnStderr, read.over));
+  const known: Engine = {
+    ...e,
+    view: (task) => {
+      const seen = read.views.get(task);
+      return seen ? Effect.succeed(seen) : e.view(task);
+    },
+  };
+  const facts = yield* Effect.exit(factsRead(known, run, sayOnStderr, read.over));
   if (facts._tag === 'Failure' || facts.value === null) return undefined;
   const rows = rowsOf(run, facts.value, runDue ? null : due, runDue);
   return rows.tries.length === 0 && rows.checks.length === 0 && !('runFacts' in rows) ? undefined : rows;

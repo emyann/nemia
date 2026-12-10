@@ -65,6 +65,7 @@ test('two runs on a queued base are given the turn together, queued with no push
     ['r-2', 'landed', 'Unknown', 'Queued'],
   ]);
   assert.deepEqual(enqueues(queued.calls), [w.runs['r-1'].tip, w.runs['r-2'].tip], 'each queued at its own head');
+  for (const it of queued.written) assert.ok(it.message.includes('position 1'), `the first write says the place: ${it.message}`);
   assert.equal(asked(queued.calls, 'pr', 'merge').length, 0, 'the program merges nothing past the queue');
   for (const id of ['r-1', 'r-2']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed: no serial ci run`);
 
@@ -106,11 +107,16 @@ test('a queued run waits with its place, and an entry GitHub removed is False wi
 });
 
 test('on a queued base only a run that changes a derived path takes the slot, and it is brought up to the base; the others take none', () => {
-  const w = world('clean', ['r-1', 'r-2', 'r-3']);
-  const ids = ['r-1', 'r-2', 'r-3'];
-  const rules = [BASE_RULE, { when: 'pr list', out: pulls(w, ids) }, ...[7, 8, 9].map((n) => queueRead(n))];
+  const w = world('clean', ['r-1', 'r-2', 'r-3', 'r-4']);
+  const ids = ['r-1', 'r-2', 'r-3', 'r-4'];
+  const rules = [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ids) }, ...[7, 8, 9, 10].map((n) => queueRead(n))];
+  const queuedAlready = {
+    turn: { status: 'True' as const, reason: 'Parallel' },
+    ci: { status: 'True' as const },
+    landed: { status: 'Unknown' as const, reason: 'Queued' },
+  };
   const r = pass(
-    ids.map((id, i) => run(w, id, `0${i}`)),
+    ids.map((id, i) => run(w, id, `0${i}`, id === 'r-4' ? queuedAlready : {})),
     rules,
     { derives: 'r-1.ts r-2.ts' },
   );
@@ -119,6 +125,7 @@ test('on a queued base only a run that changes a derived path takes the slot, an
     ['r-1', 'turn', 'True', 'Refreshed'],
     ['r-2', 'turn', 'Unknown', 'Behind'],
     ['r-3', 'turn', 'True', 'Parallel'],
+    ['r-4', 'landed', 'Unknown', 'Queued'],
   ]);
   assert.notEqual(tip(w.bare, resultOf('r-1')), w.runs['r-1'].tip, 'the run with the slot is brought up to the base and pushed');
   for (const id of ['r-2', 'r-3']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed`);

@@ -317,8 +317,9 @@ function turnFacts(r: ReturnType<typeof readGithub>, given: Given) {
  * The condition written for the turn where the run passes, takes no slot, or waits.
  * @param act What `turnWrite` decided.
  * @param r What the pass read of the run's pull request.
+ * @param queue The base has a merge queue.
  */
-function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGithub>) {
+function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGithub>, queue: boolean) {
   if (act === 'parallel')
     return {
       status: 'True' as const,
@@ -330,7 +331,7 @@ function turnSaid(act: 'pass' | 'parallel' | 'wait', r: ReturnType<typeof readGi
       status: 'Unknown' as const,
       reason: (r.held ? 'Behind' : 'NoPullRequest') as Reason,
       message: r.held
-        ? `waiting behind ${r.holder}, which is landing: one run lands at a time`
+        ? `waiting behind ${r.holder}, which is landing: ${queue ? 'one run that changes a derived file lands at a time' : 'one run lands at a time'}`
         : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`,
     };
   const merged = r.found.pull === 'merged';
@@ -358,7 +359,7 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
     derives,
   });
   if (act === 'nothing') return undefined;
-  if (act === 'pass' || act === 'parallel' || act === 'wait') return turnSaid(act, r);
+  if (act === 'pass' || act === 'parallel' || act === 'wait') return turnSaid(act, r, queue);
   if (act === 'refuse')
     return personal(
       `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
@@ -472,7 +473,7 @@ function whyNot(
       `the merge queue of \`${r.onto}\` merges by squash or rebase, which leaves no merge commit holding the run's commits: a person sets the queue's merge method to Merge in the branch's ruleset (or branch protection)`,
       'QueueMergeMethod',
     );
-  if (r.pr.mergeable?.toUpperCase() === 'CONFLICTING')
+  if (q.queue !== 'none' && r.pr.mergeable?.toUpperCase() === 'CONFLICTING')
     return person(
       `#${r.pr.number} conflicts with \`${r.onto}\`: a person merges \`${r.onto}\` into \`${r.pr.headRefName}\`, resolves it and pushes`,
       'Conflicting',
@@ -587,10 +588,14 @@ function queuedOn(pr: Pr, q: Queued, onto: string, id: string) {
       `GitHub declined to add #${pr.number} at ${short(pr.headRefOid)} to the merge queue of \`${onto}\`: ${ran.err}\nNothing is queued. Read ${pr.url}.\n${retryLine(id)}`,
       'EnqueueDeclined',
     );
+  const taken = parsed<{ data?: { enqueuePullRequest?: { mergeQueueEntry?: Queued['entry'] } } }>(
+    `the queue entry of #${pr.number}`,
+    ran.out,
+  ).data?.enqueuePullRequest?.mergeQueueEntry;
   return {
     status: 'Unknown' as const,
-    reason: 'Queued' as const,
-    message: `#${pr.number} is added to the merge queue of \`${onto}\` at ${short(pr.headRefOid)}: GitHub tests it with the pull requests ahead of it and merges it: ${pr.url}`,
+    reason: placeOf(taken ?? null),
+    message: `${standsIn(pr, onto, taken ?? null)}; added at ${short(pr.headRefOid)}, GitHub tests it with the pull requests ahead of it and merges it`,
   };
 }
 

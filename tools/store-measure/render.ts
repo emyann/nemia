@@ -49,6 +49,9 @@ export const MEASURES = [
   'ceilings',
   'ceilingsAfterPass',
   'tokenList',
+  'ungrantedList',
+  'userList',
+  'rolesBesideStats',
 ] as const;
 
 /** A read the report measures. */

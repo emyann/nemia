@@ -16,6 +16,7 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { keepSteps, keysUnder, plantKey, plantRun, runText, testPlace } from 'agent-orchestrator/testing';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
+import type { UngrantedCallList } from 'objects';
 import { appOver, beforeEachTest, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -95,6 +96,33 @@ describe('a session’s call that no role grants is answered as today and record
     });
     assert.equal(res.status, 202, await res.clone().text());
     assert.equal(recorded(), 2);
+  });
+  s.test('the owner lists the calls no role granted, each counted once, store-wide and by the factory its request reached', async () => {
+    const all = (await (await request('/api/ungrantedcalls', BOARD)).json()) as UngrantedCallList;
+    const words = all.items.map(
+      (item) =>
+        `${item.status.request.verb} ${item.status.request.resource}${item.status.request.subresource === null ? '' : `/${item.status.request.subresource}`}`,
+    );
+    assert.deepEqual(words.sort(), ['create runs/say', 'list runs']);
+    assert.ok(all.items.every((item) => item.status.count === 1 && item.status.subject.name === 'implementer'));
+    const named = all.items.filter((item) => item.metadata.namespace === 'default');
+    const inDefault = (await (await request('/api/namespaces/default/ungrantedcalls', BOARD)).json()) as UngrantedCallList;
+    assert.deepEqual(inDefault.items.map((item) => item.metadata.name).sort(), named.map((item) => item.metadata.name).sort());
+    assert.equal((await request('/api/namespaces/other/ungrantedcalls', BOARD)).status, 404);
+    const first = all.items[0];
+    assert.ok(first !== undefined);
+    const one = await request(`/api/ungrantedcalls/${first.metadata.name}`, BOARD);
+    assert.equal(one.status, 200);
+    assert.equal(((await one.json()) as { metadata: { name: string } }).metadata.name, first.metadata.name);
+    assert.equal((await request('/api/ungrantedcalls/none', BOARD)).status, 404);
+    const table = await request('/api/ungrantedcalls', { ...BOARD, accept: 'application/json;as=Table;g=meta.k8s.io;v=v1' });
+    assert.equal(((await table.json()) as { kind: string }).kind, 'Table');
+  });
+  s.test('a user bound to view is refused the list: the calls are read where the roles are', async () => {
+    const viewer = userToken('ungranted-viewer', 'ungranted-viewer', 'view');
+    const res = await request('/api/ungrantedcalls', { ...BOARD, authorization: `Bearer ${viewer}` });
+    assert.equal(res.status, 403);
+    assert.equal(((await res.json()) as { reason?: string }).reason, 'ungranted');
   });
   s.test('a person’s call records none', async () => {
     await request('/api/namespaces/default/runs', BOARD);

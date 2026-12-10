@@ -14,7 +14,7 @@ import { testEngine } from 'agent-runtime/testing';
 import { Effect } from 'effect';
 import { TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { testPlace } from 'agent-orchestrator/testing';
-import type { SelfSubjectReview } from 'objects';
+import type { SelfSubjectReview, UserList } from 'objects';
 import { appOver, eachTest, engineFor } from './placed.ts';
 
 const stand = eachTest(testPlace);
@@ -68,6 +68,40 @@ test('REFUSED 403 ungranted: a user bound to view mints no token and lists none'
   const list = await send('GET', '/api/tokens', OPERATOR);
   assert.equal(list.status, 403);
   assert.equal(await reasonOf(list), 'ungranted');
+});
+
+test('the owner lists the users: owner under the admin role, and the user a token signs in with that token by name, never its value', async () => {
+  const minted = await send('POST', '/api/tokens', PERSON_TOKEN, { name: 'users-listed-token', user: 'users-listed' });
+  assert.equal(minted.status, 201);
+  const secret = ((await minted.json()) as { token: string }).token;
+  const res = await send('GET', '/api/users', PERSON_TOKEN);
+  assert.equal(res.status, 200);
+  const text = await res.text();
+  assert.equal(text.includes(secret), false);
+  const list = JSON.parse(text) as UserList;
+  const owner = list.items.find((item) => item.metadata.name === 'owner');
+  assert.deepEqual(owner?.status.roles, [{ kind: 'ClusterRole', name: 'admin' }]);
+  const listed = list.items.find((item) => item.metadata.name === 'users-listed');
+  assert.deepEqual(
+    listed?.status.tokens.map((t) => t.name),
+    ['users-listed-token'],
+  );
+  assert.deepEqual(listed?.status.roles, []);
+  const one = await send('GET', '/api/users/users-listed', PERSON_TOKEN);
+  assert.equal(one.status, 200);
+  const table = await app().request('/api/users', {
+    headers: { ...BOARD, authorization: `Bearer ${PERSON_TOKEN}`, accept: 'application/json;as=Table;g=meta.k8s.io;v=v1' },
+  });
+  assert.equal(((await table.json()) as { kind: string }).kind, 'Table');
+});
+
+test('REFUSED: no user of that name is 404, and a user bound to view is refused 403 ungranted the list and a read', async () => {
+  assert.equal((await send('GET', '/api/users/users-nobody', PERSON_TOKEN)).status, 404);
+  for (const url of ['/api/users', '/api/users/owner']) {
+    const res = await send('GET', url, OPERATOR);
+    assert.equal(res.status, 403, url);
+    assert.equal(await reasonOf(res), 'ungranted', url);
+  }
 });
 
 /** A token of the user `users-admin`, bound to the built-in `admin`. */

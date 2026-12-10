@@ -74,5 +74,7 @@ export {
   TicketClaim,
 } from './pairing.ts';
 export { Actor, actorWords, expiresAtOf, Token, TokenList, TokenMint, TokenMinted, TokensGroup, UserRole } from './token.ts';
+export { UngrantedCall, UngrantedCallList, UngrantedCallStatus, UngrantedCallsGroup, UngrantedRow } from './ungranted.ts';
+export { User, UserList, UserStatus, UserToken, UsersGroup } from './user.ts';
 export { AuthGroup, SelfSubjectReview, UserInfo } from './auth.ts';
 export { AuditEvent, AuditEventList, AuditGroup, AuditObjectRef } from './audit.ts';

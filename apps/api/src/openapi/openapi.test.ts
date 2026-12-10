@@ -119,6 +119,8 @@ test('the document is the one Effect writes of the Api, and holds, for each of K
     Template: '/api/templates/{name}',
     Subscription: '/api/subscriptions/{name}',
     Event: '/api/events/{name}',
+    UngrantedCall: '/api/ungrantedcalls/{name}',
+    User: '/api/users/{name}',
     Proposal: '/api/namespaces/{namespace}/proposals/{name}',
     Role: '/api/namespaces/{namespace}/roles/{name}',
     ClusterRole: '/api/clusterroles/{name}',

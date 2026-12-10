@@ -1078,7 +1078,7 @@
     },
     {
       "term": "Ungranted call",
-      "meaning": "a call the api answered that no role bound to its caller grants, recorded once per distinct call of a caller (a run's with the run, any other under its day, kept 30 days), and said on the feed as an Ungranted Event and counted in the stats. A factory at refuse answers it 403 (`UngrantedRecord`, `packages/agent-orchestrator/src/role/ungranted.model.ts`).",
+      "meaning": "a call the api answered that no role bound to its caller grants, recorded once per distinct call of a caller (a run's with the run, any other under its day, kept 30 days), and said on the feed as an Ungranted Event and listed as UngrantedCall objects (`ungrantedCallsList`), counted by caller, place and call. A factory at refuse answers it 403 (`UngrantedRecord`, `packages/agent-orchestrator/src/role/ungranted.model.ts`).",
       "type": "UngrantedRecord"
     },
     {

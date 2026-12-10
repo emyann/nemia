@@ -2,7 +2,7 @@
  * A page of roles or of role bindings as a table (`roleTable`, `roleBindingTable`), Kubernetes' server-side printing of a list (objects'
  * `Table`), as `wiring-table.ts` gives the wiring's: the columns `nemia get roles` prints, a row per item of the page in its order. Pure.
  */
-import type { ObjectMeta, RoleBindingSpec, RoleSpec, Table, TableColumnDefinition } from 'objects';
+import type { ObjectMeta, RoleBindingSpec, RoleSpec, Table, TableColumnDefinition, UngrantedCallStatus } from 'objects';
 import { column, tableOf } from './table-of.ts';
 
 /** A page of one kind of object, as a list answers it. */
@@ -51,4 +51,36 @@ export const roleBindingTable = <
     metadata.name,
     `${spec.roleRef.kind}/${spec.roleRef.name}`,
     spec.subjects.map((subject) => `${subject.kind}/${subject.name}`).join(', '),
+  ]) satisfies Table;
+
+/** The columns of an ungranted call's row, in the order its cells are. */
+const UNGRANTED_COLUMNS: readonly TableColumnDefinition[] = [
+  column('Name', "The call's name, which `nemia get ungrantedcalls <name>` reads it by.", 1),
+  column('Caller', 'Who made it, as kind/name.', 0),
+  column('Step', 'The workflow and step of the run the caller was in; empty outside a run.', 0),
+  column('Verb', 'The verb the request asked.', 0),
+  column('Resource', 'The resource the request reached, with its sub-resource.', 0),
+  column('Factory', 'The factory the request reached; empty where it reached none.', 0),
+  column('Count', 'How many distinct calls of it were recorded.', 0, 'integer'),
+  column('Last', 'When it was last made.', 0),
+  column('Command', "The command the endpoint serves, in the person's words.", 1),
+];
+
+/**
+ * `list` as a table: `UNGRANTED_COLUMNS`, and a row per call no role granted of the page.
+ * @param list The page of ungranted calls, as the list answers it.
+ */
+export const ungrantedCallTable = <Item extends { readonly metadata: ObjectMeta; readonly status: UngrantedCallStatus }>(
+  list: Page<Item>,
+) =>
+  tableOf(list, UNGRANTED_COLUMNS, ({ metadata, status }: Item) => [
+    metadata.name,
+    `${status.subject.kind}/${status.subject.name}`,
+    status.workflow === null ? '' : `${status.workflow}/${status.step ?? ''}`,
+    status.request.verb,
+    status.request.subresource === null ? status.request.resource : `${status.request.resource}/${status.request.subresource}`,
+    status.request.factory ?? '',
+    status.count,
+    status.lastAt,
+    status.request.command ?? '',
   ]) satisfies Table;

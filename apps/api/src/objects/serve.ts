@@ -44,7 +44,13 @@ import { skillsHandlers } from '../skills/index.ts';
 import { workflowsHandlers } from '../workflows/index.ts';
 import { proposalsHandlers } from '../proposals/proposals.ts';
 import { catalogsHandlers } from '../catalogs/handlers.ts';
-import { clusterRoleBindingsHandlers, clusterRolesHandlers, roleBindingsHandlers, rolesHandlers } from '../roles/index.ts';
+import {
+  clusterRoleBindingsHandlers,
+  clusterRolesHandlers,
+  roleBindingsHandlers,
+  rolesHandlers,
+  ungrantedCallsHandlers,
+} from '../roles/index.ts';
 import { AnswerPastBound } from './answer-bound.ts';
 import { endpointOf } from './endpoints.ts';
 import { minimalAnswered } from './minimal.ts';
@@ -63,7 +69,7 @@ import { readinessHandlers } from '../readiness/readiness.ts';
 import { foldersHandlers } from '../folders/folders.ts';
 import { upgradesHandlers } from '../upgrades/index.ts';
 import { linksHandlers, pairingsHandlers } from '../pairing/pairing.ts';
-import { tokensHandlers } from '../tokens/tokens.ts';
+import { tokensHandlers, usersHandlers } from '../tokens/index.ts';
 import { auditHandlers } from '../audit/index.ts';
 import { authHandlers } from '../auth/auth.ts';
 
@@ -225,6 +231,8 @@ const objectsHandler = (runtime: ApiRuntime) =>
         pairingsHandlers,
         linksHandlers,
         tokensHandlers,
+        usersHandlers,
+        ungrantedCallsHandlers,
         authHandlers,
         auditHandlers,
         sessionHandlers,

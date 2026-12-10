@@ -21,7 +21,7 @@ export const Route = createFileRoute('/factories/$factory_/roles')({
         context.queryClient.prefetchQuery(roleBindingsQuery(params.factory)),
         context.queryClient.prefetchQuery(clusterRolesQuery),
         context.queryClient.prefetchQuery(clusterRoleBindingsQuery),
-        context.queryClient.prefetchQuery(ungrantedQuery),
+        context.queryClient.prefetchQuery(ungrantedQuery(params.factory)),
       ]);
   },
   component: FactoryRoles,

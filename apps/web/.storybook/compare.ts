@@ -2,8 +2,11 @@
  * The stories project's comparison, a setup file of `vitest.config.ts`'s `storybook` project and never of a person's Storybook: once a
  * story has passed (it drew, its play function ran, axe found nothing), its ground is compared against its approved picture in the dark
  * theme, `test/approved/<story id>.png`, and a light canary's again in the light theme, `test/approved/light/<story id>.png`
- * (`approved.ts`). A story that draws the same passes and leaves no file; one that differs fails, its reference, actual and diff left
- * under the project's attachments folder; `npm run stories -- --update` writes the pictures that differ.
+ * (`approved.ts`), or against its candidate, `test/candidates/`, where the branch holds one (`candidates.ts`). A story that draws the
+ * same passes and leaves no file; one that differs fails, its reference, actual and diff left under the project's attachments folder.
+ * In a drawing run (`npm run stories -- --candidates`, `drawCandidates`) a difference does not fail: the picture is written as a
+ * candidate by the `candidate` command, and a story that matches clears its stale candidate; a difference no picture was left for
+ * (an unstable screenshot) still fails.
  *
  * The clock is faked and stands at one instant, so a relative or absolute time draws the same on every run, and the browser's zone and
  * locale are the config's, and it asks for reduced motion, which stops the canvases' one animation. Before each picture the pointer is
@@ -16,11 +19,13 @@
 import { afterEach, expect, inject, vi } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { LIGHT_CANARIES, pictureName } from './approved.ts';
+import type { PictureOutcome } from './candidates.ts';
 import { SCHEME_CLASSES, type Scheme } from './scheme.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
     approvedCompare: boolean;
+    drawCandidates: boolean;
   }
   interface TaskMeta {
     storyId?: string;
@@ -31,6 +36,7 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     scheme: (theme: Scheme) => Promise<void>;
     resetMousePosition: () => Promise<void>;
+    candidate: (name: string, outcome: PictureOutcome) => Promise<'drawn' | 'none' | 'cleared'>;
   }
 }
 
@@ -73,6 +79,23 @@ const repainted = async (ground: HTMLElement) => {
 let said = false;
 
 /**
+ * Compares `ground` against the picture named `name`; in a drawing run, writes the picture as a candidate instead where it differs.
+ * @param ground The story's ground.
+ * @param name The name the picture is compared under.
+ */
+const compared = async (ground: HTMLElement, name: string) => {
+  const assertion = expect(page.elementLocator(ground)).toMatchScreenshot(name, STILL);
+  if (!inject('drawCandidates')) return assertion;
+  try {
+    await assertion;
+  } catch (failure) {
+    if ((await commands.candidate(name, 'differs')) === 'none') throw failure;
+    return;
+  }
+  await commands.candidate(name, 'matched');
+};
+
+/**
  * Has the frame stand as tall as `ground`, so a picture holds the whole story: Vitest draws a story in a frame the viewport's size, and
  * what overflows it is not drawn.
  */
@@ -101,14 +124,14 @@ afterEach(async ({ task }) => {
   await commands.resetMousePosition();
   await tallEnough(ground);
   await repainted(ground);
-  await expect(page.elementLocator(ground)).toMatchScreenshot(pictureName(id, 'dark'), STILL);
+  await compared(ground, pictureName(id, 'dark'));
   if (!LIGHT_CANARIES.includes(id)) return;
   await commands.scheme('light');
   classFor('light');
   try {
     await tallEnough(ground);
     await repainted(ground);
-    await expect(page.elementLocator(ground)).toMatchScreenshot(pictureName(id, 'light'), STILL);
+    await compared(ground, pictureName(id, 'light'));
   } finally {
     await commands.scheme('dark');
     classFor('dark');

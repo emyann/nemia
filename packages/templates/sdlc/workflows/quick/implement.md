@@ -64,6 +64,8 @@ or breaks it is taken back, and nothing landed.
 
 ### Either way
 
+**Candidates: never write over a file the repository's own checks compare against** (a picture, a snapshot, a golden file). Where your change moves what such a file holds, draw the new one as a candidate beside it, by the repository's own command (its instructions name it), commit the candidate, and name each in your `artifacts`: the candidate and the file it replaces. You run no command that rewrites the compared file, so no check is weakened. Review reads each candidate beside its file and names each it approves; a step after review, the approve-candidates step, moves exactly those over the files they replace as a commit of its own, and refuses while a candidate is left unnamed. A candidate review would not approve comes back to you as a finding: draw it again.
+
 **When your check refuses**, the run tries you again on its own, up to twice a round (`retries: 2`): it continues this session and
 hands you, as data, the command, its exit and the last lines of what it printed — on GitHub, the failing jobs and the lines that
 failed each. Make the work pass it, never weaken it, merge the base again, and sign off as before. A refusal only a person can answer — every refusal of `change.ts`, and of `pull-request.ts` no `gh` or none

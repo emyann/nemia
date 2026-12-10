@@ -786,7 +786,7 @@ const storiesRunStep = (workflow: Workflow) =>
 
 /**
  * A stories job that is not there, or runs other than every story from the board's folder: a file named runs only that file, and
- * `--update` writes the pictures that differ, so a job given it would pass every picture it was meant to compare.
+ * `--candidates` draws the pictures that differ, so a job given it would pass every picture it was meant to compare.
  */
 function storiesDrift(workflow: Workflow) {
   if (workflow.jobs[STORIES] === undefined)
@@ -796,7 +796,7 @@ function storiesDrift(workflow: Workflow) {
   const step = storiesRunStep(workflow);
   if (step?.run?.trim() !== STORIES_COMMAND || step['working-directory'] !== STORIES_FOLDER)
     return [
-      `the ${STORIES} job in ${FILE} does not run \`${STORIES_COMMAND}\` alone: write its step \`${STORIES_COMMAND}\`, with working-directory: ${STORIES_FOLDER} and no file, --update or -u, so it compares every story`,
+      `the ${STORIES} job in ${FILE} does not run \`${STORIES_COMMAND}\` alone: write its step \`${STORIES_COMMAND}\`, with working-directory: ${STORIES_FOLDER} and no file or --candidates, so it compares every story`,
     ] satisfies string[];
   return [] satisfies string[];
 }
@@ -1818,7 +1818,7 @@ test('REFUSED: no stories job, one dropped from the gate, one that runs other th
   refused(gateDrift(unneeded), STORIES, 'the stories job dropped from the gate');
 
   for (const [tail, why] of [
-    [' -- --update', 'the pictures written rather than compared'],
+    [' -- --candidates', 'the pictures drawn rather than compared'],
     [' -- src/components/look/Tag.stories.tsx', 'one story file alone'],
   ] as const) {
     const changed = structuredClone(shipped);

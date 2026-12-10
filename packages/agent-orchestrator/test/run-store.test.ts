@@ -21,9 +21,7 @@ import type { Run } from '../src/run.ts';
 import type { PersonRequest } from '../src/record/record.ts';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
-import { runsImported } from '../src/runs/records.store.ts';
-import { runsMoved } from '../src/runs/moved.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../src/keyspace/keyspace.store.ts';
+import { keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { act, doorFrom, walksOn } from './door-walks.ts';
 import { RUN_WALKS, aRun } from './run-walks.ts';
@@ -42,7 +40,6 @@ import {
   plantForgetting,
   plantMarker,
   plantRun,
-  runFilesImported,
   runFolderNames,
   runsNow,
   runText,
@@ -400,122 +397,10 @@ describe("a card's claim: a row of card_claims, written with its run in one tran
   });
 });
 
-/** A store of its own with run files planted as a store before the keyspace keeps them. */
-const planted = () => {
-  const root = scratch('run-import-');
-  fs.mkdirSync(path.join(root, 'runs', 'i-run.asks', 'done'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'runs', 'i-run.json'), JSON.stringify(fromCard('i-run', 'i-card'), null, 2));
-  fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'approve-implement-1'), JSON.stringify({ step: 'implement', try: 1, at }));
-  fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'done', 'retry-implement-1'), JSON.stringify({ at }));
-  fs.writeFileSync(path.join(root, 'runs', 'i-run.cancelled'), JSON.stringify({ at }));
-  fs.mkdirSync(path.join(root, 'started'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'started', 'i-card.json'), JSON.stringify({ run: 'i-run' }));
-  return root;
-};
-
-/** The import of the store `root` run at once: how many records it made, or `{ refused }`. */
-const imported = (root: string) =>
-  act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => Effect.tap(runsImported(root, keyspace), () => runsMoved(keyspace))));
-
-/** Every file under `dir`, relative to it, sorted. */
-const filesUnder = (dir: string) =>
-  fs.existsSync(dir)
-    ? fs
-        .readdirSync(dir, { recursive: true, withFileTypes: true })
-        .filter((e) => e.isFile())
-        .map((e) => path.relative(dir, path.join(e.parentPath, e.name)))
-        .sort()
-    : [];
-
-describe("a store's run files imported into its keyspace once, moved aside under imported/ and never deleted", () => {
-  test("a run's record, its asks, its claim and its marker become rows of its tables, and each file is moved aside", () => {
-    const root = planted();
-    assert.equal(imported(root), 4);
-    assert.equal(JSON.parse(runText(root, 'i-run') ?? '{}').id, 'i-run');
-    assert.deepEqual(askNames(root, 'i-run'), ['approve-implement-1', 'done/retry-implement-1']);
-    assert.deepEqual(JSON.parse(claimText(root, 'i-card') ?? '{}'), { run: 'i-run' });
-    assert.deepEqual(filesUnder(path.join(root, 'imported')), [
-      'runs/i-run.asks/approve-implement-1',
-      'runs/i-run.asks/done/retry-implement-1',
-      'runs/i-run.cancelled',
-      'runs/i-run.json',
-      'started/i-card.json',
-    ]);
-    assert.deepEqual(filesUnder(path.join(root, 'runs')), []);
-    assert.ok(runsNow(root).runs.read('i-run').cancelledAt, 'the marker composes onto the record');
-  });
-  test('imported again, nothing is left to import, and nothing moves', () => {
-    const root = planted();
-    imported(root);
-    assert.equal(imported(root), 0);
-  });
-  test('a claim whose run is gone, or whose run was started from another card, is stale: moved aside, and no record', () => {
-    const root = planted();
-    fs.writeFileSync(path.join(root, 'started', 'i-gone.json'), JSON.stringify({ run: 'i-nobody' }));
-    fs.writeFileSync(path.join(root, 'started', 'i-other.json'), JSON.stringify({ run: 'i-run' }));
-    assert.equal(imported(root), 4);
-    assert.equal(claimText(root, 'i-gone'), undefined);
-    assert.equal(claimText(root, 'i-other'), undefined);
-    assert.ok(fs.existsSync(path.join(root, 'imported', 'started', 'i-gone.json')));
-    assert.ok(fs.existsSync(path.join(root, 'imported', 'started', 'i-other.json')));
-  });
-  test('REFUSED: a record larger than the keyspace holds stops the import whole, and nothing is moved', () => {
-    const root = planted();
-    fs.writeFileSync(path.join(root, 'runs', 'i-huge.json'), JSON.stringify({ ...aRun('i-huge'), brief: 'x'.repeat(RECORD_CEILING) }));
-    assert.deepEqual(imported(root), { refused: 'Invalid' });
-    assert.equal(fs.existsSync(path.join(root, 'imported')), false);
-    assert.deepEqual(
-      act(
-        Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
-          keyspace.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE name = ?', ['i-run']),
-        ),
-      ),
-      [],
-      'no run row made: read off the keyspace without importing again',
-    );
-  });
-  test('a key the keyspace already holds is never written over, and the file is still moved aside', () => {
-    const root = planted();
-    plantRun(root, 'i-run', JSON.stringify({ ...fromCard('i-run', 'i-card'), brief: 'kept' }));
-    imported(root);
-    assert.equal(JSON.parse(runText(root, 'i-run') ?? '{}').brief, 'kept');
-    assert.ok(fs.existsSync(path.join(root, 'imported', 'runs', 'i-run.json')));
-  });
-  test('a file moved aside never lands over one moved before it', () => {
-    const root = planted();
-    imported(root);
-    fs.writeFileSync(path.join(root, 'runs', 'i-run.json'), JSON.stringify(fromCard('i-run', 'i-card')));
-    imported(root);
-    assert.deepEqual(
-      filesUnder(path.join(root, 'imported', 'runs')).filter((n) => n.startsWith('i-run.json')),
-      ['i-run.json', 'i-run.json.2'],
-    );
-  });
-  test('an ask that is no JSON stays where it is, and the rest is imported', () => {
-    const root = planted();
-    fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'not json');
-    imported(root);
-    assert.equal(fs.readFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'utf8'), 'not json');
-    assert.equal(askText(root, 'i-run', askName({ of: 'try', step: 'implement', n: 2 })), undefined);
-  });
-  test('an ask that is JSON but no ask of the kind its name says stays where it is, so it never holds its name in the keyspace', () => {
-    const root = planted();
-    const stray = JSON.stringify({ mode: 'recheck', message: 'a message a recheck files no session to read' });
-    fs.writeFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), stray);
-    imported(root);
-    assert.equal(fs.readFileSync(path.join(root, 'runs', 'i-run.asks', 'retry-implement-2'), 'utf8'), stray);
-    assert.equal(askText(root, 'i-run', askName({ of: 'try', step: 'implement', n: 2 })), undefined);
-    assert.ok(
-      askText(root, 'i-run', askName({ of: 'gate', step: 'implement', n: 1 })) !== undefined,
-      'and the asks that read are imported',
-    );
-  });
-  test('a store with no run file makes no keyspace file when it is read', async () => {
-    const root = scratch('run-import-empty-');
-    await runFilesImported(root);
-    assert.deepEqual(runsNow(root).runs.ids(), []);
-    assert.equal(fs.existsSync(keyspaceFile(root)), false);
-  });
+test('a store with no run file makes no keyspace file when it is read', () => {
+  const root = scratch('run-empty-');
+  assert.deepEqual(runsNow(root).runs.ids(), []);
+  assert.equal(fs.existsSync(keyspaceFile(root)), false);
 });
 
 describe("what `nemia delete runs` and `nemia prune --artifacts` read of the store: each run's id, read or not, and its files directory found and dropped", () => {
@@ -575,11 +460,10 @@ const GUARDED = [
   'readAnswers',
   'consumeAsks',
   'writeAsk',
-  'runFile',
 ];
 
 /** The files the interface is built from, which alone may import them for good. */
-const OWN = ['src/record/record.store.ts', 'src/record/files.store.ts', 'src/runs/records.store.ts', 'src/runs/run-files.store.ts'];
+const OWN = ['src/record/record.store.ts', 'src/record/files.store.ts', 'src/runs/records.store.ts'];
 
 /** `record.store.ts`, and `runner.ts`, which re-exports some of its functions. */
 const STORE_MODULE = /(?:^|\/)(?:record\.store|runner)(?:\.ts)?$/;

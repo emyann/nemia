@@ -1,15 +1,15 @@
 /**
- * The keyspace's compaction, for as long as the daemon runs: every `KEYSPACE_COMPACT_EVERY`, the superseded rows and tombstones up to
- * the head the sweep of at least `KEYSPACE_WINDOW` ago saw removed (`compact`, as Kine compacts), so a watch can start from any revision
+ * The keyspace's compaction, for as long as the daemon runs: every `KEYSPACE_COMPACT_EVERY`, the change log's rows up to
+ * the head the sweep of at least `KEYSPACE_WINDOW` ago saw removed (`compact`, as Kubernetes compacts), so a watch can start from
+ * any revision
  * of the last 5 minutes at least and is refused `gone` before it. The sweeps' heads and times are rows of the file (`sweeps`), so a
- * restart carries nothing.
+ * restart carries nothing. A sweep then rebuilds the file where a quarter of it or more is free (`shrunkOnce`).
  */
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { paced } from '../forget/prune/free.verb.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from './keyspace.store.ts';
-import { shrinkDue, STEPS_CONVERTED_KEY } from '../frozen/frozen-keys.ts';
-import { stepsConvertedOf } from '../frozen/steps-converted.store.ts';
+import { shrinkDue } from './keyspace.ts';
 import { indexSweep } from '../definition-index/definition-index.store.ts';
 
 /** How often the daemon compacts the keyspace: every 5 minutes, as etcd's history is kept by Kubernetes. */
@@ -30,23 +30,19 @@ const compactOnce = (home: string) =>
     return to;
   });
 
+/** The least free space a rebuild of the file is worth: 10 MiB, which a quarter of the file must also reach (`shrinkDue`). */
+const SHRINK_FLOOR = 10 * 1024 * 1024;
+
 /**
- * The rebuild of the keyspace's file once the conversion of the steps is done and the compaction has passed it (`shrinkDue`): the key
- * of the conversion says it is done, and is written again with `shrunk: true` once the file is rebuilt. SQLite refusing the rebuild, a lock
- * another connection holds, leaves the key as it was, so the next sweep asks again.
+ * The rebuild of the keyspace's file (`VACUUM`) where its free space says so (`shrinkDue`): decided from the space SQLite reports now, so a
+ * restart, or a rebuild SQLite refused (a lock another connection holds), is asked again by the next sweep, and a rebuilt file, its free
+ * space given back, is not rebuilt again.
  * @param keyspace The store's keyspace.
  */
 export const shrunkOnce = (keyspace: Keyspace) =>
   Effect.gen(function* () {
-    const held = yield* keyspace.docGet(STEPS_CONVERTED_KEY);
-    if (held === undefined) return false;
-    const done = stepsConvertedOf(held.value);
-    if (!shrinkDue({ convertedAt: done.head, compacted: yield* keyspace.compacted, shrunk: done.shrunk })) return false;
-    if (!(yield* keyspace.shrink)) return false;
-    yield* keyspace
-      .docWrite(STEPS_CONVERTED_KEY, { verb: 'update', expected: held.revision, value: JSON.stringify({ ...done, shrunk: true }) })
-      .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
-    return true;
+    if (!shrinkDue(yield* keyspace.space, SHRINK_FLOOR)) return false;
+    return yield* keyspace.shrink;
   });
 
 /**

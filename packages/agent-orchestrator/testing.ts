@@ -75,14 +75,12 @@ import {
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
 import { triesForgotten } from './src/runs/tries.store.ts';
 import { runRowColumns } from './src/run-status/index.ts';
-import { runFilesOf } from './src/runs/run-files.store.ts';
 import { askName } from './src/runs/run-names.ts';
 import {
   ASKS_PREFIX,
   CLAIMS_PREFIX,
   FORGETTING_PREFIX,
   RUN_FORGETTING_PREFIX,
-  runKey,
   RUNMARKS_PREFIX,
   RUNS_PREFIX,
   RUNSTATUS_PREFIX,
@@ -90,11 +88,8 @@ import {
 } from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
-import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
-import { frozenKey, frozenKeysOf, pointing, STEPS_CONVERTED_KEY } from './src/frozen/frozen-keys.ts';
-import { stepsConvertedOf } from './src/frozen/steps-converted.store.ts';
-import { shrunkOnce } from './src/keyspace/compact.verb.ts';
-import { frozenDir } from './src/record/places.store.ts';
+import { frozenStepsAt, stepsFilesOf } from './src/frozen/steps.store.ts';
+import { pointing } from './src/frozen/frozen-keys.ts';
 import type { AskKey, Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
@@ -240,14 +235,21 @@ export const plantFactory = (home: string, name: string, text: string) => {
 /** The files of the store `home` from before the keyspace, which a test planted, taken up as the door takes them up when it opens. */
 const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(home, FACTORY_FILES));
 
-/** The table a key or a prefix is under where it is a doc table's, none for a key of Kine's. */
+/** The doc table a key or a prefix is under; dies naming the door where it is under none, since a doc table's rows are all a key names. */
 const docTableOf = (key: string) => {
   const table = tableOfKey(key);
-  return table !== undefined && isDocTable(table) ? table : undefined;
+  if (table === undefined || !isDocTable(table))
+    throw new Error(
+      `${key} is under no doc table: its rows are planted and read by their door (plantRun, plantAsk, plantMarker, plantClaim, plantForgetting) or by SQL (\`storeRows\`).`,
+    );
+  return table;
 };
 
-/** The record at `key` in `keyspace`, read from its table where a doc table holds the key. */
-const heldAt = (keyspace: Keyspace, key: string) => (docTableOf(key) === undefined ? keyspace.get(key) : keyspace.docGet(key));
+/** The record at `key` in `keyspace`, read from the doc table the key is under. */
+const heldAt = (keyspace: Keyspace, key: string) => {
+  docTableOf(key);
+  return keyspace.docGet(key);
+};
 
 /**
  * A record planted at `key` in the store `home` as the text given, unchecked: created where none is there, written over where one is.
@@ -263,7 +265,8 @@ export const plantKey = (home: string, key: string, text: string) => {
     held === undefined
       ? ({ verb: 'create', expected: null, value: text } as const)
       : ({ verb: 'update', expected: held.revision, value: text } as const);
-  void Effect.runSync(docTableOf(key) === undefined ? keyspace.write(key, write) : keyspace.docWrite(key, write));
+  docTableOf(key);
+  void Effect.runSync(keyspace.docWrite(key, write));
 };
 
 /**
@@ -541,28 +544,12 @@ export const setSchedule = atRoot(setScheduleAt);
 export const clearSchedule = atRoot(clearScheduleAt);
 
 /**
- * Open the store `root` as the Run door does, taking up the run files a test planted under it: what a test runs after it wrote a run's
- * record, ask or claim as a file once its process had opened the store. The records are imported, their steps converted and then moved
- * into the run's tables, as the door's open does them.
- * @param root The store's root folder.
- */
-export const runFilesImported = (root: string) => Effect.runPromise(importedAt(root));
-
-/** The run files planted under the store `root` taken up by the door's open: none to take up opens no keyspace, so makes no file. */
-const importedAt = (root: string) =>
-  Effect.suspend(() => {
-    const { runs, claims } = runFilesOf(root);
-    return runs.length === 0 && claims.length === 0 ? Effect.void : Effect.asVoid(markedKeyspace(root));
-  });
-
-/**
- * `program` run at the store `root` (`StoreRoot`), the run files planted there imported first: a test's way to run a program that yields
- * the Run door.
+ * `program` run at the store `root` (`StoreRoot`): a test's way to run a program that yields the Run door.
  * @param root The store's root folder.
  * @param program The program run.
  */
 export const atStore = <A, E>(root: string, program: Effect.Effect<A, E, StoreRoot>) =>
-  runFilesImported(root).then(() => Effect.runPromise(Effect.provideService(program, StoreRoot, root)));
+  Effect.runPromise(Effect.provideService(program, StoreRoot, root));
 
 /**
  * The Run door over the keyspace of the store `root`, handed to `use`, the run files planted there imported first.
@@ -598,10 +585,9 @@ export const runsNow = (root: string) => {
 /** The keyspace of the store `root`, opened at once, its planted run files imported first: what a test's raw writes write through. */
 const keyspaceNow = (root: string) => Effect.runSync(markedKeyspace(root));
 
-/** The keyspace of the store `root` a read reads, its planted files imported: undefined where it has no keyspace and none planted. */
+/** The keyspace of the store `root` a read reads: undefined where it has no keyspace file. */
 const keyspaceRead = (root: string) => {
-  const { runs, claims } = runFilesOf(root);
-  return !fs.existsSync(keyspaceFile(root)) && runs.length === 0 && claims.length === 0 ? undefined : keyspaceNow(root);
+  return fs.existsSync(keyspaceFile(root)) ? keyspaceNow(root) : undefined;
 };
 
 /**
@@ -637,88 +623,6 @@ export const freezeFolder = (root: string, dir: string) => {
  */
 export const stepsRecorded = (root: string, run: Pick<Run, 'stepsFiles'>) =>
   run.stepsFiles === undefined ? [] : [...frozenStepsAt(root, run.stepsFiles)];
-
-/** The keyspace compacted past everything written (two sweeps, no window) and its file rebuilt: whether it was. */
-const compactedThrough = (keyspace: Keyspace) =>
-  Effect.gen(function* () {
-    yield* keyspace.compact(0, Date.now());
-    yield* keyspace.compact(0, Date.now() + 1);
-    return yield* keyspace.shrink;
-  });
-
-/**
- * The store `root`, a store of this release, written back as a store of the release before it: each run is a record at its key of the
- * layout before the run's tables (its asks and markers left behind), holding its steps inline (`workflow`) and naming no digest of
- * them, the frozen folders of the steps and the key that says the store was converted are gone,
- * and the file is compacted and rebuilt so it is the size such a store was. What a measure of the conversion at open starts from.
- * @param root The store's root folder.
- */
-export const formerStore = (root: string) =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      const keyspace = keyspaceNow(root);
-      const hexes = new Set<string>();
-      let written = 0;
-      for (const row of yield* keyspace.rows.all<{ readonly name: string; readonly doc: string }>(
-        "SELECT name, doc FROM runs WHERE namespace = ''",
-      )) {
-        const raw: Record<string, unknown> = JSON.parse(row.doc);
-        const { stepsFiles, ...rest } = raw;
-        if (typeof stepsFiles !== 'string') continue;
-        hexes.add(stepsFiles);
-        const workflow = JSON.parse(fs.readFileSync(path.join(frozenDir(root, stepsFiles), STEPS_FILE), 'utf8'));
-        const named = (field: string) => (typeof rest[field] === 'string' ? String(rest[field]) : undefined);
-        const agents = rest.agentFiles;
-        yield* keyspace.within((tx) =>
-          Effect.gen(function* () {
-            yield* runRemoved(tx, row.name);
-            yield* tx.write(runKey(row.name), {
-              verb: 'create',
-              expected: null,
-              value: JSON.stringify({ ...rest, workflow }),
-              points: frozenKeysOf({
-                workflow: named('workflowFiles'),
-                carried: named('carriedFiles'),
-                dependencies: named('dependencyFiles'),
-                steps: undefined,
-                home: named('frozenHome'),
-                agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
-              }),
-            });
-          }),
-        );
-        written += 1;
-      }
-      for (const hex of hexes) {
-        yield* keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: null, value: '' });
-        fs.chmodSync(frozenDir(root, hex), 0o755);
-        fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
-      }
-      yield* keyspace.docWrite(STEPS_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }).pipe(Effect.ignore);
-      fs.rmSync(path.join(root, 'db', 'state.db.before-steps'), { force: true });
-      yield* compactedThrough(keyspace);
-      return written;
-    }),
-  );
-
-/**
- * The store `root` once the compaction has passed everything written and the file is rebuilt: whether it was, and how many records still
- * hold their steps inline.
- * @param root The store's root folder.
- */
-export const compactedStore = (root: string) =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      const keyspace = keyspaceNow(root);
-      yield* keyspace.compact(0, Date.now());
-      yield* keyspace.compact(0, Date.now() + 1);
-      yield* shrunkOnce(keyspace);
-      const held = yield* keyspace.docGet(STEPS_CONVERTED_KEY);
-      const shrunk = held !== undefined && stepsConvertedOf(held.value).shrunk;
-      const docs = yield* keyspace.rows.all<{ readonly doc: string }>("SELECT doc FROM runs WHERE namespace = ''");
-      return { shrunk, inline: docs.filter((row) => row.doc.includes('"workflow":[')).length };
-    }),
-  );
 
 /**
  * The steps the run `id` froze, as its record at `root` names them (`stepsRecorded`).
@@ -839,18 +743,15 @@ export const recordRevision = (root: string, key: string) => heldAtKey(root, key
 /**
  * The keys under `prefix` in the store `root`, sorted: a run's parts are listed by their rows (`runIds`, `askNames`, `markerKeys`).
  * @param root The store's root folder.
- * @param prefix The keys' prefix (`'/registry/cards/'`).
+ * @param prefix The keys' prefix (`'/registry/factories/'`).
  */
 export const keysUnder = (root: string, prefix: string) => {
   refuseRunKey('keysUnder', prefix);
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return [];
-  const docs = docTableOf(prefix);
-  if (docs !== undefined)
-    return Effect.runSync(keyspace.docList(docs))
-      .records.map((record) => record.key)
-      .filter((key) => key.startsWith(prefix));
-  return [...Effect.runSync(keyspace.keys(prefix))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return Effect.runSync(keyspace.docList(docTableOf(prefix)))
+    .records.map((record) => record.key)
+    .filter((key) => key.startsWith(prefix));
 };
 
 /**
@@ -909,7 +810,7 @@ const parsedOf = (text: string) => {
  * A run's record planted at the store `root` as the text given, unchecked, over what is there: the run's row, as the Run door writes it,
  * its factory, card, parent and creation read off the text, pointing to each frozen record it names that the keyspace holds (a digest a
  * fixture names whose folder it wrote by hand, with no record of it kept, is left unpointed). A record names its steps by `stepsFiles`
- * (`keepSteps`): one that holds them in `workflow` is refused, and a record as an older version wrote it is planted by `plantRawRecord`.
+ * (`keepSteps`): one that holds them in `workflow` is refused.
  * @param root The store's root folder.
  * @param id The run's id.
  * @param text The record's text.
@@ -918,7 +819,7 @@ export const plantRun = (root: string, id: string, text: string) => {
   const parsed = parsedOf(text);
   if (typeof parsed === 'object' && parsed !== null && 'workflow' in parsed)
     throw new Error(
-      `plantRun: the record of ${id} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\`, or plant a record as an older version wrote it with plantRawRecord`,
+      `plantRun: the record of ${id} holds its steps in \`workflow\`, which the store no longer keeps on a record: plant them with \`stepsFiles: keepSteps(root, steps)\``,
     );
   Effect.runSync(
     keyspaceNow(root).within((tx) =>
@@ -931,31 +832,17 @@ export const plantRun = (root: string, id: string, text: string) => {
   );
 };
 
-/**
- * Text planted at a key of the keyspace's own table as it is, whatever it holds: a record as an older version wrote it, at the run's
- * key of the layout before the run's tables, with the steps inline in `workflow`, which the store converts when it opens and then moves.
- * @param root The store's root folder.
- * @param key The key (`runKey`, say).
- * @param text What it holds.
- */
-export const plantRawRecord = (root: string, key: string, text: string) =>
-  Effect.runSync(
-    Effect.gen(function* () {
-      const keyspace = yield* keyspaceAt(keyspaceFile(root));
-      const there = yield* keyspace.get(key);
-      yield* keyspace.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text });
-    }),
-  );
+/** The record at `key` in `tx`, read from the doc table the key is under. */
+const heldIn = (tx: KeyTxn, key: string) => {
+  docTableOf(key);
+  return tx.docGet(key);
+};
 
-/** The record at `key` in `tx`, read from the table that holds it where a doc table does, else from Kine's. */
-const heldIn = (tx: KeyTxn, key: string) => (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
-
-/** `text` written at a key that is no run's part, in `tx`: in its doc table where it has one, else in Kine's. */
+/** `text` written at a key that is no run's part, in `tx`: in its doc table. */
 const plantedPlain = (tx: KeyTxn, key: string, text: string) =>
   Effect.gen(function* () {
     const verb = (yield* heldIn(tx, key)) === undefined ? 'create' : 'update';
-    if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
-    else yield* tx.write(key, { verb, expected: null, value: text });
+    yield* tx.docWrite(key, { verb, expected: null, value: text });
   });
 
 /**
@@ -998,19 +885,37 @@ export const emptyRuns = (root: string) => {
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
 
 /**
+ * Every row of every table of the store `root`, by table (the migrations' record and the sweeps' heads left out): what a test reads
+ * to say a
+ * store was left as it was, or that a call wrote nothing. A store with no file has none.
+ * @param root The store's root folder.
+ */
+export const storeRows = (root: string) => {
+  const keyspace = keyspaceRead(root);
+  if (keyspace === undefined) return {};
+  return Effect.runSync(
+    Effect.gen(function* () {
+      const tables = yield* keyspace.rows.all<{ readonly name: string }>(
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('effect_sql_migrations', 'sweeps') ORDER BY name",
+      );
+      const held: Record<string, readonly object[]> = {};
+      for (const { name } of tables) held[name] = yield* keyspace.rows.all<object>(`SELECT * FROM ${name} ORDER BY rowid`);
+      return held;
+    }),
+  );
+};
+
+/**
  * A key of the store `root` deleted, there or not, where nothing refuses it: a run's parts are dropped by their rows (`dropRun`).
  * @param root The store's root folder.
  * @param key The key.
  */
 export const dropRecord = (root: string, key: string) => {
   refuseRunKey('dropRecord', key);
+  docTableOf(key);
   const keyspace = keyspaceNow(root);
   const gone = { verb: 'delete', expected: null, value: '' } as const;
-  return void Effect.runSync(
-    (docTableOf(key) === undefined ? keyspace.write(key, gone) : keyspace.docWrite(key, gone)).pipe(
-      Effect.catchTag('KeyRefused', () => Effect.void),
-    ),
-  );
+  return void Effect.runSync(keyspace.docWrite(key, gone).pipe(Effect.catchTag('KeyRefused', () => Effect.void)));
 };
 
 /** A part of a run read at the store `root`: its text and the revision of its row, or undefined where it is not there. */

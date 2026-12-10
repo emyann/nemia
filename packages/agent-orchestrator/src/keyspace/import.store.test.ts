@@ -13,7 +13,10 @@ import { scratch } from 'test-kit/scratch';
 import { asideOf, IMPORT_FRESH, kindKeyspace, kindKeyspaceHeld, namesIn, type ImportKind } from './import.store.ts';
 import { keyspaceFile, RECORD_CEILING } from './keyspace.store.ts';
 
-/** A toy kind: each `toys/<name>.json` that reads as JSON, at `/registry/toys/<name>`. */
+/**
+ * A toy kind: each `toys/<name>.json` that reads as JSON, a row of the `conversions` table (a doc table), at
+ * `/registry/conversions/<name>`.
+ */
 const TOYS: ImportKind = {
   name: 'toys',
   folders: (home) => [path.join(home, 'toys')],
@@ -22,7 +25,7 @@ const TOYS: ImportKind = {
       const file = path.join(home, 'toys', `${name}.json`);
       return {
         file,
-        key: `/registry/toys/${name}`,
+        key: `/registry/conversions/${name}`,
         aside: asideOf(home, file),
         read: (text: string) => {
           try {
@@ -46,12 +49,12 @@ function planted(root: string, name: string, text: string) {
 
 /** The value of `key` in the store `root`'s keyspace, opened with its toys imported. */
 const valueAt = async (root: string, key: string) =>
-  Effect.runPromise(Effect.flatMap(kindKeyspace(root, TOYS), (ks) => ks.get(key))).then((r) => r?.value);
+  Effect.runPromise(Effect.flatMap(kindKeyspace(root, TOYS), (ks) => ks.docGet(key))).then((r) => r?.value);
 
 test('a planted file becomes its record and is moved under imported/', async () => {
   const root = scratch('wf-import-');
   const file = planted(root, 'a', '{"a":1}');
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   assert.equal(fs.existsSync(file), false);
   assert.equal(fs.readFileSync(path.join(root, 'imported', 'toys', 'a.json'), 'utf8'), '{"a":1}');
 });
@@ -59,9 +62,9 @@ test('a planted file becomes its record and is moved under imported/', async () 
 test('a file at a key held already is moved aside unwritten, and the record held is kept', async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   const again = planted(root, 'a', '{"a":2}');
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   assert.equal(fs.existsSync(again), false);
   assert.equal(fs.readFileSync(path.join(root, 'imported', 'toys', 'a.json.2'), 'utf8'), '{"a":2}');
 });
@@ -75,22 +78,22 @@ test('a file over the ceiling stops the import Invalid, and nothing is written o
   assert.equal(exit.cause.reasons.find(Cause.isFailReason)?.error._tag, 'Invalid');
   assert.ok(fs.existsSync(small) && fs.existsSync(big));
   fs.rmSync(big);
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
 });
 
 test('a file that does not read as its kind is left where it is', async () => {
   const root = scratch('wf-import-');
   const file = planted(root, 'a', 'not json');
-  assert.equal(await valueAt(root, '/registry/toys/a'), undefined);
+  assert.equal(await valueAt(root, '/registry/conversions/a'), undefined);
   assert.equal(fs.readFileSync(file, 'utf8'), 'not json');
 });
 
 test('a file planted after the first open is imported by the next', async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   planted(root, 'b', '{"b":1}');
-  assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/b'), '{"b":1}');
 });
 
 test('a read of a store with no keyspace and nothing to import makes no file', async () => {
@@ -102,7 +105,7 @@ test('a read of a store with no keyspace and nothing to import makes no file', a
 test("the keyspace's folder and file are its owner's alone", async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  await valueAt(root, '/registry/toys/a');
+  await valueAt(root, '/registry/conversions/a');
   assert.equal(fs.statSync(path.dirname(keyspaceFile(root))).mode & 0o777, 0o700);
   assert.equal(fs.statSync(keyspaceFile(root)).mode & 0o777, 0o600);
 });
@@ -114,7 +117,7 @@ test("a keyspace an older release made at the umask's modes is made its owner's 
   fs.writeFileSync(keyspaceFile(root), '', { mode: 0o644 });
   fs.chmodSync(keyspaceFile(root), 0o644);
   planted(root, 'a', '{"a":1}');
-  await valueAt(root, '/registry/toys/a');
+  await valueAt(root, '/registry/conversions/a');
   assert.equal(fs.statSync(path.dirname(keyspaceFile(root))).mode & 0o777, 0o700);
   assert.equal(fs.statSync(keyspaceFile(root)).mode & 0o777, 0o600);
 });
@@ -139,53 +142,48 @@ const listings = async (dir: string, fn: () => Promise<unknown>) => {
 test('a second open over a folder changed long ago lists no folder', async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  assert.equal(await valueAt(root, '/registry/toys/a'), '{"a":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/a'), '{"a":1}');
   aged(root, IMPORT_FRESH * 10);
-  await valueAt(root, '/registry/toys/a');
-  const seen = await listings(path.join(root, 'toys'), () => valueAt(root, '/registry/toys/a'));
+  await valueAt(root, '/registry/conversions/a');
+  const seen = await listings(path.join(root, 'toys'), () => valueAt(root, '/registry/conversions/a'));
   assert.equal(seen, 0);
 });
 
 test('a file planted after the mark moves the change time and is imported', async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  await valueAt(root, '/registry/toys/a');
+  await valueAt(root, '/registry/conversions/a');
   aged(root, IMPORT_FRESH * 10);
-  await valueAt(root, '/registry/toys/a');
+  await valueAt(root, '/registry/conversions/a');
   planted(root, 'b', '{"b":1}');
-  assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/b'), '{"b":1}');
 });
 
 test('a file planted while the mark was fresh is imported though the change time is put back', async () => {
   const root = scratch('wf-import-');
   planted(root, 'a', '{"a":1}');
-  await valueAt(root, '/registry/toys/a');
+  await valueAt(root, '/registry/conversions/a');
   const before = fs.statSync(path.join(root, 'toys'));
   planted(root, 'b', '{"b":1}');
   fs.utimesSync(path.join(root, 'toys'), before.atime, before.mtime);
-  assert.equal(await valueAt(root, '/registry/toys/b'), '{"b":1}');
+  assert.equal(await valueAt(root, '/registry/conversions/b'), '{"b":1}');
 });
 
-test('a pointer to a row of a table is kept where the row is live, and dropped where it is not', async () => {
+test('REFUSED: a file whose key is under no doc table dies naming the door, and nothing is moved', async () => {
   const root = scratch('wf-import-');
   const kind: ImportKind = {
-    name: 'pointing',
+    name: 'stray',
     folders: (home) => [path.join(home, 'toys')],
     files: (home) =>
       namesIn(path.join(home, 'toys'), '.json').map((name) => ({
         file: path.join(home, 'toys', `${name}.json`),
         key: `/registry/toys/${name}`,
         aside: asideOf(home, path.join(home, 'toys', `${name}.json`)),
-        read: (text: string) => ({ value: text, points: ['/registry/factories/held', '/registry/factories/gone'] }),
+        read: (text: string) => ({ value: text }),
       })),
   };
-  const opened = await Effect.runPromise(kindKeyspace(root, kind));
-  const held = await Effect.runPromise(opened.docWrite('/registry/factories/held', { verb: 'create', expected: null, value: '{}' }));
-  planted(root, 'a', '{"a":1}');
-  const refused = await Effect.runPromise(
-    Effect.flatMap(kindKeyspace(root, kind), (ks) =>
-      Effect.flip(ks.docWrite('/registry/factories/held', { verb: 'delete', expected: held.revision, value: '' })),
-    ),
-  );
-  assert.equal(refused.refusal, 'referenced');
+  const file = planted(root, 'a', '{"a":1}');
+  const exit = await Effect.runPromiseExit(kindKeyspace(root, kind));
+  assert.ok(Exit.isFailure(exit));
+  assert.ok(fs.existsSync(file));
 });

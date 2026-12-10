@@ -1,0 +1,580 @@
+/**
+ * The keyspace's migrations, in one place: `KEYSPACE_MIGRATIONS`, by `<id>_<name>`, each run once in id order by Effect's Migrator (a
+ * table change is one appended here, after which `docs/database.md` is written again by
+ * `node packages/agent-orchestrator/test/database-schema.ts`).
+ *
+ * `0013_tables` is the whole schema a new file starts with, the one that the first thirteen migrations of the store left once Kine's
+ * table was no longer in it; a file that recorded a migration below 13 was never opened by a release that has moved every kind into
+ * its own table, and is refused `older` (`KEYSPACE_FLOOR`). `0014_kine_dropped` ends Kine: it carries a run's pointers to the
+ * frozen records it froze into `run_frozen`, folds the revisions each kind moved at into the revision compacted up to, and drops
+ * `kine`, `kine_pointers` and `kind_moves`, refusing a file whose `kine` still holds a record a release before this one would have moved.
+ */
+import { Data, Effect } from 'effect';
+import { SqlClient } from 'effect/sql';
+import { pastPrefix } from './keyspace.ts';
+
+/** The oldest migration a file may stop at and still be opened: the baseline's id. Below it, the file is refused `older`. */
+export const KEYSPACE_FLOOR = 13;
+
+/** The tables and indexes of a new file, exactly the schema the store held once every kind lived in a table of its own. */
+const BASELINE: readonly string[] = [
+  `CREATE TABLE sweeps
+(
+	head INTEGER NOT NULL,
+	at INTEGER NOT NULL
+)`,
+  `CREATE TABLE store_revision (head INTEGER NOT NULL, compacted INTEGER NOT NULL)`,
+  `CREATE TABLE changes
+(
+	revision INTEGER PRIMARY KEY,
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	created_revision INTEGER NOT NULL,
+	deleted INTEGER NOT NULL
+, was TEXT)`,
+  `CREATE INDEX changes_kind_revision_index ON changes (kind, revision)`,
+  `CREATE TABLE files
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	digest TEXT NOT NULL,
+	size INTEGER NOT NULL,
+	created_at TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE proposals
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	phase TEXT NOT NULL,
+	title TEXT NOT NULL,
+	proposed_by TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	objects_file TEXT NOT NULL,
+	result_file TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name),
+	FOREIGN KEY (namespace, objects_file) REFERENCES files (namespace, name),
+	FOREIGN KEY (namespace, result_file) REFERENCES files (namespace, name)
+)`,
+  `CREATE INDEX proposals_phase_index ON proposals (namespace, phase)`,
+  `CREATE TABLE proposal_objects
+(
+	namespace TEXT NOT NULL,
+	proposal TEXT NOT NULL,
+	side TEXT NOT NULL,
+	ord INTEGER NOT NULL,
+	kind TEXT NOT NULL,
+	name TEXT NOT NULL,
+	verb TEXT,
+	doc TEXT NOT NULL,
+	added INTEGER,
+	removed INTEGER,
+	PRIMARY KEY (namespace, proposal, side, ord),
+	FOREIGN KEY (namespace, proposal) REFERENCES proposals (namespace, name) ON DELETE CASCADE
+)`,
+  `CREATE TABLE factories
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE access
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE servers
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE applied
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE frozen
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE conversions
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE definitions
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE runs
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	factory TEXT,
+	run_namespace TEXT NOT NULL,
+	card TEXT,
+	parent TEXT,
+	created_at TEXT,
+	cancelled TEXT,
+	pruned TEXT,
+	hold TEXT,
+	unheld TEXT,
+	assignee TEXT,
+	unassigned TEXT,
+	refresh TEXT,
+	released TEXT,
+	labels TEXT,
+	stamp_revision INTEGER NOT NULL,
+	open INTEGER NOT NULL,
+	status TEXT,
+	fingerprint TEXT,
+	state TEXT,
+	outcome TEXT,
+	finished_ms INTEGER,
+	phase TEXT,
+	unjudged INTEGER,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE INDEX runs_state_index ON runs (state, name)`,
+  `CREATE INDEX runs_card_index ON runs (card)`,
+  `CREATE INDEX runs_namespace_index ON runs (run_namespace, name)`,
+  `CREATE INDEX runs_open ON runs (name) WHERE open = 1`,
+  `CREATE TABLE run_asks
+(
+	run TEXT NOT NULL,
+	name TEXT NOT NULL,
+	spent INTEGER NOT NULL,
+	of TEXT,
+	step TEXT,
+	n INTEGER,
+	at TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run, spent, name)
+)`,
+  `CREATE TABLE run_said
+(
+	run TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	text TEXT NOT NULL,
+	PRIMARY KEY (run, n)
+)`,
+  `CREATE TABLE run_children
+(
+	parent TEXT NOT NULL,
+	node TEXT NOT NULL,
+	part TEXT NOT NULL,
+	child TEXT NOT NULL,
+	PRIMARY KEY (parent, node, part)
+)`,
+  `CREATE INDEX run_children_child_index ON run_children (child)`,
+  `CREATE TABLE card_claims
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	run TEXT NOT NULL,
+	released INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE run_forgetting
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE labels
+(
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (kind, namespace, name, key)
+)`,
+  `CREATE INDEX labels_selector_index ON labels (kind, key, value)`,
+  `CREATE TABLE tries
+(
+	run TEXT NOT NULL,
+	step TEXT NOT NULL,
+	try INTEGER NOT NULL,
+	task TEXT,
+	filed_at TEXT NOT NULL,
+	ended INTEGER NOT NULL,
+	agent TEXT,
+	day TEXT,
+	ran_ms INTEGER,
+	check_ms INTEGER,
+	cost_usd REAL,
+	input_tokens INTEGER,
+	output_tokens INTEGER,
+	cache_read_tokens INTEGER,
+	cache_write_tokens INTEGER,
+	uncached_tokens INTEGER,
+	tool_calls INTEGER,
+	verdict TEXT,
+	gate_wait_ms INTEGER,
+	denials INTEGER,
+	doc TEXT,
+	PRIMARY KEY (run, step, try)
+)`,
+  `CREATE INDEX tries_task_index ON tries (task)`,
+  `CREATE TABLE checks
+(
+	run TEXT NOT NULL,
+	step TEXT NOT NULL,
+	try INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	task TEXT,
+	ms INTEGER,
+	verdict TEXT,
+	PRIMARY KEY (run, step, try, name)
+)`,
+  `CREATE TABLE run_facts
+(
+	run TEXT NOT NULL,
+	factory TEXT,
+	workflow TEXT NOT NULL,
+	repo TEXT,
+	created_at TEXT NOT NULL,
+	day TEXT NOT NULL,
+	unreadable INTEGER NOT NULL,
+	cost_usd REAL,
+	wall_ms INTEGER,
+	merged INTEGER,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run)
+)`,
+  `CREATE INDEX run_facts_workflow_index ON run_facts (factory, workflow, created_at)`,
+  `CREATE TABLE cards
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	filed_at TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE card_tries
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE subscriptions
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE deliveries
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE catalogs
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE card_files
+(
+	card_namespace TEXT NOT NULL DEFAULT '',
+	card TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	file TEXT NOT NULL,
+	PRIMARY KEY (card_namespace, card, namespace, file),
+	FOREIGN KEY (card_namespace, card) REFERENCES cards (namespace, name) ON DELETE CASCADE,
+	FOREIGN KEY (namespace, file) REFERENCES files (namespace, name)
+)`,
+  `CREATE INDEX card_files_file_index ON card_files (namespace, file)`,
+  `CREATE TABLE audit_events
+(
+	day TEXT NOT NULL,
+	received_at TEXT NOT NULL,
+	audit_id TEXT NOT NULL,
+	username TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (received_at, audit_id)
+)`,
+  `CREATE INDEX audit_events_day_index ON audit_events (day)`,
+  `CREATE INDEX audit_events_username_index ON audit_events (username, day)`,
+  `CREATE TABLE feed (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL)`,
+  `CREATE TABLE feed_imports
+(
+	digest TEXT PRIMARY KEY,
+	lines INTEGER NOT NULL,
+	skipped INTEGER NOT NULL,
+	at TEXT NOT NULL
+)`,
+  `CREATE TABLE roles
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	origin TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE cluster_roles
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	origin TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE role_bindings
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	origin TEXT NOT NULL,
+	role_kind TEXT,
+	role_name TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE cluster_role_bindings
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	origin TEXT NOT NULL,
+	role_kind TEXT,
+	role_name TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`,
+  `CREATE TABLE binding_subjects
+(
+	binding_kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	binding TEXT NOT NULL,
+	ord INTEGER NOT NULL,
+	subject_kind TEXT NOT NULL,
+	subject_name TEXT NOT NULL,
+	subject_namespace TEXT,
+	subject_workflow TEXT,
+	PRIMARY KEY (binding_kind, namespace, binding, ord)
+)`,
+  `CREATE INDEX binding_subjects_subject_index ON binding_subjects (subject_kind, subject_name, binding_kind)`,
+  `CREATE TABLE session_tokens
+(
+	digest TEXT NOT NULL PRIMARY KEY,
+	task TEXT NOT NULL,
+	run TEXT,
+	factory TEXT,
+	workflow TEXT,
+	step TEXT,
+	attempt INTEGER NOT NULL,
+	agent TEXT NOT NULL,
+	holds TEXT NOT NULL,
+	asks INTEGER NOT NULL
+)`,
+  `CREATE INDEX session_tokens_task_index ON session_tokens (task)`,
+  `CREATE TABLE standing_tokens
+(
+	digest TEXT NOT NULL PRIMARY KEY,
+	name TEXT NOT NULL UNIQUE,
+	user TEXT NOT NULL,
+	minted_by TEXT NOT NULL,
+	created_at TEXT NOT NULL,
+	expires_at TEXT
+)`,
+  `CREATE INDEX standing_tokens_user_index ON standing_tokens (user)`,
+  `CREATE TABLE ungranted_calls
+(
+	digest TEXT NOT NULL,
+	run TEXT,
+	day TEXT NOT NULL,
+	at TEXT NOT NULL,
+	request_factory TEXT,
+	doc TEXT NOT NULL
+)`,
+  `CREATE UNIQUE INDEX ungranted_calls_run_index ON ungranted_calls (run, digest) WHERE run IS NOT NULL`,
+  `CREATE UNIQUE INDEX ungranted_calls_day_index ON ungranted_calls (day, digest) WHERE run IS NULL`,
+  `CREATE INDEX ungranted_calls_factory_index ON ungranted_calls (request_factory)`,
+  `CREATE TABLE tasks
+(
+	id TEXT PRIMARY KEY,
+	events INTEGER NOT NULL,
+	marked_attempts INTEGER,
+	marked_events INTEGER
+)`,
+  `CREATE TABLE task_events
+(
+	cursor INTEGER PRIMARY KEY AUTOINCREMENT,
+	task TEXT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	seq INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	UNIQUE (task, seq)
+)`,
+  `CREATE TABLE task_imports
+(
+	at TEXT NOT NULL,
+	tasks INTEGER NOT NULL,
+	events INTEGER NOT NULL,
+	skipped INTEGER NOT NULL
+)`,
+];
+
+/**
+ * Kine's records of a kind a release before this one moves into its table at open: a live one left in `kine` is a store that release
+ * never opened.
+ */
+const MOVED_PREFIXES = [
+  '/registry/runs/',
+  '/registry/runstatus/',
+  '/registry/openruns/',
+  '/registry/claims/',
+  '/registry/forgetting/',
+  '/registry/runstats/',
+  '/registry/proposals/',
+] as const;
+
+/** Kine's records that are a run's own, each under the run's id: its asks and its markers. */
+const RUN_PREFIXES = ['/registry/asks/', '/registry/runmarks/'] as const;
+
+/**
+ * A file whose `kine` still holds a live record that a release before this one would have moved: the open is refused, the file
+ * untouched.
+ */
+export class KineNotMoved extends Data.TaggedError('KineNotMoved')<{ readonly message: string; readonly records: number }> {}
+
+/** The live records of `kine`: its latest row of each key, where that row deletes nothing. */
+const LIVE_KINE = `SELECT kv.name AS name FROM kine AS kv
+  JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv GROUP BY mkv.name) AS maxkv ON maxkv.id = kv.id
+  WHERE kv.deleted = 0`;
+
+/** The baseline: every table and index of a new file, and the store's revision counter at 0. */
+const tables = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  for (const statement of BASELINE) yield* sql.unsafe(statement);
+  yield* sql`INSERT INTO store_revision (head, compacted) VALUES (0, 0)`;
+});
+
+/**
+ * Kine's end. Where the file has `kine` it refuses a live record a release before this one moves (`KineNotMoved`), carries each run's
+ * pointers to its frozen records into `run_frozen`, raises the revision compacted up to over the revisions the kinds moved at, and drops
+ * the three tables; a new file has none of them, and only `run_frozen` is made.
+ */
+const kineDropped = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE run_frozen
+(
+	run_namespace TEXT NOT NULL DEFAULT '',
+	run TEXT NOT NULL,
+	frozen_namespace TEXT NOT NULL DEFAULT '',
+	frozen TEXT NOT NULL,
+	PRIMARY KEY (run_namespace, run, frozen_namespace, frozen),
+	FOREIGN KEY (run_namespace, run) REFERENCES runs (namespace, name) ON DELETE CASCADE,
+	FOREIGN KEY (frozen_namespace, frozen) REFERENCES frozen (namespace, name)
+)`;
+  yield* sql`CREATE INDEX run_frozen_frozen_index ON run_frozen (frozen_namespace, frozen)`;
+  const there = yield* sql<{ n: number }>`SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'kine'`;
+  if ((there[0]?.n ?? 0) === 0) return;
+  const ranges = MOVED_PREFIXES.map(() => '(l.name >= ? AND l.name < ?)').join(' OR ');
+  const rangeParams = MOVED_PREFIXES.flatMap((prefix) => [prefix, pastPrefix(prefix)]);
+  const owned = RUN_PREFIXES.map(
+    (prefix) =>
+      `(l.name >= ? AND l.name < ? AND EXISTS (SELECT 1 FROM runs AS r WHERE r.namespace = '' AND r.name = substr(l.name, ${prefix.length + 1}, instr(substr(l.name, ${prefix.length + 1}) || '/', '/') - 1)))`,
+  ).join(' OR ');
+  const ownedParams = RUN_PREFIXES.flatMap((prefix) => [prefix, pastPrefix(prefix)]);
+  const unmoved = yield* sql.unsafe<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM (${LIVE_KINE}) AS l WHERE ${ranges} OR l.name = '/registry/openrunsbuilt' OR ${owned}`,
+    [...rangeParams, ...ownedParams],
+  );
+  const records = unmoved[0]?.n ?? 0;
+  if (records > 0)
+    return yield* new KineNotMoved({
+      records,
+      message: `its Kine table still holds ${records} record(s) that the release before this one moves into the tables when it opens the store: open the store once with that release (\`nemia upgrade <the tag before this one>\`, then start the daemon), and upgrade again`,
+    });
+  yield* sql`INSERT OR IGNORE INTO run_frozen (run_namespace, run, frozen_namespace, frozen)
+    SELECT '', substr(kp.name, 16), '', substr(kp.target, 18) FROM kine_pointers AS kp
+    WHERE kp.name >= '/registry/runs/' AND kp.name < '/registry/runs0' AND kp.target >= '/registry/frozen/' AND kp.target < '/registry/frozen0'
+      AND EXISTS (SELECT 1 FROM runs AS r WHERE r.namespace = '' AND r.name = substr(kp.name, 16))
+      AND EXISTS (SELECT 1 FROM frozen AS f WHERE f.namespace = '' AND f.name = substr(kp.target, 18))`;
+  yield* sql`UPDATE store_revision SET compacted = MAX(compacted, COALESCE((SELECT MAX(revision) FROM kind_moves), 0))`;
+  yield* sql`DELETE FROM changes WHERE revision <= (SELECT compacted FROM store_revision)`;
+  const left = yield* sql.unsafe<{ n: number }>(`SELECT COUNT(*) AS n FROM (${LIVE_KINE})`);
+  yield* sql`DROP TABLE kine_pointers`;
+  yield* sql`DROP TABLE kind_moves`;
+  yield* sql`DROP TABLE kine`;
+  yield* Effect.logInfo(
+    `Kine's table was dropped from the store's file; ${left[0]?.n ?? 0} record(s) of it that no table holds went with it. The file is rebuilt at the next compaction sweep.`,
+  );
+});
+
+/** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
+export const KEYSPACE_MIGRATIONS = {
+  '0013_tables': tables,
+  '0014_kine_dropped': kineDropped,
+} satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
+
+/** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */
+export const KEYSPACE_SCHEMA = Math.max(...Object.keys(KEYSPACE_MIGRATIONS).map((key) => Number.parseInt(key, 10)));

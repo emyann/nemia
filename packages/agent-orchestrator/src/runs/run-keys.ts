@@ -1,7 +1,7 @@
 /**
- * The keys of a run, as the keyspace of before the tables laid it out and as the moved store's reader still answers them
- * (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`): what the import of an older store's files writes and the move
- * (`moved.store.ts`) reads from Kine. And the two keys a write is announced under: a run's row at `/registry/runs/<id>`, which wakes
+ * The keys of a run, as the import of an older store's files writes them
+ * (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`). And the two keys a write is announced under: a run's row at
+ * `/registry/runs/<id>`, which wakes
  * the run controller, and its forgetting marker at `/registry/run_forgetting/<id>`; its status write is announced at
  * `/registry/runstatus/<id>`, which names no run. The names a person reads are `run-names.ts`'s. Pure.
  */

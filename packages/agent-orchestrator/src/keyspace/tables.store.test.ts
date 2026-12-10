@@ -1,6 +1,6 @@
 /**
- * The shared table write (`tableWrite`, `tables.store.ts`) through the keyspace's transaction: its revision is the store's one counter
- * beside Kine's, each write leaves a row of the change log, each refusal leaves nothing, a row that names a File names one that is there,
+ * The shared table write (`tableWrite`, `tables.store.ts`) through the keyspace's transaction: its revision is the store's one
+ * counter, each write leaves a row of the change log, each refusal leaves nothing, a row that names a File names one that is there,
  * a File a row names is kept, and the SQL foreign keys stand behind both.
  */
 import { test } from 'vitest';
@@ -77,12 +77,12 @@ function raw(file: string, sql: string) {
 /** The head `keyspace` stands at. */
 const headOf = (keyspace: Keyspace) => Effect.runPromise(keyspace.head);
 
-test('a Kine write, a table write and a Kine write take three consecutive revisions, and the head reads the last', async () => {
+test('three table writes take three consecutive revisions, and the head reads the last', async () => {
   const { keyspace, close } = await opened();
-  const first = await Effect.runPromise(keyspace.write('/registry/t/a', { verb: 'create', expected: null, value: 'a' }));
-  const row = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_a'))));
-  const last = await Effect.runPromise(keyspace.write('/registry/t/b', { verb: 'create', expected: null, value: 'b' }));
-  assert.deepEqual([first.revision, row.revision, last.revision], [1, 2, 3]);
+  const first = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_a'))));
+  const second = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_b'))));
+  const last = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_c'))));
+  assert.deepEqual([first.revision, second.revision, last.revision], [1, 2, 3]);
   assert.equal(await headOf(keyspace), 3);
   await close();
 });
@@ -169,15 +169,10 @@ test('a raw insert of a proposal that names no File fails on the foreign key', a
   await close();
 });
 
-test('a watch of a kind from before its move is gone, from the move on it replays the change log, and a compaction deletes the log', async () => {
+test('a watch of a kind replays the change log after a revision, and a compaction deletes the log and refuses a watch from before it', async () => {
   const { file, keyspace, close } = await opened();
-  await Effect.runPromise(keyspace.write('/registry/t/a', { verb: 'create', expected: null, value: 'a' }));
-  const start = (from: number, compacted: number, movedAt: number, head: number) =>
-    movedAt > from ? ({ refused: 'gone' } as const) : ({ replayAfter: from, compacted, head } as const);
-  raw(file, "UPDATE kind_moves SET revision = 1 WHERE kind = 'files'");
-  assert.deepEqual(await Effect.runPromise(keyspace.sinceKind(0, { tables: ['files'] }, start)), { refused: 'gone' });
   const made = await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_a'))));
-  const since = await Effect.runPromise(keyspace.sinceKind(1, { tables: ['files'] }, start));
+  const since = await Effect.runPromise(keyspace.sinceKind(0, { tables: ['files'] }));
   assert.deepEqual(since, {
     tableChanges: [
       {
@@ -190,12 +185,13 @@ test('a watch of a kind from before its move is gone, from the move on it replay
         was: null,
       },
     ],
-    head: 2,
+    head: 1,
   });
   await Effect.runPromise(keyspace.compact(0, 10));
   await Effect.runPromise(keyspace.compact(0, 11));
   assert.deepEqual(raw(file, 'SELECT revision FROM changes'), []);
-  assert.deepEqual(raw(file, 'SELECT compacted FROM store_revision'), [{ compacted: 2 }]);
+  assert.deepEqual(raw(file, 'SELECT compacted FROM store_revision'), [{ compacted: 1 }]);
+  assert.deepEqual(await Effect.runPromise(keyspace.sinceKind(0, { tables: ['files'] })), { refused: 'gone' });
   await close();
 });
 
@@ -209,7 +205,6 @@ test("a column named by revisionColumns holds the write's own revision after a c
   assert.deepEqual(raw(file, "SELECT revision, size, digest FROM files WHERE name = 'file_a'"), [
     { revision: made.revision, size: made.revision, digest: 'sha256:00' },
   ]);
-  await Effect.runPromise(keyspace.write('/registry/t/a', { verb: 'create', expected: null, value: 'a' }));
   const updated = await Effect.runPromise(keyspace.within((tx) => tx.put('files', moved('update', made.revision))));
   assert.ok(updated.revision > made.revision);
   assert.deepEqual(raw(file, "SELECT revision, size FROM files WHERE name = 'file_a'"), [

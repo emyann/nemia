@@ -12,7 +12,6 @@ import type {
   RunAtWork,
   TaskSeen,
 } from '../../contracts/frozen-keep.contract.ts';
-import type { ShrinkDue } from '../../contracts/frozen-steps.contract.ts';
 import type { Run } from '../record/record.ts';
 
 /**
@@ -23,9 +22,6 @@ const FROZEN_PREFIX = '/registry/frozen/';
 
 /** The `conversions` row that says every run was converted to the frozen store: written once by the tick, read once per process. */
 export const FROZEN_CONVERTED_KEY = '/registry/conversions/frozen';
-
-/** The key whose value says every record of the store was moved off its inline steps: written once at open, read once per process. */
-export const STEPS_CONVERTED_KEY = '/registry/conversions/steps';
 
 /** The key whose value says every run's own copy of its factory's home was kept in the frozen store: written once by the tick,
  * read once per process. */
@@ -68,8 +64,8 @@ export const frozenKeysOf: FrozenKeysOf = (named) => {
 };
 
 /**
- * A write of a run's record given the keys of the frozen records it points to (`frozenKeysOf`): the keyspace replaces a key's pointers on
- * each write, so every write of the record carries them all.
+ * A write of a run's record given the keys of the frozen records it points to (`frozenKeysOf`): the Run door replaces the run's
+ * `run_frozen` rows on each write, so every write of the record carries them all.
  * @param write The write, as `create` or `overwrite` makes it.
  * @param run The run whose record it is.
  */
@@ -93,17 +89,6 @@ export const conversionOf: ConversionOf = (run) => {
   if (!run.converted) return 'convert';
   if (!run.copiesLeft) return 'none';
   return run.atWork ? 'wait' : 'aside';
-};
-
-/**
- * Whether the file of the keyspace is to be rebuilt now (`VACUUM`): once the conversion of the steps is done and the compaction has passed
- * it, and never again.
- * @param store The conversion's head, the revision compacted up to and whether the file was shrunk already.
- * @public
- */
-export const shrinkDue: ShrinkDue = (store) => {
-  if (store.convertedAt === undefined) return false;
-  return store.compacted >= store.convertedAt && !store.shrunk;
 };
 
 /**

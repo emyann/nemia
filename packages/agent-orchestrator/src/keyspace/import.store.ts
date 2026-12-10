@@ -20,15 +20,15 @@ import { fromThrow } from '../door/door.store.ts';
 import { Conflict, Invalid, type Refusal } from '../refusal/refusal.ts';
 import { importAct, type FileRead } from './import.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING, type Cell, type Keyspace, type KeyTxn } from './keyspace.store.ts';
-import { isDocTable, tableOfKey, tableRowOf, type TableName } from './keyspace.ts';
+import { isDocTable, tableOfKey, type TableName } from './keyspace.ts';
 
 /**
- * How one file of a kind reads: its record's value and the keys it points to (a record of Kine's table), or the columns of its row
+ * How one file of a kind reads: its record's value (a row of a doc table), or the columns of its row
  * and what writes the rows that hang from it, in the same transaction (a row of a table), or what inserts its plain row (a table with
  * no revision: `held` of the file says how to tell it is there), or why it is no record of its kind.
  */
 type KindRead =
-  | { readonly value: string; readonly points?: readonly string[] }
+  | { readonly value: string }
   | { readonly columns: Readonly<Record<string, Cell>>; readonly then?: (tx: KeyTxn) => Effect.Effect<void> }
   | { readonly insert: (tx: KeyTxn) => Effect.Effect<void> }
   | { readonly unreadable: string };
@@ -37,7 +37,7 @@ type KindRead =
 type KindRow = { readonly table: TableName; readonly namespace: string; readonly name: string };
 
 /**
- * One file of a kind: where it is, where its record goes (the key of Kine's table, or the row of a table), where it is moved once
+ * One file of a kind: where it is, where its record goes (a key under a doc table's prefix, or the row of a table), where it is moved once
  * imported, and how its text reads.
  */
 type KindFile = {
@@ -137,29 +137,15 @@ const inDocTable = (key: string) => {
   return table !== undefined && isDocTable(table);
 };
 
-/** The record held at `key`: a row where the key is under a doc table's prefix, a record of Kine's otherwise. */
-const heldAt = (tx: KeyTxn, key: string) => (inDocTable(key) ? tx.docGet(key) : tx.get(key));
-
-/** Whether a record is live at `key`: a row of the table the key is under, a record of Kine's otherwise. */
-const liveAt = (tx: KeyTxn, key: string) =>
-  Effect.gen(function* () {
-    const at = tableRowOf(key);
-    if (at === undefined) return (yield* tx.get(key)) !== undefined;
-    const rows = yield* tx.rows.all(`SELECT 1 AS one FROM ${at.table} WHERE namespace = ? AND name = ?`, [at.namespace, at.name]);
-    return rows.length > 0;
-  });
-
 /**
- * The record at `key` made as `value` says, pointing to `points` where Kine holds it, a row where the key is under a doc table's
- * prefix.
+ * Dies where `key` is under no doc table's prefix: a file of a kind is a row of its own table (`row`, `held`) or of a doc table
+ * (`key`).
  */
-const madeAt = (tx: KeyTxn, key: string, value: string, points: readonly string[]) =>
-  inDocTable(key)
-    ? tx.docWrite(key, { verb: 'create', expected: null, value })
-    : tx.write(key, { verb: 'create', expected: null, value, points });
+const inDocTableOnly = (key: string) =>
+  inDocTable(key) ? Effect.void : Effect.die(new Error(`${key} is under no doc table: import it as a row of its own table (\`row\`).`));
 
 /**
- * The record `record` of the file `one` made, at its key of Kine's table or in its table's row with the rows that hang from it, in the
+ * The record `record` of the file `one` made, as its doc table's row or in its table's row with the rows that hang from it, in the
  * transaction `tx` is.
  */
 const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { readonly unreadable: string }>) =>
@@ -171,18 +157,17 @@ const recordMade = (tx: KeyTxn, one: KindFile, record: Exclude<KindRead, { reado
     } else if ('insert' in record) {
       yield* record.insert(tx);
     } else if ('value' in record && one.key !== undefined) {
-      const points: string[] = [];
-      for (const target of record.points ?? []) if (yield* liveAt(tx, target)) points.push(target);
-      yield* madeAt(tx, one.key, record.value, points);
+      yield* inDocTableOnly(one.key);
+      yield* tx.docWrite(one.key, { verb: 'create', expected: null, value: record.value });
     }
   });
 
-/** Whether the record of `one` is held already: its key is live, or its row is there. */
+/** Whether the record of `one` is held already: its doc table's row is there, or its row. */
 const isHeld = (tx: KeyTxn, one: KindFile) =>
   one.held !== undefined
     ? Effect.map(tx.rows.all(one.held.text, one.held.params), (rows) => rows.length > 0)
     : one.row === undefined
-      ? Effect.map(heldAt(tx, one.key), (record) => record !== undefined)
+      ? Effect.flatMap(inDocTableOnly(one.key), () => Effect.map(tx.docGet(one.key), (record) => record !== undefined))
       : Effect.map(
           tx.rows.all(`SELECT 1 AS one FROM ${one.row.table} WHERE namespace = ? AND name = ?`, [one.row.namespace, one.row.name]),
           (rows) => rows.length > 0,
@@ -190,7 +175,7 @@ const isHeld = (tx: KeyTxn, one: KindFile) =>
 
 /**
  * Import the store `home`'s files of `kind` into `keyspace`, once: every file asked first, the import stopped `Invalid` naming one over
- * the ceiling, then each record whose key is not held made in one transaction (its pointers kept where they name a live key), then each
+ * the ceiling, then each record whose key is not held made in one transaction, then each
  * file read moved aside; one that does not read stays, said in the log, as each of the kind's strays is. Answers how many records it made.
  * @param home The store's root folder.
  * @param kind The kind imported.

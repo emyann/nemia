@@ -264,11 +264,11 @@ const schemaDueSpec = spec<(file: number, code: number, floor: number) => Schema
     olderFileRefused: {
       description:
         'A file whose schema stops below the oldest the code upgrades from is refused older, and no other is: a new file is no such file',
-      condition: ({ input: [file, , floor], output }) =>
-        ('refused' in output && output.refused === 'older') === (file > 0 && file < floor),
+      condition: ({ input: [file, , floor], output }) => ('refused' in output && output.refused === 'older') === (file > 0 && file < floor),
     },
     appliesWhatTheFileLacks: {
-      description: "Opening a file it does not refuse applies every migration after the file's highest, up to the code's, and none it holds already",
+      description:
+        "Opening a file it does not refuse applies every migration after the file's highest, up to the code's, and none it holds already",
       condition: ({ input: [file, code], output }) => 'refused' in output || (output.from === file && output.to === code),
     },
   },

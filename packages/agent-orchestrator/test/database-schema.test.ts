@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
-import { KEYSPACE_MIGRATIONS } from '../src/keyspace/keyspace.store.ts';
+import { KEYSPACE_MIGRATIONS } from '../src/keyspace/schema.store.ts';
 import { databaseSchema, SCHEMA_COMMAND, SCHEMA_DOC, schemaDocument, staleness } from './database-schema.ts';
 
 /** A migration that runs `statement`. */
@@ -51,8 +51,8 @@ test('REFUSED: a new table with no sentence', async () => {
 
 test('REFUSED: a sentence for a table that is gone', async () => {
   const schema = await Effect.runPromise(databaseSchema());
-  const without = { ...schema, tables: schema.tables.filter((t) => t.name !== 'kine') };
-  assert.throws(() => schemaDocument(without), /TABLE_ABOUT[\s\S]*kine/);
+  const without = { ...schema, tables: schema.tables.filter((t) => t.name !== 'files') };
+  assert.throws(() => schemaDocument(without), /TABLE_ABOUT[\s\S]*files/);
 });
 
 test('an integer primary key is not null, and an autoincrement one says so', async () => {

@@ -7,7 +7,7 @@
 import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { changesOf, kindWatchStart, WATCHED_KINDS, type KindChange, type RowFrom, type WatchedKind } from './kind-watch.ts';
+import { changesOf, WATCHED_KINDS, type KindChange, type RowFrom, type WatchedKind } from './kind-watch.ts';
 
 /** What a replay answers: why a watch cannot start there, or the changes after it and the head it holds to. */
 export type KindReplay = { readonly refused: 'gone' | 'ahead' } | { readonly changes: readonly KindChange[]; readonly head: number };
@@ -21,14 +21,14 @@ export const tablesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind].f
 /**
  * The changes after revision `after` to the objects of `kind`: each object, or each of a namespace, whose records moved, as it is sent
  * (`changesOf`), with the keyspace head the replay holds to; or why a watch cannot start there — `gone`, a revision compaction removed or
- * one from before the kind moved into its table (410), `ahead`, one past the head (400).
+ * one from before the compaction's (410), `ahead`, one past the head (400).
  * @param kind The kind watched.
  * @param after The revision the watch starts after.
  */
 export const keyspaceReplay = Effect.fn('keyspaceReplay')(function* (kind: WatchedKind, after: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const since = yield* keyspace.sinceKind(after, { tables: tablesOf(kind) }, kindWatchStart);
+  const since = yield* keyspace.sinceKind(after, { tables: tablesOf(kind) });
   if (!('tableChanges' in since)) {
     const refused: KindReplay = { refused: since.refused };
     return refused;

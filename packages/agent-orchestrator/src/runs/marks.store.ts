@@ -3,46 +3,27 @@
  * `unassigned`, `refresh`, `released`, `labels`), each the text its file held, the words said to a step before it was filed in
  * `run_said`, and `nemia delete runs`'s marker as a row of `run_forgetting`, which outlives the run's row. Each write is the put of the
  * run's row (`runPut`, `rows.store.ts`) in one transaction with whatever else it changes, asking the marks' machine (`runMarkMove`) where
- * it reads first. A store kept before them has its marker files imported by the kind `RUN_MARK_FILES`, moved aside under
- * `<root>/imported/`, never deleted, and taken up into the tables by the move (`moved.store.ts`). The Run door (`records.store.ts`)
- * composes them onto each run.
+ * it reads first. The Run door (`records.store.ts`) composes them onto each run.
  */
-import path from 'node:path';
 import { Effect, Option, Schema } from 'effect';
 import type { Actor } from 'objects';
-import { asideOf, entriesIn, namesIn, type ImportKind } from '../keyspace/import.store.ts';
 import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { pauseStands } from '../pause/pause.store.ts';
 import { Conflict, type Refusal } from '../refusal/refusal.ts';
 import type { Labels } from '../labels/labels.ts';
 import { dropFiles, filesAt } from '../record/files.store.ts';
-import { assigneeIn, cancelledIn, holdIn, isSaid, labelsIn, prunedIn, runsDir } from '../record/record.store.ts';
+import { assigneeIn, cancelledIn, holdIn, labelsIn, prunedIn } from '../record/record.store.ts';
 import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../record/record.ts';
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
-import { forgettingKey, RUN_MARKERS, runMarkKey, saidKey, type RunMarker } from './run-keys.ts';
+import { type RunMarker } from './run-keys.ts';
 import { runPartNamed } from './run-names.ts';
 import { runPutIfThere } from './rows.store.ts';
 import type { RunPart } from '../run-status/index.ts';
 
 /** The Run door's shape: each method of the run store answering an Effect, a run's id taken as `RunId`. */
 type Shape = DoorOf<RunStore, RunId>;
-
-/**
- * A write that makes its key.
- * @param value The text the key holds.
- */
-export const create = (value: string) => ({ verb: 'create', expected: null, value }) as const;
-
-/**
- * A write that overwrites its key, naming no revision.
- * @param value The text the key holds.
- */
-export const overwrite = (value: string) => ({ verb: 'update', expected: null, value }) as const;
-
-/** A write that deletes its key, naming no revision. */
-export const remove = { verb: 'delete', expected: null, value: '' } as const;
 
 /**
  * A keyspace's refusal of a write the door did not foresee, as a refusal naming its key.
@@ -411,94 +392,3 @@ export function markerMethods(home: string, open: Opened, held: Held) {
     forgetting: forgettingMethods(marking),
   };
 }
-
-/** Where `nemia delete runs` wrote down the engine's tasks of the runs it forgot, `forgetting/<id>.json` each. */
-const forgettingAt = (home: string) => path.join(home, 'forgetting');
-
-/** The marker files a run had beside its record, by the ending its file's name has: what the kind's import reads. */
-const MARKER_ENDINGS = RUN_MARKERS.map((marker) => ({ marker, end: `.${marker}` }));
-
-/**
- * The entries of `runs/` that are no marker, no record, no asks folder and no run's own directory: a name with a `.` in it the import
- * never takes up.
- */
-const strayMarks = (home: string) =>
-  entriesIn(runsDir(home))
-    .filter((entry) => !entry.startsWith('.') && entry.includes('.'))
-    .filter((entry) => !entry.endsWith('.json') && !entry.endsWith('.asks') && !entry.endsWith('.said'))
-    .filter((entry) => !MARKER_ENDINGS.some(({ end }) => entry.endsWith(end)))
-    .map((entry) => ({
-      entry: path.join(runsDir(home), entry),
-      why: 'a run keeps a file beside its record only as one of its markers (cancelled, pruned, hold, unheld, assignee, unassigned, labels, refresh, released, said)',
-    }));
-
-/**
- * How a marker's file reads as its record: its text, but for the labels, which must be a JSON object of strings for the run to be read
- * labelled by them.
- */
-const markerRead = (marker: RunMarker) => (text: string) =>
-  marker === 'labels' && labelsIn(text) === undefined && text.trim() !== '{}'
-    ? { unreadable: 'it is no JSON object of strings' }
-    : { value: text };
-
-/**
- * The marker files of a store from before the keyspace: each `runs/<id>.<marker>` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`,
- * `unassigned`,
- * `labels`, `refresh`) at `/registry/runmarks/<id>/<marker>`, each word of `runs/<id>.said/<n>.json` at `.../said/<n>`, and each
- * `forgetting/<id>.json`
- * of a run `nemia delete runs` forgot at `/registry/forgetting/<id>`: what the kind's import takes up, in the text each held.
- * A labels file that
- * is no
- * object of strings, a word that is no `{ step, at, text }` and a forgetting file naming another run stay where they are, said in the
- * log, as
- * does each other file beside a run's record (`strays`).
- */
-export const RUN_MARK_FILES: ImportKind = {
-  name: 'run-marks',
-  folders: (home) => [runsDir(home), forgettingAt(home)],
-  files: (home) => [
-    ...MARKER_ENDINGS.flatMap(({ marker, end }) =>
-      namesIn(runsDir(home), end)
-        .filter((id) => id !== '')
-        .map((id) => {
-          const file = path.join(runsDir(home), `${id}${end}`);
-          return { file, key: runMarkKey(id, marker), aside: asideOf(home, file), read: markerRead(marker) };
-        }),
-    ),
-    ...entriesIn(runsDir(home))
-      .filter((entry) => entry.endsWith('.said') && entry !== '.said')
-      .flatMap((entry) => {
-        const id = entry.slice(0, -'.said'.length);
-        return entriesIn(path.join(runsDir(home), entry)).flatMap((name) => {
-          const [, n] = /^(\d+)\.json$/.exec(name) ?? [];
-          if (n === undefined) return [];
-          const file = path.join(runsDir(home), entry, name);
-          return [
-            {
-              file,
-              key: saidKey(id, Number(n)),
-              aside: asideOf(home, file),
-              read: (text: string) =>
-                isSaid(text) ? { value: text } : { unreadable: 'it is no word kept for a step ({ step, at, text })' },
-            },
-          ];
-        });
-      }),
-    ...entriesIn(forgettingAt(home))
-      .filter((entry) => entry.endsWith('.json') && !entry.startsWith('.'))
-      .map((entry) => {
-        const id = entry.slice(0, -'.json'.length);
-        const file = path.join(forgettingAt(home), entry);
-        return {
-          file,
-          key: forgettingKey(id),
-          aside: asideOf(home, file),
-          read: (text: string) => {
-            const marker = Option.getOrUndefined(forgettingIn(text));
-            return marker !== undefined && marker.run === id ? { value: text } : { unreadable: 'it is no marker of its run' };
-          },
-        };
-      }),
-  ],
-  strays: strayMarks,
-};

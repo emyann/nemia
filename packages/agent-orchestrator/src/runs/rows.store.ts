@@ -7,8 +7,8 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
-import { isDocTable, tableRowOf } from '../keyspace/index.ts';
-import { runKey, runStatusKey } from './run-keys.ts';
+import { tableKeyOf, tableRowOf } from '../keyspace/index.ts';
+import { runStatusKey } from './run-keys.ts';
 import { runWriteMoves, type RunPart } from '../run-status/index.ts';
 
 /** The namespace every run's row is in: runs are cluster-scoped, their own namespace a column of the row. */
@@ -28,24 +28,26 @@ export const runRow = (tx: RowReads, id: string) =>
     (rows) => rows[0],
   );
 
-/** The record at `key`, read from the table that holds it where a doc table does (the frozen store's), else from Kine's table. */
-const held = (tx: KeyTxn, key: string) => {
-  const at = tableRowOf(key);
-  return at !== undefined && isDocTable(at.table) ? tx.docGet(key) : tx.get(key);
-};
-
 /**
- * The keys the frozen records a run's record names are at, which a live run keeps (`kine_pointers`): each must be live, and is
- * pointed to.
+ * The frozen records a run's record names, which a live run keeps (`run_frozen`): each must be there, and is named by one row.
+ * @param tx The transaction.
+ * @param id The run's id.
+ * @param points The keys of the frozen records.
  */
 const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
   Effect.gen(function* () {
     const targets = [...new Set(points)];
     for (const target of targets)
-      if ((yield* held(tx, target)) === undefined)
-        return yield* new KeyRefused({ refusal: 'dangling', key: runKey(id), at: null, pointer: target });
-    yield* tx.rows.run('DELETE FROM kine_pointers WHERE name = ?', [runKey(id)]);
-    for (const target of targets) yield* tx.rows.run('INSERT INTO kine_pointers (name, target) VALUES (?, ?)', [runKey(id), target]);
+      if ((yield* tx.docGet(target)) === undefined)
+        return yield* new KeyRefused({ refusal: 'dangling', key: tableKeyOf('runs', NAMESPACE, id), at: null, pointer: target });
+    yield* tx.rows.run('DELETE FROM run_frozen WHERE run_namespace = ? AND run = ?', [NAMESPACE, id]);
+    for (const target of targets)
+      yield* tx.rows.run('INSERT INTO run_frozen (run_namespace, run, frozen_namespace, frozen) VALUES (?, ?, ?, ?)', [
+        NAMESPACE,
+        id,
+        NAMESPACE,
+        tableRowOf(target)?.name ?? target,
+      ]);
   });
 
 /**
@@ -93,7 +95,7 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
 
 /**
  * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, the claims it holds as a parent and the one its
- * parent holds on it, its labels and the pointers of its record. The rows that hang from an id with no row of its own go too (the asks
+ * parent holds on it, its labels and the frozen records it names. The rows that hang from an id with no row of its own go too (the asks
  * and words a run left behind); false where there was no row of the run itself.
  * @param tx The transaction.
  * @param id The run's id.
@@ -106,7 +108,7 @@ export const runRemoved = (tx: KeyTxn, id: string) =>
     yield* tx.rows.run('DELETE FROM run_said WHERE run = ?', [id]);
     yield* tx.rows.run('DELETE FROM run_children WHERE parent = ? OR child = ?', [id, id]);
     yield* tx.rows.run("DELETE FROM labels WHERE kind = 'runs' AND namespace = ? AND name = ?", [NAMESPACE, id]);
-    yield* tx.rows.run('DELETE FROM kine_pointers WHERE name = ?', [runKey(id)]);
+    yield* tx.rows.run('DELETE FROM run_frozen WHERE run_namespace = ? AND run = ?', [NAMESPACE, id]);
     return there;
   });
 

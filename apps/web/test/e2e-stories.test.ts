@@ -18,6 +18,7 @@ import { approvedName, candidatesOf, handCandidates, handChanged, picturesOf } f
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
 const CHANGED = path.join(import.meta.dirname, 'e2e', 'stories', 'changed.ts');
+import { refusesCandidates } from './e2e/stories/pinned.ts';
 const PINNED = path.join(import.meta.dirname, 'e2e', 'stories', 'pinned.ts');
 
 /** Writes `files` under `root`, each by its path from it. */
@@ -415,4 +416,10 @@ test('a candidate the tree holds is listed by name and handed beside the approve
 test('REFUSED: --update, which no run takes any more, exit 2, before any story runs', () => {
   const ran = spawnSync(process.execPath, [PINNED, '--update'], { encoding: 'utf8' });
   assert.equal(ran.status, 2);
+});
+
+test("REFUSED: --candidates anywhere but the pinned place, which would draw the machine's pictures", () => {
+  assert.equal(refusesCandidates(true, 'this is macOS, not Ubuntu 24.04'), true);
+  assert.equal(refusesCandidates(true, undefined), false);
+  assert.equal(refusesCandidates(false, 'this is macOS, not Ubuntu 24.04'), false);
 });

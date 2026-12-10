@@ -65,6 +65,13 @@ const candidatesHeld = () => {
     .sort();
 };
 
+/**
+ * Whether a run is refused for asking to draw candidates off the pinned place, where a picture would be the machine's.
+ * @param candidates Whether the run asks for `--candidates`.
+ * @param why Why this machine is not the pinned place, or nothing where it is (`unpinnedBecause`).
+ */
+export const refusesCandidates = (candidates: boolean, why: string | undefined) => candidates && why !== undefined;
+
 /** What a run of the stories does where it stands: compares, runs with no comparison, or refuses. */
 type PlaceVerdict = 'compare' | 'uncompared' | 'refused';
 
@@ -109,7 +116,7 @@ function run() {
     );
     process.exit(2);
   }
-  if (candidates && why) {
+  if (refusesCandidates(candidates, why)) {
     console.error(
       `stories: no candidate is drawn here, since ${why}: draw them on the pinned place, Ubuntu ${SYSTEM.version} with the lockfile's Chromium`,
     );

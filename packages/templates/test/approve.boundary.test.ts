@@ -41,7 +41,16 @@ function placed() {
 function approve(at: ReturnType<typeof placed>, names: string[], args: string[]) {
   const closeout = path.join(at.aside, 'closeout.json');
   const answer = path.join(at.aside, 'answer.json');
-  fs.writeFileSync(closeout, JSON.stringify({ output: { approved: names.map((candidate) => ({ candidate, replaces: 'x' })) } }));
+  fs.writeFileSync(
+    closeout,
+    JSON.stringify({
+      apiVersion: 'nemia/v1',
+      outcome: 'done',
+      summary: 'passed',
+      body: null,
+      approved: names.map((candidate) => ({ candidate, replaces: 'x' })),
+    }),
+  );
   const ran = spawnSync(process.execPath, [SCRIPT, ...args], {
     cwd: at.repo,
     env: {
@@ -98,6 +107,24 @@ test('a command that exits 1 fails the node with no commit', () => {
   const before = commits(at.repo);
   assert.equal(approve(at, NAMES, ['--github', 'false', '--command', 'false']).code, 1);
   assert.equal(commits(at.repo), before);
+});
+
+test("a closeout that is not JSON is a person's refusal and the command is not run", () => {
+  const at = placed();
+  const ran = spawnSync(process.execPath, [SCRIPT, '--github', 'false', '--command', at.command], {
+    cwd: at.repo,
+    env: { PATH: process.env.PATH ?? '', HOME: at.repo, WF_CLOSEOUT: path.join(at.aside, 'closeout.json') },
+    encoding: 'utf8',
+  });
+  fs.writeFileSync(path.join(at.aside, 'closeout.json'), 'not json');
+  const again = spawnSync(process.execPath, [SCRIPT, '--github', 'false', '--command', at.command], {
+    cwd: at.repo,
+    env: { PATH: process.env.PATH ?? '', HOME: at.repo, WF_CLOSEOUT: path.join(at.aside, 'closeout.json') },
+    encoding: 'utf8',
+  });
+  assert.equal(ran.status, PERSONS, 'no closeout');
+  assert.equal(again.status, PERSONS);
+  assert.equal(fs.existsSync(at.record), false);
 });
 
 test("a dirty workspace is a person's refusal and the command is not run", () => {

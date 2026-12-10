@@ -179,7 +179,7 @@ const CANDIDATE_PICTURES = `${BOARD}/${CANDIDATES}/`;
 
 /**
  * The name a picture goes by, from its path from the workspace root: its story's id, `-light` after it for a canary's light picture; none
- * for a path that is none of `folder`'s.
+ * for a path that is none of `dir`'s.
  * @param dir The pictures' folder, from the workspace root, a slash last.
  * @param file A path from the workspace root.
  */

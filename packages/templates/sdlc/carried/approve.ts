@@ -6,9 +6,9 @@
  * file it answers in (`WF_ANSWER`).
  *
  * A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a
- * snapshot), which the step may not write over. Review's closeout names each it approves, `output.approved[].candidate`, a path
- * from the workspace's root. The command is the factory's `approveCommand`, run through the shell with each of those paths
- * single-quoted after it, and run even where review named none, so a candidate left unnamed is refused by it. Where it exits
+ * snapshot), which the step may not write over. Review's closeout names each it approves, `approved[].candidate`, a path from the
+ * workspace's root, at the closeout's top, as a command node reads it flat. The command is the factory's `approveCommand`, run through
+ * the shell with each of those paths single-quoted after it, and run even where review named none, so a candidate left unnamed is refused by it. Where it exits
  * non-zero this exits 1: the node fails and the run waits on a person. Where it changes nothing, nothing is committed.
  *
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
@@ -25,17 +25,19 @@ import { spawnSync } from 'node:child_process';
 import { PERSONS_EXIT, Refusal, git, run } from './exec.ts';
 
 /**
- * The paths review named, from its closeout's text: each `candidate` of `output.approved`; none where it names none.
+ * The paths review named, from its closeout's text: each `candidate` of the top-level `approved`; none where it names none.
  * @param text The closeout's JSON.
  */
 export function namedIn(text: string) {
-  let closeout: { output?: { approved?: { candidate?: unknown }[] } };
+  let closeout: { approved?: { candidate?: unknown }[] };
   try {
     closeout = JSON.parse(text) as typeof closeout;
   } catch {
-    throw new Refusal(`the parent's closeout (WF_CLOSEOUT) is not JSON: run the review step again, \`nemia retry\``);
+    throw new Refusal(`the parent's closeout (WF_CLOSEOUT) is not JSON: run the review step again, \`nemia retry\``, {
+      cause: PERSONS_EXIT,
+    });
   }
-  return (closeout.output?.approved ?? []).flatMap((one) => (typeof one.candidate === 'string' ? [one.candidate] : []));
+  return (closeout.approved ?? []).flatMap((one) => (typeof one.candidate === 'string' ? [one.candidate] : []));
 }
 
 /**

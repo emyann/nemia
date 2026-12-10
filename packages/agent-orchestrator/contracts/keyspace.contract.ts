@@ -283,8 +283,15 @@ export type SchemaDueOf = Implementation<typeof schemaDueSpec>;
  */
 export type FileSpace = { readonly size: number; readonly free: number };
 
+/**
+ * The largest file the rebuild's rule is asked of, in bytes: a petabyte, far past any SQLite file a store holds. Under it four times
+ * the free space is still a whole number a double holds exactly, so the laws that compare a quarter of the file are proved, not bounded.
+ */
+const LARGEST_FILE = 1_000_000_000_000_000;
+
 const shrinkDueSpec = spec<(file: FileSpace, floor: number) => boolean>({
-  requires: ({ input: [file, floor] }) => whole(file.size) && whole(file.free) && file.free <= file.size && whole(floor) && floor >= 1,
+  requires: ({ input: [file, floor] }) =>
+    whole(file.size) && file.size <= LARGEST_FILE && whole(file.free) && file.free <= file.size && whole(floor) && floor >= 1,
   ensures: {
     notBelowTheFloor: {
       description: 'The file is not rebuilt for less free space than the floor: a rebuild costs more than it gives back',

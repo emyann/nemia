@@ -39,7 +39,7 @@ export type Ran = {
   code: number | null;
   out: string;
   err: string;
-  written: { run: string; step: string; name: string; status: string; message: string; tried: string }[];
+  written: { run: string; step: string; name: string; status: string; message: string; tried: string; unblock: string | null }[];
   calls: Called[];
 };
 
@@ -157,6 +157,7 @@ export function pass(runs: unknown[], rules: readonly Rule[], flags: Flags = {},
       status: at('--status'),
       message: at('--message'),
       tried: at('--try'),
+      unblock: argv.includes('--unblock') ? at('--unblock') : null,
     };
   });
   return { code: ran.status, out: ran.stdout, err: ran.stderr, written, calls: stub.calls(), gh: stub } satisfies Ran & { gh: Gh };

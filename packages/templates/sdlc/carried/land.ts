@@ -28,7 +28,9 @@
  * slot is read from
  * the conditions the api serves, a merge from GitHub or git, a landing a stopped program left staged from the checkout's `MERGE_HEAD`: a
  * pull request already merged, by this program before a restart or by a person, reads as landed, and nothing lands twice. A condition
- * written True or False for the try is never written again, so a person can write one by hand (`nemia condition`). A read that fails for
+ * written True or False for the try is never written again, so a person can write one by hand (`nemia condition`). Each False says
+ * who unblocks it (`--unblock`): `recheck` for a ci at the head only cancelled, which CI runs again; `person` for every other, since a
+ * land step is a wait node no try of it mends. A read that fails for
  * a run is said on stderr and the pass goes on. Each False names what a person does, or the `nemia retry <run> land --recheck` that
  * makes the step's next try.
  */
@@ -82,8 +84,17 @@ type ServedRun = {
   status: { startedAt: string | null; steps: ServedStep[] };
 };
 
-/** What the program writes of a condition: its status and the words with it. */
-type Written = { status: 'True' | 'False' | 'Unknown'; message: string };
+/**
+ * Who unblocks a False, written with it (`nemia condition --unblock`): `recheck`, CI is due again, so the check is run again; `person`, no
+ * step can mend it. A land step is a wait node with no session, so even a False that is the change's own is a person's: no try mends it.
+ */
+type Unblock = 'recheck' | 'person';
+
+/** What the program writes of a condition: its status and the words with it, and with a False who unblocks it. */
+type Written = { status: 'True' | 'Unknown'; message: string } | { status: 'False'; message: string; unblock: Unblock };
+
+/** The False of a refusal no step can mend: `message`, unblocked by a person. */
+const personal = (message: string) => ({ status: 'False' as const, message, unblock: 'person' as const });
 
 /** What the program was started with. */
 type Given = { github: boolean; check: string; refresh: string; derives: string; install: string; localCheck: string };
@@ -151,6 +162,7 @@ function write(id: string, step: ServedStep, served: ServedCheck, name: string, 
     written.message,
     '--try',
     String(tried),
+    ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
   ]);
   if (ran.status !== 0) throw new Unread(`\`nemia condition ${id} ${step.name} ${name}\` failed: ${ran.err}`);
   process.stdout.write(`nemia land: ${id} ${step.name} ${name}: ${written.status} for try ${tried}\n`);
@@ -251,10 +263,9 @@ function turnOf(served: ServedRun, waiting: ServedCheck, given: Given, holder: s
         : `no open pull request has a branch of \`wf/${r.id}/\` as its head: the implement step opens it`,
     };
   if (act === 'refuse')
-    return {
-      status: 'False' as const,
-      message: `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
-    };
+    return personal(
+      `${('why' in r.found ? r.found.why : r.ownNot) ?? "the pull request is not the run's own"}. Nothing is merged.\n${retryLine(r.id)}`,
+    );
   const pr = r.pr!;
   return broughtUp(
     r,
@@ -296,7 +307,7 @@ function broughtUp<S extends 'True' | 'Unknown'>(
     return { status, message: said(head) };
   } catch (err) {
     if (!(err instanceof Refusal)) throw err;
-    return { status: 'False' as const, message: err.message };
+    return personal(err.message);
   }
 }
 
@@ -317,26 +328,36 @@ function mergedOn(served: ServedRun, pr: Pr, onto: string) {
     said.body,
   ]);
   if (merged.status !== 0)
-    return {
-      status: 'False' as const,
-      message: `GitHub declined to merge #${pr.number} at ${short(pr.headRefOid)}: ${merged.err}\nNothing landed. Read ${pr.url}.\n${retryLine(id)}`,
-    };
+    return personal(
+      `GitHub declined to merge #${pr.number} at ${short(pr.headRefOid)}: ${merged.err}\nNothing landed. Read ${pr.url}.\n${retryLine(id)}`,
+    );
   return {
     status: 'True' as const,
     message: `#${pr.number} merged at ${short(pr.headRefOid)} with a merge commit: ${pr.url}. ${forwarded(served.spec.repo, onto)}`,
   };
 }
 
-/** What `landed` refused, in words: what a person answers before the retry. */
-function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string }, left: ReturnType<typeof leftOut>) {
-  if (r.found.pull === 'other') return 'why' in r.found ? r.found.why : 'the run has several pull requests';
+/**
+ * What `landed` refused, in words, and who unblocks it: a person answers the words before the retry, but for a ci only cancelled, which a
+ * recheck reads again once CI ran it again.
+ */
+function whyNot(r: ReturnType<typeof readGithub>, ci: { words: string; cancelled: boolean }, left: ReturnType<typeof leftOut>) {
+  const person = (why: string) => ({ why, unblock: 'person' as Unblock });
+  if (r.found.pull === 'other') return person('why' in r.found ? r.found.why : 'the run has several pull requests');
   if (r.found.pull === 'merged')
-    return `the merge of #${r.pr?.number} leaves out ${withCommits(left)}, commits whose patch it does not hold`;
-  if (!r.pr) return 'no pull request of the run is open';
-  if (r.ownNot) return r.ownNot;
+    return person(`the merge of #${r.pr?.number} leaves out ${withCommits(left)}, commits whose patch it does not hold`);
+  if (!r.pr) return person('no pull request of the run is open');
+  if (r.ownNot) return person(r.ownNot);
   if (left.length)
-    return `merging #${r.pr.number} would leave out ${withCommits(left)}, commits whose patch ${short(r.pr.headRefOid)} does not hold: a person merges them into \`${r.pr.headRefName}\` and pushes it`;
-  return `${ci.words}, and only a green pull request lands: a person fixes what it names on \`${r.pr.headRefName}\``;
+    return person(
+      `merging #${r.pr.number} would leave out ${withCommits(left)}, commits whose patch ${short(r.pr.headRefOid)} does not hold: a person merges them into \`${r.pr.headRefName}\` and pushes it`,
+    );
+  if (ci.cancelled)
+    return {
+      why: `${ci.words}, and only a green pull request lands: CI runs it again, at ${r.pr.url}/checks, and a recheck reads it`,
+      unblock: 'recheck' as Unblock,
+    };
+  return person(`${ci.words}, and only a green pull request lands: a person fixes what it names on \`${r.pr.headRefName}\``);
 }
 
 /** What `landed` waits on, in words, at the run's own head. */
@@ -363,7 +384,7 @@ function readLanded(served: ServedRun, given: Given) {
   const pushing = pr !== undefined && !merged && !r.ours && pushedPast(pr, r.named);
   const judge = pr !== undefined && !merged && r.ours && left.length === 0;
   const current = !judge || !lacksBase(r.onto, pr.headRefOid, retryLine(r.id));
-  const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge' };
+  const ci = judge && current ? ciAt(pr, given.check) : { ci: 'pending' as const, words: 'there is no head to judge', cancelled: false };
   return { r, head, left, mergeable, pushing, ci, current };
 }
 
@@ -400,7 +421,8 @@ function landedOn(served: ServedRun, waiting: ServedCheck, given: Given, due: bo
     );
   }
   if (act === 'merge') return mergedOn(served, r.pr!, r.onto);
-  return { status: 'False' as const, message: `${whyNot(r, ci, left)}. Nothing is merged.\n${retryLine(r.id)}` };
+  const not = whyNot(r, ci, left);
+  return { status: 'False' as const, message: `${not.why}. Nothing is merged.\n${retryLine(r.id)}`, unblock: not.unblock };
 }
 
 /** The repository's checkout read as the local landing needs it: ready, holding a merge of this run's, or a person's. */
@@ -453,6 +475,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
   if (run('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], repo).status !== 0)
     return {
       status: 'False' as const,
+      unblock: 'person' as const,
       message: `\`git merge\` of ${named.map((it) => it.branch).join(', ')} did not start in ${repo}: ${staged.err}\nNothing is merged.\n${retryLine(id)}`,
     };
   const conflicts = run('git', ['diff', '--name-only', '--diff-filter=U'], repo).out.trim();
@@ -460,6 +483,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
     taken(repo);
     return {
       status: 'False' as const,
+      unblock: 'person' as const,
       message: `merging the run's result into \`${onto}\` conflicts in ${conflicts.split('\n').join(', ') || 'a path'}: the base moved under the work, and a person merges \`${onto}\` into the run's branch and resolves it. The merge is taken back.\n${retryLine(id)}`,
     };
   }
@@ -469,6 +493,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
       taken(repo);
       return {
         status: 'False' as const,
+        unblock: 'person' as const,
         message: `the local check (\`${given.localCheck}\`) ${checked.status === null ? 'did not finish' : `exited ${checked.status}`} on the merged tree, which is taken back; \`${onto}\` is as it was. It said:\n${checked.said}\nA person fixes what it names on the branch.\n${retryLine(id)}`,
       };
     }
@@ -479,6 +504,7 @@ function mergedHere(served: ServedRun, repo: string, onto: string, named: readon
     taken(repo);
     return {
       status: 'False' as const,
+      unblock: 'person' as const,
       message: `\`git commit\` failed in ${repo}: ${made.err}\nThe merge is taken back.\n${retryLine(id)}`,
     };
   }

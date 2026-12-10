@@ -1,0 +1,134 @@
+/**
+ * sdlc's landing program on a base with a merge queue (`sdlc/carried/land.ts`), one pass (`--once`) at a time over a fixture of runs
+ * against the stub `gh` (`test/land.ts`, `test/origin.ts`), whose GraphQL answers the queue read and the enqueue. The pure decisions are
+ * proved by `contracts/land-write.contract.ts`; here is only that the program reads the queue and the branch from the world and acts on
+ * them: a pair of runs queued in parallel with no push and no serial CI run each, then merged, an entry GitHub removed read back as False
+ * with its reason, runs that change a derived path still taking the one slot, and a queue that squashes refused. The landing on a base
+ * with no queue is `land.boundary.test.ts`'s.
+ *
+ * Its subject is a spawned script, git and `gh`: a boundary file.
+ */
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { gitIn, tip } from './origin.ts';
+import { BASE_RULE, type World, asked, enqueued, listed, pass, queueRead, resultOf, served, world } from './land.ts';
+
+/** `gh pr view`'s answer for the checks: `ci` green at every head. */
+const GREEN = {
+  when: 'statusCheckRollup',
+  out: JSON.stringify({ statusCheckRollup: [{ name: 'ci', status: 'COMPLETED', conclusion: 'SUCCESS' }] }),
+};
+
+/** A served run of the world `w`, started at `at`, its land step on `land`. */
+const run = (w: World, id: string, at: string, land: Parameters<typeof served>[1]['land'] = {}) =>
+  served(id, { repo: w.repo, workspace: w.runs[id].run, startedAt: `2026-12-10T10:${at}:00Z`, land });
+
+/** The pull requests of the runs, numbered from 7 in the order given, each open at its branch's tip. */
+const pulls = (w: World, ids: string[]) => JSON.stringify(ids.map((id, i) => listed(id, w.runs[id].tip, 'MERGEABLE', { number: 7 + i })));
+
+/** The turn given to a run with no slot, and `ci` passed: where a land step stands when it is due for `landed`. */
+const TURNED = { turn: { status: 'True' as const, reason: 'Parallel' }, ci: { status: 'True' as const } };
+
+/** The enqueue calls of a pass, each the head it carried. */
+const enqueues = (calls: ReturnType<typeof pass>['calls']) =>
+  asked(calls, 'api', 'graphql')
+    .filter((call) => call.argv.join(' ').includes('enqueuePullRequest'))
+    .map((call) => call.argv.find((word) => word.startsWith('head='))?.slice('head='.length));
+
+/** What each write of a pass was: its run, condition, status and reason. */
+const summary = (r: ReturnType<typeof pass>) => r.written.map((it) => [it.run, it.name, it.status, it.reason]);
+
+/** The merge commit GitHub's queue would have made of `id`'s branch: made on the base here, the pull request answered MERGED with it. */
+function mergedBy(w: World, id: string) {
+  gitIn(w.repo, 'merge', '-q', '--no-ff', '-m', 'Merge the pull request', w.runs[id].tip);
+  return gitIn(w.repo, 'rev-parse', 'HEAD').trim();
+}
+
+test('two runs on a queued base are given the turn together, queued with no push, and read as landed once GitHub merges them', () => {
+  const w = world('clean', ['r-1', 'r-2']);
+  const rules = [BASE_RULE, GREEN, queueRead(7), queueRead(8), enqueued(7), enqueued(8)];
+  const open = { when: 'pr list', out: pulls(w, ['r-1', 'r-2']) };
+  const runs = (land = {}) => [run(w, 'r-1', '00', land), run(w, 'r-2', '05', land)];
+  const config = { derives: 'never.json', refresh: 'false' };
+
+  const turned = pass(runs(), [...rules, open], config);
+  assert.equal(turned.code, 0, turned.err);
+  assert.deepEqual(summary(turned), [
+    ['r-1', 'turn', 'True', 'Parallel'],
+    ['r-2', 'turn', 'True', 'Parallel'],
+  ]);
+
+  const queued = pass(runs(TURNED), [...rules, open], config);
+  assert.equal(queued.code, 0, queued.err);
+  assert.deepEqual(summary(queued), [
+    ['r-1', 'landed', 'Unknown', 'Queued'],
+    ['r-2', 'landed', 'Unknown', 'Queued'],
+  ]);
+  assert.deepEqual(enqueues(queued.calls), [w.runs['r-1'].tip, w.runs['r-2'].tip], 'each queued at its own head');
+  assert.equal(asked(queued.calls, 'pr', 'merge').length, 0, 'the program merges nothing past the queue');
+  for (const id of ['r-1', 'r-2']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed: no serial ci run`);
+
+  const waiting = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'Queued' } };
+  const merged = ['r-1', 'r-2'].map((id, i) =>
+    listed(id, w.runs[id].tip, 'MERGEABLE', { number: 7 + i, state: 'MERGED', mergeCommit: { oid: mergedBy(w, id) } }),
+  );
+  const landed = pass(runs(waiting), [...rules, { when: 'pr list', out: JSON.stringify(merged) }], config);
+  assert.equal(landed.code, 0, landed.err);
+  assert.deepEqual(summary(landed), [
+    ['r-1', 'landed', 'True', 'Merged'],
+    ['r-2', 'landed', 'True', 'Merged'],
+  ]);
+  assert.equal(enqueues(landed.calls).length, 0, 'nothing is queued twice');
+});
+
+test('a queued run waits with its place, and an entry GitHub removed is False with its reason and the retry line, queued again only by a retry', () => {
+  const w = world('clean');
+  const open = { when: 'pr list', out: pulls(w, ['r-1']) };
+  const base = [BASE_RULE, GREEN, open, enqueued(7)];
+  const waiting = { ...TURNED, landed: { status: 'Unknown' as const, reason: 'Queued' } };
+
+  const placed = pass([run(w, 'r-1', '00', waiting)], [...base, queueRead(7, { entry: { position: 2, state: 'AWAITING_CHECKS' } })]);
+  assert.deepEqual(summary(placed), [['r-1', 'landed', 'Unknown', 'Testing']], placed.err);
+  assert.ok(placed.written[0].message.includes('position 2'), placed.written[0].message);
+
+  const why = 'The merge group failed required status checks';
+  const removed = [...base, queueRead(7, { removed: why })];
+  const ejected = pass([run(w, 'r-1', '00', waiting)], removed);
+  assert.deepEqual(summary(ejected), [['r-1', 'landed', 'False', 'Ejected']], ejected.err);
+  assert.equal(ejected.written[0].unblock, 'person');
+  assert.ok(ejected.written[0].message.includes(why), ejected.written[0].message);
+  assert.ok(ejected.written[0].message.includes('nemia retry r-1 land --recheck'), ejected.written[0].message);
+  assert.equal(enqueues(ejected.calls).length, 0, 'an ejected entry is not queued again');
+
+  const retried = pass([run(w, 'r-1', '00', TURNED)], removed);
+  assert.deepEqual(summary(retried), [['r-1', 'landed', 'Unknown', 'Queued']], retried.err);
+  assert.deepEqual(enqueues(retried.calls), [w.runs['r-1'].tip], 'a new try queues the pull request again');
+});
+
+test('on a queued base only a run that changes a derived path takes the slot, and it is brought up to the base; the others take none', () => {
+  const w = world('clean', ['r-1', 'r-2', 'r-3']);
+  const ids = ['r-1', 'r-2', 'r-3'];
+  const rules = [BASE_RULE, { when: 'pr list', out: pulls(w, ids) }, ...[7, 8, 9].map((n) => queueRead(n))];
+  const r = pass(
+    ids.map((id, i) => run(w, id, `0${i}`)),
+    rules,
+    { derives: 'r-1.ts r-2.ts' },
+  );
+  assert.equal(r.code, 0, r.err);
+  assert.deepEqual(summary(r), [
+    ['r-1', 'turn', 'True', 'Refreshed'],
+    ['r-2', 'turn', 'Unknown', 'Behind'],
+    ['r-3', 'turn', 'True', 'Parallel'],
+  ]);
+  assert.notEqual(tip(w.bare, resultOf('r-1')), w.runs['r-1'].tip, 'the run with the slot is brought up to the base and pushed');
+  for (const id of ['r-2', 'r-3']) assert.equal(tip(w.bare, resultOf(id)), w.runs[id].tip, `${id} is not pushed`);
+});
+
+test('a queue that squashes is refused with its setting named, and nothing is queued', () => {
+  const w = world('clean');
+  const rules = [BASE_RULE, GREEN, { when: 'pr list', out: pulls(w, ['r-1']) }, queueRead(7, { method: 'SQUASH' }), enqueued(7)];
+  const r = pass([run(w, 'r-1', '00', TURNED)], rules);
+  assert.deepEqual(summary(r), [['r-1', 'landed', 'False', 'QueueMergeMethod']], r.err);
+  assert.ok(r.written[0].message.includes('merge method'), r.written[0].message);
+  assert.equal(enqueues(r.calls).length, 0);
+});

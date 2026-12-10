@@ -8,7 +8,7 @@
  * the folder the process is in, which the program sets to the run's worktree, where `gh` resolves the repository.
  */
 import { PASSED, declaresCi, latest, pending, verdict } from './ci-log.ts';
-import type { HeadCi } from './land-write.ts';
+import type { HeadCi, Queue } from './land-write.ts';
 import { Refusal, git, noGh, run } from './exec.ts';
 
 /** The one `mergeable` GitHub gives a pull request that can be merged now; `CONFLICTING` and `UNKNOWN` are not. */
@@ -180,4 +180,97 @@ export function ciAt(pr: Pr, check: string) {
       `\`${check}\` for #${pr.number} is still ${unpassed.map((entry) => (entry.status ?? entry.state ?? '').toLowerCase()).join(', ')} at ${at}`,
     );
   return said('green', `\`${check}\` passed at ${at}`);
+}
+
+/**
+ * The pull request and its place in the base's merge queue, as `PullRequest.mergeQueue`, `mergeQueueEntry` and the merge-queue events
+ * of its timeline give them.
+ */
+export type Queued = {
+  /** The pull request's GraphQL id, which `enqueuePullRequest` takes as `pullRequestId`. */
+  id: string;
+  queue: Queue;
+  entry: {
+    position: number;
+    state: 'QUEUED' | 'AWAITING_CHECKS' | 'MERGEABLE' | 'LOCKED' | 'UNMERGEABLE';
+    estimatedTimeToMerge: number | null;
+  } | null;
+  /** The pull request's latest merge-queue event is its removal, with the reason GitHub gave (a free string), or none. */
+  removed: { reason: string | null } | null;
+};
+
+/**
+ * The query of `queueOf`: GitHub's GraphQL `PullRequest.mergeQueue` (null where the base has no queue) with its
+ * `configuration.mergeMethod`,
+ * `mergeQueueEntry` (`position`, `state`, `estimatedTimeToMerge`) and the last of `ADDED_TO_MERGE_QUEUE_EVENT` and
+ * `REMOVED_FROM_MERGE_QUEUE_EVENT` of its `timelineItems`, whose removal has a `reason`.
+ */
+const QUEUE_QUERY = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      id
+      mergeQueue { configuration { mergeMethod } }
+      mergeQueueEntry { position state estimatedTimeToMerge }
+      timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+        nodes { __typename ... on RemovedFromMergeQueueEvent { reason } }
+      }
+    }
+  }
+}`;
+
+/**
+ * Whether the base of pull request `number` has a merge queue and how it merges, where the pull request stands in it, and whether
+ * GitHub last removed it from it: one read of GitHub's GraphQL, in the repository of the folder the process is in. Refuses where the
+ * read fails or answers no pull request.
+ * @param number The pull request's number.
+ */
+export function queueOf(number: number) {
+  const text = gh('api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, '-f', `query=${QUEUE_QUERY}`);
+  const asked = parsed<{
+    data?: {
+      repository?: {
+        pullRequest?: {
+          id: string;
+          mergeQueue: { configuration?: { mergeMethod?: string } } | null;
+          mergeQueueEntry: Queued['entry'];
+          timelineItems?: { nodes?: ({ __typename?: string; reason?: string | null } | null)[] };
+        } | null;
+      } | null;
+    };
+  }>(`the merge queue of #${number}`, text).data?.repository?.pullRequest;
+  if (!asked) throw new Refusal(`GitHub's GraphQL answered no pull request #${number}: ${text.slice(0, 200)}`);
+  const last = asked.timelineItems?.nodes?.[0];
+  const queue: Queue = asked.mergeQueue === null ? 'none' : asked.mergeQueue.configuration?.mergeMethod === 'MERGE' ? 'merge' : 'other';
+  return {
+    id: asked.id,
+    queue,
+    entry: asked.mergeQueueEntry ?? null,
+    removed: last?.__typename === 'RemovedFromMergeQueueEvent' ? { reason: last.reason ?? null } : null,
+  } satisfies Queued;
+}
+
+/**
+ * Whether `head` changes a path the factory derives since it forked from the base as the remote has it now, after a fetch: where two
+ * such runs would meet in the derived files of one merge group. False where `derives` names no path.
+ * @param onto The base branch.
+ * @param head The commit of the run's branch.
+ * @param derives The paths the factory derives (`--derives`), separated by whitespace, each a glob.
+ */
+export function derivesOf(onto: string, head: string, derives: string) {
+  const paths = derives.split(/\s+/).filter(Boolean);
+  if (paths.length === 0) return false;
+  const fetched = run('git', ['fetch', 'origin']);
+  if (fetched.status !== 0)
+    throw new Refusal(`\`git fetch origin\` failed, so the base this landing forks from is unknown: ${fetched.err}`);
+  const fork = git(`where ${head.slice(0, 12)} forked from ${onto}`, 'merge-base', `origin/${onto}`, head);
+  const changed = git(
+    `what ${head.slice(0, 12)} changed since ${fork.slice(0, 12)}`,
+    'diff',
+    '--name-only',
+    fork,
+    head,
+    '--',
+    ...paths.map((it) => `:(glob)${it}`),
+  );
+  return changed !== '';
 }

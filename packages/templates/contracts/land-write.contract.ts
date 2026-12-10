@@ -169,6 +169,13 @@ const unserialized = (r: TurnRead) => r.queue && !r.derives;
 /** The pull request stands in the base's queue: GitHub holds its entry, or the program queued it on this try and GitHub removed nothing. */
 const queued = (r: LandRead) => r.entry || (r.enqueued && !r.removed);
 
+/**
+ * The run's own whole pull request on a base with a queue, out of it, and removed after the program queued it, or red, conflicting or
+ * behind a queue that does not merge.
+ */
+const refusedByTheQueue = (r: LandRead) =>
+  r.queue !== 'none' && wholeOurs(r) && !queued(r) && (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red');
+
 const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
   ensures: {
     nothingBeforeItIsDueOrOnceDecided: {
@@ -179,8 +186,7 @@ const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
       description:
         "The turn is given with the slot exactly where the run's pull request is merged already, or the run is serialized, the slot is free and the run's own open head holds the base: a serialized head that lacks the base is never given the turn as it is, whatever the factory names",
       condition: ({ input: [r], output }) =>
-        (output === 'pass') ===
-        (live(r) && (r.pull === 'merged' || (!unserialized(r) && !r.held && openOurs(r) && !r.lacksBase))),
+        (output === 'pass') === (live(r) && (r.pull === 'merged' || (!unserialized(r) && !r.held && openOurs(r) && !r.lacksBase))),
     },
     givesTheTurnAtOnceToARunTheQueueLandsWithNoDerivedPath: {
       description:
@@ -203,8 +209,7 @@ const turnWriteSpec = spec<(read: TurnRead) => TurnAct>({
       description:
         "False is written exactly where the open pull request is not the run's own at its tip and the run may act on it (it takes no slot, or the slot is free), or the run has several pull requests or one merged other than by a merge commit",
       condition: ({ input: [r], output }) =>
-        (output === 'refuse') ===
-        (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && (unserialized(r) || !r.held)))),
+        (output === 'refuse') === (live(r) && (r.pull === 'other' || (isOpen(r) && !r.ours && (unserialized(r) || !r.held)))),
     },
   },
 });
@@ -253,8 +258,7 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
     bringsUpAHeadTheBaseMovedPastOnlyWithNoQueue: {
       description:
         "The head is brought up to its base again exactly where the base has no merge queue, the run's own whole pull request is open and the base moved past it after the turn: a base that moves while the landing waits costs a CI run, never a person's retry, and a queued landing pays none",
-      condition: ({ input: [r], output }) =>
-        (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current),
+      condition: ({ input: [r], output }) => (output === 'refresh') === (live(r) && r.queue === 'none' && wholeOurs(r) && !r.current),
     },
     waitsForGitHubOrTheQueue: {
       description:
@@ -294,15 +298,11 @@ const landWriteSpec = spec<(read: LandRead) => LandAct>({
             (isOpen(r) && !r.ours && !r.pushing) ||
             (openOurs(r) && r.leftOut) ||
             (r.queue === 'none' && wholeOurs(r) && r.current && r.ci === 'red') ||
-            (r.queue !== 'none' &&
-              wholeOurs(r) &&
-              !queued(r) &&
-              (r.enqueued || r.queue === 'other' || r.pull === 'conflicting' || r.ci === 'red')))),
+            refusedByTheQueue(r))),
     },
     neverMergesOrQueuesTwice: {
       description: 'Nothing is merged or queued where a pull request of the run is merged already, whatever way',
-      condition: ({ input: [r], output }) =>
-        !((output === 'merge' || output === 'enqueue') && (r.pull === 'merged' || r.pull === 'other')),
+      condition: ({ input: [r], output }) => !((output === 'merge' || output === 'enqueue') && (r.pull === 'merged' || r.pull === 'other')),
     },
   },
 });

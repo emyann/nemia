@@ -1,6 +1,8 @@
 /**
- * How sdlc's two programs, `land.ts` and `ci-watch.ts`, follow the factory's runs: one child of `nemia get runs --watch`, the program's
- * clock and the wait for the next pass (`pace.ts` decides when). A line of the child says only that something moved: each pass reads the
+ * How sdlc's two programs, `land.ts` and `ci-watch.ts`, follow the factory's unfinished runs: one child of
+ * `nemia get runs --watch`, the program's clock and the wait for the next pass (`pace.ts` decides when). The watch is narrowed to the
+ * runs the passes read, so it holds on a store whose full list is past the api's answer bound; a run that finishes leaves it as a line
+ * (DELETED). A line of the child says only that something moved: each pass reads the
  * runs afresh, so a missed or repeated line changes nothing a full pass does not set right within one backstop. It imports `pace.ts` and
  * Node's built-ins: the run freezes the carried folder whole.
  */
@@ -13,12 +15,16 @@ export const FLOOR_SECONDS = 5;
 /** The program's own clock in whole milliseconds, which a change of the system's time never moves. */
 const tick = () => Math.round(performance.now());
 
+/** The field selector of the runs the programs follow and pass over: the runs not finished, as argv, spelt once. */
+export const UNFINISHED = ['--field-selector', 'status.state!=finished'] as const;
+
 /** The scope of `nemia get runs` for the factory the program serves: its factory (`$WF_FACTORY`), else every one. */
 export const runsScope = () => (process.env.WF_FACTORY ? ['-n', process.env.WF_FACTORY] : ['-A']);
 
 /**
  * Passes at once, then forever: each pass woken by a line of the runs' watch, at least one floor after the last pass, or full, one
- * backstop after the last full one. The watch is started before each wait where none runs, and again after it ends.
+ * backstop after the last full one. The watch is of the unfinished runs, and is started before each wait where none runs, and again
+ * after it ends.
  * @param tag What a line the program says on stderr starts with.
  * @param backstopSeconds The most seconds from one full pass's beginning to the next's.
  * @param pass One pass, of the kind that began it; it runs synchronously, and a line that comes while it runs wakes the next.
@@ -29,7 +35,7 @@ export async function followRuns(tag: string, backstopSeconds: number, pass: (ki
   let onLine = () => {};
   const start = () => {
     if (child) return;
-    const mine = spawn('nemia', ['get', 'runs', ...runsScope(), '--watch', '-o', 'name'], {
+    const mine = spawn('nemia', ['get', 'runs', ...runsScope(), ...UNFINISHED, '--watch', '-o', 'name'], {
       stdio: ['ignore', 'pipe', 'inherit'],
       env: process.env,
     });

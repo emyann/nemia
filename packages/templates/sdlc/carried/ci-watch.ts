@@ -9,7 +9,8 @@
  *
  * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
  * the factory's runs not finished (`nemia get runs --field-selector
- * status.state!=finished`), and for each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`):
+ * status.state!=finished`, the same set the watch follows), and for each step that is checking and waits on one of the conditions it asks
+ * `conditionDue` (`ci-write.ts`):
  * the condition is read only once every check before it has passed on this try, so a write never speaks of a head the step's checks have
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
  * (`gh`, in the step's workspace) and act on what `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with
@@ -58,7 +59,7 @@ import {
 } from './ci-log.ts';
 import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDue, headWrite, mergeWrite } from './ci-write.ts';
 import { Refusal, run, seconds } from './exec.ts';
-import { followRuns, runsScope } from './follow.ts';
+import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
@@ -881,7 +882,7 @@ function passOver(served: ServedRun, check: string, waits: boolean, given: Given
 
 /** The runs of the factory that are not finished, as the api serves them. */
 function unfinished() {
-  const args = ['get', 'runs', ...runsScope(), '--field-selector', 'status.state!=finished', '-o', 'json'];
+  const args = ['get', 'runs', ...runsScope(), ...UNFINISHED, '-o', 'json'];
   const ran = run('nemia', args);
   if (ran.status !== 0) throw new Unread(`\`nemia ${args.join(' ')}\` failed: ${ran.err}`);
   return parsed<{ items?: ServedRun[] }>("the factory's runs", ran.out).items ?? [];

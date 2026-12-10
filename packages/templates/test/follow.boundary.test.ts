@@ -6,7 +6,9 @@
  * The pure decisions of when a pass begins and what a woken one reads are proved by `contracts/pace.contract.ts`; here is only that the
  * programs hold the clock and the child as it says: a line wakes a pass before the backstop, a quiet watch leaves the backstop alone, and
  * a watch that is refused or ended is started again without the passes stopping; and that a woken pass of `ci-watch.ts` reads GitHub
- * only for a condition nothing is written for yet. A second start of the watch marks the end of the woken pass, which comes before it.
+ * only for a condition nothing is written for yet; and that the watch is narrowed to the runs not finished, as the passes read them
+ * (`--field-selector status.state!=finished`, in the first case's log of the watch's argv). A second start of the watch marks the end of
+ * the woken pass, which comes before it.
  *
  * Its subject is a spawned program and its child: a boundary file.
  */
@@ -21,10 +23,10 @@ import { ghIn, gitIn, type Rule } from './origin.ts';
 const CARRIED = path.join(import.meta.dirname, '..', 'sdlc', 'carried');
 
 /**
- * The stub `nemia`: a `get runs --watch` is logged in `watch.log` and acts as `NEMIA_WATCH` says (`line`: one line, then alive and
- * silent; `quiet`: alive and silent; `refused`: the refusal of an old release, exit 2; `ended`: one line, exit 3); any other `get` is a
- * pass's
- * read, logged in `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in `conditions.log`.
+ * The stub `nemia`: a `get … --watch` (the programs' is `get runs <scope> --field-selector status.state!=finished --watch`) is logged, its
+ * whole argv, in `watch.log` and acts as `NEMIA_WATCH` says (`line`: one line, then alive and silent; `quiet`: alive and silent;
+ * `refused`: the refusal of an old release, exit 2; `ended`: one line, exit 3); any other `get` is a pass's read, logged in
+ * `passes.log` and answered with `NEMIA_RUNS`; any other verb is logged in `conditions.log`.
  */
 const NEMIA = `#!${process.execPath}
 const fs = require('node:fs');
@@ -63,6 +65,7 @@ type Seen = {
   err: () => string;
   reaches: (log: string, count: number) => Promise<void>;
   count: (log: string) => number;
+  first: (log: string) => string;
 };
 
 /**
@@ -105,16 +108,23 @@ async function following(
       check();
     });
   try {
-    await during({ err: () => said, reaches, count: (log) => lines(path.join(dir, log)) });
+    await during({
+      err: () => said,
+      reaches,
+      count: (log) => lines(path.join(dir, log)),
+      first: (log) => fs.readFileSync(path.join(dir, log), 'utf8').split('\n')[0] ?? '',
+    });
   } finally {
     if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
   }
 }
 
 test.each(PROGRAMS)('$name: a line of the watch makes a second pass long before its backstop, with one watch started', async (program) => {
-  await following(program, { NEMIA_WATCH: 'line', [program.backstop]: '600' }, async ({ reaches, count }) => {
+  await following(program, { NEMIA_WATCH: 'line', [program.backstop]: '600' }, async ({ reaches, count, first }) => {
     await reaches('passes.log', 2);
     assert.equal(count('watch.log'), 1);
+    const argv: string[] = JSON.parse(first('watch.log'));
+    assert.equal(argv[argv.indexOf('--field-selector') + 1], 'status.state!=finished');
   });
 });
 

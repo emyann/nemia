@@ -51,6 +51,7 @@ import type { HttpServerRequest } from 'effect/http';
 import {
   actorOf,
   eventKept,
+  feedCursorText,
   latestRelease,
   leaseRelease,
   milestonesNow,
@@ -103,18 +104,18 @@ export const healthOf = (running: Running | undefined) =>
 const selectorsOf = (request: HttpServerRequest.HttpServerRequest) => new URL(request.url, 'http://api').searchParams.getAll('selector');
 
 /**
- * A wait's answer as `GET /api/feed/wait` sends it (`FeedWait`): each line an `Event` named by the byte it starts at, as a page of events
+ * A wait's answer as `GET /api/feed/wait` sends it (`FeedWait`): each line an `Event` named by the cursor of its row, as a page of events
  * builds one (`eventKept`, asked no namespace and no selector: the wait's own selectors already took the line), and the cursor as text.
  */
 const waitSent = ({ ended, lines, cursor }: WaitAnswer) => {
   const kept = eventKept({});
   return {
     ended,
-    lines: lines.flatMap(({ line, from, to }) => {
-      const event = kept(line, from, to);
+    lines: lines.flatMap(({ line, id }) => {
+      const event = kept(line, id);
       return event === undefined ? [] : [event];
     }),
-    cursor: String(cursor),
+    cursor: feedCursorText(cursor),
   };
 };
 

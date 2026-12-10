@@ -31,7 +31,7 @@ import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { decidedOn } from './screens.ts';
-import { readFeed, runWith, tickRun } from '../src/runner.ts';
+import { runWith, tickRun } from '../src/runner.ts';
 
 import { ownDenies } from '../src/workflow/index.ts';
 import { stepPlace } from '../src/workflow.ts';
@@ -41,6 +41,7 @@ import { told, type StartedAnswer } from './typed.ts';
 import type { RunsListed } from '../src/list/list.ts';
 import { RM } from '../src/forget/commands.verb.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-old-store-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_CONCURRENT: undefined, WF_MAX_RUNS: undefined };

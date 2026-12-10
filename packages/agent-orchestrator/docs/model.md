@@ -36,9 +36,8 @@ The diagram below is printed by the code (`src/model/diagram.model.ts`, through 
 - **S6, the subscription and the feed**, landed, each behind a rooted door on the pattern, its files today's. The
   Subscription door (`SubscriptionDoor`, `src/subscription/subscription.store.ts`), by `SubscriptionName`: a subscription put once
   (`wx`, a name taken is `Conflict`) and checked by `Subscription`, its delivery by the model's `Delivery`. The Feed door (`FeedDoor`, `src/feed/feed.store.ts`),
-  append-only: each line appended decoded by `FeedLine`, a cursor read at a line's boundary, the fold's memo its caller's
-  (`emitFeed`). No caller is left on the subscriptions' module spellings (`src/subscription/subscription.store.test.ts` refuses one); those
-  still on the feed's are counted in `test/feed-door.baseline.ts`; the store measured after them is `tools/store-measure/baselines/s6.json`.
+  append-only: each line appended decoded by `FeedLine`, a cursor the id of a row (opaque text outside), the fold's memo its caller's
+  (`emitFeed`). No caller is left on the subscriptions' or the feed's module spellings (`src/subscription/subscription.store.test.ts` refuses one); the store measured after them is `tools/store-measure/baselines/s6.json`.
 - **AgentOnStep** is `StepAgent` in the agents' model: the agent a step is given, and what the step overrides of it, within what the
   agent offers (`Agent.overridable`).
 - **Decision 9**: the place's model names `PlaceKind` (`git` or `folder`, as a step's `place:` says it, and `MountKind` before it), beside
@@ -307,13 +306,13 @@ erDiagram
     TaskId task FK
     list selectors
     number digestEvery
-    FeedCursor from
+    string from
     object scope "optional"
   }
   Delivery {
     SubscriptionName name FK
     object of
-    FeedCursor cursor
+    string cursor
     object since "optional"
   }
   RunLine {

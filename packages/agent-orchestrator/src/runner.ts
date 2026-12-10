@@ -17,7 +17,8 @@
  * What of the I/O never names the engine sits beneath the verbs, and this file re-exports what it exported of them:
  * `record.store.ts` (a run's id, its files' names, a step's check stderr, artifacts and inputs), `files.store.ts` (the inbox's folder,
  * `inboxDir`), the Run door (`RunDoor`, `runs.store.ts`), which a run's record and a person's files beside it are
- * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's file), `worktree.store.ts`
+ * read and written through, `daemon.store.ts` (`tick.json` and who ticks the store), `feed.store.ts` (the feed's table),
+ * `worktree.store.ts`
  * (git, a step's worktree, its `node_modules`, the hand-off commit), `branches.store.ts` (what git says of a run's result branches),
  * `artifacts.store.ts` (the files a step hands over), `folder.store.ts` and `write.store.ts` (a workflow folder read and written),
  * `agents/read.store.ts` and `skills/read.store.ts` (the agents and the skills a folder's steps may name, read), `lookup.store.ts` (the
@@ -308,8 +309,9 @@ export { ensureDaemon, liveDemandHost, type DemandHost } from './demand/demand.v
 export { telemetryLayer } from './telemetry/telemetry.store.ts';
 export { addPass, breakdownLines, heaviest, PHASES, STATS_EVERY_MS, summaryDue, summaryLine } from './meter/index.ts';
 export type { HarnessCost, Interval, PassCost, PassCostRead, PassesRead, Phase, PhaseCost, RecentPass } from './meter/index.ts';
-export { feedCursorRefusal, feedFile, feedSize, freshFeedMemo, readFeed, readFeedEnds, watchFeed } from './feed/feed.store.ts';
-export { cursorFileStart, cutCursorFile, keepCursor } from './watch/cursor.store.ts';
+export { FeedDoor, feedDoorAt } from './feed/feed.store.ts';
+export { feedCursorRead, feedCursorText } from './feed/index.ts';
+export type { FeedCursorRead } from './feed/index.ts';
 export { emitFeed, FEED_FOLLOW_BEATS, FEED_FOLLOW_READS, FEED_FOLLOWERS, FeedHub, feedHubLayer, followFeed } from './feed/feed.verb.ts';
 export { storeWritesLayer } from './pace/pace.store.ts';
 export { followStep, followTask } from './following/following.verb.ts';

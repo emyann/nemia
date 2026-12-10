@@ -25,13 +25,14 @@ import type { FeedLine } from '../src/feed/feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
 import { nodeChild } from './child.ts';
-import { approveRun, startRun, tickRun, runWith, readFeed } from '../src/runner.ts';
+import { approveRun, startRun, tickRun, runWith } from '../src/runner.ts';
 import { readPause, readPauseFile } from '../src/pause/pause.store.ts';
 import { liveHost } from '../src/service/service.verb.ts';
 import { takeOver } from '../src/service/takeover.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-restart-pause-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

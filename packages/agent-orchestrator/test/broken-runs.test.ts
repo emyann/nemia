@@ -28,7 +28,6 @@ import { retryRun, runWith, startRun, tickRun } from '../src/runner.ts';
 import { decisionRead } from '../src/decide/decision.verb.ts';
 
 import { slotsRead } from '../src/cap/slots-read.verb.ts';
-import { readFeed } from '../src/feed/feed.store.ts';
 import { REMOVED } from '../src/feed/feed.ts';
 import { putPause, resumePause } from '../src/pause/pause.store.ts';
 import { judgedNow } from '../src/summary/summary.verb.ts';
@@ -38,6 +37,7 @@ import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { RunsListed } from '../src/list/list.ts';
 import { typed } from './typed.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-broken-runs-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

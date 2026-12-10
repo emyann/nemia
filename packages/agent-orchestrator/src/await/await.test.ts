@@ -13,14 +13,15 @@ import { scratch } from 'test-kit/scratch';
 import { until, WAITED } from 'agent-runtime/testing';
 import { StoreRoot } from '../config/root.store.ts';
 import { emitFeed, FEED_FOLLOWERS, feedHubLayer } from '../feed/feed.verb.ts';
-import { feedSize } from '../feed/feed.store.ts';
 import type { FeedLine } from '../feed/feed.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { steeredClock } from '../../test/steered.ts';
 import { waitForBound } from './await.ts';
-import { answerOf, readChunk, waitFeed } from './await.verb.ts';
+import { answerOf, readChunk, waitFeed, type WaitAnswer } from './await.verb.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { WAIT } from './commands.verb.ts';
+import { feedEnd } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-await-');
 
@@ -56,8 +57,8 @@ test(
     const got = await waiting;
     assert.equal(got.ended, 'matched');
     assert.deepEqual(words(got.lines), ['started']);
-    assert.equal(got.cursor, feedSize(ROOT), 'the cursor is the feed end after the line');
-    assert.equal(got.lines[0]?.to, got.cursor, "the line's end is the cursor");
+    assert.equal(got.cursor, feedEnd(ROOT), 'the cursor is the feed end after the line');
+    assert.equal(got.lines[0]?.id, got.cursor, "the line's row is the cursor");
   },
 );
 
@@ -67,12 +68,12 @@ test('a selector filters: a line it does not take is read past, and the wait end
   const waiting = rt.runPromise(waitFeed({ selectors: parseSelectors(['run=filter-b']), ms: 60_000, beat: '1 hour' }));
   await until(t, () => followers() === was + 1, 'the wait holds its cursor', { everyMs: 5 });
   await rt.runPromise(emitFeed(judged('filter-a', 'started')));
-  const past = feedSize(ROOT);
+  const past = feedEnd(ROOT);
   await rt.runPromise(emitFeed(judged('filter-b', 'landed', { 'filter-a': 'started' })));
   const got = await waiting;
   assert.equal(got.ended, 'matched');
   assert.deepEqual(words(got.lines), ['landed'], 'the line of filter-a is left out');
-  assert.equal(got.lines[0]?.from, past, 'the line taken starts where the one read past ended');
+  assert.equal(got.lines[0]?.id, past + 1, 'the line taken is the row after the one read past');
 });
 
 test(
@@ -81,7 +82,7 @@ test(
   async (t) => {
     const rt = hubbed(t);
     const clock = steeredClock();
-    const at = feedSize(ROOT);
+    const at = feedEnd(ROOT);
     const bound = waitForBound(undefined);
     assert.ok('ms' in bound, 'no --for is a bound');
     const fiber = rt.runFork(
@@ -105,7 +106,7 @@ test(
   WAITED,
   async (t) => {
     const rt = hubbed(t);
-    const from = feedSize(ROOT);
+    const from = feedEnd(ROOT);
     await rt.runPromise(emitFeed(judged('resume-1', 'started')));
     await rt.runPromise(emitFeed(judged('resume-other', 'started', { 'resume-1': 'started' })));
     const first = await rt.runPromise(
@@ -113,13 +114,13 @@ test(
     );
     assert.equal(first.ended, 'matched');
     assert.deepEqual(words(first.lines), ['started'], 'the line already there is answered at once');
-    assert.equal(first.lines[0]?.from, from, 'it is the first line after the cursor');
+    assert.equal(first.lines[0]?.id, from + 1, 'it is the first line after the cursor');
     await rt.runPromise(emitFeed(judged('resume-2', 'landed', { 'resume-1': 'started', 'resume-other': 'started' })));
     const second = await rt.runPromise(
       waitFeed({ selectors: parseSelectors(['run in (resume-1,resume-2)']), from: first.cursor, ms: 60_000, beat: '1 hour' }),
     );
     assert.deepEqual(words(second.lines), ['landed'], 'the line written between the waits is answered by the next');
-    assert.equal(second.cursor, feedSize(ROOT));
+    assert.equal(second.cursor, feedEnd(ROOT));
   },
 );
 
@@ -142,29 +143,29 @@ describe('what a wait read holds the lines it took beside its cursor, so a bound
   });
   test('a chunk with a line taken answers matched with it, the cursor after the chunk', () => {
     took = readChunk(none, [at('chunk-0', 30), at('chunk-1', 40), at('chunk-0', 50)], selectors);
-    assert.deepEqual(answerOf(took), { ended: 'matched', lines: [{ line: at('chunk-1', 40).line, from: 30, to: 40 }], cursor: 50 });
+    assert.deepEqual(answerOf(took), { ended: 'matched', lines: [{ line: at('chunk-1', 40).line, id: 40 }], cursor: 50 });
   });
   test('once lines are taken, a later chunk is not read: the cursor stays after the chunk they came in', () => {
     assert.equal(readChunk(took, [at('chunk-1', 60)], selectors), took);
   });
 });
 
-test('REFUSED: a cursor inside a line is refused as followFeed refuses it', async (t) => {
-  const rt = hubbed(t);
-  const from = feedSize(ROOT);
-  await rt.runPromise(emitFeed(judged('inside-1', 'started')));
-  const exit = await rt.runPromiseExit(waitFeed({ selectors: [], from: from + 1, ms: 60_000, beat: '1 hour' }));
-  assert.ok(Exit.isFailure(exit));
-  assert.ok(Cause.squash(exit.cause) instanceof Invalid, 'an Invalid, exit 2');
+test('a cursor of the feed of before the table, or past its end, answers expired with the end to wait again from', async () => {
+  const end = feedEnd(ROOT);
+  for (const from of ['4096', feedCursorText(end + 5)]) {
+    const answer = await Effect.runPromise(
+      Effect.provideService(WAIT.handler({ from }) as unknown as Effect.Effect<WaitAnswer, unknown, StoreRoot>, StoreRoot, ROOT),
+    );
+    assert.deepEqual(answer, { ended: 'expired', lines: [], cursor: end }, from);
+  }
 });
 
 test('REFUSED: WAIT refuses a bad selector, a --for out of its form, none to wait and longer than a call lives, before reading', () => {
-  assert.equal(typeof WAIT.check?.({ from: 'start' }), 'string', 'a --from that is no cursor, refused by its words, in the client too');
   for (const args of [{ selector: ['run=='] }, { for: 'soon' }, { for: '0s' }, { for: '5m' }, { from: 'start' }]) {
     const exit = Effect.runSyncExit(
       Effect.provideService(WAIT.handler(args) as unknown as Effect.Effect<unknown, unknown, StoreRoot>, StoreRoot, ROOT),
     );
     assert.ok(Exit.isFailure(exit) && Cause.squash(exit.cause) instanceof Invalid, `${JSON.stringify(args)} refused as Invalid`);
   }
-  assert.equal(WAIT.check?.({ selector: ['run=x'], for: '30s', from: '0' }), null, 'a good wait is taken');
+  assert.equal(WAIT.check?.({ selector: ['run=x'], for: '30s', from: 'f0' }), null, 'a good wait is taken');
 });

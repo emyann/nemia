@@ -266,11 +266,11 @@ export function AgentLink({
   );
 }
 
-/** A factory that uses a library item, linked to its settings, where its adds are. */
+/** A factory that uses a library agent, linked to its Agents page, where its adds are. */
 function FactoryUserLink({ factory }: { factory: string }) {
   return (
     <RouteLink
-      to="/factories/$factory/settings"
+      to="/factories/$factory/agents"
       params={{ factory }}
       data-factory-user={factory}
       className={cn('font-mono text-on-surface', LINK)}
@@ -284,7 +284,7 @@ function FactoryUserLink({ factory }: { factory: string }) {
 
 /**
  * A write of an agent refused: the package's words, and what still uses it when that is why, each linked — a node that names it, or a
- * factory that uses it from the library, at its settings, where its adds are taken off. `verb` is what did not
+ * factory that uses it from the library, at its Agents page, where its adds are taken off. `verb` is what did not
  * happen: a try refused is not started.
  */
 export function AgentRefused({

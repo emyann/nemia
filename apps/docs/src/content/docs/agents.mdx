@@ -244,6 +244,8 @@ several kinds of part, and your library holds two of them:
   commit, the folder's path and digest, and the license. A skill shows the plugin and the catalog it came from, with the catalog's label.
 - Its **MCP servers** are recorded in your library where the library takes them: a remote server (http or sse) with no credential header and no
   `${…}` value that only Claude Code substitutes. Each is pinned in the plugins lock beside the skills lock and shows where it came from.
+  A factory uses an MCP server of your library once it has added it: on the factory's MCP page, _Add an MCP server_ picks one from
+  your library, and _Remove_ takes it off again. A server the factory records itself is used first.
 
 Everything else is not installed, and the install names each part with its reason: hooks, commands, agents, language servers, output styles,
 monitors, themes, workflows and executables (the library holds no such part), a server that starts a program (declare it in a checkout's

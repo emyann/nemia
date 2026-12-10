@@ -10,8 +10,8 @@ export default {
   /**
    * A factory's Agents page, on FACTORIES' `bare`, a factory with no adds recorded: From your library says nothing is added yet. Add an
    * agent opens the Add box with no agent chosen and Add held; the seeded library agent is chosen and Add is free (pictured at both
-   * widths). Added, its card is in the section with a Remove (pictured at both widths), the Library says the factory uses it, and the
-   * factory's settings list no agent. Remove takes the card away and the empty line is back; the factory's record of adds is then taken
+   * widths). Added, its card is in the section with a Remove (pictured at both widths), the Library says the factory uses it. Remove
+   * takes the card away and the empty line is back; the factory's record of adds is then taken
    * back, so each visit reads the store as seeded.
    */
   name: 'factory-agents',
@@ -44,11 +44,6 @@ export default {
         page.locator(`[data-library-item="Agent.${name}"]`).getByRole('link', { name: factory }),
         `the Library says ${factory} uses ${name}`,
       );
-      await page.goto(new URL(`/factories/${factory}/settings`, page.url()).href, { waitUntil: 'load' });
-      await idle(page);
-      await expectVisible(page.locator('[data-library-adds]'), `${factory}'s settings draw the adds from the library`);
-      await expectCount(page.locator('[data-library-adds] [data-library-add^="Agent."]'), 0, 'and list no agent');
-
       await page.goto(new URL(`/factories/${factory}/agents`, page.url()).href, { waitUntil: 'load' });
       await idle(page);
       await section.locator(`[data-agent-remove="${name}"]`).click();

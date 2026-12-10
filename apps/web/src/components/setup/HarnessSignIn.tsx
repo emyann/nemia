@@ -4,7 +4,7 @@
  * typed or shown, and the board keeps no code: the field is empty to begin with, sent once and cleared.
  *
  * It says it signs in a Claude subscription (Pro or Max), never an API key; that an older token should be revoked on the Claude account
- * once this works; and that a server which cannot sign in so has `claude setup-token` and `nemia claude-token set`. It stacks when
+ * once this works; and that a server which cannot sign in so keeps a token instead, the typed fix of the same piece. It stacks when
  * narrow: the address wraps anywhere, the presses wrap, and the field takes the width it has. The state is read every 2 seconds while one
  * waits; the readiness read is read again once it connects, so the piece says it is signed in.
  */
@@ -62,9 +62,8 @@ export type HarnessSignInPasting = {
   readonly onSend: () => void;
 };
 
-/** The words every state ends with: where a token is made for a server that cannot sign in so. */
-const FALLBACK =
-  'Where this server cannot sign in so, make a token with claude setup-token on a machine with a browser, then nemia claude-token set.';
+/** The words an offer ends with: where a token is made for a server that cannot sign in so, which the piece's own typed fix gives. */
+const FALLBACK = 'Where this server cannot sign in so, make a token instead: the command is on this piece while it is missing.';
 
 /** A press of the sign-in's panel: the kit's small outlined button, drawing its wait while a request is out. */
 function Press({ label, pending, onPress }: { label: string; pending: boolean; onPress: () => void }) {

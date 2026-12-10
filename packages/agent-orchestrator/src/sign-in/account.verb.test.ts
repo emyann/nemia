@@ -78,6 +78,18 @@ test('with no token kept a sign-in removes nothing', async () => {
   assert.deepEqual(env, {});
 });
 
+test('a token file written after the daemon started is removed too, so the next start does not load it over the sign-in', async () => {
+  const home = scratch('wf-account-sign-in-late-');
+  const env: Record<string, string | undefined> = { WF_ROOT: home };
+  writeClaudeToken(home, 'kept-after-the-start');
+  const engine = testEngine();
+  await runWith(engineOf(engine.layer), harnessSignIn('claude', env, home));
+  const done = await runWith(engineOf(engine.layer), harnessSignInCode('claude', 'CODE', env, home));
+  assert.equal(done.state, 'connected');
+  assert.equal(fs.existsSync(claudeTokenFile(home)), false);
+  assert.equal(env[TOKEN_VARIABLE], undefined);
+});
+
 test('REFUSED: no sign-in waiting is a Conflict, no account sign-in Missing, a pasted token Invalid and never handed on', async () => {
   const home = scratch('wf-account-sign-in-refused-');
   const engine = testEngine();

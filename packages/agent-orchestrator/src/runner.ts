@@ -515,8 +515,9 @@ export { FACTORY_SCHEDULE, FACTORY_UNSCHEDULE } from './factory/schedule/schedul
 export { FACTORY_TRIGGER, FACTORY_UNTRIGGER } from './factory/trigger/trigger.verb.ts';
 export { serverNameRefusal, type BuiltinServer } from './factory/servers/index.ts';
 export { BUILTIN_SERVERS, builtinServers } from './factory/servers/servers.store.ts';
-/** A factory's server signed in to and out of from the board, through the engine; the builtin secret stays inside the package. */
+/** A harness's own account signed in to from the board, through the engine; no token or code is kept or served. */
 export { harnessSignIn, harnessSignInCancel, harnessSignInCode, harnessSignInState } from './sign-in/account.verb.ts';
+/** A factory's server signed in to and out of from the board, through the engine; the builtin secret stays inside the package. */
 export { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './factory/servers/sign-in.verb.ts';
 export { AGENTS_CUSTOM } from './custom/custom.verb.ts';
 export { POLICY_PROPOSE } from './auto/auto.verb.ts';

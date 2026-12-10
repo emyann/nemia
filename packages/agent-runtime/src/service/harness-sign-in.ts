@@ -206,7 +206,11 @@ export const harnessSignInVerbsOf = (
     }).pipe(Effect.ensuring(Effect.sync(() => starting.delete(name))));
   });
 
-  const harnessSignInState = (name: string) => Effect.sync(() => signIns.read(name) satisfies HarnessSignInState);
+  const harnessSignInState = Effect.fnUntraced(function* (name: string) {
+    const refused = refusedFor(name);
+    if (refused) return yield* Effect.fail(refused);
+    return signIns.read(name) satisfies HarnessSignInState;
+  });
 
   const harnessSignInCode = Effect.fnUntraced(function* (name: string, pasted: string) {
     const refused = refusedFor(name);

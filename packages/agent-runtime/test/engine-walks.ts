@@ -803,20 +803,17 @@ const HARNESS_SIGN_IN: readonly Walk[] = [
 
 const HARNESS_SIGN_IN_STATE: readonly Walk[] = [
   {
-    name: 'an account never signed in from this engine reads none, whatever the harness, and asking spawns nothing',
-    walk: async ({ engine }) => [await asked(engine.harnessSignInState('claude')), await asked(engine.harnessSignInState('nope'))],
-    says: [{ state: 'none' }, { state: 'none' }],
+    name: 'an account sign-in state is refused a harness the engine does not have, and asking spawns nothing',
+    walk: async ({ engine }) => [await asked(engine.harnessSignInState('nope'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
   },
 ];
 
 const HARNESS_SIGN_IN_CODE: readonly Walk[] = [
   {
     name: 'a pasted code is refused where no sign-in waits, and nothing is handed on',
-    walk: async ({ engine }) => [
-      await asked(engine.harnessSignInCode('claude', 'CODE#STATE')),
-      await asked(engine.harnessSignInState('claude')),
-    ],
-    says: [{ refused: 'HarnessSignInRefused' }, { state: 'none' }],
+    walk: async ({ engine }) => [await asked(engine.harnessSignInCode('claude', 'CODE#STATE'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
   },
 ];
 
@@ -959,6 +956,12 @@ export const APART: readonly Apart[] = [
     why: 'an account sign-in holds a Claude Code session open and waits for a person at claude.ai, and the stand-in does neither: it answers an address and waits until a code is sent, which settles it connected with a fixed account. A test of the real one gives `harnessSignInVerbsOf` its seam (`src/service/harness-sign-in.test.ts`).',
     walk: ({ engine }) => asked(engine.harnessSignIn('claude')),
     standIn: { state: 'waiting', url: 'https://claude.ai/oauth/authorize?state=stand-in', until: '<time>' },
+  },
+  {
+    name: 'an account sign-in never asked',
+    why: 'a state is refused a harness with no account sign-in, and the real engine here has one harness, `test`, which has none; the stand-in has the harness `claude` that does, and reads none.',
+    walk: ({ engine }) => asked(engine.harnessSignInState('claude')),
+    standIn: { state: 'none' },
   },
   {
     name: 'an account sign-in cancelled where none waits',

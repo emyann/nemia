@@ -50,7 +50,11 @@ function claudeNeeds() {
     signIn: {
       check: 'claude auth status >/dev/null',
       fixes: [
-        { command: CLAUDE_SIGN_IN.login, message: 'sign in with your Claude subscription (Pro or Max) from this page', account: true },
+        {
+          command: CLAUDE_SIGN_IN.login,
+          message: 'sign in with your Claude subscription (Pro or Max, not an API key) from this page',
+          account: true,
+        },
         {
           command: CLAUDE_SIGN_IN.maker,
           message: 'make a long-lived token where no browser can sign in, then keep it on the server',

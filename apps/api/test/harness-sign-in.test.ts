@@ -103,6 +103,7 @@ test('REFUSED 403: a caller without admin starts, sends a code to and cancels no
 
 test('a harness with no account sign-in is 404, a code with none waiting 409, and a cancel reads none', async () => {
   assert.equal((await sent('POST', '/api/readiness/sign-ins/nosuch', PERSON_TOKEN)).status, 404);
+  assert.equal((await sent('GET', '/api/readiness/sign-ins/nosuch', PERSON_TOKEN)).status, 404);
   assert.equal((await sent('POST', `${URL}/code`, PERSON_TOKEN, { code: 'CODE' })).status, 409);
   const cancelled = await sent('DELETE', URL, PERSON_TOKEN);
   assert.equal(cancelled.status, 200);

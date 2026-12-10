@@ -96,7 +96,7 @@ function Line({ children, muted = false }: { children: ReactNode; muted?: boolea
   );
 }
 
-/** A waiting sign-in: the address to open, the field for the code the page shows, Send and Cancel. */
+/** A waiting sign-in: the address to open, the field for the code the sign-in page shows, Send and Cancel. */
 function Waiting({ shown, pending, pasting, onCancel }: Place) {
   return (
     <>
@@ -114,7 +114,7 @@ function Waiting({ shown, pending, pasting, onCancel }: Place) {
       </Line>
       <div data-sign-in-paste className="flex flex-wrap items-start gap-3">
         <TextField
-          label="the code the page shows"
+          label="Code from the sign-in page"
           name="code"
           type="password"
           value={pasting.pasted}
@@ -145,16 +145,19 @@ function Connected({ shown, pending, onSignIn }: Place) {
   );
 }
 
+/** The harness's name as a person reads it: the first letter capital. */
+const titled = (harness: string) => harness.charAt(0).toUpperCase() + harness.slice(1);
+
 /** What the press of a place that offers or ended is named, and the words beside it. */
 const OFFERS: Record<'offer' | 'ended', (harness: string, shown: HarnessSignInShown) => { label: string; words: string }> = {
   offer: (harness) => ({
-    label: `Sign in to ${harness}`,
-    words: `Signs this server in to your ${harness} account. You approve in your browser and paste back a short code.`,
+    label: `Sign in with ${titled(harness)}`,
+    words: `Signs this server in to your ${titled(harness)} account. You approve in your browser and paste back a short code.`,
   }),
   ended: (_harness, shown) => ({ label: 'Sign in again', words: shown.why ?? '' }),
 };
 
-/** A place with nothing under way: the press to sign in, why the last one ended where one did, and the way to revoke and the fallback. */
+/** A place with nothing under way: the press to sign in, why the last one ended where one did, and the way to revoke. */
 function Offer({ harness, shown, pending, onSignIn }: Place) {
   const offer = OFFERS[shown.at === 'ended' ? 'ended' : 'offer'](harness, shown);
   return (
@@ -163,10 +166,7 @@ function Offer({ harness, shown, pending, onSignIn }: Place) {
         <Press label={offer.label} pending={pending} onPress={onSignIn} />
         <Line muted>{offer.words}</Line>
       </div>
-      <Line muted>
-        Replacing a token? Revoke the old one on your account once this works. Where this server cannot sign in so, make a token instead:
-        the command is on this piece while it is missing.
-      </Line>
+      <Line muted>Replacing a token? Revoke the old one on your account once this works.</Line>
     </div>
   );
 }

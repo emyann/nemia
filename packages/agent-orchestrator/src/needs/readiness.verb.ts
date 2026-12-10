@@ -487,7 +487,15 @@ function toolsPiece(home: string, facts: ReadinessFacts) {
 const needFixes = (need: Need, state: NeedState, at?: FixAt, fixes = need.fixes ?? []) =>
   fixes.flatMap<ReadinessFix>((fix, index) => {
     if (fix.kind === 'signs-in')
-      return [{ message: fix.message, command: fix.command, startable: false, index, kind: 'signs-in' }] satisfies ReadinessFix[];
+      return [
+        {
+          message: `${fix.message}. Where this server cannot sign in this way, run ${TOKEN_MAKER} on a machine with a browser, then nemia ${TOKEN_NAME} set here`,
+          command: fix.command,
+          startable: false,
+          index,
+          kind: 'signs-in',
+        },
+      ] satisfies ReadinessFix[];
     if ((fix.kind === 'removes') !== (state === 'met')) return [] satisfies ReadinessFix[];
     if (fix.kind === 'typed') return [typed(fix.message, fix.command)] satisfies ReadinessFix[];
     return [

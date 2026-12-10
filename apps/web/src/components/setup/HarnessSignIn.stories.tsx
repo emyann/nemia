@@ -105,8 +105,8 @@ export const PressPasteSend: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Sign in to example' }));
-    const field = canvas.getByLabelText('the code the page shows');
+    await userEvent.click(canvas.getByRole('button', { name: 'Sign in with Example' }));
+    const field = canvas.getByLabelText('Code from the sign-in page');
     await expect(field).toHaveAttribute('type', 'password');
     await expect(field).toHaveValue('');
     await userEvent.type(field, 'CODE#STATE');

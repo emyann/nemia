@@ -219,15 +219,17 @@ export const tokenOriginOf = (env: Record<string, string | undefined>, home: str
   keptTokenOriginOf(env[TOKEN_VARIABLE], keptTokenOf(home));
 
 /**
- * Takes away the token the store keeps where the daemon loaded it (`kept`): the file first, then the variable from `env`, the process's
- * own, so the sessions the daemon starts next sign in with what the harness stored instead (it reads the variable before a stored
- * sign-in). A variable the daemon's own environment set (`given`) is never changed. Answers whether it took the token away.
+ * Takes away the token the store keeps: the file first, whether or not the daemon loaded it (a file written after its start is
+ * loaded at the next one), then the variable from `env`, the process's own, so the sessions the daemon starts next sign in with what
+ * the harness stored instead (it reads the variable before a stored sign-in). A variable the daemon's own environment set (`given`)
+ * is never changed, nor is a file then touched. Answers whether it took a token away.
  * @param env The daemon's environment, whose variable is deleted.
  * @param home The store's root, whose token file is removed.
  */
 export const dropKeptToken = (env: Record<string, string | undefined>, home: string) => {
-  if (tokenOriginOf(env, home) !== 'kept') return false;
-  removeClaudeToken(home);
+  if (tokenOriginOf(env, home) === 'given') return false;
+  const had = removeClaudeToken(home);
+  const loaded = env[TOKEN_VARIABLE] !== undefined;
   delete env[TOKEN_VARIABLE];
-  return true;
+  return had || loaded;
 };

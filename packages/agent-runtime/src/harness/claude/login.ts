@@ -105,6 +105,17 @@ const accountOf = (answer: unknown) => {
 };
 
 /**
+ * The environment the sign-in's session runs in: the process's, less telemetry and the token variable, which Claude Code reads before a
+ * stored sign-in and would so keep the new one from landing where the sessions read it.
+ * @param source The environment to start from, the process's own.
+ */
+export const loginEnvOf = (source: Record<string, string | undefined>) => {
+  const env = { ...withoutTelemetry(source) };
+  delete env[CLAUDE_SIGN_IN.variable];
+  return env;
+};
+
+/**
  * The real ask: one `query()` with no turn ever begun and no setting source, `claudeAuthenticate(true)` asked for the address (a
  * Claude subscription, never a Console or API-key login), whose manual address ends on claude.ai showing a code. `submit` hands the
  * code on and waits for the sign-in to be stored.
@@ -122,13 +133,11 @@ export const claudeLogin: ClaudeLoginAsk = async ({ cwd, executable }) => {
       },
     }),
   };
-  const env = { ...withoutTelemetry(process.env) };
-  delete env[CLAUDE_SIGN_IN.variable];
   const options: Options = {
     cwd,
     abortController: abort,
     settingSources: [],
-    env,
+    env: loginEnvOf(process.env),
     ...(executable === undefined ? {} : { pathToClaudeCodeExecutable: executable }),
   };
   const end = () => {

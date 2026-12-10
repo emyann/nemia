@@ -7,7 +7,7 @@ code of a layer. A tool beside the layers, not a layer: no package or app import
   `npx vitest run test/<file>` from `tools/guards`.
 - **Every job of CI runs its work only when it is due**, its own suite's job among them: each job of `.github/workflows/ci.yml` but the
   gate and gitleaks runs `node tools/guards/due.ts <job>` (a matrix leg's `LEG` beside it) before `npm ci`, and conditions every later
-  step on its answer. `due.ts` reads the range a push or a pull request changed and says `due=true` when a path is named by one of the
+  step on its answer. `due.ts` reads the range a push, a pull request or a merge group (`GROUP_BASE..GROUP_HEAD`) changed and says `due=true` when a path is named by one of the
   job's claims: for a job that runs a turbo task, that task's `inputs` in `turbo.json` and the folders of the workspaces its workspace
   depends on (the guards': `guards#test`, `agent-orchestrator` and through it `agent-runtime`), and for `typecheck` each workspace's
   `test` inputs besides, since it checks the tests and what they import; for `lint`, `e2e`, `e2e-look`, `e2e-stories` and each

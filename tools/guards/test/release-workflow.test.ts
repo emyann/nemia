@@ -235,6 +235,11 @@ function labelDrift(workflow: Workflow) {
       `${LABEL_CHECK} does not run on the pull_request types ${TYPES.join(', ')}: list them all, or a label change is never checked`,
     );
   if (!same(pr?.branches, ['main'])) sentences.push(`${LABEL_CHECK} does not run on pull requests into main alone: write branches: [main]`);
+  const group = workflow.on?.merge_group;
+  if (!same(group?.types, ['checks_requested']) || !same(group?.branches, ['main']))
+    sentences.push(
+      `${LABEL_CHECK} does not run on merge_group into main: write merge_group: with types: [checks_requested] and branches: [main], or the merge queue never sees the required ${CHECK_JOB} report`,
+    );
   const input = workflow.on?.workflow_dispatch?.inputs?.pr;
   if (input?.required !== true || input.type !== 'string')
     sentences.push(
@@ -261,6 +266,10 @@ function labelDrift(workflow: Workflow) {
         `the ${CHECK_JOB} job in ${LABEL_CHECK} is granted ${JSON.stringify(job.permissions)}, not ${JSON.stringify(JOB_GRANTS)}: its permissions replace the top-level ones, so repeat the two reads beside statuses: write and grant nothing more`,
       );
     const checks = (job.steps ?? []).filter((step) => step.run?.trim() === `${TOOL} check`);
+    if (!checks.every((step) => step.if?.includes('merge_group') === true))
+      sentences.push(
+        `the ${CHECK_JOB} job in ${LABEL_CHECK} runs the check on a merge_group: give the step if: github.event_name != 'merge_group', since a merge group names no pull request`,
+      );
     const live = (env: Record<string, string> | undefined) =>
       env?.PR_NUMBER !== undefined && env.GH_TOKEN !== undefined && env.LABELS === undefined;
     if (checks.length === 0 || !checks.every((step) => live(step.env)))
@@ -404,6 +413,16 @@ test('REFUSED: a missing release-label job, its runs in a concurrency group, the
     'the labels in the command line',
   );
   refused(all(planted(LABEL_CHECK, ', unlabeled]', ']')), 'unlabeled', 'a label taken off, never checked');
+  refused(
+    all(planted(LABEL_CHECK, '  merge_group:\n    types: [checks_requested]\n    branches: [main]\n', '')),
+    'merge_group',
+    'the merge queue never sees the required check',
+  );
+  refused(
+    all(planted(LABEL_CHECK, "        if: github.event_name != 'merge_group'\n", '')),
+    'merge_group',
+    'the check run on a merge group, which names no pull request',
+  );
   refused(
     all(
       planted(

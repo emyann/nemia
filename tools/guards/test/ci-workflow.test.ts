@@ -357,7 +357,8 @@ const LOCAL_LEG = 'web';
  * What a leg's suite is conditioned on: a leg the change reaches (`due.ts`), but the floor's on a pull request, whose suites main's push
  * runs. The one condition a suite run may carry, written off the floor `engines.node` claims, so no other leg can be left out by it.
  */
-const floorIf = (floor: string) => `matrix.node != '${floor}' || github.event_name != 'pull_request'`;
+const floorIf = (floor: string) =>
+  `matrix.node != '${floor}' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')`;
 const dueIf = (floor: string) => `${DUE_IF} && (${floorIf(floor)})`;
 
 /** What the second zone's run step must be conditioned on, so it runs for that leg and no other, where the leg's suite is due. */
@@ -668,6 +669,7 @@ export function groupOf(group: string, ref: string, sha: string) {
 /** Two commits and the refs the clause runs the group for: main's push, and a branch's pull request. */
 const MAIN_REF = 'refs/heads/main';
 const BRANCH_REF = 'refs/pull/1/merge';
+const GROUP_REFS = ['refs/heads/gh-readonly-queue/main/pr-1-1ae76136', 'refs/heads/gh-readonly-queue/main/pr-2-4d2da905'] as const;
 const SHAS = ['1ae76136c0000000000000000000000000000000', '4d2da905e0000000000000000000000000000000'] as const;
 
 /**
@@ -692,6 +694,11 @@ export function groupDrift(workflow: Workflow) {
   if (branch[0] !== branch[1] || branch.some((name) => name?.includes(first) || name?.includes(second)))
     drift.push(
       `concurrency.group in ${FILE} gives two pushes to one branch the group ${branch[0]} and ${branch[1]}: leave the commit out of a branch's group, so its superseded run is cancelled`,
+    );
+  const groups = GROUP_REFS.map((ref, i) => groupOf(group, ref, SHAS[i] ?? ''));
+  if (groups[0] === groups[1] || groups.some((name) => name === groupOf(group, MAIN_REF, first)))
+    drift.push(
+      `concurrency.group in ${FILE} gives two merge groups the group ${groups[0]} and ${groups[1]}, or one main's: give each its own, from github.ref, so a run of one merge group never cancels another's`,
     );
   return drift satisfies string[];
 }
@@ -1108,6 +1115,8 @@ function guardsDrift(workflow: Workflow) {
 const DUE_ENV: Readonly<Record<string, string>> = {
   BASE: '${{ github.event.pull_request.base.sha }}',
   HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+  GROUP_BASE: '${{ github.event.merge_group.base_sha }}',
+  GROUP_HEAD: '${{ github.event.merge_group.head_sha }}',
   BEFORE: '${{ github.event.before }}',
 };
 
@@ -1278,7 +1287,7 @@ test('the shipped CI workflow agrees with the repository it checks', () => {
   assert.deepEqual(drift(readWorkflow(), workspaces, readEngine(), workflowText(), pages, readConfig(), stubs), []);
 });
 
-test('the shipped CI workflow runs on the three events, reads alone, and caches no install', () => {
+test('the shipped CI workflow runs on the four events, reads alone, and caches no install', () => {
   const workflow = readWorkflow();
   assert.ok(
     Object.keys(workflow).includes('on'),
@@ -1290,6 +1299,11 @@ test('the shipped CI workflow runs on the three events, reads alone, and caches 
     'push fires on main alone: every other branch is tested through its pull request',
   );
   assert.ok(workflow.on !== undefined && 'pull_request' in workflow.on, `${FILE} must trigger on pull_request`);
+  assert.deepEqual(
+    workflow.on?.merge_group?.types,
+    ['checks_requested'],
+    `${FILE} must trigger on merge_group, which the merge queue's required ci reports on`,
+  );
   assert.ok(
     workflow.on !== undefined && 'workflow_dispatch' in workflow.on,
     `${FILE} must trigger on workflow_dispatch, so the owner can fire it by hand`,
@@ -1453,7 +1467,7 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
   onezone.jobs[LEGS].steps = stepsOf(onezone).filter((step) => step.env?.TZ !== 'America/New_York');
   assert.equal(zoneDrift(onezone, engine).length, 1, "no second zone: the web's local-time code is tested in one zone alone");
 
-  const FLOOR_LEG = "matrix.node != '24.16.0' || github.event_name != 'pull_request'";
+  const FLOOR_LEG = "matrix.node != '24.16.0' || (github.event_name != 'pull_request' && github.event_name != 'merge_group')";
   const DUE_LEG = `${DUE_IF} && (${FLOOR_LEG})`;
   const nozone = structuredClone(shipped);
   nozone.jobs[LEGS].steps = stepsOf(nozone).filter((step) => step.env?.TZ !== 'UTC');
@@ -1521,6 +1535,7 @@ test('REFUSED: a workspace with no leg, a leg with no workspace, a node floor ad
     ['ci-${{ github.ref }}', 'main'],
     ['ci-${{ github.ref }}-${{ github.sha }}', 'branch'],
     ['ci-${{ github.ref }}-${{ github.run_id }}', 'unreadable'],
+    ["ci-${{ github.ref == 'refs/heads/main' && github.sha || 'branch' }}", 'groups'],
   ] as const) {
     const regrouped = structuredClone(shipped);
     assert.ok(regrouped.concurrency !== undefined, 'the workflow sets concurrency today');

@@ -362,6 +362,11 @@ export type PlaceSay = { readonly [K in (typeof SAY_LISTS)[number]]: readonly st
  */
 export type PlaceDeclared = {
   readonly say: PlaceSay;
+  /**
+   * What the place's workspace is to a step, in a paragraph a person reads: where the step works, what it leaves there and what becomes
+   * of it. Every step of a run in this place is told it, in its brief under `## Your workspace`, whatever its agent names.
+   */
+  readonly contract: string;
   readonly needs?: readonly Need[];
   readonly toolsEnv?: Readonly<Record<string, string>>;
   readonly toolsPath?: readonly string[];
@@ -381,18 +386,6 @@ export function unknownHoles(say: PlaceSay) {
     return [...new Set(named)].filter((hole) => !SAY_HOLES[key].includes(hole)).map((hole) => ({ key, hole }));
   });
 }
-
-/**
- * The sections of a place skill's SKILL.md a brief sends a step to where it is handed no `say`: how to read what a step's work changed
- * (`read`), and how to merge the base into it when a person asks (`merge`).
- */
-export const SKILL_SECTIONS = { read: 'Read what changed', merge: 'Merge the base when a person asks' } as const;
-
-/**
- * Where a brief sends a step for the place's own commands it was not handed: the section of its place skill named `section`. Pure.
- * @param section Which section of the place skill: how to read what changed, or how to merge the base.
- */
-export const skillSaid = (section: keyof typeof SKILL_SECTIONS) => `as your place's skill says under *${SKILL_SECTIONS[section]}*`;
 
 /**
  * A `say` template of a place filled: each `{name}` hole `holes` names replaced by its value, and any other text — a hole it does not

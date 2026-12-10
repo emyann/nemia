@@ -15,7 +15,7 @@ import type { Run } from '../record/record.ts';
 import { GIVEN_FOLDER, type StepSpec } from '../step/step.ts';
 import { skillOriginOf } from './loaded.ts';
 import type { SkillHeldIn } from 'objects';
-import { BUILTIN_SKILLS, libraryRootOf, PLACE_SKILLS, REPOSITORY_HOLDER } from './read.store.ts';
+import { BUILTIN_SKILLS, libraryRootOf, REPOSITORY_HOLDER } from './read.store.ts';
 
 /**
  * Where each skill the run's factory gave it is held, as its copy in the run's plugin of given skills says: a root of its own, deeper
@@ -47,7 +47,6 @@ export function originRootsOf(home: string, run: Run) {
     ...(run.mounts ?? []).map((m) => ({ path: m.path, heldIn: 'repository' as const })),
     ...(run.volumes ?? []).map((m) => ({ path: m.path, heldIn: 'shared' as const })),
     ...(library === undefined ? [] : [{ path: library, heldIn: 'library' as const }]),
-    { path: PLACE_SKILLS, heldIn: 'builtin' as const },
     { path: BUILTIN_SKILLS, heldIn: 'builtin' as const },
     { path: path.dirname(path.resolve(run.workflowDir)), heldIn: 'factory' as const },
   ];

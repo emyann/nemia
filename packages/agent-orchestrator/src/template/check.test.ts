@@ -344,7 +344,7 @@ describe('the check of a template folder: the whole folder passes, and each rule
     assert.deepEqual(first('${{ parameters.check }}'), []);
     assertRefused(first('nope'), 'nemia.yaml', ['spec', 'firstWorkflow'], 'set spec.firstWorkflow to one of');
   });
-  test("a skill the folder lacks is refused, an agent's or a step's, and a place skill nemia ships is present", () => {
+  test("a skill the folder lacks is refused, an agent's or a step's, and `git` is one", () => {
     assertRefused(
       refusalsOf((d) => d[AGENT].spec.skills.push('nope')),
       AGENT,
@@ -380,12 +380,8 @@ describe('the check of a template folder: the whole folder passes, and each rule
       ['spec', 'skills', 2],
       'skill ../app:y is not in skills/',
     );
-    assert.deepEqual(
-      refusalsOf((d) => d[AGENT].spec.skills.push('git')),
-      [],
-    );
     assertRefused(
-      refusalsOf((d) => d[AGENT].spec.skills.push('git'), undefined, []),
+      refusalsOf((d) => d[AGENT].spec.skills.push('git')),
       AGENT,
       ['spec', 'skills', 2],
       'skill git',

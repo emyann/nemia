@@ -567,6 +567,10 @@
       "type": "ObjectChange"
     },
     {
+      "term": "Workspace contract",
+      "meaning": "what a run's place tells every step of the workspace it works in, and what becomes of what it leaves there: `PlaceDeclared.contract` for a git run, `FOLDER_CONTRACT` (`packages/agent-orchestrator/src/record/places.store.ts`) for a folder run. It stands in each step's task under `## Your workspace`, whatever its agent names; it is a fact of the run, never an instruction layer, and a remote agent is never told it."
+    },
+    {
       "term": "Write verb",
       "meaning": "what a write of the keyspace does to its key: `create` makes it and is refused where it is live, `update` changes it and `delete` writes its tombstone, each refused where it is not (`keyspaceWrite`).",
       "type": "WriteVerb"

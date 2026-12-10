@@ -46,7 +46,7 @@ import type { JudgeTargets } from '../route/index.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAgain } from '../agents/agents.ts';
-import { placeSay } from '../place/place.store.ts';
+import { placeWords } from '../place/place.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
@@ -174,11 +174,12 @@ export const ownOf = (
 };
 
 /**
- * What a step's place says to it (`placeTold`): its commands (`say`), undefined for a folder run's step, and, for a judge, what each
- * workflow it routes to is for (`targets`).
+ * What a step's place says to it (`placeTold`): its commands (`say`), undefined for a folder run's step, its workspace contract
+ * (`contract`), and, for a judge, what each workflow it routes to is for (`targets`).
  */
 export type PlaceTold = {
   readonly say: PlaceSay | undefined;
+  readonly contract: string;
   readonly targets?: JudgeTargets;
 };
 
@@ -215,7 +216,7 @@ export function workflowTargets(run: Run, steps: readonly StepSpec[], step: Step
 }
 
 /**
- * What `step` of `run`, among its `steps`, is told by `place` (`placeSay`), and, for a judge, what each workflow it routes to is for
+ * What `step` of `run`, among its `steps`, is told by `place` (`placeWords`), and, for a judge, what each workflow it routes to is for
  * (`workflowTargets`).
  * @param run The run.
  * @param steps The steps the run is judged by.
@@ -225,7 +226,7 @@ export function workflowTargets(run: Run, steps: readonly StepSpec[], step: Step
 export function placeTold(run: Run, steps: readonly StepSpec[], step: StepSpec, place: Place) {
   const targets = workflowTargets(run, steps, step);
   return {
-    say: placeSay(run, place),
+    ...placeWords(run, place),
     ...(Object.keys(targets).length ? { targets } : {}),
   };
 }
@@ -389,7 +390,7 @@ const ownServersOf = Effect.fnUntraced(function* (factory: string | undefined) {
 /**
  * What `step` of `run`, not yet filed, would be told now from `steps` (`composeBrief`), with what its place says to it (`placeTold`):
  * what the board shows of a step to come; a step on a remote agent is told its remote brief (`remoteBrief`), which names no
- * place. Where the place gives no words, the brief sends the step to its place's skill.
+ * place.
  * @param step The step to come.
  * @param run The run.
  * @param steps The steps the run is judged by.

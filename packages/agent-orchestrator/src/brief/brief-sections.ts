@@ -60,6 +60,7 @@ export const TASK_HEADINGS = {
   'Round <n>, past rounds: <cap>': 'run',
   'Said to your session': 'run',
   'What your session was denied': 'run',
+  'Your workspace': 'run',
   'What is in this workspace': 'run',
   'Where to look': 'run',
   'Files for the steps after you': 'run',

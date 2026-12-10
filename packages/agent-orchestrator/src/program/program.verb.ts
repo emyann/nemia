@@ -129,6 +129,7 @@ const programToken = (d: Declared) =>
 /**
  * A program's task as its status reads it, off the engine's view of it: its state, and where it stands with admission and why, in
  * words.
+ * @param view The engine's view of the task: its state, its admission and why it waits.
  */
 export const heldOfView = (view: {
   readonly state: ProgramHeld;

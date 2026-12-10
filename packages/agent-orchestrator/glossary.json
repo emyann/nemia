@@ -32,8 +32,8 @@
               "why": "the record's names for what a loop's end writes, as the files on disk are named"
             },
             {
-              "path": "packages/agent-orchestrator/src/runs/run-keys.ts",
-              "why": "an ask's key keeps the name its file had, `accept-<step>-<n>`, so a store's ask files import at their own names"
+              "path": "packages/agent-orchestrator/src/runs/run-names.ts",
+              "why": "an ask's name keeps the name its file had, `accept-<step>-<n>`, so a store's ask files import at their own names"
             },
             {
               "path": "packages/agent-orchestrator/src/record/record.model.ts",

@@ -523,7 +523,7 @@ The sweeps `up` forks, none of them a controller:
 | `disk` | measures what the store takes on disk | the timer alone: the disk changes under files whatever process writes them | `DISK_EVERY`, 10 min | `src/disk/disk.verb.ts` |
 | `retain` | removes the installed releases no one needs | the timer alone: releases are folders, and the processes that run them are the machine's | `RETAIN_EVERY`, 5 min | `src/retention/retention.verb.ts` |
 | `tokenSweep` | deletes the records of session tokens whose sessions have ended | each run's end (the `finished` hub), and the timer for a try, a keeper session or a program that ended mid-run, or a run deleted | `TOKEN_SWEEP_EVERY`, 1 min | `src/token/sweep.verb.ts` |
-| `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (`/registry/forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
+| `frozenSweep` | removes frozen content no run names, once past its grace | `nemia delete runs` (a `run_forgetting` row, announced at `/registry/run_forgetting/`), and the timer for a delete made in another process | `FROZEN_SWEEP_EVERY`, 10 min | `src/frozen/sweep.verb.ts` |
 | `releaseCheck` | asks for the newest release | the timer alone: it asks a server | 6 h | `src/release/check.verb.ts` |
 | `needs`, `readied` | reads the machine's needs and the store's readiness | the timer alone: a need is met on the machine, which no key says | `NEEDS_EVERY`, 1 min | `src/needs/sweep.verb.ts` |
 | `definitionSweep` | reads the definitions' files again for the index | the timer alone: it reads files a person edits by hand | 2 s | `src/keyspace/compact.verb.ts` |

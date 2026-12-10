@@ -757,8 +757,8 @@ export type RunStore = {
      */
     readonly stamp: (id: string) => string | undefined;
     /**
-     * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
-     * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
+     * The run each of `cards` was started from, by the claim it holds (its `card_claims` row, `cards/<card>/claim`), as `find` reads
+     * it: none for a card no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.
      */
     readonly fromCards: (cards: readonly string[]) => Run[];
     /** Whether the run's record is there. */
@@ -775,8 +775,8 @@ export type RunStore = {
     /**
      * Remove what the store keeps under the run's id, whether or not its record is there — the record, its claim while it names the run
      * and its asks, in one transaction; then the cancellation, the prune marker, the hold, the refresh ask, the labels, what was said
-     * before a step was filed and the run's own directory, in that order — and answer with each key removed and each path, from `WF_ROOT`,
-     * a directory's with a trailing `/`. Writes nothing.
+     * before a step was filed and the run's own directory, in that order — and answer with each row removed by its name (`runs/<id>`,
+     * `runs/<id>/asks/<name>`, `cards/<card>/claim`, …) and each path, from `WF_ROOT`, a directory's with a trailing `/`. Writes nothing.
      */
     readonly forget: (id: string) => string[];
     /**

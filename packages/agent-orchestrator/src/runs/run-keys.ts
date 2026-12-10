@@ -1,17 +1,19 @@
 /**
- * The keys a run's parts are named by: a run's row is announced at `/registry/runs/<id>` (what wakes the run controller, and the name of
- * its forgetting marker, `/registry/run_forgetting/<id>`), its status write at
- * `/registry/runstatus/<id>`, which names no run. The rest are the places a person finds a part of a run by, as the keyspace of before the
- * tables laid them out and as the moved store's reader still answers them (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`):
- * what `where`, `forget` and the files a refusal names say, and the prefixes the move (`moved.store.ts`) reads from Kine. Pure.
+ * The keys of a run, as the keyspace of before the tables laid it out and as the moved store's reader still answers them
+ * (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`): what the import of an older store's files writes and the move
+ * (`moved.store.ts`) reads from Kine. And the two keys a write is announced under: a run's row at `/registry/runs/<id>`, which wakes
+ * the run controller, and its forgetting marker at `/registry/run_forgetting/<id>`; its status write is announced at
+ * `/registry/runstatus/<id>`, which names no run. The names a person reads are `run-names.ts`'s. Pure.
  */
-import type { AskKey, AskOf } from '../record/record.ts';
 import type { FirstSegment, RunOfKey } from '../../contracts/run-of-key.contract.ts';
 
 /** Where every run's record is: a run's key is its id beneath it. */
 export const RUNS_PREFIX = '/registry/runs/';
 
-/** Where every card's claim was, and is named: a claim's key is its card's name beneath it. */
+/**
+ * Where every card's claim was in the old layout, which the import writes and the move reads: a claim's key is its card's name
+ * beneath it.
+ */
 export const CLAIMS_PREFIX = '/registry/claims/';
 
 /** Where every run's asks are, each run's under its id. */
@@ -31,16 +33,6 @@ export const RUNSTATS_PREFIX = '/registry/runstats/';
  * @param id The run's id.
  */
 export const runKey = (id: string) => `${RUNS_PREFIX}${id}`;
-
-/**
- * The key of the claim a run's workflow node holds on the run it started: one child per node, or per part of the list a `forEach:` node
- * started a run for.
- * @param parent The id of the run the node is in.
- * @param node The workflow node's name.
- * @param part The name of the part the run was started for; absent for a node that starts one run.
- */
-export const childClaimKey = (parent: string, node: string, part?: string) =>
-  `${RUNMARKS_PREFIX}${parent}/started/${node}${part === undefined ? '' : `/${part}`}`;
 
 /**
  * The key of a run's observed status record.
@@ -74,19 +66,6 @@ export const askKeyOf = (id: string, name: string) => `${asksPrefix(id)}${name}`
  */
 export const askDoneKey = (id: string, name: string) => `${asksPrefix(id)}done/${name}`;
 
-/** Each kind of ask by the word its name begins with, as its file was named. */
-export const ASK_WORDS: Record<AskOf, string> = { try: 'retry', round: 'round', gate: 'approve', loop: 'accept', base: 'merge' };
-
-/** The name of an ask, given which it is: its kind's word, its step and its number. */
-export const askName = ({ of, step, n }: AskKey) => `${ASK_WORDS[of]}-${step}-${n}`;
-
-/**
- * The key of a run's waiting ask, by which it is.
- * @param id The run's id.
- * @param key Which ask: its kind, its step and its number.
- */
-export const askKey = (id: string, key: AskKey) => askKeyOf(id, askName(key));
-
 /**
  * Where every run's markers are, each run's under its id: its cancellation, pruning, hold, assignee, labels, refresh ask and the words
  * said to its
@@ -102,12 +81,6 @@ export const FORGETTING_PREFIX = '/registry/forgetting/';
 
 /** Where every marker `nemia delete runs` keeps of a run it forgets is announced: its key is the run's id beneath it. */
 export const RUN_FORGETTING_PREFIX = '/registry/run_forgetting/';
-
-/**
- * The key of the marker `nemia delete runs` keeps of a run it forgets.
- * @param id The run's id.
- */
-export const runForgettingKey = (id: string) => `${RUN_FORGETTING_PREFIX}${id}`;
 
 /**
  * The markers a run carries by a key of their own, each the text its file held: called off, pruned, held, who lifted a hold, assigned,
@@ -133,17 +106,11 @@ export const runMarksPrefix = (id: string) => `${RUNMARKS_PREFIX}${id}/`;
 export const runMarkKey = (id: string, marker: RunMarker) => `${runMarksPrefix(id)}${marker}`;
 
 /**
- * Where the words said to a run's steps before each was filed are, one record each.
- * @param id The run's id.
- */
-export const saidPrefix = (id: string) => `${runMarksPrefix(id)}said/`;
-
-/**
  * The key of the `n`th word said to a run's steps before it was filed.
  * @param id The run's id.
  * @param n The word's number, from 1 in the order kept.
  */
-export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
+export const saidKey = (id: string, n: number) => `${runMarksPrefix(id)}said/${n}`;
 
 /**
  * The key of the marker `nemia delete runs` wrote for a run it forgets.

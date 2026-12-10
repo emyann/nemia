@@ -335,6 +335,7 @@ const written = (at: At & { readonly step: string; readonly condition: string },
         message: done.message,
         writtenAt: done.at,
         lastTransitionTime: done.transitionedAt,
+        unblock: done.unblock ?? null,
       },
     };
   });

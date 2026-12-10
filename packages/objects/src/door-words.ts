@@ -6,6 +6,7 @@ export {
   ATTEMPT_ENDS,
   type AttemptEnd,
   CHECK_RESULTS,
+  CHECK_UNBLOCKS,
   DEFINITION_ORIGINS,
   EDGE_KINDS,
   ENGINE_OUTCOMES,
@@ -78,6 +79,7 @@ export {
 export type {
   AnswerVia,
   CheckResult,
+  CheckUnblock,
   ConditionStatus,
   DefinitionOrigin,
   EdgeKind,
@@ -246,5 +248,7 @@ export {
   UPGRADE_STREAM_EVENTS,
   type UpgradeStreamEventName,
 } from './words.ts';
+export { OOM_KILLED_BY } from './words.ts';
+export type { OomKilledBy } from './words.ts';
 export { HARNESS_CHECKS, HARNESS_CHECK_STATES, MILESTONES, MILESTONE_STATES, TURN_FAILURES, WRITTEN_CONDITION_STATUSES } from './words.ts';
 export type { HarnessCheckName, HarnessCheckState, Milestone, MilestoneState, TurnFailure } from './words.ts';

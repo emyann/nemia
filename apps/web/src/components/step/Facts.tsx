@@ -501,7 +501,7 @@ export function Check({
       {refused?.stdout && <Stream name="output" log={refused.stdout} />}
       {refused && refused.stderr.lines.length > 0 && <Stream name="stderr" log={refused.stderr} />}
       {read && taskId !== null && (
-        <Fold name="check-output" title="All it printed">
+        <Fold name="check-output" title="All it printed" open={refused !== null}>
           <CheckOutput read={read} />
         </Fold>
       )}

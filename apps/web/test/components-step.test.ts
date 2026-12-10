@@ -3252,6 +3252,8 @@ test('Check offers a fold that reads all its check printed where the check was f
     ended: null,
     taskId: 'r-1-implement-check',
     verdict: null,
+    unblock: null,
+    oomKilled: null,
     refused: null,
   };
   const read = { runId: 'r-1', step: 'implement', try: 1 };

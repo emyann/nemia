@@ -10,8 +10,10 @@ import {
   ARTIFACT_KINDS,
   ATTEMPT_ENDS,
   CHECK_RESULTS,
+  CHECK_UNBLOCKS,
   ENGINE_OUTCOMES,
   GATE_BUDGETS_FROM,
+  OOM_KILLED_BY,
   OUTPUT_STREAMS,
   PEAK_MARKS,
   RUNS_IN_BY,
@@ -228,6 +230,10 @@ export const StepCondition = Schema.Struct({
   message: NullString.annotate({ description: "The writer's words with it; null while nothing was written." }),
   writtenAt: NullString.annotate({ description: 'When it was last written; null while nothing was.' }),
   lastTransitionTime: NullString.annotate({ description: 'When its status last changed; null while nothing was written.' }),
+  unblock: Schema.NullOr(Schema.Literals(CHECK_UNBLOCKS)).annotate({
+    description:
+      "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",
+  }),
 }).annotate({
   identifier: 'StepCondition',
   description:
@@ -258,6 +264,14 @@ export const StepCheck = Schema.Struct({
   ).annotate({
     description:
       'What a refused check said: its exit, the last lines of its output and its errors, and why they could not be read; null where it did not refuse.',
+  }),
+  unblock: Schema.NullOr(Schema.Literals(CHECK_UNBLOCKS)).annotate({
+    description:
+      "What unblocks the check where it failed or did not finish: recheck (the machine failed it, run it again), retry (the change failed it, try the step again) or person (no step can mend it, a person's own fix first); null where it has nothing to unblock.",
+  }),
+  oomKilled: Schema.NullOr(Schema.Literals(OOM_KILLED_BY)).annotate({
+    description:
+      "Whose memory ran out where the kernel's OOM killer ended a process of the check: the machine's, or the check's own limit; null where it killed none.",
   }),
   condition: Schema.optionalKey(StepCondition),
 }).annotate({ identifier: 'StepCheck' });

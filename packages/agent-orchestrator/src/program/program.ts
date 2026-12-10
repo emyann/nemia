@@ -9,7 +9,6 @@ import { createHash } from 'node:crypto';
 import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
 import type { Program as ProgramObject } from 'objects';
 import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
-import type { Program } from '../factory/factory.ts';
 
 /**
  * What every program's task asks of the machine's memory, a container's `resources`: a request near what a program's node process holds
@@ -31,19 +30,36 @@ export const PROGRAM_HARNESS = 'program';
 const PROGRAM_PREFIX = 'program-';
 
 /**
- * The id of the task that runs `program` of `factory`: the factory's name, the program's, and a digest of the line it runs, the
- * conditions it writes, the factory's generation, its tree, the memory its task asks (`PROGRAM_RESOURCES`) and its harness
- * (`PROGRAM_HARNESS`), so a program whose declaration, factory, ask or harness changed is a new task and the old one is stopped: a
- * daemon upgraded to a new ask or harness refiles every program already running under it.
+ * A value's JSON with each object's keys in order, so two filings that differ only in the order their fields were written read alike.
+ * @param value The value to write.
+ */
+const canonicalJson = (value: unknown) =>
+  JSON.stringify(value, (_key, one: unknown) =>
+    one !== null && typeof one === 'object' && !Array.isArray(one)
+      ? Object.fromEntries(Object.entries(one).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : one,
+  );
+
+/**
+ * The id of the task that runs a program of `factory`: the factory's name, the program's, and a digest of everything its task is filed
+ * with (`filing`: its harness, its ask, its brief, its folder, its command, its environment and the secrets it is given by name), the
+ * conditions it writes and the factory's generation, so a program whose declaration, factory or filing changed is a new task and the old
+ * one is stopped: a daemon upgraded to file a program another way refiles every program already running under the old way.
  * @param factory The factory's name.
  * @param name The program's name.
- * @param program The program as the template declares it.
+ * @param filing The task as the engine is asked to file it, its id aside.
+ * @param writes The conditions the program declares it writes.
  * @param generation The factory's generation, or undefined where its file holds none.
- * @param tree The folder the factory runs from.
  */
-export const programTaskId = (factory: string, name: string, program: Program, generation: number | undefined, tree: string) => {
+export const programTaskId = (
+  factory: string,
+  name: string,
+  filing: unknown,
+  writes: readonly string[],
+  generation: number | undefined,
+) => {
   const digest = createHash('sha256')
-    .update(JSON.stringify([program.run, program.writes, generation ?? 1, tree, PROGRAM_RESOURCES, PROGRAM_HARNESS]))
+    .update(canonicalJson([filing, writes, generation ?? 1]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;

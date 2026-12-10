@@ -21,7 +21,7 @@ const programsNow = Effect.fn('programsNow')(function* (e: Engine, home: string,
   const { factory, listing } = yield* factoryFiled(home, namespace);
   if (listing === undefined) return [];
   const objects: ProgramObject[] = [];
-  for (const d of declaredPrograms([listing])) {
+  for (const d of declaredPrograms([listing], home)) {
     const status = programStatus(heldOfView(yield* asked('view', e.view(d.id))), d.id);
     const spec = { run: d.program.run, writes: [...d.program.writes] };
     objects.push({

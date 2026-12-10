@@ -153,7 +153,7 @@ export { CODEX_SIGN_IN_COMMAND } from './vocabulary.ts';
  * name the command that signs in. Unknown refuses nothing: a missing binary fails the spawn in its own words, as it did before.
  */
 const signedOutRefusal = (r: SpawnRequest, ms: number, program: string) => {
-  const read = codexSignIn({ ...withoutTelemetry(process.env), ...r.config?.env }, ms, r.cwd, program);
+  const read = codexSignIn({ ...withoutTelemetry(process.env), ...r.config?.env, ...r.secretEnv }, ms, r.cwd, program);
   if (read.state !== 'signed-out') return undefined;
   const answer = read.said === undefined ? `exited ${read.code}` : `said "${quote(read.said, WORDS_QUOTE)}"`;
   return `Codex is not signed in on this machine: \`codex login status\` ${answer}. Sign in with \`${CODEX_SIGN_IN_COMMAND}\`, as the user the engine runs as, then try again.`;

@@ -7,6 +7,7 @@
  * Walked through the runtime itself, `plainEngine` over an in-memory journal and a harness the test signs by hand. On a store of its
  * own at `ROOT`, given as `ENV`.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { listRuns } from '../../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -122,6 +123,7 @@ const engine = () => {
   const journal = memoryJournal(starts);
   const e = plainEngine(
     Engine.layer({
+      secrets: secretsStandIn,
       root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
       journal: asyncStore(journal),
       harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },

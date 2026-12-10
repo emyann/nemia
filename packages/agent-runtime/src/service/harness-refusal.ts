@@ -122,10 +122,13 @@ const ASKED: readonly Asked[] = [
   },
   {
     words: ['env'],
-    asks: (spec) => askedIf(spec.config?.env !== undefined, 'env'),
+    asks: (spec) => askedIf(spec.config?.env !== undefined || spec.config?.secretEnv !== undefined, 'env'),
     says: (spec) =>
-      `\`env\` is laid in the session's process, and the \`${spec.harness}\` harness spawns none of its own: it would start without it.`,
-    fix: { leave: () => 'leave `env` off', none: () => "spawns a session's process" },
+      `\`${spec.config?.env === undefined ? 'secretEnv' : 'env'}\` is laid in the session's process, and the \`${spec.harness}\` harness spawns none of its own: it would start without it.`,
+    fix: {
+      leave: (spec) => `leave \`${spec.config?.env === undefined ? 'secretEnv' : 'env'}\` off`,
+      none: () => "spawns a session's process",
+    },
   },
   {
     words: ['readOnlyMount', 'writableMount'],

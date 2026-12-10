@@ -12,6 +12,7 @@
  * person tells it, is on the stand-ins in `test/pause.test.ts`. A store of its own, since
  * `tick` reads every run of its store: at `ROOT`, given as `ENV`.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { approvalKey, askNames, recordText, runKey, runRecord } from '../../testing.ts';
 import { type Env, settingsOf, type StoreConfig } from '../config/config.store.ts';
 import { storeGiven } from '../../test/config-given.ts';
@@ -130,6 +131,7 @@ const engine = () => {
   const tasks: Tasks = new Map();
   const e = engineOf(
     Engine.layer({
+      secrets: secretsStandIn,
       root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
       journal: asyncStore(memoryJournal(tasks, starts)),
       harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },

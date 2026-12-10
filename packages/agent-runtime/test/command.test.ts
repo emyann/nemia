@@ -318,6 +318,23 @@ describe('file(): command, niceness, env and projectMcp go to the harnesses that
     assert.equal((await filed('claude', { env }, { restartPolicy: 'Always' })).tag, 'filed', 'a long-lived Claude Code session too');
     assert.equal((await filed('command', { command: ['true'], env })).tag, 'filed');
   });
+  test("secretEnv is filed on every harness that spawns the session's process, and refused where one is named in env too or is no variable", async () => {
+    const secretEnv = { TOKEN: 'a-secret' };
+    assert.equal((await filed('codex', { secretEnv })).tag, 'filed');
+    assert.equal((await filed('claude', { secretEnv })).tag, 'filed');
+    assert.equal((await filed('claude', { secretEnv }, { restartPolicy: 'Always' })).tag, 'filed', 'a long-lived Claude Code session too');
+    assert.equal((await filed('command', { command: ['true'], secretEnv })).tag, 'filed');
+    refusedNaming(await filed('command', { command: ['true'], env: { TOKEN: '1' }, secretEnv }), 'TOKEN');
+    refusedNaming(await filed('command', { command: ['true'], secretEnv: { 'A-B': 'a-secret' } }), 'secretEnv.A-B');
+  });
+  test('secretEnv is refused on a remote agent, which spawns no process, naming the harnesses that take it', async () => {
+    refusedNaming(
+      await filed('remote', { secretEnv: { TOKEN: 'a-secret' } }),
+      '`secretEnv`',
+      'the `remote` harness',
+      '`codex` or `claude` or `command`',
+    );
+  });
   test('env is refused on a remote agent, which spawns no process, naming the harnesses that take it', async () => {
     refusedNaming(
       await filed('remote', { env: { CI: '1' } }),

@@ -10,6 +10,7 @@
  * Its store is its own at `ROOT`, given as `ENV`. `WF_VERIFY_REST=1` judges in full every run a pass
  * answers from its memo, sessions enough are admitted for the one run, and no cap is set on runs.
  */
+import { secretsStandIn } from './promised.ts';
 import { runsNow } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -74,6 +75,7 @@ const runner: AsyncRunner = {
 };
 const e = engineOf(
   RuntimeEngine.layer({
+    secrets: secretsStandIn,
     root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
     journal: asyncStore(journal),
     harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },

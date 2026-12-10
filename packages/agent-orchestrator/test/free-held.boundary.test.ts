@@ -5,6 +5,7 @@
  *
  * The test's store is its own, at `ROOT`, given as `ENV`, where `WF_KEEP_WORKTREES` is unset, so the rule is read at its shipped default.
  */
+import { secretsStandIn } from './promised.ts';
 import { runRecord, markerText } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { test } from 'vitest';
@@ -99,6 +100,7 @@ const runner: AsyncRunner = {
 };
 const e = plainEngine(
   Engine.layer({
+    secrets: secretsStandIn,
     root: fs.mkdtempSync(path.join(ROOT, 'engine-')),
     journal: asyncStore(journal),
     harnesses: { claude: asyncOps(runner), codex: asyncOps(runner), check: asyncOps(runner) },

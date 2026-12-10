@@ -66,7 +66,7 @@ import {
 import { nemiaFence, widened } from '../admission/index.ts';
 import { TABLE } from '../command/commands.verb.ts';
 import { CLI_VERBS } from '../command/command.ts';
-import { SESSION_TOKEN, mountOf } from '../filed/filed.ts';
+import { SESSION_SECRET, SESSION_TOKEN, mountOf } from '../filed/filed.ts';
 import { TokenDoor } from '../token/token.store.ts';
 import {
   NEMIA_DIGEST_EVERY,
@@ -142,11 +142,11 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
  * the daemon's own bin first on her path (`ownBin`) in the harness's settings, and her admission (`nemia admit`, with
  * her rules for auto) asked before each of her shell calls. A prompt allowed while she runs is widened the next time she is filed. Her
  * instruction is composed with the person's custom words for her, `custom` (`herCustom`), and her session token, minted as she is
- * filed (`herToken`), is in her environment as `SESSION_TOKEN`. A task that continues her last session (`resumeFrom`) starts with her
+ * filed (`herToken`), is named as the secret the engine gives her as `SESSION_TOKEN`. A task that continues her last session
+ * (`resumeFrom`) starts with her
  * memory of the conversation. Her session is listed her plugin's skills alone (`enabledSkills`, `herSkills`), none of a mounted folder's.
  * @param id The id her task is filed under.
  * @param custom The person's custom words for her, or undefined where there are none.
- * @param token Her session token, minted as she is filed.
  * @param home The store's root folder.
  * @param listing The store's factories, as the Factory door lists them, whose folders she reads.
  * @param resumeFrom The session of her last task to continue, or undefined to start cold.
@@ -155,7 +155,6 @@ const factoryFolders = (listing: readonly FactoryListing[]) => {
 export function nemiaSpec(
   id: string,
   custom: string | undefined,
-  token: string,
   home: string,
   listing: readonly FactoryListing[],
   resumeFrom?: string,
@@ -187,7 +186,7 @@ export function nemiaSpec(
       },
       mounts: factoryFolders(listing),
       enabledSkills: herSkills(),
-      env: { [SESSION_TOKEN]: token },
+      secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
       ...ownOf(
         { harness: step.harness, remote: true },
         { appendSystemPromptFile: prompt, pluginDir: [SHIPPED_NEMIA], settings },
@@ -260,7 +259,8 @@ const fileHer = (e: Engine, beat: Beat) =>
     writeSession(home, { tasks: listed, definition: builtinDefinition() });
     const resumeFrom = yield* lastSession(e, listed, id);
     const custom = yield* herCustom();
-    yield* asked('file', e.file(nemiaSpec(id, custom, yield* herToken(id), home, yield* listedAt(home), resumeFrom, beat.bound)));
+    yield* herToken(id);
+    yield* asked('file', e.file(nemiaSpec(id, custom, home, yield* listedAt(home), resumeFrom, beat.bound)));
   });
 
 /** The keeper's record of her session with `marks` laid over it, written whole. */

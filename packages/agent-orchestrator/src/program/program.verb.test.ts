@@ -18,7 +18,7 @@ import { StoreRoot } from '../config/root.store.ts';
 import { engineOf, EngineService } from '../runtime-client.ts';
 import { PROGRAM_RESOURCES } from './program.ts';
 import { SESSION_TOKEN } from '../filed/filed.ts';
-import { TokenDoor, tokenDoorAt } from '../token/token.store.ts';
+import { sessionSecrets, TokenDoor, tokenDoorAt } from '../token/token.store.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 import { declaredPrograms, programsBeat } from './program.verb.ts';
 
@@ -50,19 +50,39 @@ const world = () => {
 };
 
 test('files one program-harness task for a declared program, long-lived, in the factory’s tree, under a token that is no run’s, and none again', async () => {
-  const { stand, beat, record, tokenRecord } = world();
+  const { root, stand, beat, record, tokenRecord } = world();
   await beat(listed('node writer.ts'));
   assert.equal(stand.specs.length, 1);
   const spec = stand.specs[0];
   assert.ok(spec);
   assert.deepEqual([spec.harness, spec.restartPolicy, spec.cwd], ['program', 'Always', '/trees/mill']);
-  const token = (spec.config as { env: Record<string, string> }).env[SESSION_TOKEN];
+  const config = spec.config as { env: Record<string, string>; secretEnv: Record<string, string> };
+  assert.equal(SESSION_TOKEN in config.env, false, 'the token is named as a secret, never put in the environment the task journals');
+  const token = sessionSecrets(root)(config.secretEnv[SESSION_TOKEN] ?? '', spec.id ?? '');
   assert.ok(token, 'the program is given its session token');
   const kept = await tokenRecord(token);
   assert.deepEqual([kept?.run, kept?.step, kept?.factory], [null, null, 'mill']);
   await beat(listed('node writer.ts'));
   assert.equal(stand.specs.length, 1, 'a second beat files nothing');
   assert.deepEqual(record(), [spec.id]);
+});
+
+test("files a program's environment as the store's own variables alone, never the daemon's", async () => {
+  process.env.NEMIA_PROBE_SECRET = 'planted';
+  try {
+    const { stand, beat } = world();
+    await beat(listed('node writer.ts'));
+    const spec = stand.specs[0];
+    assert.ok(spec);
+    const { env } = spec.config as { env: Record<string, string> };
+    assert.equal('NEMIA_PROBE_SECRET' in env, false);
+    assert.deepEqual(
+      Object.keys(env).filter((name) => !['PATH', 'NEMIA_TOOLS', 'WF_FACTORY', 'WF_CARRIED_FILES'].includes(name)),
+      [],
+    );
+  } finally {
+    delete process.env.NEMIA_PROBE_SECRET;
+  }
 });
 
 test('asks the stop of a program whose factory went, and files the new id and stops the old where what it runs changed', async () => {

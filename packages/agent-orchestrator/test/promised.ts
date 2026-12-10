@@ -172,3 +172,11 @@ export const asyncStore = (j: AsyncJournal) =>
         (message) => new JournalError({ taskId: '*', message }),
       ),
   }) satisfies StoreOps;
+
+/**
+ * What a test's engine is given for the secrets its tasks name (`EngineOptions.secrets`): a value of its own for each, so a spawn is
+ * never refused for want of one. The daemon's is `sessionSecrets` (src/token/token.store.ts), tested there.
+ * @param name The secret's name.
+ * @param task The id of the task that names it.
+ */
+export const secretsStandIn = (name: string, task: string) => `stand-in-${name}-${task}`;

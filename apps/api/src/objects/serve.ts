@@ -64,6 +64,8 @@ import { foldersHandlers } from '../folders/folders.ts';
 import { upgradesHandlers } from '../upgrades/index.ts';
 import { linksHandlers, pairingsHandlers } from '../pairing/pairing.ts';
 import { tokensHandlers } from '../tokens/tokens.ts';
+import { usersHandlers } from '../tokens/users.ts';
+import { ungrantedCallsHandlers } from '../roles/ungranted.ts';
 import { auditHandlers } from '../audit/index.ts';
 import { authHandlers } from '../auth/auth.ts';
 
@@ -225,6 +227,8 @@ const objectsHandler = (runtime: ApiRuntime) =>
         pairingsHandlers,
         linksHandlers,
         tokensHandlers,
+        usersHandlers,
+        ungrantedCallsHandlers,
         authHandlers,
         auditHandlers,
         sessionHandlers,

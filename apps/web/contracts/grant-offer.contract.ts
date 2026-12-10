@@ -1,6 +1,6 @@
 /**
  * What the board offers the person for one kind of call no role granted (apps/web, src/lib/roles.ts, `grantOfferOf`), off the stats' row
- * of it (`Stats.ungranted`) and the roles and bindings of its scope as they read now:
+ * of it (an `UngrantedCall`'s status) and the roles and bindings of its scope as they read now:
  *
  * - `granted`: a rule of a role bound to the caller already covers the call (the person added it since it was recorded), so nothing is
  *   offered, and the row names that role;

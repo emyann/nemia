@@ -1,14 +1,19 @@
 /**
  * The programs over the Ungranted door: a call no role granted recorded once (`ungrantedRecorded`), the old days' records swept
- * (`ungrantedSwept`) and every record read (`ungrantedOf`, for the feed and the stats). The api records; the tick reads and sweeps. A verb
- * of the door alone: it reads the store through it and the runtime not at all.
+ * (`ungrantedSwept`), every record read (`ungrantedOf`, for the feed and the access switch), and the records counted as objects
+ * (`ungrantedCallsList`, `ungrantedCallGet`). The api records; the tick reads and sweeps. A verb of the door alone: it reads the store
+ * through it and the runtime not at all.
  */
 import crypto from 'node:crypto';
 import { Effect } from 'effect';
+import { API_VERSION, type UngrantedCall } from 'objects';
+import { valueVersion } from '../digest/digest.ts';
+import { Missing } from '../refusal/refusal.ts';
 import type { GrantRequest } from '../../contracts/role-grant.contract.ts';
 import type { TokenSubject } from '../../contracts/session-caller.contract.ts';
 import { UngrantedDoor } from './ungranted.store.ts';
 import type { UngrantedRecord } from './ungranted.model.ts';
+import { ungrantedGroupsOf } from './ungranted.ts';
 
 /** How many days the records outside a run are kept. */
 const UNGRANTED_KEPT_DAYS = 30;
@@ -90,3 +95,47 @@ export const ungrantedSwept = (now: Date) =>
 
 /** Every record kept, by the key it is kept under. */
 export const ungrantedOf = Effect.flatMap(UngrantedDoor, (door) => door.calls.list());
+
+/**
+ * The calls no role granted as objects, counted by caller, place and call, most first: the list of a namespace is those whose request
+ * reached its factory, and the store-wide one every call. An item is named by a digest of the call's row.
+ * @param namespace The factory the request reached, or null for every call.
+ */
+export const ungrantedCallsList = (namespace: string | null) =>
+  Effect.map(ungrantedOf, (kept) =>
+    ungrantedGroupsOf(
+      [...kept.values()].map((entry) => entry.record).filter((record) => namespace === null || record.request.factory === namespace),
+    ).map(({ row, firstAt, lastAt }) => {
+      const name = crypto
+        .createHash('sha256')
+        .update(JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.request]))
+        .digest('hex')
+        .slice(0, 32);
+      const status = { ...row, lastAt };
+      return {
+        apiVersion: API_VERSION,
+        kind: 'UngrantedCall',
+        metadata: {
+          name,
+          ...(row.request.factory === null ? {} : { namespace: row.request.factory }),
+          creationTimestamp: firstAt,
+          resourceVersion: valueVersion({ status }),
+        },
+        status,
+      } satisfies UngrantedCall;
+    }),
+  );
+
+/**
+ * The call no role granted named `name`, in the namespace whose factory its request reached (any where null); `Missing`, naming the list,
+ * where the records hold none.
+ * @param namespace The factory the request reached, or null for any.
+ * @param name The name the list gave it.
+ */
+export const ungrantedCallGet = (namespace: string | null, name: string) =>
+  Effect.gen(function* () {
+    const found = (yield* ungrantedCallsList(namespace)).find((call) => call.metadata.name === name);
+    if (found === undefined)
+      return yield* new Missing({ message: `no call no role granted is named ${name}: list them with nemia get ungrantedcalls.` });
+    return found;
+  });

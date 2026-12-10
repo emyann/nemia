@@ -21,6 +21,7 @@ export {
   volumeTable,
 } from './wiring-table.ts';
 export { partialOf } from './table-of.ts';
-export { roleBindingTable, roleTable } from './role-table.ts';
+export { roleBindingTable, roleTable, ungrantedCallTable } from './role-table.ts';
+export { userTable } from './user-table.ts';
 export { catalogTable } from './catalog-table.ts';
 export { programTable, templateTable, workflowTable } from './definition-table.ts';

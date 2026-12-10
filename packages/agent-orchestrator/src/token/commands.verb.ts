@@ -14,7 +14,6 @@ import {
   TOKEN_ADD_WORDS,
   TOKEN_LS_WORDS,
   TOKEN_RM_WORDS,
-  type RoleSubject,
   type SelfSubjectReview,
   type Token,
   type TokenList,
@@ -25,9 +24,8 @@ import type { Args } from '../command/command.ts';
 import { OWNER } from '../caller/index.ts';
 import type { Served } from '../command/entry.verb.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { builtinClusterRoleBindings } from '../role/index.ts';
-import { RoleDoor } from '../role/role.store.ts';
 import { reviewOf } from './review.ts';
+import { userBindings } from './user-list.verb.ts';
 import { tokenExpired } from './token.ts';
 import { TokenDoor, standingOf, type StandingTokenFiled } from './token.store.ts';
 
@@ -38,33 +36,12 @@ const textOf = (args: Args, key: string) => (typeof args[key] === 'string' ? arg
 type RolesOfUsers = (user: string) => readonly UserRole[];
 
 /**
- * Reads the bindings once, to answer each user's roles: the built-in ClusterRoleBindings (`system:owner` for `owner`), the written
- * ClusterRoleBindings and the RoleBindings of every factory, each that names the user as a `User` subject.
+ * Reads the bindings once, to answer each user's roles: each role a binding that names the user binds, with the factory of a
+ * RoleBinding (`userBindings`).
  */
 const rolesOfUsers = Effect.fnUntraced(function* () {
-  const door = yield* RoleDoor;
-  const namesUser = (subjects: readonly RoleSubject[], user: string) => subjects.some((s) => s.kind === 'User' && s.name === user);
-  const built = builtinClusterRoleBindings(new Date(0).toISOString());
-  const cluster = yield* door.clusterBindings.every();
-  const namespaced = yield* door.bindings.every();
-  return ((user) => [
-    ...built
-      .filter((b) => namesUser(b.spec.subjects, user))
-      .map((b) => ({ kind: 'ClusterRole', name: b.spec.roleRef.name }) satisfies UserRole),
-    ...cluster
-      .filter((b) => namesUser(b.spec.subjects, user))
-      .map((b) => ({ kind: 'ClusterRole', name: b.spec.roleRef.name }) satisfies UserRole),
-    ...namespaced
-      .filter((b) => namesUser(b.spec.subjects, user))
-      .map(
-        (b) =>
-          ({
-            kind: b.spec.roleRef.kind === 'Role' ? 'Role' : 'ClusterRole',
-            name: b.spec.roleRef.name,
-            ...(b.namespace === null ? {} : { namespace: b.namespace }),
-          }) satisfies UserRole,
-      ),
-  ]) satisfies RolesOfUsers;
+  const bound = yield* userBindings();
+  return ((user) => bound.filter((b) => b.users.includes(user)).map((b) => b.role)) satisfies RolesOfUsers;
 });
 
 /**

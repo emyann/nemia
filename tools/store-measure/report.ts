@@ -70,6 +70,9 @@
  *   `ceilings`: `GET /api/daemon?include=ceilings`, the same way, and `ceilingsAfterPass` the same asked after a pass has filled the
  *   app's informer, as `runListAfterPass` is.
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
+ *   `ungrantedList`, `userList`: `GET /api/ungrantedcalls` and `GET /api/users`, the Roles page's two reads, over apps as `runList` is; and
+ *   `rolesBesideStats`, the two and `GET /api/stats` asked together, as the page asks them beside a stats tab, timed to the last of the
+ *   three, which bounds the later of the two Roles reads. The bar: each answers within 1 s, alone or beside a stats read.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,
  * and the length of that call's answer as JSON (`bytes`). The runs the reads pick, the cards and the factories are listed at the most a
@@ -670,7 +673,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     librarySkills: await overApps(fresh, (app) => get(app, '/api/skills?limit=500'), repeat),
     ceilings: await overApps(fresh, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
     ceilingsAfterPass: await overApps(passed, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
-    tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
+    ...(await rolesReads(fresh, get, repeat)),
   };
   const chat = await chatMeasured(orch, place, fence, env, repeat);
   Object.assign(measures, chat.measures);
@@ -712,6 +715,24 @@ async function statsRecordingMeasured(orch: Orchestrator, place: Place, fence: F
   const warm = await timed(recorded);
   return { cold, warm } satisfies Measured;
 }
+
+/**
+ * The Roles page's reads, and the standing tokens: the calls no role granted and the users, each alone, and both asked together with
+ * `GET /api/stats`, as the page asks them beside a stats tab.
+ * @param fresh Makes a fresh app over the copy.
+ * @param get Reads one URL over an app, as JSON.
+ * @param repeat How many cold and warm calls to time.
+ */
+const rolesReads = async (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => ({
+  tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
+  ungrantedList: await overApps(fresh, (app) => get(app, '/api/ungrantedcalls?limit=500'), repeat),
+  userList: await overApps(fresh, (app) => get(app, '/api/users?limit=500'), repeat),
+  rolesBesideStats: await overApps(
+    fresh,
+    (app) => Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500'), get(app, '/api/stats')]),
+    repeat,
+  ),
+});
 
 /** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
 const statsReads = async (

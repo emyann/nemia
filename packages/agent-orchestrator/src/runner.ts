@@ -455,6 +455,8 @@ export {
   proposalTable,
   roleBindingTable,
   roleTable,
+  ungrantedCallTable,
+  userTable,
   catalogTable,
   scheduleTable,
   skillTable,
@@ -697,7 +699,8 @@ export {
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { mintJudged, retireJudged } from './role/role.verb.ts';
-export { ungrantedRecorded } from './role/ungranted.verb.ts';
+export { ungrantedCallGet, ungrantedCallsList, ungrantedRecorded } from './role/ungranted.verb.ts';
+export { userGet, usersList } from './token/user-list.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';

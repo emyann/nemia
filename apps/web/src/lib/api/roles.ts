@@ -1,13 +1,13 @@
 /**
  * The roles and bindings the Roles page reads (`GET /api/namespaces/{factory}/roles`, `…/rolebindings`, `/api/clusterroles`,
- * `/api/clusterrolebindings`) and the calls no role granted (`Stats.ungranted`, of `GET /api/stats`), and what a press on an
+ * `/api/clusterrolebindings`) and the calls no role granted (`GET /api/ungrantedcalls`, or a factory's), and what a press on an
  * ungranted call writes: the person's own role and binding, since no agent may. Read through the objects' client; read on each visit of
- * the page and after a write, never polled: the stats are the daemon's heaviest read.
+ * the page and after a write, never polled.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { Stats, type RoleRule } from 'objects';
-import { clusterRoleBindings, clusterRoles, call, read, roleBindings, roles } from './objects.ts';
-import type { GrantOffer, HeldRole, RoleAt, UngrantedCall } from '../roles.ts';
+import type { RoleRule } from 'objects';
+import { clusterRoleBindings, clusterRoles, roleBindings, roles, ungrantedCalls } from './objects.ts';
+import { ungrantedOrder, type GrantOffer, type HeldRole, type RoleAt, type UngrantedCall } from '../roles.ts';
 
 /** The key every read of a role or a binding is under, which a write invalidates. */
 export const ACCESS_KEY = ['access'] as const;
@@ -48,12 +48,20 @@ export const clusterRoleBindingsQuery = queryOptions({
   queryFn: async () => (await clusterRoleBindings.list()).items,
 });
 
-/** The calls no role granted, counted by caller, place and call, most first (`Stats.ungranted`). */
-export const ungrantedQuery = queryOptions({
-  retry: false,
-  queryKey: ['stats', 'ungranted'],
-  queryFn: () => call((c) => c.server.stats({ query: {} }), read(Stats)).then((stats) => stats.ungranted),
-});
+/**
+ * The calls no role granted, counted by caller, place and call, most first: those whose request reached the factory `factory`, or every
+ * one where none is named.
+ * @param factory The factory's name, or undefined for the store.
+ */
+export const ungrantedQuery = (factory?: string) =>
+  queryOptions({
+    retry: false,
+    queryKey: [...ACCESS_KEY, 'ungrantedcalls', factory ?? null],
+    queryFn: async () =>
+      (await (factory === undefined ? ungrantedCalls.listAll() : ungrantedCalls.list(factory))).items
+        .map((item) => item.status)
+        .sort(ungrantedOrder),
+  });
 
 /**
  * The rule that grants `call`: its resource and its verb, over every name.

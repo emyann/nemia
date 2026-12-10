@@ -88,8 +88,8 @@ function listedAt<
 function useRolesRead(factory: string | undefined) {
   const roles = useRolesOf(factory);
   const bindings = useBindingsOf(factory);
-  const ungranted = useQuery(ungrantedQuery);
-  const rows = (ungranted.data ?? []).filter((row) => factory === undefined || row.request.factory === factory);
+  const ungranted = useQuery(ungrantedQuery(factory));
+  const rows = ungranted.data ?? [];
   const callsError = ungranted.error ?? roles.error ?? bindings.error;
   const callsWaiting = roles.waiting || bindings.waiting || ungranted.data === undefined;
   return {

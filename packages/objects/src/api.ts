@@ -54,6 +54,8 @@ import { UpgradesGroup } from './upgrade.ts';
 import { LinksGroup, PairingsGroup } from './pairing.ts';
 import { SessionGroup } from './session.ts';
 import { TokensGroup } from './token.ts';
+import { UngrantedCallsGroup } from './ungranted.ts';
+import { UsersGroup } from './user.ts';
 import { AuditGroup } from './audit.ts';
 import { AuthGroup } from './auth.ts';
 import { CardsGroup } from './card-api.ts';
@@ -268,6 +270,8 @@ export const RESOURCE_PLURALS = {
   Skill: SkillsGroup.identifier,
   Template: TemplatesGroup.identifier,
   Program: ProgramsGroup.identifier,
+  UngrantedCall: UngrantedCallsGroup.identifier,
+  User: UsersGroup.identifier,
   Subscription: SubscriptionsGroup.identifier,
   Event: EventsGroup.identifier,
   Proposal: ProposalsGroup.identifier,
@@ -314,6 +318,8 @@ export const Api = HttpApi.make('nemia')
   .add(PairingsGroup)
   .add(LinksGroup)
   .add(TokensGroup)
+  .add(UngrantedCallsGroup)
+  .add(UsersGroup)
   .add(AuthGroup)
   .add(SessionGroup)
   .add(AuditGroup);

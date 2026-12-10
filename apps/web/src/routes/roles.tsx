@@ -13,7 +13,7 @@ export const Route = createFileRoute('/roles')({
     Promise.all([
       context.queryClient.prefetchQuery(clusterRolesQuery),
       context.queryClient.prefetchQuery(clusterRoleBindingsQuery),
-      context.queryClient.prefetchQuery(ungrantedQuery),
+      context.queryClient.prefetchQuery(ungrantedQuery()),
     ]),
   component: () => <RolesPage />,
   errorComponent: ({ error }) => <ReadTrouble what="the roles" error={error} className="p-4" />,

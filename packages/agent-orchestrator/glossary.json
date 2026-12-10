@@ -152,6 +152,10 @@
       "meaning": "what a check waits on in place of running a command (`checks: [{name, condition}]`): a named status a token holder writes for a step's try, `True` (the check passes), `False` (it refuses, as a failed check does) or `Unknown`, with a message. Not written, `Unknown` or written for another try, the step stays checking and says what it waits on. The step's own session never writes it."
     },
     {
+      "term": "Condition reason",
+      "meaning": "a short CamelCase code (`^[A-Z][A-Za-z0-9]{0,1023}$`, as Kubernetes asks a condition's reason to be) that a condition's writer gives beside its message, with any status (`nemia condition --reason <Code>`). Its words are the writer's own and Nemia checks only its form (`ConditionReason`, `packages/objects/src/run-step.ts`). It is served on `StepCondition.reason`, null where none was written, and a write without it clears it."
+    },
+    {
       "term": "Command node",
       "meaning": "a node with `run:` and no session: its shell line run on the `command` harness, signed off by its exit and the answer it leaves in `WF_ANSWER` (`commandCloseout`, `packages/agent-orchestrator/src/command-node/command-node.ts`), acting as the agent it names. Its kind is `command`."
     },

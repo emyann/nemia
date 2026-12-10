@@ -3,21 +3,24 @@
  * template's program (`WRITTEN_CONDITION_STATUSES`). Pure.
  */
 import type { Args, CommandWords } from './command.ts';
+import { isConditionReason } from './run-step.ts';
 import { CHECK_UNBLOCKS, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
 /** The command's form, which each refusal ends on. */
-const CONDITION_SHAPE = `nemia condition <runId> <step> <name> --status ${WRITTEN_CONDITION_STATUSES.join('|')} [--message "<words>"] [--try <n>] [--unblock ${CHECK_UNBLOCKS.join('|')}]`;
+const CONDITION_SHAPE = `nemia condition <runId> <step> <name> --status ${WRITTEN_CONDITION_STATUSES.join('|')} [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock ${CHECK_UNBLOCKS.join('|')}]`;
 
 /**
  * The refusal of `nemia condition` given no status, one that is none of `WRITTEN_CONDITION_STATUSES`, or a try that is no whole number
  * from 1; null where none is.
  * @param args The command line's arguments, by key.
  */
-function conditionRefusal({ status, try: tried, unblock }: Args) {
+function conditionRefusal({ status, try: tried, unblock, reason }: Args) {
   if (typeof status !== 'string' || !WRITTEN_CONDITION_STATUSES.some((s) => s === status))
     return `--status takes ${WRITTEN_CONDITION_STATUSES.join(', ')}, and here it is ${typeof status === 'string' ? status : 'left out'}: ${CONDITION_SHAPE}.`;
   if (typeof tried === 'string' && !/^[1-9][0-9]*$/.test(tried))
     return `--try takes the try of the step the status speaks of, a whole number from 1, and here it is ${tried}: ${CONDITION_SHAPE}.`;
+  if (typeof reason === 'string' && !isConditionReason(reason))
+    return `--reason takes a CamelCase code that starts with a capital and holds letters and digits only, and here it is ${reason}: --reason Queued, in ${CONDITION_SHAPE}.`;
   if (typeof unblock === 'string' && !CHECK_UNBLOCKS.some((u) => u === unblock))
     return `--unblock takes ${CHECK_UNBLOCKS.join(', ')}, and here it is ${unblock}: ${CONDITION_SHAPE}.`;
   if (typeof unblock === 'string' && status !== 'False')
@@ -29,7 +32,8 @@ function conditionRefusal({ status, try: tried, unblock }: Args) {
 export const CONDITION_WORDS = {
   name: 'condition',
   served: [{ endpoint: 'runs.condition' }],
-  usage: '<runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--unblock recheck|retry|person]',
+  usage:
+    '<runId> <step> <name> --status True|False|Unknown [--message "<words>"] [--try <n>] [--reason <Code>] [--unblock recheck|retry|person]',
   help: [
     'write a condition a check of the step waits on (condition: <name> in its checks:): True lets',
     'the step go on, False refuses it as a failed check is (it counts against retries:, then waits',
@@ -39,6 +43,7 @@ export const CONDITION_WORDS = {
     'session token it is given.',
     '--message: the words that go with the status; a False one is handed to the next try as the',
     "check's output",
+    "--reason: a short CamelCase code of the writer's own (Queued, Merged), served beside the message on the check's condition; any status takes one. Its form is checked, never its words, and a write without one clears the one before.",
     '--unblock: with --status False, who unblocks it: recheck (the check is run again, as after the',
     "machine's memory kill, while retries: has tries left), retry (the step is tried again, told the",
     'message) or person (the step waits on you at once, no retry spent). Left out, the check is',
@@ -73,6 +78,13 @@ export const CONDITION_WORDS = {
         twice: `nemia condition takes --try once: ${CONDITION_SHAPE}.`,
       },
       {
+        flag: '--reason',
+        kind: 'name',
+        key: 'reason',
+        takes: `--reason takes a CamelCase code, such as --reason Queued: ${CONDITION_SHAPE}.`,
+        twice: `nemia condition takes --reason once: ${CONDITION_SHAPE}.`,
+      },
+      {
         flag: '--unblock',
         kind: 'name',
         key: 'unblock',
@@ -81,7 +93,7 @@ export const CONDITION_WORDS = {
       },
     ],
     unknown: (arg) =>
-      `nemia condition does not take ${arg}. It takes the run, the step, the condition's name, --status, --message, --try and --unblock: ${CONDITION_SHAPE}.`,
+      `nemia condition does not take ${arg}. It takes the run, the step, the condition's name, --status, --message, --try, --reason and --unblock: ${CONDITION_SHAPE}.`,
     missing: `nemia condition takes the run, the step and the condition's name: ${CONDITION_SHAPE}.`,
   },
   check: conditionRefusal,

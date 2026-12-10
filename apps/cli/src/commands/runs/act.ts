@@ -7,6 +7,7 @@ import {
   type Args,
   CANCEL_WORDS,
   CHECK_UNBLOCKS,
+  isConditionReason,
   DEFAULT_NAMESPACE,
   type RunConditionWritten,
   type Event,
@@ -173,7 +174,7 @@ export async function route(args: Args) {
  * @param step The step's name.
  */
 const conditionLines = ({ condition: c }: RunConditionWritten, runId: string, step: string) => [
-  `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
+  `${runId}  ${step} ${c.name}: ${c.status ?? 'not written'}${c.reason === null ? '' : ` (${c.reason})`} for try ${c.try}${c.message ? ` — ${c.message}` : ''}`,
   `   the next tick ${c.status === 'True' ? `goes on past ${step}'s check` : c.status === 'False' ? `refuses ${step}'s check, as a failed check is` : `leaves ${step} waiting`}`,
 ];
 
@@ -190,11 +191,19 @@ export async function condition(args: Args) {
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
   const status = textArg(args, 'status') === 'True' ? 'True' : textArg(args, 'status') === 'False' ? 'False' : 'Unknown';
+  const said_reason = textArg(args, 'reason');
+  const reason = said_reason !== undefined && isConditionReason(said_reason) ? said_reason : undefined;
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
   const written = await asked('condition', (c) =>
     c.runs.condition({
       params: { namespace, name, step, condition: textArg(args, 'condition') ?? '' },
-      payload: { status, try: tried, message: textArg(args, 'message') ?? '', ...(unblock === undefined ? {} : { unblock }) },
+      payload: {
+        status,
+        try: tried,
+        message: textArg(args, 'message') ?? '',
+        ...(reason === undefined ? {} : { reason }),
+        ...(unblock === undefined ? {} : { unblock }),
+      },
     }),
   );
   said(conditionLines(written, name, step));

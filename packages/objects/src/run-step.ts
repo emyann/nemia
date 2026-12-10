@@ -218,6 +218,32 @@ export const StepLog = Schema.Struct({
 export type StepLog = typeof StepLog.Type;
 
 /**
+ * The form of a condition's reason, one statement of it: CamelCase from a capital, letters and digits, 1 to 1024 characters. The `u`
+ * flag lets the document carry it as a pattern.
+ */
+export const CONDITION_REASON_FORM = /^[A-Z][A-Za-z0-9]{0,1023}$/u;
+
+/**
+ * A condition's reason: a short CamelCase code, the writer's own, as a Kubernetes condition's is. Nemia checks its form and never its
+ * vocabulary. A brand, and no closed union, since the words are the writer's: the closed-state rule asks that no door say a kind as a
+ * string, and a brand leaves the document as plain as a string.
+ */
+export const ConditionReason = Schema.String.annotate({
+  description: "A short CamelCase code the condition's writer gives beside its message, such as Queued; its words are the writer's own.",
+}).pipe(
+  Schema.check(
+    Schema.isPattern(CONDITION_REASON_FORM, {
+      message: 'A reason is a CamelCase code that starts with a capital, letters and digits only, up to 1024 characters: --reason Queued.',
+    }),
+  ),
+  Schema.brand('ConditionReason'),
+);
+export type ConditionReason = typeof ConditionReason.Type;
+
+/** Whether a value is a `ConditionReason`: a string of its form. @param value What is asked. */
+export const isConditionReason = Schema.is(ConditionReason);
+
+/**
  * The condition a check of a step waits on, as it stands for the try the step is on: its name, the try, what was written for that try
  * (`status`, null while nothing was), the writer's words and when.
  */
@@ -230,6 +256,10 @@ export const StepCondition = Schema.Struct({
   message: NullString.annotate({ description: "The writer's words with it; null while nothing was written." }),
   writtenAt: NullString.annotate({ description: 'When it was last written; null while nothing was.' }),
   lastTransitionTime: NullString.annotate({ description: 'When its status last changed; null while nothing was written.' }),
+  reason: Schema.NullOr(ConditionReason).annotate({
+    description:
+      "The writer's own CamelCase code for where the condition stands, beside its message; null where it gave none, or wrote none.",
+  }),
   unblock: Schema.NullOr(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:
       "What the writer said unblocks a False: recheck (run the check again), retry (try the step again) or person (a person's own fix first); null where it said none, or wrote none.",

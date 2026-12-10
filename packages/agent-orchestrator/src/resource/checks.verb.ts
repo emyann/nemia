@@ -1,6 +1,6 @@
 /** A step's session output and its check's, as a run's page is given them: the end of each, and what a refused check said. */
 import { Effect } from 'effect';
-import type { CheckUnblock, OomKilledBy } from 'objects';
+import type { CheckUnblock, ConditionReason, OomKilledBy } from 'objects';
 import { attemptVerdict, checkFailureAction, checkUnblock, checkVerdictOf, verdictWord, type CheckVerdict } from '../check/index.ts';
 import { outOfMemory } from '../out-of-memory/index.ts';
 import { killedMemoryOf, phaseOfView } from '../views/views-words.ts';
@@ -48,6 +48,7 @@ export type StepCheck = {
     message: string | null;
     writtenAt: string | null;
     lastTransitionTime: string | null;
+    reason: ConditionReason | null;
     unblock: CheckUnblock | null;
   };
   refused: {
@@ -159,6 +160,7 @@ const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeo
       message: written?.message ?? null,
       writtenAt: written?.at ?? null,
       lastTransitionTime: written?.transitionedAt ?? null,
+      reason: written?.reason ?? null,
       unblock: asked,
     },
   };

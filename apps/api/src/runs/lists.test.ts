@@ -10,9 +10,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RunList } from 'objects';
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, plantRunStatus, runStatusText, testPlace } from 'agent-orchestrator/testing';
+import { appOf, liveOf } from '../app.ts';
+import { Engine } from '../store.ts';
+import { passed } from '../../test/passed.ts';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -155,6 +158,63 @@ test('REFUSED 422: a fieldSelector that is none of the forms, and a token of the
     `/api/runs?fieldSelector=status.state%3Dfinished&continue=${encodeURIComponent(named.metadata.continue ?? '')}`,
   );
   assert.equal(res.status, 422, 'a name-order token on the finished order');
+});
+
+/**
+ * An app over the stand-ins that takes the controller's pass once, now, and never again before a read: the status records it wrote are
+ * then served as they are, as the daemon serves a finished run's, which no pass writes again.
+ */
+const appPassedOnce = async () => {
+  const { app, runtime } = appOf(Layer.mergeAll(liveOf(), Engine.over(standIn().layer), stand().layer));
+  await passed(runtime);
+  return app;
+};
+
+/**
+ * The status the controller recorded of run `id`, as an earlier version wrote it: `edit` handed its first step, which it changes in place.
+ * Returns the name of a key of that step whose value is null, which a writer before that key was added to the Run left out.
+ */
+const recordedEarlier = (id: string, edit: (step: Record<string, unknown>, nullKey: string) => void) => {
+  const recorded = JSON.parse(runStatusText(root, id) ?? 'null') as { status: { steps: Record<string, unknown>[] } };
+  const [step] = recorded.status.steps;
+  assert.ok(step, `${id} has a step in its recorded status`);
+  const nullKey = Object.keys(step).find((key) => step[key] === null);
+  assert.ok(nullKey, `${id}'s first step holds a key whose value is null`);
+  edit(step, nullKey);
+  plantRunStatus(root, id, JSON.stringify(recorded));
+  return nullKey;
+};
+
+test('a finished run whose recorded status lacks a nullable key the Run gained since is listed with that key null, and the page answers 200', async () => {
+  const app = await appPassedOnce();
+  const key = recordedEarlier('l-fourth', (step, nullKey) => {
+    delete step[nullKey];
+  });
+  for (const address of ['/api/runs?fieldSelector=status.state%3Dfinished&limit=9', '/api/runs?limit=9']) {
+    const res = await app.request(address);
+    assert.equal(res.status, 200, `${address} answers its page`);
+    const list = (await res.json()) as RunList;
+    const fourth = list.items.find((item) => item.metadata.name === 'l-fourth');
+    assert.ok(fourth, `${address} lists the run whose record was written before the key`);
+    assert.equal((fourth.status.steps[0] as unknown as Record<string, unknown>)[key], null, `${key} is served null`);
+    assert.equal(list.unjudged, undefined, 'and no run is left unjudged');
+  }
+});
+
+test('a run whose recorded status does not fit the Run even so is named under unjudged, with its state, and the page still answers 200', async () => {
+  const app = await appPassedOnce();
+  recordedEarlier('l-fourth', (step) => {
+    step['name'] = 42;
+  });
+  const res = await app.request('/api/runs?fieldSelector=status.state%3Dfinished&limit=9');
+  assert.equal(res.status, 200, 'one run that does not fit never fails the page');
+  const list = (await res.json()) as RunList;
+  assert.deepEqual(namesOf(list), ['l-first', 'l-fifth', 'l-third', 'l-second']);
+  assert.deepEqual(
+    list.unjudged?.map(({ name, state }) => ({ name, state })),
+    [{ name: 'l-fourth', state: 'finished' }],
+  );
+  assert.ok(list.unjudged?.[0]?.error.includes('status.steps.0.name'), 'its error names where the record does not fit');
 });
 
 test('the three reads the RunList replaced are gone', async () => {

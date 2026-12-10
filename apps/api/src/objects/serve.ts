@@ -19,8 +19,12 @@
  * (`answerRefused`); a body over `OBJECT_BODY_LIMIT` a 413 naming the limit, one of a content-type its endpoint does not take a 415;
  * and a path
  * no endpoint serves the api's own 404 (`noRoute`), whatever router missed it.
+ *
+ * A 500 says what it was answered for: the handler's own logger is off (`disableLogger`), `saidRequest` saying each request, so Effect's
+ * reporter keeps what each request failed or died of (`causesKept`), and the mount logs it beside the request's line, its stack whole
+ * (`causesSaid`), where the answer is a 500 and only there.
  */
-import { ByteSize, Context, Effect, Layer } from 'effect';
+import { ByteSize, Cause, Context, Effect, ErrorReporter, Layer, Option, Predicate } from 'effect';
 import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
@@ -153,6 +157,53 @@ const answerRefused = HttpRouter.middleware(
   { global: true },
 );
 
+/**
+ * What a request's handling failed or died of, each once and in the order reported, as Effect's reporters are handed it: what the
+ * request's 500 is logged with (`causesSaid`). One per request, given beside `ServedNow`.
+ */
+class RequestCauses extends Context.Service<RequestCauses, Cause.Reason<unknown>[]>()('api/objects/RequestCauses') {}
+
+/** What a reason carries: the error it failed with, or the defect it died of. */
+const carried = (reason: Cause.Reason<unknown>) =>
+  Cause.isFailReason(reason) ? reason.error : Cause.isDieReason(reason) ? reason.defect : reason;
+
+/**
+ * The reporter the `Api`'s handler is built with: each failure and defect a request's fiber reports, its interruptions left out, kept in
+ * the request's `RequestCauses`. Effect reports every failure, a refusal the `Api` answers in its own words among them, and the defect of
+ * an answer its schema did not encode, which HttpApi answers with an empty 500: which of them is said is the request's status's to say.
+ */
+const causesKept: ErrorReporter.ErrorReporter = {
+  [ErrorReporter.TypeId]: ErrorReporter.TypeId,
+  report: ({ cause, fiber }) => {
+    const kept = Context.getOption(fiber.context, RequestCauses);
+    if (Option.isNone(kept)) return;
+    for (const reason of cause.reasons)
+      if (!Cause.isInterruptReason(reason) && !kept.value.some((one) => carried(one) === carried(reason))) kept.value.push(reason);
+  },
+};
+
+/** The type of what a reason carries, as OpenTelemetry's `exception.type` says it: its tag, else its class's name, else its type. */
+const typeOf = (reason: Cause.Reason<unknown>) => {
+  const value = carried(reason);
+  if (Predicate.hasProperty(value, '_tag') && typeof value._tag === 'string') return value._tag;
+  return value instanceof Error ? value.name : typeof value;
+};
+
+/**
+ * The line a 500 the `Api` answered says beside its request's (`saidRequest`), at Error: what it failed or died of, its stack whole,
+ * annotated as OpenTelemetry names an exception; or that nothing was reported.
+ * @param request The request answered.
+ * @param causes What its handling reported.
+ */
+const causesSaid = (request: Request, causes: readonly Cause.Reason<unknown>[]) => {
+  const said = `${request.method} ${new URL(request.url).pathname} answered 500`;
+  if (causes.length === 0) return Effect.logError(`${said}, and reported no cause`);
+  const pretty = Cause.pretty(Cause.fromReasons(causes));
+  return Effect.logError(`${said}, of: ${pretty}`).pipe(
+    Effect.annotateLogs({ 'exception.type': causes.map(typeOf).join(', '), 'exception.stacktrace': pretty }),
+  );
+};
+
 /** Whether `response` already says a refusal of the api's: a JSON object whose `error` is a sentence. */
 const saysError = async (response: Response) => {
   try {
@@ -240,6 +291,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
       Layer.provide(decodeRefused),
       Layer.provide(answerRefused),
       Layer.provide(HttpServer.layerServices),
+      Layer.provide(ErrorReporter.layer([causesKept])),
       Layer.provideMerge(Layer.succeed(HttpIncomingMessage.MaxBodySize, OBJECT_BODY_LIMIT)),
     ),
     { memoMap: runtime.memoMap, disableLogger: true },
@@ -254,7 +306,12 @@ const objectsHandler = (runtime: ApiRuntime) =>
 export function mount(runtime: ApiRuntime) {
   const { handler } = objectsHandler(runtime);
   const handed: Listed = (c, request = c.req.raw) =>
-    served(c, async (s) => inApiWords(c, await handler(request, Context.make(ServedNow, s))));
+    served(c, async (s) => {
+      const causes: Cause.Reason<unknown>[] = [];
+      const response = await handler(request, Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes)));
+      if (response.status === 500) await s.inRequest(causesSaid(request, causes));
+      return inApiWords(c, response);
+    });
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
   const answered = minimalAnswered(stamped);
   const watched = {

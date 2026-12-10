@@ -16,9 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Effect, Layer, Logger } from 'effect';
-import { emitFeed, type FeedWords, StoreRoot } from 'agent-orchestrator';
-import { freshFeedMemo } from 'agent-orchestrator/testing';
-import { credentialKeptNow } from 'agent-orchestrator/testing';
+import { emitFeed, feedCursorText, type FeedWords, StoreRoot } from 'agent-orchestrator';
+import { credentialKeptNow, feedSize, freshFeedMemo } from 'agent-orchestrator/testing';
 import { ambient } from './ambient.ts';
 
 const CLI = path.join(import.meta.dirname, '..');
@@ -42,7 +41,7 @@ function storeOf() {
         Effect.provide(Layer.merge(Logger.layer([]), StoreRoot.layer(root))),
       ),
     );
-  const size = () => fs.statSync(path.join(root, 'feed.jsonl')).size;
+  const size = () => feedCursorText(feedSize(root));
   return { root, pass, size };
 }
 
@@ -171,7 +170,11 @@ test('`nemia watch --once` over the api prints the lines its selectors take, eac
     'the gate, then the pause put and lifted',
   );
   assert.ok(
-    lines.slice(0, 3).every((l, i, all) => typeof l.cursor === 'number' && (i === 0 || l.cursor > (all[i - 1]?.cursor as number))),
+    lines
+      .slice(0, 3)
+      .every(
+        (l, i, all) => typeof l.cursor === 'string' && (i === 0 || Number(l.cursor.slice(1)) > Number(String(all[i - 1]?.cursor).slice(1))),
+      ),
     `each line with its cursor, in order: ${served.out}`,
   );
   assert.deepEqual(lines.at(-1), { cursor: store.size() }, "the bookmark at the feed's end");
@@ -232,19 +235,19 @@ test('`--cursor-file` resumes from the saved cursor, no line twice; a cursor typ
   assert.match(both.err, /--cursor-file/);
 });
 
-test('a saved cursor the feed cannot be read from restarts the watch at 0, said once on stderr, and the file kept at its end', async (t) => {
+test('a saved cursor of the feed of before the table is expired: said once on stderr, the watch starting from the end, and the file kept at it', async (t) => {
   const store = await seeded();
   await apiOver(t, store.root);
   const file = path.join(store.root, 'cursor');
-  fs.writeFileSync(file, '5\n');
+  fs.writeFileSync(file, '4096\n');
   const got = await ran(t, store.root, ['watch', '--once', '--json', '--cursor-file', file]);
   assert.equal(got.code, 0, got.err);
-  assert.equal(got.err.match(/held cursor 5/g)?.length, 1, `said once: ${got.err}`);
+  assert.equal(got.err.match(/the cursor "4096" is of a feed that is gone/g)?.length, 1, `said once: ${got.err}`);
   assert.match(got.err, /nemia watch/);
   assert.deepEqual(
     json(got.out).filter((l) => 'at' in l),
-    await whole(t, store.root),
-    'the feed from its start',
+    [],
+    'no line of the feed: the watch starts again from its end',
   );
   assert.equal(fs.readFileSync(file, 'utf8'), `${store.size()}\n`);
 });
@@ -257,9 +260,9 @@ test(
     let api = await apiOver(t, store.root);
     const file = path.join(store.root, 'cursor');
     const watch = nemia(t, store.root, ['watch', '--json', '--cursor-file', file]);
-    const atEnd = (end: number) => (out: string) => json(out).some((l) => l.cursor === end) || undefined;
+    const atEnd = (end: string) => (out: string) => json(out).some((l) => l.cursor === end) || undefined;
     await watch.said(atEnd(store.size()));
-    assert.match(watch.err(), /from 0\b/, 'the banner on stderr under --json');
+    assert.match(watch.err(), /watching from the start\b/, 'the banner on stderr under --json');
 
     api.proc.kill('SIGTERM');
     await api.ended;

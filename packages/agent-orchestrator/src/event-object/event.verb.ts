@@ -18,7 +18,7 @@ import { Invalid, Missing } from '../refusal/refusal.ts';
 import { parseSelectors, selects } from '../watch/selector.ts';
 import type { FeedLine } from '../feed/index.ts';
 import { eventOf } from './event.ts';
-import { feedCursorRead, feedCursorText } from '../feed/cursor.ts';
+import { feedCursorRead, feedCursorText } from '../feed/index.ts';
 import { continuedAfter, continueToken, pageSizeOf } from '../object/page.ts';
 
 /** What a list of events is asked: its namespace (none for every event, cluster-scoped too), `?limit=`, `?continue=`, its selectors. */

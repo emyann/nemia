@@ -31,7 +31,7 @@ import { DEFAULT_HARNESS } from '../harness/harness.ts';
 import { ownOf } from '../tick/told.verb.ts';
 import { factoryMounts } from '../factory/factory.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
-import { feedCursorText } from '../feed/cursor.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { emitStoreLines } from '../feed/feed.verb.ts';
 import { unkeptLine } from '../feed/index.ts';
 import { SubscriptionDoor } from '../subscription/subscription.store.ts';

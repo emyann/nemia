@@ -19,7 +19,7 @@ import {
 } from 'objects';
 import type { EventNamespace, EventReason } from '../../contracts/event.contract.ts';
 import { isFactoryLine, isRunLine, isStoreLine, messageOf, REASON_CODES, sourceOf, typeOf, type FeedLine } from '../feed/index.ts';
-import { feedCursorText } from '../feed/cursor.ts';
+import { feedCursorText } from '../feed/index.ts';
 
 /**
  * The namespace an event is in: the factory its line names, `default` for a run's or a step's that names none, else none.

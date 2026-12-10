@@ -6,7 +6,7 @@ import type { Args } from '../command/command.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors, selectorsRefusal } from '../watch/selector.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
-import { feedCursorRead } from '../feed/cursor.ts';
+import { feedCursorRead } from '../feed/index.ts';
 import { waitForBound } from './await.ts';
 import { waitFeed, type WaitAnswer } from './await.verb.ts';
 

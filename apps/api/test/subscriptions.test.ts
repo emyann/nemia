@@ -64,12 +64,17 @@ describe('A person subscribes a long-lived task: given by its words or the defau
     async () => {
       const put = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(put.status, 200);
-      const subscription = { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: 0 };
+      const subscription = { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: 'f0' };
       assert.deepEqual(put.body, { name: 'watch', subscription });
       assert.deepEqual(held('watch'), subscription, "the store's record holds it");
       const own = await asked('PUT', 'own', { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15 });
       assert.equal(own.status, 200);
-      assert.deepEqual(own.body.subscription, { task: 'nemia', selectors: ['reason=CheckPassed', 'agent=ada'], digestEvery: 15, from: 0 });
+      assert.deepEqual(own.body.subscription, {
+        task: 'nemia',
+        selectors: ['reason=CheckPassed', 'agent=ada'],
+        digestEvery: 15,
+        from: 'f0',
+      });
       const taken = await asked('PUT', 'watch', { task: 'nemia' });
       assert.equal(taken.status, 409);
       assert.match(String(taken.body.error), /^a subscription is already named watch: nemia delete subscriptions\/watch removes it first/);

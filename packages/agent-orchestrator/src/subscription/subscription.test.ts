@@ -193,7 +193,7 @@ describe('readDelivered comes to one message for a read with a wake, and to none
     const read = readDelivered({ cursor: 'f10', digest: [folded], since }, [before, ...GATE, after], DEFAULT, 99, now);
     assert.equal(read.message, messageOf(GATE, [folded, before, after]));
     assert.equal(read.wakes, 2);
-    assert.deepEqual(read.next, { cursor: 99, digest: [] });
+    assert.deepEqual(read.next, { cursor: 'f99', digest: [] });
   });
   test('a read with no wake is told nothing: its routine lines folded, the digest begun now where it was empty, the cursor moved', () => {
     const now: Instant = { at: 2_000_000, mono: { boot: 'b', ms: 1 } };

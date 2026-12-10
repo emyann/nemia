@@ -10,8 +10,7 @@
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
-import { Effect, Exit, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, References, Stream, type Duration } from 'effect';
+import { Effect, Fiber, Layer, Logger, ManagedRuntime, Metric, PubSub, References, Stream, type Duration } from 'effect';
 import { isRunLine } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { bell, until, WAITED } from 'agent-runtime/testing';
@@ -29,7 +28,6 @@ import {
 } from './feed.verb.ts';
 
 const ROOT = scratch('wf-feed-verb-');
-const FEED = path.join(ROOT, 'feed.jsonl');
 
 /** The store's root as the tick and the api give it, which the Feed door reads by (`FeedDoor`). */
 const rooted = StoreRoot.layer(ROOT);
@@ -224,38 +222,6 @@ test(
     );
   },
 );
-
-test('REFUSED: a cursor the feed cannot be read from fails the stream before the reader is counted — past the end, or inside a line', async () => {
-  await foreign('cursor');
-  const was = followers();
-  for (const [from, said] of [
-    [feedSize(ROOT) + 5, /is past the end of the feed/],
-    [1, /falls inside a line of the feed/],
-  ] as const) {
-    const exit = await Effect.runPromiseExit(Stream.runDrain(followFeed(from, { beat: '1 hour' })).pipe(Effect.provide(rooted)));
-    assert.ok(Exit.isFailure(exit));
-    const failure = exit.cause.reasons.find((r) => r._tag === 'Fail');
-    assert.ok(failure && failure._tag === 'Fail');
-    assert.equal((failure.error as { exitCode?: number }).exitCode, 2);
-    assert.match((failure.error as Error).message, said);
-    assert.equal(followers(), was);
-  }
-});
-
-test('REFUSED: a feed cut under an open reader fails it on the next beat, and is never said as a read that failed', WAITED, async (t) => {
-  await foreign('cut');
-  const rt = hubbed(t);
-  const reader = await following(t, rt, '5 millis');
-  fs.truncateSync(FEED, 0);
-  await read(t, () => reader.fiber.pollUnsafe() !== undefined || reader.got.length > 0, 'the reader failed, or handed an item');
-  assert.deepEqual(reader.got, [], 'the cut is no line, and no unreadable feed to try again');
-  const exit = await Effect.runPromise(Fiber.await(reader.fiber));
-  assert.ok(Exit.isFailure(exit));
-  assert.match(
-    String(exit.cause.reasons.map((r) => (r._tag === 'Fail' ? (r.error as Error).message : r._tag))),
-    /is past the end of the feed/,
-  );
-});
 
 test('REFUSED: the lines of one emission reach a reader as one chunk, a run and its step together', WAITED, async (t) => {
   const rt = hubbed(t);

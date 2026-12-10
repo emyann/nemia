@@ -17,7 +17,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect, Layer, Metric, Schema } from 'effect';
-import { FEED_FOLLOWERS } from 'agent-orchestrator';
+import { FEED_FOLLOWERS, feedCursorText } from 'agent-orchestrator';
+import { feedSize } from 'agent-orchestrator/testing';
 import { TABLE_ACCEPT, WatchedObject, watchEventOf } from 'objects';
 import { appOf, liveOf } from '../app.ts';
 import { ENDPOINTS } from '../objects/endpoints.ts';
@@ -556,7 +557,7 @@ const listedAt = async (url = '/api/events?limit=1') => {
 test("a list of events answers the feed's end as its resourceVersion, and a watch from it sends no state, only each line after it", async (t) => {
   fs.appendFileSync(feed, runLine('rv-1', 'mill'));
   const at = await listedAt();
-  assert.equal(at, String(fs.statSync(feed).size), "the page's resourceVersion is the feed's size");
+  assert.equal(at, feedCursorText(feedSize(root)), "the page's resourceVersion is the cursor of the feed's last row");
   const w = await watch(t, `/api/events?watch=true&resourceVersion=${at}`);
   try {
     fs.appendFileSync(feed, runLine('rv-2', 'mill'));
@@ -576,7 +577,7 @@ test("a list of events answers the feed's end as its resourceVersion, and a watc
 test('a watch resumed from an earlier resourceVersion sends the lines written since, then a BOOKMARK at the end it opened on, then what follows', async (t) => {
   const from = await listedAt();
   fs.appendFileSync(feed, runLine('bk-1', 'mill') + runLine('bk-2', 'press'));
-  const end = String(fs.statSync(feed).size);
+  const end = feedCursorText(feedSize(root));
   const w = await watch(t, `/api/events?watch=true&resourceVersion=${from}&labelSelector=factory%3Dmill`);
   try {
     await waitFor(t, () => w.events.some((e) => e.type === 'BOOKMARK'), 'the BOOKMARK of what was written before it opened');
@@ -615,16 +616,17 @@ test('a watch resumed from the resourceVersion of the last event it was sent rep
   }
 });
 
-test('a resourceVersion asked of a list read again, or that names no byte, is refused 400 naming it; one inside a line or past the end 410; a bad selector 422', async () => {
-  for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=007']) {
+test('a resourceVersion that is no cursor is refused 400 naming it; one of the feed of before the table or past the end 410; a bad selector 422', async () => {
+  for (const url of ['/api/events?watch=true&resourceVersion=abc', '/api/events?watch=true&resourceVersion=f007']) {
     const res = await app.request(url);
     assert.equal(res.status, 400, url);
     assert.match(((await res.json()) as { error: string }).error, /resourceVersion/, `${url} names the key`);
   }
-  const end = fs.statSync(feed).size;
-  for (const at of [end - 1, end + 100]) {
+  const rows = feedSize(root);
+  const end = feedCursorText(rows);
+  for (const at of ['4096', feedCursorText(rows + 100)]) {
     const res = await app.request(`/api/events?watch=true&resourceVersion=${at}`);
-    assert.equal(res.status, 410, `resourceVersion ${at} of a feed of ${end} bytes`);
+    assert.equal(res.status, 410, `resourceVersion ${at} of a feed of ${rows} rows`);
     assert.equal(typeof ((await res.json()) as { error: unknown }).error, 'string');
   }
   const bad = await app.request(`/api/events?watch=true&resourceVersion=${end}&labelSelector=((`);

@@ -8,9 +8,9 @@
 import { storeGiven } from '../../test/config-given.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Schema } from 'effect';
+import { feedCursorText } from '../feed/index.ts';
+import { appendFeed, feedSize } from '../../test/feed-sync.ts';
 import type { TaskView } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
@@ -74,7 +74,7 @@ const refusal = async (f: () => Promise<unknown>) => {
   assert.fail('no refusal');
 };
 
-const feed = path.join(ROOT, 'feed.jsonl');
+const fromEnd = () => feedCursorText(feedSize(ROOT));
 
 /** `args` as the api hands them over, a body read, handed to the handler over `e`. */
 const handed = async <D extends object>(args: Record<string, unknown>) =>
@@ -82,18 +82,18 @@ const handed = async <D extends object>(args: Record<string, unknown>) =>
 
 describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, an agent, and taken away", () => {
   test("a long-lived task is subscribed from the feed's end, told by the default selector every 60 minutes unless told otherwise", async () => {
-    fs.writeFileSync(feed, '{"at":"2026-10-05T10:00:00.000Z","run":"r-1","word":"running"}\n');
+    appendFeed(ROOT, [{ at: '2026-10-05T10:00:00.000Z', run: 'r-1', word: 'running' }]);
     const asked = await typed<{ name: string; subscription: object }>(SUBSCRIBE, ['watch', 'nemia']);
     assert.deepEqual(asked, {
       name: 'watch',
-      subscription: { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fs.statSync(feed).size },
+      subscription: { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fromEnd() },
     });
     await typed(SUBSCRIBE, ['own', 'nemia', '-l', 'reason=CheckPassed', '-l', 'agent=ada,type=Warning', '--digest-every', '15']);
     assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'own')?.subscription, {
       task: 'nemia',
       selectors: ['reason=CheckPassed', 'agent=ada,type=Warning'],
       digestEvery: 15,
-      from: fs.statSync(feed).size,
+      from: fromEnd(),
     });
     const former = await typed<{ hints?: string[] }>(SUBSCRIBE, ['former', 'nemia', '-l', 'reason=NeedsHuman']);
     assert.ok(

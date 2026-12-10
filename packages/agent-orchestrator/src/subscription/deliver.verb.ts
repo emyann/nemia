@@ -33,7 +33,7 @@ import { instantNow } from '../daemon/daemon.store.ts';
 import { isRunLine, type FeedLine } from '../feed/index.ts';
 import { followFeed, type Followed } from '../feed/feed.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
-import { feedCursorRead, feedCursorText } from '../feed/cursor.ts';
+import { feedCursorRead, feedCursorText } from '../feed/index.ts';
 import { EngineService } from '../runtime-client.ts';
 import { bindingsNaming } from '../role/role.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';

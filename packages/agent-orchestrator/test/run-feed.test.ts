@@ -336,6 +336,9 @@ describe(
       },
     );
     s.test('the run done is one line, and every line carries its time, its run and its word', async () => {
+      settle(task(run, 'implement'), 'working');
+      await ticks(2);
+      settle(task(run, 'implement'), 'succeeded', SIGNED);
       await ticks(2);
       assert.deepEqual(
         words(run.id).filter((w) => w === 'succeeded'),
@@ -348,7 +351,7 @@ describe(
     });
     s.test('a feed not written yet reads as nothing, at 0', () => {
       emptyStore();
-      assert.deepEqual(readFeed(ROOT, 0), { lines: [], cursor: 0 });
+      assert.deepEqual(readFeed(ROOT, 0), { lines: [], ids: [], cursor: 0 });
     });
   },
 );

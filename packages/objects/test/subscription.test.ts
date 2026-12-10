@@ -13,7 +13,7 @@ const pending = {
   kind: 'Subscription',
   metadata: { name: 'watcher', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: 'v1' },
   spec: { task: 'nemia-watcher', selectors: ['reason=Failed', 'waits=person'], digestEvery: 30, scope: { agent: 'nemia' } },
-  status: { from: 0, cursor: 1200, pending: 3, since: '2026-11-05T10:05:00.000Z' },
+  status: { from: 'f0', cursor: 'f1200', pending: 3, since: '2026-11-05T10:05:00.000Z' },
 } as const;
 
 const quiet = {
@@ -21,7 +21,7 @@ const quiet = {
   kind: 'Subscription',
   metadata: { name: 'quiet', creationTimestamp: '2026-11-05T10:00:00.000Z', resourceVersion: 'v2' },
   spec: { task: 'nemia-quiet', selectors: ['type=Warning'], digestEvery: 60 },
-  status: { from: 400, cursor: 400, pending: 0, error: 'the delivery file does not parse' },
+  status: { from: 'f400', cursor: 'f400', pending: 0, error: 'the delivery file does not parse' },
 } as const;
 
 test("the Api's get answers a subscription and its list a page of them, every key kept, absent keys left absent", () => {

@@ -64,8 +64,8 @@ export function savedIn(file: string | undefined) {
 }
 
 /**
- * The cursor `nemia watch`'s cursor file holds, none where there is none; refused, exit 2, naming the file, where it holds no whole
- * number.
+ * The cursor `nemia watch`'s cursor file holds, none where there is none; refused, exit 2, naming the file, where it holds no cursor
+ * (empty, or of more than one word).
  */
 function watchSaved(file: string | undefined) {
   const saved = savedIn(file);
@@ -266,7 +266,9 @@ async function firstOpen(asked: Asked, at: At, base: string) {
     throw new Refused(
       got.status === 404 && got.bare
         ? `the daemon at ${base} does not serve /api/feed/stream: it is older than this nemia. Restart it, \`nemia service restart\`, then type \`nemia watch\` again`
-        : got.said,
+        : saved !== undefined
+          ? `${asked.cursorFile ?? ''} holds ${JSON.stringify(saved.slice(0, 40))}, which the feed does not take: delete the file to read the feed from its start, or name another: nemia watch --cursor-file <path> (${got.said})`
+          : got.said,
     );
   if (got.kind === 'open') kept(asked.cursorFile, at.cursor);
   return got satisfies Opened as Opened;

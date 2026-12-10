@@ -9,15 +9,13 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Layer, Logger, References } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { parseCloseout } from '../closeout/closeout.ts';
 import type { FeedCloseout, FeedWords } from './feed.ts';
 import { scratch } from 'test-kit/scratch';
 import { emitFeed } from './feed.verb.ts';
-import { freshFeedMemo } from '../../test/feed-sync.ts';
+import { freshFeedMemo, readFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-closeout-logged-');
 
@@ -113,7 +111,7 @@ describe('each closeout a pass reads is one log record, its message the closeout
     assert.equal(unread.annotations.outcome, undefined, 'it gave no outcome the run could read');
   });
   test('REFUSED: the feed’s file holds the line alone, never the closeout', () => {
-    const feed = fs.readFileSync(path.join(ROOT, 'feed.jsonl'), 'utf8');
+    const feed = JSON.stringify(readFeed(ROOT, 0).lines);
     assert.equal(feed.includes('the long body'), false);
     assert.equal(feed.includes(SAID_UNREAD), false);
   });

@@ -46,7 +46,7 @@ import { main as cli } from '../cli/main.ts';
 import { askedQuota, DAEMON_SERIES, holdUrl, up } from './up.verb.ts';
 import { telemetryLayer } from '../telemetry/telemetry.store.ts';
 import { dropSubscription, putSubscription } from '../subscription/subscription.store.ts';
-import { feedCursorText } from '../feed/cursor.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { readStoreFloor, storeFile, writeStoreFloor } from '../release/archive.store.ts';
 import { STORE_READABLE_FROM } from '../release/floor.ts';

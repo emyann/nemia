@@ -36,7 +36,7 @@ import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts'
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
 import type { KeyRefused, Keyspace } from '../keyspace/keyspace.store.ts';
 import { Delivery, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
-import { feedCursorRead } from '../feed/cursor.ts';
+import { feedCursorRead } from '../feed/index.ts';
 import type { KeptDelivery, Subscription } from './subscription.ts';
 import { selectorsOfWake } from './former-wake.ts';
 import { SELECTOR_FORM, selectorsRefusal } from '../watch/selector.ts';

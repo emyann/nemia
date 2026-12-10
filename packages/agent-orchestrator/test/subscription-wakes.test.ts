@@ -57,7 +57,7 @@ import { SubscriptionName } from '../src/feed/feed.model.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { DEFAULT_SELECTORS } from '../src/subscription/subscription.ts';
 import { DAEMON_STARTED, upgraded } from '../src/feed/feed.ts';
-import { feedCursorText } from '../src/feed/cursor.ts';
+import { feedCursorText } from '../src/feed/index.ts';
 import { FeedDoor, feedDoorAt } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
@@ -316,7 +316,7 @@ describe(
         task,
         selectors: [...DEFAULT_SELECTORS],
         digestEvery: 60,
-        from: feedSize(w),
+        from: feedCursorText(feedSize(w)),
       });
       d = delivering(outer, e, w);
       await d.quiet(3, 'the deliverer at rest: its subscriptions, its digest and its beat');

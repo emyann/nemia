@@ -722,10 +722,10 @@ describe(
         const marked = got.at(-1)!;
         assert.equal(marked.event, 'bookmark', 'the stream of a silent feed says where it is, named');
         assert.equal(marked.data, '', 'the field present and empty: an EventSource both keeps the id and dispatches the event');
-        assert.match(String(marked.id), /^\d+$/);
+        assert.match(String(marked.id), /^f\d+$/);
         assert.equal(
           marked.id,
-          String(end()),
+          end(),
           "the cursor advanced past run b's lines, which the selector dropped: a reader resuming here re-reads none of them",
         );
         assert.notEqual(

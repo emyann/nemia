@@ -26,7 +26,7 @@ const read = (sent: Parameters<typeof onSent>[0], at: At = { cursor: 'f0', hinte
 test('a hint and a failed read are said on stderr from their decoded data', () => {
   assert.deepEqual(read({ event: 'hint', data: JSON.stringify({ message: 'say waits=person' }) }).err, ['nemia watch: say waits=person']);
   const cut = read({ event: 'unreadable', data: JSON.stringify({ error: 'the feed was replaced', retrying: false }) });
-  assert.equal(cut.answered, 'cut');
+  assert.equal(cut.answered, undefined, 'a failed read is said, and the watch goes on');
   assert.deepEqual(cut.err, ['nemia watch: the feed was replaced']);
 });
 
@@ -42,6 +42,6 @@ test('REFUSED: an event whose data does not decode is said on stderr by its name
     assert.ok(said.err[0]?.includes(`\`${event}\``), `${event}: the line names the event: ${said.err[0]}`);
     assert.ok(!said.err[0]?.includes('undefined'), `${event}: nothing read as undefined: ${said.err[0]}`);
     assert.deepEqual(said.out, [], `${event}: nothing printed as a line`);
-    assert.equal(said.at.cursor, 0, `${event}: the cursor stays where it was`);
+    assert.equal(said.at.cursor, 'f0', `${event}: the cursor stays where it was`);
   }
 });

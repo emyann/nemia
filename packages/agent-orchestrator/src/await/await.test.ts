@@ -18,7 +18,8 @@ import { Invalid } from '../refusal/refusal.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { steeredClock } from '../../test/steered.ts';
 import { waitForBound } from './await.ts';
-import { answerOf, readChunk, waitFeed } from './await.verb.ts';
+import { answerOf, readChunk, waitFeed, type WaitAnswer } from './await.verb.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { WAIT } from './commands.verb.ts';
 import { feedSize } from '../../test/feed-sync.ts';
 
@@ -142,29 +143,29 @@ describe('what a wait read holds the lines it took beside its cursor, so a bound
   });
   test('a chunk with a line taken answers matched with it, the cursor after the chunk', () => {
     took = readChunk(none, [at('chunk-0', 30), at('chunk-1', 40), at('chunk-0', 50)], selectors);
-    assert.deepEqual(answerOf(took), { ended: 'matched', lines: [{ line: at('chunk-1', 40).line, from: 30, to: 40 }], cursor: 50 });
+    assert.deepEqual(answerOf(took), { ended: 'matched', lines: [{ line: at('chunk-1', 40).line, id: 40 }], cursor: 50 });
   });
   test('once lines are taken, a later chunk is not read: the cursor stays after the chunk they came in', () => {
     assert.equal(readChunk(took, [at('chunk-1', 60)], selectors), took);
   });
 });
 
-test('REFUSED: a cursor inside a line is refused as followFeed refuses it', async (t) => {
-  const rt = hubbed(t);
-  const from = feedSize(ROOT);
-  await rt.runPromise(emitFeed(judged('inside-1', 'started')));
-  const exit = await rt.runPromiseExit(waitFeed({ selectors: [], from: from + 1, ms: 60_000, beat: '1 hour' }));
-  assert.ok(Exit.isFailure(exit));
-  assert.ok(Cause.squash(exit.cause) instanceof Invalid, 'an Invalid, exit 2');
+test('a cursor of the feed of before the table, or past its end, answers expired with the end to wait again from', async () => {
+  const end = feedSize(ROOT);
+  for (const from of ['4096', feedCursorText(end + 5)]) {
+    const answer = await Effect.runPromise(
+      Effect.provideService(WAIT.handler({ from }) as unknown as Effect.Effect<WaitAnswer, unknown, StoreRoot>, StoreRoot, ROOT),
+    );
+    assert.deepEqual(answer, { ended: 'expired', lines: [], cursor: end }, from);
+  }
 });
 
 test('REFUSED: WAIT refuses a bad selector, a --for out of its form, none to wait and longer than a call lives, before reading', () => {
-  assert.equal(typeof WAIT.check?.({ from: 'start' }), 'string', 'a --from that is no cursor, refused by its words, in the client too');
   for (const args of [{ selector: ['run=='] }, { for: 'soon' }, { for: '0s' }, { for: '5m' }, { from: 'start' }]) {
     const exit = Effect.runSyncExit(
       Effect.provideService(WAIT.handler(args) as unknown as Effect.Effect<unknown, unknown, StoreRoot>, StoreRoot, ROOT),
     );
     assert.ok(Exit.isFailure(exit) && Cause.squash(exit.cause) instanceof Invalid, `${JSON.stringify(args)} refused as Invalid`);
   }
-  assert.equal(WAIT.check?.({ selector: ['run=x'], for: '30s', from: '0' }), null, 'a good wait is taken');
+  assert.equal(WAIT.check?.({ selector: ['run=x'], for: '30s', from: 'f0' }), null, 'a good wait is taken');
 });

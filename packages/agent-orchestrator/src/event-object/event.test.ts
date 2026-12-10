@@ -12,7 +12,7 @@ import { Event, EventList } from 'objects';
 import { FeedDoor, feedDoorOver, feedRows } from '../feed/feed.store.ts';
 import { feedDoorMemory } from '../feed/memory.store.ts';
 import { memoryKeyspace } from '../keyspace/keyspace.store.ts';
-import { feedCursorText } from '../feed/cursor.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { upgraded, type FeedLine } from '../feed/feed.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
 import { eventOf } from './event.ts';

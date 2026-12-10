@@ -127,7 +127,7 @@ describe("the inbox's manual: nemia inbox add --help prints every form of the in
   });
 });
 
-describe('watch: a cursor and every flag read; REFUSED: a cursor that is none, two, a flag it does not take, a cursor beside its file', () => {
+describe('watch: a cursor and every flag read; REFUSED: a cursor that is empty, two, a flag it does not take, a cursor beside its file', () => {
   test('-l given once for each label, collected in order', () =>
     assert.deepEqual(argsOf(WATCH_WORDS, ['-l', 'agent=implementer', '-l', 'kind=Step']), { [QUERY]: ['agent=implementer', 'kind=Step'] }));
   test('every flag', () =>
@@ -137,7 +137,8 @@ describe('watch: a cursor and every flag read; REFUSED: a cursor that is none, t
       [QUERY]: ['factory=acme'],
       json: true,
     }));
-  test('a cursor that is no number', () => refused(WATCH_WORDS, ['x'], 'nemia watch takes one cursor at most', '`cursor:` line'));
+  test('a cursor is the text a read printed: the api judges it', () => assert.deepEqual(argsOf(WATCH_WORDS, ['f12']), { cursor: 'f12' }));
+  test('a cursor that is empty', () => refused(WATCH_WORDS, [''], 'nemia watch takes one cursor at most', '`cursor:` line'));
   test('two cursors', () => refused(WATCH_WORDS, ['1', '2'], 'nemia watch does not take 2'));
   test('a flag it does not take', () => refused(WATCH_WORDS, ['--from'], 'nemia watch does not take --from'));
   test("a typo'd short flag is no cursor", () => refused(WATCH_WORDS, ['-L'], 'nemia watch does not take -L'));

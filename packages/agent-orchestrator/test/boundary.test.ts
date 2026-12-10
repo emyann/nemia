@@ -197,7 +197,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/workspace/worktree.store.ts',
   ],
   'src/branches/changes.store.ts': ['src/place/place.store.ts'],
-  'src/feed/feed.store.ts': ['src/record/record.store.ts', 'src/meter/tally.store.ts', 'src/door/door.store.ts'],
+  'src/feed/feed.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts'],
   'src/standing/standing.store.ts': ['src/record/record.store.ts', 'src/place/place.store.ts', 'src/whole-file/whole-file.store.ts'],
   'src/door/door.store.ts': ['src/config/root.store.ts'],
   'src/keyspace/import.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts'],

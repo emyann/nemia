@@ -923,6 +923,12 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
       'a pool with no ceiling admits',
     );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory')));
+    assert.ok(
+      all.some((p, i) =>
+        p.waiting.some((w) => ceilingOf(p, w.pool) === null && waitOf(answers[i] ?? { admit: [], waits: [] }, w.id)?.for === 'memory'),
+      ),
+      'a pool with no ceiling reaches a memory wait',
+    );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory' && x.wait.keptBytes !== undefined)));
     assert.ok(all.some((p, i) => p.kept.slots > 0 && p.waiting.some((w) => w.kept && answers[i]?.admit.includes(w.id))));
     assert.ok(all.some((p, i) => p.machine === null && (answers[i]?.admit.length ?? 0) > 0));

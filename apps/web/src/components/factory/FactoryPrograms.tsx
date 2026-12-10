@@ -30,8 +30,14 @@ function ProgramRow({ program: p }: { program: Program }) {
       </div>
       {p.status?.since !== undefined && (
         <Body size="medium" colorRole="on-surface-variant">
-          {phase === 'Down' ? 'Down' : phase === 'Waiting' ? 'Waiting' : 'Up'} since {p.status.since}, started again {p.status.restarts}{' '}
-          {p.status.restarts === 1 ? 'time' : 'times'}.
+          {phase === 'Waiting' ? (
+            <>Waiting since {p.status.since}.</>
+          ) : (
+            <>
+              {phase === 'Down' ? 'Down' : 'Up'} since {p.status.since}, started again {p.status.restarts}{' '}
+              {p.status.restarts === 1 ? 'time' : 'times'}.
+            </>
+          )}
         </Body>
       )}
       {p.status?.message !== undefined && (

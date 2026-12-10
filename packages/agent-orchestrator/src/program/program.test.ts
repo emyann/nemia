@@ -5,7 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { PROGRAM_HARNESS, programStatus, programTaskId, writerOfIn } from './program.ts';
+import { createHash } from 'node:crypto';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -28,7 +29,11 @@ describe('programTaskId', () => {
 
   test('the harness is part of the id: a program filed on another harness is a new task', () => {
     assert.equal(PROGRAM_HARNESS, 'program');
-    assert.match(programTaskId('mill', 'ci-writer', program, 1, '/trees/mill'), /^program-mill-ci-writer-[0-9a-f]{8}$/);
+    const digestOf = (inputs: unknown[]) => createHash('sha256').update(JSON.stringify(inputs)).digest('hex').slice(0, 8);
+    const inputs = [program.run, program.writes, 1, '/trees/mill', PROGRAM_RESOURCES];
+    const id = programTaskId('mill', 'ci-writer', program, 1, '/trees/mill');
+    assert.equal(id, `program-mill-ci-writer-${digestOf([...inputs, PROGRAM_HARNESS])}`);
+    assert.notEqual(id, `program-mill-ci-writer-${digestOf(inputs)}`, 'an id without the harness is the old task’s');
   });
 
   test('a factory with no generation is at its first', () => {

@@ -13,7 +13,7 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { Actor, CardAct, CheckUnblock, PlaceKind, StepStatusWord } from 'objects';
+import type { Actor, CardAct, CheckUnblock, ConditionReason, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import type { FolderRun as FolderRunModel, RepositoryRun as RepositoryRunModel } from './record.model.ts';
@@ -360,6 +360,8 @@ export type ConditionWritten = {
   readonly by: string | null;
   /** What the writer said unblocks a False (`--unblock`, `CHECK_UNBLOCKS`); absent where it said none. */
   readonly unblock?: CheckUnblock;
+  /** The writer's own CamelCase code beside its message (`--reason`, `ConditionReason`); absent where the writer gave none. */
+  readonly reason?: ConditionReason;
 };
 
 export type StepRecord = {

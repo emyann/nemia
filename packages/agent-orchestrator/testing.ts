@@ -58,7 +58,7 @@ import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace } from './src/keyspace/keyspace.store.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
-import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.testing.ts';
+import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.store.ts';
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
 import { runRowColumns } from './src/runs/run-row.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';

@@ -2,19 +2,15 @@
  * The Run door's reads that ask the `runs` table's columns alone: a run's stamp, every run's stamp, the runs open and every run there is.
  */
 import { Effect } from 'effect';
-import type { RunId } from '../record/record.model.ts';
-import type { DoorOf } from '../door/door.store.ts';
-import type { RunStore } from '../record/record.ts';
+import type { RunDoorShape } from './runs.store.ts';
 import type { Held } from './marks.store.ts';
-
-type Shape = DoorOf<RunStore, RunId>;
 
 /**
  * The Run door's reads of the run rows' stamps, which are open and which there are, from the keyspace read `held`.
  * @param held The keyspace a read reads, or none.
  */
 export function runListsOf(held: Held) {
-  const lists: Pick<Shape['runs'], 'stamp' | 'stamps' | 'opened' | 'ids'> = {
+  const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'ids'> = {
     stamp: (id, options) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined

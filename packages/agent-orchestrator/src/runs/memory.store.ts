@@ -16,7 +16,7 @@ import { RunDoor, runDoorChecked } from './runs.store.ts';
  * A fresh Run door over a keyspace in memory: no run made.
  * @param home The root a run's files directory and the store's pause are read under; a folder of its own, made now, where none is given.
  */
-export function runDoorMemory(home: string = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-run-door-'))) {
+export function runDoorMemory(home: string = fs.mkdtempSync(path.join(os.tmpdir(), 'run-door-'))) {
   let held: Keyspace | undefined;
   const open = Effect.suspend(() =>
     held === undefined

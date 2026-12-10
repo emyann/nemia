@@ -410,16 +410,16 @@ export function runKeptOf(runDir: string) {
 }
 
 /**
- * The bytes of a run's record as the database holds it: the value of the latest row of `/registry/runs/<id>`, 0 where it has none.
+ * The bytes of a run's record as the database holds it: the `doc` of the run's row in the `runs` table, 0 where it has none.
  * @param dbFile The store's `db/state.db`.
  * @param id The run's id.
  */
 export function recordBytesOf(dbFile: string, id: string) {
   const db = new DatabaseSync(dbFile, { readOnly: true });
   try {
-    const row = db
-      .prepare('SELECT length(value) AS bytes FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1')
-      .get(`/registry/runs/${id}`) as { bytes: number | bigint | null } | undefined;
+    const row = db.prepare("SELECT length(doc) AS bytes FROM runs WHERE namespace = '' AND name = ?").get(id) as
+      | { bytes: number | bigint | null }
+      | undefined;
     return Number(row?.bytes ?? 0);
   } finally {
     db.close();

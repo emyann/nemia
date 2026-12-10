@@ -209,12 +209,11 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/record/files.store.ts',
     'src/record/record.store.ts',
   ],
-  'src/keyspace/at-head.store.ts': ['src/keyspace/keyspace.store.ts'],
+  'src/keyspace/labels.store.ts': ['src/keyspace/keyspace.store.ts'],
   'src/runs/records.store.ts': [
     'src/door/door.store.ts',
     'src/frozen/steps-converted.store.ts',
     'src/frozen/steps.store.ts',
-    'src/keyspace/at-head.store.ts',
     'src/keyspace/import.store.ts',
     'src/keyspace/keyspace.store.ts',
     'src/pause/pause.store.ts',
@@ -222,16 +221,12 @@ const STORE_SHARED: Record<string, readonly string[]> = {
     'src/record/record.store.ts',
     'src/runs/claims.store.ts',
     'src/runs/marks.store.ts',
-    'src/runs/open-marks.store.ts',
     'src/runs/run-files.store.ts',
-    'src/runs/stamps.store.ts',
   ],
-  'src/runs/claims.store.ts': ['src/door/door.store.ts', 'src/runs/marks.store.ts'],
+  'src/runs/claims.store.ts': ['src/door/door.store.ts', 'src/keyspace/keyspace.store.ts', 'src/runs/marks.store.ts'],
   'src/runs/run-files.store.ts': ['src/record/record.store.ts'],
   'src/frozen/steps.store.ts': ['src/frozen/files.store.ts', 'src/record/places.store.ts'],
   'src/frozen/steps-converted.store.ts': ['src/frozen/frozen.store.ts', 'src/frozen/steps.store.ts', 'src/keyspace/keyspace.store.ts'],
-  'src/runs/open-marks.store.ts': ['src/keyspace/keyspace.store.ts', 'src/runs/marks.store.ts'],
-  'src/runs/stamps.store.ts': ['src/keyspace/keyspace.store.ts', 'src/runs/marks.store.ts'],
   'src/runs/runs.store.ts': ['src/door/door.store.ts', 'src/runs/records.store.ts'],
   'src/factory/rules/rules.store.ts': ['src/record/record.store.ts'],
   'src/factory/servers/servers.store.ts': ['src/record/record.store.ts', 'src/whole-file/whole-file.store.ts'],
@@ -342,6 +337,7 @@ const STORE_SHARED: Record<string, readonly string[]> = {
  */
 const STAND_INS: readonly string[] = [
   'src/runs/memory.store.ts',
+  'src/runs/old-keys.store.ts',
   'src/factory/door/memory.store.ts',
   'src/cards/memory.store.ts',
   'src/workflows/memory.store.ts',
@@ -598,7 +594,8 @@ function cliBreaks(sources: Sources) {
  * which reads no store and no runtime, only a page of the objects its caller read and the time a file was made; and the machine's
  * needs read (`src/needs/needs.verb.ts`), which runs each declared check as a short shell command of its own,
  * beside the engine and never on it, and reads the factories and folders; and the revisions of a kind's objects
- * (`src/list-watch/kind-revisions.verb.ts`), read off the keyspace and the definition index alone; and the roles' judgement
+ * (`src/list-watch/kind-revisions.verb.ts`), read off the keyspace and the definition index alone; the watch of a kind and the runs' list
+ * (`src/list-watch/kind-watch.verb.ts`, `src/run-list/run-list.verb.ts`), read off the keyspace's tables alone; and the roles' judgement
  * (`src/role/grant.verb.ts`), the calls no role granted (`src/role/ungranted.verb.ts`), the record of writes
  * (`src/audit/audit.verb.ts`) and a factory's access mode (`src/role/access.verb.ts`), on the Role, Ungranted, Audit and Factory doors
  * alone.
@@ -615,6 +612,8 @@ const DOORED_ONLY: readonly string[] = [
   'src/subscription-object/subscription.verb.ts',
   'src/object/listed.verb.ts',
   'src/list-watch/kind-revisions.verb.ts',
+  'src/list-watch/kind-watch.verb.ts',
+  'src/run-list/run-list.verb.ts',
   'src/await/await.verb.ts',
   'src/needs/needs.verb.ts',
 ];
@@ -1325,7 +1324,6 @@ test('REFUSED: a verb that reaches the client only through a verb that no longer
           'src/views/views.verb.ts',
           'src/standing/standing.verb.ts',
           'src/rest/informer.verb.ts',
-          'src/run-status/status-cache.verb.ts',
           CLIENT,
         ].includes(m),
     );

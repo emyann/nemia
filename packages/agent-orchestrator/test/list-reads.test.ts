@@ -1,11 +1,11 @@
 /**
- * A runs list, and the watch of the runs, make no read of the store: with the runs' statuses recorded and the status cache filled, a plain
+ * A runs list, and the watch of the runs, make no read of the store: with the runs' statuses recorded in their rows, a plain
  * list, a page, a list by label, a list asked by state, the replay of the runs from a revision and the head they hold to read none of
  * the keyspace's records, keys or revisions. A planted read — the status of the runs read from the keyspace on the list's path — shows
  * the count sees one.
  *
- * On a store of its own, the cache the one a serving process gives (`statusCacheLayer`), its statuses written through the controller's
- * writer, the keyspace's reads counted by a watching spy on its client.
+ * On a store of its own, its statuses written through the controller's writer, the keyspace's reads counted by a watching spy on its
+ * client.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

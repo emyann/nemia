@@ -75,7 +75,11 @@ export const placeOfKey = (key: string) => {
   return undefined;
 };
 
-/** The run's table row that `place` hangs from, and the revision it is at. */
+/**
+ * The run's table row that `place` hangs from, and the revision it is at.
+ * @param keyspace The reads of the keyspace's rows.
+ * @param place The place a key of the old layout names.
+ */
 export const heldAtPlace = (keyspace: RowReads, place: Place) => {
   const rows = (text: string, params: readonly Cell[]) => Effect.map(keyspace.rows.all<HeldText>(text, params), (found) => found[0]);
   switch (place.of) {
@@ -128,7 +132,10 @@ const runTableKeys = (keyspace: Keyspace) =>
     return keys;
   });
 
-/** Every key of the old layout the run's tables hold, as the keys they were held at. */
+/**
+ * Every key of the old layout the run's tables hold, as the keys they were held at.
+ * @param keyspace The keyspace whose tables are read.
+ */
 export const tableKeys = (keyspace: Keyspace) =>
   Effect.gen(function* () {
     const keys: string[] = yield* runTableKeys(keyspace);
@@ -199,7 +206,14 @@ const runPlanted = (tx: KeyTxn, id: string, text: string, points: readonly strin
     );
   });
 
-/** `text` planted as the row `place` names, in `tx`: what the Run door writes of that part of a run, its row moved as it moves it. */
+/**
+ * `text` planted as the row `place` names, in `tx`: what the Run door writes of that part of a run, its row moved as it moves it.
+ * @param tx The transaction written in.
+ * @param key The key of the old layout planted at.
+ * @param place The place that key names.
+ * @param text The record's text.
+ * @param points The keys of the frozen records the run's record names.
+ */
 export const plantedAt = (tx: KeyTxn, key: string, place: Place, text: string, points: readonly string[]) =>
   Effect.gen(function* () {
     switch (place.of) {
@@ -272,7 +286,11 @@ export const plantedAt = (tx: KeyTxn, key: string, place: Place, text: string, p
     }
   });
 
-/** The row `place` names taken away in `tx`, there or not. */
+/**
+ * The row `place` names taken away in `tx`, there or not.
+ * @param tx The transaction written in.
+ * @param place The place a key of the old layout names.
+ */
 export const droppedAt = (tx: KeyTxn, place: Place) =>
   Effect.gen(function* () {
     switch (place.of) {

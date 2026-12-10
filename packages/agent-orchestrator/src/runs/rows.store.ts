@@ -120,7 +120,10 @@ const askPlace = (name: string) => {
 
 const askAtIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ at: Schema.String })));
 
-/** The time an ask's text says it was written, or null where it says none. */
+/**
+ * The time an ask's text says it was written, or null where it says none.
+ * @param doc The ask's text.
+ */
 export const askAt = (doc: string) => Option.match(askAtIn(doc), { onNone: () => null, onSome: (held) => held.at });
 
 /**

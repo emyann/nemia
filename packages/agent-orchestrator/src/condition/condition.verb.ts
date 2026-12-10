@@ -6,7 +6,7 @@
  * no check of (`Invalid`), a try the step is not on (`Conflict`), a session of the step itself (`Forbidden`, `own-step`) and a program
  * of the factory whose `writes:` does not name the condition (`Forbidden`, `unwritten`).
  */
-import { CHECK_UNBLOCKS, CONDITION_WORDS, WRITTEN_CONDITION_STATUSES } from 'objects';
+import { CHECK_UNBLOCKS, CONDITION_WORDS, ConditionReason, WRITTEN_CONDITION_STATUSES } from 'objects';
 import { Effect, Schema } from 'effect';
 import type { Served } from '../command/entry.verb.ts';
 import { StoreRoot } from '../config/root.store.ts';
@@ -84,9 +84,13 @@ export const ConditionInput = Schema.Struct({
   try: Schema.Finite,
   message: Schema.String,
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)),
+  reason: Schema.optionalKey(ConditionReason),
   caller: ConditionCaller,
 });
 export type ConditionInput = typeof ConditionInput.Type;
+
+/** The reason a write names, as the field it is kept in, none where the writer gave none. @param reason What the writer gave. */
+const reasonGiven = (reason: ConditionReason | undefined) => (reason === undefined ? {} : { reason });
 
 /** `nemia condition`: the condition as it is kept for the step's try, with when it was written and when its status last changed. */
 export const CONDITION: Served<
@@ -100,12 +104,13 @@ export const CONDITION: Served<
     transitionedAt: string;
     by: string | null;
     unblock?: (typeof CHECK_UNBLOCKS)[number];
+    reason?: ConditionReason;
   },
   ConditionInput
 > = {
   ...CONDITION_WORDS,
   input: ConditionInput,
-  handler: Effect.fnUntraced(function* ({ runId, step, condition, status, try: n, message, unblock, caller }: ConditionInput) {
+  handler: Effect.fnUntraced(function* ({ runId, step, condition, status, try: n, message, unblock, reason, caller }: ConditionInput) {
     const door = yield* RunDoor;
     if (!(yield* door.runs.exists(RunId.read(runId))))
       return yield* Effect.fail(
@@ -163,6 +168,7 @@ export const CONDITION: Served<
       at: new Date().toISOString(),
       by: caller.kind === 'agent' ? caller.agent : null,
       ...(unblock === undefined ? {} : { unblock }),
+      ...reasonGiven(reason),
     });
   }),
 };

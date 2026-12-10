@@ -2360,6 +2360,9 @@ checks:
   `recheck` runs the check again, and nothing else, while `retries:` has tries left, as a machine's memory kill does. `retry`, or none,
   is a refusal as before. The same word is served on the check (`unblock`, `checkUnblock`, proved by
   `contracts/check-unblock.contract.ts`), where the board offers Recheck, Try again or Fix it by it.
+- **A condition can carry a reason**: `--reason <Code>`, a short CamelCase code of the writer's own (`Queued`), allowed with any
+  status. Nemia checks its form (`ConditionReason`) and never its words. It is served on the check's `condition.reason` (null where none was
+  written), and each write replaces the whole condition, so a write without it clears the one before.
 - **The step's own session never writes it**: the api refuses it `Forbidden` (`own-step`), as it refuses a program a condition its
   `writes:` does not name (`unwritten`), and a condition no check of the step waits on,
   or a try the step is not on (`Conflict`), likewise (`conditionWriteRefusal`, proved by `contracts/condition-write.contract.ts`).

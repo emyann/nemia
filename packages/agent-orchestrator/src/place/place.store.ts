@@ -8,8 +8,7 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { Context, Effect, Layer, Schedule, Schema, SchemaTransformation } from 'effect';
 import type { Inventory, PlaceDeclared, PlaceOutcome, PlaceRequests, PlaceVerb, Standing } from './place.ts';
 import { Invalid } from '../refusal/refusal.ts';
-import { FOLDER_CONTRACT } from '../record/places.store.ts';
-import { isRepositoryRun, type RepositoryRun, type Run } from '../record/record.ts';
+import type { RepositoryRun } from '../record/record.ts';
 
 const Count = Schema.NullOr(Schema.Int);
 
@@ -260,15 +259,3 @@ export const stopChild = (child: ChildProcessWithoutNullStreams, graceMs: number
     child.stderr.destroy();
     return killed;
   });
-
-/**
- * The words `place` gives the briefs of `run`'s steps: its commands (`say`) and its workspace contract (`contract`) for a repository run;
- * for a folder run no commands and the folder's contract (`FOLDER_CONTRACT`).
- * @param run The run's record.
- * @param place The run's place, whose declaration is read.
- */
-export function placeWords(run: Run, place: Place) {
-  return isRepositoryRun(run)
-    ? { say: place.declared.say, contract: place.declared.contract }
-    : { say: undefined, contract: FOLDER_CONTRACT };
-}

@@ -14,7 +14,15 @@ import { standingReader, type PassStanding } from '../standing/standing.verb.ts'
 import { askedStandings } from '../branches/branches.store.ts';
 import { declarationOf, DEFAULT_HARNESS, isRemoteHarness } from '../harness/harness.ts';
 import { mcpServerOf, over, type ClaudeFlags, type CodexArgs, type Engine, type TaskView } from '../runtime-client.ts';
-import { lackedOf, type CloseoutAsked, type Run, type StepRecord, type StepStatus, type TaskPhase } from '../record/record.ts';
+import {
+  isRepositoryRun,
+  lackedOf,
+  type CloseoutAsked,
+  type Run,
+  type StepRecord,
+  type StepStatus,
+  type TaskPhase,
+} from '../record/record.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { filedFolders, readsMounts, startOf } from '../filed/filed.ts';
 import { artifactFiles, filesHanded, holdsCloseout } from '../artifacts/artifacts.store.ts';
@@ -46,7 +54,7 @@ import type { JudgeTargets } from '../route/index.ts';
 import { SkillDoor } from '../skills/skill-door.store.ts';
 import { SkillName } from '../agents/agents.model.ts';
 import { enabledSkillsOf, renderedFlags, rendersAgent, unrendered, type SkillAgain } from '../agents/agents.ts';
-import { placeWords } from '../place/place.store.ts';
+import { FOLDER_CONTRACT } from '../record/places.store.ts';
 import type { Place } from '../place/place.store.ts';
 import type { PlaceSay } from '../place/place.ts';
 import { composeBrief, remoteBrief } from '../brief/index.ts';
@@ -213,6 +221,18 @@ export function workflowTargets(run: Run, steps: readonly StepSpec[], step: Step
       return description ? [[w, { description, body: workflowBody(dir) }]] : [];
     }),
   );
+}
+
+/**
+ * The words `place` gives the briefs of `run`'s steps: its commands (`say`) and its workspace contract (`contract`) for a repository run;
+ * for a folder run no commands and the folder's contract (`FOLDER_CONTRACT`).
+ * @param run The run's record.
+ * @param place The run's place, whose declaration is read.
+ */
+export function placeWords(run: Run, place: Place) {
+  return isRepositoryRun(run)
+    ? { say: place.declared.say, contract: place.declared.contract }
+    : { say: undefined, contract: FOLDER_CONTRACT };
 }
 
 /**

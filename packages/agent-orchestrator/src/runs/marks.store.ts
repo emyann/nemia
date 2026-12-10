@@ -21,7 +21,8 @@ import type { Assignee, Hold, Pruned, Released, RunStore, SaidBefore } from '../
 import { fromThrow, type DoorOf } from '../door/door.store.ts';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
 import type { RunId } from '../record/record.model.ts';
-import { forgettingKey, RUN_MARKERS, runMarkKey, runForgettingKey, saidKey, type RunMarker } from './run-keys.ts';
+import { forgettingKey, RUN_MARKERS, runMarkKey, saidKey, type RunMarker } from './run-keys.ts';
+import { runPartNamed } from './run-names.ts';
 import { runPutIfThere } from './rows.store.ts';
 import type { RunPart } from '../run-status/index.ts';
 
@@ -295,7 +296,7 @@ const forgettingMethods = ({ inside, held }: Marking) =>
               ),
             ),
       ),
-    where: (id) => Effect.succeed(runForgettingKey(id)),
+    where: (id) => Effect.succeed(runPartNamed(id, 'forgetting')),
   }) satisfies Shape['forgetting'];
 
 /** The words said to a step, the labels and the refresh ask of a run. */

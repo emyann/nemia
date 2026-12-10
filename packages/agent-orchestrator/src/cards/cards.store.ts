@@ -33,7 +33,6 @@ import { dropDocRow, docRow, docRows, putDocRow, type DocRow } from '../keyspace
 import { labelled, labelsDrop, labelsWritten, type LabelSelectors } from '../keyspace/labels.store.ts';
 import type { KeyRefused, Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
 import { DEFAULT_NAMESPACE, FILE_ID_PREFIX } from 'objects';
-import { claimKey } from '../runs/run-keys.ts';
 
 /** One card of the inbox as the door lists it: its file, its text, when it was filed and the revision of its record. */
 export type CardEntry = { file: string; text: string; filedAt: string; revision: number };
@@ -428,7 +427,7 @@ export function cardRecords(
           const own = keyspace === undefined ? undefined : yield* docRow(keyspace, 'cards', name);
           if (keyspace === undefined || own === undefined) return null;
           const tried = yield* keyspace.tableRevision('card_tries', '', name);
-          const claimed = (yield* keyspace.touched(claimKey(name))).get(claimKey(name)) ?? 0;
+          const claimed = yield* keyspace.tableRevision('card_claims', '', name);
           return Math.max(own.revision, tried, claimed);
         }),
       entryAt: ({ file }) => {

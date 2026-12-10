@@ -144,14 +144,14 @@ of its kind, never from an older file that looks alike:
 - **A run's tries are rows, and the pass writes them as they settle** (`tries`, `checks` and `run_facts`, migration `0009_tries` in `src/keyspace/tables.store.ts`): the write of a run's record makes a row for each try and check it names (`triesFiled`, `src/runs/tries.store.ts`, as `filedDue` decides), and the first pass that reads a try settled fills in its figures (`rowsDue`, `src/stats/try-rows.verb.ts`, as `settleDue` decides, through the Run door's settle), the run's own row once it is over. The stats and the costs read the rows (`src/stats/rows.store.ts`) and open no journal; a run with no `run_facts` row is not counted yet. A new figure is a column or a field of a row's `doc` and a migration of the tables, never a version of a record. `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs. The stats records a store held before (`/registry/runstats/<id>`) move into rows at open (`triesMoved`, `src/runs/tries-moved.store.ts`). A task a run never filed counts as settled once the run is over.
 - **A seeded finished step with a worktree on disk owes a hand-off until its record says `handedOff`** (`handOffOwed`).
 - **A run is read and written through the Run door (`RunDoor`, `src/runs/runs.store.ts`), a `Context.Reference` whose default is
-  the keyspace**: a run's record, its card's claim and its asks are records (`/registry/runs/<id>`, `/registry/claims/<card>`,
-  `/registry/asks/<id>/<name>`), and a test reads and plants them through `testing.ts` (`runRecord`, `recordText`, `plantRecord`,
+  the keyspace**: a run, its card's claim and its asks are rows (`runs`, `card_claims`, `run_asks`), named `runs/<id>`, `cards/<card>/claim` and
+  `runs/<id>/asks/<name>` where the door answers a name (`src/runs/run-names.ts`), and a test reads and plants them through `testing.ts` (`runRecord`, `recordText`, `plantRecord`,
   `askNames`, `runsNow` for a door run at once), never as files under `runs/`. A file a test plants there (`runs/<id>.json`, a file
   under `runs/<id>.asks/`, `started/<card>.json`) is imported by the next open and moved aside under `imported/`, so it reads back
   nowhere: read the record. A test that only needs a run to exist gives its programs one `runDoorMemory()`
   (`src/runs/memory.store.ts`, imported by path) and plants the run through it. A write breaking the model's `Run` is refused
   `Invalid`: build a fixture's task ids with `stepTaskId`. A run from a card is refused `Conflict` while another run from it stands,
-  its claim written with its record and removed with it (`runs.forget`). An ask's refusal names its key, not a path.
+  its claim written with its record and removed with it (`runs.forget`). An ask's refusal names the ask's name, not a path.
 - **A factory is read and written through the Factory door (`FactoryDoor`, `src/factory/door/factories.store.ts`), whose default is rooted**:
   it reads the records at the `StoreRoot` a program is given, and is refused `Invalid` where none was, so a handler that yields it is run
   with `StoreRoot` given where its program is composed (`storeConfigLayer`). A test that only needs a factory to exist gives its program one

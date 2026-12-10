@@ -28,7 +28,6 @@ import {
   markerText,
   plantAsk,
   plantRun,
-  runKey,
   runRecord,
   runsNow,
   runText,
@@ -62,7 +61,7 @@ import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
 import { typed as onHandler } from './typed.ts';
 import { forgetTyped, type Typed } from './forgetting.ts';
-import { runForgettingKey } from '../src/runs/run-keys.ts';
+import { runNamed, runPartNamed } from '../src/runs/run-names.ts';
 import { runsDir } from '../src/record/record.store.ts';
 import { COMMAND_WORDS } from 'objects';
 import type { Place } from '../src/runner.ts';
@@ -166,7 +165,7 @@ const pass = (id: string) => stage.runWith(e(), advanceRun(runRecord(ROOT, id)))
 const tick = () => stage.runWith(e(), tickRun({ repo: ROOT }));
 const under = (...parts: string[]) => fs.existsSync(path.join(ROOT, ...parts));
 const hasBranch = (repo: string, branch: string) => world().tip(repo, branch) !== null;
-const markerOf = (id: string) => runForgettingKey(id);
+const markerOf = (id: string) => runPartNamed(id, 'forgetting');
 
 /** Whether the marker `nemia delete runs` keeps of the run `id` stands. */
 const stands = (id: string) => forgettingText(ROOT, id) !== undefined;
@@ -294,7 +293,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
       assert.equal(said.error, undefined);
       assert.deepEqual([said.printed, said.forgot.map((f) => [f.id, f.kind])], [[], [[id, 'forgotten']]], 'one run forgotten, answered');
       const [forgot] = said.forgot;
-      assert.ok(forgot.files.includes(runKey(id)), forgot.files.join(', '));
+      assert.ok(forgot.files.includes(runNamed(id)), forgot.files.join(', '));
       assert.deepEqual(forgot.branches, [{ branch, deleted: false, why: 'default' }], 'its branch kept, as no flag asked otherwise');
       assert.equal(forgot.engine?.forgotten.length, 3, 'the engine forgot its 3 tasks');
       assert.deepEqual(board().forgets.slice(before), [{ taskIds: tasks, yes: true }], 'one call, over its tasks');
@@ -353,7 +352,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         [[], [[direct.id, 'forgotten', [], false, at, []]]],
         'no worktrees, it worked in the repository itself, and no branch of its own',
       );
-      assert.ok(three.forgot[0].files.includes(runKey(direct.id)), three.forgot[0].files.join(', '));
+      assert.ok(three.forgot[0].files.includes(runNamed(direct.id)), three.forgot[0].files.join(', '));
       assert.ok(
         hasBranch(at, 'main') && world().head(at) === world().tip(at, 'main'),
         'the base branch and the repository are where they were',
@@ -448,7 +447,7 @@ describe('after a landing: the sweep frees the run, `nemia prune --artifacts --y
         [[legacy.id, 'forgotten', []]],
         'no worktrees',
       );
-      assert.ok(said.forgot[0].files.includes(runKey(legacy.id)), said.forgot[0].files.join(', '));
+      assert.ok(said.forgot[0].files.includes(runNamed(legacy.id)), said.forgot[0].files.join(', '));
       names(said.forgot[0].unfrozen, 'no frozen steps');
 
       const leftDir = path.join(runsDir(ROOT), 'gone-run-3c4d');

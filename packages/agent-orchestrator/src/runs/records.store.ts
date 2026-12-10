@@ -59,22 +59,8 @@ import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
 import { claimOnStart } from '../inbox/index.ts';
 import { cardIn, claimedBy, claimsHeld, releasedClaim } from './claims.store.ts';
 import type { RunId } from '../record/record.model.ts';
-import {
-  ASK_WORDS,
-  askDoneKey,
-  askKey,
-  askKeyOf,
-  askName,
-  asksPrefix,
-  ASKS_PREFIX,
-  claimKey,
-  runKey,
-  childClaimKey,
-  saidKey,
-  runMarkKey,
-  runMarksPrefix,
-  RUN_MARKERS,
-} from './run-keys.ts';
+import { asksPrefix, ASKS_PREFIX, runKey, runMarksPrefix, RUN_MARKERS } from './run-keys.ts';
+import { ASK_WORDS, askName, askNamed, cardClaimNamed, childClaimNamed, runNamed, runPartNamed, spentAskNamed } from './run-names.ts';
 import { runsMoved } from './moved.store.ts';
 import { triesFiled, triesForgotten, triesSettled } from './tries.store.ts';
 import { triesMoved } from './tries-moved.store.ts';
@@ -122,15 +108,15 @@ export const childStartedTwice = (parent: string, node: string, run: string, par
 
 /** The waiting asks among a run's rows, each named as it is and found where a person finds it. */
 const waitingOf = (id: string, rows: readonly AskRow[]) =>
-  rows.filter((r) => r.spent === 0).map((r) => ({ name: r.name, text: r.doc, where: askKeyOf(id, r.name) }) satisfies AskEntry);
+  rows.filter((r) => r.spent === 0).map((r) => ({ name: r.name, text: r.doc, where: askNamed(id, r.name) }) satisfies AskEntry);
 
 /** Each of a run's asks, waiting and spent, named from its prefix (`done/<name>` for a spent one). */
 const allOf = (id: string, rows: readonly AskRow[]) =>
   rows
     .map((r) =>
       r.spent === 0
-        ? ({ name: r.name, text: r.doc, where: askKeyOf(id, r.name) } satisfies AskEntry)
-        : ({ name: `done/${r.name}`, text: r.doc, where: askDoneKey(id, r.name) } satisfies AskEntry),
+        ? ({ name: r.name, text: r.doc, where: askNamed(id, r.name) } satisfies AskEntry)
+        : ({ name: `done/${r.name}`, text: r.doc, where: spentAskNamed(id, r.name) } satisfies AskEntry),
     )
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
@@ -499,17 +485,21 @@ function createdRun(open: Opened) {
   return method;
 }
 
-/** The places a person finds the parts of a run by, the run's own: what `forget` answers for the parts it removed. */
+/** The names of the parts of a run, the run's own: what `forget` answers for the parts it removed. */
 const namesOfParts = (id: string, asks: readonly AskRow[], marks: readonly string[], words: number, started: readonly string[]) => [
-  ...asks.map((a) => (a.spent === 0 ? askKeyOf(id, a.name) : askDoneKey(id, a.name))).sort(),
+  ...asks.map((a) => (a.spent === 0 ? askNamed(id, a.name) : spentAskNamed(id, a.name))).sort(),
   ...[
-    ...marks.map((m) => runMarkKey(id, m as (typeof RUN_MARKERS)[number])),
-    ...Array.from({ length: words }, (_, k) => saidKey(id, k + 1)),
+    ...marks.map((m) => runPartNamed(id, m)),
+    ...Array.from({ length: words }, (_, k) => runPartNamed(id, `said/${k + 1}`)),
     ...started,
   ].sort(),
 ];
 
-/** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the key each part is named by. */
+/** The name of a leftover ask or marker the old layout still holds at `key`, of the run `id`. */
+const strayNamed = (id: string, key: string) =>
+  key.startsWith(asksPrefix(id)) ? askNamed(id, key.slice(asksPrefix(id).length)) : runPartNamed(id, key.slice(runMarksPrefix(id).length));
+
+/** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the name of each row removed. */
 const forgottenRows = (ks: Keyspace, id: string) =>
   racedOn(
     ks.within((tx) =>
@@ -535,18 +525,18 @@ const forgottenRows = (ks: Keyspace, id: string) =>
         const marks = row === undefined ? [] : RUN_MARKERS.filter((m) => row[m] !== null && row[m] !== undefined);
         for (const key of strays) {
           yield* tx.write(key, { verb: 'delete', expected: null, value: '' });
-          removed.push(key);
+          removed.push(strayNamed(id, key));
         }
-        if (row !== undefined) removed.push(runKey(id));
-        if (place !== undefined) removed.push(childClaimKey(place.parent, place.node, place.part === '' ? undefined : place.part));
-        if (card !== undefined && claim !== undefined && claim.run === id) removed.push(claimKey(card));
+        if (row !== undefined) removed.push(runNamed(id));
+        if (place !== undefined) removed.push(childClaimNamed(place.parent, place.node, place.part === '' ? undefined : place.part));
+        if (card !== undefined && claim !== undefined && claim.run === id) removed.push(cardClaimNamed(card));
         removed.push(
           ...namesOfParts(
             id,
             asks,
             marks,
             words?.n ?? 0,
-            children.map((c) => childClaimKey(id, c.node, c.part === '' ? undefined : c.part)),
+            children.map((c) => childClaimNamed(id, c.node, c.part === '' ? undefined : c.part)),
           ),
         );
         if (card !== undefined && claim !== undefined && claim.run === id)
@@ -658,7 +648,7 @@ function askWrittenBy(open: Opened) {
           ? [person.ask.merge.target, person.ask.merge.try]
           : [person.ask.step, 'round' in person.ask ? person.ask.round : person.ask.try];
       const name = askName({ of: person.of, step, n });
-      const key = askKey(id, { of: person.of, step, n });
+      const key = askNamed(id, name);
       return yield* racedOn(
         ks.within((tx) =>
           Effect.gen(function* () {
@@ -688,7 +678,7 @@ function askMethods(open: Opened, held: Held) {
     read: (id) => asksCounted(Effect.map(asksHeld(held, id), (rows) => allAsksIn(waitingOf(id, rows)))),
     answers: (id) => asksCounted(Effect.map(asksHeld(held, id), (rows) => answersIn(allOf(id, rows)))),
     write: askWrittenBy(open),
-    where: (id, key) => Effect.succeed(askKey(id, key)),
+    where: (id, key) => Effect.succeed(askNamed(id, askName(key))),
     held: (id, key) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined || !ownKey(id)
@@ -709,7 +699,7 @@ function askMethods(open: Opened, held: Held) {
               const [done] = yield* asksSetAside(tx, id, [name], () =>
                 JSON.stringify(stray || said === undefined ? { stray: at, takenBack } : { ...said, takenBack }),
               );
-              return done === undefined ? null : { where: askDoneKey(id, done), stray };
+              return done === undefined ? null : { where: spentAskNamed(id, done), stray };
             }),
           ),
         ),
@@ -733,7 +723,7 @@ function askMethods(open: Opened, held: Held) {
     route: (id, step, n, route) =>
       Effect.flatMap(open, (ks) =>
         racedOn(ks.within((tx) => askWritten(tx, id, routeAsk(step, n), JSON.stringify(route), true))).pipe(
-          Effect.as(askKeyOf(id, routeAsk(step, n))),
+          Effect.as(askNamed(id, routeAsk(step, n))),
         ),
       ),
   };

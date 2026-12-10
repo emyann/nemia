@@ -72,7 +72,7 @@
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
  *   `ungrantedList`, `userList`: `GET /api/ungrantedcalls` and `GET /api/users`, the Roles page's two reads, over apps as `runList` is; and
  *   `rolesBesideStats`, the two asked together while `GET /api/stats` is asked beside them, as the page asks them
- *   beside a stats tab, timed to the later of the two Roles reads (the stats read is not waited for).
+ *   beside a stats tab, timed to the later of the two Roles reads (the stats read is waited for after the time is taken).
  *   The bar: each answers within 1 s, alone or beside a stats read.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,
@@ -281,21 +281,33 @@ export async function getJson(app: App, url: string, token: string) {
  * `read` over a fresh app for each of `repeat` cold calls, then over one app kept, after a first call that is not counted; with the run
  * records each call read (`recordsReadBy`), counted on a call apart from the timed ones so the count costs the time nothing.
  */
-async function overApps(fresh: () => Promise<Built>, read: (app: App) => Promise<unknown>, repeat: number) {
+async function overApps(
+  fresh: () => Promise<Built>,
+  read: (app: App) => Promise<unknown>,
+  repeat: number,
+  settle: () => Promise<unknown> = () => Promise.resolve(),
+) {
   const cold: Timed[] = [];
   for (let i = 0; i < repeat; i++) {
     const { app, runtime } = await fresh();
     cold.push(await timed(() => read(app)));
+    await settle();
     await runtime.dispose();
   }
   const counted = await fresh();
   const { value: answered, records: coldRecords } = await recordsReadBy(() => read(counted.app));
+  await settle();
   await counted.runtime.dispose();
   const { app, runtime } = await fresh();
   await read(app);
+  await settle();
   const warm: Timed[] = [];
-  for (let i = 0; i < repeat; i++) warm.push(await timed(() => read(app)));
+  for (let i = 0; i < repeat; i++) {
+    warm.push(await timed(() => read(app)));
+    await settle();
+  }
   const warmRecords = (await recordsReadBy(() => read(app))).records;
+  await settle();
   await runtime.dispose();
   const bytes = answered === undefined ? {} : { bytes: Buffer.byteLength(JSON.stringify(answered)) };
   return { cold: medianOf(cold), warm: medianOf(warm), records: { cold: coldRecords, warm: warmRecords }, ...bytes };
@@ -728,17 +740,18 @@ const rolesReads = async (fresh: () => Promise<Built>, get: (app: App, url: stri
   tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
   ungrantedList: await overApps(fresh, (app) => get(app, '/api/ungrantedcalls?limit=500'), repeat),
   userList: await overApps(fresh, (app) => get(app, '/api/users?limit=500'), repeat),
-  rolesBesideStats: await overApps(
-    fresh,
-    async (app) => {
-      const stats = get(app, '/api/stats').catch(() => undefined);
-      const roles = await Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500')]);
-      void stats;
-      return roles;
-    },
-    repeat,
-  ),
+  rolesBesideStats: await rolesBesideStats(fresh, get, repeat),
 });
+
+/** The two Roles reads timed together while a stats read runs beside them; each stats read is waited for after the time is taken. */
+const rolesBesideStats = (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => {
+  let stats: Promise<unknown> = Promise.resolve();
+  const read = async (app: App) => {
+    stats = get(app, '/api/stats');
+    return Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500')]);
+  };
+  return overApps(fresh, read, repeat, () => stats);
+};
 
 /** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
 const statsReads = async (

@@ -125,10 +125,7 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     stage.place().world.repository(repo, {});
     stage.place().world.commit(repo, 'base');
     const reviewer = path.join(repo, 'workflows', 'agents', 'reviewer.md');
-    fs.writeFileSync(
-      reviewer,
-      fs.readFileSync(reviewer, 'utf8').replace('skills: review-a-change,', 'skills: git, grilling, review-a-change,'),
-    );
+    fs.writeFileSync(reviewer, fs.readFileSync(reviewer, 'utf8').replace('skills: review-a-change,', 'skills: grilling, review-a-change,'));
     fs.writeFileSync(path.join(repo, 'workflows', 'skills', 'review-a-change', 'look.sh'), '#!/bin/sh\n', { mode: 0o755 });
     const { from } = exportTemplate({ dir, from: repo });
     assert.deepEqual(checked(dir), []);
@@ -137,8 +134,6 @@ describe("a template's round trip: the team exported, checked, packed, unpacked,
     assert.equal(said.get('agents/reviewer/'), reviewer);
     assert.equal(said.get('skills/review-a-change/'), path.join(repo, 'workflows', 'skills', 'review-a-change'));
     assert.equal(said.get('nemia.yaml hires dev/review: reviewer'), `${path.join(repo, 'workflows', 'dev', 'review.md')}, its agent: line`);
-    assert.match(said.get('skills/git/') ?? '', /left out: a builtin place skill/);
-    assert.equal(fs.existsSync(path.join(dir, 'skills', 'git')), false, 'a builtin place skill is not carried');
     assert.match(said.get('skills/grilling/') ?? '', /left out: a builtin skill of Nemia/);
     assert.equal(fs.existsSync(path.join(dir, 'skills', 'grilling')), false, 'a builtin skill is not carried');
     assert.deepEqual(parse(fs.readFileSync(path.join(dir, 'nemia.yaml'), 'utf8')).spec, {

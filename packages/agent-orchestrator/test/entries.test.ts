@@ -440,7 +440,6 @@ const PINNED: Record<string, string[]> = {
     'inputsNote',
     'isRepositoryRun',
     'isRefusal',
-    'isBuiltinPlace',
     'isMarkdown',
     'BUILTIN_SKILLS',
     'volumeSkillsOf',

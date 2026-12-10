@@ -895,8 +895,8 @@ beside `agents/` in each place agents are, in order: the workflow's own folder o
 (`.claude/agents/`, `.claude/skills/`), then the store's `workflows/`. The first place that has a name wins, so the repository's
 wins over the store's, and a workflow of the store finds its own first. A name one repository has in both `workflows/` and `.claude/`
 is refused, naming both. A folder team, which has no repository, reads the `.claude/` of the directory it was started from. Where no
-place has a name, Nemia's own skills are looked in last: the place's (`place/`, `PLACE_SKILLS`), then its builtin skills (`skills/`,
-`BUILTIN_SKILLS`), the two sharing no name. A step still names every skill it takes: nothing of Nemia's loads unnamed.
+place has a name, Nemia's own skills are looked in last: its builtin skills (`skills/`,
+`BUILTIN_SKILLS`). A step still names every skill it takes: nothing of Nemia's loads unnamed.
 
 The store's `workflows/` and Nemia's builtins are the store's library, served in no namespace (`/api/skills`, `/api/agents`,
 `/api/mcpservers`, `/api/workflows`), and a factory reads from it only what it has added. An agent or an MCP server is added with `nemia library add <kind> <name> --factory
@@ -1218,6 +1218,7 @@ it is between two engineers. A later step is told:
 - its own prose
 - **the original request** (the spec — you cannot judge completeness without it), and the files a person gave
   the run with it (`wf start --input`), by name, in one line under it
+- what its workspace is, as its run's place says it (`PlaceDeclared.contract`), under `## Your workspace`: a fact of the run, told to every step that starts a session of its own and never to a remote agent
 - where to look: `git diff <baseRef>`, and who was there before it
 - what a step it waits on declared in its closeout — **only if it asks**, with `input:` (below)
 - in a round of a loop, what the loop hands on: the reviewer's findings to the step it loops back to,
@@ -4926,7 +4927,7 @@ holding a concurrency slot forever.
 | `src/artifacts/artifacts.store.ts` | the files a step hands over, copied out of its workspace (`collectArtifacts`), each it named that the run does not have (`missingArtifacts`; off the disk alone as the step signs off, `filesLacked`; those there for the step after, `filesHanded`), what its files directory holds (`artifactFiles`) and one file of that directory or of a step's folder, read by its name and never by a path (`artifactFile`, `fileIn`) |
 | `src/folder/write.store.ts` | what the board's builder writes: a workflow folder from its steps (`writeWorkflowAt`, which `writeWorkflow` in `workflows.store.ts` calls), refused where it is no place the board lists (`workflowPlaceRefusal`) |
 | `src/skills/skills.store.ts` | what the board's skill picker and skill page write: a skill copied from another folder of skills (`copySkill`), and a skill made or changed (`writeSkill`), refused as `Missing`, `Conflict` or `Invalid` |
-| `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin place skills, `PLACE_SKILLS`, then its builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |
+| `src/skills/read.store.ts` | the skills read: where a workflow's agents and skills are looked for (`lookupRoots`), each skill an agent may give (`skillsFor`, with the package's builtin skills, `BUILTIN_SKILLS`, found last), a skill's rules (`readSkillRules`), its version (`skillVersion`), an agent card's entries (`cardSkills`) and whether a skill is told whole (`preloads`); at the bottom of the store's tree |
 | `src/plan/plan.store.ts` | a plan folder's cards read from disk (`readPlan`) |
 | `src/config/config.store.ts` | the `WF_` environment, each variable an Effect `Config` with its default, read by a plain reader that refuses a value the variable does not take by name, exit 2 (`wfRoot`, `maxConcurrent`, `maxRuns`, `verifiesRest`); at the bottom of the store's tree, and reads no disk |
 | `src/inbox/inbox.store.ts` | the inbox's cards read, filed, queued, dropped (`readInbox`, `addToInbox`, `queueInInbox`, `dropFromInbox`) through the Card door (`CardDoor`, `src/cards/cards.store.ts`), and a path named as a card (`inboxNameAt(home, path)`) |

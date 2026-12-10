@@ -12,7 +12,7 @@
  *
  * A file of its own, since `tick` reads every run under `WF_ROOT` and writes the store's one feed: each story empties the store first, and
  * counts only its own runs' lines. The store is the file's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` verifies the informer's
- * answers and the open marks against the records.
+ * answers and the open flags against the records.
  */
 import { dropRecord, emptyRuns, rewriteRun, runKey, runRecord, runsNow, dropMarker, plantMarker } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';

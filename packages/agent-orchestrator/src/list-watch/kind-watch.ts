@@ -7,7 +7,6 @@
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
 import type { KindWatchStartOf } from '../../contracts/kind-watch-start.contract.ts';
 import type { TableName } from '../keyspace/index.ts';
-import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 
 export type { OwnRow } from '../../contracts/kind-watch.contract.ts';
 
@@ -156,7 +155,7 @@ export const WATCHED_KINDS = {
   Card: [
     { prefix: '/registry/cards/', own: true, target: byName },
     { prefix: '/registry/cardtries/', own: false, target: byName },
-    { prefix: '/registry/claims/', own: false, target: byName },
+    { table: 'card_claims', own: false, target: tableTarget },
   ],
   Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
   ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
@@ -200,7 +199,7 @@ export const WATCHED_KINDS = {
   ],
   Workflow: [{ table: 'definitions', own: true, target: ofRow(definitionOf('workflow')) }],
   Template: [{ table: 'definitions', own: true, target: ofRow(definitionOf('template')) }],
-  Run: [{ prefix: RUNSTATUS_PREFIX, own: true, target: byName }],
+  Run: [{ table: 'runs', own: true, target: tableTarget }],
 } as const satisfies Record<WatchedKind, readonly Source[]>;
 
 /**

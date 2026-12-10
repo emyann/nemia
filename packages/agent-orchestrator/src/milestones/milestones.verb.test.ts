@@ -18,7 +18,6 @@ import { StoreRoot } from '../config/root.store.ts';
 import { PlaceService } from '../place/place.store.ts';
 import { testPlace } from '../../place/memory/index.ts';
 import { createFactoryAt, keepSteps } from '../../testing.ts';
-import { runDoorMemory } from '../runs/memory.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { checkKey, harnessCheckOf, needsMemo, NeedsMemory } from '../needs/needs.verb.ts';
 import type { Run } from '../record/record.ts';
@@ -39,7 +38,7 @@ const milestonesOf = (root: string, harness: 'met' | 'missing', runs: readonly R
   const read = Effect.runSync(
     Effect.provide(
       Effect.provideService(Effect.provideService(program, StoreRoot, root), NeedsMemory, memo),
-      Layer.mergeAll(runDoorMemory(), PlaceService.layer(testPlace().place), EngineService.layer(engineOf(engine().layer))),
+      Layer.mergeAll(PlaceService.layer(testPlace().place), EngineService.layer(engineOf(engine().layer))),
     ),
   );
   return read.milestones;
@@ -79,10 +78,11 @@ describe('a store meets its milestones in order, each read from what it holds no
     assert.deepEqual([waiting?.state, waiting?.message], ['next', volumeWaitsOnTrust('worked')]);
     Effect.runSync(trustPlaces([work]).pipe(Effect.provide(PlaceService.layer(testPlace().place))));
     assert.equal(statesOf(root, 'met').volume, 'done');
-    const done: Run = { ...aRun('r-done'), stepsFiles: keepSteps(root, []), steps: {} };
-    assert.equal(statesOf(root, 'met', [done]).succeeded, 'done', 'a run with no ending step counts once its status is succeeded');
-    const called: Run = { ...done, id: 'r-called', cancelledAt: '2026-09-02T00:00:00.000Z' };
+    const stepsFiles = keepSteps(root, []);
+    const called: Run = { ...aRun('r-called'), stepsFiles, steps: {}, cancelledAt: '2026-09-02T00:00:00.000Z' };
     assert.equal(statesOf(root, 'met', [called]).succeeded, 'next', 'a run called off is not one that succeeded');
+    const done: Run = { ...aRun('r-done'), stepsFiles, steps: {} };
+    assert.equal(statesOf(root, 'met', [done]).succeeded, 'done', 'a run with no ending step counts once its status is succeeded');
   });
   test('REFUSED: a volume a mount would refuse is no milestone', () => {
     const root = scratch('wf-milestones-');

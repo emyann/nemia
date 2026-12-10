@@ -9,9 +9,10 @@
 import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
 import { StoreRoot } from '../config/root.store.ts';
-import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, KeyRefused, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
 import { recordDue } from '../observed/observed.ts';
 import { RUNSTATS_PREFIX, runKey, runStatsKey } from '../runs/run-keys.ts';
+import { runRow } from '../runs/rows.store.ts';
 import { RUN_STATS_VERSION, type RunStatsRecord } from './run-stats.ts';
 
 /** A value as the JSON it is, or none where it is no JSON. */
@@ -126,7 +127,11 @@ export const runStatsWritten = Effect.fn('runStatsWritten')(function* (
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   return yield* keyspace
     .within((tx) =>
-      tx.write(runStatsKey(id), { verb: due.write, expected: held?.revision ?? null, value: text ?? '', points: [runKey(id)] }),
+      Effect.gen(function* () {
+        if (due.write !== 'delete' && (yield* runRow(tx, id)) === undefined)
+          return yield* new KeyRefused({ refusal: 'dangling', key: runStatsKey(id), at: null, pointer: runKey(id) });
+        return yield* tx.write(runStatsKey(id), { verb: due.write, expected: held?.revision ?? null, value: text ?? '', points: [] });
+      }),
     )
     .pipe(
       Effect.as(true),

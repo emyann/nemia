@@ -1,9 +1,9 @@
 /**
- * The keys of a run's records in the keyspace, laid out as Kubernetes' registry lays out its resources: a run's record at
- * `/registry/runs/<id>`, the claim of the card a run was started from at `/registry/claims/<card>`, and a person's asks of a run under
- * `/registry/asks/<id>/`, each at the name its file had (`retry-<step>-<n>`, `round-…`, `approve-…`, `accept-…`, `merge-…`, `route-…`), a
- * spent one under `done/` there. Named here so a pure reader — a refusal's words, `forgetRefusal` — names an ask's key without the door.
- * Pure.
+ * The keys a run's parts are named by: a run's row is announced at `/registry/runs/<id>` (what wakes the run controller, and the name of
+ * its stats record, `/registry/runstats/<id>`, and of its forgetting marker, `/registry/run_forgetting/<id>`), its status write at
+ * `/registry/runstatus/<id>`, which names no run. The rest are the places a person finds a part of a run by, as the keyspace of before the
+ * tables laid them out and as the moved store's reader still answers them (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`):
+ * what `where`, `forget` and the files a refusal names say, and the prefixes the move (`moved.store.ts`) reads from Kine. Pure.
  */
 import type { AskKey, AskOf } from '../record/record.ts';
 import type { FirstSegment, RunOfKey } from '../../contracts/run-of-key.contract.ts';
@@ -11,13 +11,16 @@ import type { FirstSegment, RunOfKey } from '../../contracts/run-of-key.contract
 /** Where every run's record is: a run's key is its id beneath it. */
 export const RUNS_PREFIX = '/registry/runs/';
 
-/** Where every card's claim is: a claim's key is its card's name beneath it. */
-const CLAIMS_PREFIX = '/registry/claims/';
+/** Where every card's claim was, and is named: a claim's key is its card's name beneath it. */
+export const CLAIMS_PREFIX = '/registry/claims/';
 
 /** Where every run's asks are, each run's under its id. */
 export const ASKS_PREFIX = '/registry/asks/';
 
-/** Where every run's observed status is: a status's key is its run's id beneath it, written by the daemon's pass alone. */
+/**
+ * Where a write of every run's observed status is announced: a status's key is its run's id beneath it, written by the daemon's pass
+ * alone.
+ */
 export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 
 /** Where the writes the api took are recorded, a day's under its date (`audit.store.ts`): no loop is woken by one. */
@@ -101,10 +104,19 @@ export const askKey = (id: string, key: AskKey) => askKeyOf(id, askName(key));
 export const RUNMARKS_PREFIX = '/registry/runmarks/';
 
 /**
- * Where the markers `nemia delete runs` keeps of the runs it forgets are: outside a run's own marks, since they outlive its record
- * (`forget.verb.ts`).
+ * Where the markers `nemia delete runs` kept of the runs it forgot were, before they were rows of `run_forgetting`: what the files' import
+ * writes and the move reads.
  */
 export const FORGETTING_PREFIX = '/registry/forgetting/';
+
+/** Where every marker `nemia delete runs` keeps of a run it forgets is announced: its key is the run's id beneath it. */
+export const RUN_FORGETTING_PREFIX = '/registry/run_forgetting/';
+
+/**
+ * The key of the marker `nemia delete runs` keeps of a run it forgets.
+ * @param id The run's id.
+ */
+export const runForgettingKey = (id: string) => `${RUN_FORGETTING_PREFIX}${id}`;
 
 /**
  * The markers a run carries by a key of their own, each the text its file held: called off, pruned, held, who lifted a hold, assigned,
@@ -148,20 +160,8 @@ export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
  */
 export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;
 
-/** Where every unfinished run's open mark is: its key is the run's id beneath it, written by the Run door, closed by the run controller. */
-export const OPENRUNS_PREFIX = '/registry/openruns/';
-
-/** Where the keyspace says that the open marks were built for every run the store held when this version first opened it. */
-export const OPEN_MARKS_BUILT = '/registry/openrunsbuilt';
-
-/**
- * The key of a run's open mark.
- * @param id The run's id.
- */
-export const openKey = (id: string) => `${OPENRUNS_PREFIX}${id}`;
-
 /** The prefixes of the keys that name a run, its id the first segment after each. */
-const RUN_NAMING_PREFIXES = [RUNS_PREFIX, ASKS_PREFIX, RUNMARKS_PREFIX, RUNSTATS_PREFIX, FORGETTING_PREFIX] as const;
+const RUN_NAMING_PREFIXES = [RUNS_PREFIX, RUNSTATS_PREFIX, RUN_FORGETTING_PREFIX] as const;
 
 /**
  * The text of `rest` up to its first slash, or all of it where it has none (`contracts/run-of-key.contract.ts`).

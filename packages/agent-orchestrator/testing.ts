@@ -59,11 +59,21 @@ import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { isDocTable, tableOfKey } from './src/keyspace/keyspace.ts';
-import { create } from './src/runs/marks.store.ts';
-import { openedRuns } from './src/runs/open-marks.store.ts';
-import { runsImported } from './src/runs/records.store.ts';
+import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
+import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.store.ts';
+import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
+import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
-import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, runKey, runOfKey, RUNS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
+import {
+  askKey,
+  askKeyOf,
+  asksPrefix,
+  CLAIMS_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  runKey,
+  RUNS_PREFIX,
+  runStatsKey,
+} from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
@@ -74,17 +84,7 @@ import { frozenDir } from './src/record/places.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import {
-  FORGETTING_PREFIX,
-  OPENRUNS_PREFIX,
-  openKey,
-  RUNMARKS_PREFIX,
-  RUNSTATS_PREFIX,
-  runMarkKey,
-  runMarksPrefix,
-  type RunMarker,
-} from './src/runs/run-keys.ts';
-import { RUN_MARK_FILES } from './src/runs/marks.store.ts';
+import { RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
@@ -240,6 +240,7 @@ const heldAt = (keyspace: Keyspace, key: string) => (docTableOf(key) === undefin
  * @param text The record's text.
  */
 export const plantKey = (home: string, key: string, text: string) => {
+  if (placeOfKey(key) !== undefined) return planted(home, key, text, undefined);
   const keyspace = keyspaceNow(home);
   const held = Effect.runSync(heldAt(keyspace, key));
   const write =
@@ -524,20 +525,18 @@ export const setSchedule = atRoot(setScheduleAt);
 export const clearSchedule = atRoot(clearScheduleAt);
 
 /**
- * Import the run files a test planted under the store `root` into its keyspace (`runsImported`): what a test runs after it wrote a run's
- * record, ask or claim as a file once its process had opened the store, which imports only the first time. Answers how many records it
- * made.
+ * Open the store `root` as the Run door does, taking up the run files a test planted under it: what a test runs after it wrote a run's
+ * record, ask or claim as a file once its process had opened the store. The records are imported, their steps converted and then moved
+ * into the run's tables, as the door's open does them.
  * @param root The store's root folder.
  */
 export const runFilesImported = (root: string) => Effect.runPromise(importedAt(root));
 
-/** The run files planted under the store `root` imported into its keyspace: none to import opens no keyspace, so makes no file. */
+/** The run files planted under the store `root` taken up by the door's open: none to take up opens no keyspace, so makes no file. */
 const importedAt = (root: string) =>
   Effect.suspend(() => {
     const { runs, claims } = runFilesOf(root);
-    return runs.length === 0 && claims.length === 0
-      ? Effect.succeed(0)
-      : Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => runsImported(root, keyspace));
+    return runs.length === 0 && claims.length === 0 ? Effect.void : Effect.asVoid(markedKeyspace(root));
   });
 
 /**
@@ -559,13 +558,12 @@ export const runDoorAt = <A, E>(root: string, use: (door: RunDoorShape) => Effec
 
 /**
  * The Run door over the keyspace of the store `root`, each method run at once: a test's synchronous reading and writing of what a program
- * reads through the door, the run files planted there imported before each call. A test's alone: no program of the package reads a run
+ * reads through the door, the run files planted there taken up by its open. A test's alone: no program of the package reads a run
  * but through the Effect it yields.
  * @param root The store's root folder.
  */
 export const runsNow = (root: string) => {
   const door = Effect.runSync(Effect.provideService(RunDoor, StoreRoot, root));
-  const imported = importedAt(root);
   return Object.fromEntries(
     Object.entries(door as Record<string, Record<string, (...args: never[]) => Effect.Effect<unknown, unknown, StoreRoot>>>).map(
       ([group, methods]) => [
@@ -573,7 +571,7 @@ export const runsNow = (root: string) => {
         Object.fromEntries(
           Object.entries(methods).map(([name, method]) => [
             name,
-            (...args: never[]) => Effect.runSync(Effect.provideService(Effect.andThen(imported, method(...args)), StoreRoot, root)),
+            (...args: never[]) => Effect.runSync(Effect.provideService(method(...args), StoreRoot, root)),
           ]),
         ),
       ],
@@ -582,8 +580,7 @@ export const runsNow = (root: string) => {
 };
 
 /** The keyspace of the store `root`, opened at once, its planted run files imported first: what a test's raw writes write through. */
-const keyspaceNow = (root: string) =>
-  Effect.runSync(Effect.tap(keyspaceAt(keyspaceFile(root)), (keyspace) => runsImported(root, keyspace)));
+const keyspaceNow = (root: string) => Effect.runSync(markedKeyspace(root));
 
 /** The keyspace of the store `root` a read reads, its planted files imported: undefined where it has no keyspace and none planted. */
 const keyspaceRead = (root: string) => {
@@ -634,8 +631,9 @@ const compactedThrough = (keyspace: Keyspace) =>
   });
 
 /**
- * The store `root`, a store of this release, written back as a store of the release before it: each record holds its steps inline
- * (`workflow`) and names no digest of them, the frozen folders of the steps and the key that says the store was converted are gone,
+ * The store `root`, a store of this release, written back as a store of the release before it: each run is a record at its key of the
+ * layout before the run's tables (its asks and markers left behind), holding its steps inline (`workflow`) and naming no digest of
+ * them, the frozen folders of the steps and the key that says the store was converted are gone,
  * and the file is compacted and rebuilt so it is the size such a store was. What a measure of the conversion at open starts from.
  * @param root The store's root folder.
  */
@@ -645,28 +643,34 @@ export const formerStore = (root: string) =>
       const keyspace = keyspaceNow(root);
       const hexes = new Set<string>();
       let written = 0;
-      for (const key of yield* keyspace.keys(RUNS_PREFIX)) {
-        const held = yield* keyspace.get(key);
-        const raw: Record<string, unknown> = JSON.parse(held?.value ?? '{}');
+      for (const row of yield* keyspace.rows.all<{ readonly name: string; readonly doc: string }>(
+        "SELECT name, doc FROM runs WHERE namespace = ''",
+      )) {
+        const raw: Record<string, unknown> = JSON.parse(row.doc);
         const { stepsFiles, ...rest } = raw;
-        if (held === undefined || typeof stepsFiles !== 'string') continue;
+        if (typeof stepsFiles !== 'string') continue;
         hexes.add(stepsFiles);
         const workflow = JSON.parse(fs.readFileSync(path.join(frozenDir(root, stepsFiles), STEPS_FILE), 'utf8'));
         const named = (field: string) => (typeof rest[field] === 'string' ? String(rest[field]) : undefined);
         const agents = rest.agentFiles;
-        yield* keyspace.write(key, {
-          verb: 'update',
-          expected: held.revision,
-          value: JSON.stringify({ ...rest, workflow }),
-          points: frozenKeysOf({
-            workflow: named('workflowFiles'),
-            carried: named('carriedFiles'),
-            dependencies: named('dependencyFiles'),
-            steps: undefined,
-            home: named('frozenHome'),
-            agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
+        yield* keyspace.within((tx) =>
+          Effect.gen(function* () {
+            yield* runRemoved(tx, row.name);
+            yield* tx.write(runKey(row.name), {
+              verb: 'create',
+              expected: null,
+              value: JSON.stringify({ ...rest, workflow }),
+              points: frozenKeysOf({
+                workflow: named('workflowFiles'),
+                carried: named('carriedFiles'),
+                dependencies: named('dependencyFiles'),
+                steps: undefined,
+                home: named('frozenHome'),
+                agents: typeof agents === 'object' && agents !== null ? Object.values(agents).map(String) : undefined,
+              }),
+            });
           }),
-        });
+        );
         written += 1;
       }
       for (const hex of hexes) {
@@ -695,8 +699,8 @@ export const compactedStore = (root: string) =>
       yield* shrunkOnce(keyspace);
       const held = yield* keyspace.docGet(STEPS_CONVERTED_KEY);
       const shrunk = held !== undefined && stepsConvertedOf(held.value).shrunk;
-      const { records } = yield* keyspace.list(RUNS_PREFIX);
-      return { shrunk, inline: records.filter((record) => record.value.includes('"workflow":[')).length };
+      const docs = yield* keyspace.rows.all<{ readonly doc: string }>("SELECT doc FROM runs WHERE namespace = ''");
+      return { shrunk, inline: docs.filter((row) => row.doc.includes('"workflow":[')).length };
     }),
   );
 
@@ -733,7 +737,14 @@ export const listRuns = (root: string, said?: (line: string) => void, kept?: (id
  * @param run The record planted.
  */
 export const writeRun = (root: string, run: Run) =>
-  void Effect.runSync(keyspaceNow(root).write(runKey(run.id), { verb: 'create', expected: null, value: recordValue(run) }));
+  Effect.runSync(
+    keyspaceNow(root).within((tx) =>
+      Effect.gen(function* () {
+        if ((yield* runRow(tx, run.id)) !== undefined) throw new Error(`writeRun: a record is at ${run.id} already`);
+        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)), []);
+      }),
+    ),
+  );
 
 /**
  * A run's record written over at the store `root` as it is, unchecked: false where none is there.
@@ -742,12 +753,13 @@ export const writeRun = (root: string, run: Run) =>
  */
 export const rewriteRun = (root: string, run: Run) =>
   Effect.runSync(
-    keyspaceNow(root)
-      .write(runKey(run.id), { verb: 'update', expected: null, value: recordValue(run) })
-      .pipe(
-        Effect.as(true),
-        Effect.catchTag('KeyRefused', () => Effect.succeed(false)),
-      ),
+    keyspaceNow(root).within((tx) =>
+      Effect.gen(function* () {
+        if ((yield* runRow(tx, run.id)) === undefined) return false;
+        yield* runPut(tx, run.id, 'record', runRowColumns(run, recordValue(run)), []);
+        return true;
+      }),
+    ),
   );
 
 /**
@@ -755,9 +767,14 @@ export const rewriteRun = (root: string, run: Run) =>
  * @param root The store's root folder.
  * @param key The record's key (`runKey`, `askKey`, `claimKey`).
  */
-export const recordText = (root: string, key: string) => {
+export const recordText = (root: string, key: string) => heldAtKey(root, key)?.value;
+
+/** What the store `root` holds at `key`, in the old layout's words: a run's tables' row, or a record of the keyspace. */
+const heldAtKey = (root: string, key: string) => {
   const keyspace = keyspaceRead(root);
-  return keyspace === undefined ? undefined : Effect.runSync(heldAt(keyspace, key))?.value;
+  if (keyspace === undefined) return undefined;
+  const place = placeOfKey(key);
+  return place === undefined ? Effect.runSync(heldAt(keyspace, key)) : Effect.runSync(heldAtPlace(keyspace, place));
 };
 
 /**
@@ -776,10 +793,7 @@ export const runFolderNames = (home: string) => {
  * @param root The store's root folder.
  * @param key The record's key.
  */
-export const recordRevision = (root: string, key: string) => {
-  const keyspace = keyspaceRead(root);
-  return keyspace === undefined ? undefined : Effect.runSync(heldAt(keyspace, key))?.revision;
-};
+export const recordRevision = (root: string, key: string) => heldAtKey(root, key)?.revision;
 
 /**
  * The keys under `prefix` in the store `root`: what a test reads a run's asks by.
@@ -789,17 +803,22 @@ export const recordRevision = (root: string, key: string) => {
 export const keysUnder = (root: string, prefix: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return [];
-  const table = docTableOf(prefix);
-  if (table !== undefined)
-    return Effect.runSync(keyspace.docList(table))
+  const docs = docTableOf(prefix);
+  if (docs !== undefined)
+    return Effect.runSync(keyspace.docList(docs))
       .records.map((record) => record.key)
       .filter((key) => key.startsWith(prefix));
-  return Effect.runSync(keyspace.keys(prefix));
+  const named = Effect.runSync(
+    Effect.gen(function* () {
+      return [...(yield* keyspace.keys(prefix)), ...(yield* tableKeys(keyspace)).filter((key) => key.startsWith(prefix))];
+    }),
+  );
+  return [...new Set(named)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 };
 
 /**
  * Text planted at a key of the store `root`, over what is there: a test's raw ask or record, written as no verb would write it, a run's
- * record with its open mark, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
+ * record with its open flag, as the Run door writes the two together. A run's record names its steps by `stepsFiles` (`keepSteps`): one
  * that holds them in `workflow` is refused.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
@@ -871,45 +890,48 @@ const unsteppedRecord = (key: string, text: string) => {
 };
 
 /**
- * Text planted at a key as it is, whatever it holds: a record as an older version wrote it, with the steps inline in `workflow`, which
- * the store converts when it opens.
+ * Text planted at a key of the keyspace's own table as it is, whatever it holds: a record as an older version wrote it, at the run's
+ * key of the layout before the run's tables, with the steps inline in `workflow`, which the store converts when it opens and then moves.
  * @param root The store's root folder.
  * @param key The key (`askKey`, `runKey`).
  * @param text What it holds.
  */
-export const plantRawRecord = (root: string, key: string, text: string) => planted(root, key, text, undefined);
+export const plantRawRecord = (root: string, key: string, text: string) =>
+  Effect.runSync(
+    Effect.gen(function* () {
+      const keyspace = yield* keyspaceAt(keyspaceFile(root));
+      const there = yield* keyspace.get(key);
+      yield* keyspace.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text });
+    }),
+  );
 
 /**
- * Text written at a key of the store `root` with its run's open mark, pointing to each of `points` the keyspace holds: a digest a fixture
+ * Text written at a key of the store `root` with its run's open flag, pointing to each of `points` the keyspace holds: a digest a fixture
  * names whose folder it wrote by hand, with no record of it kept, is no kept content and is left unpointed.
  */
 const planted = (root: string, key: string, text: string, points: readonly string[] | undefined) =>
   Effect.runSync(
-    Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
-      keyspace.within((tx) =>
-        Effect.gen(function* () {
-          const there = yield* docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key);
-          const held: string[] = [];
-          for (const point of points ?? [])
-            if ((yield* docTableOf(point) === undefined ? tx.get(point) : tx.docGet(point)) !== undefined) held.push(point);
-          const verb = there === undefined ? 'create' : 'update';
-          if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
-          else yield* tx.write(key, { verb, expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
-          yield* openedByHand(tx, key);
-        }),
-      ),
+    keyspaceNow(root).within((tx) =>
+      Effect.gen(function* () {
+        const held: string[] = [];
+        for (const point of points ?? []) if ((yield* heldIn(tx, point)) !== undefined) held.push(point);
+        const place = placeOfKey(key);
+        if (place === undefined) yield* plantedPlain(tx, key, text, held);
+        else yield* plantedAt(tx, key, place, text, held);
+      }),
     ),
   );
 
-/** The open mark of the run a write of `key` names (its record, ask or marker) put in `tx` where it has none, as the Run door puts it. */
-const openedByHand = (tx: KeyTxn, key: string) => {
-  const id = key.startsWith(RUNS_PREFIX) || key.startsWith(ASKS_PREFIX) || key.startsWith(RUNMARKS_PREFIX) ? runOfKey(key) : null;
-  return id === null
-    ? Effect.void
-    : Effect.flatMap(tx.get(openKey(id)), (there) =>
-        there === undefined ? Effect.asVoid(tx.write(openKey(id), create(''))) : Effect.void,
-      );
-};
+/** The record at `key` in `tx`, read from the table that holds it where a doc table does, else from Kine's. */
+const heldIn = (tx: KeyTxn, key: string) => (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
+
+/** `text` written at a key that is no run's part, in `tx`: in its doc table where it has one, else in Kine's, pointing to `held`. */
+const plantedPlain = (tx: KeyTxn, key: string, text: string, held: readonly string[]) =>
+  Effect.gen(function* () {
+    const verb = (yield* heldIn(tx, key)) === undefined ? 'create' : 'update';
+    if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
+    else yield* tx.write(key, { verb, expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
+  });
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that
@@ -925,19 +947,8 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
  * @param root The store's root folder.
  */
 export const emptyRuns = (root: string) => {
-  const keyspace = keyspaceRead(root);
-  if (keyspace === undefined) return;
-  for (const prefix of [
-    RUNSTATS_PREFIX,
-    '/registry/runstatus/',
-    '/registry/runs/',
-    '/registry/claims/',
-    '/registry/asks/',
-    RUNMARKS_PREFIX,
-    FORGETTING_PREFIX,
-    OPENRUNS_PREFIX,
-  ])
-    for (const key of Effect.runSync(keyspace.keys(prefix))) dropRecord(root, key);
+  for (const prefix of [RUNSTATS_PREFIX, RUNS_PREFIX, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX])
+    for (const key of keysUnder(root, prefix)) dropRecord(root, key);
 };
 
 /**
@@ -955,11 +966,18 @@ export const compactedAt = (root: string, windowMs: number, now: number) => Effe
  * @param key The key.
  */
 export const dropRecord = (root: string, key: string) => {
-  if (key.startsWith(RUNS_PREFIX)) {
-    dropKey(root, runStatsKey(key.slice(RUNS_PREFIX.length)));
-    dropKey(root, openKey(key.slice(RUNS_PREFIX.length)));
+  const place = placeOfKey(key);
+  if (place === undefined) {
+    dropKey(root, key);
+    return;
   }
-  dropKey(root, key);
+  if (place.of === 'run') dropKey(root, runStatsKey(place.id));
+  if (keyspaceRead(root) === undefined) return;
+  Effect.runSync(
+    keyspaceNow(root)
+      .within((tx) => droppedAt(tx, place))
+      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
+  );
 };
 
 /** A key of the store `root` deleted where it is there and nothing refuses it. */
@@ -1161,14 +1179,12 @@ export const emptyCards = (root: string) => {
 
 /**
  * Every kind's files of before the keyspace the store `root` holds taken up into its records and moved aside — subscriptions, tokens,
- * cards and tries — as each door's first read takes them up, and the open marks of its runs built, as the daemon's first read builds
+ * cards and tries — as each door's first read takes them up, and the open flags of its runs built, as the daemon's first read builds
  * them: what a test that prints a store
  * before its first read runs first, so the store it prints is the one its reads leave.
  * @param root The store's root folder.
  */
 export const kindsTakenUp = (root: string) => {
-  for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, RUN_MARK_FILES, FACTORY_FILES])
-    void Effect.runSync(kindKeyspaceHeld(root, kind));
-  const runs = keyspaceRead(root);
-  if (runs !== undefined) void Effect.runSync(openedRuns(runs));
+  for (const kind of [SUBSCRIPTION_FILES, TOKEN_FILES, CARD_FILES, FACTORY_FILES]) void Effect.runSync(kindKeyspaceHeld(root, kind));
+  Effect.runSync(markedKeyspaceHeld(root));
 };

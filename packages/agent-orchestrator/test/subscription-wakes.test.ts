@@ -63,8 +63,7 @@ import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
 import { addFactoryAt, bindNemia, keepSteps, plantRecord } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
-import { RunDoor } from '../src/runs/runs.store.ts';
-import { runDoorMemory } from '../src/runs/memory.store.ts';
+import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runWith } from '../src/runner.ts';
 import { typed as onHandler } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
@@ -742,7 +741,7 @@ describe(
       const t = teardowns();
       w = inMemory();
       ({ e } = engineFor());
-      door = runDoorMemory();
+      door = runDoorKeyspace(ROOT);
       return t.end;
     });
     const s = story(test);

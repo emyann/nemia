@@ -895,14 +895,13 @@ test("the run folder's own bytes leave out its artifacts and inputs, and name wh
   assert.equal(rows[7]?.state, 'missed', 'a per-run copy of a workflow crosses bar 8');
 });
 
-test("a record's bytes are its latest value in the keyspace", () => {
+test("a record's bytes are the document of the run's row", () => {
   const file = path.join(scratch('store-measure-record-'), 'state.db');
   const db = new DatabaseSync(file);
-  db.exec('CREATE TABLE kine (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, value BLOB)');
-  const put = db.prepare('INSERT INTO kine (name, value) VALUES (?, ?)');
-  put.run('/registry/runs/r-1', Buffer.alloc(300));
-  put.run('/registry/runs/r-1', Buffer.alloc(1200));
-  put.run('/registry/runs/r-10', Buffer.alloc(9));
+  db.exec('CREATE TABLE runs (namespace TEXT NOT NULL, name TEXT NOT NULL, doc TEXT NOT NULL, PRIMARY KEY (namespace, name))');
+  const put = db.prepare("INSERT INTO runs (namespace, name, doc) VALUES ('', ?, ?)");
+  put.run('r-1', 'x'.repeat(1200));
+  put.run('r-10', 'x'.repeat(9));
   db.close();
   assert.equal(recordBytesOf(file, 'r-1'), 1200);
   assert.equal(recordBytesOf(file, 'r-2'), 0);

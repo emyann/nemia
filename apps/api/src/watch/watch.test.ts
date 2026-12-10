@@ -381,6 +381,7 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
     const wallMs = status?.wallMs ?? -1;
     assert.ok(wallMs >= 0 && wallMs <= receivedAt - plantedAt, `its wall time measured to the read that sent it, got ${wallMs}`);
     assert.equal(status?.clock?.wallMs, wallMs, 'its clock measured to the same instant');
+    assert.deepEqual(changes(w.events, id), ['ADDED'], 'its clock moving between the reads is no change of it');
     const approved = await app.request(`/api/namespaces/default/runs/${id}/steps/design/approve`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', host: '127.0.0.1:8787' },
@@ -389,8 +390,13 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
     assert.equal(approved.status, 202, await approved.clone().text());
     await passed(runtime);
     await waitFor(t, () => changes(w.events, id).includes('DELETED'), `${id} DELETED once it waits no more`);
-    assert.deepEqual(changes(w.events, id), ['ADDED', 'DELETED'], 'its clock moving between the reads is no change of it');
-    assert.deepEqual(changes(w.events, other), ['ADDED'], 'nor of the run still waiting');
+    const after = changes(w.events, id);
+    assert.deepEqual(
+      [after[0], after.at(-1)],
+      ['ADDED', 'DELETED'],
+      'the approval is written to the run, and it leaves the waiting once judged',
+    );
+    assert.deepEqual(changes(w.events, other), ['ADDED'], 'the run still waiting has no change');
   } finally {
     await w.stop();
   }
@@ -407,7 +413,8 @@ test('a step finishing moves the run: a watch of the runs from before it is sent
     };
   const item = (await read()).items.find((o) => o.metadata.name === id);
   assert.ok(item, 'the run is listed, judged on demand where no record is');
-  const recorded = (anchor: object) => JSON.stringify({ spec: item.spec, status: { ...item.status, state: 'waiting' }, ...anchor });
+  const recorded = (anchor: object) =>
+    JSON.stringify({ metadata: item.metadata, spec: item.spec, status: { ...item.status, state: 'waiting' }, ...anchor });
   plantRecord(root, runStatusKey(id), recorded({}));
   const before = await read();
   plantRecord(root, runStatusKey(id), recorded({ anchor: { at: 1, growing: 'sessionsMs' } }));

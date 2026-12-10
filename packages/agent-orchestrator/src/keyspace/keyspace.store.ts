@@ -15,7 +15,8 @@
  *
  * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files
  * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds
- * that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
+ * that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
+ * `card_claims`, `run_forgetting`, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -39,6 +40,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import {
   docRecordAt,
   docRecordsOf,
+  RUNS_MIGRATION,
   tableWrite,
   type Cell,
   type DocRecord,
@@ -218,7 +220,8 @@ export const KEYSPACE_MIGRATIONS = {
     yield* sql`DELETE FROM kine_pointers WHERE name >= '/registry/revisions/' AND name < '/registry/revisions0'`;
     yield* sql`DELETE FROM kine WHERE name >= '/registry/revisions/' AND name < '/registry/revisions0'`;
   }),
-  '0008_feed': Effect.gen(function* () {
+  '0008_runs': RUNS_MIGRATION,
+  '0009_feed': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     yield* sql`CREATE TABLE feed (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL)`;
     yield* sql`CREATE TABLE feed_imports
@@ -723,7 +726,7 @@ const txnOf = (client: Context.Context<SqlClient.SqlClient>, wrote: string[]) =>
       Effect.provide(
         tableWrite(table, write, RECORD_CEILING).pipe(
           Effect.catchTag('TableRefused', (refused) => Effect.fail(keyRefusedOf(table, refused))),
-          Effect.tap(() => Effect.sync(() => void wrote.push(tableKeyOf(table, write.namespace, write.name)))),
+          Effect.tap(() => Effect.sync(() => void wrote.push(write.published ?? tableKeyOf(table, write.namespace, write.name)))),
         ),
         client,
       ),

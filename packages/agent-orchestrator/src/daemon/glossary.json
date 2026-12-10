@@ -72,10 +72,6 @@
       "type": "Settings"
     },
     {
-      "term": "Stamp index",
-      "meaning": "the daemon's memory of each run's stamp, what a pass compares to know a run moved: a process keeps the stamps at the keyspace's head and brings them up by the changes since it (`StampIndex`, `packages/agent-orchestrator/src/runs/stamps.store.ts`). A refused watch, a first read or a process given no index reads the stamps whole. In memory alone."
-    },
-    {
       "term": "Serves",
       "meaning": "what the process holding the lease serves on its own port, the A2A cards by harness, written on the daemon's file beside its url.",
       "retired": [

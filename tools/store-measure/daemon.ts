@@ -107,7 +107,6 @@ export type DaemonLine =
       startReads: Totals;
       counts: { runs: number; finishedRuns: number; openRuns: number; tasks: number };
     } & BoardsRead)
-  | { kind: 'filled'; ms: number; reads: Totals; heapMb: number; maxRssMb: number }
   | { kind: 'converted'; ms: number; reads: Totals }
   | { kind: 'sessions'; ms: number | null; spawned: number; wanted: number; why?: string }
   | { kind: 'idle'; seconds: IdleSecond[] }
@@ -127,8 +126,6 @@ export type DaemonReport = {
   heapLimitMb: number | null;
   firstAnswerMs: number | null;
   startReads: Totals | null;
-  /** The status cache's fill alone, before the first pass: its time, its reads, the used heap it added and the resident peak. */
-  filled: { ms: number; reads: Totals; heapMb: number; maxRssMb: number } | null;
   /** The one-off conversion of the runs written before the frozen store, alone: its time and reads, counted apart from the start. */
   converted: { ms: number; reads: Totals } | null;
   boards: BoardsRead | null;
@@ -242,13 +239,11 @@ function peakOf(samples: readonly Resident[]) {
 /** What the child's `started` and `answered` lines say of its start. */
 function startOf(lines: readonly DaemonLine[]) {
   const answered = of(lines, 'answered')[0];
-  const filled = of(lines, 'filled')[0];
   const converted = of(lines, 'converted')[0];
   return {
     heapLimitMb: of(lines, 'started')[0]?.heapLimitMb ?? null,
     firstAnswerMs: answered?.ms ?? null,
     startReads: answered?.startReads ?? null,
-    filled: filled === undefined ? null : { ms: filled.ms, reads: filled.reads, heapMb: filled.heapMb, maxRssMb: filled.maxRssMb },
     converted: converted === undefined ? null : { ms: converted.ms, reads: converted.reads },
     boards: answered ? { reads: answered.reads as never, unanswered: answered.unanswered } : null,
     counts: answered?.counts ?? null,
@@ -415,16 +410,16 @@ export function runKeptOf(runDir: string) {
 }
 
 /**
- * The bytes of a run's record as the database holds it: the value of the latest row of `/registry/runs/<id>`, 0 where it has none.
+ * The bytes of a run's record as the database holds it: the `doc` of the run's row in the `runs` table, 0 where it has none.
  * @param dbFile The store's `db/state.db`.
  * @param id The run's id.
  */
 export function recordBytesOf(dbFile: string, id: string) {
   const db = new DatabaseSync(dbFile, { readOnly: true });
   try {
-    const row = db
-      .prepare('SELECT length(value) AS bytes FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1')
-      .get(`/registry/runs/${id}`) as { bytes: number | bigint | null } | undefined;
+    const row = db.prepare("SELECT length(doc) AS bytes FROM runs WHERE namespace = '' AND name = ?").get(id) as
+      | { bytes: number | bigint | null }
+      | undefined;
     return Number(row?.bytes ?? 0);
   } finally {
     db.close();
@@ -463,26 +458,6 @@ async function countedRuns(c: Child) {
   const open = listed.items.filter((r) => !FINISHED.has(r.status.status)).map((r) => r.metadata.name);
   const counts = { runs: listed.items.length, finishedRuns: finished.length, openRuns: open.length, tasks: tasksIn(c.root) };
   return { counts, open };
-}
-
-/**
- * The fill phase: the status cache filled on its own, before the daemon's first pass, as the api's process fills it when it starts
- * serving, and what it took said apart from the start: its time, the reads it made (counted by class), the used heap it added and the
- * resident peak so far.
- */
-async function fillPhase(c: Pick<Child, 'fence' | 's' | 'append'>) {
-  const heap = () => process.memoryUsage().heapUsed / 1e6;
-  const was = totalsOf(c.fence);
-  const before = heap();
-  const t0 = performance.now();
-  await c.s.built.runtime.runPromise(c.s.orch.statusHead());
-  c.append({
-    kind: 'filled',
-    ms: performance.now() - t0,
-    reads: totalsSince(totalsOf(c.fence), was),
-    heapMb: heap() - before,
-    maxRssMb: process.resourceUsage().maxRSS / 1024,
-  });
 }
 
 /**
@@ -662,7 +637,6 @@ export async function daemonIn(root: string, asked: DaemonAsked) {
     try {
       s.orch.awaitingFirstPass(s.informer);
       await convertedPhase({ fence, s, append });
-      await fillPhase({ fence, s, append });
       upExit = upRunning(s, root, control.signal);
       const failedEarly = upExit.then((exit) => {
         throw new Error(

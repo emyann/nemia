@@ -24,14 +24,14 @@ import { trustRunHome } from '../src/trust/home.verb.ts';
 import { parseWorkflow } from '../src/workflow.ts';
 import { trustedFolder } from '../src/runtime-client.ts';
 import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
-import { FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
+import { RUN_FORGETTING_PREFIX, runKey } from '../src/runs/run-keys.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { agentDirOf, attachWorkflowAt, plantFactory, runRecord } from '../testing.ts';
+import { agentDirOf, attachWorkflowAt, dropRecord, plantFactory, recordText, runRecord } from '../testing.ts';
 import { advanceRun, startRun, runWith as runEngine } from '../src/runner.ts';
 import { refreshRun } from '../src/revisions/pin.verb.ts';
 import { engineOf } from '../src/runtime-client.ts';
@@ -100,8 +100,14 @@ const pruned = (now: number) =>
     }).pipe(Effect.provideService(StoreRoot, ROOT)),
   );
 
-/** Deletes a run's record as the last step of `nemia delete runs` does, through the keyspace. */
-const deletedRun = async (id: string) => assert.equal(await deleting(runKey(id)), 'deleted');
+/** Deletes a run's row as the last step of `nemia delete runs` does: the row and what hangs from it, its pointers with them. */
+const deletedRun = async (id: string) => {
+  dropRecord(ROOT, runKey(id));
+  assert.equal(runRecordExists(id), false);
+};
+
+/** Whether the store holds a record of the run `id`. */
+const runRecordExists = (id: string) => recordText(ROOT, runKey(id)) !== undefined;
 
 /** What the store's frozen folder holds now, by name. */
 const heldNames = () => fs.readdirSync(frozenDir(ROOT)).sort();
@@ -327,7 +333,7 @@ describe('the sweep removes frozen content no run names', () => {
     Effect.runSync(PubSub.publish(hub, runKey('someone')));
     await clock.adjust(0);
     assert.equal(clock.asked.includes(1_000), false, 'a run written wakes no pass');
-    Effect.runSync(PubSub.publish(hub, `${FORGETTING_PREFIX}someone`));
+    Effect.runSync(PubSub.publish(hub, `${RUN_FORGETTING_PREFIX}someone`));
     await until(t, () => clock.asked.includes(1_000), 'the floor asked', { bell: clock.bell });
     await clock.adjust(1_000);
     await until(t, () => clock.asked.filter((ms) => ms === 600_000).length === 2, 'a second pass done', { bell: clock.bell });

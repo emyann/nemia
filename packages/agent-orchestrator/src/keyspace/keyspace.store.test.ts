@@ -378,11 +378,13 @@ function unmigrated(file: string, first: number) {
     5: ['files'],
     6: ['proposal_objects', 'proposals'],
     7: [...DOC_TABLES],
-    8: ['feed_imports', 'feed'],
+    8: ['runs', 'run_asks', 'run_said', 'run_children', 'card_claims', 'run_forgetting', 'labels'],
+    9: ['feed_imports', 'feed'],
   };
   for (const [id, tables] of Object.entries(made).reverse())
     if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);
   if (first >= 4 && first < 7) raw(file, `DELETE FROM kind_moves WHERE kind IN (${DOC_TABLES.map((t) => `'${t}'`).join(', ')})`);
+  if (first >= 4 && first < 8) raw(file, "DELETE FROM kind_moves WHERE kind IN ('runs', 'card_claims', 'run_forgetting')");
   if (first < 3) raw(file, 'DROP TABLE IF EXISTS sweeps');
   else if (first < 4) raw(file, 'ALTER TABLE sweeps RENAME TO kine_sweeps');
 }
@@ -475,7 +477,20 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     );
     assert.deepEqual(
       raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
-      ['access', 'applied', 'conversions', 'definitions', 'factories', 'files', 'frozen', 'proposals', 'servers'],
+      [
+        'access',
+        'applied',
+        'card_claims',
+        'conversions',
+        'definitions',
+        'factories',
+        'files',
+        'frozen',
+        'proposals',
+        'run_forgetting',
+        'runs',
+        'servers',
+      ],
     );
     await Effect.runPromise(Scope.close(again, Exit.void));
   });

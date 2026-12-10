@@ -24,7 +24,10 @@ export type DocTable = (typeof DOC_TABLES)[number];
 export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
 
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
-export type TableName = 'files' | 'proposals' | DocTable;
+export type TableName = 'files' | 'proposals' | DocTable | RunTable;
+
+/** The tables of a run's row and what hangs from it, whose rows are written by `runPut` and the rows beside it (`runs/rows.store.ts`). */
+export type RunTable = 'runs' | 'card_claims' | 'run_forgetting';
 
 /** The tables whose rows are in a namespace, the first segment of their key's rest; every other table's rows are cluster-scoped. */
 const NAMESPACED_TABLES: readonly TableName[] = ['files', 'proposals'];

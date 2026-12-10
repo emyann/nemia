@@ -1,13 +1,12 @@
 /**
- * The Run door's whole list where nothing is kept: callers that overlap at one head of the keyspace share one read of the runs, the asks
- * and the markers, each answers what a lone list answers, and a list that starts after the read ended, or after a write, reads again.
+ * The Run door's whole list, read from the run's tables: callers that overlap each answer what a lone list answers, from the rows and not
+ * from the keyspace's keys, and a list after a write answers it.
  */
 import { expect, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
-import { ASKS_PREFIX, RUNMARKS_PREFIX, RUNS_PREFIX } from './run-keys.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { doorFrom, done } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
@@ -22,7 +21,6 @@ const stored = () => {
   for (const id of IDS) done(door.runs.create(aRun(id)));
   const keyspace = Effect.runSync(keyspaceAt(keyspaceFile(root)));
   const list = vi.spyOn(keyspace, 'list');
-  const listed = (prefix: string) => list.mock.calls.filter(([p]) => p === prefix).length;
   const all = (n: number) =>
     Effect.runPromise(
       Effect.all(
@@ -30,17 +28,15 @@ const stored = () => {
         { concurrency: 'unbounded' },
       ),
     );
-  return { door, list, listed, all };
+  return { door, list, all };
 };
 
-test('lists that overlap make one whole read of the runs, the asks and the markers, and each answers what a lone list does', async () => {
+test('lists that overlap each answer what a lone list does, in the order of the ids, and read no key of the keyspace', async () => {
   const s = stored();
   const lone = await s.all(1);
   s.list.mockClear();
   const answers = await s.all(4);
-  expect(s.listed(RUNS_PREFIX)).toBe(1);
-  expect(s.listed(ASKS_PREFIX)).toBe(1);
-  expect(s.listed(RUNMARKS_PREFIX)).toBe(1);
+  expect(s.list).not.toHaveBeenCalled();
   for (const answer of answers) assert.deepEqual(answer, lone[0]);
   assert.deepEqual(
     answers[0]?.map((r) => r.id),
@@ -48,22 +44,12 @@ test('lists that overlap make one whole read of the runs, the asks and the marke
   );
 });
 
-test('a list that starts after the shared read ended reads again, so nothing is held between reads', async () => {
+test('a list after a write answers it, whatever list was under way', async () => {
   const s = stored();
-  await s.all(2);
-  s.list.mockClear();
-  await s.all(2);
-  expect(s.listed(RUNS_PREFIX)).toBe(1);
-});
-
-test('a list at a head a write moved is not joined to a read begun before it', async () => {
-  const s = stored();
-  s.list.mockClear();
   const [, after] = await Effect.runPromise(
     Effect.all([s.door.runs.list(), Effect.andThen(Effect.yieldNow, Effect.andThen(s.door.runs.create(aRun('r-x')), s.door.runs.list()))], {
       concurrency: 'unbounded',
     }),
   );
   assert.equal(after.length, IDS.length + 1);
-  expect(s.listed(RUNS_PREFIX)).toBe(2);
 });

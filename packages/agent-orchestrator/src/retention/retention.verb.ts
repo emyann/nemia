@@ -160,7 +160,7 @@ export const retain = (processes: readonly ProcessRelease[]) =>
   Effect.gen(function* () {
     const home = yield* StoreRoot;
     const memory = freshRetainMemory();
-    return yield* paced(() => Effect.tap(retainOnce(home, processes, memory), () => importedCopySwept(home)), {
+    return yield* paced(() => Effect.ensuring(retainOnce(home, processes, memory), Effect.ignore(importedCopySwept(home))), {
       every: RETAIN_EVERY,
       words: 'No release could be removed this sweep',
     });

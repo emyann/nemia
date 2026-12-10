@@ -106,5 +106,12 @@ test('a warm task reads the rows another writer appended since, and a task forgo
   done(s.another.forget(['a']));
   assert.deepEqual(done(s.rows.read('a')), [], 'forgotten, a warm task reads none');
   done(s.another.append('a', filed));
-  assert.deepEqual(done(s.rows.read('a')), [filed], 'filed again, it reads the new rows alone');
+  done(s.another.forget(['a']));
+  const refiled = { ...filed, again: true };
+  for (const entry of [refiled, event(1), event(2)]) done(s.another.append('a', entry));
+  assert.deepEqual(
+    done(s.rows.read('a')),
+    [refiled, event(1), event(2)],
+    'forgotten and filed again between two reads, with more rows than were held, it reads the new rows alone',
+  );
 });

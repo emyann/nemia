@@ -1,10 +1,10 @@
 /**
- * A session's token is never written where the runtime keeps a task: on the real runtime store, over the files, a step's session and its
- * check are each filed and spawned, and the token the engine gave each at its spawn (`SpawnRequest.secretEnv`) is the token their task's
- * record names, and is in no file under the store.
+ * A session's token is never written where the runtime keeps a task: on the real runtime store, over the rows of the store's database, a
+ * step's session and its check are each filed and spawned, and the token the engine gave each at its spawn
+ * (`SpawnRequest.secretEnv`) is the token their task's record names, and is in no file under the store, the database among them.
  *
- * The runtime is the real one, its store the files under the scratch store's `engine/`, the harness a recorder that keeps what each spawn
- * was handed and works until the test signs it.
+ * The runtime is the real one, its journal the rows of the scratch store (`taskStoreOps`), the harness a recorder that keeps what each
+ * spawn was handed and works until the test signs it.
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -16,7 +16,8 @@ import { scratch } from 'test-kit/scratch';
 import { asyncOps, plainEngine, type AsyncRunner } from './promised.ts';
 import { runGiven, runOver } from './placed.ts';
 import { testPlace } from '../place/memory/index.ts';
-import { runWith as runEngine } from '../src/runtime-client.ts';
+import { runWith as runEngine, taskStoreOps } from '../src/runtime-client.ts';
+import { taskDocsOf } from '../testing.ts';
 import { startRun } from '../src/runner.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
@@ -66,6 +67,7 @@ describe("a step's session and its check are given their token at their spawn, a
     const e = plainEngine(
       Engine.layer({
         root: path.join(ROOT, 'engine'),
+        journal: taskStoreOps(ROOT),
         harnesses: { claude: ops, codex: ops, check: ops },
         defaultHarness: 'claude',
         secrets: sessionSecrets(ROOT),
@@ -98,13 +100,9 @@ describe("a step's session and its check are given their token at their spawn, a
     const everything = filesUnder(ROOT).map((f) => fs.readFileSync(f, 'utf8'));
     const taskIds = given.map((r) => r.resource?.task ?? '');
     for (const task of taskIds) {
-      const journal = fs.readFileSync(path.join(ROOT, 'engine', 'tasks', `${task}.jsonl`), 'utf8');
-      assert.ok(journal.includes(SESSION_SECRET), "the task's journal names the secret, and the scan covers it");
+      const journal = taskDocsOf(ROOT, task).join('\n');
+      assert.ok(journal.includes(SESSION_SECRET), "the task's rows name the secret, and the scan covers them");
     }
-    assert.ok(
-      fs.readFileSync(path.join(ROOT, 'engine', 'feed.jsonl'), 'utf8').includes(SESSION_SECRET),
-      'the feed holds the filing, and the scan covers it',
-    );
     for (const r of given) {
       const task = r.resource?.task ?? '';
       const token = r.secretEnv?.[SESSION_TOKEN] ?? '';
@@ -114,7 +112,7 @@ describe("a step's session and its check are given their token at their spawn, a
       assert.deepEqual(
         everything.filter((text) => text.includes(token)),
         [],
-        'no journal line, feed line or file holds it',
+        'no row of the database, and no file, holds it',
       );
     }
   });

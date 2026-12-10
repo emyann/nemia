@@ -9,7 +9,7 @@
     {
       "term": "Task events",
       "meaning": "the runtime's tasks as rows of the store's database: a `tasks` row for each task and a `task_events` row for each event, in order, whose row id is the place a reader of the engine's feed has read to. A body (a brief, a closeout) stays a file.",
-      "type": "TaskRefusal"
+      "type": "TaskEventRows"
     },
     {
       "term": "Journal import",
@@ -19,7 +19,7 @@
     {
       "term": "Imported copy",
       "meaning": "the journal files the import moved under `<store>/engine/imported/`, kept for fourteen days after the latest import and then removed by the daemon.",
-      "type": "JournalsImported"
+      "type": "importedDir"
     }
   ]
 }

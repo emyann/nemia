@@ -1,7 +1,7 @@
 /**
  * What the import takes of one task's journal file (agent-orchestrator, src/task-events/task-events.ts, `journalImportOf`): the
- * runtime's journals of before (`<store>/engine/tasks/<id>.jsonl`) move into the store's `task_events` rows once, at the first open of
- * the store after the upgrade, and a restart finishes an import cut short.
+ * runtime's journals of before (`<store>/engine/tasks/<id>.jsonl`) move into the store's `task_events` rows once, at
+ * the daemon's start, and a restart finishes an import cut short.
  *
  * The rows are the journal's lines in order, one row a line, its place in the journal its `seq`. A journal is appended to and never
  * edited, so the rows the table already holds of the task are the file's first lines: the import takes the lines past them, and a file

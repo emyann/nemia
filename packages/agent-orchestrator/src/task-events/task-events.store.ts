@@ -29,10 +29,11 @@ export class TaskRefused extends Data.TaggedError('TaskRefused')<{ readonly task
 /** A mark of a settled task: its attempts. */
 export type TaskMark = { readonly taskId: string; readonly attempts: number };
 
-/** What `forget` took: the lines (rows) and their bytes, and the lines of each task. */
+/** What `forget` took: the lines (rows), the bytes of every row before it and after it, and the lines of each task. */
 export type TaskForgotten = {
   readonly linesForgotten: number;
-  readonly bytes: number;
+  readonly bytesBefore: number;
+  readonly bytesAfter: number;
   readonly linesByTask: Readonly<Record<string, number>>;
 };
 
@@ -54,7 +55,7 @@ const kindOf = (entry: unknown) =>
   typeof entry === 'object' && entry !== null && 'kind' in entry && typeof entry.kind === 'string' ? entry.kind : undefined;
 
 /** What a process keeps between calls: the entries of the tasks the engine's last pass named warm, and which those are. */
-type Kept = { readonly entries: Map<string, unknown[]>; warm: ReadonlySet<string> };
+type Kept = { readonly entries: Map<string, unknown[]>; readonly firsts: Map<string, number>; warm: ReadonlySet<string> };
 
 /** A JSON text as the value it holds. */
 const jsonOf = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
@@ -82,18 +83,23 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
     Effect.gen(function* () {
       if (!kept.warm.has(taskId)) {
         kept.entries.delete(taskId);
+        kept.firsts.delete(taskId);
         return yield* entriesAfter(open, taskId, 0);
       }
       const keyspace = yield* open;
-      const [row] = yield* keyspace.rows.all<{ events: number }>('SELECT events FROM tasks WHERE id = ?', [taskId]);
+      const [row] = yield* keyspace.rows.all<{ events: number; first: number | null }>(
+        'SELECT events, (SELECT MIN(cursor) FROM task_events WHERE task = tasks.id) AS first FROM tasks WHERE id = ?',
+        [taskId],
+      );
       const held = kept.entries.get(taskId) ?? [];
       if (row === undefined) {
         kept.entries.delete(taskId);
         return [];
       }
-      const entries =
-        row.events < held.length ? yield* entriesAfter(open, taskId, 0) : [...held, ...(yield* entriesAfter(open, taskId, held.length))];
+      const refiled = row.events < held.length || (held.length > 0 && kept.firsts.get(taskId) !== row.first);
+      const entries = refiled ? yield* entriesAfter(open, taskId, 0) : [...held, ...(yield* entriesAfter(open, taskId, held.length))];
       kept.entries.set(taskId, entries);
+      kept.firsts.set(taskId, row.first ?? 0);
       return [...entries];
     }),
   /**
@@ -102,7 +108,11 @@ const readsOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
    */
   warm: (taskIds: readonly string[]) => {
     kept.warm = new Set(taskIds);
-    for (const id of kept.entries.keys()) if (!kept.warm.has(id)) kept.entries.delete(id);
+    for (const id of kept.entries.keys())
+      if (!kept.warm.has(id)) {
+        kept.entries.delete(id);
+        kept.firsts.delete(id);
+      }
   },
 });
 
@@ -140,20 +150,28 @@ const writesOver = (open: Effect.Effect<Keyspace, Invalid>, kept: Kept) => ({
         .within((tx) =>
           Effect.gen(function* () {
             const linesByTask: Record<string, number> = {};
-            let bytes = 0;
+            const size = () =>
+              tx.rows
+                .all<{ b: number }>('SELECT COALESCE(SUM(LENGTH(CAST(doc AS BLOB))), 0) AS b FROM task_events')
+                .pipe(Effect.map(([row]) => row?.b ?? 0));
+            const bytesBefore = yield* size();
             for (const ids of chunks(taskIds)) {
-              for (const row of yield* tx.rows.all<{ task: string; n: number; b: number }>(
-                `SELECT task, COUNT(*) AS n, SUM(LENGTH(doc)) AS b FROM task_events WHERE task IN (${marks(ids)}) GROUP BY task`,
+              for (const row of yield* tx.rows.all<{ task: string; n: number }>(
+                `SELECT task, COUNT(*) AS n FROM task_events WHERE task IN (${marks(ids)}) GROUP BY task`,
                 ids,
               )) {
                 linesByTask[row.task] = row.n;
-                bytes += row.b;
               }
               yield* tx.rows.run(`DELETE FROM task_events WHERE task IN (${marks(ids)})`, ids);
               yield* tx.rows.run(`DELETE FROM tasks WHERE id IN (${marks(ids)})`, ids);
             }
-            for (const id of taskIds) kept.entries.delete(id);
-            return { linesForgotten: Object.values(linesByTask).reduce((a, b) => a + b, 0), bytes, linesByTask } satisfies TaskForgotten;
+            for (const id of taskIds) {
+              kept.entries.delete(id);
+              kept.firsts.delete(id);
+            }
+            const bytesAfter = yield* size();
+            const linesForgotten = Object.values(linesByTask).reduce((a, b) => a + b, 0);
+            return { linesForgotten, bytesBefore, bytesAfter, linesByTask } satisfies TaskForgotten;
           }),
         )
         .pipe(Effect.catchTag('KeyRefused', (err) => Effect.die(err))),
@@ -235,9 +253,15 @@ const marksOver = (open: Effect.Effect<Keyspace, Invalid>) => ({
  * @param open Opens the keyspace the rows are in.
  */
 export const taskEventRows = (open: Effect.Effect<Keyspace, Invalid>) => {
-  const kept: Kept = { entries: new Map(), warm: new Set() };
+  const kept: Kept = { entries: new Map(), firsts: new Map(), warm: new Set() };
   return { ...readsOver(open, kept), ...writesOver(open, kept), ...feedOver(open), ...marksOver(open) };
 };
+
+/**
+ * The rows layer of the tasks, as `taskEventRows` builds it.
+ * @public
+ */
+export type TaskEventRows = ReturnType<typeof taskEventRows>;
 
 /** What an import did: the tasks it took, the event rows, the lines skipped (torn), and the files it moved. */
 export type JournalsImported = { readonly tasks: number; readonly events: number; readonly skipped: number; readonly moved: number };

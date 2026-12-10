@@ -347,15 +347,7 @@ export const taskStoreOps = (root: string) => {
       ),
     feed: (after) => asJournal(rows.feed(after)),
     feedLines: (taskIds) => asJournal(rows.feedLines(taskIds)),
-    forget: (taskIds) =>
-      asJournal(
-        Effect.map(rows.forget(taskIds), ({ linesForgotten, bytes, linesByTask }) => ({
-          linesForgotten,
-          bytesBefore: bytes,
-          bytesAfter: 0,
-          linesByTask,
-        })),
-      ),
+    forget: (taskIds) => asJournal(rows.forget(taskIds)),
     warm: rows.warm,
     marked: asJournal(rows.marked),
     mark: (taken) => asJournal(rows.mark(taken)),

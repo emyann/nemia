@@ -55,19 +55,25 @@ describe('failedInputOf: a check as the card reads it', () => {
     refused: null,
     condition: { name: 'ci', try: 1, status: 'False', message: 'red. see logs', writtenAt: null, lastTransitionTime: null, unblock: null },
   } as const;
-  test('a condition written False failed, in its writer’s first sentence', () => {
+  test('a condition written False failed, with its writer’s whole words and their first sentence', () => {
     assert.deepEqual(failedInputOf(check), {
       name: 'ci',
       result: 'failed',
       exit: null,
       unblock: 'retry',
       oomKilled: null,
-      message: 'red',
+      message: 'red. see logs',
+      lead: 'red',
       lastLine: null,
     });
   });
   test('a condition not written False has not failed', () => {
     assert.equal(failedInputOf({ ...check, condition: { ...check.condition, status: 'True' } })?.result, null);
+  });
+  test('the writer’s words are trimmed, and the whole of a two-sentence message is kept beside its first', () => {
+    const said = 'A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.';
+    const read = failedInputOf({ ...check, condition: { ...check.condition, message: `\n  ${said}\n` } });
+    assert.deepEqual([read?.message, read?.lead], [said, 'A merge is left unfinished in the worktree']);
   });
   test('no check, no reading', () => assert.equal(failedInputOf(null), null));
 });

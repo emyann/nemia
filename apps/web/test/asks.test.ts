@@ -9,7 +9,9 @@ import {
   answersOf,
   askedOf,
   askedSaid,
+  checkNamed,
   gateOffered,
+  modeAt,
   needLine,
   needNodeText,
   needOf,
@@ -544,5 +546,30 @@ describe('answersAsk: whether the try of a raise answers the question a step ask
       assert.equal(answersAsk(own), false, own);
     }
     assert.equal(answersAsk(null), false, 'a loop round has no word of its own');
+  });
+});
+
+describe('modeAt, checkNamed: how an answer’s box starts, and which check a person’s recheck names', () => {
+  const failed = (move: 'recheck' | 'retry' | 'person') => ({
+    step: 'implement',
+    case: 'try-again' as const,
+    kind: 'retry' as const,
+    recheck: true,
+    unfinished: false,
+    failed: { check: 'turn', cause: 'a merge is left unfinished', whole: 'a merge is left unfinished', word: 'person' as const, move },
+  });
+  test('a check the machine failed or only a person can mend starts on its recheck, a change’s on the session continued', () => {
+    assert.equal(modeAt(failed('recheck')), 'recheck');
+    assert.equal(modeAt(failed('person')), 'recheck');
+    assert.equal(modeAt(failed('retry')), 'continue');
+    assert.equal(modeAt({ ...failed('retry'), failed: null }), 'continue');
+    assert.equal(modeAt({ ...failed('retry'), failed: null, unfinished: true }), 'recheck');
+    assert.equal(modeAt({ step: 'implement', case: 'denied', kind: 'retry', calls: null }), 'fresh');
+  });
+  test('a person’s recheck names the check they fixed, and no other ask does', () => {
+    assert.deepEqual(checkNamed(failed('person'), true), { check: 'turn' });
+    assert.deepEqual(checkNamed(failed('person'), false), {});
+    assert.deepEqual(checkNamed(failed('recheck'), true), {});
+    assert.deepEqual(checkNamed(failed('retry'), true), {});
   });
 });

@@ -6,9 +6,9 @@
  * unfinished`).
  *
  * The cause is read from codes and the check's own words, in this order: the kernel's OOM killer ended a process of it (`oomKilled`,
- * either memory's), `out of memory`; it did not finish, `did not finish`; its condition's writer said why (`message`), that message's
- * first sentence; else the last line it refused with (`lastLine`: the last non-blank line of its stderr, else of its stdout, picked and
- * trimmed by `lastSaidLine`, held by test/failed-check.test.ts); else how it exited (`exit 1`, `failed`). The function cuts, and never
+ * either memory's), `out of memory`; it did not finish, `did not finish`; its condition's writer said why (`message`), the whole of that
+ * message beside, and its first sentence (`lead`) as the cause; else the last line it refused with (`lastLine`: the last non-blank line
+ * of its stderr, else of its stdout, picked and trimmed by `lastSaidLine`, held by test/failed-check.test.ts); else how it exited (`exit 1`, `failed`). The function cuts, and never
  * re-words: a cause is the start of what the store said.
  *
  * `CheckUnblock` is objects' `CHECK_UNBLOCKS` word.
@@ -24,7 +24,8 @@ const CAUSE_MAX = 48;
 
 /**
  * A step's deciding check as the card reads it: its name, its verdict's result and exit, the store's `unblock` and `oomKilled`, its
- * condition writer's message (null for a check that runs a command, or one with no message), and the last line it refused with
+ * condition writer's message (null for a check that runs a command, or one with no message) and its first sentence (`lead`, the start of
+ * the message, null exactly where it has none), and the last line it refused with
  * (`lastSaidLine`), each text trimmed and null where blank.
  */
 export type FailedCheckInput = {
@@ -34,6 +35,7 @@ export type FailedCheckInput = {
   readonly unblock: CheckUnblock | null;
   readonly oomKilled: 'machine' | 'limit' | null;
   readonly message: string | null;
+  readonly lead: string | null;
   readonly lastLine: string | null;
 };
 
@@ -48,7 +50,12 @@ const saidByItsWords = (c: FailedCheckInput) => c.oomKilled === null && c.result
 
 const failedCheckSpec = spec<(check: FailedCheckInput | null) => FailedCheck | null>({
   requires: ({ input: [c] }) =>
-    c === null || (c.name.length > 0 && (c.message === null || c.message.length > 0) && (c.lastLine === null || c.lastLine.length > 0)),
+    c === null ||
+    (c.name.length > 0 &&
+      (c.message === null
+        ? c.lead === null
+        : c.message.length > 0 && c.lead !== null && c.lead.length > 0 && c.message.startsWith(c.lead)) &&
+      (c.lastLine === null || c.lastLine.length > 0)),
   ensures: {
     saidExactlyWhenTheStoreUnblocks: {
       description: 'A check is said as failed exactly when the store says what unblocks it',
@@ -84,9 +91,13 @@ const failedCheckSpec = spec<(check: FailedCheckInput | null) => FailedCheck | n
         output === null || c === null || c.oomKilled !== null || c.result !== 'unfinished' || output.cause === 'did not finish',
     },
     theWritersWordsLead: {
-      description: "A condition's writer who said why is quoted: the cause is the start of its message",
+      description: "A condition's writer who said why is quoted whole on hover, and its first sentence leads the line",
       condition: ({ input: [c], output }) =>
-        output === null || c === null || !saidByItsWords(c) || c.message === null || c.message.startsWith(output.whole),
+        output === null ||
+        c === null ||
+        !saidByItsWords(c) ||
+        c.message === null ||
+        (output.whole === c.message && c.lead !== null && c.lead.startsWith(output.cause)),
     },
     elseItsLastLine: {
       description: "With no writer's words, the cause is the start of the last line the failed check printed",

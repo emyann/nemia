@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Effect } from 'effect';
 import path from 'node:path';
+import { Invalid } from '../src/refusal/refusal.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { testEngine } from 'agent-runtime/testing';
 import { eachTest, runGiven, runOver } from './placed.ts';
@@ -200,5 +201,5 @@ test('a False written with --unblock recheck runs the check again by retries, th
 
 test('--unblock is refused with any status but False', async () => {
   const w = await signedOff();
-  await assert.rejects(write(w, 'True', 1, 'green', 'person'));
+  await assert.rejects(write(w, 'True', 1, 'green', 'person'), (err) => err instanceof Invalid);
 });

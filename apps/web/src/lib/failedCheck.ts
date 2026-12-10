@@ -12,7 +12,7 @@ export type { FailedCheck } from '../../contracts/failed-check.contract.ts';
 /** The word of whose a failure is, by the move that unblocks it. */
 const wordOf = (move: FailedCheckInput['unblock']) => (move === 'recheck' ? 'machine' : move === 'retry' ? 'change' : 'person');
 
-/** The whole cause a check says: its memory kill, its not finishing, its writer's words, the last line it refused with, else its exit. */
+/** The whole cause a check says: its memory kill, its not finishing, its writer's whole words, its last refused line, else its exit. */
 const wholeOf = (c: FailedCheckInput) => {
   if (c.oomKilled !== null) return CAUSE_WORDS.memory;
   if (c.result === 'unfinished') return CAUSE_WORDS.unfinished;
@@ -29,9 +29,10 @@ const wholeOf = (c: FailedCheckInput) => {
 export const failedCheckOf: FailedCheckOf = (check) => {
   if (check === null || check.unblock === null) return null;
   const whole = wholeOf(check);
+  const lead = check.oomKilled === null && check.result !== 'unfinished' && check.lead !== null ? check.lead : whole;
   return {
     check: check.name,
-    cause: whole.length > CAUSE_MAX ? whole.slice(0, CAUSE_MAX) : whole,
+    cause: lead.length > CAUSE_MAX ? lead.slice(0, CAUSE_MAX) : lead,
     whole,
     word: wordOf(check.unblock),
     move: check.unblock,
@@ -73,15 +74,17 @@ export const firstSentence = (message: string | null) => {
  * condition has no verdict of its own: written False it failed, in the writer's words.
  * @param check The step's deciding check, null where it has none.
  */
-export const failedInputOf = (check: StepCheck | null) =>
-  check === null
-    ? null
-    : ({
-        name: check.name,
-        result: check.condition?.status === 'False' ? 'failed' : (check.verdict?.result ?? null),
-        exit: check.verdict?.exit ?? null,
-        unblock: check.unblock,
-        oomKilled: check.oomKilled,
-        message: firstSentence(check.condition?.message ?? null),
-        lastLine: lastSaidLine(check.refused),
-      } satisfies FailedCheckInput);
+export const failedInputOf = (check: StepCheck | null) => {
+  if (check === null) return null;
+  const said = check.condition?.message?.trim() || null;
+  return {
+    name: check.name,
+    result: check.condition?.status === 'False' ? 'failed' : (check.verdict?.result ?? null),
+    exit: check.verdict?.exit ?? null,
+    unblock: check.unblock,
+    oomKilled: check.oomKilled,
+    message: said,
+    lead: firstSentence(said),
+    lastLine: lastSaidLine(check.refused),
+  } satisfies FailedCheckInput;
+};

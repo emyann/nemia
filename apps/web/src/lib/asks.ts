@@ -218,6 +218,28 @@ export type OfferCase = Offer['case'];
 /** What a step's part answers with a row (`AnswerRow`): every offer but `continue`, which its part makes with `Continue`. */
 export type Answer = Exclude<Offer, { case: 'continue' }>;
 
+/** The answers a row of the Decide section asks with: every one but a raise, which has its own row (`RaiseRow`). */
+export type RowAnswer = Extract<Answer, { case: 'answer' | 'try-again' | 'denied' }>;
+
+/**
+ * The way an answer's box starts on: its check run again where it did not finish or the store says the machine's or a person's move
+ * unblocks it, a new session where denied, else the session continued (`retries:`'s own way).
+ * @param offer The row's answer.
+ */
+export const modeAt = (offer: RowAnswer) => {
+  if (offer.case === 'denied') return 'fresh';
+  const again = offer.case === 'try-again' && (offer.unfinished || offer.failed?.move === 'recheck' || offer.failed?.move === 'person');
+  return again ? 'recheck' : 'continue';
+};
+
+/**
+ * The one check a recheck names where only a person can mend it: the person's fix was of that check, and the rest are run as before.
+ * @param offer The row's answer.
+ * @param rechecking Whether the recheck is the mode chosen.
+ */
+export const checkNamed = (offer: RowAnswer, rechecking: boolean) =>
+  rechecking && offer.case === 'try-again' && offer.failed?.move === 'person' ? { check: offer.failed.check } : {};
+
 /** A run that can be offered anything: called off or held by a person, it is offered nothing. */
 type Offerable = Pick<RunDetail, 'cancelledAt' | 'waitingOnYou' | 'steps'> & { holding?: RunDetail['holding'] };
 

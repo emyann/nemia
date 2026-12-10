@@ -263,6 +263,48 @@ test('the Decide section copies its commands and runs none: a button per command
   );
 });
 
+test('a failed check’s row: the box starts on the move the store says, and a person’s fix is said whole above it', () => {
+  const said = 'A merge is left unfinished in the worktree. Run git merge --abort there, then recheck.';
+  const failed = (check: string, move: 'recheck' | 'retry' | 'person', whole: string) =>
+    ({
+      check,
+      cause: whole.slice(0, 20),
+      whole,
+      word: move === 'recheck' ? 'machine' : move === 'retry' ? 'change' : 'person',
+      move,
+    }) as const;
+  const html = offersMarkup(
+    (
+      [
+        ['ci', 'recheck', 'e2e shard 4 failed'],
+        ['local', 'retry', 'exit 1'],
+        ['turn', 'person', said],
+      ] as const
+    ).map(([check, move, whole]) => ({
+      step: check,
+      case: 'try-again',
+      kind: 'retry',
+      recheck: true,
+      unfinished: false,
+      failed: failed(check, move, whole),
+    })),
+    [],
+  );
+  const rows = new Map(
+    [...html.matchAll(/<li [^>]*?data-offer="[^"]+" data-kind="[^"]+" data-step="([^"]+)"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const chosen = (step: string) => kitRadios(rows.get(step)!).find(([, on]) => on)?.[0];
+  assert.deepEqual(['ci', 'local', 'turn'].map(chosen), ['recheck', 'continue', 'recheck'], 'the box starts on the store’s move');
+  assert.match(
+    unescaped(rows.get('turn')!),
+    /data-whole[^>]*>turn: A merge is left unfinished in the worktree\. Run git merge --abort there, then recheck\./,
+  );
+  for (const step of ['ci', 'local']) assert.ok(!rows.get(step)!.includes('data-whole'), `${step}: only a person’s fix is said whole`);
+});
+
 /** Whether the class list `cls` carries every class of the drawn form `form`. */
 const holds = (cls: string, form: string) => form.split(' ').every((c) => cls.split(' ').includes(c));
 

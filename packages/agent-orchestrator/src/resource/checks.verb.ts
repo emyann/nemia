@@ -140,14 +140,18 @@ const unblockOf = (verdict: CheckVerdict, killedBy: OomKilledBy | null, policy: 
 
 /**
  * A condition's check as the record stands for the try the step is on: the written condition, and what its writer says unblocks it
- * (`checkUnblock`, a status written False being a refusal).
+ * (`checkUnblock`, a status written False being a refusal), as `retries:` reads it: the step's `checkFailurePolicy:` applied to the exit of
+ * the refused check's task.
+ * @param name The condition's name.
+ * @param current The step's record on the try it is on.
+ * @param action What the step's `checkFailurePolicy:` does with the check's exit.
  */
-const conditionOf = (name: string, current: StepRecord) => {
+const conditionOf = (name: string, current: StepRecord, action: ReturnType<typeof checkFailureAction>) => {
   const written = current.conditions?.[name];
   const asked = written?.unblock ?? null;
   const result = written?.status === 'False' ? 'failed' : written?.status === 'True' ? 'passed' : 'running';
   return {
-    unblock: checkUnblock({ result, killedBy: null, action: 'Count', written: asked }),
+    unblock: checkUnblock({ result, killedBy: null, action, written: asked }),
     condition: {
       name,
       try: (current.tries?.length ?? 0) + 1,
@@ -269,7 +273,8 @@ export const checksIn = (step: StepSpec, check: StepRecord['check'], views: View
     const taskId = check ? Object.fromEntries(checkTasksOf(check))[c.name] : undefined;
     const filed = checkIn(checkLine(c), taskId, views, stderr, c.name, step.checkFailurePolicy);
     if (c.condition === undefined || current === undefined) return filed;
-    return { ...filed, ...conditionOf(c.condition, current) } satisfies StepCheck;
+    const action = checkFailureAction(step.checkFailurePolicy, filed.verdict?.exit ?? 'unfinished');
+    return { ...filed, ...conditionOf(c.condition, current, action) } satisfies StepCheck;
   });
 
 /**

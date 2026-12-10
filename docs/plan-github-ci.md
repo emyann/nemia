@@ -227,11 +227,13 @@ pull requests end to end: a run pushes only its own branch, opens the pull reque
 pull request with `--merge` at the sha the review read, then fast-forwarding the checkout. The frozen scripts carry both acts, and every
 agent's fence refuses `gh` and `git push` whole.
 
-**The next follow-on: a merge queue.** `ci` and `release-label` now report on `merge_group` (`ci.yml` judges a merge group by `GROUP_BASE..GROUP_HEAD`); the landing through the queue is the sdlc `queue` part's, and the person turns the queue on in branch protection after it runs, keeping "Only merge non-failing pull requests" on. The landing's check is a receipt now, so nothing re-runs the suite
-on the merged tree; a base that moves between `ci` and the merge is covered by GitHub's own `mergeable` and the required-context rule on
-a linear fast-forward, and by this factory landing one run at a time with a person at the gate. A merge queue (`merge_group`) would
-cover it properly, and would be the moment to add Nemia reading CI's verdict through a place's `checks` verb with `checks:` and several
-named checks. What was planned here, for the record:
+**The next follow-on: a merge queue.** Done so far: `ci` and `release-label` report on `merge_group` (`ci.yml` judges a merge group
+by `GROUP_BASE..GROUP_HEAD`). Still to do: the landing through the queue, which is the sdlc `queue` part's, and the person turning the
+queue on in branch protection after it runs, keeping "Only merge non-failing pull requests" on. The landing's check is a receipt now,
+so nothing re-runs the suite on the merged tree; a base that moves between `ci` and the merge is covered by GitHub's own `mergeable`
+and the required-context rule on a linear fast-forward, and by this factory landing one run at a time with a person at the gate. The
+queue will cover it properly, and is the moment to add Nemia reading CI's verdict through a place's `checks` verb with `checks:` and
+several named checks. What was planned here, for the record:
 
 - ~~**Pushing.**~~ Done: a run pushes its own result branch (`wf/<run>/…`), never main, through the frozen script; the agents' fences
   refuse `git push` whole, and branch protection refuses a push to main.

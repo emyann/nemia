@@ -266,7 +266,7 @@ function labelDrift(workflow: Workflow) {
         `the ${CHECK_JOB} job in ${LABEL_CHECK} is granted ${JSON.stringify(job.permissions)}, not ${JSON.stringify(JOB_GRANTS)}: its permissions replace the top-level ones, so repeat the two reads beside statuses: write and grant nothing more`,
       );
     const checks = (job.steps ?? []).filter((step) => step.run?.trim() === `${TOOL} check`);
-    if (!checks.every((step) => step.if?.includes('merge_group') === true))
+    if (!checks.every((step) => step.if === "github.event_name != 'merge_group'"))
       sentences.push(
         `the ${CHECK_JOB} job in ${LABEL_CHECK} runs the check on a merge_group: give the step if: github.event_name != 'merge_group', since a merge group names no pull request`,
       );
@@ -422,6 +422,11 @@ test('REFUSED: a missing release-label job, its runs in a concurrency group, the
     all(planted(LABEL_CHECK, "        if: github.event_name != 'merge_group'\n", '')),
     'merge_group',
     'the check run on a merge group, which names no pull request',
+  );
+  refused(
+    all(planted(LABEL_CHECK, "        if: github.event_name != 'merge_group'\n", "        if: github.event_name == 'merge_group'\n")),
+    'merge_group',
+    'the condition inverted, so the check skips every pull request',
   );
   refused(
     all(

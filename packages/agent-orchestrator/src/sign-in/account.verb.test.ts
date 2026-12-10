@@ -14,10 +14,15 @@ import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import { scratch } from 'test-kit/scratch';
 import { testPlace } from '../../testing.ts';
-import { engineOf, runWith, type EngineService } from '../runtime-client.ts';
+import { engineOf, runWith as runOver, type EngineService } from '../runtime-client.ts';
+import type { PlaceService } from '../place/place.store.ts';
 import { checkKey, needsMemo, NeedsMemory } from '../needs/needs.verb.ts';
 import { harnessSignIn, harnessSignInCancel, harnessSignInCode, harnessSignInState } from './account.verb.ts';
 import { claudeTokenFile, loadClaudeToken, TOKEN_VARIABLE, writeClaudeToken } from './sign-in.store.ts';
+
+/** A program run over an engine and the test place, which a sweep of the needs asks. */
+const runWith = <A, E>(engine: Parameters<typeof runOver>[0], program: Effect.Effect<A, E, EngineService | PlaceService>) =>
+  runOver(engine, program.pipe(Effect.provide(testPlace().layer)));
 
 /** What a refused program failed with: its tag. */
 const refusal = (p: Promise<unknown>) =>
@@ -40,8 +45,8 @@ test('a code that connects takes the kept token away, file and variable, and swe
   const engine = testEngine();
   const memo = needsMemo(home);
   memo.asked.set(checkKey({ check: 'true' }), { check: 'true' });
-  const run = <A, E>(program: Effect.Effect<A, E, EngineService>) =>
-    runWith(engineOf(engine.layer), program.pipe(Effect.provideService(NeedsMemory, memo), Effect.provide(testPlace().layer)));
+  const run = <A, E>(program: Effect.Effect<A, E, EngineService | PlaceService>) =>
+    runWith(engineOf(engine.layer), program.pipe(Effect.provideService(NeedsMemory, memo)));
   const started = (await run(harnessSignIn('claude', env, home))) as { state: string; harness: string };
   assert.deepEqual([started.harness, started.state], ['claude', 'waiting']);
   assert.ok(fs.existsSync(claudeTokenFile(home)), 'nothing is taken away before the sign-in connects');
@@ -76,7 +81,7 @@ test('with no token kept a sign-in removes nothing', async () => {
 test('REFUSED: no sign-in waiting is a Conflict, no account sign-in Missing, a pasted token Invalid and never handed on', async () => {
   const home = scratch('wf-account-sign-in-refused-');
   const engine = testEngine();
-  const run = <A, E>(p: Effect.Effect<A, E, EngineService>) => runWith(engineOf(engine.layer), p);
+  const run = <A, E>(p: Effect.Effect<A, E, EngineService | PlaceService>) => runWith(engineOf(engine.layer), p);
   assert.equal((await refusal(run(harnessSignInCode('claude', 'CODE', {}, home))))._tag, 'Conflict');
   assert.equal((await refusal(run(harnessSignIn('nosuch', {}, home))))._tag, 'Missing');
   await run(harnessSignIn('claude', {}, home));

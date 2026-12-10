@@ -62,7 +62,7 @@ describe("a task's secretEnv: the value reaches its process alone, and a secret 
     );
   });
   s.test("the process sees the value the engine's secrets gave for its task", async () => {
-    assert.equal(await Effect.runPromise(engine.output(given, 'stdout')), [...valueOf(given)].reverse().join(''));
+    assert.equal(await Effect.runPromise(engine.output(given, 'stdout')), valueOf(given).split('').reverse().join(''));
   });
   s.test("no file under the engine's root holds the value; the command printed it reversed", () => {
     const value = valueOf(given);

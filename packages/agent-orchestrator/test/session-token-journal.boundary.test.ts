@@ -17,7 +17,7 @@ import { asyncOps, plainEngine, type AsyncRunner } from './promised.ts';
 import { runGiven, runOver } from './placed.ts';
 import { testPlace } from '../place/memory/index.ts';
 import { runWith as runEngine, taskStoreOps } from '../src/runtime-client.ts';
-import { taskDocsOf } from '../testing.ts';
+import { taskDocsOf, taskIdsOf } from '../testing.ts';
 import { startRun } from '../src/runner.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { tickRun } from '../src/tick/tick.verb.ts';
@@ -101,7 +101,7 @@ describe("a step's session and its check are given their token at their spawn, a
     const taskIds = given.map((r) => r.resource?.task ?? '');
     for (const task of taskIds) {
       const journal = taskDocsOf(ROOT, task).join('\n');
-      assert.ok(journal.includes(SESSION_SECRET), "the task's rows name the secret, and the scan covers them");
+      assert.ok(journal.includes(SESSION_SECRET), "the task's rows name the secret, never the token");
     }
     for (const r of given) {
       const task = r.resource?.task ?? '';
@@ -109,10 +109,16 @@ describe("a step's session and its check are given their token at their spawn, a
       assert.equal(r.config?.secretEnv?.[SESSION_TOKEN], SESSION_SECRET, 'the task names the secret, never the token');
       assert.equal(token, sessionSecrets(ROOT)(SESSION_SECRET, task), 'the runner was handed the token the store derives for the task');
       assert.equal(readToken(ROOT, token)?.task, task, "the token is its task's record");
+      for (const id of taskIdsOf(ROOT))
+        assert.equal(
+          taskDocsOf(ROOT, id).some((doc) => doc.includes(token)),
+          false,
+          `no row of ${id} holds the token, read as the rows hold it and not as bytes of a page`,
+        );
       assert.deepEqual(
         everything.filter((text) => text.includes(token)),
         [],
-        'no row of the database, and no file, holds it',
+        'no file under the store, the database among them, holds it',
       );
     }
   });

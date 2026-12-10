@@ -2,67 +2,67 @@
 |---|---|---|
 | heap limit, MB | 4496.3 | 2348.8 |
 | runs held (finished, open) | 1010 (1000, 10) | 10010 (10000, 10) |
-| pass p50, ms (max) | 66.0 (105.4) | 120.6 (130.6) |
-| pass allocated p50, MB (max) | 29.1 (29.8) | 55.2 (56.7) |
-| per run held: KB, ms | 28.9, 0.065 | 5.5, 0.012 |
-| status step p50, ms (n) | 6.3 (5) | 39.8 (5) |
+| pass p50, ms (max) | 66.0 (105.4) | 114.6 (125.9) |
+| pass allocated p50, MB (max) | 29.1 (29.8) | 57.6 (71.8) |
+| per run held: KB, ms | 28.9, 0.065 | 5.8, 0.011 |
+| status step p50, ms (n) | 6.3 (5) | 40.2 (5) |
 | runs judged in full (by clause) | 10 (status 10, settled 10, inFlight 10) | 10 (status 10, settled 10, inFlight 10) |
 | daemon ended (completed) | answered (true) | answered (true) |
-| resident p50, MB | 447.9 | 938.4 |
-| resident peak, MB | 620.3 | 1032.5 |
-| used heap p50, peak, MB | 181.0, 375.2 | 175.0, 754.7 |
-| samples (blind ms) | 2357 (1452.3) | 2203 (4891.9) |
+| resident p50, MB | 447.9 | 854.6 |
+| resident peak, MB | 620.3 | 976.3 |
+| used heap p50, peak, MB | 181.0, 375.2 | 193.6, 699.9 |
+| samples (blind ms) | 2357 (1452.3) | 2233 (4843.1) |
 | frozen conversion: ms, disk reads | 8.0, 9 | 0.9, 1 |
 | start: first answer, ms | 22.6 | 21.5 |
-| sessions started (of wanted), ms | 10 of 10, 1238.7 | 10 of 10, 2853.3 |
-| idle: processor share of one core | 2.74% over 70 s | 7.19% over 70 s |
-| idle: resident p50, peak, MB | 447.9, 448.0 | 937.1, 1025.2 |
+| sessions started (of wanted), ms | 10 of 10, 1238.7 | 10 of 10, 2421.2 |
+| idle: processor share of one core | 2.74% over 70 s | 7.29% over 70 s |
+| idle: resident p50, peak, MB | 447.9, 448.0 | 854.5, 856.3 |
 | idle: read of finished runs | 0 reads, 0 rows | 0 reads, 0 rows |
-| idle: read of runs in flight | 850 reads, 280 rows | 880 reads, 182 rows |
+| idle: read of runs in flight | 850 reads, 280 rows | 880 reads, 292 rows |
 | idle: read of the rest of the store | 2645 reads, 512 rows | 2957 reads, 506 rows |
 | probe: run folder outside artifacts and inputs, record (largest), KB | 0.0, 0.8 | 0.0, 0.8 |
 | idle: seconds that read the store | 44 | 58 |
-| probe: queued to started, p50, p95 ms | 281.0, 329.0 | 449.0, 632.0 |
-| probe: ended to acted on, p50, p95 ms | 50.0, 70.0 | 72.0, 131.0 |
-| one run moving: processor ms, reads (p50) | 320.6, 2816 | 698.9, 91688 |
-| runs list: p50, p95 ms, reads p50 | 14.7, 19.4, 3 | 22.6, 35.4, 104 |
-| runs in flight list: p50, p95 ms, reads p50 | 3.6, 4.9, 3 | 32.4, 57.9, 23 |
+| probe: queued to started, p50, p95 ms | 281.0, 329.0 | 445.0, 502.0 |
+| probe: ended to acted on, p50, p95 ms | 50.0, 70.0 | 64.0, 76.0 |
+| one run moving: processor ms, reads (p50) | 320.6, 2816 | 759.7, 251803 |
+| runs list: p50, p95 ms, reads p50 | 14.7, 19.4, 3 | 19.7, 29.8, 104 |
+| runs in flight list: p50, p95 ms, reads p50 | 3.6, 4.9, 3 | 29.1, 37.9, 23 |
 | spawned by the daemon | git rev-parse x6, sh -c x18, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 | git rev-parse x6, sh -c x18, systemd-run --user x1, nice -n x1, node ae-worker.ts x50 |
 
 | top sites by nearest code of ours, MB over 5 passes | before | now |
 |---|---|---|
-| 1 | (no frame of ours) (none): 41.5 MB (28.6%) | (no frame of ours) (none): 63.2 MB (22.8%) |
-| 2 | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:268: 13.9 MB (9.6%) | waitLines packages/agent-orchestrator/src/feed/feed.ts:939: 37.5 MB (13.6%) |
-| 3 | read packages/agent-orchestrator/src/config/config.store.ts:128: 5.3 MB (3.7%) | clashLines packages/agent-orchestrator/src/feed/feed.ts:904: 36.5 MB (13.2%) |
-| 4 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:918: 4.5 MB (3.1%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:954: 25.2 MB (9.1%) |
-| 5 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:955: 4.2 MB (2.9%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:917: 25.0 MB (9.0%) |
-| 6 | holdOnce packages/agent-orchestrator/src/feed/feed.ts:577: 3.8 MB (2.6%) | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:268: 8.5 MB (3.1%) |
-| 7 | waitLines packages/agent-orchestrator/src/feed/feed.ts:940: 3.7 MB (2.5%) | read packages/agent-orchestrator/src/config/config.store.ts:128: 5.5 MB (2.0%) |
-| 8 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:114: 3.6 MB (2.4%) | storeOnce packages/agent-orchestrator/src/feed/feed.ts:690: 5.4 MB (2.0%) |
-| 9 | clashLines packages/agent-orchestrator/src/feed/feed.ts:905: 3.5 MB (2.4%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:64: 4.9 MB (1.8%) |
-| 10 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:109: 2.6 MB (1.8%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:69: 3.1 MB (1.1%) |
+| 1 | (no frame of ours) (none): 41.5 MB (28.6%) | (no frame of ours) (none): 64.7 MB (21.5%) |
+| 2 | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:268: 13.9 MB (9.6%) | waitLines packages/agent-orchestrator/src/feed/feed.ts:939: 36.5 MB (12.1%) |
+| 3 | read packages/agent-orchestrator/src/config/config.store.ts:128: 5.3 MB (3.7%) | clashLines packages/agent-orchestrator/src/feed/feed.ts:904: 36.0 MB (12.0%) |
+| 4 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:918: 4.5 MB (3.1%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:954: 29.3 MB (9.8%) |
+| 5 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:955: 4.2 MB (2.9%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:917: 26.7 MB (8.9%) |
+| 6 | holdOnce packages/agent-orchestrator/src/feed/feed.ts:577: 3.8 MB (2.6%) | holdOnce packages/agent-orchestrator/src/feed/feed.ts:576: 15.2 MB (5.1%) |
+| 7 | waitLines packages/agent-orchestrator/src/feed/feed.ts:940: 3.7 MB (2.5%) | (anonymous) packages/agent-orchestrator/src/meter/tally.store.ts:268: 9.2 MB (3.1%) |
+| 8 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:114: 3.6 MB (2.4%) | storeOnce packages/agent-orchestrator/src/feed/feed.ts:690: 6.7 MB (2.2%) |
+| 9 | clashLines packages/agent-orchestrator/src/feed/feed.ts:905: 3.5 MB (2.4%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:64: 5.2 MB (1.7%) |
+| 10 | sortedText packages/agent-orchestrator/src/run-status/run-status.ts:109: 2.6 MB (1.8%) | read packages/agent-orchestrator/src/config/config.store.ts:128: 4.6 MB (1.5%) |
 
 | top sites by allocating frame, MB over 5 passes | before | now |
 |---|---|---|
-| 1 | next (native): 25.2 MB (17.4%) | next (native): 93.6 MB (33.8%) |
-| 2 | set (native): 7.8 MB (5.4%) | (anonymous) tools/store-measure/fence.ts:539: 21.1 MB (7.6%) |
-| 3 | join node:path:1332: 4.4 MB (3.0%) | values (native): 12.8 MB (4.6%) |
-| 4 | resolve node:path:1245: 3.4 MB (2.4%) | set (native): 11.9 MB (4.3%) |
-| 5 | (anonymous) node_modules/effect/dist/Function.js:77: 3.1 MB (2.1%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:954: 10.4 MB (3.8%) |
-| 6 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:918: 2.9 MB (2.0%) | waitLines packages/agent-orchestrator/src/feed/feed.ts:939: 10.4 MB (3.8%) |
-| 7 | values (native): 2.6 MB (1.8%) | clashLines packages/agent-orchestrator/src/feed/feed.ts:904: 10.2 MB (3.7%) |
-| 8 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:114: 2.6 MB (1.8%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:917: 9.3 MB (3.4%) |
-| 9 | (anonymous) node_modules/effect/dist/internal/effect.js:1354: 2.6 MB (1.8%) | (anonymous) node_modules/effect/dist/Function.js:77: 3.1 MB (1.1%) |
-| 10 | buildEnvTrie node_modules/effect/dist/ConfigProvider.js:742: 2.2 MB (1.5%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:69: 3.1 MB (1.1%) |
+| 1 | next (native): 25.2 MB (17.4%) | next (native): 110.2 MB (36.7%) |
+| 2 | set (native): 7.8 MB (5.4%) | (anonymous) tools/store-measure/fence.ts:563: 20.9 MB (6.9%) |
+| 3 | join node:path:1332: 4.4 MB (3.0%) | values (native): 14.8 MB (4.9%) |
+| 4 | resolve node:path:1245: 3.4 MB (2.4%) | set (native): 13.3 MB (4.4%) |
+| 5 | (anonymous) node_modules/effect/dist/Function.js:77: 3.1 MB (2.1%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:954: 11.0 MB (3.7%) |
+| 6 | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:918: 2.9 MB (2.0%) | (anonymous) packages/agent-orchestrator/src/feed/feed.ts:917: 10.5 MB (3.5%) |
+| 7 | values (native): 2.6 MB (1.8%) | clashLines packages/agent-orchestrator/src/feed/feed.ts:904: 10.4 MB (3.5%) |
+| 8 | (anonymous) packages/agent-orchestrator/src/run-status/run-status.ts:114: 2.6 MB (1.8%) | waitLines packages/agent-orchestrator/src/feed/feed.ts:939: 10.1 MB (3.4%) |
+| 9 | (anonymous) node_modules/effect/dist/internal/effect.js:1354: 2.6 MB (1.8%) | join node:path:1332: 3.7 MB (1.2%) |
+| 10 | buildEnvTrie node_modules/effect/dist/ConfigProvider.js:742: 2.2 MB (1.5%) | (anonymous) packages/agent-orchestrator/src/run-status/run-status.store.ts:69: 3.5 MB (1.2%) |
 
 | bar | limit | figure | verdict |
 |---|---|---|---|
-| 1. resident memory, start and warm | under 1 GB | 1033 MB peak | missed |
-| 2. idle reads of the store | in-flight runs only, nothing else between 30 s backstops | 60000 reads of finished runs, store read in 58 of 70 s | missed |
+| 1. resident memory, start and warm | under 1 GB | 976 MB peak | held |
+| 2. idle reads of the store | in-flight runs only, nothing else between 30 s backstops | 409995 reads of finished runs, store read in 58 of 70 s | missed |
 | 3. one run moving, against the store without finished runs | within 10% | — | unmeasured |
-| 4. processor time of the passes, idle | under 5% of one core | 7.2% | missed |
-| 5. queued to started, and ended to acted on, p95 | each within 1 s | 632 ms, 131 ms | held |
-| 6. the runs list's answer, p95 | under 100 ms | 35 ms | held |
+| 4. processor time of the passes, idle | under 5% of one core | 7.3% | missed |
+| 5. queued to started, and ended to acted on, p95 | each within 1 s | 502 ms, 76 ms | held |
+| 6. the runs list's answer, p95 | under 100 ms | 30 ms | held |
 | 7. what a start reads of finished runs | none | 0 reads; apart: 0 journal, 0 status, 3 key rows | held |
 | 8. what a finished run adds, on disk and in its record | under runs/<id>/ apart from artifacts and inputs, at most 16 KB; its record at most 32 KB | 0.0 KB (work); record 0.8 KB | held |
 
@@ -71,13 +71,15 @@
 | readdir per pass, p50 | 189 | 65 |
 | lstat per pass, p50 | 47 | 43 |
 | stat per pass, p50 | 503 | 413 |
-| read most 1, first pass | stat wf/runs x224 | stat wf/runs x190 |
-| read most 2, first pass | stat wf/started x112 | stat wf/forgetting x96 |
-| read most 3, first pass | readdir wf/runs x112 | stat wf/started x94 |
+| read most 1, first pass | stat wf/runs x224 | stat wf/runs x188 |
+| read most 2, first pass | stat wf/started x112 | stat wf/started x94 |
+| read most 3, first pass | readdir wf/runs x112 | stat wf/forgetting x94 |
 | read most 4, first pass | stat wf/forgetting x112 | read wf/cordon x15 |
-| read most 5, first pass | read wf/cordon x15 | readdir wf/runs x11 |
-| read most 6, first pass | readdir wf/factories x11 | readdir wf/factories x11 |
-| read most 7, first pass | stat wf/factories x11 | stat wf/factories x11 |
-| read most 8, first pass | lstat ../sm-base-nh1U/seed2/volume/workflows/agents/measurer.md x5 | lstat ../nemia-seed-8q6d/volume/workflows/agents/measurer.md x5 |
-| read most 9, first pass | lstat wf/factories/measure/RULES.md x4 | lstat wf/factories/measure/RULES.md x4 |
-| read most 10, first pass | read ../sm-base-nh1U/seed2/volume/workflows/agents/measurer.md x4 | read ../nemia-seed-8q6d/volume/workflows/agents/measurer.md x4 |
+| read most 5, first pass | read wf/cordon x15 | readdir wf/factories x11 |
+| read most 6, first pass | readdir wf/factories x11 | stat wf/factories x11 |
+| read most 7, first pass | stat wf/factories x11 | lstat ../nemia-seed2-8q6d/volume/workflows/agents/measurer.md x5 |
+| read most 8, first pass | lstat ../sm-base-nh1U/seed2/volume/workflows/agents/measurer.md x5 | lstat wf/factories/measure/RULES.md x4 |
+| read most 9, first pass | lstat wf/factories/measure/RULES.md x4 | read ../nemia-seed2-8q6d/volume/workflows/agents/measurer.md x4 |
+| read most 10, first pass | read ../sm-base-nh1U/seed2/volume/workflows/agents/measurer.md x4 | readdir ../nemia-seed2-8q6d/volume/workflows/skills x4 |
+
+Note: the fence now counts the rows of `tasks` and `task_events` (by the seeded run their task belongs to) as a journal's reads; the figures before it (`start4`, `warm6`) counted a journal file read and could not see task rows, so the journal and finished-run row figures here are not comparable with them. At 10,000 finished runs a start reads 100,000 task rows of finished runs, and the idle passes read task rows of finished runs (the settled tasks' ids and marks) that the earlier figures did not count.

@@ -3,6 +3,11 @@
  */
 import type { WaitLineOf } from '../../contracts/wait-line.contract.ts';
 
+/**
+ * A condition's line: its name, its word, and the writer's reason code and whole message where it wrote them.
+ * @param name The condition's name, as the wait node's `waitsFor:` names it.
+ * @param condition The served condition read for the try, or null where the step is not filed yet.
+ */
 export const waitLineOf: WaitLineOf = (name, condition) => {
   if (condition === null) return { name, word: null, reason: null, message: null };
   if (condition.status === null) return { name, word: 'pending', reason: null, message: null };

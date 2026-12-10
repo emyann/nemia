@@ -92,9 +92,9 @@ function WaitMessages({ waits }: { waits: readonly WaitLine[] }) {
     <dl data-step-wait-messages className="m-0 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5">
       {said.map((wait) => (
         <div key={wait.name} className="contents">
-          <Label component="dt" size="small" className="font-mono">
+          <Body component="dt" size="small" className="font-mono font-medium">
             {wait.name}
-          </Label>
+          </Body>
           <Body size="small" component="dd" data-condition-message={wait.name} className="m-0 break-words [overflow-wrap:anywhere]">
             {wait.message}
           </Body>

@@ -18,13 +18,13 @@ import path from 'node:path';
 import { asyncStore, type AsyncJournal, asyncOps, type AsyncRunner } from '../../test/promised.ts';
 import { Engine } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
-import { Effect } from 'effect';
+import { Effect, Logger, References } from 'effect';
 import { plainEngine } from '../../test/promised.ts';
 import { runStatsOf, statsRun } from './stats.verb.ts';
-import { runStatsHeld } from './run-stats.store.ts';
+import { runStatsHeld, runStatsHeldOf, runStatsWritten } from './run-stats.store.ts';
 import { parseSelectors } from '../watch/selector.ts';
 import { recordedOnce } from './recording.verb.ts';
-import { isPartial, partialKeyOf } from './run-stats.ts';
+import { isPartial, partialKeyOf, RUN_STATS_VERSION } from './run-stats.ts';
 import type { BranchReader } from '../branches/branches.store.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
@@ -277,6 +277,40 @@ describe('A store of before: the stats read records each run whose tasks have se
     await call();
     assert.ok(viewedRuns().includes('s-a'));
     assert.equal(JSON.parse(recordText(ROOT, key) ?? '').version, 2);
+  });
+  s.test('a record of the former shape, with no labels, is rewritten at this version once, and the next call answers from it', async () => {
+    const key = runStatsKey('s-a');
+    const { labels: _dropped, ...former } = JSON.parse(recordText(ROOT, key) ?? '');
+    plantRecord(ROOT, key, JSON.stringify({ ...former, version: 1 }));
+    viewedRuns();
+    await call();
+    assert.ok(viewedRuns().includes('s-a'), 'the record of the former shape is read again from its journals');
+    const rewritten = JSON.parse(recordText(ROOT, key) ?? '');
+    assert.equal(rewritten.version, RUN_STATS_VERSION);
+    assert.ok(rewritten.labels !== null && typeof rewritten.labels === 'object');
+    await call();
+    assert.equal(viewedRuns().includes('s-a'), false, 'the rewritten record answers, and no task of the run is viewed');
+  });
+  s.test('a write of a record the keyspace refuses is named once in the log, with its run and the refusal', async () => {
+    const logs: { level: string; annotations: Record<string, unknown> }[] = [];
+    const keeper = Logger.make(({ logLevel, fiber }) => {
+      logs.push({ level: logLevel, annotations: { ...fiber.getRef(References.CurrentLogAnnotations) } });
+    });
+    const wrote = await Effect.runPromise(
+      rooted(
+        Effect.gen(function* () {
+          const held = yield* runStatsHeldOf('s-a');
+          assert.ok(held?.record);
+          const stale = { ...held, revision: held.revision - 1 };
+          return yield* runStatsWritten('s-a', { ...held.record, stamp: 'moved' }, stale);
+        }),
+      ).pipe(Effect.provide(Logger.layer([keeper]))),
+    );
+    assert.equal(wrote, false);
+    const named = logs.filter((one) => one.annotations['run'] === 's-a');
+    assert.equal(named.length, 1);
+    assert.equal(named[0]?.level, 'Warn');
+    assert.equal(typeof named[0]?.annotations['refusal'], 'string');
   });
   s.test('verify reads every run a record answers from its journals too, and refuses one that differs, naming it', async () => {
     const key = runStatsKey('s-a');

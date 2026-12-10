@@ -214,8 +214,8 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
  */
 const marksVerified = Effect.fnUntraced(function* () {
   const door = (yield* RunDoor).runs;
-  const marked = new Set(yield* door.opened());
   const ids = yield* door.ids();
+  const marked = new Set(yield* door.opened());
   const held = yield* runStatusesHeld(ids);
   const finished = (id: string) => {
     const outcome = held.get(id)?.record.status.outcome;

@@ -38,6 +38,7 @@ import { Invalid } from '../refusal/refusal.ts';
 import {
   docRecordAt,
   docRecordsOf,
+  RUNS_MIGRATION,
   tableWrite,
   type Cell,
   type DocRecord,
@@ -45,7 +46,6 @@ import {
   type TableRowAt,
   type TableWriteOf,
 } from './tables.store.ts';
-import { RUNS_MIGRATION } from './run-tables.ts';
 import { DOC_TABLES, isDocTable, pastPrefix, tableKeyOf, tableOfKey, tableRowOf, type DocTable, type TableName } from './keyspace.ts';
 
 export type { Cell, DocRecord } from './tables.store.ts';

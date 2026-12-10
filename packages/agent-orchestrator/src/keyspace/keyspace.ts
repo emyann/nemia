@@ -8,8 +8,61 @@ import type { CompactTo, KeyspaceWrite, PointersHold, SchemaDueOf, WatchStartOf 
 
 export type { Held, PointerRefusal, WriteRefusal, WriteVerb } from '../../contracts/keyspace.contract.ts';
 
+/**
+ * The tables whose rows are one text, `doc`, a cluster-scoped record kept as it was: the factories' records, the frozen store's, the
+ * conversions' marks and the definition index.
+ */
+export const DOC_TABLES = ['factories', 'access', 'servers', 'applied', 'frozen', 'conversions', 'definitions'] as const;
+
+/** A table of `DOC_TABLES`. */
+export type DocTable = (typeof DOC_TABLES)[number];
+
+/**
+ * Whether a table is a doc table, one whose rows are one text.
+ * @param table The table.
+ */
+export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
+
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
-export type TableName = 'files' | 'proposals' | 'runs' | 'card_claims' | 'run_forgetting';
+export type TableName = 'files' | 'proposals' | DocTable | RunTable;
+
+/** The tables of a run's row and what hangs from it, whose rows are written by `runPut` and the rows beside it (`runs/rows.store.ts`). */
+export type RunTable = 'runs' | 'card_claims' | 'run_forgetting';
+
+/** The tables whose rows are in a namespace, the first segment of their key's rest; every other table's rows are cluster-scoped. */
+const NAMESPACED_TABLES: readonly TableName[] = ['files', 'proposals'];
+
+/** Every table's name: a key names a table by a whole segment. */
+const TABLE_NAMES: readonly TableName[] = ['files', 'proposals', ...DOC_TABLES];
+
+/**
+ * The table a key or a prefix of keys belongs to, where it is under `/registry/<table>/` of a table that has moved out of Kine's.
+ * @param key The key, or a prefix of keys.
+ */
+export const tableOfKey = (key: string) => TABLE_NAMES.find((table) => key.startsWith(`/registry/${table}/`));
+
+/**
+ * The key a table's row is published under to the process's `StoreWrites` hub, as Kine's keys are.
+ * @param table The table.
+ * @param namespace The row's namespace, empty for a cluster-scoped row.
+ * @param name The row's name.
+ */
+export const tableKeyOf = (table: TableName, namespace: string, name: string) =>
+  `/registry/${table}/${namespace === '' ? '' : `${namespace}/`}${name}`;
+
+/**
+ * The row a key under a moved table's prefix names: its table, its namespace (empty for a cluster-scoped table) and its name; undefined
+ * for any other key, and for a key of a namespaced table that names no row. The inverse of `tableKeyOf`.
+ * @param key The key.
+ */
+export const tableRowOf = (key: string) => {
+  const table = tableOfKey(key);
+  if (table === undefined) return undefined;
+  const rest = key.slice(`/registry/${table}/`.length);
+  if (!NAMESPACED_TABLES.includes(table)) return rest === '' ? undefined : { table, namespace: '', name: rest };
+  const at = rest.indexOf('/');
+  return at < 0 ? undefined : { table, namespace: rest.slice(0, at), name: rest.slice(at + 1) };
+};
 
 /**
  * A write of a key decided against the latest row it holds and the store's head.
@@ -75,3 +128,9 @@ export const pointersHold: PointersHold = (check) => {
   if (check.verb === 'delete') return check.referrers === 0 ? { held: true } : { refused: 'referenced' };
   return check.dangling === 0 ? { held: true } : { refused: 'dangling' };
 };
+
+/**
+ * The first string after every string `prefix` begins: its last character moved one up, the upper end of a range of names.
+ * @param prefix The prefix, not empty.
+ */
+export const pastPrefix = (prefix: string) => `${prefix.slice(0, -1)}${String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)}`;

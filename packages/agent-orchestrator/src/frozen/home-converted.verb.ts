@@ -7,8 +7,8 @@
  *
  * Level-triggered: each pass reads the disk, the records and the observed statuses. The first pass of a process streams `runs/`
  * (`formerHomeRunsOf`, one run at a time) and the runs still waiting are remembered by the process, the later passes looking at those
- * alone. Once a scan leaves nothing waiting the key `/registry/conversions/home` is written, and every process after reads that one key and
- * nothing more.
+ * alone. Once a scan leaves nothing waiting the row `home` of the `conversions` table is written, and every process after reads that
+ * one row and nothing more.
  */
 import fs from 'node:fs';
 import { Effect } from 'effect';
@@ -104,7 +104,7 @@ export const homeConverted = Effect.fn('homeConverted')(function* (views: readon
   let known = KNOWN.get(home);
   if (known !== undefined && 'done' in known) return { converted: 0, aside: 0, waiting: 0 } satisfies HomeConversion;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  if (known === undefined && (yield* keyspace.get(HOME_CONVERTED_KEY)) !== undefined) {
+  if (known === undefined && (yield* keyspace.docGet(HOME_CONVERTED_KEY)) !== undefined) {
     KNOWN.set(home, { done: true });
     return { converted: 0, aside: 0, waiting: 0 } satisfies HomeConversion;
   }
@@ -129,7 +129,7 @@ export const homeConverted = Effect.fn('homeConverted')(function* (views: readon
   KNOWN.set(home, known);
   if (waiting.size === 0) {
     yield* keyspace
-      .write(HOME_CONVERTED_KEY, { verb: 'create', expected: null, value: JSON.stringify({ at: new Date().toISOString() }) })
+      .docWrite(HOME_CONVERTED_KEY, { verb: 'create', expected: null, value: JSON.stringify({ at: new Date().toISOString() }) })
       .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.die(err))));
     KNOWN.set(home, { done: true });
   }

@@ -7,6 +7,7 @@
  */
 import { Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
+import { isDocTable, tableRowOf } from '../keyspace/index.ts';
 import { runKey, runStatusKey } from './run-keys.ts';
 import { runWriteMoves, type RunPart } from '../run-status/index.ts';
 
@@ -27,6 +28,12 @@ export const runRow = (tx: RowReads, id: string) =>
     (rows) => rows[0],
   );
 
+/** The record at `key`, read from the table that holds it where a doc table does (the frozen store's), else from Kine's table. */
+const held = (tx: KeyTxn, key: string) => {
+  const at = tableRowOf(key);
+  return at !== undefined && isDocTable(at.table) ? tx.docGet(key) : tx.get(key);
+};
+
 /**
  * The keys the frozen records a run's record names are at, which a live run keeps (`kine_pointers`): each must be live, and is
  * pointed to.
@@ -35,7 +42,7 @@ const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
   Effect.gen(function* () {
     const targets = [...new Set(points)];
     for (const target of targets)
-      if ((yield* tx.get(target)) === undefined)
+      if ((yield* held(tx, target)) === undefined)
         return yield* new KeyRefused({ refusal: 'dangling', key: runKey(id), at: null, pointer: target });
     yield* tx.rows.run('DELETE FROM kine_pointers WHERE name = ?', [runKey(id)]);
     for (const target of targets) yield* tx.rows.run('INSERT INTO kine_pointers (name, target) VALUES (?, ?)', [runKey(id), target]);

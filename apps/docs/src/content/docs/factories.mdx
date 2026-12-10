@@ -11,8 +11,8 @@ step, what every agent working in it is told, and what Nemia should know about i
 **It never touches** a run that has already started. A run reads its factory once, when it starts, and freezes what it read. A hire
 or a detach made later only affects runs started after it.
 
-**Its entry point** is one record in your store (`/registry/factories/<name>`, in the store's database under `WF_ROOT`). The
-`nemia factory <verb>` commands and the board write it. The factory's name is the record's name. A `factories/<name>.json` file from an
+**Its entry point** is one row of the `factories` table in your store's database (under `WF_ROOT`). The
+`nemia factory <verb>` commands and the board write it. The factory's name is the row's name. A `factories/<name>.json` file from an
 earlier release is imported once and moved aside. The code is in `packages/agent-orchestrator/src/factory/`.
 
 ```bash

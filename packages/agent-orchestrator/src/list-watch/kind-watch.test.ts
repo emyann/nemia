@@ -6,6 +6,10 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { changesOf, revisionTable, sourceId, WATCHED_KINDS, WATCHED_KIND_NAMES, type RowFrom, type RowSeen } from './kind-watch.ts';
 
+/** A change of a cluster-scoped table's row: its name, its revision and the revision its life began at. */
+const tableRow = (table: 'factories' | 'definitions', name: string, revision: number, createRevision = revision) =>
+  ({ table, namespace: '', name, revision, createRevision, deleted: false }) satisfies RowFrom;
+
 const CARDS = '/registry/cards/';
 const TRIES = '/registry/cardtries/';
 
@@ -49,11 +53,11 @@ test('only a record beside an object moved: the object is MODIFIED, and its own 
 });
 
 test('a factory record names every object of its namespace; a library definition names one by its name in every namespace', () => {
-  const [hires] = changesOf('Hire', 2, [row('/registry/factories/', 'acme', 5, 1)]);
+  const [hires] = changesOf('Hire', 2, [tableRow('factories', 'acme', 5, 1)]);
   assert.deepEqual([hires?.namespace, hires?.name, hires?.change], ['acme', null, 'MODIFIED']);
-  const [agent] = changesOf('Agent', 2, [row('/registry/definitions/', '_library/agent/coder', 5, 5)]);
+  const [agent] = changesOf('Agent', 2, [tableRow('definitions', '_library/agent/coder', 5)]);
   assert.deepEqual([agent?.namespace, agent?.name, agent?.change], [null, 'coder', 'ADDED']);
-  assert.deepEqual(changesOf('Agent', 2, [row('/registry/definitions/', '_library/skill/coder', 5, 5)]), [], 'a skill is no agent');
+  assert.deepEqual(changesOf('Agent', 2, [tableRow('definitions', '_library/skill/coder', 5)]), [], 'a skill is no agent');
 });
 
 test("a catalog's record moves every skill, which carries the catalog's label, and no other kind", () => {
@@ -65,13 +69,13 @@ test("a catalog's record moves every skill, which carries the catalog's label, a
 test('an object is at the highest revision of the records that name it, none of another, and none where none does', () => {
   const held = new Map([
     [
-      '/registry/factories/',
+      'table:factories',
       new Map([
-        ['/registry/factories/acme', 7],
-        ['/registry/factories/other', 3],
+        ['/acme', 7],
+        ['/other', 3],
       ]),
     ],
-    ['/registry/definitions/', new Map([['/registry/definitions/acme/workflow/build', 9]])],
+    ['table:definitions', new Map([['/acme/workflow/build', 9]])],
   ]);
   const of = revisionTable('Hire', held);
   assert.equal(of('acme', 'build.code'), 9);
@@ -83,11 +87,11 @@ test('an object is at the highest revision of the records that name it, none of 
 test('a library agent is at its record in every namespace; a factory-tree one in its own', () => {
   const held = new Map([
     [
-      '/registry/definitions/',
+      'table:definitions',
       new Map([
-        ['/registry/definitions/_library/agent/coder', 4],
-        ['/registry/definitions/acme/agent/coder', 8],
-        ['/registry/definitions/acme/agent/odd%2Fname', 6],
+        ['/_library/agent/coder', 4],
+        ['/acme/agent/coder', 8],
+        ['/acme/agent/odd%2Fname', 6],
       ]),
     ],
   ]);
@@ -104,8 +108,8 @@ test('every watched kind is made of some record', () => {
 
 test('a factory is at its status records too, but the revision a write of its spec waits on leaves them out', () => {
   const held = new Map([
-    ['/registry/factories/', new Map([['/registry/factories/acme', 4]])],
-    ['/registry/applied/', new Map([['/registry/applied/acme', 9]])],
+    ['table:factories', new Map([['/acme', 4]])],
+    ['table:applied', new Map([['/acme', 9]])],
   ]);
   assert.equal(revisionTable('Factory', held)(undefined, 'acme'), 9);
   assert.equal(revisionTable('Factory', held, true)(undefined, 'acme'), 4);

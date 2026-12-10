@@ -58,14 +58,13 @@ describe('a run record holds its steps by digest, never their text', () => {
     const run = await started();
     const hex = runRecord(ROOT, run.id).stepsFiles ?? assert.fail('named');
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)));
-    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
+    const result = await Effect.runPromise(Effect.result(keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
 });
 
 describe('a store kept before steps were named by digest is converted when it is opened', () => {
   const OLD = 'run-old';
-  const REVISION = '/registry/revisions/workflow/x';
 
   const planted = async () => {
     const run = await started();
@@ -81,14 +80,13 @@ describe('a store kept before steps were named by digest is converted when it is
     } = JSON.parse(await rawOf(run.id));
     const other = scratch('wf-frozen-steps-old-');
     plantRawRecord(other, runKey(OLD), JSON.stringify({ ...rest, id: OLD, workflow: steps }));
-    plantRawRecord(other, REVISION, '{}');
     return { other, steps, rest };
   };
 
   const rawIn = async (root: string, key: string) => {
     if (!root.endsWith('.before-steps')) return recordText(root, key);
     const keyspace = await Effect.runPromise(keyspaceAt(root));
-    return (await Effect.runPromise(keyspace.get(key)))?.value;
+    return (await Effect.runPromise(key.startsWith('/registry/conversions/') ? keyspace.docGet(key) : keyspace.get(key)))?.value;
   };
 
   test('the record names its steps by digest, every other field as it was, and a copy of the file is kept first', async () => {
@@ -104,7 +102,6 @@ describe('a store kept before steps were named by digest is converted when it is
     const without = (record: Record<string, unknown>) =>
       Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'stepsFiles' && key !== 'approvedFirst'));
     assert.deepEqual(without(raw), without({ ...rest, id: OLD }));
-    assert.equal(await rawIn(other, REVISION), undefined, 'the ledger of revisions is gone');
     assert.ok(await rawIn(other, STEPS_CONVERTED_KEY), 'the conversion is marked');
     const copy = path.join(other, 'db', 'state.db.before-steps');
     assert.equal(fs.existsSync(copy), true, 'a copy of the file was made');
@@ -160,7 +157,7 @@ describe("a test plants a run's steps as the store keeps them", () => {
     const hex = keepSteps(root, STEPS);
     plantRecord(root, runKey('r-pointing'), JSON.stringify({ ...record('r-pointing'), stepsFiles: hex }));
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
-    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
+    const result = await Effect.runPromise(Effect.result(keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: null, value: '' })));
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
 
@@ -173,7 +170,9 @@ describe("a test plants a run's steps as the store keeps them", () => {
       JSON.stringify({ ...record('r-agents'), stepsFiles: keepSteps(root, STEPS), agentFiles: { build: agents } }),
     );
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
-    const result = await Effect.runPromise(Effect.result(keyspace.write(frozenKey(agents), { verb: 'delete', expected: null, value: '' })));
+    const result = await Effect.runPromise(
+      Effect.result(keyspace.docWrite(frozenKey(agents), { verb: 'delete', expected: null, value: '' })),
+    );
     assert.equal(result._tag === 'Success' ? 'deleted' : result.failure.refusal, 'referenced');
   });
 });

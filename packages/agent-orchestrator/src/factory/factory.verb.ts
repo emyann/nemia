@@ -31,7 +31,7 @@ import type { PlaceTrust } from '../trust/trust.ts';
 import { FACTORY_TRUST } from '../trust/trust.verb.ts';
 
 /**
- * A factory's own MCP servers, kept beside it as the record `/registry/servers/<name>`, not in its own: one entry per server, with the
+ * A factory's own MCP servers, kept beside it as its row of the `servers` table, not in its own: one entry per server, with the
  * server's wire facts and the facts of the OAuth client it signs in through, and never a secret. An agent's `mcp:` line resolves a name
  * against that record before the checkout's `.mcp.json`, and the record's servers are handed to a step's session inline, byte for byte as
  * `mcpServerOf` spells them, so the sign-in the harness filed is found. `nemia get mcpservers -n <factory>` lists them with the state the

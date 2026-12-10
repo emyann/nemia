@@ -14,7 +14,36 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 4 | `tables` |
 | 5 | `files` |
 | 6 | `proposals` |
-| 7 | `runs` |
+| 7 | `factories` |
+| 8 | `runs` |
+
+## access
+
+The factories’ access modes, one row for each, which only a person writes.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## applied
+
+What the factory controller last observed of each factory, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## card_claims
 
@@ -53,6 +82,34 @@ A log of every write to the store, one row each, which clients that follow chang
 | --- | --- | --- | --- |
 | `changes_kind_revision_index` | `kind`, `revision` | no |  |
 
+## conversions
+
+Marks that say a one-time conversion of the store is done, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## definitions
+
+The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## effect_sql_migrations
 
 The migrations this file has applied. Each release applies the ones it is missing.
@@ -64,6 +121,20 @@ The migrations this file has applied. Each release applies the ones it is missin
 | `migration_id` | INTEGER | no |  | primary key |
 | `created_at` | datetime | no | current_timestamp |  |
 | `name` | VARCHAR(255) | no |  |  |
+
+## factories
+
+The factories, one row for each, with the document that says their volumes, workflows and hires.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## files
 
@@ -80,6 +151,20 @@ The files the store keeps, one row for each, with their digest, size and documen
 | `digest` | TEXT | no |  |  |
 | `size` | INTEGER | no |  |  |
 | `created_at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## frozen
+
+What runs froze, kept once under the digest of its content, which each run that names it points to.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
 ## kind_moves
@@ -325,6 +410,20 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `runs_namespace_index` | `run_namespace`, `name` | no |  |
 | `runs_open` | `name` | no | `open = 1` |
 | `runs_state_index` | `state`, `name` | no |  |
+
+## servers
+
+The MCP servers of each factory, one row for each factory.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## store_revision
 

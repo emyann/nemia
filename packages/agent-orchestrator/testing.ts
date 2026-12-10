@@ -56,7 +56,8 @@ import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDoorAt } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile, type Keyspace } from './src/keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
+import { isDocTable, tableOfKey } from './src/keyspace/keyspace.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
 import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.store.ts';
 import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
@@ -222,6 +223,15 @@ export const plantFactory = (home: string, name: string, text: string) => {
 /** The files of the store `home` from before the keyspace, which a test planted, taken up as the door takes them up when it opens. */
 const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(home, FACTORY_FILES));
 
+/** The table a key or a prefix is under where it is a doc table's, none for a key of Kine's. */
+const docTableOf = (key: string) => {
+  const table = tableOfKey(key);
+  return table !== undefined && isDocTable(table) ? table : undefined;
+};
+
+/** The record at `key` in `keyspace`, read from its table where a doc table holds the key. */
+const heldAt = (keyspace: Keyspace, key: string) => (docTableOf(key) === undefined ? keyspace.get(key) : keyspace.docGet(key));
+
 /**
  * A record planted at `key` in the store `home` as the text given, unchecked: created where none is there, written over where one is.
  * @param home The store's root folder.
@@ -231,13 +241,12 @@ const factoriesTakenUp = (home: string) => void Effect.runSync(kindKeyspaceHeld(
 export const plantKey = (home: string, key: string, text: string) => {
   if (placeOfKey(key) !== undefined) return planted(home, key, text, undefined);
   const keyspace = keyspaceNow(home);
-  const held = Effect.runSync(keyspace.get(key));
-  Effect.runSync(
-    keyspace.write(
-      key,
-      held === undefined ? { verb: 'create', expected: null, value: text } : { verb: 'update', expected: held.revision, value: text },
-    ),
-  );
+  const held = Effect.runSync(heldAt(keyspace, key));
+  const write =
+    held === undefined
+      ? ({ verb: 'create', expected: null, value: text } as const)
+      : ({ verb: 'update', expected: held.revision, value: text } as const);
+  void Effect.runSync(docTableOf(key) === undefined ? keyspace.write(key, write) : keyspace.docWrite(key, write));
 };
 
 /**
@@ -664,11 +673,11 @@ export const formerStore = (root: string) =>
         written += 1;
       }
       for (const hex of hexes) {
-        yield* keyspace.write(frozenKey(hex), { verb: 'delete', expected: null, value: '' });
+        yield* keyspace.docWrite(frozenKey(hex), { verb: 'delete', expected: null, value: '' });
         fs.chmodSync(frozenDir(root, hex), 0o755);
         fs.rmSync(frozenDir(root, hex), { recursive: true, force: true });
       }
-      yield* keyspace.write(STEPS_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }).pipe(Effect.ignore);
+      yield* keyspace.docWrite(STEPS_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }).pipe(Effect.ignore);
       fs.rmSync(path.join(root, 'db', 'state.db.before-steps'), { force: true });
       yield* compactedThrough(keyspace);
       return written;
@@ -687,7 +696,7 @@ export const compactedStore = (root: string) =>
       yield* keyspace.compact(0, Date.now());
       yield* keyspace.compact(0, Date.now() + 1);
       yield* shrunkOnce(keyspace);
-      const held = yield* keyspace.get(STEPS_CONVERTED_KEY);
+      const held = yield* keyspace.docGet(STEPS_CONVERTED_KEY);
       const shrunk = held !== undefined && stepsConvertedOf(held.value).shrunk;
       const docs = yield* keyspace.rows.all<{ readonly doc: string }>("SELECT doc FROM runs WHERE namespace = ''");
       return { shrunk, inline: docs.filter((row) => row.doc.includes('"workflow":[')).length };
@@ -764,7 +773,7 @@ const heldAtKey = (root: string, key: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return undefined;
   const place = placeOfKey(key);
-  return place === undefined ? Effect.runSync(keyspace.get(key)) : Effect.runSync(heldAtPlace(keyspace, place));
+  return place === undefined ? Effect.runSync(heldAt(keyspace, key)) : Effect.runSync(heldAtPlace(keyspace, place));
 };
 
 /**
@@ -793,6 +802,11 @@ export const recordRevision = (root: string, key: string) => heldAtKey(root, key
 export const keysUnder = (root: string, prefix: string) => {
   const keyspace = keyspaceRead(root);
   if (keyspace === undefined) return [];
+  const docs = docTableOf(prefix);
+  if (docs !== undefined)
+    return Effect.runSync(keyspace.docList(docs))
+      .records.map((record) => record.key)
+      .filter((key) => key.startsWith(prefix));
   const named = Effect.runSync(
     Effect.gen(function* () {
       return [...(yield* keyspace.keys(prefix)), ...(yield* tableKeys(keyspace)).filter((key) => key.startsWith(prefix))];
@@ -899,22 +913,24 @@ const planted = (root: string, key: string, text: string, points: readonly strin
     keyspaceNow(root).within((tx) =>
       Effect.gen(function* () {
         const held: string[] = [];
-        for (const point of points ?? []) if ((yield* tx.get(point)) !== undefined) held.push(point);
+        for (const point of points ?? []) if ((yield* heldIn(tx, point)) !== undefined) held.push(point);
         const place = placeOfKey(key);
-        if (place === undefined) {
-          const there = yield* tx.get(key);
-          yield* tx.write(key, {
-            verb: there === undefined ? 'create' : 'update',
-            expected: null,
-            value: text,
-            ...(held.length === 0 ? {} : { points: held }),
-          });
-          return;
-        }
-        yield* plantedAt(tx, key, place, text, held);
+        if (place === undefined) yield* plantedPlain(tx, key, text, held);
+        else yield* plantedAt(tx, key, place, text, held);
       }),
     ),
   );
+
+/** The record at `key` in `tx`, read from the table that holds it where a doc table does, else from Kine's. */
+const heldIn = (tx: KeyTxn, key: string) => (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
+
+/** `text` written at a key that is no run's part, in `tx`: in its doc table where it has one, else in Kine's, pointing to `held`. */
+const plantedPlain = (tx: KeyTxn, key: string, text: string, held: readonly string[]) =>
+  Effect.gen(function* () {
+    const verb = (yield* heldIn(tx, key)) === undefined ? 'create' : 'update';
+    if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
+    else yield* tx.write(key, { verb, expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
+  });
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that
@@ -964,12 +980,15 @@ export const dropRecord = (root: string, key: string) => {
 };
 
 /** A key of the store `root` deleted where it is there and nothing refuses it. */
-const dropKey = (root: string, key: string) =>
-  Effect.runSync(
-    keyspaceNow(root)
-      .write(key, { verb: 'delete', expected: null, value: '' })
-      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
+const dropKey = (root: string, key: string) => {
+  const keyspace = keyspaceNow(root);
+  const gone = { verb: 'delete', expected: null, value: '' } as const;
+  return void Effect.runSync(
+    (docTableOf(key) === undefined ? keyspace.write(key, gone) : keyspace.docWrite(key, gone)).pipe(
+      Effect.catchTag('KeyRefused', () => Effect.void),
+    ),
   );
+};
 
 export {
   askDoneKey,

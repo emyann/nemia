@@ -12,6 +12,7 @@ import { Effect } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { definitionJudged, definitionKey, definitionRevisionNow, indexSweep } from './definition-index.store.ts';
+import { tableKeyOf } from '../keyspace/keyspace.store.ts';
 
 /** A store of its own, with the library's skill `tidy` in it, swept. */
 const swept = async () => {
@@ -33,7 +34,12 @@ const stored = () => {
   fs.writeFileSync(file, '---\nrole: coder\ndescription: Writes code.\n---\nWrite it.\n');
   const run = <A, E>(effect: Effect.Effect<A, E, StoreRoot>) => Effect.runPromise(effect.pipe(Effect.provide(StoreRoot.layer(home))));
   const head = () => run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.head));
-  const held = () => run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.get(definitionKey('_library', 'agent', 'coder'))));
+  const held = () =>
+    run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
+        k.docGet(tableKeyOf('definitions', '', definitionKey('_library', 'agent', 'coder'))),
+      ),
+    );
   return { home, file, run, head, held };
 };
 

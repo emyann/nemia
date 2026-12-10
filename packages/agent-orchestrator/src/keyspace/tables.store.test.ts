@@ -11,7 +11,8 @@ import { Effect, Exit, PubSub, Scope } from 'effect';
 import { StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceIn, type Keyspace } from './keyspace.store.ts';
-import { tableKeyOf, type TableWriteOf } from './tables.store.ts';
+import { tableKeyOf } from './keyspace.ts';
+import type { TableWriteOf } from './tables.store.ts';
 
 /** A fresh keyspace file of its own, opened. */
 async function opened() {

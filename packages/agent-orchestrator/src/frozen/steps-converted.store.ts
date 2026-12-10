@@ -6,9 +6,9 @@
  * In order: a copy of the file is made first (`db/state.db.before-steps`, unless it is there), for a rollback; the keys of the records are
  * read, then each record one at a time, never a list of every record; the steps of each that holds some are kept once in the frozen store
  * under their digest (`steps.json`), and its record is written again with the digest (`stepsFiles`), its pointers and no `workflow`, every
- * other field as it was; then the keys under `/registry/revisions/`, which nothing reads, are deleted; then the key
- * `/registry/conversions/steps` is written with the head. Level-triggered: a conversion cut short is taken up by the next open, and a
- * record already converted is left as it is. A store with no run record and no revision key is opened with nothing written: it has nothing
+ * other field as it was; then the row `steps` of the `conversions` table (`/registry/conversions/steps`) is written with the head.
+ * Level-triggered: a conversion cut short is taken up by the next open, and a record already converted is left as it is. A store with no
+ * run record is opened with nothing written: it has nothing
  * to convert, and a write at its first open would move the revision every definition was read at. The file is rebuilt later, once the
  * compaction has passed the head (`shrinkDue`).
  */
@@ -26,9 +26,6 @@ import { stepsFilesOf } from './steps.store.ts';
 
 /** Where the copy of the file made before the conversion is, from the store's root. */
 const BEFORE_STEPS = path.join('db', 'state.db.before-steps');
-
-/** The ledger of revisions an earlier release kept, whose keys nothing reads. */
-const REVISIONS_PREFIX = '/registry/revisions/';
 
 /** The stores this process knows are converted, by root. */
 const CONVERTED = new Set<string>();
@@ -127,7 +124,7 @@ const frozenNamedFields = (record: Record<string, unknown>) => {
 };
 
 /**
- * Converts the store `home`'s records, once (`/registry/conversions/steps`): the first process that opens it does the work and the others
+ * Converts the store `home`'s records, once (the `conversions` row `steps`): the first process that opens it does the work and the others
  * read the one key. Answers how many records it converted. A copy of the file for a rollback is made before the first thing is written.
  * @param home The store's root folder.
  * @param keyspace The store's keyspace.
@@ -135,7 +132,7 @@ const frozenNamedFields = (record: Record<string, unknown>) => {
  * so every record is looked at again though the store is converted.
  */
 export const stepsConverted = Effect.fnUntraced(function* (home: string, keyspace: Keyspace, imported: number) {
-  const done = CONVERTED.has(home) || (yield* keyspace.get(STEPS_CONVERTED_KEY)) !== undefined;
+  const done = CONVERTED.has(home) || (yield* keyspace.docGet(STEPS_CONVERTED_KEY)) !== undefined;
   if (done && imported === 0) {
     CONVERTED.add(home);
     return 0;
@@ -157,27 +154,21 @@ export const stepsConverted = Effect.fnUntraced(function* (home: string, keyspac
     if (open.has(key.slice(RUNS_PREFIX.length))) unfinished += 1;
     else finished += 1;
   }
-  const leftover = yield* keyspace.keys(REVISIONS_PREFIX);
-  if (leftover.length) yield* copy;
-  for (const key of leftover)
-    yield* keyspace
-      .write(key, { verb: 'delete', expected: null, value: '' })
-      .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'missing' ? Effect.void : Effect.die(err))));
-  if (keys.length === 0 && leftover.length === 0) {
+  if (keys.length === 0) {
     CONVERTED.add(home);
     return 0;
   }
   yield* keyspace
-    .write(STEPS_CONVERTED_KEY, {
+    .docWrite(STEPS_CONVERTED_KEY, {
       verb: 'create',
       expected: null,
       value: JSON.stringify({ at: new Date().toISOString(), head: yield* keyspace.head }),
     })
     .pipe(Effect.catchTag('KeyRefused', (err) => (err.refusal === 'exists' ? Effect.void : Effect.die(err))));
   CONVERTED.add(home);
-  if (finished + unfinished + leftover.length > 0)
+  if (finished + unfinished > 0)
     yield* Effect.logInfo(
-      `steps: ${finished + unfinished} runs moved their steps into the frozen store (${finished} finished, ${unfinished} open); ${leftover.length} leftover revision keys removed`,
+      `steps: ${finished + unfinished} runs moved their steps into the frozen store (${finished} finished, ${unfinished} open)`,
     );
   return finished + unfinished;
 });

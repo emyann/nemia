@@ -224,6 +224,14 @@ of its kind, never from an older file that looks alike:
   proposal moved since; an empty one overwrites. A change of the keyspace's table is a migration appended to `KEYSPACE_MIGRATIONS`, never
   an edit of one there; then write `docs/database.md` again (`node packages/agent-orchestrator/test/database-schema.ts`, from the repository's root) and give a new table its sentence in `TABLE_ABOUT`, or CI refuses the stale document. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
   never races two clients of one process on a file: `node:sqlite` waits for a lock on the event loop.
+- **The factories' records, the frozen store's records, the conversion marks and the definition index are rows of doc tables** (`factories`,
+  `access`, `servers`, `applied`, `frozen`, `conversions`, `definitions`: `namespace`, `name`, the two revisions and a `doc` text, migration
+  `0007_factories`), each named after the segment of the key it was under, so every key a hub, a controller or a pointer says is as it was
+  (`tableKeyOf`, and `tableRowOf` its inverse, in `keyspace.ts`). A door reads one by `docGet`, `docList` (a prefix of the name is a range of the
+  primary key) and writes it by `docWrite`, or in a transaction by `KeyTxn.put`; Kine's own reads and writes die on a key under one of these tables,
+  so no code reads or writes a row nobody else sees. The index is only rebuilt by the sweep from the files; a definition stays a file in git.
+  The ledger `/registry/revisions/` of an earlier release is deleted by the migration. The tests reach a row through `testing.ts`, which routes such
+  a key (`plantKey`, `recordText`, `keysUnder`, `dropRecord`).
 - **A File is read and written through the File door (`FileDoor`, `src/start/files.store.ts`), over the keyspace**, rooted as the
   Proposal door is: a test gives a program `fileDoorMemory(root, keyspace?)` (`src/start/memory.store.ts`), its bytes under the root it
   is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card that names a File says its key in its write's `points` (`fileKey`), judged
@@ -288,7 +296,7 @@ of its kind, never from an older file that looks alike:
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's
-  `status.state` and `runs`) moves no revision yet. A Run is at the revision of its status record. A definition stays a file and is indexed (`/registry/definitions/<scope>/<kind>/<name>`,
+  `status.state` and `runs`) moves no revision yet. A Run is at the revision of its status record. A definition stays a file and is indexed (a row of the `definitions` table, `<scope>/<kind>/<name>`,
   `src/definition-index/`, swept by the daemon every 2 s through `recordDue`): a new place definitions are read from goes into
   `definitionsFound`. A definition is numbered with no write (`definitionsNumbered`, `indexedRevision`, proved by
   `contracts/indexed-revision.contract.ts`): its record's revision where the record still holds the files, otherwise the next revision, the

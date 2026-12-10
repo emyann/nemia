@@ -455,6 +455,8 @@ export {
   proposalTable,
   roleBindingTable,
   roleTable,
+  ungrantedCallTable,
+  userTable,
   catalogTable,
   scheduleTable,
   skillTable,
@@ -515,6 +517,8 @@ export { FACTORY_SCHEDULE, FACTORY_UNSCHEDULE } from './factory/schedule/schedul
 export { FACTORY_TRIGGER, FACTORY_UNTRIGGER } from './factory/trigger/trigger.verb.ts';
 export { serverNameRefusal, type BuiltinServer } from './factory/servers/index.ts';
 export { BUILTIN_SERVERS, builtinServers } from './factory/servers/servers.store.ts';
+/** A harness's own account signed in to from the board, through the engine; no token or code is kept or served. */
+export { harnessSignIn, harnessSignInCancel, harnessSignInCode, harnessSignInState } from './sign-in/account.verb.ts';
 /** A factory's server signed in to and out of from the board, through the engine; the builtin secret stays inside the package. */
 export { serverSignIn, serverSignInCallback, serverSignInState, serverSignOut } from './factory/servers/sign-in.verb.ts';
 export { AGENTS_CUSTOM } from './custom/custom.verb.ts';
@@ -694,7 +698,8 @@ export {
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { mintJudged, retireJudged } from './role/role.verb.ts';
-export { ungrantedRecorded } from './role/ungranted.verb.ts';
+export { ungrantedCallGet, ungrantedCallsList, ungrantedRecorded } from './role/ungranted.verb.ts';
+export { userGet, usersList } from './token/user-list.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';

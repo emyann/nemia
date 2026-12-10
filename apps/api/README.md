@@ -29,7 +29,7 @@ signed in to the subscription under the api's `CLAUDE_CONFIG_DIR` (that Claude C
 path, which on an install with no Claude Code of its own is the release's): an API key, Bedrock
 or Vertex has no plan limits to show, and nor has a token of `claude setup-token` (`CLAUDE_CODE_OAUTH_TOKEN`, which `nemia claude-token
 set` keeps), which can make model requests but not read the plan's usage: Claude Code answers it no plan limits without asking, and
-the header says so in its own words, with what would make it answer — a `/login` and the token taken away (`nemia claude-token rm`).
+the header says so in its own words, with what would make it answer — a `/login` and the token taken away (`nemia claude-token rm`). A Claude account sign-in from the Setup page (`POST /api/readiness/sign-ins/claude`, `admin`'s alone) takes a kept token away itself, file and variable, once it connects; a variable the service's own environment sets is never changed, and the sign-in is refused naming it.
 
 To check it:
 

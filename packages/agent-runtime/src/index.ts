@@ -53,6 +53,7 @@ export {
   QuotaRefused,
   McpStateRefused,
   McpSignInRefused,
+  HarnessSignInRefused,
   DrainRefused,
   ForgetRefused,
   KeptRefused,
@@ -71,6 +72,7 @@ export type {
   McpSignedOut,
   McpSignInStarted,
   McpSignInState,
+  HarnessSignInState,
 } from './service/index.ts';
 export type {
   EngineOptions,

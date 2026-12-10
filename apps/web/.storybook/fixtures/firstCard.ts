@@ -69,7 +69,6 @@ const statsOf = (merged: number) => ({
   groups: [],
   unreadable: [],
   health: {},
-  ungranted: [],
 });
 
 /** The milestones, the landing `done` or next. */

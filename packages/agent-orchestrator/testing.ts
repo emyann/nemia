@@ -1008,7 +1008,7 @@ const partDroppedNow = (root: string, part: Part) => {
 };
 
 /** What the rows of the store `root` answer to `read`, none where it has no keyspace. */
-const rowsNow = <A>(root: string, read: (keyspace: Keyspace) => Effect.Effect<A, never>, none: A) => {
+const rowsNow = <A>(root: string, read: (keyspace: Keyspace) => Effect.Effect<A>, none: A) => {
   const keyspace = keyspaceRead(root);
   return keyspace === undefined ? none : Effect.runSync(read(keyspace));
 };

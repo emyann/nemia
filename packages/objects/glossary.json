@@ -429,6 +429,16 @@
       }
     },
     {
+      "term": "UngrantedCall",
+      "meaning": "one kind of call no role granted, counted by its caller, place and call, listed at `GET /api/ungrantedcalls` and read by `nemia get ungrantedcalls`; only where the roles are read (`UngrantedCall`, `packages/objects/src/ungranted.ts`).",
+      "type": "UngrantedCall"
+    },
+    {
+      "term": "User",
+      "meaning": "a name a standing token signs in or a binding names, listed with its tokens and its roles at `GET /api/users`; no record of a user is kept (`User`, `packages/objects/src/user.ts`).",
+      "type": "User"
+    },
+    {
       "term": "Event request",
       "meaning": "the call an Ungranted Event is of: who made it, its verb, resource, sub-resource, name, factory and command word (`EventRequest`, `packages/objects/src/event.ts`).",
       "type": "EventRequest"
@@ -545,6 +555,10 @@
       "term": "Harness check",
       "meaning": "one of the two checks a harness's install piece of the readiness read carries: its program's version against the pin (`version`), or its last check turn (`turn`), each passed, failed, running or unrun, with its fixes (`HarnessCheck`, `packages/objects/src/harness-check.ts`; `HARNESS_CHECKS`, `HARNESS_CHECK_STATES`, `TURN_FAILURES`, `packages/objects/src/words.ts`).",
       "type": "HarnessCheck"
+    },
+    {
+      "term": "Harness sign-in",
+      "meaning": "a harness's account signed in to from the board's Setup page: its state (`none`, `waiting`, `connected`, `expired`, `failed`), while one waits the address to open, once connected the account, never a token or the pasted code (`HarnessSignIn`, `packages/objects/src/harness-sign-in.ts`), served by `/api/readiness/sign-ins/:harness`, whose writes only `admin` makes."
     },
     {
       "term": "Milestones",

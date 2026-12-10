@@ -10,10 +10,12 @@ import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from 'effect/ht
 import { BadRequest, Conflict, Failed, Forbidden, Invalid, Missing } from './api-errors.ts';
 import { describedNumber } from './meta.ts';
 import { HarnessCheck, HarnessTurn, TurnStart } from './harness-check.ts';
+import { HarnessSignIn, HarnessSignInCode } from './harness-sign-in.ts';
 import { ReadinessFix } from './readiness-fix.ts';
 
 export { ReadinessFix } from './readiness-fix.ts';
 export { HarnessCheck, HarnessTurn, TurnStart } from './harness-check.ts';
+export { HarnessSignIn, HarnessSignInCode } from './harness-sign-in.ts';
 export { MilestoneRead, Milestones } from './milestones.ts';
 import {
   ADDRESS_KINDS,
@@ -207,6 +209,11 @@ const fixParams = { id: Schema.String.annotate({ description: "The fix's id." })
 /** A check turn's id in a path. */
 const turnParams = { id: Schema.String.annotate({ description: "The check turn's id." }) };
 
+/** A harness's name in a sign-in's path. */
+const signInParams = {
+  harness: Schema.String.annotate({ description: 'The harness whose account is signed in, as its sign-in piece names it.' }),
+};
+
 /** The readiness read and its fixes. */
 export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   HttpApiEndpoint.get('read', '/api/readiness', { success: Readiness, error: [Invalid, Failed] }).annotate(
@@ -248,5 +255,38 @@ export class ReadinessGroup extends HttpApiGroup.make('readiness').add(
   }).annotate(
     OpenApi.Description,
     "Reads a check turn by its id: running until it settles, then passed on the harness's answer with what it cost, or failed saying why. Answers the HarnessTurn.",
+  ),
+  HttpApiEndpoint.post('signIn', '/api/readiness/sign-ins/:harness', {
+    params: signInParams,
+    success: HarnessSignIn,
+    error: [BadRequest, Invalid, Missing, Conflict, Forbidden, Failed],
+  }).annotate(
+    OpenApi.Description,
+    "Starts signing a harness's own account in (Claude Code's, with a Claude subscription): answers the address to open and approve at, and when the sign-in stops waiting. admin's alone, since it signs the server in. Answers the HarnessSignIn.",
+  ),
+  HttpApiEndpoint.get('signInState', '/api/readiness/sign-ins/:harness', {
+    params: signInParams,
+    success: HarnessSignIn,
+    error: [Missing, Failed],
+  }).annotate(
+    OpenApi.Description,
+    "Reads the state of a harness's account sign-in: none, waiting, connected, expired or failed. Carries no token. Answers the HarnessSignIn.",
+  ),
+  HttpApiEndpoint.post('signInCode', '/api/readiness/sign-ins/:harness/code', {
+    params: signInParams,
+    payload: HarnessSignInCode,
+    success: HarnessSignIn,
+    error: [BadRequest, Invalid, Missing, Conflict, Forbidden, Failed],
+  }).annotate(
+    OpenApi.Description,
+    "Hands the one-time code a person pasted back to a harness's waiting sign-in, which then reads connected or failed. The code is kept nowhere and quoted by no answer. admin's alone. Answers the HarnessSignIn.",
+  ),
+  HttpApiEndpoint.delete('signInCancel', '/api/readiness/sign-ins/:harness', {
+    params: signInParams,
+    success: HarnessSignIn,
+    error: [BadRequest, Invalid, Missing, Forbidden, Failed],
+  }).annotate(
+    OpenApi.Description,
+    "Cancels a harness's waiting account sign-in; its state then reads none. admin's alone. Answers the HarnessSignIn.",
   ),
 ) {}

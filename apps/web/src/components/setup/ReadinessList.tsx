@@ -7,6 +7,7 @@ import { cn } from '@/components/ui/ds/utils';
 import { container, dashed, ringed } from '@/lib/meaning';
 import { answered, AREA_WORDS, fixKeyOf, piecesByArea, shownFixes, startOf } from '@/lib/setup';
 import { CopyText } from './CopyText';
+import { HarnessSignIn } from './HarnessSignIn';
 
 /**
  * How each state of a piece is drawn: a word and a glyph, so it is read without its colour, and a hue — missing waits on the person,
@@ -114,11 +115,21 @@ export function PieceFixes({ piece, starts }: { piece: ReadinessPiece; starts: S
       {shown.map(({ fix, i }) => (
         <li
           key={fixKeyOf(piece, fix, i)}
-          data-fix={!fix.startable || fix.kind === 'typed' ? 'typed' : fix.kind === 'removes' ? 'removes' : 'startable'}
+          data-fix={
+            fix.kind === 'signs-in'
+              ? 'signs-in'
+              : !fix.startable || fix.kind === 'typed'
+                ? 'typed'
+                : fix.kind === 'removes'
+                  ? 'removes'
+                  : 'startable'
+          }
           className="flex flex-col gap-1.5"
         >
           <p className="text-body-small text-on-surface">{fix.message}</p>
-          {fix.startable && fix.kind !== 'typed' ? (
+          {fix.kind === 'signs-in' && piece.harness !== undefined ? (
+            <HarnessSignIn harness={piece.harness.name} />
+          ) : fix.startable && fix.kind !== 'typed' ? (
             <StartableFix piece={piece} fix={fix} i={i} starts={starts} />
           ) : (
             <CopyText text={fix.command} label={`the command: ${fix.command}`} />

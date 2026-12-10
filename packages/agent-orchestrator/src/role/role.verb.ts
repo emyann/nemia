@@ -344,8 +344,9 @@ export const bindingsNaming = (agent: string) =>
       subjects.some(
         (subject) => subject.kind === 'Agent' && subject.name === agent && (subject.namespace === undefined || subject.namespace === at),
       );
-    const factory = (yield* door.bindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
-    const store = (yield* door.clusterBindings.every()).filter((one) => names(one.spec.subjects, one.namespace));
+    const { bindings, clusterBindings } = yield* door.subjects.naming('Agent', agent);
+    const factory = bindings.filter((one) => names(one.spec.subjects, one.namespace));
+    const store = clusterBindings.filter((one) => names(one.spec.subjects, one.namespace));
     return [...factory, ...store]
       .map((one) => ({ factory: one.namespace, name: one.name, role: one.spec.roleRef.name, since: one.since }) satisfies NamingBinding)
       .sort((a, b) => (a.factory ?? '').localeCompare(b.factory ?? '') || a.name.localeCompare(b.name));

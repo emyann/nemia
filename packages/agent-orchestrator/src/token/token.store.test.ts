@@ -1,13 +1,13 @@
 /**
- * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the record its
+ * A user's standing tokens in the store's keyspace: minted once under a name and a user and answered once, kept as the row its
  * digest names and never in
  * the clear, in a keyspace readable by its owner alone in a folder only its owner opens; listed by name and date, never by digest; two
  * mints of one name at once making one token and one `Conflict`; removed by name; and a token file of before the keyspace imported.
  * Refusals are asserted by their kind and exit code, never by their sentence. Who a request presenting one is, before and after its
  * removal, is `test/session-token.test.ts`'s. And the store's credential, as the daemon puts it in place at its start: the file
  * written 0600 holding a token the store keeps as the owner's under `local`; a live one left as it is; and a new one minted where the
- * file's token was retired, is another user's, or the file holds no token at all. A record filed before users says no user and is not
- * listed: `usersMoved` moves it (`users.verb.test.ts`).
+ * file's token was retired, is another user's, or the file holds no token at all. Session tokens are plain rows read by digest and paged
+ * and removed by task, and minting one moves no revision.
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -18,9 +18,9 @@ import { seamUses, sourcesUnder } from 'test-kit/debt';
 import { Effect } from 'effect';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { SESSION_SECRET } from '../filed/filed.ts';
-import { keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { acted } from '../../test/door-walks.ts';
-import { keysUnder, plantKey, recordText } from '../../testing.ts';
+import { sessionTokenTasks, standingTokenNames } from '../../testing.ts';
 import {
   credentialFile,
   credentialKeptNow,
@@ -50,21 +50,16 @@ test("a person's token is answered once, and its record holds no byte of it, in 
   const home = aStore();
   const token = mintStandingToken(home, 'laptop');
   assert.match(token, /^[A-Za-z0-9_-]{43}$/, '32 random bytes in base64url');
-  assert.deepEqual(
-    keysUnder(home, '/registry/persontokens/'),
-    [`/registry/persontokens/${tokenDigest(token)}`],
-    'one record, by its digest',
-  );
-  const text = recordText(home, `/registry/persontokens/${tokenDigest(token)}`) ?? '';
-  assert.ok(!text.includes(token), 'the record holds no byte of the token');
-  const record = JSON.parse(text) as { name: string; createdAt: string };
+  assert.deepEqual(standingTokenNames(home), ['laptop'], 'one row');
+  const record = standingTokenOf(home, tokenDigest(token));
+  assert.ok(record !== null, 'found by its digest');
+  assert.ok(!JSON.stringify(record).includes(token), 'the record holds no byte of the token');
   assert.deepEqual(Object.keys(record).sort(), ['createdAt', 'mintedBy', 'name', 'user']);
-  assert.equal((record as { user?: string }).user, 'owner');
+  assert.equal(record.user, 'owner');
   assert.equal(record.name, 'laptop');
   assert.ok(!Number.isNaN(Date.parse(record.createdAt)), 'createdAt is a date');
   assert.equal(fs.statSync(keyspaceFile(home)).mode & 0o777, 0o600, 'the keyspace is its owner alone');
   assert.equal(fs.statSync(path.dirname(keyspaceFile(home))).mode & 0o777, 0o700, 'the folder is opened by its owner alone');
-  assert.deepEqual(standingTokenOf(home, tokenDigest(token)), record, 'read again by its digest');
   assert.equal(standingTokenOf(home, tokenDigest('never-minted')), null, 'a digest the store holds no record of is none');
 });
 
@@ -73,7 +68,7 @@ test('REFUSED: a name already used is a Conflict, and a name that is no name is 
   mintStandingToken(home, 'laptop');
   refusedAs(() => mintStandingToken(home, 'laptop'), Conflict);
   for (const name of ['', ' ', '-x', 'a b', 'a/b', 'x'.repeat(64)]) refusedAs(() => mintStandingToken(home, name), Invalid);
-  assert.equal(keysUnder(home, '/registry/persontokens/').length, 1, 'only the first token was written');
+  assert.equal(standingTokenNames(home).length, 1, 'only the first token was written');
 });
 
 test('two mints of one name at once make one token, and the other is a Conflict', async () => {
@@ -93,22 +88,34 @@ test('two mints of one name at once make one token, and the other is a Conflict'
   );
 });
 
-test('a token file of before the keyspace is imported and moved aside, and is unmoved until users move it', () => {
+test('a token file of before the keyspace is imported as a row and moved aside; one that says no user stays where it is', () => {
   const home = aStore();
-  const digest = tokenDigest('an-old-token');
+  const digest = tokenDigest('a-filed-token');
+  const silent = tokenDigest('a-token-of-before-users');
   fs.mkdirSync(path.join(home, 'person-tokens'), { recursive: true });
   fs.writeFileSync(
     path.join(home, 'person-tokens', `${digest}.json`),
+    JSON.stringify({ name: 'filed', createdAt: '2026-01-01T00:00:00.000Z', user: 'ops', mintedBy: 'owner' }),
+  );
+  fs.writeFileSync(
+    path.join(home, 'person-tokens', `${silent}.json`),
     JSON.stringify({ name: 'old', createdAt: '2026-01-01T00:00:00.000Z' }),
   );
-  assert.equal(standingTokenOf(home, digest), null, 'a record that says no user is not a standing token');
-  const unmoved = Effect.runSync(Effect.flatMap(TokenDoor, (door) => door.standing.unmoved()).pipe(Effect.provide(tokenDoorAt(home))));
-  assert.deepEqual(
-    unmoved.map((record) => record.name),
-    ['old'],
-  );
-  assert.deepEqual(fs.readdirSync(path.join(home, 'person-tokens')), []);
+  assert.equal(standingTokenOf(home, digest)?.user, 'ops', 'read as a row once imported');
+  assert.equal(standingTokenOf(home, silent), null, 'a record that says no user is not a standing token');
+  assert.deepEqual(fs.readdirSync(path.join(home, 'person-tokens')), [`${silent}.json`]);
   assert.ok(fs.existsSync(path.join(home, 'imported', 'person-tokens', `${digest}.json`)));
+});
+
+test("a user's tokens are listed by the user, and no other's", () => {
+  const home = aStore();
+  mintStandingToken(home, 'laptop');
+  mintStandingToken(home, 'ops-laptop', new Date(), 'ops');
+  const listed = Effect.runSync(Effect.flatMap(TokenDoor, (door) => door.standing.list('ops')).pipe(Effect.provide(tokenDoorAt(home))));
+  assert.deepEqual(
+    listed.map((t) => t.name),
+    ['ops-laptop'],
+  );
 });
 
 test('a token minted with an expiry keeps it and reads it in milliseconds; one minted without reads as never', () => {
@@ -259,12 +266,12 @@ test('REFUSED: a file of src that uses one again', () => {
   assert.equal(seamRefusals(again).length, 1);
 });
 
-test('a session token filed before tokens said what they were minted for reads as an agent’s, in no workflow, so a live session survives a restart', async () => {
+test('a token file filed before tokens said what they were minted for is imported as an agent’s, in no workflow, so a live session survives a restart', async () => {
   const home = aStore();
   const token = 'a-session-token-filed-before-holds';
-  plantKey(
-    home,
-    `/registry/tokens/${tokenDigest(token)}`,
+  fs.mkdirSync(path.join(home, 'tokens'), { recursive: true });
+  fs.writeFileSync(
+    path.join(home, 'tokens', `${tokenDigest(token)}.json`),
     JSON.stringify({ agent: 'implement', factory: 'acme', run: 'r-1', step: 'implement', attempt: 1, task: 't-1' }),
   );
   const read = await Effect.runPromise(
@@ -286,15 +293,11 @@ test('a session token filed before tokens said what they were minted for reads a
 test('a store with no standing token reads none and keeps none', () => {
   const home = aStore();
   assert.deepEqual(standingTokens(home), []);
-  assert.deepEqual(keysUnder(home, '/registry/persontokens/'), []);
+  assert.deepEqual(standingTokenNames(home), []);
 });
 
-test('a record filed before users says no user, so it is listed by no one until usersMoved moves it', () => {
-  const home = aStore();
-  plantKey(home, `/registry/persontokens/${tokenDigest('old')}`, JSON.stringify({ name: 'old', createdAt: '2026-11-01T00:00:00.000Z' }));
-  assert.deepEqual(standingTokens(home), []);
-  assert.equal(standingTokenOf(home, tokenDigest('old')), null);
-});
+/** The store's head at the root `home`. */
+const headOf = (home: string) => Effect.runSync(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (keyspace) => keyspace.head));
 
 const filedFor = (task: string) => ({
   agent: 'implement',
@@ -310,12 +313,15 @@ const filedFor = (task: string) => ({
 test("a session's token is derived from the store's key and its task: minted twice it is one token and one record, and the key is 0600 and kept", () => {
   const home = aStore();
   const first = mintToken(home, filedFor('t-1'));
+  const head = headOf(home);
   const again = mintToken(home, filedFor('t-1'));
   assert.equal(again, first);
+  assert.equal(headOf(home), head, 'a token is a plain row: the store has no revision to move');
+  assert.equal(sessionTokenTasks(home).length, 1, 'minted twice, one row');
   assert.equal(sessionSecrets(home)(SESSION_SECRET, 't-1'), first, 'the engine is given the token the store minted, at every spawn');
   assert.notEqual(mintToken(home, filedFor('t-2')), first);
   assert.equal(readToken(home, first)?.task, 't-1');
-  assert.equal(keysUnder(home, '/registry/tokens/').length, 2);
+  assert.equal(sessionTokenTasks(home).length, 2);
   const key = path.join(home, 'session-key');
   assert.equal(fs.statSync(key).mode & 0o777, 0o600);
   const kept = fs.readFileSync(key);
@@ -355,44 +361,37 @@ const pagedOf = (home: string, after: string | null, limit: number) =>
     ),
   );
 
-/** What `tokens.remove` answers at the root `home` for `held`. */
-const removedOf = (home: string, held: readonly { digest: string; revision: number }[]) =>
+/** What `tokens.remove` answers at the root `home` for `tasks`. */
+const removedOf = (home: string, tasks: readonly string[]) =>
   Effect.runSync(
     Effect.provide(
-      Effect.flatMap(TokenDoor, (door) => door.tokens.remove(held)),
+      Effect.flatMap(TokenDoor, (door) => door.tokens.remove(tasks)),
       tokenDoorAt(home),
     ),
   );
 
-test('tokens.page answers session tokens in digest order from a cursor, with their revisions, and a record that does not decode as none', () => {
+test('tokens.page answers session tokens in task order from a cursor', () => {
   const home = aStore();
-  const digests = ['t-1', 't-2', 't-3'].map((task) => tokenDigest(mintToken(home, sessionOf(task)))).sort();
-  plantKey(home, `/registry/tokens/${'f'.repeat(64)}`, 'not a record');
+  for (const task of ['t-3', 't-1', 't-2']) mintToken(home, sessionOf(task));
   const first = pagedOf(home, null, 2);
   assert.deepEqual(
-    first.map((p) => p.digest),
-    digests.slice(0, 2),
+    first.map((p) => p.task),
+    ['t-1', 't-2'],
   );
-  assert.ok(first.every((p) => p.record !== null && p.revision > 0));
-  const rest = pagedOf(home, first[1]?.digest ?? null, 5);
+  const rest = pagedOf(home, first[1]?.task ?? null, 5);
   assert.deepEqual(
-    rest.map((p) => p.digest),
-    [digests[2], 'f'.repeat(64)],
+    rest.map((p) => p.task),
+    ['t-3'],
   );
-  assert.equal(rest[1]?.record, null, 'a record that does not decode is answered as none');
+  assert.deepEqual(pagedOf(home, 't-3', 5), [], 'past the last, none');
 });
 
-test('tokens.remove deletes each token still at the revision it was listed at, and nothing twice', () => {
+test('tokens.remove deletes the tokens of the tasks it is given, and nothing twice', () => {
   const home = aStore();
   const token = mintToken(home, sessionOf('t-1'));
-  const moved = mintToken(home, sessionOf('t-2'));
-  const listed = pagedOf(home, null, 10).map((p) => ({ digest: p.digest, revision: p.revision }));
-  const one = listed.find((p) => p.digest === tokenDigest(token));
-  const other = listed.find((p) => p.digest === tokenDigest(moved));
-  assert.ok(one !== undefined && other !== undefined);
-  plantKey(home, `/registry/tokens/${other.digest}`, JSON.stringify(sessionOf('t-2')));
-  assert.equal(removedOf(home, [one, other]), 1, 'the rewritten one is left');
+  const other = mintToken(home, sessionOf('t-2'));
+  assert.equal(removedOf(home, ['t-1', 't-9']), 1, 'a task with no token counts none');
   assert.equal(readToken(home, token), null);
-  assert.notEqual(readToken(home, moved), null, 'a token rewritten since it was listed is kept');
-  assert.equal(removedOf(home, [one]), 0, 'the second remove deletes nothing and does not fail');
+  assert.notEqual(readToken(home, other), null, 'the token of another task is kept');
+  assert.equal(removedOf(home, ['t-1']), 0, 'the second remove deletes nothing and does not fail');
 });

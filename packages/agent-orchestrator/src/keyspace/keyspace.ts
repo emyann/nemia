@@ -24,7 +24,7 @@ export type DocTable = (typeof DOC_TABLES)[number];
 export const isDocTable = (table: TableName): table is DocTable => DOC_TABLES.some((doc) => doc === table);
 
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
-export type TableName = 'files' | 'proposals' | DocTable | RunTable | RowTable;
+export type TableName = 'files' | 'proposals' | DocTable | RunTable | RowTable | AccessTable;
 
 /**
  * The cluster-scoped tables whose rows are a record's `doc` beside the columns its door reads, each written by its door's rows
@@ -35,14 +35,29 @@ export const ROW_TABLES = ['cards', 'card_tries', 'subscriptions', 'deliveries',
 /** A table of `ROW_TABLES`. */
 export type RowTable = (typeof ROW_TABLES)[number];
 
+/**
+ * The tables of access control: the roles and role bindings of a factory (namespaced) and the store-wide ones, each written by the one
+ * shared write because a watch replays them (`role.store.ts`).
+ */
+export type AccessTable = 'roles' | 'cluster_roles' | 'role_bindings' | 'cluster_role_bindings';
+
 /** The tables of a run's row and what hangs from it, whose rows are written by `runPut` and the rows beside it (`runs/rows.store.ts`). */
 export type RunTable = 'runs' | 'card_claims' | 'run_forgetting';
 
 /** The tables whose rows are in a namespace, the first segment of their key's rest; every other table's rows are cluster-scoped. */
-const NAMESPACED_TABLES: readonly TableName[] = ['files', 'proposals'];
+const NAMESPACED_TABLES: readonly TableName[] = ['files', 'proposals', 'roles', 'role_bindings'];
 
 /** Every table's name: a key names a table by a whole segment. */
-const TABLE_NAMES: readonly TableName[] = ['files', 'proposals', ...DOC_TABLES, ...ROW_TABLES];
+const TABLE_NAMES: readonly TableName[] = [
+  'files',
+  'proposals',
+  ...DOC_TABLES,
+  ...ROW_TABLES,
+  'roles',
+  'cluster_roles',
+  'role_bindings',
+  'cluster_role_bindings',
+];
 
 /**
  * The table a key or a prefix of keys belongs to, where it is under `/registry/<table>/` of a table that has moved out of Kine's.

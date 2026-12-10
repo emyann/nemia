@@ -70,7 +70,7 @@ const refusedNow = (record: UngrantedRecord, factory: string, bound: ReadonlyMap
  */
 const refusedBy = (factory: string) =>
   Effect.gen(function* () {
-    const kept = [...(yield* ungrantedOf).values()].map((entry) => entry.record);
+    const kept = yield* ungrantedOf;
     const mine = kept.filter((record) => record.factory === factory || record.request.factory === factory);
     const bound = new Map<string | null, readonly BoundGrant[]>();
     for (const factoryOf of new Set(mine.map((record) => record.request.factory))) bound.set(factoryOf, yield* boundGrantsFor(factoryOf));

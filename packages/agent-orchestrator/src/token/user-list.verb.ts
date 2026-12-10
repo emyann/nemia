@@ -11,7 +11,7 @@ import { Missing } from '../refusal/refusal.ts';
 import { builtinClusterRoleBindings } from '../role/index.ts';
 import { RoleDoor } from '../role/role.store.ts';
 import { tokenExpired } from './token.ts';
-import { TokenDoor, standingOf } from './token.store.ts';
+import { TokenDoor, standingOf, type StandingTokenFiled } from './token.store.ts';
 import { usersOf } from './user-list.ts';
 
 /** The epoch, which the creation time of a user that no token signs in reads as. */
@@ -21,19 +21,21 @@ const EPOCH = new Date(0).toISOString();
 const usersNamed = (subjects: readonly RoleSubject[]) => subjects.flatMap((s) => (s.kind === 'User' ? [s.name] : []));
 
 /**
- * The bindings, read once: the built-in ClusterRoleBindings (`system:owner` for `owner`), the written ClusterRoleBindings and the
- * RoleBindings of every factory, each with the role it grants and the users it names.
+ * The bindings that name a user, read through the subject index: the built-in ClusterRoleBindings (`system:owner` for `owner`), the
+ * written ClusterRoleBindings and the RoleBindings of every factory, each with the role it grants and the users it names. No binding that
+ * names no user, or not `user`, is read.
+ * @param user The user asked for; left out, every binding that names any user.
  */
-export const userBindings = Effect.fnUntraced(function* () {
+export const userBindings = Effect.fnUntraced(function* (user?: string) {
   const door = yield* RoleDoor;
-  const cluster = yield* door.clusterBindings.every();
-  const namespaced = yield* door.bindings.every();
+  const { bindings, clusterBindings } = yield* door.subjects.naming('User', user ?? null);
   const clusterBound = (b: { readonly spec: Pick<RoleBindingSpec, 'roleRef' | 'subjects'> }) =>
     ({ role: { kind: 'ClusterRole', name: b.spec.roleRef.name }, users: usersNamed(b.spec.subjects) }) satisfies UserBound;
+  const builtin = builtinClusterRoleBindings(EPOCH).map(clusterBound);
   return [
-    ...builtinClusterRoleBindings(EPOCH).map(clusterBound),
-    ...cluster.map(clusterBound),
-    ...namespaced.map(
+    ...(user === undefined ? builtin : builtin.filter((b) => b.users.includes(user))),
+    ...clusterBindings.map(clusterBound),
+    ...bindings.map(
       (b) =>
         ({
           role: {
@@ -48,12 +50,13 @@ export const userBindings = Effect.fnUntraced(function* () {
 });
 
 /**
- * Every user, as an object, in the order the fold gives: its tokens by name, never a token or its digest, and its roles.
+ * The users as objects that the tokens `kept` and the bindings `bound` give, in the order the fold gives: each one's tokens by name,
+ * never a token or its digest, and its roles.
+ * @param kept The standing tokens read.
+ * @param bound The bindings read.
  */
-export const usersList = Effect.gen(function* () {
+const usersFrom = (kept: readonly StandingTokenFiled[], bound: readonly UserBound[]) => {
   const now = Date.now();
-  const kept = yield* (yield* TokenDoor).standing.list();
-  const bound = yield* userBindings();
   const tokens = kept.map(
     (record) =>
       ({
@@ -82,6 +85,12 @@ export const usersList = Effect.gen(function* () {
       status,
     } satisfies User;
   });
+};
+
+/** Every user, as an object, in the order the fold gives: its tokens by name, never a token or its digest, and its roles. */
+export const usersList = Effect.gen(function* () {
+  const kept = yield* (yield* TokenDoor).standing.list();
+  return usersFrom(kept, yield* userBindings());
 });
 
 /**
@@ -90,7 +99,8 @@ export const usersList = Effect.gen(function* () {
  */
 export const userGet = (name: string) =>
   Effect.gen(function* () {
-    const found = (yield* usersList).find((user) => user.metadata.name === name);
+    const kept = yield* (yield* TokenDoor).standing.list(name);
+    const found = usersFrom(kept, yield* userBindings(name)).find((user) => user.metadata.name === name);
     if (found === undefined)
       return yield* new Missing({
         message: `no token signs in a user ${name} and no binding names it: list the users with nemia get users.`,

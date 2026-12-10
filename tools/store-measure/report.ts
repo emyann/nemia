@@ -86,7 +86,6 @@
  * numbers are the owner's to judge.
  */
 import { execFileSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -256,17 +255,14 @@ export const appOver = async (api: Api, orch: Orchestrator, place: Place, env: C
 };
 
 /**
- * A token of the owner's kept in the copy's workflows' store `wf`, as the store keeps one: its record under `person-tokens/` named by
- * its sha-256 digest. Every route of the api takes a token, so each read presents it. Written on the copy alone, before the fence is armed.
+ * A token of the owner's kept in the copy's workflows' store `wf`, as the store keeps one: a row of its standing tokens, minted by the
+ * store's own door. Every route of the api takes a token, so each read presents it. Written on the copy alone, before the fence is armed.
+ * @param wf The copy's workflows' store.
  */
-export function seatedOn(wf: string) {
-  const token = crypto.randomBytes(32).toString('base64url');
-  const dir = path.join(wf, 'person-tokens');
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const digest = crypto.createHash('sha256').update(token).digest('hex');
-  const record = { name: 'store-measure', createdAt: new Date().toISOString(), user: 'owner', mintedBy: 'owner' };
-  fs.writeFileSync(path.join(dir, `${digest}.json`), `${JSON.stringify(record)}\n`, { mode: 0o600 });
-  return token;
+export async function seatedOn(wf: string) {
+  const { credentialKept, tokenDoorAt } = await import('agent-orchestrator');
+  await Effect.runPromise(Effect.provide(credentialKept(wf), tokenDoorAt(wf)));
+  return fs.readFileSync(path.join(wf, 'credential'), 'utf8').trim();
 }
 
 /** `GET url` of `app` under the person's `token`, its body read as JSON; thrown where it is not a 200. */
@@ -648,7 +644,7 @@ const cardReads = async (
 /** The measure on the copy at `root`: `wf`, the workflows' store, and `ae`, the runtime's. */
 async function measure(asked: Asked, root: string, fence: Fence) {
   const { wf, env } = copyEnvOf(root);
-  const token = seatedOn(wf);
+  const token = await seatedOn(wf);
   const get = (app: App, url: string) => getJson(app, url, token);
   fence.arm('read');
   const orch = await import('agent-orchestrator');

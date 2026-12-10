@@ -138,7 +138,7 @@ export const NO_TOKEN = { 'x-harness-token': 'none' } as const;
 
 /**
  * `PERSON_TOKEN` kept in the store `home`, as the record a standing token the person minted is kept by
- * (`/registry/persontokens/<digest>`), so an app over a store of a test's own takes it too: dropped as the file of before
+ * (a row of `standing_tokens`), so an app over a store of a test's own takes it too: dropped as the file of before
  * (`person-tokens/<digest>.json`) and read once through the Token door, whose import takes it up now rather than in a test. Idempotent.
  * @param home The store's root folder.
  */

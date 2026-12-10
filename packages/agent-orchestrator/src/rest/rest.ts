@@ -13,7 +13,7 @@
  */
 import type { Run } from '../record/record.ts';
 import { holdOf } from '../wait-point/wait-point.ts';
-import { asksPrefix, runKey, runMarkKey, saidPrefix } from '../runs/run-keys.ts';
+import type { RunPart } from '../../contracts/run-write.contract.ts';
 import type { Assessment } from '../tick/assess.ts';
 import type { Informed } from '../../contracts/informed.contract.ts';
 import type { HoldKeepsOut } from '../../contracts/rest-hold.contract.ts';
@@ -164,20 +164,20 @@ type RunInput = keyof typeof RUN_INPUTS;
 export type InputsWatchedBy<W extends Watch> = { [K in RunInput]: (typeof RUN_INPUTS)[K] extends W ? K : never }[RunInput];
 
 /**
- * The key each stamped input sits at in the keyspace, a run's id written `<id>`: its record, its asks and each marker a person keeps
- * beside it (`run-keys.ts`). The store's stamp is the revisions of these keys, so a marker written or removed moves its run's stamp.
+ * The part of a run's row each stamped input is written as: its record, its asks and each marker a person keeps beside it. The store's
+ * stamp moves when the write of that part does (`runWriteMoves`), so a marker written or removed moves its run's stamp.
  */
-export const STAMPED_KEYS: Readonly<Record<InputsWatchedBy<'stamp'>, string>> = {
-  record: runKey('<id>'),
-  cancelled: runMarkKey('<id>', 'cancelled'),
-  pruned: runMarkKey('<id>', 'pruned'),
-  hold: runMarkKey('<id>', 'hold'),
-  unheld: runMarkKey('<id>', 'unheld'),
-  assignee: runMarkKey('<id>', 'assignee'),
-  unassigned: runMarkKey('<id>', 'unassigned'),
-  labels: runMarkKey('<id>', 'labels'),
-  said: saidPrefix('<id>'),
-  refresh: runMarkKey('<id>', 'refresh'),
-  released: runMarkKey('<id>', 'released'),
-  asks: asksPrefix('<id>'),
+export const STAMPED_PARTS: Readonly<Record<InputsWatchedBy<'stamp'>, RunPart>> = {
+  record: 'record',
+  cancelled: 'cancelled',
+  pruned: 'pruned',
+  hold: 'hold',
+  unheld: 'unheld',
+  assignee: 'assignee',
+  unassigned: 'unassigned',
+  labels: 'labels',
+  said: 'said',
+  refresh: 'refresh',
+  released: 'released',
+  asks: 'ask',
 };

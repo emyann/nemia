@@ -244,7 +244,7 @@ export default {
       );
     const took = (await response.json()) as { try?: unknown; at?: unknown; message?: unknown; file?: unknown };
     const file = `approve-${gated}-1`;
-    if (took.try !== 1 || typeof took.at !== 'string' || took.message !== GATED.words || took.file !== `/registry/asks/${id}/${file}`) {
+    if (took.try !== 1 || typeof took.at !== 'string' || took.message !== GATED.words || took.file !== `runs/${id}/asks/${file}`) {
       throw new Refused(
         `the api answers with the try approved, when, the words and the approval's key — it answered ${JSON.stringify(took)}`,
       );

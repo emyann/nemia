@@ -14,7 +14,7 @@
  */
 import { secretsStandIn } from './promised.ts';
 import { forgettingText, runRecord, runsNow } from '../testing.ts';
-import { runForgettingKey } from '../src/runs/run-keys.ts';
+import { runPartNamed } from '../src/runs/run-names.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -172,7 +172,7 @@ const finished = async () => {
   return { run, tasks };
 };
 
-const markerOf = (id: string) => runForgettingKey(id);
+const markerOf = (id: string) => runPartNamed(id, 'forgetting');
 
 /** Whether the marker `nemia delete runs` keeps of the run `id` stands. */
 const stands = (id: string) => forgettingText(ROOT, id) !== undefined;

@@ -37,7 +37,7 @@ const said = (verb: string) => (verb === 'rm' ? 'nemia delete runs' : `nemia ${v
  * Why `nemia delete runs` — or `nemia prune`, `nemia hold`, or a `read` of a run's record by `command`, the `verb` — will not
  * take this as a run's
  * id — or null. Pure, and asked before
- * anything is read. A run's id names records of the keyspace — `/registry/runs/<id>`, its marks under `/registry/runmarks/<id>/` — and
+ * anything is read. A run's id names its row and the rows that hang from it, and
  * directories under `WF_ROOT` — `runs/<id>/`, `worktrees/<id>/` — so only what `runId` mints is taken: lowercase letters, digits and
  * dashes,
  * starting with a letter or a digit. With a dot, `r-xyz.json` — what `ls runs/` gives — names `runs/r-xyz.json` as a run's directory, which

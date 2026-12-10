@@ -24,7 +24,7 @@ import { plainEngine } from '../../test/promised.ts';
 import { statsRun } from './stats.verb.ts';
 import { runStatsHeld, runStatsHeldOf, runStatsWritten } from './run-stats.store.ts';
 import { parseSelectors } from '../watch/selector.ts';
-import { recordedOnce, statsOwed, statsRecorded } from './recording.verb.ts';
+import { recordedOnce, statsOwed, statsRecorded, swept } from './recording.verb.ts';
 import { RUN_STATS_VERSION, STATS_LEAVING } from './run-stats.ts';
 import { RUN_STATS_MIGRATIONS, statsMigrated } from './migrations.verb.ts';
 import { RunDoor } from '../runs/runs.store.ts';
@@ -248,6 +248,7 @@ describe('A store of before: the recording writes each run once, and the stats r
     assert.deepEqual(viewedRuns(), []);
     assert.deepEqual({ a: textOf('s-a'), b: textOf('s-b') }, before);
     assert.notDeepStrictEqual(byLabel, byWorkflow, 'the label takes fewer runs than the workflow');
+    assert.equal(byLabel.all.total.tries, 1, "the selector takes the labelled run's one try and no other's");
   });
   s.test("a sweep over the relabelled run reads no journal: its facts' stamp holds, and it is tried at its full stamp", async () => {
     const tried = new Map<string, string>();
@@ -375,6 +376,16 @@ describe('A store of before: the recording writes each run once, and the stats r
     await sweep([['s-owed', true]], new Map());
     assert.deepEqual(await runWith(e, rooted(statsOwed())), []);
     viewedRuns();
+  });
+  s.test('the recording tries an owed run the working set does not hold, once, and asks of it no more', async () => {
+    await aRun('s-owed-two', 7);
+    const pending = new Set(['s-owed-two']);
+    const owedTried = new Map<string, string>();
+    assert.equal(await runWith(e, rooted(swept(() => [], new Map(), pending, owedTried))), 1);
+    assert.deepEqual(viewedRuns(), ['s-owed-two']);
+    assert.equal((await recorded()).includes('s-owed-two'), true);
+    assert.equal(pending.size, 0, 'a run tried is no longer owed');
+    assert.equal(await runWith(e, rooted(swept(() => [], new Map(), pending, owedTried))), 0);
   });
   s.test('a record of the former shape is brought to the current one at start, with no journal read', async () => {
     const kept = JSON.parse(textOf('s-a'));

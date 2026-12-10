@@ -112,10 +112,37 @@ export const statsRecorded = Effect.fn('statsRecorded')(function* () {
 });
 
 /**
- * The recording, for as long as the daemon runs: a sweep (`recordedOnce`) over the runs the working set holds at rest, woken when a run
+ * One sweep of the recording: the runs the working set holds at rest (`recordedOnce`), then, in what room is left of `RECORD_A_SWEEP`,
+ * the runs still `pending` that the working set does not hold, each taken out of `pending` once it is tried. Answers how many runs it
+ * tried.
+ * @param answers What the working set holds of each run, read again at each sweep.
+ * @param tried The stamp each run of the working set was last tried at, by id.
+ * @param pending The finished runs the daemon owed a record at its start, by id, which a sweep empties as it tries each.
+ * @param owedTried The stamp each owed run was last tried at, by id.
+ * @param settled Where the sweep says it tried a run of the working set's stats; none where nothing reads it.
+ */
+export const swept = Effect.fn('swept')(function* (
+  answers: () => readonly Answered[],
+  tried: Map<string, string>,
+  pending: Set<string>,
+  owedTried: Map<string, string>,
+  settled?: PubSub.PubSub<string>,
+) {
+  const working = new Map(answers().flatMap((a) => (a.feed.atRest === true ? [[a.run.id, runEnded(a.status)] as const] : [])));
+  const read = yield* recordedOnce(working, tried);
+  if (settled) yield* Effect.forEach(read, (id) => PubSub.publish(settled, id), { discard: true });
+  const room = RECORD_A_SWEEP - read.length;
+  const owed = new Map([...pending].filter((id) => !working.has(id)).map((id) => [id, true] as const));
+  const rest = room > 0 ? yield* recordedOnce(owed, owedTried, room) : [];
+  for (const id of rest) pending.delete(id);
+  return read.length + rest.length;
+});
+
+/**
+ * The recording, for as long as the daemon runs: a sweep (`swept`) over the runs the working set holds at rest, woken when a run
  * reaches finished (`finished`), and again after `RECORD_EVERY`, and at once again where a sweep read as many runs as it takes. Each run
  * it read is said to `settled`, which the run controller reads to let the run leave the working set. The runs the daemon owed at its start
- * (`owed`, `statsOwed`) are tried in what room each sweep leaves, each once.
+ * (`owed`, `statsOwed`) are tried in what room each sweep leaves, each once, and no longer asked of once tried.
  * @param answers What the working set holds of each run, read again at each sweep.
  * @param tried The stamp each run was last tried at, by id: the working set's, which a run leaving it takes its entry out of.
  * @param finished Where the daemon says a run reached finished; none where the sweep runs on its timer alone.
@@ -129,25 +156,12 @@ export const recording = (
   settled?: PubSub.PubSub<string>,
   owed: readonly string[] = [],
 ) => {
+  const pending = new Set(owed);
   const owedTried = new Map<string, string>();
-  return paced(
-    () =>
-      Effect.gen(function* () {
-        const working = new Map(answers().flatMap((a) => (a.feed.atRest === true ? [[a.run.id, runEnded(a.status)] as const] : [])));
-        const read = yield* recordedOnce(working, tried);
-        if (settled) yield* Effect.forEach(read, (id) => PubSub.publish(settled, id), { discard: true });
-        const room = RECORD_A_SWEEP - read.length;
-        const rest =
-          room > 0
-            ? yield* recordedOnce(new Map(owed.filter((id) => !working.has(id)).map((id) => [id, true] as const)), owedTried, room)
-            : [];
-        return read.length + rest.length;
-      }),
-    {
-      every: RECORD_EVERY,
-      again: (read) => read >= RECORD_A_SWEEP,
-      words: 'The stats of finished runs could not be recorded this sweep',
-      ...(finished ? { wakes: { hub: finished, under: [''] } } : {}),
-    },
-  );
+  return paced(() => swept(answers, tried, pending, owedTried, settled), {
+    every: RECORD_EVERY,
+    again: (read) => read >= RECORD_A_SWEEP,
+    words: 'The stats of finished runs could not be recorded this sweep',
+    ...(finished ? { wakes: { hub: finished, under: [''] } } : {}),
+  });
 };

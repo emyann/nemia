@@ -66,7 +66,8 @@ const rerecorded = Effect.fnUntraced(function* (id: string) {
 /**
  * The record `id` holds, brought through each migration `migrationsDue` names for its version, each stamping the version it brings it to,
  * and written at the revision read (or deleted where a migration answers null): what became of it, `current` where it needed none, `newer`
- * where it is of a newer version than any known, `unread` where its text is no record of any version.
+ * where it is of a newer version than any known, `unread` where its text is no record of any version, `refused` where its write was
+ * not made (raced, forgotten meanwhile, or over a record's ceiling).
  * @param migrations The migrations by the shape each brings a record to.
  * @param known The shapes `migrations` bring a record to, ascending.
  * @param id The run's id.
@@ -90,7 +91,7 @@ const migratedOne = Effect.fnUntraced(function* (
     record = next === null ? null : { ...next, version: shape };
   }
   const wrote = yield* runStatsWritten(id, record as RunStatsRecord | null, held);
-  if (!wrote) return 'current' as const;
+  if (!wrote) return 'refused' as const;
   return record === null ? ('deleted' as const) : ('migrated' as const);
 });
 
@@ -106,11 +107,11 @@ export const statsMigrated = Effect.fn('statsMigrated')(function* (
   const known = Object.keys(migrations)
     .map(Number)
     .sort((a, b) => a - b);
-  const counts = { migrated: 0, deleted: 0, newer: 0, unread: 0, current: 0 };
+  const counts = { migrated: 0, deleted: 0, newer: 0, unread: 0, refused: 0, current: 0 };
   for (const id of yield* runStatsIds()) counts[yield* migratedOne(migrations, known, id)] += 1;
-  if (counts.migrated + counts.deleted + counts.newer + counts.unread > 0)
+  if (counts.migrated + counts.deleted + counts.newer + counts.unread + counts.refused > 0)
     yield* Effect.logInfo(
-      `stats records: ${counts.migrated} brought to the current shape, ${counts.deleted} deleted, ${counts.newer} of a newer shape left, ${counts.unread} unreadable left`,
+      `stats records: ${counts.migrated} brought to the current shape, ${counts.deleted} deleted, ${counts.newer} of a newer shape left, ${counts.unread} unreadable left, ${counts.refused} not written (left as they were, owed to the next start)`,
     );
   return counts.migrated + counts.deleted;
 });

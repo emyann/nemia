@@ -39,11 +39,11 @@ const QUERY_KEYS: Record<QueryKey, keyof StatsAsked> = {
  *   (`total`) and on each of its `days`: an array's items, a number's value, or the items whose boolean flag is true; `sum` is null,
  *   never 0, on a day no closeout of the step measured it. Each group carries its `marks`: the days a run froze a step, an agent or a
  *   rendered skill that differs from the run of the same factory and workflow folder before it. A query the
- *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. A run whose tasks have all settled is answered from its
- *   stats record while the stamp of its files stands, and read from its journals too under `WF_VERIFY_REST=1`; the request writes the
- *   records it finds missing. `?selector=`, given again for another, keeps the facts of the runs one of them takes by their labels, as
- *   `nemia stats -l` keeps them (OR across repeats, each run's whole map read as `GET /api/runs` reads it, off the labels its stats
- *   record keeps); a selector the package's grammar refuses is a 422 naming the key or the clause.
+ *   package refuses (`statsQueryOf`) is a 422 naming the key and what it takes. Each run is answered from its stats
+ *   record, which the daemon's recording wrote when the run came to rest: the request opens no journal and writes nothing, and a run
+ *   with no record of the current shape is not counted yet. `?selector=`, given again for another, keeps the facts of the runs one of
+ *   them takes by their labels, as `nemia stats -l` keeps them (OR across repeats, each run's whole map read as `GET /api/runs` reads
+ *   it, the labels read where they live); a selector the package's grammar refuses is a 422 naming the key or the clause.
  * @param query The request's query: the days, the key to go by, and the values each fact is kept by.
  */
 export async function statsOf(query: StatsAsked, { memo, inRequest }: Served) {

@@ -16,8 +16,9 @@
  *   read of git, a write outside the copy and a signal (`installFence`). What the pass files lands in the copy's journals and goes no
  *   further.
  * - `runList`, `stats`: `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
- *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `stats` only reads the records the daemon's recording wrote
- *   (`/registry/runstats/`), and opens no journal; the header gives their number and size. `runListHundred`:
+ *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the daemon's recording of every
+ *   run's stats on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads the
+ *   records it wrote (`/registry/runstats/`) and opens no journal; the header gives their number and size. `runListHundred`:
  *   `GET /api/runs?limit=100`, the same
  *   way, the page the list answered by default before it answered 20, so a `--compare` against a baseline before tells the page's cut
  *   from the item's.
@@ -643,7 +644,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     runList: await overApps(fresh, (app) => get(app, '/api/runs'), repeat),
     runListHundred: await overApps(fresh, (app) => get(app, '/api/runs?limit=100'), repeat),
     runSummaries: await overApps(fresh, (app) => get(app, '/api/runs?fieldSelector=status.state!%3Dfinished'), repeat),
-    ...(await statsReads(fresh, get, repeat)),
+    ...(await statsReads(fresh, get, repeat, () => statsRecordingMeasured(orch, place, fence, env))),
     finishedRun: await objectOf(finishedRun),
     openRun: await objectOf(openRun),
     ...(await stepReads(fresh, get, finishedRun ?? openRun, repeat)),
@@ -695,8 +696,31 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   };
 }
 
+/**
+ * The daemon's recording of every run's stats on the copy (`statsRecorded`), over an engine that reads the journals as a pass does: the
+ * cold call is the one journal walk the stats now cost, which writes each finished run's record; the warm call, with each record standing,
+ * walks none.
+ * @param orch The orchestrator's entry.
+ * @param place The place the copy is read through.
+ * @param fence The fence armed while it runs.
+ * @param env The copy's environment.
+ */
+async function statsRecordingMeasured(orch: Orchestrator, place: Place, fence: Fence, env: CopyEnv) {
+  const program = orch.statsRecorded().pipe(Effect.provide(Layer.merge(orch.PlaceService.layer(place), orch.storeConfigLayer(env))));
+  const recorded = () => orch.runWith(passEngine(orch.engine(env), fence), program);
+  const cold = await timed(recorded);
+  const warm = await timed(recorded);
+  return { cold, warm } satisfies Measured;
+}
+
 /** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
-const statsReads = async (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => ({
+const statsReads = async (
+  fresh: () => Promise<Built>,
+  get: (app: App, url: string) => Promise<unknown>,
+  repeat: number,
+  recorded: () => Promise<Measured>,
+) => ({
+  statsRecording: await recorded(),
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
 });
 

@@ -221,7 +221,7 @@ export const factsRead = Effect.fnUntraced(function* (e: Engine, run: Run, said:
 
 /**
  * A run's record with its merge read again now, off the tick's last reading of its branches (`mergedRun`): a person's merge writes no
- * record of the run. Null where the run or its frozen steps do not read, and it is read from its journals.
+ * record of the run. Null where the run or its frozen steps do not read, and the record is then answered as it stands.
  */
 const mergedNow = Effect.fnUntraced(function* (id: string, record: RunStatsRecord, git: BranchReader) {
   const read = yield* Effect.result((yield* RunDoor).runs.read(RunId.read(id)));

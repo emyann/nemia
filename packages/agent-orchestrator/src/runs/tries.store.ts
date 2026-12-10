@@ -7,7 +7,7 @@
 import { Effect } from 'effect';
 import type { KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Run, SpentRows } from '../record/record.ts';
-import { filedDue, filedOf } from '../stats/try-rows.ts';
+import { filedDue, filedOf } from '../stats/index.ts';
 
 /**
  * The tries and checks `run`'s record names that the tables hold no row of, or hold under another task, written in `tx`: a try's row with

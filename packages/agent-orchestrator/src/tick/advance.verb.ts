@@ -199,6 +199,7 @@ export const advancePass = Effect.fn('advancePass')(
     const lift = yield* liftHold(e, run, parents);
     const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);
     const { ran, settled, marked, timed } = yield* marksOf(e, run, reads, assessed.status);
+    const rows = yield* rowsDue(e, ran, { views: reads.views, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
     const closer = closerOf(e, reads.views);
     const closeNotes = yield* closeHeldOpen(ran, reads, closer);
     const admission = yield* admit(e, ran, slot, reads, assessed, parents);
@@ -232,7 +233,6 @@ export const advancePass = Effect.fn('advancePass')(
     const filed = yield* fileReady(f, { ready: due.ready, send: assessed.send }, admission.starting);
     const heldFirst = yield* holdFirst(f, admission.held, assessed.ready);
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
-    const rows = yield* rowsDue(e, ran, { views: reads.views, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       Boolean(tips || heldFirst || handed.marked || lacking.read || marked.length || timed) ||

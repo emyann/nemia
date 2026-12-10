@@ -2,3 +2,5 @@
 export { keysOf, statsQueryOf, ungrantedRowsOf } from './stats.ts';
 export type { QueryKey, RunFact, RunKeys, Stats, StatsQuery, TryFact } from './stats.ts';
 export { skillsOfferedOf } from './discipline.ts';
+export type { RunFrozen } from './marks.ts';
+export { checkRowsOf, filedDue, filedOf, runFactsRowOf, tryRowOf } from './try-rows.ts';

@@ -13,9 +13,7 @@ import { Effect, Option, Schema } from 'effect';
 import { isObject } from 'effect/Predicate';
 import { Conflict } from '../refusal/refusal.ts';
 import { KeyRefused, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
-import type { RunFrozen } from '../stats/marks.ts';
-import type { RunFact, TryFact } from '../stats/stats.ts';
-import { checkRowsOf, runFactsRowOf, tryRowOf } from '../stats/try-rows.ts';
+import { checkRowsOf, runFactsRowOf, tryRowOf, type RunFact, type RunFrozen, type TryFact } from '../stats/index.ts';
 import { runRow } from './rows.store.ts';
 import { RUNSTATS_PREFIX } from './run-keys.ts';
 

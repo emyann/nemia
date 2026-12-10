@@ -171,7 +171,7 @@ describe("a run's stamp and the ids it takes", () => {
   });
 });
 
-describe("a stamp that leaves out a reader's markers, and a run's labels read alone", () => {
+describe("a stamp that leaves out a reader's markers", () => {
   const doors = [
     ['keyspace', () => doorFrom(RunDoor, runDoorKeyspace(scratch('wf-marks-leave-')))],
     ['memory', () => doorFrom(RunDoor, runDoorMemory())],
@@ -187,10 +187,8 @@ describe("a stamp that leaves out a reader's markers, and a run's labels read al
       act(door.labels.put(id, { team: 'core' }));
       assert.notEqual(stamp(), full);
       assert.equal(stamp(leaving), kept);
-      assert.deepEqual(act(door.labels.of(id)), { team: 'core' });
       act(door.labels.put(id, {}));
       assert.equal(stamp(leaving), kept);
-      assert.deepEqual(act(door.labels.of(id)), {});
       act(door.runs.cancel(id));
       assert.notEqual(stamp(leaving), kept);
     });

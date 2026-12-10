@@ -1030,6 +1030,7 @@ const PINNED: Record<string, string[]> = {
     'dropSessionToken',
     'dropStandingToken',
     'dropUngranted',
+    'sessionTokenRows',
     'sessionTokenTasks',
     'standingTokenNames',
     'ungrantedCount',

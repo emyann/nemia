@@ -13,17 +13,11 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
-<<<<<<< HEAD
- * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
- * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries`, `catalogs`, `roles`, `cluster_roles`,
- * `role_bindings` and `cluster_role_bindings`, with `proposal_objects`, `card_files` and `binding_subjects` hanging from them, each row
-=======
  * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files
  * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds
- * that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
- * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
- * `card_files` hanging from them, each row
->>>>>>> main-worktree/HEAD
+ * that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`, `card_claims`, `run_forgetting`, `cards`, `card_tries`,
+ * `subscriptions`, `deliveries`, `catalogs`, `roles`, `cluster_roles`, `role_bindings` and `cluster_role_bindings`, with
+ * `proposal_objects`, `card_files` and `binding_subjects` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -321,14 +315,8 @@ type TableChange = {
   readonly was: string | null;
 };
 
-/** A kind's watch answer: the rows of its prefixes (each tagged by it) and the change log's rows after the revision, or why not. */
-type SinceKind =
-  | {
-      readonly changes: readonly (KeyChange & { readonly prefix: string })[];
-      readonly tableChanges: readonly TableChange[];
-      readonly head: number;
-    }
-  | { readonly refused: 'gone' | 'ahead' };
+/** A kind's watch answer: the change log's rows after the revision, or why not. */
+type SinceKind = { readonly tableChanges: readonly TableChange[]; readonly head: number } | { readonly refused: 'gone' | 'ahead' };
 
 /** The keyspace of one file, each method an Effect; `settings` its connection's journal mode and synchronous level, as SQLite says. */
 export type Keyspace = {
@@ -352,13 +340,13 @@ export type Keyspace = {
   readonly within: <A, E>(body: (tx: KeyTxn) => Effect.Effect<A, E>) => Effect.Effect<A, E | KeyRefused>;
   readonly since: (revision: number, prefix: string) => Effect.Effect<Since>;
   /**
-   * What a watch of a kind from `revision` replays, read in one transaction at one head: the rows under each of `prefixes` and the change
+   * What a watch of a kind from `revision` replays, read in one transaction at one head: the change
    * log's rows of `tables`, where `startOf` (given the revision, the compacted one, the revision the tables moved at and the head) says it
    * starts.
    */
   readonly sinceKind: (
     revision: number,
-    sources: { readonly prefixes: readonly string[]; readonly tables: readonly TableName[] },
+    sources: { readonly tables: readonly TableName[] },
     startOf: (
       from: number,
       compacted: number,
@@ -372,7 +360,6 @@ export type Keyspace = {
   readonly tableRevision: (table: TableName, namespace: string, name: string) => Effect.Effect<number>;
   /** Reads of the rows of the tables, outside a transaction. */
   readonly rows: Pick<KeyRows, 'all'>;
-  readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
   readonly compact: (windowMs: number, now: number) => Effect.Effect<number>;
   /** The revision the store has compacted up to, 0 for a store that never was. */
   readonly compacted: Effect.Effect<number>;
@@ -544,27 +531,6 @@ const revisionsUnder = (prefix: string, deleted = false) =>
     return new Map(rows.map((row) => [row.name, row.id]));
   });
 
-/**
- * The value each key under `prefix` that changed after `revision` held as of it: its latest row at or before `revision`, left out where
- * that row deletes it or the key had none, so a key made after `revision` is no entry. A row stays until compaction, as Kine keeps it.
- * @param revision The revision the values are read as of.
- * @param prefix The prefix of the keys.
- */
-const valuesBefore = (revision: number, prefix: string) =>
-  Effect.gen(function* () {
-    yield* kineOnly(prefix);
-    const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql<{
-      readonly name: string;
-      readonly deleted: number;
-      readonly value: Row['value'];
-    }>`SELECT kv.name, kv.deleted, kv.value FROM kine AS kv
-      JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.id <= ${revision} AND mkv.name >= ${prefix} AND mkv.name < ${pastPrefix(prefix)} GROUP BY mkv.name) AS maxkv
-      ON maxkv.id = kv.id
-      WHERE kv.name IN (SELECT ckv.name FROM kine AS ckv WHERE ckv.id > ${revision} AND ckv.name >= ${prefix} AND ckv.name < ${pastPrefix(prefix)})`;
-    return new Map(rows.filter((row) => row.deleted === 0).map((row) => [row.name, textOf(row.value)]));
-  });
-
 /** The connection's journal mode and synchronous level, as SQLite says them. */
 const settingsNow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -633,7 +599,7 @@ const loader = Effect.gen(function* () {
 /** Where a kind's watch starts and what it replays, read in the transaction the caller is in: see `Keyspace.sinceKind`. */
 const kindSince = (
   revision: number,
-  sources: { readonly prefixes: readonly string[]; readonly tables: readonly TableName[] },
+  sources: { readonly tables: readonly TableName[] },
   startOf: (
     from: number,
     compacted: number,
@@ -650,13 +616,6 @@ const kindSince = (
     );
     const start = startOf(revision, yield* compactedNow, moved[0]?.revision ?? 0, head);
     if ('refused' in start) return { refused: start.refused } satisfies SinceKind;
-    const changes: (KeyChange & { readonly prefix: string })[] = [];
-    for (const prefix of sources.prefixes) {
-      yield* kineOnly(prefix);
-      const rows = yield* sql<Row>`SELECT id, name, deleted, create_revision, value FROM kine
-                WHERE id > ${start.replayAfter} AND name >= ${prefix} AND name < ${pastPrefix(prefix)} ORDER BY id`;
-      for (const row of rows) changes.push({ ...recordOf(row), deleted: row.deleted !== 0, prefix });
-    }
     const tableChanges: TableChange[] = [];
     if (sources.tables.length > 0) {
       const logged = yield* sql.unsafe<{
@@ -683,7 +642,7 @@ const kindSince = (
           was: row.was,
         });
     }
-    return { changes, tableChanges, head } satisfies SinceKind;
+    return { tableChanges, head } satisfies SinceKind;
   });
 
 /** The highest revision of the row of `table` at (`namespace`, `name`), live or in the change log, 0 where neither holds it. */
@@ -916,7 +875,6 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
     tableRevisions: (table) => read(revisionsOfTable(table)),
     tableRevision: (table, namespace, name) => read(revisionOfRow(table, namespace, name)),
     rows: { all: (text, params) => Effect.withTracerEnabled(rowsOver(client).all(text, params), false) },
-    before: (revision, prefix) => read(valuesBefore(revision, prefix)),
     compact: (windowMs, now) =>
       Effect.orDie(
         inTxn(

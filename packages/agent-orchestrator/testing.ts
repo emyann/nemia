@@ -1284,7 +1284,14 @@ export const dropSessionToken = (root: string, token: string) =>
   Effect.runSync(keyspaceNow(root).within((tx) => tx.rows.run('DELETE FROM session_tokens WHERE digest = ?', [tokenDigest(token)])));
 
 /**
- * The tasks of the session tokens the store `root` holds, sorted: what a test reads of which tokens the sweep left.
+ * Every row of the session tokens the store `root` holds, as its columns: what a test reads of what the table keeps.
+ * @param root The store's root folder.
+ */
+export const sessionTokenRows = (root: string) =>
+  Effect.runSync(keyspaceNow(root).rows.all<Record<string, unknown>>('SELECT * FROM session_tokens'));
+
+/**
+ * The tasks of the session tokens the store `root` keeps, sorted.
  * @param root The store's root folder.
  */
 export const sessionTokenTasks = (root: string) =>

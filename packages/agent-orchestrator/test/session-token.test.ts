@@ -9,7 +9,7 @@
  *
  * Its store is its own at `ROOT`, given as `ENV`.
  */
-import { dropSessionToken, runRecord } from '../testing.ts';
+import { dropSessionToken, runRecord, sessionTokenRows } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -103,8 +103,10 @@ describe('a step is filed a session token, which names its agent while its try i
       attempt: 1,
       task: `${id}-implement`,
     });
-    assert.ok(!JSON.stringify(kept).includes(token), 'the row holds no byte of the token');
-    assert.notEqual(tokenDigest(token), token);
+    const rows = sessionTokenRows(ROOT);
+    assert.ok(rows.length > 0);
+    assert.ok(!JSON.stringify(rows).includes(token), 'no column of the table holds a byte of the token');
+    assert.ok(rows.some((row) => row.digest === tokenDigest(token)));
   });
   s.test('a request presenting it is the agent of its step, in its factory and run', async () => {
     const caller = await callerBy(token);

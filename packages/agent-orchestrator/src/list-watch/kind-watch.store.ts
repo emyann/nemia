@@ -28,8 +28,8 @@ export const tablesOf = (kind: WatchedKind) => [...new Set(WATCHED_KINDS[kind].f
 export const keyspaceReplay = Effect.fn('keyspaceReplay')(function* (kind: WatchedKind, after: number) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const since = yield* keyspace.sinceKind(after, { prefixes: [], tables: tablesOf(kind) }, kindWatchStart);
-  if (!('changes' in since)) {
+  const since = yield* keyspace.sinceKind(after, { tables: tablesOf(kind) }, kindWatchStart);
+  if (!('tableChanges' in since)) {
     const refused: KindReplay = { refused: since.refused };
     return refused;
   }

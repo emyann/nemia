@@ -1051,7 +1051,7 @@
     },
     {
       "term": "Audit door",
-      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of `db/audit.db`: one entry for each request the api took that wrote, kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
+      "meaning": "the one writer of the record of writes, the rows of the `audit_events` table of the store's audit database: one entry for each request the api took that wrote, kept 30 days and swept by the tick, read by who made it and since when (`AuditDoor`, `packages/agent-orchestrator/src/audit/audit.store.ts`).",
       "type": "AuditDoor"
     },
     {

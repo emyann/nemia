@@ -1,22 +1,23 @@
 /**
- * `node approve.ts --github <true|false> --command "<command>"` — what the approve-candidates node of `build` and `quick` runs after review has
- * passed and before the landing: it has the repository's own command approve the candidates review named, commits what the command
- * changed, and, on GitHub, pushes the commit through `pull-request.ts branch` so the condition `ci` judges it. It runs with no session,
- * in the workspace of its first parent, told that parent's closeout (`WF_CLOSEOUT`) and the file it answers in (`WF_ANSWER`).
+ * `node approve.ts --github <true|false> --command "<command>"` — what the approve-candidates node of `build` and `quick` runs
+ * after review has passed and before the landing: it has the repository's own command approve the candidates review named,
+ * commits what the command changed, and, on GitHub, pushes the commit through `pull-request.ts branch` so the condition `ci`
+ * judges it. It runs with no session, in the workspace of its first parent, told that parent's closeout (`WF_CLOSEOUT`) and the
+ * file it answers in (`WF_ANSWER`).
  *
- * A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a snapshot), which
- * the step may not write over. Review's closeout names each it approves, `output.approved[].candidate`, a path from the workspace's root.
- * The command is the factory's `approveCommand`, run through the shell with each of those paths single-quoted after it, and run even
- * where review named none, so a candidate left unnamed is refused by it. Where it exits non-zero this exits 1: the node fails and the run
- * waits on a person. Where it changes nothing, nothing is committed.
+ * A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a
+ * snapshot), which the step may not write over. Review's closeout names each it approves, `output.approved[].candidate`, a path
+ * from the workspace's root. The command is the factory's `approveCommand`, run through the shell with each of those paths
+ * single-quoted after it, and run even where review named none, so a candidate left unnamed is refused by it. Where it exits
+ * non-zero this exits 1: the node fails and the run waits on a person. Where it changes nothing, nothing is committed.
  *
- * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the paths in
- * its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file, so the pull request
- * the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing takes the branch from the checkout.
- * It answers `{ "approved": [<paths>] }`.
+ * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
+ * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file,
+ * so the pull request the implement step opened holds the commit; with `--github false` nothing is pushed, and the landing
+ * takes the branch from the checkout. It answers `{ "approved": [<paths>] }`.
  *
- * Refuses, exit 78 (`PERSONS_EXIT`), a try of the step answers nothing for: a workspace with uncommitted changes, which the command would
- * commit as its own; and a closeout that is not there or not JSON.
+ * Refuses, exit 78 (`PERSONS_EXIT`), a try of the step answers nothing for: a workspace with uncommitted changes, which the
+ * command would commit as its own; and a closeout that is not there or not JSON.
  */
 import fs from 'node:fs';
 import path from 'node:path';

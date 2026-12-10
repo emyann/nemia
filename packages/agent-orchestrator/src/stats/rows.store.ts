@@ -1,8 +1,8 @@
 /**
  * The stats' and the costs' one reader of a run's rows (`tries`, `checks`, `run_facts`, migration `0009_tries`) in the keyspace of the
- * store
- * `StoreRoot` names, and the pass's read of what the rows of one run hold. It only reads: no journal is opened and nothing is written.
- * A run's facts come back as `statsOf` takes them (`factsOfRows`); only a run whose `run_facts` row is there, one that is over, counts.
+ * store `StoreRoot` names, and the pass's read of what the rows of one run hold. It only reads: no journal is opened and nothing is
+ * written. A run's facts come back as `statsOf` takes them (`factsOfRows`); only a run whose `run_facts` row is there, one that is over,
+ * counts.
  */
 import { Effect, Schema } from 'effect';
 import { StoreRoot } from '../config/root.store.ts';
@@ -89,8 +89,7 @@ export const costRowsRead = Effect.fnUntraced(function* (of: { readonly factory:
 /** What the rows of one run hold, as the pass asks it: each try's row (`ended`, whether its gate wait is known), each check's verdict. */
 type RowsHeld = {
   readonly tries: ReadonlyMap<string, { readonly ended: boolean; readonly gateKnown: boolean }>;
-  readonly checks: ReadonlyMap<string, { readonly verdict: boolean; readonly task: string | null }>;
-  readonly tried: ReadonlyMap<string, string | null>;
+  readonly checks: ReadonlyMap<string, { readonly verdict: boolean }>;
   readonly facts: boolean;
 };
 
@@ -104,22 +103,19 @@ export const rowsHeldOf = Effect.fnUntraced(function* (id: string) {
   const tries = yield* keyspace.rows.all<{
     readonly step: string;
     readonly try: number;
-    readonly task: string | null;
     readonly ended: number;
     readonly gate: number;
-  }>('SELECT step, try, task, ended, gate_wait_ms IS NOT NULL AS gate FROM tries WHERE run = ?', [id]);
+  }>('SELECT step, try, ended, gate_wait_ms IS NOT NULL AS gate FROM tries WHERE run = ?', [id]);
   const checks = yield* keyspace.rows.all<{
     readonly step: string;
     readonly try: number;
     readonly name: string;
-    readonly task: string | null;
     readonly verdict: number;
-  }>('SELECT step, try, name, task, verdict IS NOT NULL AS verdict FROM checks WHERE run = ?', [id]);
+  }>('SELECT step, try, name, verdict IS NOT NULL AS verdict FROM checks WHERE run = ?', [id]);
   const facts = yield* keyspace.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM run_facts WHERE run = ?', [id]);
   return {
     tries: new Map(tries.map((t) => [`${t.step}/${t.try}`, { ended: t.ended === 1, gateKnown: t.gate === 1 }])),
-    checks: new Map(checks.map((c) => [`${c.step}/${c.try}/${c.name}`, { verdict: c.verdict === 1, task: c.task }])),
-    tried: new Map(tries.map((t) => [`${t.step}/${t.try}`, t.task])),
+    checks: new Map(checks.map((c) => [`${c.step}/${c.try}/${c.name}`, { verdict: c.verdict === 1 }])),
     facts: facts.length > 0,
   } satisfies RowsHeld;
 });

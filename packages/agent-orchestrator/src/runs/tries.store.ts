@@ -12,7 +12,8 @@ import { filedDue, filedOf } from '../stats/index.ts';
 /**
  * The tries and checks `run`'s record names that the tables hold no row of, or hold under another task, written in `tx`: a try's row with
  * the time it was filed, a check's with its task; a row held under another task is pointed at the new one and its figures cleared, as a
- * try filed again starts over, and a row with no task (one moved from a stats record) is given its task and keeps its figures.
+ * try filed again starts over, and a row with no task (one moved from the old layout, `tries-moved.store.ts`) is given its task and keeps
+ * its figures.
  * @param tx The transaction.
  * @param run The run, as its record is written.
  */

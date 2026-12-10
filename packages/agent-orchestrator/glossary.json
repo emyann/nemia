@@ -569,7 +569,7 @@
     },
     {
       "term": "Run's row",
-      "meaning": "the run's one row in the `runs` table, which holds the record (`doc`), the columns a list reads (status, state, outcome, labels, the person's markers), the two revisions `stamp_revision` (the highest revision of anything that names the run, which a pass compares to know a run moved) and `facts_revision` (the same without the status columns), and `open` (1 while the run is not finished, so a start reads the open runs alone). What hangs from it is in `run_asks`, `run_said` and `run_children`; a card's claim is in `card_claims`, the forgetting marker in `run_forgetting`, and a label of any kind in `labels` (`packages/agent-orchestrator/src/runs/rows.store.ts`).",
+      "meaning": "the run's one row in the `runs` table, which holds the record (`doc`), the columns a list reads (status, state, outcome, labels, the person's markers), the revision `stamp_revision` (the highest revision of anything that names the run, which a pass compares to know a run moved) and `open` (1 while the run is not finished, so a start reads the open runs alone). What hangs from it is in `run_asks`, `run_said` and `run_children`; a card's claim is in `card_claims`, the forgetting marker in `run_forgetting`, and a label of any kind in `labels` (`packages/agent-orchestrator/src/runs/rows.store.ts`).",
       "type": "Run",
       "retired": [
         {
@@ -1491,7 +1491,35 @@
     {
       "term": "Try row",
       "meaning": "a try of a step as the `tries` table holds it: made by the write of the run's record that files the try, with the task it filed, and filled in with its figures (cost, time, the verdict of its checks, the wait at its gate, the calls refused) by the first pass that reads its task settled. The stats read these rows and open no journal. It hangs from its run and carries no revision. It was the run's stats record, which kept the same figures once for the whole run at `/registry/runstats/<id>` (`packages/agent-orchestrator/src/record/record.ts`).",
-      "type": "TryRow"
+      "type": "TryRow",
+      "retired": [
+        {
+          "spelling": "stats record",
+          "card": "run-core: record a run's tries and checks as rows as they happen",
+          "kept": [
+            {
+              "path": "packages/agent-orchestrator/src/runs/tries-moved.store.ts",
+              "why": "the move reads the old stats records under `/registry/runstats/` and says so"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/runs/tries-moved.store.test.ts",
+              "why": "plants the old stats records the move reads"
+            },
+            {
+              "path": "packages/agent-orchestrator/src/runs/run-keys.ts",
+              "why": "names the prefix the old stats records were under, which the move alone reads"
+            },
+            {
+              "path": "packages/agent-orchestrator/CLAUDE.md",
+              "why": "says the old stats records move into rows at open"
+            },
+            {
+              "path": "packages/agent-orchestrator/contracts/run-of-key.contract.ts",
+              "why": "proves the run a key belongs to, the old stats record's key included"
+            }
+          ]
+        }
+      ]
     },
     {
       "term": "Check row",

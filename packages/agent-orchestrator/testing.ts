@@ -951,7 +951,7 @@ export const emptyRuns = (root: string) => {
 export const compactedAt = (root: string, windowMs: number, now: number) => Effect.runSync(keyspaceNow(root).compact(windowMs, now));
 
 /**
- * A key of the store `root` deleted, there or not, with the stats record of the run it is the record of (the record points at it).
+ * A key of the store `root` deleted, there or not.
  * @param root The store's root folder.
  * @param key The key.
  */

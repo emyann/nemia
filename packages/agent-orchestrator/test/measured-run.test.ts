@@ -28,7 +28,7 @@ import { Effect, Metric, Option, References, Tracer } from 'effect';
 import type { Stats } from '../src/stats/stats.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
-import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith } from '../src/runner.ts';
+import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith, RunDoor } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
@@ -422,6 +422,17 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       { run: id, of: 'run', row: 'run', part: 'wall', value: 68 * MIN, ...labels },
       "the run's row is no step's and no try's",
     );
+  });
+  s.test('a pass over the finished run writes no row again: the run is not touched and is not owed another pass', async () => {
+    const stamp = () =>
+      stage.runWith(
+        b.e,
+        Effect.flatMap(RunDoor, (d) => d.runs.stamps()),
+      );
+    const before = (await stamp()).get(id);
+    assert.ok(before !== undefined, 'the run is in the store');
+    await tick(2);
+    assert.equal((await stamp()).get(id), before, 'the rows are written once, so a further pass writes nothing of the run');
   });
   s.test("the run's clock: its five parts add up to its wall, each pinned to the minutes the story let pass", async () => {
     const run = runRecord(ROOT, id);

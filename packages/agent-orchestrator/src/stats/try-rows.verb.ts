@@ -1,11 +1,11 @@
 /**
  * The pass's write of a run's rows (`tries`, `checks`, `run_facts`; migration `0009_tries`): `rowsDue` reads what the rows of the run
- * hold, asks
- * `settleDue` which tries the views now give a fact the rows lack (a session ended, a check's verdict, a gate's wait), and only then reads
- * the run's facts (`factsRead`, over `everyTryOf`'s views) and builds the rows the pass hands the Run door's settle, in the transaction of
- * the record write it already makes. A quiet pass reads no journal. Once the run is over its `run_facts` row is written beside them.
- * Level-triggered: what is due is read from the rows and the views on every pass, so a restart writes nothing twice and misses nothing.
- * `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs and a session's measure.
+ * hold, asks `settleDue` which tries the views now give a fact the rows lack (a session ended, a check's verdict, a gate's wait), and
+ * only then reads the run's facts (`factsRead`, over `everyTryOf`'s views) and builds the rows the pass hands the Run door's settle, in
+ * the transaction of the record write it already makes. A quiet pass reads no journal. Once the run is over its `run_facts` row is
+ * written beside them. Level-triggered: what is due is read from the rows and the views on every pass, so a restart writes nothing
+ * twice and misses nothing. `statsRecorded` writes every run's rows from its journals at once, for a test that plants finished runs and
+ * a session's measure.
  */
 import { Effect, Result } from 'effect';
 import type { Run, SpentRows } from '../record/record.ts';
@@ -97,7 +97,8 @@ export const rowsDue = Effect.fnUntraced(function* (e: Engine, run: Run, read: R
 
 /**
  * Every run of the store written its rows from its journals at once, each run's tries and checks, and its `run_facts` row where its facts
- * are final: what a test that plants finished runs and a session's measure call, in place of the pass. Answers the runs it wrote.
+ * are final: what a test that plants finished runs and a session's measure call, in place of the pass. A run whose `run_facts` row stands
+ * is left as it is, its journals unread. Answers the runs it wrote.
  */
 export const statsRecorded = Effect.fn('statsRecorded')(function* () {
   const door = (yield* RunDoor).runs;
@@ -111,6 +112,7 @@ export const statsRecorded = Effect.fn('statsRecorded')(function* () {
       else if (!(run.failure instanceof Missing)) return yield* Effect.fail(run.failure);
       continue;
     }
+    if ((yield* rowsHeldOf(id)).facts) continue;
     const over = statuses.get(id)?.record.status.state === 'finished';
     const facts = yield* factsRead(e, run.success, sayOnStderr, over);
     if (facts === null) continue;

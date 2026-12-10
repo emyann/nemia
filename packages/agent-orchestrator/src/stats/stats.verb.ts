@@ -1,15 +1,14 @@
 /**
- * `nemia stats` (`statsRun`): the flow numbers of every run in the store (`statsOf`), each answered from the rows of its tries, checks and
- * own figures (`tries`, `checks`, `run_facts`, `rows.store.ts`), which the daemon's pass writes as each try settles and once the run is
- * over
- * (`try-rows.verb.ts`). The read only reads: it opens no journal and writes nothing, so a run with no `run_facts` row is not counted yet,
- * and
- * a person's labels are read where they live (`labels.of`), never from the rows. The facts a run gives are read off the engine's view of
- * every task of every try by the pass (`factsRead`): each viewed once, the calls each session was refused, the skills it loaded and the
- * files it touched read off the same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's counts read off its own task's
- * closeout (`taskCloseout`), and the rules and paths each step's skills declare read off their frozen copies (`renderedSkillRules`,
- * `renderedSkillApplies`, and the run's frozen home's `homeSkillApplies`): no session's log nor transcript, and no skill of the checkout. A
- * verb: an Effect program that reads the stores, run by a caller with `runWith`. It keeps nothing between calls in memory.
+ * `nemia stats` (`statsRun`): the flow numbers of every run in the store (`statsOf`), each answered from the rows of its tries, checks
+ * and own figures (`tries`, `checks`, `run_facts`, `rows.store.ts`), which the daemon's pass writes as each try settles and once the
+ * run is over (`try-rows.verb.ts`). The read only reads: it opens no journal and writes nothing, so a run with no `run_facts` row is
+ * not counted yet, and a person's labels are read where they live (`labels.of`), never from the rows. The facts a run gives are read
+ * off the engine's view of every task of every try by the pass (`factsRead`): each viewed once, the calls each session was refused, the
+ * skills it loaded and the files it touched read off the same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's
+ * counts read off its own task's closeout (`taskCloseout`), and the rules and paths each step's skills declare read off their frozen
+ * copies (`renderedSkillRules`, `renderedSkillApplies`, and the run's frozen home's `homeSkillApplies`): no session's log nor
+ * transcript, and no skill of the checkout. A verb: an Effect program that reads the stores, run by a caller with `runWith`. It keeps
+ * nothing between calls in memory.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -233,9 +232,8 @@ const mergedNow = Effect.fnUntraced(function* (id: string, git: BranchReader) {
 
 /**
  * The stats of every run in the store for `query`, as of `now` (`statsOf`), each run's facts off its rows (`statsRowsRead`). A run whose
- * row says a
- * journal of it did not read is left out of the facts and named in `unreadable`, and what it froze is still compared. A selector is judged
- * on the labels each run holds (`selectsLabels`). The system's health is read over the days answered (`seriesHealth`).
+ * row says a journal of it did not read is left out of the facts and named in `unreadable`, and what it froze is still compared. A selector
+ * is judged on the labels each run holds (`selectsLabels`). The system's health is read over the days answered (`seriesHealth`).
  */
 const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { series }: StatsOptions) {
   const home = yield* StoreRoot;

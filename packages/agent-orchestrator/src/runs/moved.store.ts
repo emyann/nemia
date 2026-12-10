@@ -62,8 +62,6 @@ const recordOf = Schema.decodeUnknownOption(
   ),
 );
 
-/** A stats record as far as the move reads it: its stamp. */
-
 /** The ask a name says (`retry-implement-2`): its kind, its step and its number, each null where it names none. */
 const placeOf = (name: string) => {
   const [, of, step, n] = /^([a-z]+)-(.+)-(\d+)$/.exec(name) ?? [];

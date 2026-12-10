@@ -1,6 +1,6 @@
 /**
  * The keys a run's parts are named by: a run's row is announced at `/registry/runs/<id>` (what wakes the run controller, and the name of
- * its stats record, `/registry/runstats/<id>`, and of its forgetting marker, `/registry/run_forgetting/<id>`), its status write at
+ * its forgetting marker, `/registry/run_forgetting/<id>`), its status write at
  * `/registry/runstatus/<id>`, which names no run. The rest are the places a person finds a part of a run by, as the keyspace of before the
  * tables laid them out and as the moved store's reader still answers them (`asks/<id>/<name>`, `runmarks/<id>/<marker>`, `claims/<card>`):
  * what `where`, `forget` and the files a refusal names say, and the prefixes the move (`moved.store.ts`) reads from Kine. Pure.
@@ -26,7 +26,7 @@ export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 /** Where the writes the api took are recorded, a day's under its date (`audit.store.ts`): no loop is woken by one. */
 export const AUDITEVENTS_PREFIX = '/registry/auditevents/';
 
-/** Where every finished run's stats record is: a record's key is its run's id beneath it (`run-stats.store.ts`). */
+/** Where every finished run's stats record was, before its tries were rows: read by the move (`tries-moved.store.ts`) alone. */
 export const RUNSTATS_PREFIX = '/registry/runstats/';
 
 /**
@@ -34,12 +34,6 @@ export const RUNSTATS_PREFIX = '/registry/runstats/';
  * @param id The run's id.
  */
 export const runKey = (id: string) => `${RUNS_PREFIX}${id}`;
-
-/**
- * The key of a run's stats record.
- * @param id The run's id.
- */
-export const runStatsKey = (id: string) => `${RUNSTATS_PREFIX}${id}`;
 
 /**
  * The key of the claim a run's workflow node holds on the run it started: one child per node, or per part of the list a `forEach:` node
@@ -161,7 +155,7 @@ export const saidKey = (id: string, n: number) => `${saidPrefix(id)}${n}`;
 export const forgettingKey = (id: string) => `${FORGETTING_PREFIX}${id}`;
 
 /** The prefixes of the keys that name a run, its id the first segment after each. */
-const RUN_NAMING_PREFIXES = [RUNS_PREFIX, RUNSTATS_PREFIX, RUN_FORGETTING_PREFIX] as const;
+const RUN_NAMING_PREFIXES = [RUNS_PREFIX, RUN_FORGETTING_PREFIX] as const;
 
 /**
  * The text of `rest` up to its first slash, or all of it where it has none (`contracts/run-of-key.contract.ts`).

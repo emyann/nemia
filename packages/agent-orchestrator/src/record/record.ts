@@ -605,11 +605,70 @@ export type PersonRequest =
 export type AskWritten = { written: true; where: string } | { written: false; where: string; stray: string | null };
 
 /**
+ * A try's row in `tries`: its place in the run (`step`, `try`), whether it ended, and the figures its session and checks gave, each null
+ * where not measured; `doc` holds the figures with no column (the calls refused, the skills, the rules, the tallies, the memory), as JSON.
+ */
+export type TryRow = {
+  readonly step: string;
+  readonly try: number;
+  readonly ended: boolean;
+  readonly agent: string | null;
+  readonly day: string | null;
+  readonly ranMs: number | null;
+  readonly checkMs: number | null;
+  readonly costUsd: number | null;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly cacheReadTokens: number | null;
+  readonly cacheWriteTokens: number | null;
+  readonly uncachedTokens: number | null;
+  readonly toolCalls: number | null;
+  readonly verdict: string | null;
+  readonly gateWaitMs: number | null;
+  readonly denials: number | null;
+  readonly doc: string | null;
+};
+
+/** A check's row in `checks`: the try it ran for, its name, how long it ran and its verdict, each null where not known yet. */
+export type CheckRow = {
+  readonly step: string;
+  readonly try: number;
+  readonly name: string;
+  readonly ms: number | null;
+  readonly verdict: string | null;
+};
+
+/**
+ * A run's row in `run_facts`, written once when the run is over: the keys the stats compare it by, whether a journal of it did not read
+ * (`unreadable`), its cost, wall time and merge, and `doc`, the rest of what it froze and finished, as JSON.
+ */
+export type RunFactsRow = {
+  readonly factory: string;
+  readonly workflow: string;
+  readonly repo: string | null;
+  readonly createdAt: string;
+  readonly day: string;
+  readonly unreadable: boolean;
+  readonly costUsd: number | null;
+  readonly wallMs: number | null;
+  readonly merged: boolean | null;
+  readonly doc: string;
+};
+
+/** What a pass writes of a run's tries beside its record: the rows of the tries and checks it read settled, and the run's own row. */
+export type SpentRows = {
+  readonly tries: readonly TryRow[];
+  readonly checks: readonly CheckRow[];
+  readonly runFacts?: RunFactsRow;
+};
+
+/**
  * What a pass's settle writes (`runs.settle`): whether the record is written back (`write`), and the asks it read — the tries and rounds
  * asked for, and those it found void (`voided`, an ask `nemia pause --now` wrote) — each it answers set aside with the record, in one
  * transaction.
  */
 export type Spent = {
+  readonly rows?: SpentRows;
   readonly write: boolean;
   readonly asks: readonly RetryAsk[];
   readonly rounds: readonly RoundAsk[];
@@ -690,11 +749,9 @@ export type RunStore = {
      */
     readonly close: (id: string, stamp: string) => boolean;
     /**
-     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `facts`, the stamp of the run's
-     * facts: the
-     * same inputs less a person's marks (a label, a prune, an assignee put or ended), which a stats record is written under.
+     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of.
      */
-    readonly stamp: (id: string, options?: { readonly facts?: true }) => string | undefined;
+    readonly stamp: (id: string) => string | undefined;
     /**
      * The run each of `cards` was started from, by the claim it holds (`/registry/claims/<card>`), as `find` reads it: none for a card
      * no run stands for. What the inbox reads where a card's run has finished and left the daemon's working set.

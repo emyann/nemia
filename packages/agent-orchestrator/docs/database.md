@@ -16,6 +16,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 6 | `proposals` |
 | 7 | `factories` |
 | 8 | `runs` |
+| 9 | `tries` |
 
 ## access
 
@@ -81,6 +82,22 @@ A log of every write to the store, one row each, which clients that follow chang
 | Name | Columns | Unique | Condition |
 | --- | --- | --- | --- |
 | `changes_kind_revision_index` | `kind`, `revision` | no |  |
+
+## checks
+
+The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `step` | TEXT | no |  | primary key (2) |
+| `try` | INTEGER | no |  | primary key (3) |
+| `name` | TEXT | no |  | primary key (4) |
+| `task` | TEXT | yes |  |  |
+| `ms` | INTEGER | yes |  |  |
+| `verdict` | TEXT | yes |  |  |
 
 ## conversions
 
@@ -338,6 +355,32 @@ The runs a run started from a node of its own, one row for each, with the node a
 | --- | --- | --- | --- |
 | `run_children_child_index` | `child` | no |  |
 
+## run_facts
+
+The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key |
+| `factory` | TEXT | yes |  |  |
+| `workflow` | TEXT | no |  |  |
+| `repo` | TEXT | yes |  |  |
+| `created_at` | TEXT | no |  |  |
+| `day` | TEXT | no |  |  |
+| `unreadable` | INTEGER | no |  |  |
+| `cost_usd` | REAL | yes |  |  |
+| `wall_ms` | INTEGER | yes |  |  |
+| `merged` | INTEGER | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_facts_workflow_index` | `factory`, `workflow`, `created_at` | no |  |
+
 ## run_forgetting
 
 The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.
@@ -392,7 +435,6 @@ The runs, one row for each: its record, the columns a list reads, its markers, i
 | `released` | TEXT | yes |  |  |
 | `labels` | TEXT | yes |  |  |
 | `stamp_revision` | INTEGER | no |  |  |
-| `facts_revision` | INTEGER | no |  |  |
 | `open` | INTEGER | no |  |  |
 | `status` | TEXT | yes |  |  |
 | `fingerprint` | TEXT | yes |  |  |
@@ -446,3 +488,39 @@ When the store last swept its old records, and the revision it swept up to.
 | --- | --- | --- | --- | --- |
 | `head` | INTEGER | no |  |  |
 | `at` | INTEGER | no |  |  |
+
+## tries
+
+The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `step` | TEXT | no |  | primary key (2) |
+| `try` | INTEGER | no |  | primary key (3) |
+| `task` | TEXT | yes |  |  |
+| `filed_at` | TEXT | no |  |  |
+| `ended` | INTEGER | no |  |  |
+| `agent` | TEXT | yes |  |  |
+| `day` | TEXT | yes |  |  |
+| `ran_ms` | INTEGER | yes |  |  |
+| `check_ms` | INTEGER | yes |  |  |
+| `cost_usd` | REAL | yes |  |  |
+| `input_tokens` | INTEGER | yes |  |  |
+| `output_tokens` | INTEGER | yes |  |  |
+| `cache_read_tokens` | INTEGER | yes |  |  |
+| `cache_write_tokens` | INTEGER | yes |  |  |
+| `uncached_tokens` | INTEGER | yes |  |  |
+| `tool_calls` | INTEGER | yes |  |  |
+| `verdict` | TEXT | yes |  |  |
+| `gate_wait_ms` | INTEGER | yes |  |  |
+| `denials` | INTEGER | yes |  |  |
+| `doc` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `tries_task_index` | `task` | no |  |

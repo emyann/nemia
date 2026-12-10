@@ -28,11 +28,12 @@ import { Effect, Metric, Option, References, Tracer } from 'effect';
 import type { Stats } from '../src/stats/stats.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
-import { approveRun, cancelRun, retryRun, startRun, statsRecorded, tickRun, runWith } from '../src/runner.ts';
+import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { rowsDue } from '../src/stats/try-rows.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
 import { clockOf, gateWaitOf, timeline, timelineRows } from '../src/timeline/index.ts';
@@ -442,7 +443,6 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
   s.test(
     "`nemia stats --json`: merged, two rounds, the gate waits from the answer's end, the calls refused, the skills, the tally",
     async () => {
-      await stage.runWith(b.e, statsRecorded());
       const stats = JSON.parse(JSON.stringify(await stage.main(['stats', '--json']))) as Stats;
       const { total } = stats.all;
       assert.deepEqual([total.runs, total.merged, total.rounds, total.refused], [1, 1, 2, 1], 'merged, two rounds, a check refused');
@@ -567,6 +567,18 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       minutes.filter((x) => x.s === 'pass.ms' && x.t < '2026-10-06T11:00:00.000Z').reduce((n, x) => n + x.n, 0),
       "the hour's passes, its minutes' summed",
     );
+  });
+  s.test('a finished run whose rows all stand is owed none: the pass reads the rows against its views and writes nothing', async () => {
+    const run = runRecord(ROOT, id);
+    const due = await stage.runWith(
+      b.e,
+      Effect.gen(function* () {
+        const e = yield* EngineService;
+        const { views } = yield* taskPhasesRead(run);
+        return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+      }),
+    );
+    assert.equal(due, undefined, 'every try the views settled has its row, so the pass has no row to hand its settle, and does not act');
   });
 });
 

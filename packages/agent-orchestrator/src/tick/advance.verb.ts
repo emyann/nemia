@@ -48,6 +48,7 @@ import { dropHold, holdOf, holdWait } from '../wait-point/wait-point.ts';
 import { WaitPoint } from '../wait-point/wait-point.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
+import { rowsDue } from '../stats/try-rows.verb.ts';
 
 /**
  * One pass's work: the steps it filed, the steps whose checks it filed, the steps it tried again, and where the run stands — and `notes`,
@@ -198,6 +199,7 @@ export const advancePass = Effect.fn('advancePass')(
     const lift = yield* liftHold(e, run, parents);
     const { assessed } = passAssessment(reads, yield* standingOf(pass), heads);
     const { ran, settled, marked, timed } = yield* marksOf(e, run, reads, assessed.status);
+    const rows = yield* rowsDue(e, ran, { views: reads.views, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
     const closer = closerOf(e, reads.views);
     const closeNotes = yield* closeHeldOpen(ran, reads, closer);
     const admission = yield* admit(e, ran, slot, reads, assessed, parents);
@@ -235,11 +237,19 @@ export const advancePass = Effect.fn('advancePass')(
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       Boolean(tips || heldFirst || handed.marked || lacking.read || marked.length || timed) ||
       Boolean(settled.marks.settlesCounted);
-    yield* pinsWritten(ran, pinned, wrote, { asks, rounds: roundAsks, voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf) });
+    yield* pinsWritten(ran, pinned, wrote, {
+      asks,
+      rounds: roundAsks,
+      voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf),
+      ...(rows ? { rows } : {}),
+    });
 
     const facts = [...settled.facts, ...roundsGranted(ran, steps, looped), ...marked, ...(timed ?? [])];
     const done = { filed, checked, tried, looped, notes, feed, facts };
-    return answerOf(ran, reads, assessed, admission, done, { acted: wrote || stopped || closer.closed.size > 0, tipped });
+    return answerOf(ran, reads, assessed, admission, done, {
+      acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
+      tipped,
+    });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
 );

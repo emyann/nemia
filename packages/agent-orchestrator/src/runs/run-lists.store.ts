@@ -11,15 +11,12 @@ import type { Held } from './marks.store.ts';
  */
 export function runListsOf(held: Held) {
   const lists: Pick<RunDoorShape['runs'], 'stamp' | 'stamps' | 'opened' | 'ids'> = {
-    stamp: (id, options) =>
+    stamp: (id) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
           ? Effect.succeed(undefined)
           : Effect.map(
-              ks.rows.all<{ readonly stamp: number }>(
-                `SELECT ${options?.facts === true ? 'facts_revision' : 'stamp_revision'} AS stamp FROM runs WHERE namespace = '' AND name = ?`,
-                [id],
-              ),
+              ks.rows.all<{ readonly stamp: number }>("SELECT stamp_revision AS stamp FROM runs WHERE namespace = '' AND name = ?", [id]),
               (rows) => (rows[0] === undefined ? undefined : String(rows[0].stamp)),
             ),
       ),

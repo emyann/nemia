@@ -379,6 +379,7 @@ function unmigrated(file: string, first: number) {
     6: ['proposal_objects', 'proposals'],
     7: [...DOC_TABLES],
     8: ['runs', 'run_asks', 'run_said', 'run_children', 'card_claims', 'run_forgetting', 'labels'],
+    9: ['tries', 'checks', 'run_facts'],
   };
   for (const [id, tables] of Object.entries(made).reverse())
     if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);

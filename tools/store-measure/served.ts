@@ -110,10 +110,10 @@ export function passOf(s: Served, fence: Fence, tracer?: Tracer.Tracer) {
 }
 
 /**
- * The recording of every run of the store's stats (`statsRecorded`), once, on the app's own engine as `passOf` gives it: what the seed
- * calls where the daemon's sweep would have recorded the runs it wrote, so a read measured after finds the records a daemon leaves.
+ * The rows of every run of the store's stats written (`statsRecorded`), once, on the app's own engine as `passOf` gives it: what the seed
+ * calls where the daemon's passes would have written the runs it wrote, so a read measured after finds the rows a daemon leaves.
  * @param s The served app whose engine and context the recording runs on.
- * @param fence The fence whose refusals a verb the recording may not call is kept in.
+ * @param fence The fence whose refusals a verb the writing may not call is kept in.
  */
 export function recordingOf(s: Served, fence: Fence) {
   const program = s.orch

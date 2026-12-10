@@ -2,8 +2,9 @@
  * Which run a key the store wrote names (agent-orchestrator, src/runs/run-keys.ts, `runOfKey`): what the run controller's wake reads to
  * put a run on its work queue. A key names a run when it is the key a write of the run's row is published under (`/registry/runs/<id>`:
  * its record, its asks, the words said to it, its children's claims and its markers are written with its row, in the `runs` table and the
- * tables beside it), its stats record (`/registry/runstats/<id>`) or the row `nemia delete runs` keeps of it
- * (`/registry/run_forgetting/<id>`): the run is the first segment after the prefix. A write of its observed status, a column of its row
+ * tables beside it) or the row `nemia delete runs` keeps of it (`/registry/run_forgetting/<id>`): the run is the first segment after
+ * the prefix. Its tries' and checks' rows are written in the transaction of a write of its row, and publish no key of their own. A write
+ * of its observed status, a column of its row
  * the run controller alone writes, is published under `/registry/runstatus/<id>` and names none, since the controller's own write must
  * not wake it; nor does any other key (a card, a card's claim, a proposal, a factory), which the step across runs wakes on instead.
  * That a run named holds no slash, an id and never a path, rests on `firstSegment`'s law of the same words, which the solver cannot
@@ -12,7 +13,7 @@
 import { type Implementation, spec } from '@emyann/tsverify';
 
 /** The prefixes of the keys that name a run, its id the first segment after each. */
-const RUN_NAMING_PREFIXES = ['/registry/runs/', '/registry/runstats/', '/registry/run_forgetting/'] as const;
+const RUN_NAMING_PREFIXES = ['/registry/runs/', '/registry/run_forgetting/'] as const;
 
 /** Where a write of each run's observed status, the run controller's alone, is published: no key under it names a run to wake. */
 const OWN_STATUS_PREFIX = '/registry/runstatus/';
@@ -63,7 +64,7 @@ export type FirstSegment = Implementation<typeof firstSegmentSpec>;
 const runOfKeySpec = spec<(key: string) => string | null>({
   ensures: {
     aRunsKeyNamesIt: {
-      description: "A key under a run's row, its stats or its forgetting names the run its first segment there says",
+      description: "A key under a run's row or its forgetting names the run its first segment there says",
       condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? output === namedUnder(key) : true),
     },
     ownStatusNamesNone: {
@@ -76,7 +77,7 @@ const runOfKeySpec = spec<(key: string) => string | null>({
     },
     otherKeysNameNone: {
       description:
-        "A key under none of the prefixes that name a run (a card, a card's claim, a proposal, a factory, and the asks and markers of before the run's tables) names no run",
+        "A key under none of the prefixes that name a run (a card, a card's claim, a proposal, a factory, and the asks, markers and stats records of before the run's tables) names no run",
       condition: ({ input: [key], output }) => (RUN_NAMING_PREFIXES.some((p) => key.startsWith(p)) ? true : output === null),
     },
   },

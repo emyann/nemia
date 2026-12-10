@@ -5,8 +5,8 @@
  *
  * Its loops wake on the writes of the process they run in (`StoreWrites`, which the keyspace and the chat publish to) and keep their timer
  * as backstop (`paced`): a write the api's handlers make wakes them at once, and a write another process makes is read at the backstop.
- * The retention and the recording wake when a run reaches finished, on a hub of their own that the run controller publishes to, and tell
- * the controller on another when they have settled a run's due, so a finished run leaves the working set.
+ * The retention wakes when a run reaches finished, on a hub of their own that the run controller publishes to, and tells
+ * the controller on another when it has settled a run's due, so a finished run leaves the working set.
  */
 import { Cause, Deferred, Effect, Exit, Fiber, Metric, PubSub, type Scope } from 'effect';
 import fs from 'node:fs';
@@ -41,8 +41,6 @@ import { outdatedNow } from '../nemia/her-state.verb.ts';
 import { programController } from '../controller/program.verb.ts';
 import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
-import { recording, statsOwed } from '../stats/recording.verb.ts';
-import { statsMigrated } from '../stats/migrations.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
@@ -464,7 +462,6 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     yield* skillListsKept;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* usersMoved().pipe(Effect.andThen(credentialKept(home)), Effect.andThen(proposalKeyspace(home)));
-    yield* over(e)(statsMigrated());
     const declared = (yield* PlaceService).declared;
     yield* Effect.try({ try: () => toolsOnPath(home, process.env, declared), catch: (err) => err });
     yield* adoptedAtStart(home, runningRelease());
@@ -498,9 +495,7 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     const ws = freshWorkingSet({ finished, settled });
     workingSetGiven(e, ws);
     const held = () => [...ws.advanced.values()];
-    const owed = yield* over(e)(statsOwed());
-    for (const sweep of [free(held, finished, settled), recording(held, ws.statsTried, finished, settled, owed)])
-      yield* Effect.forkScoped(over(e)(sweep));
+    yield* Effect.forkScoped(over(e)(free(held, finished, settled)));
     const answered = yield* Deferred.make<void>();
     let measured: DiskReading | undefined;
     yield* Effect.forkScoped(Deferred.await(answered).pipe(Effect.andThen(disk(held, (read) => void (measured = read))), over(e)));

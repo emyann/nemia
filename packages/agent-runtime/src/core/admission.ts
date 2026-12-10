@@ -5,13 +5,29 @@
  * Pure: the pass hands it the views it built off its one observation (`tick` in `engine/engine.ts`) and one reading of the machine,
  * and journals what it returns.
  */
-import type { AdmissionPass, AdmissionWait, AdmitOne, Holder, MachineMemory, PassWait, PoolCeiling } from '../../contracts/admission.contract.ts';
+import type {
+  AdmissionPass,
+  AdmissionWait,
+  AdmitOne,
+  Holder,
+  MachineMemory,
+  PassWait,
+  PoolCeiling,
+} from '../../contracts/admission.contract.ts';
 import type { RunsUnder, Sizing } from '../../contracts/runs-under.contract.ts';
 import { RUNS_IN, type TaskPhase } from './session.ts';
 import type { TaskResources } from './domain.ts';
 import { memoryBytesOf } from './memory.ts';
 
-export type { AdmissionPass, AdmissionWait, Admitted, Holder, MachineMemory, PoolCeiling, Waiter } from '../../contracts/admission.contract.ts';
+export type {
+  AdmissionPass,
+  AdmissionWait,
+  Admitted,
+  Holder,
+  MachineMemory,
+  PoolCeiling,
+  Waiter,
+} from '../../contracts/admission.contract.ts';
 export type { RunsUnder } from '../../contracts/runs-under.contract.ts';
 
 /**
@@ -85,7 +101,8 @@ export const admitOne: AdmitOne = (one) => {
  * fill its kept places first, so its count under the ceiling is its holders less those in a kept place; the kept holders' needs use
  * up the kept memory first. A waiter that waits never stops the ones after it, as a scheduler goes on to the next Pod: a smaller one
  * behind it may fit. The laws of the whole pass, which sum over its waiters, are held by `test/admission.test.ts`.
- * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null where it was not read), the holders of a slot and the waiters in
+ * @param pass The ceiling, the pools' own ceilings (none for a pool that has none), the room kept, the machine's memory (null
+ * where it was not read), the holders of a slot and the waiters in
  * turn.
  */
 export const admitting = (pass: AdmissionPass) => {

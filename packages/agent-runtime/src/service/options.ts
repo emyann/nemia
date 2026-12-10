@@ -39,7 +39,8 @@ import {
  *                   what we sent it; its secrets come from `credentials`
  *   a `RunnerOps`   anything else at all: a runner the consumer wrote, its sightings in A2A's names
  *
- * Each counts its sessions under the engine's ceiling (`maxConcurrent`, or its pool's own, `poolCeilings`) in a pool of its own, named as the harness is; one brought as
+ * Each counts its sessions under the engine's ceiling (`maxConcurrent`, or its pool's own, `poolCeilings`) in a pool of its own,
+ * named as the harness is; one brought as
  * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling.
  */
 export type HarnessConfig = 'claude' | (HarnessSpec & Pooled) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);

@@ -52,6 +52,9 @@ import path from 'node:path';
 import { agentFilesAt } from './src/agents/agents.store.ts';
 import { wfRoot } from './src/config/config.store.ts';
 import { StoreRoot } from './src/config/root.store.ts';
+import { EngineService, type Engine } from './src/runtime-client.ts';
+import { tokenDoorAt } from './src/token/token.store.ts';
+import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
 import { keyspaceAt, keyspaceFile, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
 import { create } from './src/runs/marks.store.ts';
@@ -470,6 +473,23 @@ const atRoot =
   (...args: A) =>
     at(wfRoot(process.env), ...args);
 
+/**
+ * One beat of the programs' controller at the store `home` over `engine`: each program the store's factories declare and the engine
+ * holds no task of is filed, as the daemon's controller files it.
+ * @param home The store's root folder.
+ * @param engine The engine the programs' tasks are filed on.
+ */
+export const programsBeatAt = (home: string, engine: Engine) =>
+  Effect.runPromise(
+    programsOnce().pipe(
+      Effect.provide(EngineService.layer(engine)),
+      Effect.provide(tokenDoorAt(home)),
+      Effect.provide(StoreRoot.layer(home)),
+    ),
+  );
+
+/** `programsBeatAt` at the test's root. */
+export const programsBeat = atRoot(programsBeatAt);
 /** `factoryNamesAt` at the test's root. */
 export const factoryNames = atRoot(factoryNamesAt);
 /** `readFactoriesAt` at the test's root. */

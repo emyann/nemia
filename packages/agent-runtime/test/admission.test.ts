@@ -187,7 +187,10 @@ describe('the engine admits by its ceiling and pools alone: a pool its own admit
     assert.deepEqual((await Effect.runPromise(b.engine.view('a4'))).waits, { for: 'slot', pool: 'a', ceiling: 3 });
     assert.equal((await Effect.runPromise(b.engine.view('b4'))).waits, undefined);
     await Effect.runPromise(b.engine.tick());
-    assert.deepEqual(started(b.sessions), ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'b4'].map((id) => nameFor(id, 1)));
+    assert.deepEqual(
+      started(b.sessions),
+      ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'b4'].map((id) => nameFor(id, 1)),
+    );
   });
   test('with no ceiling the pass admits nothing: a queued task waits for `admit`, as ever', async () => {
     const b = board(undefined);
@@ -767,7 +770,8 @@ const roomAfter = (pass: AdmissionPass, m: MachineMemory, out: Admitted) =>
 const waitOf = (out: Admitted, id: string) => out.waits.find((x) => x.id === id)?.wait satisfies AdmissionWait | undefined;
 
 /** The ceiling of a pool in a pass: its own where the pass names one (null for none), else the pass's. */
-const ceilingOf = (pass: AdmissionPass, pool: string) => (Object.hasOwn(pass.ceilings, pool) ? (pass.ceilings[pool] ?? null) : pass.ceiling);
+const ceilingOf = (pass: AdmissionPass, pool: string) =>
+  Object.hasOwn(pass.ceilings, pool) ? (pass.ceilings[pool] ?? null) : pass.ceiling;
 
 /** Each law of a whole pass, by design's name: true where the pass keeps it. */
 const PASS_LAWS: Record<string, (pass: AdmissionPass, out: Admitted) => boolean> = {
@@ -914,7 +918,10 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
     const answers = all.map(admitting);
     assert.ok(answers.some((o) => o.admit.length > 0));
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'slot')));
-    assert.ok(all.some((p, i) => p.waiting.some((w) => ceilingOf(p, w.pool) === null && answers[i]?.admit.includes(w.id))), 'a pool with no ceiling admits');
+    assert.ok(
+      all.some((p, i) => p.waiting.some((w) => ceilingOf(p, w.pool) === null && answers[i]?.admit.includes(w.id))),
+      'a pool with no ceiling admits',
+    );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory')));
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory' && x.wait.keptBytes !== undefined)));
     assert.ok(all.some((p, i) => p.kept.slots > 0 && p.waiting.some((w) => w.kept && answers[i]?.admit.includes(w.id))));

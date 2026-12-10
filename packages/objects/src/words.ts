@@ -1150,10 +1150,10 @@ export type TicketState = (typeof TICKET_STATES)[number];
 export const READ_SHAPES = ['page', 'cursor', 'part', 'one', 'stream', 'bytes'] as const;
 
 /**
- * Where a program's task stands: not filed yet, running (its process is up or waiting out its back-off), or down (the runtime settled
- * it).
+ * Where a program's task stands: not filed yet, waiting (filed, its first turn not yet admitted and started), running (its process is
+ * up or waiting out its back-off), or down (the runtime settled it).
  */
-export const PROGRAM_PHASES = ['Pending', 'Running', 'Down'] as const;
+export const PROGRAM_PHASES = ['Pending', 'Waiting', 'Running', 'Down'] as const;
 
 /**
  * Where a skill of a factory's library is held: the factory's home (`home`), the factory's own tree, its template's render (`factory`),

@@ -24,7 +24,8 @@ function Served({ items, children }: { items: readonly Program[]; children: Reac
 }
 
 /**
- * A factory's programs on its settings page, a story a state: one running and one down with what to type; a factory with none draws
+ * A factory's programs on its settings page, a story a state: one running and one down with what to type, one waiting with why, at
+ * the page's width and at a narrow one; a factory with none draws
  * nothing.
  */
 const meta: Meta<typeof FactoryPrograms> = {
@@ -37,11 +38,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** `items` served as the factory's programs, in the settings page's width. */
-const served = (items: readonly Program[]) =>
+const served = (items: readonly Program[], width = 640) =>
   function ServedPrograms(args: Parameters<typeof FactoryPrograms>[0]) {
     return (
       <Served items={items}>
-        <div style={{ width: 640 }}>
+        <div style={{ width }}>
           <FactoryPrograms {...args} />
         </div>
       </Served>
@@ -65,3 +66,28 @@ export const RunningAndDown: Story = {
     await expect(canvasElement.querySelector('[data-factory-program="deploy-writer"] [data-program-fix]')).not.toBeNull();
   },
 };
+
+/** A program the runtime has not admitted yet, with why, beside one that runs. */
+const waitingItems = [
+  program('ci-writer', ['ci'], { phase: 'Running', restarts: 0, since: '2026-11-26T12:00:00.000Z' }),
+  program('land', ['landed'], {
+    phase: 'Waiting',
+    restarts: 0,
+    since: '2026-12-09T13:47:00.000Z',
+    message: 'waits for memory: needs 256Mi, 128Mi free',
+  }),
+];
+
+/** The waiting program says Waiting since its filing, and why. */
+const showsWaiting: Story['play'] = async ({ canvasElement }) => {
+  const row = canvasElement.querySelector('[data-factory-program="land"]');
+  await expect(row?.querySelector('[data-program-phase="Waiting"]')).not.toBeNull();
+  await expect(row?.textContent).toContain('Waiting since');
+  await expect(row?.querySelector('[data-program-fix]')?.textContent).toContain('waits for memory');
+};
+
+/** A program held back by the runtime: Waiting, since when, and why. */
+export const Waiting: Story = { render: served(waitingItems), play: showsWaiting };
+
+/** The same at about the width of a phone: the rows stack and the reason wraps. */
+export const WaitingNarrow: Story = { render: served(waitingItems, 360), play: showsWaiting };

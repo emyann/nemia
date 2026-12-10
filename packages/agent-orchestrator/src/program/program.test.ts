@@ -5,7 +5,7 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { programStatus, programTaskId, writerOfIn } from './program.ts';
+import { PROGRAM_HARNESS, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -24,6 +24,11 @@ describe('programTaskId', () => {
       programTaskId('mill', 'other', program, 1, '/trees/mill'),
     ])
       assert.notEqual(other, base);
+  });
+
+  test('the harness is part of the id: a program filed on another harness is a new task', () => {
+    assert.equal(PROGRAM_HARNESS, 'program');
+    assert.match(programTaskId('mill', 'ci-writer', program, 1, '/trees/mill'), /^program-mill-ci-writer-[0-9a-f]{8}$/);
   });
 
   test('a factory with no generation is at its first', () => {
@@ -55,6 +60,27 @@ describe('programStatus', () => {
   test('is Pending where the engine holds no task, or one not filed', () => {
     assert.deepEqual(programStatus(undefined, 'p'), { phase: 'Pending', restarts: 0 });
     assert.deepEqual(programStatus({ settled: null, attempts: [] }, 'p'), { phase: 'Pending', restarts: 0 });
+  });
+
+  test('is Waiting while the runtime has not admitted and started its turn, since it was filed, with why', () => {
+    const waiting = programStatus(
+      {
+        filedAt: '2026-12-09T13:47:00.000Z',
+        settled: null,
+        attempts: [],
+        admission: 'queued',
+        words: 'waits for a session slot: command has 3 at work (WF_MAX_CONCURRENT)',
+      },
+      'p',
+    );
+    assert.equal(waiting.phase, 'Waiting');
+    assert.equal(waiting.since, '2026-12-09T13:47:00.000Z');
+    assert.match(waiting.message ?? '', /command/);
+    assert.equal(
+      programStatus({ filedAt: '2026-12-09T13:47:00.000Z', settled: null, attempts: [], admission: 'admitted' }, 'p').phase,
+      'Waiting',
+    );
+    assert.equal(programStatus({ filedAt: '2026-12-09T13:47:00.000Z', settled: null, attempts: [] }, 'p').phase, 'Running');
   });
 
   test('is Running while the task is not settled, its restarts the attempts after the first and since the latest start', () => {

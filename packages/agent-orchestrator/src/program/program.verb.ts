@@ -2,8 +2,10 @@
  * The programs' controller (`controller/program.verb.ts` is its loop; this file is its beat): each beat, the factories' programs read
  * again (`declaredPrograms`: each factory whose template declares some, from its tree's wiring), the controller's record of the tasks
  * it filed (`<home>/programs.json`) read against the engine, and what is owed done (`programsDue`): a program declared and held by no
- * task is filed, a task whose declaration or factory is gone is asked to stop. A program's task is the runtime's command harness,
- * long-lived (`restartPolicy: 'Always'`): its restart and its back-off are the runtime's, never this controller's, and a task the
+ * task is filed, a task whose declaration or factory is gone is asked to stop. A program's task is the program harness (the
+ * runtime's command harness
+ * under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy: 'Always'`): its restart and its
+ * back-off are the runtime's, never this controller's, and a task the
  * runtime settled is not filed again under its id. The program runs in its factory's tree with the factory's carried files
  * (`WF_CARRIED_FILES`) and its own session token (`WF_SESSION_TOKEN`), minted as it is filed, in the factory and no run's, so what it
  * writes through the api (`nemia condition`) is a token holder's. Level-triggered: it carries nothing between beats, so a restart owes
@@ -24,6 +26,7 @@ import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/nemia.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
 import {
+  PROGRAM_HARNESS,
   PROGRAM_RESOURCES,
   programDownMessage,
   programStatus,
@@ -31,8 +34,10 @@ import {
   programsDue,
   writerOfIn,
   type ConditionWriter,
+  type ProgramHeld,
   type ProgramStanding,
 } from './program.ts';
+import { admissionWords, type HeldBack } from '../list/list.ts';
 import { stepChecks, type StepSpec } from '../step/step.ts';
 import type { Run } from '../record/record.ts';
 import type { FactoryListing, Program } from '../factory/factory.ts';
@@ -79,7 +84,7 @@ export const declaredPrograms = (listing: readonly FactoryListing[]) =>
   });
 
 /**
- * A program's task as the engine is asked to file it: the command harness, long-lived, its line run by the shell in the factory's tree,
+ * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
  * and its session token in its environment, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults.
  * @param d The program, as `declaredPrograms` gives it.
@@ -91,7 +96,7 @@ const programSpec = (d: Declared, token: string, home: string) => {
   const base = { ...process.env, ...(bin === undefined ? {} : { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` }) };
   return {
     id: d.id,
-    harness: 'command',
+    harness: PROGRAM_HARNESS,
     restartPolicy: 'Always',
     brief: `program ${d.name} of ${d.factory}: ${d.program.run}`,
     cwd: d.tree,
@@ -120,6 +125,21 @@ const programToken = (d: Declared) =>
       task: d.id,
     }),
   );
+
+/**
+ * A program's task as its status reads it, off the engine's view of it: its state, and where it stands with admission and why, in
+ * words.
+ */
+export const heldOfView = (view: {
+  readonly state: ProgramHeld;
+  readonly admission?: 'queued' | 'admitted' | undefined;
+  readonly waits?: HeldBack | undefined;
+}) =>
+  ({
+    ...view.state,
+    admission: view.admission,
+    words: view.waits === undefined ? undefined : admissionWords(view.waits),
+  }) satisfies ProgramHeld;
 
 /** The engine's view of the tasks `ids`, a task it holds none under left out. */
 const heldOf = (e: Engine, ids: readonly string[]) =>
@@ -173,8 +193,9 @@ export const programsOnce = Effect.fn('programsOnce')(function* () {
 export const programsStanding = Effect.fn('programsStanding')(function* (e: Engine, home: string) {
   const standing = new Map<string, ProgramStanding[]>();
   for (const d of declaredPrograms(yield* listedAt(home))) {
-    const { state } = yield* asked('view', e.view(d.id));
-    const one = { name: d.name, writes: d.program.writes, phase: programStatus(state, d.id).phase } satisfies ProgramStanding;
+    const view = yield* asked('view', e.view(d.id));
+    const status = programStatus(heldOfView(view), d.id);
+    const one = { name: d.name, writes: d.program.writes, phase: status.phase, message: status.message } satisfies ProgramStanding;
     standing.set(d.factory, [...(standing.get(d.factory) ?? []), one]);
   }
   return standing;

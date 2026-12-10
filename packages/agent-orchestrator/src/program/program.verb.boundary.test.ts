@@ -19,7 +19,7 @@ import { engineOf, EngineService, storeAdmission, storeLimits } from '../runtime
 import { tokenDoorAt } from '../token/token.store.ts';
 import { asyncOps, type AsyncRunner } from '../../test/promised.ts';
 import type { FactoryListing } from '../factory/factory.ts';
-import { PROGRAM_RESOURCES } from './program.ts';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES } from './program.ts';
 import { declaredPrograms, programsBeat } from './program.verb.ts';
 
 const GI = 2 ** 30;
@@ -71,7 +71,7 @@ const engineAt = (root: string, env: Env, h: AsyncRunner) => {
   return engineOf(
     RuntimeEngine.layer({
       root: path.join(root, 'engine'),
-      harnesses: { command: runner, claude: runner },
+      harnesses: { command: runner, program: runner, claude: runner },
       defaultHarness: 'claude',
       ...storeAdmission(root, settingsOf(env), () => 4 * GI),
       ...storeLimits(settingsOf(env)),
@@ -148,4 +148,44 @@ test('on a host with no memory limit set, a program starts bare, where a limited
   assert.deepEqual(view.state.resources, PROGRAM_RESOURCES);
   assert.equal(view.state.settled ?? null, null, 'its start was not refused');
   assert.equal(h.sessions.size, 1, 'its session was spawned');
+});
+
+test('four factories’ programs are all admitted and started under a ceiling of 3, and the command pool keeps its ceiling: a fourth command task waits for a slot', async () => {
+  const root = scratch('wf-programs-pool-');
+  const env: Env = {
+    ...process.env,
+    WF_ROOT: root,
+    WF_MAX_CONCURRENT: '3',
+    WF_MEMORY_LIMIT: undefined,
+    WF_MEMORY_REQUEST: '256Mi',
+    WF_MEMORY_RESERVED: '1Gi',
+    WF_KEPT_TURNS: '0',
+  };
+  const h = working();
+  const e = engineAt(root, env, h.runner);
+  const names = ['mill', 'forge', 'press', 'kiln'];
+  await beatOn(
+    root,
+    e,
+    names.map((n) => listed(n)),
+  );
+  const commands: string[] = [];
+  for (const i of [1, 2, 3, 4])
+    commands.push(
+      await Effect.runPromise(
+        e.file({ brief: `command ${i}`, cwd: '/r', harness: 'command', queued: true, config: { command: ['true'] } }),
+      ),
+    );
+  const pass = await Effect.runPromise(e.tick());
+  const programs = pass.views.filter((v) => v.id.startsWith('program-'));
+  assert.equal(programs.length, 4);
+  for (const v of programs) {
+    assert.equal(v.state.harness, PROGRAM_HARNESS);
+    assert.equal(v.admission, 'admitted', 'a program never waits for a slot');
+  }
+  const waiting = pass.views.filter((v) => commands.includes(v.id) && v.admission === 'queued');
+  assert.equal(waiting.length, 1, 'three command tasks fill the command pool, the fourth waits');
+  assert.deepEqual(waiting[0]?.waits, { for: 'slot', pool: 'command', ceiling: 3 });
+  await Effect.runPromise(e.tick());
+  assert.equal(h.sessions.size, 7, 'four programs and three command tasks are running');
 });

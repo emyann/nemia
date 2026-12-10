@@ -135,7 +135,7 @@ export const ceilingLines = (c: {
   request?: string;
   reserved?: string;
 }) => [
-  `sessions at work per pool: at most ${c.sessions} at once — claude, codex, checks each a pool (WF_MAX_CONCURRENT)`,
+  `sessions at work per pool: at most ${c.sessions} at once — claude, codex, checks each a pool, programs under none (WF_MAX_CONCURRENT)`,
   `runs in flight: ${c.runs > 0 ? `at most ${c.runs} at once — a run with nothing filed waits for a slot, oldest first` : 'no cap'} (WF_MAX_RUNS)`,
   ...(c.memory === undefined
     ? []

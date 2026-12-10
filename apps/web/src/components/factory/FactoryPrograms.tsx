@@ -1,7 +1,8 @@
 /**
  * A factory's programs on its settings page: the long-lived commands its template keeps running for it, one row each with its name, the
- * conditions it writes and where its task runs now: Running with its restarts and since when, Pending before it is filed, or Down with what
- * to type so it runs again. A factory whose template declares none draws nothing, and no page of its own is made for them.
+ * conditions it writes and where its task runs now: Running with its restarts and since when, Pending before it is filed, Waiting
+ * while the runtime has not admitted it (with why), or Down with what to type so it runs again. A factory whose template declares
+ * none draws nothing, and no page of its own is made for them.
  */
 import { useQuery } from '@tanstack/react-query';
 import type { Program } from 'objects';
@@ -29,7 +30,7 @@ function ProgramRow({ program: p }: { program: Program }) {
       </div>
       {p.status?.since !== undefined && (
         <Body size="medium" colorRole="on-surface-variant">
-          {phase === 'Down' ? 'Down' : 'Up'} since {p.status.since}, started again {p.status.restarts}{' '}
+          {phase === 'Down' ? 'Down' : phase === 'Waiting' ? 'Waiting' : 'Up'} since {p.status.since}, started again {p.status.restarts}{' '}
           {p.status.restarts === 1 ? 'time' : 'times'}.
         </Body>
       )}

@@ -7,19 +7,19 @@
  */
 import { type Implementation, spec } from '@emyann/tsverify';
 import type { Program } from 'objects';
-import type { HeldBack } from '../src/list/list.ts';
 
 /**
  * A program's task, as far as its status reads it: when it was filed (absent where the engine holds none), whether the runtime settled
  * it, its attempts, and, off its view, where it stands with admission (`queued` while it waits, `admitted` until its turn starts,
- * absent once started or never queued) and why the last pass left it waiting.
+ * absent once started or never queued) and, in words, why the last pass left it waiting (`words`, as `admissionWords` says it: the
+ * caller words it, so the status leans on no arithmetic of a byte count).
  */
 export type ProgramHeld = {
   readonly filedAt?: string | undefined;
   readonly settled: string | null;
   readonly attempts: readonly { readonly startedAt: string; readonly endedAt: string | null }[];
   readonly admission?: 'queued' | 'admitted' | undefined;
-  readonly waits?: HeldBack | undefined;
+  readonly words?: string | undefined;
 };
 
 /** The status of a factory's program, as its object carries it. */
@@ -35,12 +35,13 @@ const settled = (held: ProgramHeld | undefined) => held !== undefined && held.se
 const notAdmitted = (held: ProgramHeld | undefined) => held !== undefined && held.admission !== undefined;
 
 const programStatusSpec = spec<(held: ProgramHeld | undefined, id: string) => ProgramStatus>({
+  open: ['output.since'],
   ensures: {
     pendingExactlyWhereNotFiled: {
-      description: 'A program is Pending exactly where the engine holds no task of it filed, with no restarts and no since',
+      description: 'A program is Pending exactly where the engine holds no task of it filed, with no restarts, no since and no message',
       condition: ({ input: [held], output }) =>
         (output.phase === 'Pending') === !filed(held) &&
-        (output.phase !== 'Pending' || (output.restarts === 0 && output.since === undefined)),
+        (output.phase !== 'Pending' || (output.restarts === 0 && output.since === undefined && output.message === undefined)),
     },
     downExactlyWhereSettled: {
       description: 'A filed program is Down exactly where the runtime settled its task, and says what to type so it runs again',

@@ -88,7 +88,8 @@ const PROGRAM_COLUMNS: readonly TableColumnDefinition[] = [
   column('Name', "The program's name.", 0),
   column('Writes', 'The conditions it writes.', 0),
   column('Run', 'The command line it runs.', 1),
-  column('Phase', 'Where its task runs now: Pending, Running or Down; none for a template’s declaration.', 0),
+  column('Phase', 'Where its task runs now: Pending, Waiting, Running or Down; none for a template’s declaration.', 0),
+  column('Message', 'Why it waits where it is Waiting, and what to type where it is Down.', 0),
   column('Restarts', 'How many times the runtime started it again.', 1, 'integer'),
 ];
 
@@ -98,6 +99,7 @@ const programCells = (program: ProgramList['items'][number]) => [
   program.spec.writes.join(', '),
   firstLine(program.spec.run),
   program.status?.phase ?? '',
+  firstLine(program.status?.message ?? ''),
   program.status?.restarts ?? 0,
 ];
 

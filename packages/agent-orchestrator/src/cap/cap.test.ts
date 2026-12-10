@@ -174,7 +174,7 @@ test('`slotWord`: a run the cap holds, with the count in flight', () => {
 describe('`ceilingLines`: sessions at work per pool, and runs in flight — `no cap` when none', () => {
   test('no cap on runs', () =>
     assert.deepEqual(ceilingLines({ sessions: 4, runs: 0 }), [
-      'sessions at work per pool: at most 4 at once — claude, codex, checks each a pool (WF_MAX_CONCURRENT)',
+      'sessions at work per pool: at most 4 at once — claude, codex, checks each a pool, programs under none (WF_MAX_CONCURRENT)',
       'runs in flight: no cap (WF_MAX_RUNS)',
     ]));
   test('a cap of 2', () =>

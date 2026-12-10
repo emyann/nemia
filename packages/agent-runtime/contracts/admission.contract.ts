@@ -102,7 +102,8 @@ const MOST = 2 ** 50;
 const bytes = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST;
 
 /**
- * One waiter as a pass meets it, in turn: its pool's ceiling (null where none bounds it), how many tasks of its pool hold a place under the ceiling by then
+ * One waiter as a pass meets it, in turn: its pool's ceiling (null where none bounds it), how many tasks of its pool hold a place
+ * under the ceiling by then
  * (`inPool`: the holders and those this pass admitted before it, less those in a kept place), the kept places of its pool still free
  * by then (`keptSlots`), the room the machine has left by then (`roomBytes`: the room before the pass less what it admitted before this
  * one, below nothing where the machine is already past it; null where the machine was not read), the kept memory still free by then

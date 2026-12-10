@@ -465,23 +465,19 @@ describe("a store's run files imported into its keyspace once, moved aside under
     fs.writeFileSync(path.join(root, 'runs', 'i-huge.json'), JSON.stringify({ ...aRun('i-huge'), brief: 'x'.repeat(RECORD_CEILING) }));
     assert.deepEqual(imported(root), { refused: 'Invalid' });
     assert.equal(fs.existsSync(path.join(root, 'imported')), false);
-    assert.equal(
-      act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => keyspace.get(runKey('i-run')))),
-      undefined,
-      'no record made: read off the keyspace without importing again',
+    assert.deepEqual(
+      act(
+        Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
+          keyspace.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE name = ?', ['i-run']),
+        ),
+      ),
+      [],
+      'no run row made: read off the keyspace without importing again',
     );
   });
   test('a key the keyspace already holds is never written over, and the file is still moved aside', () => {
     const root = planted();
-    act(
-      Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) =>
-        keyspace.write(runKey('i-run'), {
-          verb: 'create',
-          expected: null,
-          value: JSON.stringify({ ...fromCard('i-run', 'i-card'), brief: 'kept' }),
-        }),
-      ),
-    );
+    plantRun(root, 'i-run', JSON.stringify({ ...fromCard('i-run', 'i-card'), brief: 'kept' }));
     imported(root);
     assert.equal(JSON.parse(runText(root, 'i-run') ?? '{}').brief, 'kept');
     assert.ok(fs.existsSync(path.join(root, 'imported', 'runs', 'i-run.json')));

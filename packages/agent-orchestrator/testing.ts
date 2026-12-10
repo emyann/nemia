@@ -74,7 +74,18 @@ import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
 import { triesForgotten } from './src/runs/tries.store.ts';
 import { runRowColumns } from './src/run-status/index.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
-import { askName, claimKey, RUN_FORGETTING_PREFIX, runKey, RUNS_PREFIX, RUNSTATUS_PREFIX, type RunMarker } from './src/runs/run-keys.ts';
+import {
+  askName,
+  ASKS_PREFIX,
+  claimKey,
+  FORGETTING_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  runKey,
+  RUNMARKS_PREFIX,
+  RUNS_PREFIX,
+  RUNSTATUS_PREFIX,
+  type RunMarker,
+} from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
@@ -778,8 +789,19 @@ const heldAtKey = (root: string, key: string) => {
   return keyspace === undefined ? undefined : Effect.runSync(heldAt(keyspace, key));
 };
 
-/** The keys a run's parts are announced under, which name rows of the run's tables and no record of the keyspace. */
-const RUN_ROW_PREFIXES = [RUNS_PREFIX, RUNSTATUS_PREFIX, RUN_FORGETTING_PREFIX, claimKey('')] as const;
+/**
+ * The keys a run's parts are announced under, which name rows of the run's tables and no record of the keyspace, and the old layout's
+ * keys of a run's asks, markers and forgetting marker, which the store moves into those rows when it opens.
+ */
+const RUN_ROW_PREFIXES = [
+  RUNS_PREFIX,
+  RUNSTATUS_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  claimKey(''),
+  ASKS_PREFIX,
+  RUNMARKS_PREFIX,
+  FORGETTING_PREFIX,
+] as const;
 
 /**
  * Refuses a key that names a run's part: a run, its status, a card's claim and a forgetting marker are rows, planted and read by the
@@ -1021,14 +1043,6 @@ const rowsNow = <A>(root: string, read: (keyspace: Keyspace) => Effect.Effect<A>
 export const runText = (root: string, id: string) => partNow(root, { of: 'run', id })?.value;
 
 /**
- * The revision a run's row is at in the store `root`, which every write of a part of the run moves: undefined where it has none. Two
- * reads that answer the same prove no write of the run came between.
- * @param root The store's root folder.
- * @param id The run's id.
- */
-export const runRevision = (root: string, id: string) => partNow(root, { of: 'run', id })?.revision;
-
-/**
  * A run's row taken away from the store `root` with every row that hangs from it, there or not.
  * @param root The store's root folder.
  * @param id The run's id.
@@ -1117,12 +1131,6 @@ export const plantForgetting = (root: string, id: string, text: string) => partP
  * @param id The run's id.
  */
 export const forgettingText = (root: string, id: string) => partNow(root, { of: 'forgetting', id })?.value;
-
-/**
- * The ids of the runs `nemia delete runs` keeps a marker of at the store `root`, sorted.
- * @param root The store's root folder.
- */
-export const forgottenIds = (root: string) => rowsNow(root, forgottenHeld, []);
 
 /**
  * A marker of a run by its name: one of its markers, a word said to its steps (`said/<n>`), or a node's claim

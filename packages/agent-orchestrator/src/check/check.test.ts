@@ -5,6 +5,7 @@
  * per function. The harness is tested the only way that proves it: registered with a real engine, run by the real detached worker, with
  * `sh`; and the install a check owes is run by `sh` with `npm` faked.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -407,7 +408,9 @@ const rig = () => {
   const root = fs.realpathSync(scratch('wf-check-'));
   const workspace = path.join(root, 'workspace');
   fs.mkdirSync(workspace);
-  const e = plainEngine(EngineService.layer({ root: path.join(root, 'engine'), harnesses: { check: HARNESSES.check } }));
+  const e = plainEngine(
+    EngineService.layer({ secrets: secretsStandIn, root: path.join(root, 'engine'), harnesses: { check: HARNESSES.check } }),
+  );
   const env = (step: string) => ({ ...ENV, WF_STEP: step, WF_WORKSPACE: workspace });
   const file = (step: string, command: string, deadlineSeconds = 60, install?: CheckFirst) =>
     Effect.runPromise(

@@ -8,6 +8,7 @@
  * Walked through the runtime itself, `plainEngine` over an in-memory journal, and the engine's `view` counted by task id. A file of its
  * own, since `stats` reads every run of its store, at `ROOT`.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import { dropRecord, plantRecord, runKey, runStatsKey, dropMarker, plantMarker, recordText, keepSteps } from '../../testing.ts';
 import { runStatusKey } from '../runs/run-keys.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
@@ -78,6 +79,7 @@ const idle: AsyncRunner = {
 const journal = memoryJournal();
 const engine = plainEngine(
   Engine.layer({
+    secrets: secretsStandIn,
     root: path.join(ROOT, 'engine'),
     journal: asyncStore(journal),
     harnesses: { codex: asyncOps(idle), check: asyncOps(idle) },

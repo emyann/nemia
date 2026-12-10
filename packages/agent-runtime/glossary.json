@@ -341,7 +341,7 @@
     },
     {
       "term": "Secret environment",
-      "meaning": "the variables a task has its session's process hold from secrets, `config.secretEnv`: each variable with the name of its secret, and only names are journalled. The engine's `secrets` gives each value at every spawn and it is written nowhere, as a Pod's `secretKeyRef` gives a container's variable.",
+      "meaning": "the variables a task has its session's process hold from secrets, `config.secretEnv`: each variable with the name of its secret, and only names are journalled. The engine's `secrets` gives each value at every spawn and it is written nowhere, as a Pod's secret key reference gives a container's variable.",
       "type": "HarnessArgs"
     },
     {

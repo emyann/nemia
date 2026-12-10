@@ -12,6 +12,7 @@
  * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open marks against
  * the records, and throws on a difference; `WF_MAX_CONCURRENT` admits sessions enough, and no cap is set on runs.
  */
+import { secretsStandIn } from './promised.ts';
 import { forgettingKey, recordText, runRecord, runsNow } from '../testing.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
@@ -81,7 +82,12 @@ const harness: RunnerOps = { ...asyncOps(runner), forget: () => Effect.succeed({
 const ENGINE_ROOT = fs.mkdtempSync(path.join(ROOT, 'engine-'));
 const checks: RunnerOps = { ...asyncOps({ ...runner, output: async () => undefined }), forget: harness.forget };
 const real = plainEngine(
-  EngineService.layer({ root: ENGINE_ROOT, harnesses: { claude: harness, codex: harness, check: checks }, defaultHarness: 'claude' }),
+  EngineService.layer({
+    secrets: secretsStandIn,
+    root: ENGINE_ROOT,
+    harnesses: { claude: harness, codex: harness, check: checks },
+    defaultHarness: 'claude',
+  }),
 );
 /** Every call of the engine's `forget`, its tasks and whether it removed them. */
 const forgets: { taskIds: string[]; yes: boolean }[] = [];
@@ -95,7 +101,12 @@ const e: Engine = {
 /** Every call of `lacking`'s `forget`, its tasks and whether it removed them. */
 const lackingForgets: { taskIds: string[]; yes: boolean }[] = [];
 const lackingReal = plainEngine(
-  EngineService.layer({ root: ENGINE_ROOT, harnesses: { claude: harness, check: checks }, defaultHarness: 'claude' }),
+  EngineService.layer({
+    secrets: secretsStandIn,
+    root: ENGINE_ROOT,
+    harnesses: { claude: harness, check: checks },
+    defaultHarness: 'claude',
+  }),
 );
 /** The runtime's engine over the same store without the `codex` harness: a task that ran on it is one it refuses to forget, by name. */
 const lacking: Engine = {

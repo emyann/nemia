@@ -170,7 +170,7 @@ const TWO = folder('plan', 'work');
  * made. `pass` is the step the daemon makes over every open run, every open flag verified (`WF_VERIFY_REST`); `step` is a step over the
  * runs it names alone, which a write would have named; `finish` passes until every run but those in flight has finished and the
  * working set holds it at rest. The working set has the hub of the sweeps a daemon runs beside the step (`sweeping`), so a finished run is
- * owed its stats and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
+ * owed its worktree and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
  * of a finished run and it leaves at once.
  * @param sweeping Whether the working set is a daemon's, whose sweeps a finished run waits on before it leaves.
  */
@@ -190,7 +190,7 @@ const storeOf = (sweeping = true) => {
       await pass();
       await h.signAll(inFlight, (name) => (blocking.some((id) => name.startsWith(`ae/${id}-`)) ? BLOCKED : undefined));
       await pass();
-      if (resting().every((r) => ws.advanced.get(r.id)?.feed.atRest === true)) return;
+      if (resting().every((r) => !ws.runs.has(r.id) || ws.advanced.get(r.id)?.feed.atRest === true)) return;
     }
     assert.fail('the store did not come to rest in twelve passes');
   };
@@ -203,11 +203,14 @@ const storeOf = (sweeping = true) => {
   return { h, ws, inFlight, pass, step, finish, started, answered, resting };
 };
 
-/** A small store: `inFlight` runs at work, `inPlace` finished runs worked in place, `isolated` in worktrees of one repository. */
+/**
+ * A small store: `inFlight` runs at work, `inPlace` finished runs, each in a worktree of its own repository that nothing frees here, so
+ * the set holds it at rest, `isolated` in worktrees of one repository.
+ */
 const small = async (given: { inFlight?: number; inPlace?: number; isolated?: number } = {}) => {
   const s = storeOf();
   s.inFlight.push(...(await s.started(given.inFlight ?? 0)));
-  await s.started(given.inPlace ?? 2);
+  await s.started(given.inPlace ?? 2, ONE, aRepo(), true);
   if (given.isolated) await s.started(given.isolated, TWO, aRepo(), true);
   await s.finish();
   return s;
@@ -367,7 +370,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 });
 
 describe('a finished run leaves the working set once nothing more is owed, and a write that names it brings it back', () => {
-  test('its stats tried, it leaves with its open flag closed; a write of its marker opens the mark again', async () => {
+  test('its worktree freed, it leaves with its open flag closed; a write of its marker opens the mark again', async () => {
     const s = await small({ inPlace: 1 });
     const [id] = restingIds(s);
     assert.ok(id);
@@ -376,9 +379,9 @@ describe('a finished run leaves the working set once nothing more is owed, and a
         s.h.e,
         Effect.flatMap(RunDoor, (d) => d.runs.opened()),
       );
-    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its stats are untried');
+    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its worktree is not freed');
     assert.ok(s.ws.runs.has(id));
-    s.ws.statsTried.set(id, s.ws.stamps.get(id) ?? '');
+    fs.rmSync(path.join(ROOT, 'worktrees', id), { recursive: true, force: true });
     await s.pass();
     assert.equal(s.ws.runs.has(id), false, 'nothing more is owed, so it leaves the set');
     assert.equal((await opened()).includes(id), false, 'and its mark is closed');
@@ -387,7 +390,7 @@ describe('a finished run leaves the working set once nothing more is owed, and a
   });
 });
 
-describe('where nothing sweeps, a finished run is owed no stats and no worktree', () => {
+describe('where nothing sweeps, a finished run is owed no worktree', () => {
   test('it leaves the working set at the pass that finds it finished, with its open flag closed', async () => {
     const s = storeOf(false);
     const [run] = await s.started(1);

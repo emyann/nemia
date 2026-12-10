@@ -1489,18 +1489,19 @@
       }
     },
     {
-      "term": "Run stats record",
-      "meaning": "what the stats aggregate of a run whose tasks have all settled, kept at `/registry/runstats/<id>` and written once, by the daemon's recording when the run comes to rest, under the stamp of the run's facts (a person's marks left out, so a label or a prune moves none) and the shape of its facts (`RUN_STATS_VERSION`). The stats read only reads it, by its key, one run at a time, with the run's labels read where they live, and never opens a journal (`statsSourceOf`, proved by `packages/agent-orchestrator/contracts/run-stats.contract.ts`); a run with no record of the current shape is not counted yet. A change of its shape is a migration (`RUN_STATS_MIGRATIONS`), run at the daemon's start. It points at its run's key, so forgetting the run removes it first.",
-      "type": "StatsSource",
-      "lifecycle": {
-        "is": "not-a-lifecycle",
-        "why": "a derived record rewritten whole under a new stamp, never moved through states"
-      }
+      "term": "Try row",
+      "meaning": "a try of a step as the `tries` table holds it: made by the write of the run's record that files the try, with the task it filed, and filled in with its figures (cost, time, the verdict of its checks, the wait at its gate, the calls refused) by the first pass that reads its task settled. The stats read these rows and open no journal. It hangs from its run and carries no revision. It was the run's stats record, which kept the same figures once for the whole run at `/registry/runstats/<id>` (`packages/agent-orchestrator/src/record/record.ts`).",
+      "type": "TryRow"
     },
     {
-      "term": "Stats migration",
-      "meaning": "the step that brings every stored run stats record from one shape to the next, at the daemon's start, in order and once for each record: it reads the record and the places its new field lives, and the journals only for a field that truly comes from them.",
-      "type": "StatsMigration"
+      "term": "Check row",
+      "meaning": "a check of a try as the `checks` table holds it: made with the try's row, with the task that ran it, and given how long it ran and its verdict when its task settled (`packages/agent-orchestrator/src/record/record.ts`).",
+      "type": "CheckRow"
+    },
+    {
+      "term": "Run facts row",
+      "meaning": "the figures of a run that is over, one row of `run_facts` written once by the pass that finds it over: what it froze, its cost, its wall time and whether it merged, or that a journal of it did not read. A run with no such row is not counted by the stats yet (`packages/agent-orchestrator/src/record/record.ts`).",
+      "type": "RunFactsRow"
     },
     {
       "term": "Finished status",

@@ -85,6 +85,8 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
 export type TryFact = RunKeys & {
   day: string;
   step: string;
+  /** Its number among the step's tries, from 1: the key of its row. */
+  try: number;
   agent: string | null;
   ranMs: number | null;
   checkMs: number | null;
@@ -337,6 +339,7 @@ function tryFactsOf(r: RunRead) {
           ...keys,
           day: dayOf(end),
           step: step.name,
+          try: t.try,
           agent: step.agent?.name ?? null,
           ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
           checkMs: t.check?.ranMs ?? null,

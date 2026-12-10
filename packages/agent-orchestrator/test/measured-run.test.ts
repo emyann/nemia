@@ -28,7 +28,7 @@ import { Effect, Metric, Option, References, Tracer } from 'effect';
 import type { Stats } from '../src/stats/stats.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
-import { approveRun, cancelRun, retryRun, startRun, statsRecorded, tickRun, runWith } from '../src/runner.ts';
+import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
@@ -442,7 +442,6 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
   s.test(
     "`nemia stats --json`: merged, two rounds, the gate waits from the answer's end, the calls refused, the skills, the tally",
     async () => {
-      await stage.runWith(b.e, statsRecorded());
       const stats = JSON.parse(JSON.stringify(await stage.main(['stats', '--json']))) as Stats;
       const { total } = stats.all;
       assert.deepEqual([total.runs, total.merged, total.rounds, total.refused], [1, 1, 2, 1], 'merged, two rounds, a check refused');

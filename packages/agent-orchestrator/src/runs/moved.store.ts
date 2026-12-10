@@ -5,16 +5,14 @@
  * keeps (`forgetting/`) as rows of their own tables. The old key layout is read here alone (`run-keys.ts` names it).
  *
  * Level-triggered, as the proposals' move is: each run moves in one transaction of its own, at the revisions its records held, so what
- * the run is served at (its row's revision) is the highest of them and its stamp the highest of the records a pass reads; the run's stats
- * record, still a record of Kine's table, has its stamp worded again where it was written under the run's former stamp, so the first
- * pass after the move sends no finished run back to its journals. An open at any time finds what Kine holds and moves it, so a restart
+ * the run is served at (its row's revision) is the highest of them and its stamp the highest of the records a pass reads; An open at any
+ * time finds what Kine holds and moves it, so a restart
  * finishes a move cut short and a second run moves nothing.
  */
 import { Effect, Option, Schema } from 'effect';
 import { Conflict } from '../refusal/refusal.ts';
 import { KeyRefused, type Cell, type Keyspace, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { recordIn as statusIn } from '../run-status/run-status.store.ts';
-import { formerFactsStamp } from '../stats/index.ts';
 import { runNamespace } from '../run-list/index.ts';
 import { claimedBy, claimOf } from './claims.store.ts';
 import {
@@ -23,7 +21,6 @@ import {
   FORGETTING_PREFIX,
   RUN_MARKERS,
   runMarksPrefix,
-  runStatsKey,
   RUNS_PREFIX,
   RUNSTATUS_PREFIX,
   ASKS_PREFIX,
@@ -53,9 +50,6 @@ const MOVED_PREFIXES = [
 /** The first string after every key of `prefix`, which ends with a slash. */
 const endOf = (prefix: string) => `${prefix.slice(0, -1)}0`;
 
-/** A person's marks, which no stats record is written under. */
-const PERSONS_MARKS: ReadonlySet<string> = new Set(['labels', 'pruned', 'assignee', 'unassigned']);
-
 /** A run's record as far as its row reads it: its factory, the card it was started from, the run that started it and when it was made. */
 const recordOf = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -69,8 +63,6 @@ const recordOf = Schema.decodeUnknownOption(
 );
 
 /** A stats record as far as the move reads it: its stamp. */
-const statsDocIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
-const statsStampIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ stamp: Schema.String })));
 
 /** The ask a name says (`retry-implement-2`): its kind, its step and its number, each null where it names none. */
 const placeOf = (name: string) => {
@@ -128,7 +120,7 @@ type Found = {
 };
 
 /** The columns of a run's row, from the records Kine held of it. */
-const runColumnsOf = (record: Held, found: Found, stamps: { readonly stamp: number; readonly facts: number }, built: boolean) => {
+const runColumnsOf = (record: Held, found: Found, stamp: number, built: boolean) => {
   const id = record.key.slice(RUNS_PREFIX.length);
   const { asks, marks, status, open } = found;
   const read = Option.getOrUndefined(recordOf(record.value));
@@ -146,8 +138,7 @@ const runColumnsOf = (record: Held, found: Found, stamps: { readonly stamp: numb
     parent: read?.startedBy?.run ?? null,
     created_at: read?.createdAt ?? null,
     ...Object.fromEntries(RUN_MARKERS.map((m) => [m, marker(m)])),
-    stamp_revision: stamps.stamp,
-    facts_revision: stamps.facts,
+    stamp_revision: stamp,
     open: !built || open !== undefined ? 1 : 0,
     ...(judged === null
       ? { status: null, fingerprint: null, state: null, outcome: null, finished_ms: null, phase: null, unjudged: null }
@@ -166,14 +157,14 @@ const runRowMade = (
     readonly status: Held | undefined;
     readonly open: Held | undefined;
   },
-  stamps: { readonly stamp: number; readonly facts: number },
+  stamp: number,
   built: boolean,
 ) =>
   Effect.gen(function* () {
     const id = record.key.slice(RUNS_PREFIX.length);
     const { asks, marks } = found;
     const judged = judgedOf(found.status);
-    const columns = runColumnsOf(record, found, stamps, built);
+    const columns = runColumnsOf(record, found, stamp, built);
     const names = Object.keys(columns);
     yield* tx.rows.run(
       `INSERT INTO runs (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
@@ -186,19 +177,6 @@ const runRowMade = (
     for (const r of marks) yield* wordKept(tx, 'INSERT', id, r.key.slice(runMarksPrefix(id).length), r.value);
   });
 
-/** The run's stats record worded again with its facts' stamp where it had the former one's, so no finished run is read again. */
-const statsRestamped = (tx: KeyTxn, id: string, was: string, facts: number) =>
-  Effect.gen(function* () {
-    const stats = yield* tx.get(runStatsKey(id));
-    const held = stats === undefined ? undefined : Option.getOrUndefined(statsStampIn(stats.value));
-    if (stats !== undefined && held !== undefined && !held.stamp.startsWith('partial:') && formerFactsStamp(held.stamp) === was)
-      yield* tx.write(runStatsKey(id), {
-        verb: 'update',
-        expected: null,
-        value: JSON.stringify({ ...Option.getOrElse(statsDocIn(stats.value), () => ({})), stamp: String(facts) }),
-      });
-  });
-
 /** One run moved, in the transaction `tx`: answers whether a row was made, and each record of it left that no row holds. */
 const runMoved = (tx: KeyTxn, record: Held, built: boolean) =>
   Effect.gen(function* () {
@@ -207,25 +185,8 @@ const runMoved = (tx: KeyTxn, record: Held, built: boolean) =>
     const marks = yield* tx.list(runMarksPrefix(id));
     const status = yield* tx.get(runStatusKey(id));
     const open = yield* tx.get(`${OPENRUNS_PREFIX}${id}`);
-    const parts: { readonly group: 0 | 1 | 2; readonly key: string; readonly label: string; readonly revision: number }[] = [
-      { group: 0, key: record.key, label: 'record', revision: record.revision },
-      ...asks.map((r) => ({ group: 1 as const, key: r.key, label: r.key.slice(asksPrefix(id).length), revision: r.revision })),
-      ...marks.map((r) => ({
-        group: 2 as const,
-        key: r.key,
-        label: `mark:${r.key.slice(runMarksPrefix(id).length)}`,
-        revision: r.revision,
-      })),
-    ];
-    const person = (label: string) => label.startsWith('mark:') && PERSONS_MARKS.has(label.slice('mark:'.length));
-    const facing = parts.filter((p) => !person(p.label));
-    const was = [...facing]
-      .sort((a, b) => a.group - b.group || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-      .map((p) => `${p.label}=${p.revision}`)
-      .join(';');
-    const stamps = { stamp: Math.max(...parts.map((p) => p.revision)), facts: Math.max(...facing.map((p) => p.revision)) };
-    if ((yield* runRow(tx, id)) === undefined) yield* runRowMade(tx, record, { asks, marks, status, open }, stamps, built);
-    yield* statsRestamped(tx, id, was, stamps.facts);
+    const stamp = Math.max(record.revision, ...asks.map((r) => r.revision), ...marks.map((r) => r.revision));
+    if ((yield* runRow(tx, id)) === undefined) yield* runRowMade(tx, record, { asks, marks, status, open }, stamp, built);
     for (const prefix of [asksPrefix(id), runMarksPrefix(id)])
       yield* tx.rows.run('DELETE FROM kine WHERE name >= ? AND name < ?', [prefix, endOf(prefix)]);
     yield* tx.rows.run('DELETE FROM kine WHERE name IN (?, ?, ?)', [record.key, runStatusKey(id), `${OPENRUNS_PREFIX}${id}`]);

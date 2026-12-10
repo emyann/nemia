@@ -1,6 +1,6 @@
 /**
- * The move of a store's run records into the run's tables (`runsMoved`): a run moves at the revisions its records held, with its stats
- * record worded again under its facts' stamp, its asks, words and labels as rows; what is left under the old prefixes is deleted, but
+ * The move of a store's run records into the run's tables (`runsMoved`): a run moves at the revisions its records held, with its asks,
+ * words and labels as rows; what is left under the old prefixes is deleted, but
  * for the asks and markers of a run with no record, which `nemia delete runs` names; a second open moves nothing, and a record that
  * appears after a move is moved by the next open without touching the runs that moved before.
  */
@@ -11,7 +11,7 @@ import path from 'node:path';
 import { Effect, Exit, Scope } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceIn, type Keyspace } from '../keyspace/keyspace.store.ts';
-import { askKeyOf, runKey, runMarkKey, runStatsKey, runStatusKey, saidKey } from './run-keys.ts';
+import { askKeyOf, runKey, runMarkKey, runStatusKey, saidKey } from './run-keys.ts';
 import { runsMoved } from './moved.store.ts';
 
 /** A fresh keyspace file of its own, opened. */
@@ -59,34 +59,28 @@ const STATUS = JSON.stringify({
 const OLD_KEYS =
   "SELECT DISTINCT name FROM kine WHERE name LIKE '/registry/runs/%' OR name LIKE '/registry/asks/%' OR name LIKE '/registry/runmarks/%' OR name LIKE '/registry/runstatus/%' OR name LIKE '/registry/openruns/%' OR name = '/registry/openrunsbuilt' ORDER BY name";
 
-test("a run moves at the revisions its records held, with its asks, words, labels and open mark, and its stats record is worded under its facts' stamp", async () => {
+test('a run moves at the revisions its records held, with its asks, words, labels and open mark', async () => {
   const { file, keyspace, close } = await opened();
   const record = await planted(keyspace, runKey('aaaa'), RECORD);
-  const ask = await planted(keyspace, askKeyOf('aaaa', 'approve-ship-1'), ASK);
-  const cancelled = await planted(keyspace, runMarkKey('aaaa', 'cancelled'), '2026-11-01T00:00:02.000Z');
-  const said = await planted(keyspace, saidKey('aaaa', 1), 'a word');
+  await planted(keyspace, askKeyOf('aaaa', 'approve-ship-1'), ASK);
+  await planted(keyspace, runMarkKey('aaaa', 'cancelled'), '2026-11-01T00:00:02.000Z');
+  await planted(keyspace, saidKey('aaaa', 1), 'a word');
   const labels = await planted(keyspace, runMarkKey('aaaa', 'labels'), '{"team":"core"}');
   const status = await planted(keyspace, runStatusKey('aaaa'), STATUS);
   await planted(keyspace, '/registry/openruns/aaaa', '1');
   await planted(keyspace, runKey('bbbb'), RECORD);
   await planted(keyspace, '/registry/openrunsbuilt', '1');
-  const former = `record=${record};approve-ship-1=${ask};mark:cancelled=${cancelled};mark:labels=${labels};mark:said/1=${said}`;
-  await planted(keyspace, runStatsKey('aaaa'), JSON.stringify({ version: 3, stamp: former }));
 
   assert.equal(await moved(keyspace), 2);
 
   assert.deepEqual(
-    raw(
-      file,
-      "SELECT name, revision, created_revision, stamp_revision, facts_revision, open, cancelled, labels, factory FROM runs WHERE name = 'aaaa'",
-    ),
+    raw(file, "SELECT name, revision, created_revision, stamp_revision, open, cancelled, labels, factory FROM runs WHERE name = 'aaaa'"),
     [
       {
         name: 'aaaa',
         revision: status,
         created_revision: record,
         stamp_revision: labels,
-        facts_revision: said,
         open: 1,
         cancelled: '2026-11-01T00:00:02.000Z',
         labels: '{"team":"core"}',
@@ -105,11 +99,6 @@ test("a run moves at the revisions its records held, with its asks, words, label
   ]);
   assert.notEqual(raw(file, "SELECT status FROM runs WHERE name = 'aaaa'")[0]?.status, null, 'the observed status is in the row');
   assert.deepEqual(raw(file, OLD_KEYS), [], 'Kine holds nothing under the old prefixes');
-  const stats = raw(file, "SELECT value FROM kine WHERE name = '/registry/runstats/aaaa' ORDER BY id DESC LIMIT 1")[0]?.value;
-  assert.ok(
-    String(stats).includes(`"stamp":"${said}"`),
-    'the stats record stands under the facts stamp, so no finished run goes back to its journals',
-  );
   await close();
 });
 

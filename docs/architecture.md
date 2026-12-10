@@ -778,16 +778,13 @@ it: the working set (`src/tick/working-set.verb.ts`), the runs not finished with
 that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/working-set.verb.ts`, proved by `contracts/working-set.contract.ts`: it has ended, its status is written as finished, its stats are written or none is owed, its worktrees are settled and its feed has said its last words), and it returns by a write that names it. A start reads the rows of the runs not finished and no other. The set is rebuilt from those rows on a restart, so it never decides what a full read would not; `WF_VERIFY_REST` judges every answer from it in full as well. Beside it, the pass's `standing` keeps what it last read of each result branch against
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
-`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each run whose tasks have all settled has a stats record
-(`/registry/runstats/<id>`, `src/stats/run-stats.ts`) written once by the daemon's recording when the run comes to rest (the only time its journals are read for the stats), read only
-by the stats, and brought to a new shape by a migration at the daemon's start (`src/stats/migrations.verb.ts`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
+`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; the stats read only these rows, and a new figure is a migration of the tables (`0009_tries`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
 its record, its files in the store, its tasks on the feed and its branches' tips stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
-The informer is a cache of a pure function, in memory only, which a restart rebuilds; a stats record is a derived record of the keyspace, rewritten
-when the run's facts move, and migrated when its shape does.
+The informer is a cache of a pure function, in memory only, which a restart rebuilds; the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
 
 ## The rules
 

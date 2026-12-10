@@ -16,14 +16,13 @@ import { runNamespace } from '../run-list/index.ts';
 export type { RunPart } from '../../contracts/run-write.contract.ts';
 
 /**
- * What a write of `part` moves of the run's row besides its revision: its stamp, the stamp of its facts, and whether it opens the run
+ * What a write of `part` moves of the run's row besides its revision: its stamp, and whether it opens the run
  * again (proved by contracts/run-write.contract.ts).
  * @param part The part of the run the write changes.
  */
 export const runWriteMoves: RunWriteMoves = (part) => {
-  if (part === 'status') return { stamp: false, facts: false, opens: false };
-  const person = part === 'labels' || part === 'pruned' || part === 'assignee' || part === 'unassigned';
-  return { stamp: true, facts: !person, opens: true };
+  if (part === 'status') return { stamp: false, opens: false };
+  return { stamp: true, opens: true };
 };
 
 /** A column's value as a write sets it. */

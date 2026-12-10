@@ -312,3 +312,60 @@ export const RUNS_MIGRATION = Effect.gen(function* () {
   yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('card_claims', (SELECT head FROM store_revision))`;
   yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('run_forgetting', (SELECT head FROM store_revision))`;
 });
+
+/**
+ * The migration `0009_tries`: the rows of a run's tries (`tries`), their checks (`checks`) and the figures of the run itself
+ * (`run_facts`), which hang from the run as its asks do, and the stamp of a run's facts gone from `runs`. A try's row is made by the
+ * write that files it and its figures filled in by the first pass that reads it settled; the stats read these rows and open no journal.
+ */
+export const TRIES_MIGRATION = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`ALTER TABLE runs DROP COLUMN facts_revision`;
+  yield* sql`CREATE TABLE tries
+(
+	run TEXT NOT NULL,
+	step TEXT NOT NULL,
+	try INTEGER NOT NULL,
+	task TEXT,
+	filed_at TEXT NOT NULL,
+	ended INTEGER NOT NULL,
+	agent TEXT,
+	day TEXT,
+	ran_ms INTEGER,
+	check_ms INTEGER,
+	cost_usd REAL,
+	verdict TEXT,
+	gate_wait_ms INTEGER,
+	denials INTEGER,
+	doc TEXT,
+	PRIMARY KEY (run, step, try)
+)`;
+  yield* sql`CREATE INDEX tries_task_index ON tries (task)`;
+  yield* sql`CREATE TABLE checks
+(
+	run TEXT NOT NULL,
+	step TEXT NOT NULL,
+	try INTEGER NOT NULL,
+	name TEXT NOT NULL,
+	task TEXT,
+	ms INTEGER,
+	verdict TEXT,
+	PRIMARY KEY (run, step, try, name)
+)`;
+  yield* sql`CREATE TABLE run_facts
+(
+	run TEXT NOT NULL,
+	factory TEXT,
+	workflow TEXT NOT NULL,
+	repo TEXT,
+	created_at TEXT NOT NULL,
+	day TEXT NOT NULL,
+	unreadable INTEGER NOT NULL,
+	cost_usd REAL,
+	wall_ms INTEGER,
+	merged INTEGER,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run)
+)`;
+  yield* sql`CREATE INDEX run_facts_workflow_index ON run_facts (factory, workflow, created_at)`;
+});

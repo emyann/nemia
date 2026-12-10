@@ -6,7 +6,7 @@
  * At shipped defaults: the api's own engine over a store this file seeds, the harness's fake `claude` (test/harness.ts) first on PATH.
  */
 import { root } from '../../test/harness.ts';
-import { plantRecord, recordText, runKey, runStatsKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
+import { plantRecord, runKey, plantMarker, keepSteps } from 'agent-orchestrator/testing';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
@@ -329,16 +329,13 @@ test('GET /api/stats?labelSelector= keeps the facts as the former key does, give
   names(refused.body.error, 'No/pe');
 });
 
-test('GET /api/stats opens no journal: a label put on a run changes no record and sends no read to a journal', async () => {
+test('GET /api/stats opens no journal: a label put on a run sends no read to a journal', async () => {
   const first = await asked('');
-  assert.ok(recordText(root, runStatsKey('r-home')), "the recording wrote r-home's stats");
   const again = await journalsAsked(() => asked(''));
-  assert.equal(again.asked, 0, 'the stats records answered every run');
+  assert.equal(again.asked, 0, 'the rows answered every run');
   assert.deepEqual(again.value, first);
-  const record = recordText(root, runStatsKey('r-home'));
   plantMarker(root, 'r-home', 'labels', JSON.stringify({ team: 'infra' }));
   const labelled = await journalsAsked(() => asked('?from=2026-09-28&to=2026-09-28&selector=team%3Dinfra'));
   assert.equal(labelled.asked, 0, 'a label is read where it lives');
-  assert.equal(recordText(root, runStatsKey('r-home')), record, 'and no record is written');
-  assert.equal(labelled.value.body.all.total.tries, 1, 'the run is taken by the label it was given after it was recorded');
+  assert.equal(labelled.value.body.all.total.tries, 1, 'the run is taken by the label it was given after its rows were written');
 });

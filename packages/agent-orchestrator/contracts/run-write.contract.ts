@@ -33,7 +33,8 @@ const isStatus = (part: RunPart) => part === 'status';
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {
     statusMovesNoStamp: {
-      description: "The observed status the run controller writes leaves the run's stamp where it was, so its own write never sends the run round again",
+      description:
+        "The observed status the run controller writes leaves the run's stamp where it was, so its own write never sends the run round again",
       condition: ({ input: [part], output }) => !isStatus(part) || !output.stamp,
     },
     everyInputMovesTheStamp: {

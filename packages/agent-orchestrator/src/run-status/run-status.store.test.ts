@@ -33,8 +33,8 @@ const stored = () => {
   const columns = (id: string) =>
     run(
       Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
-        k.rows.all<{ readonly stamp_revision: number; readonly facts_revision: number; readonly open: number; readonly revision: number }>(
-          'SELECT stamp_revision, facts_revision, open, revision FROM runs WHERE name = ?',
+        k.rows.all<{ readonly stamp_revision: number; readonly open: number; readonly revision: number }>(
+          'SELECT stamp_revision, open, revision FROM runs WHERE name = ?',
           [id],
         ),
       ),
@@ -110,7 +110,6 @@ test("a status is written beside the row without moving the run's stamps or open
   const after = await s.columns('aaaa');
   assert.ok(before !== undefined && after !== undefined && after.revision > before.revision, 'the row moves');
   assert.equal(after.stamp_revision, before.stamp_revision, 'the stamp stands');
-  assert.equal(after.facts_revision, before.facts_revision, 'the facts stamp stands');
   assert.equal(after.open, before.open, 'a status opens nothing');
   assert.deepEqual(await s.labels('aaaa'), [
     { key: 'factory', value: 'default' },

@@ -6,7 +6,8 @@
  * after it. Its row is then closed, so a start reads it no more, and it comes back only by a write that names it
  * (`run-of-key.contract.ts`).
  *
- * Each "settled" fact is true where it is owed nothing: worktrees where the store keeps them (`WF_KEEP_WORKTREES`) or the run has none. A status is always owed: the run controller writes every run's observed status, whether or
+ * Each "settled" fact is true where it is owed nothing: worktrees where the store keeps them (`WF_KEEP_WORKTREES`) or the run has none. A
+ * status is always owed: the run controller writes every run's observed status, whether or
  * not its process serves, since the lists of every serving process answer from those records alone.
  */
 import { type Implementation, spec } from '@emyann/tsverify';
@@ -43,8 +44,7 @@ const leavesWorkingSetSpec = spec<(run: Leaving) => boolean>({
     },
     settledLeaves: {
       description: 'A finished run owed nothing more leaves the working set',
-      condition: ({ input: [r], output }) =>
-        r.finished && r.statusSettled && r.worktreeSettled && r.feedSaid ? output : true,
+      condition: ({ input: [r], output }) => (r.finished && r.statusSettled && r.worktreeSettled && r.feedSaid ? output : true),
     },
   },
 });

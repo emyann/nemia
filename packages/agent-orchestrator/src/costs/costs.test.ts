@@ -23,6 +23,7 @@ const aTry = (run: string, step: string, costUsd: number | null, more: Partial<T
   ...NEMIA,
   day: '2026-10-01',
   step,
+  try: 1,
   agent: null,
   ranMs: null,
   checkMs: null,

@@ -1,14 +1,15 @@
 /**
- * `nemia stats` (`statsRun`): the flow numbers of every run in the store (`statsOf`), each answered from its stats record
- * (`run-stats.ts`, `/registry/runstats/<id>`), which the daemon's recording writes once when the run comes to rest and a migration brings
- * to a new shape at its start. The read only reads: it opens no journal and writes nothing, so a run with no record of the current shape
- * is not counted yet, and a person's labels are read where they live (`labels.of`), never from the record. The facts a run gives are read
- * off the engine's view of every task of every try by the recording (`factsRead`): each viewed once, the calls each session was refused,
- * the skills it loaded and the files it touched read off the same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's
- * counts read off its own task's closeout (`taskCloseout`), and the rules and paths each step's skills declare read off their frozen copies
- * (`renderedSkillRules`, `renderedSkillApplies`, and the run's frozen home's `homeSkillApplies`): no session's log nor transcript, and no
- * skill of the checkout. A verb: an Effect program that reads the stores, run by a caller with `runWith`. It keeps nothing between calls
- * in memory.
+ * `nemia stats` (`statsRun`): the flow numbers of every run in the store (`statsOf`), each answered from the rows of its tries, checks and
+ * own figures (`tries`, `checks`, `run_facts`, `rows.store.ts`), which the daemon's pass writes as each try settles and once the run is
+ * over
+ * (`try-rows.verb.ts`). The read only reads: it opens no journal and writes nothing, so a run with no `run_facts` row is not counted yet,
+ * and
+ * a person's labels are read where they live (`labels.of`), never from the rows. The facts a run gives are read off the engine's view of
+ * every task of every try by the pass (`factsRead`): each viewed once, the calls each session was refused, the skills it loaded and the
+ * files it touched read off the same views (`deniedCallsOf`, `skillsLoadedOf`, `filesTouchedOf`), each try's counts read off its own task's
+ * closeout (`taskCloseout`), and the rules and paths each step's skills declare read off their frozen copies (`renderedSkillRules`,
+ * `renderedSkillApplies`, and the run's frozen home's `homeSkillApplies`): no session's log nor transcript, and no skill of the checkout. A
+ * verb: an Effect program that reads the stores, run by a caller with `runWith`. It keeps nothing between calls in memory.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,14 +37,13 @@ import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
 import { ungrantedOf } from '../role/ungranted.verb.ts';
-import { dayOf, factsOf, keysOf, statsOf, type Facts, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
+import { dayOf, factsOf, keysOf, statsOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
 import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
 import { metadataLabels, type Labels } from '../labels/labels.ts';
 import { selectsLabels } from '../watch/selector.ts';
 import { StoreRoot } from '../config/root.store.ts';
-import { factsOfRecord, heldOf, RUN_STATS_VERSION, statsSourceOf, type RunStatsRecord } from './run-stats.ts';
-import { runStatsHeldOf, runStatsIds } from './run-stats.store.ts';
+import { statsRowsRead } from './rows.store.ts';
 
 /**
  * What a run froze (`frozenOf`): its steps, and each skill by the version of its rendered copy (`renderedSkillVersions`), where the copy
@@ -174,8 +174,8 @@ const runFacts = Effect.fnUntraced(function* (e: Engine, run: Run, steps: StepSp
 type RunFacts = { frozen: RunFrozen; tries: TryFact[]; runs: RunFact[] };
 
 /**
- * What one run gives the stats: its facts; whether a journal of it did not read (`unreadable`); and whether they may be kept (`keeps`): its
- * workflow is frozen on its record, every task of every try had settled, and every journal read: its facts are final, and recorded.
+ * What one run gives the stats (`factsRead`): its facts, whether a journal of it did not read (`unreadable`), and whether they are final
+ * (`keeps`).
  */
 type RunRead = { id: string; facts: RunFacts; unreadable: boolean; keeps: boolean };
 
@@ -220,57 +220,40 @@ export const factsRead = Effect.fnUntraced(function* (e: Engine, run: Run, said:
 });
 
 /**
- * A run's record with its merge read again now, off the tick's last reading of its branches (`mergedRun`): a person's merge writes no
- * record of the run. Null where the run or its frozen steps do not read, and the record is then answered as it stands.
+ * The merge of a run finished unmerged, read again now off the tick's last reading of its branches (`mergedRun`): a person's merge writes
+ * no record of the run. Null where the run or its frozen steps do not read, and the fact is then answered as it stands.
  */
-const mergedNow = Effect.fnUntraced(function* (id: string, record: RunStatsRecord, git: BranchReader) {
+const mergedNow = Effect.fnUntraced(function* (id: string, git: BranchReader) {
   const read = yield* Effect.result((yield* RunDoor).runs.read(RunId.read(id)));
   if (!Result.isSuccess(read)) return null;
   const steps = yield* stepsOrWhy(read.success);
   if ('unloaded' in steps) return null;
-  const merged = mergedRun(read.success, steps.steps, git);
-  return { ...record, runs: record.runs.map((r) => ({ ...r, merged })) } satisfies RunStatsRecord;
+  return mergedRun(read.success, steps.steps, git);
 });
 
 /**
- * Every run's stats record the keyspace holds, answered as `statsSourceOf` says (`recordReads`), in id order, each read by its key as the
- * loop reaches it, never every record at once: a run with no record of the current shape is left out, a record of a run finished unmerged
- * has its merge read now, and each run's labels are read where they live. No journal is opened and nothing is written.
- */
-const recordReads = Effect.fnUntraced(function* () {
-  const door = yield* RunDoor;
-  const git = standingReader(yield* standingSnapshot());
-  const reads: Array<{ id: string; record: RunStatsRecord; labels: Labels }> = [];
-  for (const id of yield* runStatsIds()) {
-    const held = yield* runStatsHeldOf(id);
-    const record = held?.record ?? null;
-    const source = statsSourceOf(record === null ? null : heldOf(record), RUN_STATS_VERSION);
-    if (record === null || source === 'none') continue;
-    const answered = source === 'record' ? record : ((yield* mergedNow(id, record, git)) ?? record);
-    reads.push({ id, record: answered, labels: yield* door.labels.of(RunId.read(id)) });
-  }
-  return reads;
-});
-
-/**
- * The stats of every run in the store for `query`, as of `now` (`statsOf`), each run's facts by `recordReads`. A run whose record says a
+ * The stats of every run in the store for `query`, as of `now` (`statsOf`), each run's facts off its rows (`statsRowsRead`). A run whose
+ * row says a
  * journal of it did not read is left out of the facts and named in `unreadable`, and what it froze is still compared. A selector is judged
  * on the labels each run holds (`selectsLabels`). The system's health is read over the days answered (`seriesHealth`).
  */
 const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { series }: StatsOptions) {
   const home = yield* StoreRoot;
-  const facts: Facts = { tries: [], runs: [], frozen: [] };
-  const unreadable: string[] = [];
+  const { facts, unreadable } = yield* statsRowsRead();
   const selectors = query.selectors ?? [];
   const ids = new Set<string>();
-  for (const { id, record, labels } of yield* recordReads()) {
-    const own = factsOfRecord(id, record);
-    facts.frozen.push(own.frozen);
-    facts.tries.push(...own.tries);
-    facts.runs.push(...own.runs);
-    if (record.unreadable) unreadable.push(id);
-    const { workflow, factory } = own.frozen;
-    if (selectors.length && selectsLabels(selectors, metadataLabels({ workflow, factory, labels }))) ids.add(id);
+  if (selectors.length) {
+    const door = yield* RunDoor;
+    for (const { run, workflow, factory } of facts.frozen) {
+      const labels: Labels = yield* door.labels.of(RunId.read(run));
+      if (selectsLabels(selectors, metadataLabels({ workflow, factory, labels }))) ids.add(run);
+    }
+  }
+  if (facts.runs.some((r) => r.merged === false)) {
+    const git = standingReader(yield* standingSnapshot());
+    facts.runs = yield* Effect.forEach(facts.runs, (r) =>
+      r.merged === false ? Effect.map(mergedNow(r.run, git), (merged) => ({ ...r, merged: merged ?? r.merged })) : Effect.succeed(r),
+    );
   }
   const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
   const ungranted = yield* ungrantedOf.pipe(

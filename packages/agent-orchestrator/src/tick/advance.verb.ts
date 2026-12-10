@@ -48,6 +48,7 @@ import { dropHold, holdOf, holdWait } from '../wait-point/wait-point.ts';
 import { WaitPoint } from '../wait-point/wait-point.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { runOver } from '../run-ending/run-ending.ts';
+import { rowsDue } from '../stats/try-rows.verb.ts';
 
 /**
  * One pass's work: the steps it filed, the steps whose checks it filed, the steps it tried again, and where the run stands — and `notes`,
@@ -231,15 +232,24 @@ export const advancePass = Effect.fn('advancePass')(
     const filed = yield* fileReady(f, { ready: due.ready, send: assessed.send }, admission.starting);
     const heldFirst = yield* holdFirst(f, admission.held, assessed.ready);
     const { tipped, tips } = keepTips(ran, steps, assessed.status, heads);
+    const rows = yield* rowsDue(e, ran, { views: reads.views, over: runOver(assessed.status), gatesTimedNow: marked.length > 0 });
     const wrote =
       [filed, checked, tried, looped, adopted].some((names) => names.length > 0) ||
       Boolean(tips || heldFirst || handed.marked || lacking.read || marked.length || timed) ||
       Boolean(settled.marks.settlesCounted);
-    yield* pinsWritten(ran, pinned, wrote, { asks, rounds: roundAsks, voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf) });
+    yield* pinsWritten(ran, pinned, wrote, {
+      asks,
+      rounds: roundAsks,
+      voided: pauseAsksVoid(steps, ran, asks, phaseOf, spendOf),
+      ...(rows ? { rows } : {}),
+    });
 
     const facts = [...settled.facts, ...roundsGranted(ran, steps, looped), ...marked, ...(timed ?? [])];
     const done = { filed, checked, tried, looped, notes, feed, facts };
-    return answerOf(ran, reads, assessed, admission, done, { acted: wrote || stopped || closer.closed.size > 0, tipped });
+    return answerOf(ran, reads, assessed, admission, done, {
+      acted: wrote || rows !== undefined || stopped || closer.closed.size > 0,
+      tipped,
+    });
   },
   (advanced, _e: Engine, run: Run, _slot?: RunSlot, _pass?: PassRead) => advanced.pipe(Effect.annotateLogs({ run: run.id })),
 );

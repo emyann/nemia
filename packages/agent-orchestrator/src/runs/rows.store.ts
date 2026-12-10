@@ -49,8 +49,8 @@ const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
   });
 
 /**
- * The run's row written: made where it has none, else changed in the columns given, its revision moved, its stamp and the stamp of its
- * facts moved where `part` moves them and the run opened again where it opens it (`runWriteMoves`), and its change logged, all in `tx`.
+ * The run's row written: made where it has none, else changed in the columns given, its revision moved, its stamp moved where `part`
+ * moves them and the run opened again where it opens it (`runWriteMoves`), and its change logged, all in `tx`.
  * A status write is announced under the key the run controller's own writes are (`runStatusKey`), which wakes no run.
  * @param tx The transaction.
  * @param id The run's id.
@@ -70,7 +70,7 @@ export const runPut = (tx: KeyTxn, id: string, part: RunPart, columns: Readonly<
       expected: null,
       columns: { ...columns, ...(moves.opens ? { open: 1 } : {}) },
       files: [],
-      revisionColumns: [...(moves.stamp ? ['stamp_revision'] : []), ...(moves.facts ? ['facts_revision'] : [])],
+      revisionColumns: moves.stamp ? ['stamp_revision'] : [],
       ...(part === 'status' ? { published: runStatusKey(id) } : {}),
     });
     if (points !== undefined) yield* pointedTo(tx, id, points);

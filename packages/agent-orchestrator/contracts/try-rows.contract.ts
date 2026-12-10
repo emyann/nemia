@@ -31,7 +31,9 @@ const filedDueSpec = spec<(named: readonly FiledNamed[], held: readonly FiledHel
     anotherTaskIsDue: {
       description: "A row that names another task than the record does is written again with the record's",
       condition: ({ input: [named, held], output }) =>
-        named.every((n) => !held.some((h) => h.key === n.key && h.task !== n.task) || output.some((o) => o.key === n.key && o.task === n.task)),
+        named.every(
+          (n) => !held.some((h) => h.key === n.key && h.task !== n.task) || output.some((o) => o.key === n.key && o.task === n.task),
+        ),
     },
     heldAsNamedIsNotDue: {
       description: 'A row the tables hold under the key and the task the record names is not written again',

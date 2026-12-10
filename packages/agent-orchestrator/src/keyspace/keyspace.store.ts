@@ -22,7 +22,8 @@
  * before it is refused `gone`. The heads of the sweeps are in `sweeps`.
  *
  * The table changes over releases by Effect's Migrator, its migrations `KEYSPACE_MIGRATIONS`: a change of the table is a migration
- * appended there. The Migrator applies what a file lacks and skips a file a newer release wrote; the loader refuses that file
+ * appended there, after which `docs/database.md` is written again by `node packages/agent-orchestrator/test/database-schema.ts`. The
+ * Migrator applies what a file lacks and skips a file a newer release wrote; the loader refuses that file
  * (`schemaDue`), inside the Migrator's own transaction, and the open is refused `Invalid`, naming `nemia upgrade`, the file untouched.
  *
  * One client per file per process (`keyspaceAt`), kept for the process's life; a failed open is not kept, so the next asks again, and

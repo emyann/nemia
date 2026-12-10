@@ -18,6 +18,13 @@ const RUNS = {
   failed: runOf(stepOf(CODES.refused, [tryOf(1, CODES.refused, true, PLAN)])),
   waitToCome: runOf(waitNode(stepOf(CODES.come, []))),
   waiting: runOf(waitNode(stepOf(CODES.checking, [waitingTry()]), { turn: 'True', ci: 'False', merged: 'Unknown' })),
+  reasons: runOf(
+    waitNode(
+      stepOf(CODES.checking, [waitingTry()]),
+      { turn: 'True', ci: 'False', merged: 'Unknown' },
+      { ci: { reason: 'MergeConflict', message: 'merge conflict' }, merged: { reason: 'Queued', message: 'position 3 of 5' } },
+    ),
+  ),
 } as const;
 
 /** The surface of the kit's rich tooltip, which the card is drawn on. */
@@ -95,4 +102,23 @@ export const WaitNodeToCome: StoryObj<{ run: RunDetail }> = {
 export const WaitNodeWaiting: StoryObj<{ run: RunDetail }> = {
   args: { run: RUNS.waiting },
   play: ({ canvasElement }) => waitsOn(canvasElement, ['passed', 'failed', 'unknown', 'pending']),
+};
+
+/** A wait node that says why: each reason in words beside its word, and no message, which the step's head holds whole. */
+export const WaitNodeWithReasons: StoryObj<{ run: RunDetail }> = {
+  args: { run: RUNS.reasons },
+  play: async ({ canvasElement }) => {
+    await waitsOn(canvasElement, ['passed', 'failed', 'unknown', 'pending']);
+    const card = canvasElement.querySelector<HTMLElement>('[data-step-glance]')!;
+    await expect([...card.querySelectorAll('[data-waits-on]')].map((c) => c.getAttribute('data-condition-reason'))).toEqual([
+      null,
+      'MergeConflict',
+      'Queued',
+      null,
+    ]);
+    await expect(card.textContent).toContain('(merge conflict)');
+    await expect(card.textContent).toContain('(queued)');
+    await expect(card.querySelector('[data-step-wait-messages]')).toBeNull();
+    await expect(card.getBoundingClientRect().height, 'a few lines').toBeLessThan(200);
+  },
 };

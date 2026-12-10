@@ -52,6 +52,7 @@ export const ROOTS = [
   'apps/web/src/lib/runResult.ts',
   'apps/web/src/lib/roles.ts',
   'apps/web/src/lib/runSays.ts',
+  'apps/web/src/lib/waitLine.ts',
   'apps/web/src/lib/agents.ts',
   'apps/web/src/lib/searchBar.ts',
   'apps/web/src/lib/serverAdd.ts',

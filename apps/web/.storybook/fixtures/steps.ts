@@ -277,9 +277,8 @@ export const toldInLayers = (step: StepView) => ({
 /** The conditions the wait node of the stories waits on, in its `waitsFor:` order. */
 export const WAITS = ['turn', 'ci', 'merged', 'base-ci'] as const;
 
-/** A condition check of a wait node as the api serves it, written `status` for try 1, or not written yet where null. */
 /** What a condition's writer said with it: its reason code and its message. */
-export type ConditionSaid = { reason: string | null; message: string };
+type ConditionSaid = { reason: string | null; message: string };
 
 /** The reason a condition is served with: objects' own code form, the fixture failing where it is not one. */
 const reasonOf = (said: ConditionSaid | undefined) => {
@@ -288,6 +287,7 @@ const reasonOf = (said: ConditionSaid | undefined) => {
   return said.reason;
 };
 
+/** A condition check of a wait node as the api serves it, written `status` for try 1, or not written yet where null. */
 const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | null, said?: ConditionSaid) => ({
   name,
   command: `condition: ${name}`,

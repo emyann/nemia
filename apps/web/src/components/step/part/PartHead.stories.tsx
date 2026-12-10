@@ -94,11 +94,11 @@ export const WaitNodeReasonsNarrow: StoryObj<typeof meta> = {
   play: ({ canvasElement }) => saysWhy(canvasElement),
 };
 
-/** The same, in a very wide window. */
+/** The same, as wide as a story's frame (1200 px picture), where the line stays on one row. */
 export const WaitNodeReasonsWide: StoryObj<typeof meta> = {
   args: { head: REASON_HEAD },
   render: (args) => (
-    <div style={{ width: 1280 }}>
+    <div style={{ width: '100%' }}>
       <PartHead {...args} />
     </div>
   ),

@@ -135,7 +135,7 @@ of its kind, never from an older file that looks alike:
 - **A pin's number is the definition's revision in the definition index, and says nothing of what the files hold**: compare against a
   fresh resolve (`driftNow`, which numbers without a write), by digest, never by number, or an edit reverted reads as behind (a revert is
   a new, higher revision). A pass that pins sweeps the index first (`definitionsSwept`), so no pin takes a provisional number.
-- **A run's labels are a person's record, `/registry/runmarks/<id>/labels`, composed on read and never written into the record** (`src/record/files.store.ts`): `runs.create` drops them, so a start writes them with `runs.labels.put` after it, and a test plants them the same way.
+- **A run's labels are a person's record, the `labels` column of the run's row, composed on read and never written into the record** (`src/record/files.store.ts`): `runs.create` drops them, so a start writes them with `runs.labels.put` after it, and a test plants them the same way.
 - **A person's fact that stops a run's asks is read by `assess`**, not only by the verbs and the tick; a line that offers a verb says that
   verb's refusal itself (each producer reads `run.pruned`).
 - **A level-triggered ask cannot simply be deleted once acted on**: the verb it would let through refuses the state the deletion makes.
@@ -268,29 +268,23 @@ of its kind, never from an older file that looks alike:
   read a task's brief through the engine (`stepTold`), never off a judgement. The Run door shares long texts across the records it reads
   (`src/shared-text/shared-text.ts`). A read through the informer (`informerRead`) waits while the first pass of a process that ticks
   fills it (`firstPass`, closed by the api's `main.ts` before it listens, opened by `informerFilling`'s end and `up`'s), and the pass reads
-  through `informerReadNow`, never the waiting door; the Run door's whole list where nothing is kept is read once for the callers that
-  overlap at one keyspace head (`readOnceAtHead`, `src/keyspace/at-head.store.ts`), holding nothing between reads. The informer
-  serves the run object and its sub-resources, never the runs' lists. **The runs' lists are served from the status cache**
-  (`RunStatusCache`, `src/run-status/status-cache.verb.ts`): the memory of each run's observed status record, finished runs included,
-  filled once by a list of `/registry/runstatus/` (the records and the keyspace head read together) and then followed by the keyspace's
-  changes since its head (`since`), woken by a write under the prefix and read again every backstop, whatever process wrote it. A list,
-  the list asked by a field, a watch's first state and a watch's replay read it and nothing of the store (`statusSnapshot`, `statusReplay`,
-  `statusHead`; `test/list-reads.test.ts` proves it counts no read of a record). The run controller is its only writer, in every
-  process that ticks: the pass writes each run's observed status to `/registry/runstatus/<id>` (`runStatusesObserved`) only where it
-  differs from the record (the record is the whole listed object but its `resourceVersion`, and now holds the run's `metadata`, so a
-  list builds from it), the times measured to the read (a going run's `wallMs` and `clock`) left out of what is compared and anchored in
-  the record to be laid to the read's instant (`clockNow`, proved by `contracts/run-clock.contract.ts`); a run it could not judge is
-  recorded as left unjudged, with its words and its state. A pure function applies each change in revision order (`statusChangeApplied`,
-  proved by `contracts/status-cache.contract.ts`). A list only reads: a process that runs no controller shows what the controller last wrote, so a
-  harness that plants runs takes one pass of it first (`runStatusesPassed`, which judges every run and answers the ids whose record moved). The cache's fill
-  starts as the process serves (`statusCacheFilling`), reads the keys of the prefix and then each record a page of `FILL_PAGE` at a time, and keeps each as its text.
-- **A warm pass reads what moved, and judges a run once.** The Run door's stamps are kept by the process (`StampIndex`, `stampIndexLayer`, in
-  `runs/stamps.store.ts`) and brought up by the keyspace's changes since their head (`since`), one catch-up at a time; a process given none, a
-  first read or a refused watch reads the three prefixes whole. The proposals' phases are a column
+  through `informerReadNow`, never the waiting door; the run object and its sub-resources are served by the informer, never the runs' lists. **The runs' lists are served by the `runs` table**
+  (`src/run-list/run-list.verb.ts`): a run is one row, its record, markers, status and stamp in columns, its asks, words, claims on the runs it
+  started and the markers `nemia delete runs` keeps in the rows that hang from it (`run_asks`, `run_said`, `run_children`, `run_forgetting`), a card's claim in
+  `card_claims`, and a person's labels, with those the status carries, in `labels`. A list, the list asked by a field, a watch's first state and
+  its replay are queries that count, select, order and page in SQL and decode only the status of the page's rows (`test/list-reads.test.ts`).
+  The run controller is the one writer of the status columns, in every process that ticks: the pass writes each run's observed status into
+  the run's row, in the transaction that judged it (`runStatusesWritten`), only where it differs from the row's (`recordDue`); the times measured to the read
+  (a going run's `wallMs` and `clock`) are left out of what is compared and anchored to be laid to the read's instant (`clockNow`, proved by
+  `contracts/run-clock.contract.ts`); a run it could not judge is recorded as left unjudged, with its words and its state. A list only reads: a
+  process that runs no controller shows what the controller last wrote, so a harness that plants runs takes one pass of it first
+  (`runStatusesPassed`). A write moves the run's stamp where `runWriteMoves` says (`contracts/run-write.contract.ts`: a status moves nothing, a person's
+  marker leaves the facts), and the memory stand-in is the same code over `:memory:`.
+- **A warm pass reads what moved, and judges a run once.** The Run door's stamp is a column of the run's row, so a pass reads the rows of the runs not
+  finished and no other. The proposals' phases are a column
   (`proposals.inPhases` filters on it and opens only the Files of the proposals it answers). A run the pass advanced without acting is
   judged once, off the views its advance read (`judgementOfRead`, handed to `informedJudgements` as `made`), where those views are every
-  task it has and it waits on no run; any other is judged off a listing. `WF_VERIFY_REST=1` compares the stamp index with a whole read and
-  each judgement the pass made with one made afresh.
+  task it has and it waits on no run; any other is judged off a listing. `WF_VERIFY_REST=1` compares each judgement the pass made with one made afresh.
 - **A served kind's `resourceVersion` is the highest revision of the records it is made of** (`WATCHED_KINDS`, `src/list-watch/kind-watch.ts`: each
   prefix of the keyspace a kind reads, and the object a key under it names): a new input of a kind's object that is a record goes into its
   table, or the object changes without a revision and a watch from one never sends it. What the informer judges from other records (a card's

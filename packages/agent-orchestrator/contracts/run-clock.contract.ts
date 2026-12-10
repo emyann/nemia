@@ -1,6 +1,6 @@
 /**
  * Where a going run's wall time went, measured to the read from what its status record holds (agent-orchestrator,
- * src/run-status/run-status.ts, `clockNow`). The daemon's pass writes a run's observed status to `/registry/runstatus/<id>` only when it
+ * src/run-status/run-status.ts, `clockNow`). The daemon's pass writes a run's observed status into the run's row only when it
  * differs from the record (`recordDue`, observed.contract.ts), so the times measured to the read are left out of what is compared: the
  * record holds the clock as measured at the instant it was written (`at`) and the one part of it that grows while nothing else of the
  * status moves (`growing`: the sessions while one is at work, else the checks, else a person's turn, else the slot, else the rest). A

@@ -7,7 +7,7 @@
  * and waits; the approved proposals acted on (`ProposalsAct`); one queued card started while a slot is free and the store is not paused,
  * else one schedule's due fire (`startDue`); the tasks of runs `nemia delete runs` removed forgotten (`finishForgetting`); the feed
  * written for the runs reconciled since it was last (`emitFeed`); and each finished run owed nothing more taken out of the working set
- * with its open mark closed (`leavesWorkingSet`). It reads the runs of the working set, and any other run by its id: it grows with the
+ * with its row closed (`leavesWorkingSet`). It reads the runs of the working set, and any other run by its id: it grows with the
  * runs not finished, not with the runs there are. A verb, reaching the runtime through the client (`runtime-client.ts`).
  */
 import fs from 'node:fs';
@@ -207,11 +207,10 @@ const stateReader = (ws: WorkingSet, home: string) => (id: string) =>
   );
 
 /**
- * Under `WF_VERIFY_REST`, the open marks compared with the records: a run whose record the store holds and whose status is not finished
- * (no outcome written, or one still running) must have an open mark, and a mark must name a record the store holds (no record is
- * decoded). A run that finished keeps its mark until it leaves the working set,
- * and one may still have a stale status for a moment after a retry, so a mark of a finished run is no difference. Dies naming the runs
- * on a difference: a write that named a run without marking it would leave the run unreconciled for good.
+ * Under `WF_VERIFY_REST`, the rows' `open` column compared with their statuses: a run whose status is not finished
+ * (no outcome written, or one still running) must be open (no record is decoded). A run that finished keeps its flag until it leaves
+ * the working set, and one may still have a stale status for a moment after a retry, so an open flag on a finished run is no difference.
+ * Dies naming the runs on a difference: a write that named a run without opening it would leave the run unreconciled for good.
  */
 const marksVerified = Effect.fnUntraced(function* () {
   const door = (yield* RunDoor).runs;
@@ -224,12 +223,10 @@ const marksVerified = Effect.fnUntraced(function* () {
     return false;
   };
   const unmarked = ids.filter((id) => !marked.has(id) && !finished(id));
-  const known = new Set(ids);
-  const orphans = [...marked].filter((id) => !known.has(id));
-  if (unmarked.length === 0 && orphans.length === 0) return;
+  if (unmarked.length === 0) return;
   return yield* Effect.die(
     new Error(
-      `the open marks differ from the records: ${unmarked.length} unfinished run(s) have no mark (${unmarked.slice(0, 5).join(', ')}) and ${orphans.length} mark(s) name no record (${orphans.slice(0, 5).join(', ')}): a write that names a run must open its mark through the Run door (src/runs/records.store.ts, withOpenMarks)`,
+      `the open runs differ from the statuses: ${unmarked.length} unfinished run(s) are not open (${unmarked.slice(0, 5).join(', ')}): a write that names a run must open its row through the Run door (src/runs/rows.store.ts, runPut)`,
     ),
   );
 });
@@ -292,7 +289,7 @@ const feedErrorOf = (
   );
 
 /**
- * Each run of the working set that is finished and owed nothing more taken out of it, its open mark closed while the stamp its record was
+ * Each run of the working set that is finished and owed nothing more taken out of it, its row closed while the stamp its record was
  * read at still holds (`leavesWorkingSet`): its status written, its stats tried by the recording sweep at that stamp, its worktrees freed
  * or kept (`WF_KEEP_WORKTREES`) or not the sweep's to free, and its last words said on the feed. Where nothing sweeps (the working set
  * has no `finished` hub) no stats and no worktree are owed. A write that named the run since leaves the

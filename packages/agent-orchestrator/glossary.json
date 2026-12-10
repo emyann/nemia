@@ -292,7 +292,7 @@
     },
     {
       "term": "Label",
-      "meaning": "a person's free `key=value` on an inbox card or a run, in Kubernetes' spelling, its key an optional prefix (a DNS subdomain, as in team.example/stage) and a name, beside the closed `factory` and `workflow`: set in a card's `labels:`, with `--label` at `nemia inbox add` and `nemia start`, and changed at any time with `nemia label runs/<run>` and `nemia label cards/<name>`. A run's are kept in `/registry/runmarks/<id>/labels`, never in its record.",
+      "meaning": "a person's free `key=value` on an inbox card or a run, in Kubernetes' spelling, its key an optional prefix (a DNS subdomain, as in team.example/stage) and a name, beside the closed `factory` and `workflow`: set in a card's `labels:`, with `--label` at `nemia inbox add` and `nemia start`, and changed at any time with `nemia label runs/<run>` and `nemia label cards/<name>`. A run's are kept in the `labels` column of its row, never in its record.",
       "type": "Labels",
       "retired": []
     },
@@ -317,7 +317,7 @@
     },
     {
       "term": "Released",
-      "meaning": "a wait ended by a person: `nemia release <run>` puts a marker beside the run's record (`Run.released`, `/registry/runmarks/<id>/released`), and each run waiting on it (`--after`, a hold's `--until`) goes on as if it had succeeded, whatever its status. A wait otherwise ends when the run it waits on has succeeded, as `nemia get runs` says it; the wait reads no git, so a merge by hand releases nothing. A run that failed or was cancelled keeps its waiters waiting on a person (`waitingOnYou`) until it is retried or released. Put once: a run already succeeded or released is refused.",
+      "meaning": "a wait ended by a person: `nemia release <run>` puts a marker in the run's row (`Run.released`, its `released` column), and each run waiting on it (`--after`, a hold's `--until`) goes on as if it had succeeded, whatever its status. A wait otherwise ends when the run it waits on has succeeded, as `nemia get runs` says it; the wait reads no git, so a merge by hand releases nothing. A run that failed or was cancelled keeps its waiters waiting on a person (`waitingOnYou`) until it is retried or released. Put once: a run already succeeded or released is refused.",
       "type": "Run",
       "retired": []
     },
@@ -569,13 +569,8 @@
     },
     {
       "term": "Observed record",
-      "meaning": "a record the daemon keeps of a world it does not hold, written only when what it observes differs from what the record holds (`recordDue`, proved by `packages/agent-orchestrator/contracts/observed.contract.ts`): the definition index's (`/registry/definitions/`) and a run's observed status (`/registry/runstatus/<id>`, its spec, its status and the anchor of its clock, written by the daemon's pass with the times measured to the read left out of what is compared, `packages/agent-orchestrator/src/run-status/run-status.store.ts`).",
+      "meaning": "a record the daemon keeps of a world it does not hold, written only when what it observes differs from what the record holds (`recordDue`, proved by `packages/agent-orchestrator/contracts/observed.contract.ts`): the definition index's (`/registry/definitions/`) and a run's observed status (the status columns of its row, its spec, its status and the anchor of its clock, written by the daemon's pass with the times measured to the read left out of what is compared, `packages/agent-orchestrator/src/run-status/run-status.store.ts`).",
       "type": "RecordDue"
-    },
-    {
-      "term": "Status cache",
-      "meaning": "a process's memory of each run's observed status record, finished runs included, which the runs' lists, the list asked by a field and a watch of the runs are answered from with no read of the store (`RunStatusCache`, `packages/agent-orchestrator/src/run-status/status-cache.verb.ts`): filled once by a list of `/registry/runstatus/`, then followed by the keyspace's changes in revision order, each skipped, put or remembered as a delete (`statusChangeApplied`, proved by `packages/agent-orchestrator/contracts/status-cache.contract.ts`); the run controller is its records' only writer.",
-      "type": "StatusChangeAction"
     },
     {
       "term": "Object change",
@@ -1514,10 +1509,6 @@
     {
       "term": "Working set",
       "meaning": "the runs not finished that the daemon holds in memory, each with what it last read of the run (its record, its stamp, what its reconcile advanced). A run that is over leaves it once nothing more is owed, and returns only by a write that names it (`packages/agent-orchestrator/src/tick/working-set.verb.ts`)."
-    },
-    {
-      "term": "Open mark",
-      "meaning": "the key `/registry/openruns/<id>` the Run door writes beside every write that names a run, and closes through the door only while the run's stamp is the one read once the run is finished. A start reads the runs the marks name, so a finished run costs it nothing (`packages/agent-orchestrator/src/runs/open-marks.store.ts`)."
     },
     {
       "term": "Store step",

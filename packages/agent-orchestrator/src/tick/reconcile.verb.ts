@@ -7,7 +7,7 @@
  * nothing filed that no one called off is only kept: the step across runs judges it under the cap (`store-step.verb.ts`). Every other run
  * is advanced with a `PassRead` over the working set, then judged as the lists serve it and its observed status written
  * (`runStatusesObserved`), which this controller alone writes, in every process. A run finished and owed nothing more leaves the
- * working set there (`leavesWorkingSet`, in the store step), its open mark closed.
+ * working set there (`leavesWorkingSet`, in the store step), its row closed.
  */
 import { Cause, Data, Effect, Exit } from 'effect';
 import { over, unreadableJournal, type Engine } from '../runtime-client.ts';

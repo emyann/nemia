@@ -16,7 +16,7 @@
  * nothing polls for what is due. A run held by a hold or a wait on another run is woken when a run's status changes, not by a timer.
  * The wakes decide when a key is reconciled and never what its reconcile does: a key woken early or twice reads the store afresh.
  *
- * It is the one writer of each run's status record (`/registry/runstatus/<id>`) and of a proposal's phase. A step that fails with a refusal
+ * It is the one writer of each run's status columns (`runStatusesWritten`) and of a proposal's phase. A step that fails with a refusal
  * is said in the log and tried again key by key (each run alone, the step across runs and the engine's tick together), so a run that
  * cannot be read does not hold the others; each key that fails is added again after a wait that doubles on each failure
  * (`addRateLimited`) until one succeeds (`forget`); anything else it dies of ends the loop. A card's start or a schedule's that failed

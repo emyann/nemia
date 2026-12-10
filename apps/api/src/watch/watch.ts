@@ -11,9 +11,9 @@
  * BOOKMARK at the head read before them; with one, the objects changed after it (`kindReplay`), refused 410 past the compaction window
  * and 400 past the head. It reads the head on every beat and replays what was written since, so a change is lost to no beat. A DELETED
  * carries the object's name, namespace and the revision that removed it, and is sent only on a list asked whole (no namespace, no
- * selector). The runs lists are such a kind, read off the status cache (`kindHead`, `kindReplay`) with no read of the store: a run
- * is at the revision of its observed status record, which the run controller writes only where what a list shows of the run moved (the
- * time measured to the read left out). Any other list is read again on a feed line
+ * selector). The runs lists are such a kind, read off the `runs` table (`kindHead`, `kindReplay`): a run
+ * is at the revision of its row, which is written when its record, a marker, an ask or its observed status moves (the time measured to the
+ * read left out of the status). Any other list is read again on a feed line
  * (`followFeed`, the app's `Beats.feed`) and on a resync every `Beats.watch` (`WATCH_RESYNC`), what changed between two reads being the
  * package's `watchChanges`. A BOOKMARK is sent every `BOOKMARK_EVERY`.
  *

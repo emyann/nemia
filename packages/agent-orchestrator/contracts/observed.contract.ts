@@ -1,7 +1,7 @@
 /**
  * Whether the daemon writes a record of what it observed (agent-orchestrator, src/observed/observed.ts, `recordDue`): a record the store
  * keeps of a world it does not hold — a definition's index record (`/registry/definitions/<factory>/<kind>/<name>`, the path and digest
- * of a file that stays a file) and a run's observed status (`/registry/runstatus/<id>`, the status its pass judged, the times measured to
+ * of a file that stays a file) and a run's observed status (the status columns of its row, the status its pass judged, the times measured to
  * the read left out) — is written only when what is observed now differs from what the record holds, so its revision moves exactly when
  * the world it stands for does, and a sweep that sees nothing new writes nothing. The value compared is the record's text, as the
  * keyspace holds it, and the text of what was observed, written the one way (a JSON of sorted keys); none where nothing is held, or

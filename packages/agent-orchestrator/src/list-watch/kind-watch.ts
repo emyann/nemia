@@ -6,7 +6,7 @@
  */
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
 import type { KindWatchStartOf } from '../../contracts/kind-watch-start.contract.ts';
-import type { TableName } from '../keyspace/keyspace.ts';
+import type { TableName } from '../keyspace/index.ts';
 import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 
 export type { OwnRow } from '../../contracts/kind-watch.contract.ts';

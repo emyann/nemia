@@ -294,6 +294,7 @@ const conditionCheck = (name: string, status: 'True' | 'False' | 'Unknown' | nul
     message: status === null ? null : `${name} written ${status}`,
     writtenAt: status === null ? null : NOW.toISOString(),
     lastTransitionTime: status === null ? null : NOW.toISOString(),
+    reason: null,
     unblock: null,
   },
 });

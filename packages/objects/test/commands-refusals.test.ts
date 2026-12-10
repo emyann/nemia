@@ -309,6 +309,16 @@ test('REFUSED: the retired `say --as` and `chat speakers|allow|disallow`, each n
   assert.ok(![...RETIRED_COMMANDS.keys()].some((name) => COMMAND_WORDS.some((w) => w.name === name)), 'no retired name is a command');
 });
 
+test('REFUSED: nemia condition --reason of a form that is no CamelCase code, given twice; a code of the form is taken with any status', () => {
+  const line = ['r-1', 'land', 'landed', '--status', 'Unknown'];
+  for (const bad of ['queued', 'Queued-1', '1Queued'])
+    names(refusedBy('condition', [...line, '--reason', bad]), '--reason', '--reason Queued');
+  for (const status of ['True', 'False', 'Unknown'])
+    assert.equal(refusedBy('condition', ['r-1', 'land', 'landed', '--status', status, '--reason', 'Merged']), null);
+  assert.equal(refusedBy('condition', line), null);
+  names(refusedBy('condition', [...line, '--reason', 'A', '--reason', 'B']), '--reason');
+});
+
 test('REFUSED: nemia condition --unblock with a word that is none of the three, and beside a status that is not False', () => {
   const line = ['r-1', 'implement', 'ci'];
   names(refusedBy('condition', [...line, '--status', 'False', '--unblock', 'later']), '--unblock', 'recheck', 'retry', 'person');

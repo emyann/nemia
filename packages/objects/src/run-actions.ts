@@ -16,7 +16,7 @@ import { describedNumber } from './meta.ts';
 import { ChatSpeaker } from './nemia.ts';
 import { RunDrift } from './run.ts';
 import { Paused } from './server-api.ts';
-import { StepCondition } from './run-step.ts';
+import { ConditionReason, StepCondition } from './run-step.ts';
 import { CHECK_UNBLOCKS, RETRY_MODES, SAID_AFTER, WRITTEN_CONDITION_STATUSES } from './words.ts';
 
 /** Strings, given many times. */
@@ -678,6 +678,10 @@ export const RunConditionWrite = Schema.Struct({
   }),
   try: Schema.Finite.annotate({ description: 'The try of the step the status speaks of, from 1; it must be the one the step is on.' }),
   message: Schema.String.annotate({ description: "The writer's words with the status: what it saw, and what to do where it is False." }),
+  reason: Schema.optionalKey(ConditionReason).annotate({
+    description:
+      "A CamelCase code of the writer's own (Queued) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before.",
+  }),
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:
       "Who unblocks a False: recheck (run the check again, as after a machine's memory kill), retry (try the step again, told the message) or person (waits on a person at once, no retry spent). Allowed with False only; left out, the step's checkFailurePolicy: decides.",

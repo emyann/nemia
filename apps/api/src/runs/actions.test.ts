@@ -459,6 +459,32 @@ describe('PUT …/steps/:step/conditions/:condition writes a condition a check o
     assert.deepEqual([condition.name, condition.try, condition.status, condition.message], ['ci-green', 1, 'True', 'green']);
     assert.equal(asked('r-cond-ok').length, 1);
   });
+  test('a reason is kept and served with the condition, null where none was written, and a write without one clears it', async () => {
+    waitingRun('r-cond-reason');
+    type Served = { condition: { reason: string | null } };
+    const first = await put(url('r-cond-reason'), { status: 'Unknown', try: 1, message: 'position 3 of 5', reason: 'Queued' });
+    assert.equal(first.status, 200);
+    assert.equal(((await first.json()) as Served).condition.reason, 'Queued');
+    const read = async () => {
+      const run = (await (await app.request('/api/namespaces/default/runs/r-cond-reason', { headers: BOARD })).json()) as {
+        status: { steps: { name: string; check: { condition?: { reason: string | null } } | null }[] };
+      };
+      return run.status.steps.find((s) => s.name === 'ship')?.check?.condition?.reason;
+    };
+    assert.equal(await read(), 'Queued');
+    const second = await put(url('r-cond-reason'), { status: 'True', try: 1, message: 'merged' });
+    assert.equal(((await second.json()) as Served).condition.reason, null);
+    assert.equal(await read(), null);
+  });
+  test('REFUSED: a reason of the wrong form is a 400 on payload.reason, nothing written', async () => {
+    waitingRun('r-cond-badreason');
+    for (const reason of ['queued', 'Queued!']) {
+      const res = await put(url('r-cond-badreason'), { status: 'Unknown', try: 1, message: '', reason });
+      assert.equal(res.status, 400);
+      assert.equal(((await res.json()) as { field?: string }).field, 'payload.reason');
+    }
+    assert.deepEqual(asked('r-cond-badreason'), []);
+  });
   test('REFUSED: a condition no check of the step waits on is a 422, nothing written', async () => {
     waitingRun('r-cond-undeclared');
     assert.equal((await put(url('r-cond-undeclared', 'other'), { status: 'True', try: 1, message: '' })).status, 422);

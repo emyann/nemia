@@ -53,7 +53,16 @@ describe('failedInputOf: a check as the card reads it', () => {
     unblock: 'retry',
     oomKilled: null,
     refused: null,
-    condition: { name: 'ci', try: 1, status: 'False', message: 'red. see logs', writtenAt: null, lastTransitionTime: null, unblock: null },
+    condition: {
+      name: 'ci',
+      try: 1,
+      status: 'False',
+      message: 'red. see logs',
+      writtenAt: null,
+      lastTransitionTime: null,
+      reason: null,
+      unblock: null,
+    },
   } as const;
   test('a condition written False failed, with its writer’s whole words and their first sentence', () => {
     assert.deepEqual(failedInputOf(check), {

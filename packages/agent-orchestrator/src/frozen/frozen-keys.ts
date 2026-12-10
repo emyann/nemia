@@ -16,8 +16,8 @@ import type { ShrinkDue } from '../../contracts/frozen-steps.contract.ts';
 import type { Run } from '../record/record.ts';
 
 /**
- * Where every frozen record is: a row of the `frozen` table, named by the hex of its content. So are the conversions' keys: literals, since the
- * verifier models no call here; `frozen-store.test.ts` holds them to `tableKeyOf`.
+ * Where every frozen record is: a row of the `frozen` table, named by the hex of its content. The conversions' keys are literals too, since
+ * the verifier models no call here; `frozen-store.test.ts` holds them to `tableKeyOf`.
  */
 const FROZEN_PREFIX = '/registry/frozen/';
 

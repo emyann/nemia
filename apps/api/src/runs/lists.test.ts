@@ -201,20 +201,35 @@ test('a finished run whose recorded status lacks a nullable key the Run gained s
   }
 });
 
-test('a run whose recorded status does not fit the Run even so is named under unjudged, with its state, and the page still answers 200', async () => {
-  const app = await appPassedOnce();
-  recordedEarlier('l-fourth', (step) => {
-    step['name'] = 42;
-  });
-  const res = await app.request('/api/runs?fieldSelector=status.state%3Dfinished&limit=9');
-  assert.equal(res.status, 200, 'one run that does not fit never fails the page');
-  const list = (await res.json()) as RunList;
-  assert.deepEqual(namesOf(list), ['l-first', 'l-fifth', 'l-third', 'l-second']);
-  assert.deepEqual(
-    list.unjudged?.map(({ name, state }) => ({ name, state })),
-    [{ name: 'l-fourth', state: 'finished' }],
-  );
-  assert.ok(list.unjudged?.[0]?.error.includes('status.steps.0.name'), 'its error names where the record does not fit');
+test('a run whose recorded status does not fit the Run even so — a key of another type, or a key lacked that the Run takes no null for — is named under unjudged, with its state, and the page still answers 200', async () => {
+  const unfitting: [string, (step: Record<string, unknown>) => void][] = [
+    [
+      'a key of another type',
+      (step) => {
+        step['name'] = 42;
+      },
+    ],
+    [
+      'a key lacked that the Run takes no null for',
+      (step) => {
+        delete step['name'];
+      },
+    ],
+  ];
+  for (const [why, edit] of unfitting) {
+    const app = await appPassedOnce();
+    recordedEarlier('l-fourth', edit);
+    const res = await app.request('/api/runs?fieldSelector=status.state%3Dfinished&limit=9');
+    assert.equal(res.status, 200, `${why}: one run that does not fit never fails the page`);
+    const list = (await res.json()) as RunList;
+    assert.deepEqual(namesOf(list), ['l-first', 'l-fifth', 'l-third', 'l-second'], why);
+    assert.deepEqual(
+      list.unjudged?.map(({ name, state }) => ({ name, state })),
+      [{ name: 'l-fourth', state: 'finished' }],
+      why,
+    );
+    assert.ok(list.unjudged?.[0]?.error.includes('status.steps.0.name'), `${why}: its error names where the record does not fit`);
+  }
 });
 
 test('the three reads the RunList replaced are gone', async () => {

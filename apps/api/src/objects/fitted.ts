@@ -10,7 +10,7 @@ import { Cause, Exit, Option, Predicate, type Schema, SchemaParser } from 'effec
 import { type RefusedPlace, refusedIn } from 'objects';
 
 /** A value fitted to a schema, or the places the schema refused it at. */
-export type Fitted<A> = { readonly fitted: A } | { readonly refused: readonly RefusedPlace[] };
+type Fitted<A> = { readonly fitted: A } | { readonly refused: readonly RefusedPlace[] };
 
 /**
  * `value` with null at `path`, each object and array on the way copied, nothing else of it touched.

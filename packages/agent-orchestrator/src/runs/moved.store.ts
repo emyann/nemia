@@ -339,18 +339,24 @@ const asksMerged = Effect.fnUntraced(function* (keyspace: Keyspace) {
   }
 });
 
+/**
+ * The old prefixes whose keys are deleted once every run has moved: the asks and markers of a run with no row stay, for
+ * `nemia delete runs` to name and remove.
+ */
+const DROPPED_PREFIXES = MOVED_PREFIXES.filter((prefix) => prefix !== ASKS_PREFIX && prefix !== RUNMARKS_PREFIX);
+
 const oldKeysDropped = Effect.fnUntraced(function* (keyspace: Keyspace) {
   const strays = yield* keyspace.rows.all<{ readonly n: number }>(
-    `SELECT COUNT(DISTINCT name) AS n FROM kine WHERE deleted = 0 AND (${[ASKS_PREFIX, RUNMARKS_PREFIX, RUNSTATUS_PREFIX, OPENRUNS_PREFIX].map(() => '(name >= ? AND name < ?)').join(' OR ')})`,
-    [ASKS_PREFIX, RUNMARKS_PREFIX, RUNSTATUS_PREFIX, OPENRUNS_PREFIX].flatMap((prefix) => [prefix, endOf(prefix)]),
+    `SELECT COUNT(DISTINCT name) AS n FROM kine WHERE deleted = 0 AND (${DROPPED_PREFIXES.map(() => '(name >= ? AND name < ?)').join(' OR ')})`,
+    DROPPED_PREFIXES.flatMap((prefix) => [prefix, endOf(prefix)]),
   );
   if ((strays[0]?.n ?? 0) > 0)
     yield* Effect.logWarning(
-      `${strays[0]?.n} records of runs the store holds none of (asks, markers, statuses, open marks) were dropped while the runs were moved`,
+      `${strays[0]?.n} statuses and open marks of runs the store holds none of were dropped while the runs were moved`,
     );
   yield* keyspace.within((tx) =>
     Effect.gen(function* () {
-      for (const prefix of MOVED_PREFIXES) yield* tx.rows.run('DELETE FROM kine WHERE name >= ? AND name < ?', [prefix, endOf(prefix)]);
+      for (const prefix of DROPPED_PREFIXES) yield* tx.rows.run('DELETE FROM kine WHERE name >= ? AND name < ?', [prefix, endOf(prefix)]);
       yield* tx.rows.run('DELETE FROM kine WHERE name = ?', [OPEN_MARKS_BUILT]);
     }),
   );

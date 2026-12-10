@@ -65,6 +65,7 @@ import {
   askKey,
   askKeyOf,
   askName,
+  asksPrefix,
   ASKS_PREFIX,
   claimKey,
   runKey,
@@ -72,6 +73,7 @@ import {
   childClaimKey,
   saidKey,
   runMarkKey,
+  runMarksPrefix,
   RUN_MARKERS,
 } from './run-keys.ts';
 import { runsMoved } from './moved.store.ts';
@@ -523,6 +525,7 @@ const forgottenRows = (ks: Keyspace, id: string) =>
           [id],
         );
         const stats = yield* tx.get(runStatsKey(id));
+        const strays = [...(yield* tx.list(asksPrefix(id))), ...(yield* tx.list(runMarksPrefix(id)))].map((r) => r.key);
         const asks = yield* asksOf(tx, id);
         const [words] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM run_said WHERE run = ?', [id]);
         const children = yield* tx.rows.all<{ readonly node: string; readonly part: string }>(
@@ -533,6 +536,10 @@ const forgottenRows = (ks: Keyspace, id: string) =>
         if (stats !== undefined) {
           yield* tx.write(runStatsKey(id), { verb: 'delete', expected: null, value: '' });
           removed.push(runStatsKey(id));
+        }
+        for (const key of strays) {
+          yield* tx.write(key, { verb: 'delete', expected: null, value: '' });
+          removed.push(key);
         }
         if (row !== undefined) removed.push(runKey(id));
         if (place !== undefined) removed.push(childClaimKey(place.parent, place.node, place.part === '' ? undefined : place.part));

@@ -4,7 +4,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { changesOf, revisionTable, WATCHED_KINDS, WATCHED_KIND_NAMES, type RowSeen } from './kind-watch.ts';
+import { changesOf, revisionTable, sourceId, WATCHED_KINDS, WATCHED_KIND_NAMES, type RowFrom, type RowSeen } from './kind-watch.ts';
 
 const CARDS = '/registry/cards/';
 const TRIES = '/registry/cardtries/';
@@ -141,4 +141,41 @@ test('a row under the status prefix names the run: its record made is ADDED, mov
       ['r3', 'DELETED'],
     ],
   );
+});
+
+/** A change of the log of the `proposals` table: the row, its revision, the revision its life began at, and whether it deletes. */
+const logged = (name: string, revision: number, createRevision = revision, deleted = false) =>
+  ({ table: 'proposals', namespace: 'acme', name, revision, createRevision, deleted }) satisfies RowFrom;
+
+test('a proposal changed after the revision is MODIFIED with a value held, one made after it ADDED with none, one made and removed nothing', () => {
+  const changes = changesOf('Proposal', 4, [
+    logged('old', 6, 1),
+    logged('new', 7),
+    logged('blink', 8),
+    logged('blink', 9, 8, true),
+    logged('gone', 10, 2, true),
+  ]);
+  assert.deepEqual(
+    changes.map((c) => [c.namespace, c.name, c.change, c.standing, c.was]),
+    [
+      ['acme', 'old', 'MODIFIED', true, ''],
+      ['acme', 'new', 'ADDED', true, null],
+      ['acme', 'gone', 'DELETED', false, ''],
+    ],
+  );
+});
+
+test('a proposal is at the highest revision of its row, the rows of a table named by their namespace and name', () => {
+  const [source] = WATCHED_KINDS.Proposal;
+  const held = new Map([
+    [
+      sourceId(source),
+      new Map([
+        ['acme/a', 5],
+        ['acme/b', 9],
+      ]),
+    ],
+  ]);
+  const at = revisionTable('Proposal', held);
+  assert.deepEqual([at('acme', 'a'), at('acme', 'b'), at('acme', 'c'), at('other', 'a')], [5, 9, 0, 0]);
 });

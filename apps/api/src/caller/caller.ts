@@ -95,7 +95,7 @@ const SEND =
 
 /** Why a token is refused for `reason`, and what the person who sent it does next. */
 const REFUSED_WORDS: Readonly<Record<TokenRefusal, string>> = {
-  'unknown-token': `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused): ${SEND}`,
+  'unknown-token': `no token the store keeps is this one, a session's or yours (a token of yours removed with nemia token rm is refused, and a session's is removed once its try has ended: run the command from the session its run filed): ${SEND}`,
   'session-ended':
     "the try this session's token was minted for is no longer its step's live one, and a session's token ends with its try: run the command from the session its run filed, which carries WF_SESSION_TOKEN",
   'token-required': `every route of the api and the MCP port takes a token, on loopback as on a shared address, so a request with none is refused: ${SEND}`,

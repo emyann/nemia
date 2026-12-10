@@ -9,9 +9,9 @@ import type { PageSpec } from '../visit.ts';
 import { OUT, store, storeFactory, storedFactory, storedRecord, storedRuns, takeBackRuns } from '../world.ts';
 
 /**
- * The File records the page's uploads made in the store's keyspace (`<store>/db/state.db`, laid out as Kine's), taken back: a tombstone
- * row appended for each live `/registry/files/<factory>/<id>` of `names`, at the store's next revision, as the store deletes one, and its
- * pointers dropped. What the File door keeps of an upload beside its bytes, which the page removes itself.
+ * The File rows the page's uploads made in the store's keyspace (`<store>/db/state.db`, its `files` table), taken back: each row of
+ * `names` deleted at the store's next revision with a row of the change log, as the store deletes one. What the File door keeps of an
+ * upload beside its bytes, which the page removes itself.
  * @param factory The factory the files were uploaded to.
  * @param names The names the uploads left in the factory's files folder, a File's id among them.
  */
@@ -22,16 +22,19 @@ function fileRecordsTakenBack(factory: string, names: readonly string[]) {
   try {
     db.exec('BEGIN IMMEDIATE');
     for (const id of new Set(names.map((name) => name.replace(/\.part$/, '')))) {
-      const key = `/registry/files/${factory}/${id}`;
-      const last = db.prepare('SELECT id, create_revision, deleted, value FROM kine WHERE name = ? ORDER BY id DESC LIMIT 1').get(key) as
-        | { id: number; create_revision: number; deleted: number; value: string | Uint8Array }
+      const row = db.prepare('SELECT created_revision FROM files WHERE namespace = ? AND name = ?').get(factory, id) as
+        | { created_revision: number }
         | undefined;
-      if (last === undefined || last.deleted) continue;
-      const head = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'kine'").get() as { seq: number }).seq;
-      db.prepare(
-        'INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (?, ?, 0, 1, ?, ?, 0, ?, ?)',
-      ).run(head + 1, key, last.create_revision, last.id, last.value, last.value);
-      db.prepare('DELETE FROM kine_pointers WHERE name = ?').run(key);
+      if (row === undefined) continue;
+      const head = (db.prepare('SELECT head FROM store_revision').get() as { head: number }).head + 1;
+      db.prepare("INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted) VALUES (?, 'files', ?, ?, ?, 1)").run(
+        head,
+        factory,
+        id,
+        row.created_revision,
+      );
+      db.prepare('UPDATE store_revision SET head = ?').run(head);
+      db.prepare('DELETE FROM files WHERE namespace = ? AND name = ?').run(factory, id);
     }
     db.exec('COMMIT');
   } catch (err) {

@@ -67,10 +67,6 @@
       "type": "Settings"
     },
     {
-      "term": "Proposal phases",
-      "meaning": "the daemon's memory of where each factory proposal stands: a process keeps each record's phase at its revision, so the pass that acts on proposals decodes only the records that moved and only those in the phases it acts on (`ProposalPhases`, `packages/agent-orchestrator/src/proposal/proposal.store.ts`). In memory alone: a restarted daemon reads every record once."
-    },
-    {
       "term": "Reserved memory",
       "meaning": "`WF_MEMORY_RESERVED`, the floor of the machine's memory the daemon keeps for itself and the machine, which no session is admitted into, a Kubernetes quantity: unset, an eighth of the machine, 1 GiB at least (`reservedFor`), handed to the engine as its reserved memory (`storeAdmission`), which turns admission by memory on (`memoryReserved`, `packages/agent-orchestrator/src/config/config.store.ts`, `packages/agent-orchestrator/src/runtime-client.ts`).",
       "type": "Settings"

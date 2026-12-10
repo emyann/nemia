@@ -31,6 +31,19 @@ const UNPRINTED: readonly RegExp[] = [/^engine\/quiet\//, /^feed\.jsonl$/, /^db\
 /** The orchestrator's keyspace, by its path in the store: printed by its live records, not its bytes. */
 const KEYSPACE = 'db/state.db';
 
+/** The rows of the keyspace's tables of the kinds that moved out of Kine's (`files`, `proposals`), none where a file is of before them. */
+function tablesHeld(db: DatabaseSync) {
+  try {
+    return db
+      .prepare(
+        "SELECT 'files' AS kind, namespace, name, doc FROM files UNION ALL SELECT 'proposals', namespace, name, doc FROM proposals ORDER BY 1, 2, 3",
+      )
+      .all();
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The digest of the live records of the keyspace `file` but the definition index's and the stats records': each key's last row that is
  * no tombstone, by key, with its value; undefined where it holds none, so a keyspace whose every
@@ -45,9 +58,11 @@ function liveRecords(file: string) {
         "SELECT k.name, k.value FROM kine k JOIN (SELECT name, MAX(id) AS id FROM kine WHERE name != 'compact_rev_key' AND name NOT LIKE '/registry/definitions/%' AND name NOT LIKE '/registry/runstats/%' AND name NOT LIKE '/registry/runstatus/%' GROUP BY name) last ON last.id = k.id WHERE k.deleted = 0 ORDER BY k.name",
       )
       .all();
-    if (!rows.length) return undefined;
+    const held = tablesHeld(db);
+    if (!rows.length && !held.length) return undefined;
     const hash = createHash('sha1');
     for (const row of rows) hash.update(`${String(row.name)}\0${String(row.value)}\0`);
+    for (const row of held) hash.update(`${String(row.kind)}\0${String(row.namespace)}/${String(row.name)}\0${String(row.doc)}\0`);
     return `records ${hash.digest('hex')}`;
   } finally {
     db.close();

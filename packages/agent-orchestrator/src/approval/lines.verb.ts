@@ -1,12 +1,15 @@
 /**
- * The lines a list of proposals serves beside each change (`ProposalListed`), counted when the list is read by the one diff the page
- * draws (`objectLines`, objects' `src/proposal-diff.ts`): against the objects as they stood before an applied proposal applied
- * (`status.before`), against the definitions as they stand now (`currentOf`) for one still to apply, and not at all for one put aside or
- * failed (`countedAgainst`). Nothing is stored in a record: a count is worked out here and kept in a process's memory by revision.
+ * The lines a list of proposals serves beside each change (`ProposalListed`), counted by the one diff the page draws (`objectLines`,
+ * objects' `src/proposal-diff.ts`): against the objects as they stood before an applied proposal applied (`status.before`), against the
+ * definitions as they stand now (`currentOf`) for one still to apply, and not at all for one put aside or failed (`countedAgainst`).
+ * Those against `before` never change, so the Proposal door stores them when the proposal applies and its list serves them with the row
+ * (`proposal_objects`): nothing is counted here. Those against the definitions now are worked out here, from the proposal read whole
+ * where they are not in the process's memory, kept there by revision.
  */
 import { Context, Effect, Layer } from 'effect';
 import { RESOURCE_PLURALS, countedAgainst, objectLines, type ObjectLines, type Proposal, type ProposalChange } from 'objects';
 import { currentOf, type ProposalPlace } from '../propose/current.verb.ts';
+import { ProposalDoor } from '../proposal/proposal.store.ts';
 
 /** What a process keeps of a proposal's counts: the record's revision, the versions of the definitions counted against, the counts. */
 type LinesRow = { readonly revision: string | undefined; readonly versions: string; readonly lines: readonly (ObjectLines | undefined)[] };
@@ -51,25 +54,22 @@ const nowsOf = (place: ProposalPlace, factory: string, proposal: Proposal) =>
   });
 
 /**
- * The lines of each change of `proposal`, in its order, against `before` (the proposal's kept objects) or `nows`: undefined for a
- * change whose object cannot be found, or whose definition could not be read.
+ * The lines of each change of `proposal`, in its order, against `nows`: undefined for a change whose object cannot be found, or whose
+ * definition could not be read.
  */
-const linesOf = (proposal: Proposal, nows: Nows | undefined) =>
+const linesOf = (proposal: Proposal, nows: Nows) =>
   proposal.status.changes.map((change, at) => {
     const object = objectOf(proposal, change);
     if (object === undefined) return undefined;
-    if (nows === undefined) {
-      const kept = proposal.status.before?.find((b) => b.kind === object.kind && b.metadata.name === change.name)?.spec;
-      return objectLines(object.kind, change.name, change.verb, kept, object.spec);
-    }
     if (change.verb === 'create') return objectLines(object.kind, change.name, change.verb, undefined, object.spec);
     const now = nows[at];
     return now === undefined ? undefined : objectLines(object.kind, change.name, change.verb, now.spec, object.spec);
   });
 
 /**
- * `proposals` of `factory` with each change's lines, where its proposal is counted (`countedAgainst`): from the memo where its
- * record's revision, and the versions of the definitions it is counted against, are those it was counted at.
+ * `proposals` of `factory` with each change's lines, where its proposal is counted against the definitions now (`countedAgainst`): from
+ * the memo where its revision, and the versions of the definitions it is counted against, are those it was counted at, else from the
+ * proposal read whole. A proposal counted against `before` carries its lines already, as the door lists it.
  * @param place Where the definitions are read: the store's root.
  * @param factory The factory the proposals are in.
  * @param proposals The proposals as the store reads them.
@@ -84,16 +84,19 @@ export const proposalsCounted = Effect.fn('proposalsCounted')(function* (
   for (const proposal of proposals) {
     const key = `${factory}/${proposal.metadata.name}`;
     const side = countedAgainst({ phase: proposal.status.phase, beforeKept: proposal.status.before !== undefined });
-    if (side === 'none') {
+    if (side !== 'now') {
       memo?.delete(key);
       out.push(proposal);
       continue;
     }
     const revision = proposal.metadata.resourceVersion;
     const row = memo?.get(key);
-    const nows = side === 'now' ? yield* nowsOf(place, factory, proposal) : undefined;
-    const versions = (nows ?? []).map((n) => n?.version ?? '?').join(',');
-    const lines = row?.revision === revision && row.versions === versions ? row.lines : linesOf(proposal, nows);
+    const nows = yield* nowsOf(place, factory, proposal);
+    const versions = nows.map((n) => n?.version ?? '?').join(',');
+    const lines =
+      row?.revision === revision && row.versions === versions
+        ? row.lines
+        : linesOf((yield* (yield* ProposalDoor).proposals.read(factory, proposal.metadata.name)) ?? proposal, nows);
     if (lines !== row?.lines) memo?.set(key, { revision, versions, lines });
     out.push({
       ...proposal,

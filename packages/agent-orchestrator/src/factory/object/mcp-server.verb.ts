@@ -15,7 +15,7 @@ import { Missing, type Invalid } from '../../refusal/refusal.ts';
 import { BUILTIN_SERVERS, builtinServers } from '../servers/servers.store.ts';
 import { maskedHeaders, type FactoryServer } from '../servers/index.ts';
 import { FACTORY_SERVERS, serversRecorded, type ServerListed, type ServersListing } from '../servers/servers.verb.ts';
-import { addedServerList } from '../../library/library.verb.ts';
+import { addedServersReadable } from '../../library/library.verb.ts';
 import { factoryFiled } from './factory.verb.ts';
 import { atRevisions, bornAt, objectsListed, type AtRevisions, type ObjectQuery } from '../../object/listed.verb.ts';
 
@@ -102,15 +102,6 @@ export const mcpServerObject = Effect.fn('mcpServerObject')(function* (
   return found;
 });
 
-/** The library servers `namespace` added, none where they cannot be read. */
-const addedKnown = (home: string, namespace: string) => {
-  try {
-    return addedServerList(home, namespace);
-  } catch {
-    return [];
-  }
-};
-
 /**
  * The metadata of the server `name` of the factory `namespace` (Kubernetes' `PartialObjectMetadata`), read from the factory's record
  * and its adds: the engine is never asked, so no harness session opens. The same metadata `mcpServerObject` carries; `Missing` where it
@@ -123,7 +114,7 @@ export const mcpServerMetadata = Effect.fn('mcpServerMetadata')(function* (home:
   const at = yield* atRevisions('McpServer', home);
   const { factory, listing } = yield* factoryFiled(home, namespace);
   const record = listing === undefined ? {} : yield* serversRecorded(namespace, home);
-  const added = listing === undefined ? [] : addedKnown(home, namespace);
+  const added = listing === undefined ? [] : addedServersReadable(home, namespace);
   if (!Object.hasOwn(record, name) && !added.some((a) => a.name === name)) return yield* noServer(namespace, name);
   return partialOf({
     name,

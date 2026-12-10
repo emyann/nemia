@@ -412,9 +412,9 @@ export function FactoryServers({ name }: { name: string }) {
       </div>
       <p data-servers-told className="text-body-medium text-on-surface-variant">
         Handed to every step of every run started in this factory whose agent names one, before the checkout's{' '}
-        <code className="font-mono text-body-small">.mcp.json</code>. A step whose server this factory records needs a sign-in is not
-        started until it has one; the servers added from your library do not hold a step yet. The state is read when this page opens and
-        when you press Check again, never on the board's poll: reading one starts a short-lived harness session.
+        <code className="font-mono text-body-small">.mcp.json</code>. A step does not start until the servers this factory records are
+        signed in. Servers added from your library don't hold it back yet. The state is read when this page opens and when you press Check
+        again, never on the board's poll: reading one starts a short-lived harness session.
       </p>
       {data ? (
         <>

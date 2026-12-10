@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { Page, Route } from 'playwright';
 import type { McpServerList } from 'objects';
 import { harnessFolder, photographBothWidths } from '../board.ts';
-import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
+import { expectCount, expectVisible, idle, Refused, WAIT_MS } from '../checks.ts';
 import { FACTORIES } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { OUT, store } from '../world.ts';
@@ -105,12 +105,18 @@ export default {
       await box.locator(`[data-add-server-choice="${SERVER}"]`).click();
       await expectCount(box.locator('[data-add-server-press]:not([data-disabled])'), 1, 'Add is free once a server is chosen');
       await photographBothWidths(page, OUT, 'factory-mcp', 'add');
+      const answered = page.waitForResponse(
+        (r) => r.request().method() === 'GET' && new URL(r.url()).pathname === `/api/namespaces/${factory}/mcpservers`,
+        { timeout: WAIT_MS },
+      );
       await box.locator('[data-add-server-press]').click();
+      const read = (await (await answered).json()) as McpServerList;
+      const said = read.items.find((s) => s.metadata.name === SERVER)?.status?.state ?? 'unread';
       const row = section.locator(`[data-library-server="${SERVER}"]`);
       await expectVisible(row, `${SERVER} is in From your library`);
       await expectCount(row.locator('[data-add-state]'), 0, 'and resolves');
       await expectVisible(section.locator(`[data-server-remove="${SERVER}"]`), 'and has a Remove');
-      await expectVisible(row.locator('[data-server-state]'), 'and shows the state its harness reports');
+      await expectVisible(row.locator(`[data-server-state="${said}"]`), 'and shows the state the api answered for it');
       await photographBothWidths(page, OUT, 'factory-mcp', 'added');
       await signsInAnAdd(page);
 

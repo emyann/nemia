@@ -25,7 +25,7 @@ import { type Handled } from '../../command/entry.verb.ts';
 import { noFactoryLine } from '../factory.ts';
 import { Invalid, Missing } from '../../refusal/refusal.ts';
 import { serversKey } from '../door/index.ts';
-import { addedServerList } from '../../library/library.verb.ts';
+import { addedServersReadable } from '../../library/library.verb.ts';
 import { HEADER_MASK, McpServerWrite, type McpTransport } from 'objects';
 import { factoryServerRefusal, headerWritten, maskedHeaders, serverNameRefusal, type FactoryServers } from './servers.ts';
 
@@ -109,13 +109,8 @@ export const serversRecorded = Effect.fn('serversRecorded')(function* (factory: 
 });
 
 /** The servers `factory` added from the library that its record names not, none where the adds cannot be read, as sessions get none. */
-const addedNotRecorded = (home: string, factory: string, record: FactoryServers) => {
-  try {
-    return addedServerList(home, factory).filter((a) => !Object.hasOwn(record, a.name));
-  } catch {
-    return [];
-  }
-};
+const addedNotRecorded = (home: string, factory: string, record: FactoryServers) =>
+  addedServersReadable(home, factory).filter((a) => !Object.hasOwn(record, a.name));
 
 /**
  * What a factory's sessions are handed, with every server's state, read now: its record and the library servers it added that the record

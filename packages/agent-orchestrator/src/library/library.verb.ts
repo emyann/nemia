@@ -405,6 +405,19 @@ export function addedServerList(home: string, name: string) {
   return out;
 }
 
+/**
+ * `addedServerList`, or none where the adds cannot be read, as a factory's sessions are handed none (`recordedServers`).
+ * @param home The store's root.
+ * @param name The factory's name, `default` among them.
+ */
+export function addedServersReadable(home: string, name: string) {
+  try {
+    return addedServerList(home, name);
+  } catch {
+    return [];
+  }
+}
+
 /** A builtin server as a record holds it: its fields but its name. */
 const withoutName = ({ name: _name, ...server }: BuiltinServer) => server;
 

@@ -2,25 +2,25 @@
  * Who a request is from, by the token it presents and what its route needs of one (`sessionCaller`): the record of a standing token
  * read by its digest first, then the record of a session's (`TokenDoor`), whether that session is still the live one judged afresh against
  * the run's record and the engine (`liveSession`), then the pure judgement (`callerOf`). Remembers nothing between requests: a session's
- * token ends with its try, and a standing one with its record, removed by name; no list of revoked ones is kept. What the api reads of the
+ * token ends with its try, and its record is deleted by the token sweep (`sweep.verb.ts`) once it has ended; a standing one ends with its
+ * record, removed by name; no list of revoked ones is kept. What the api reads of the
  * tokens, re-exported here so the package's entry names it from one module.
  */
 import { Clock, Effect } from 'effect';
 import { EngineService, asked } from '../runtime-client.ts';
 import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
-import { checkTasksOf } from '../record/record.ts';
-import { callerOf, type CallerOf, type TokenNeed } from './token.ts';
+import { callerOf, tokenLife, tokenRunOf, tokenTaskOf, type CallerOf, type TokenNeed } from './token.ts';
 import { TokenDoor, standingOf, tokenDigest, type TokenFiled } from './token.store.ts';
 
 export { type CallerOf, type StandingRecord, type TokenNeed } from './token.ts';
 export { TokenDoor, tokenDoorAt, tokenDigest, type StandingTokenFiled, type TokenFiled, type UnmovedRecord } from './token.store.ts';
 export { SESSION_TOKEN } from '../filed/filed.ts';
 
-/** Whether the engine's task `task` was filed and has not settled: a session that still runs, or will run again. */
-const unsettled = Effect.fnUntraced(function* (task: string) {
+/** What the engine says of the task `task`: whether it was filed and whether it has settled. */
+const taskOf = Effect.fnUntraced(function* (task: string) {
   const { state } = yield* asked('view', (yield* EngineService).view(task));
-  return Boolean(state.filedAt) && !state.settled;
+  return tokenTaskOf(state);
 });
 
 /**
@@ -30,14 +30,10 @@ const unsettled = Effect.fnUntraced(function* (task: string) {
  * (Nemia's), its task has not settled, the keeper filing her anew under another once she was stopped.
  */
 const liveSession = Effect.fn('liveSession')(function* (record: TokenFiled) {
-  if (record.run === null) return yield* unsettled(record.task);
-  const run = yield* (yield* RunDoor).runs.find(RunId.read(record.run), () => {});
-  if (run === undefined || run.cancelledAt !== undefined) return false;
-  const step = record.step === null ? undefined : run.steps[record.step];
-  if (step === undefined) return false;
-  const checks = step.check ? checkTasksOf(step.check).map(([, id]) => id) : [];
-  if (step.taskId !== record.task && !checks.includes(record.task)) return false;
-  return yield* unsettled(record.task);
+  const run = record.run === null ? undefined : yield* (yield* RunDoor).runs.find(RunId.read(record.run), () => {});
+  const of = tokenRunOf(record, run);
+  if (of.kind === 'gone' || of.kind === 'cancelled' || (of.kind === 'open' && !of.current)) return false;
+  return tokenLife(of, yield* taskOf(record.task)) === 'live';
 });
 
 /**

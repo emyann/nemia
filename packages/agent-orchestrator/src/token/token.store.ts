@@ -3,9 +3,10 @@
  * (`<home>/session-key`, mode 0600) and the session's task id, so the same task always has the same token. It is named to the engine as
  * a secret (`SESSION_SECRET`) and given at every spawn (`sessionSecrets`), so it is in the session's environment and in no journal.
  * It is kept here only as the record its sha-256 digest names, `/registry/tokens/<digest>` in the keyspace (`TokenFiled`), so
- * the store never holds a token a reader could present. Read again by the digest of the token a request presents (`tokens.read`). A
- * record is never taken back: whether its session is still the live one is judged afresh on each request against the run
- * (`caller.verb.ts`), so a token ends with its try and no list of revoked ones is kept.
+ * the store never holds a token a reader could present. Read again by the digest of the token a request presents (`tokens.read`). Whether
+ * its session is still the live one is judged afresh on each request against the run (`caller.verb.ts`), so a token is refused
+ * `session-ended` from its task's end and no list of revoked ones is kept; its record is deleted by the token sweep
+ * (`src/token/sweep.verb.ts`: `tokens.page`, `tokens.remove`) once `tokenLife` says it has ended.
  *
  * And the standing tokens, the owner's to mint: named, minted through the api (`standing.mint`, `POST /api/tokens`), answered once and
  * kept as the record its digest names, `/registry/persontokens/<digest>` (`StandingTokenFiled`: its name, when it was minted, the user
@@ -200,11 +201,19 @@ const personsIn = (records: readonly { readonly key: string; readonly value: str
 /** A standing token's record of before users, as its file holds it: its name, its times and whatever else it says (a holder, roles). */
 export type UnmovedRecord = { readonly name: string; readonly createdAt: string; readonly expiresAt?: string; readonly holder?: unknown };
 
+/** A session token's record as held at a revision, found by its digest. */
+export type TokenHeld = { readonly digest: string; readonly revision: number };
+
+/** One session token listed by `tokens.page`: its digest, the revision it was listed at and its record, null where it does not decode. */
+export type TokenPaged = TokenHeld & { readonly record: TokenFiled | null };
+
 /** The token door's shape: session tokens minted and read; standing tokens minted by name, read by digest, listed and removed by name. */
 export type TokenDoorShape = {
   readonly tokens: {
     readonly mint: (record: TokenMinted) => Effect.Effect<string, Refusal>;
     readonly read: (token: string) => Effect.Effect<TokenFiled | null, Refusal>;
+    readonly page: (after: string | null, limit: number) => Effect.Effect<readonly TokenPaged[], Refusal>;
+    readonly remove: (held: readonly TokenHeld[]) => Effect.Effect<number, Refusal>;
   };
   readonly standing: {
     readonly mint: (name: string, user: string, mintedBy: string, now?: Date, expiresAt?: string) => Effect.Effect<string, Refusal>;
@@ -254,6 +263,14 @@ const mintedUnder = (
       .pipe(Effect.mapError(raced));
   });
 
+/** The session token record a keyspace value is, or null where it does not decode. */
+const sessionRecordOf = (value: string) =>
+  Option.match(Schema.decodeUnknownOption(Schema.fromJsonString(TokenFiledSchema))(value), {
+    onNone: () => null,
+    onSome: (filed) =>
+      ({ ...filed, holds: filed.holds ?? 'agent', asks: filed.asks ?? false, workflow: filed.workflow ?? null }) satisfies TokenFiled,
+  });
+
 /** The session tokens of the keyspace `open` opens, as the door's `tokens`, a read asking `held`. */
 const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effect<Keyspace | undefined, Refusal>, home: string) =>
   ({
@@ -288,6 +305,39 @@ const sessionTokens = (open: Effect.Effect<Keyspace, Refusal>, held: Effect.Effe
                   workflow: filed.workflow ?? null,
                 }) satisfies TokenFiled,
             });
+      }),
+    page: (after, limit) =>
+      Effect.gen(function* () {
+        const keyspace = yield* held;
+        if (keyspace === undefined) return [];
+        const digests = (yield* keyspace.keys(TOKENS)).map((key) => key.slice(TOKENS.length)).sort();
+        const next = digests.filter((digest) => after === null || digest > after).slice(0, limit);
+        const found = yield* Effect.forEach(next, (digest) => keyspace.get(`${TOKENS}${digest}`));
+        return found.flatMap((at, i) =>
+          at === undefined || next[i] === undefined
+            ? []
+            : [{ digest: next[i], revision: at.revision, record: sessionRecordOf(at.value) } satisfies TokenPaged],
+        );
+      }),
+    remove: (gone) =>
+      Effect.gen(function* () {
+        const keyspace = yield* held;
+        if (keyspace === undefined || gone.length === 0) return 0;
+        return yield* keyspace
+          .within((tx) =>
+            Effect.gen(function* () {
+              let removed = 0;
+              for (const { digest, revision } of gone) {
+                const key = `${TOKENS}${digest}`;
+                const at = yield* tx.get(key);
+                if (at === undefined || at.revision !== revision) continue;
+                yield* tx.write(key, { verb: 'delete', expected: revision, value: '' });
+                removed += 1;
+              }
+              return removed;
+            }),
+          )
+          .pipe(Effect.mapError(raced));
       }),
   }) satisfies TokenDoorShape['tokens'];
 

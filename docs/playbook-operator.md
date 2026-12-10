@@ -236,7 +236,7 @@ rm "$S"/node_modules; git worktree remove "$S"
   7. **A release that moves what runs freeze** (`frozen/<hex>/`, shared by every run) converts the store on its first passes. Before the
      upgrade copy the database and take the store's size (`du -sk ~/.agent-workflows`). The first pass after it converts every run
      once, tens of seconds for some hundreds of runs, and files nothing meanwhile; a run with a task at work is converted at once and keeps
-     its own copies until the task settles. Once `/registry/conversions/frozen` is written (`nemia get` the key, or the log line
+     its own copies until the task settles. Once the `frozen` row of the `conversions` table is written (the log line
      `frozen store: 0 runs converted, 0 moved aside, 0 waiting`), `imported/frozen/<id>/` holds the old copies, which you remove: they
      are never deleted for you. The database grows by about one record a run until the keyspace compacts. To roll back, move
      `imported/frozen/<id>/*` back under `runs/<id>/` first, for every run, or the older release finds no copy. Frozen content in
@@ -245,7 +245,7 @@ rm "$S"/node_modules; git worktree remove "$S"
      it: it copies `db/state.db` to `db/state.db.before-steps` first, then rewrites each record with the digest of its steps. Say the
      copy's path and size in the release notes' upgrade line (`ls -l ~/.agent-workflows/db/state.db.before-steps`), and that the
      operator removes it once the upgrade is verified: it is never deleted for you, and a second upgrade never writes over it. Read
-     `nemia get /registry/conversions/steps`: `shrunk: true` says the file was rebuilt (`VACUUM`), which the compaction does once
+     the `steps` row of the `conversions` table (`sqlite3 ~/.agent-workflows/db/state.db "SELECT doc FROM conversions WHERE name = 'steps'"`): `shrunk: true` says the file was rebuilt (`VACUUM`), which the compaction does once
      it has passed the conversion: its window is 5 minutes and it sweeps every 5 minutes, so the file is rebuilt 5 to 10 minutes after
      the first open, and its size falls then, not before. **To roll back,** stop the daemon, move
      `db/state.db.before-steps` to `db/state.db` (and remove `db/state.db-wal` and `db/state.db-shm`), then

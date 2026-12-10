@@ -105,8 +105,8 @@ place's to answer** (its `root` verb). The orchestrator asks both when a place j
 `src/trust/trust.verb.ts`), and says no harness's word of it: every sentence that names the harness, its file or its key is the
 runtime's, carried whole (`HARNESS_WORDS` in `packages/agent-orchestrator/test/words.test.ts`).
 
-**A factory's MCP servers are the orchestrator's record and the runtime's bytes.** The record is a record of the keyspace,
-`/registry/servers/<name>`, read and written by `packages/agent-orchestrator/src/factory/servers/` — its store taking the store's root as
+**A factory's MCP servers are the orchestrator's record and the runtime's bytes.** The record is a row of the keyspace's `servers` table
+(published under the key `/registry/servers/<name>`), read and written by `packages/agent-orchestrator/src/factory/servers/` — its store taking the store's root as
 a required `home: string`, as every store function does since the root became a service (`StoreRoot`). What a session is handed is the
 runtime's: `mcpServerOf` (`agent-runtime/src/harness/mcp.ts`) is the one producer of a server object's bytes, in one fixed key order,
 feeding both the session's `Options.mcpServers` and the state read, because the harness files a sign-in under those bytes and two
@@ -274,9 +274,9 @@ line of the feed. `--json` prints each line whole with its cursor; `-l` keeps th
 person.
 
 **Subscriptions** are the feed said to a long-lived task: `nemia apply -f subscription.yaml` (`src/subscription/subscription.verb.ts`,
-also `POST /api/subscriptions/:name`) puts a record at `/registry/subscriptions/<name>` of the keyspace, the person's, and the daemon's deliverer (`subscriptionController`
+also `POST /api/subscriptions/:name`) puts a row in the keyspace's `subscriptions` table, the person's, and the daemon's deliverer (`subscriptionController`
 in `src/controller/subscription.verb.ts`, forked by `up`; its read is `subscriptionsOnce` in `src/subscription/deliver.verb.ts`) follows the feed for each, writing where it is beside it
-(`/registry/deliveries/<name>`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
+(a row of `deliveries`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
 watch -l` reads (`-l`, its `selectors`; the default `waits=person`), and the lines one of them takes in one read of the feed are said
 to the task at once, in one message through the runtime's `say`, the routine lines riding them as a digest; with no wake, the digest is
 said after `digestEvery` minutes. A record written before the selectors, which held a list of wake words, is converted to selectors on
@@ -431,7 +431,7 @@ factory, `default` for none; another namespace's is a 404), the route of the run
 `GET /api/runs` and `GET /api/namespaces/<factory>/runs`, paged by `?limit=` and `?continue=` and selected by `?labelSelector=`, for
 a client and for the board: its floor, strips and pickers read the RunList whole, and its frame the RunList asked by state
 (`?fieldSelector=status.state=<state>`, `==` or `!=`), or by a finished run's outcome (`status.outcome=<outcome>`, `==` or `!=`, by
-which the floor reads the runs nobody decided beside those not finished), which counts them from the status cache (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
+which the floor reads the runs nobody decided beside those not finished), which counts them by a query of the `runs` table (`metadata.counts`) and lays the frame's parts on each run's status, measured to `metadata.asOf`, the finished
 newest first by their own `continue` token. **Known limit:** a finished run's status record is rewritten only when something names
 that run (its record, a marker or an ask moves, or it is reconciled again), never because the world around it moved. What a person
 sees because of it: a finished run shows its old `to decide` in a list until something names it, for example after its branch is merged
@@ -485,8 +485,8 @@ kept saying a harness's word for good (`HARNESS_KEPT`, rule 4) are no debt and d
 Nothing here moves until its own card; a change elsewhere does not move it on the side.
 
 **The record of writes.** The api records every write it takes, once, at its door past the caller gate (`apps/api/src/audit`), and hands it
-to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the `auditevents` records, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
-append-only record in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
+to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the rows of the `audit_events` table, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
+append-only record, plain rows with no revision and no change log (nothing compacts that file and nothing watches it) in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
 time; `nemia audit` and the board's Audit log read it. Each entry carries the command that takes the write back where one exists
 (`writeTakeBack`); no new take-back is built for it.
 
@@ -506,11 +506,11 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 
 | Controller | Reconciles | Writes | Wakes on | Backstop | File | Its pass |
 | --- | --- | --- | --- | --- | --- | --- |
-| run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
+| run | Runs and approved Proposals | each run's row (its record and its observed status), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
 | program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
-| nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
-| subscription | Subscriptions | each one's delivery cursor and the words said to its task | `/registry/subscriptions/` | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
+| nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
+| subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
 Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and sdlc's two Programs (`packages/templates/sdlc/programs/ci-watch` and `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
 
@@ -557,12 +557,7 @@ came to empty the person's own `~/.agent-workflows/runs`. The runtime's half is 
 beside it — is read and written through one Effect service, `RunDoor` (`packages/agent-orchestrator/src/runs/runs.store.ts`), whose
 methods take a `RunId` and answer Effects failing with a refusal. It has two layers built the one way: the store's keyspace
 (`runDoorKeyspace`, over `runRecords` in `src/runs/records.store.ts`) and a memory stand-in (`runDoorMemory`, `src/runs/memory.store.ts`,
-which no file of `src` imports: `STAND_INS` in `test/boundary.test.ts`). On the keyspace a run's record is the record at
-`/registry/runs/<id>`, its card's claim the one at `/registry/claims/<card>` naming it, and each ask a person writes the one at
-`/registry/asks/<id>/<name>`, spent under `done/<name>` (`src/runs/run-keys.ts`); a person's markers are records beside them under
-`/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `labels`, `refresh`, each word said at `said/<n>`; `src/runs/marks.store.ts`),
-and `nemia delete runs`'s marker at `/registry/forgetting/<id>`, outside them, since it outlives the run's record; every read composes the markers
-onto the run, and the run's stamp is the revisions of its record, asks and markers. Writes that belong together are one transaction
+which no file of `src` imports: `STAND_INS` in `test/boundary.test.ts`). On the keyspace a run is one row of the `runs` table (`src/runs/rows.store.ts`): its record, its person's markers (`cancelled`, `pruned`, `hold`, `unheld`, `labels`, `refresh`, `released`) and its observed status are columns, its stamp the revisions its record, asks and markers hold, and its labels are also rows of the `labels` table the status write fills; each ask a person writes is a row of `run_asks` (spent, with its `done` mark), each word said a row of `run_said`, each claim on a run it started a row of `run_children`, a card's claim on its run a row of `card_claims`, and `nemia delete runs`'s marker a row of `run_forgetting`, which outlives the run's row. Every read composes the markers onto the run, and the memory stand-in is the same code over `:memory:`. Writes that belong together are one transaction
 (`within`, `src/keyspace/keyspace.store.ts`): a run created with its card's claim, a pass's record written with the asks it spent
 (`runs.settle`), a guarded marker write asking the marks' machine first (`runMarkMove`), a run forgotten with its claim, its asks and its
 markers. Each write is checked first, on both layers: a new run decodes through
@@ -614,14 +609,15 @@ required service would change every verb's type at once. The Run door keeps its 
 a root. No file of `src` but the door's imports the stores it is over or calls one, with no baseline (`src/factory/door/factories.store.test.ts`);
 a caller that has no door given opens one at its root (`doorAt`) and runs the Effect it asks (`factoryOrNone`, `listedAt`, `startFactory`).
 
-The factories' own records are the keyspace's too: a factory (`/registry/factories/<name>`), its servers and what the controller last
-observed of it (`/registry/applied/<name>`), written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
+The factories' own records are rows of the keyspace's tables: a factory (`factories`, key `/registry/factories/<name>`), its access mode
+(`access`), its servers (`servers`) and what the controller last observed of it (`applied`, key `/registry/applied/<name>`), each a `doc` text
+written by the Factory door's layer in one transaction where several move together, a generation it counts; the files of before — `factories/<name>.json` and `servers.json`, `status.json` in the factory's folder — are imported
 once by the kind's import (`FACTORY_FILES`) and moved under `<root>/imported/`. A factory's folder, its rules and its instruction stay files.
 
 **The Card door.** A card of the inbox, and the tick's tries of a queued one, are read and written through `CardDoor`
 (`packages/agent-orchestrator/src/cards/cards.store.ts`), rooted as the Factory door is: two layers built the one way (`cardDoorOver`),
-records of the keyspace (`cardRecords`, `/registry/cards/<name>`, the card's text whole, so a card keeps a person's bytes, and
-`/registry/cardtries/<name>`, a card pointing to each File it names, which the File prune reads) and a memory
+rows of the keyspace's tables (`cardRecords`: `cards`, the card's text whole, so a card keeps a person's bytes, with a `card_files` row for each File it names,
+which the File prune and the File's delete read, and `card_tries`) and a memory
 stand-in (`cardDoorMemory`, `src/cards/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/card-walks.ts`). A card's
 name is checked as `CardName.OnCreate` checks it, its text read as a card by `parseInboxCard` — the reader the model's `Card` says holds
 its invariants — a name taken is `Conflict` (a create refused `exists`, so `nemia inbox add` draws another), a card written back that is not there
@@ -688,8 +684,8 @@ the testing entry (`agent-orchestrator/testing`, `packages/agent-orchestrator/te
 
 **The Subscription door.** A subscription, and its deliverer's file beside it, are read and written through `SubscriptionDoor`
 (`packages/agent-orchestrator/src/subscription/subscription.store.ts`), by `SubscriptionName`, rooted as the Factory door is: two layers
-built the one way (`subscriptionDoorOver`), records of the keyspace (`subscriptionRecords`, `/registry/subscriptions/<name>` and
-`/registry/deliveries/<name>`, the former `wake` key still read; the files of before, `subscriptions/<name>.json` and
+built the one way (`subscriptionDoorOver`), rows of the keyspace's tables (`subscriptionRecords`: `subscriptions` and
+`deliveries`, the former `wake` key still read; the files of before, `subscriptions/<name>.json` and
 `<name>.state.json`, imported once by `SUBSCRIPTION_FILES` and moved under `<root>/imported/`) and a memory stand-in (`subscriptionDoorMemory`,
 `src/subscription/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/subscription-walks.ts`). A subscription is put
 once, checked by `SubscriptionName.OnCreate` and the model's `Subscription` — a name taken is `Conflict` (a create refused `exists`), one dropped
@@ -738,21 +734,21 @@ go of a File through the keyspace, so one a live record points to is kept, and r
 store's File records of before it are imported once, each hashed, and moved aside under `<root>/imported/files/`.
 
 **Frozen content** is what a run froze — its workflow folder, its carried folder, its dependencies' plugin and each step's rendered agent folder — kept
-once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a record
-at `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
+once under the digest of what it holds: the bytes at `<root>/frozen/<hex>/` (written beside it and renamed into place, every file read-only) and a row
+of the `frozen` table, key `/registry/frozen/<hex>` (`FrozenDoor`, `src/frozen/frozen.store.ts`). A run's record names each by its digest and every write of it points to those
 keys (`frozenKeysOf`), so two runs of one workflow share one folder per content and the keyspace refuses to delete what a run names. A start and a
 refresh write nothing under `runs/<id>/` but its artifacts, inputs, work and home. Deleting a run leaves its frozen content for the daemon's sweep (`frozenSweep`, `src/frozen/sweep.verb.ts`): it tries to delete the record of each content kept a
 day or more ago, which the keyspace refuses while a run names it (`referenced`), and only a record it deleted has its folder moved aside in the same
 transaction and then removed, so a `keep` of the same content (which checks the folder in its own transaction and stamps `keptAt`) is never left with a record and
 no folder; folders no record names go once a day old. A run written before it is converted by the tick (`frozenConverted`, `src/frozen/converted.verb.ts`), level-triggered and run by run: its
-content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark
-`/registry/conversions/frozen` says when none is left, so a later process lists no run folder.
+content is kept and its pointers written at once, and its own copies are moved aside under `<root>/imported/frozen/<id>/` once no task of it is at work; the store's mark, the row `frozen` of the `conversions` table
+(`/registry/conversions/frozen`), says when none is left, so a later process lists no run folder.
 
 A watch from a revision is served from the keyspace (`Keyspace.since`): each kind the api lists is made of records (`WATCHED_KINDS`,
 `src/list-watch/kind-watch.ts`), an object's `resourceVersion` the highest revision among them and a list's the head it was read at, a
 watch asked after revision R sent the objects whose records moved after R (`objectChange`, proved by `contracts/kind-watch.contract.ts`),
-refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a record in the definition index
-(`/registry/definitions/<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
+refused 410 below the compacted revision (and, for a kind that has moved into a table of its own, below the revision it moved at, `kindWatchStart`, proved by `contracts/kind-watch-start.contract.ts`) and 400 above the head. A kind in a table is watched from the change log, merged by revision with Kine's rows of the kinds still there, in one transaction (`Keyspace.sinceKind`). A definition stays a file and has a row in the definition index
+(the `definitions` table, named `<scope>/<kind>/<name>`, `src/definition-index/`), which the daemon's sweep writes only where the file's digest
 moved (`recordDue`, `contracts/observed.contract.ts`). Compaction keeps the last 5 minutes at least: each sweep's head and time are rows
 of `sweeps` (migration `0003_sweeps`, renamed by `0004_tables`), and a compaction reaches the head of the latest sweep at least 5 minutes old (`compactTo`); it deletes the change log up to that revision and records it in `store_revision`.
 
@@ -781,19 +777,16 @@ runtime). Hoisting one generic runner into `agent-runtime/testing`, which the or
 Both shells are level-triggered, and wake on an event with a timer as backstop (*The controllers*, which states the rule once): a pass reads the world, decides and acts, and carries nothing between passes that the
 next could not read again. The one thing the orchestrator's tick keeps in memory is a cache under that rule, not beside
 it: the working set (`src/tick/working-set.verb.ts`), the runs not finished with what the daemon last read of each (its record, its stamp, what its pass advanced) — a run is read when a write names it, never listed with the rest. A run
-that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/working-set.verb.ts`, proved by `contracts/working-set.contract.ts`: it has ended, its status is written as finished, its stats are written or none is owed, its worktrees are settled and its feed has said its last words), and its open mark (`/registry/openruns/<id>`, `src/runs/open-marks.store.ts`, written by the Run door beside every write that names a run) is closed through the Run door only while its stamp is the one read; it returns by a write that names it. A store written before the marks existed gets them once, at the daemon's first start (`/registry/openrunsbuilt`). A start reads the runs not finished and no other. It is rebuilt from the marks on a restart, so it never decides what a full read would not; `WF_VERIFY_REST` judges every answer from it in full as well, and refuses an unfinished record with no mark and a mark with no record. Beside it, the pass's `standing` keeps what it last read of each result branch against
+that is over leaves it once nothing more is owed (`leavesWorkingSet`, `src/tick/working-set.verb.ts`, proved by `contracts/working-set.contract.ts`: it has ended, its status is written as finished, its worktrees are settled and its feed has said its last words), and it returns by a write that names it. A start reads the rows of the runs not finished and no other. The set is rebuilt from those rows on a restart, so it never decides what a full read would not; `WF_VERIFY_REST` judges every answer from it in full as well. Beside it, the pass's `standing` keeps what it last read of each result branch against
 its run's `baseRef`, keyed by two commit ids — the commit judged and the `baseRef` — so a fact that never goes stale; the place believes it
 only while the branch's commit is still the one judged, and a restart asks every `baseRef` once (`StandingMemo` in
-`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each run whose tasks have all settled has a stats record
-(`/registry/runstats/<id>`, `src/stats/run-stats.ts`) written once by the daemon's recording when the run comes to rest (the only time its journals are read for the stats), read only
-by the stats, and brought to a new shape by a migration at the daemon's start (`src/stats/migrations.verb.ts`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
+`src/standing/standing.verb.ts`). The stats keep theirs in the keyspace, not in a process: each try a run files has a row in `tries` (and each check one in `checks`), made by the write of the run's record and filled in with its figures by the first pass that reads its task settled (`src/stats/try-rows.verb.ts`, the only time its journals are read for the stats), and each run that is over has a row in `run_facts`; the stats read only these rows, and a new figure is a migration of the tables (`0009_tries`), since a settled task takes no event, and the api holds one memo more: the informer (*Who owns what*, `Informer` in `src/rest/informer.verb.ts`), each run's judgement while
 its record, its files in the store, its tasks on the feed and its branches' tips stand — a run at rest across passes, a moving run
 within the pass that judged it — read by the run object, its sub-resources and the list's `runs` entry through `runsSummarized` in
 `src/summary/summary.verb.ts`, every memo brought up to the feed by `src/rest/rest.verb.ts`. The `runs open`
 and `runs finished` entries (`src/runlist/runlist.verb.ts`) answer through the same memo and keep nothing of their own. The api holds
 both for an app; `wf stats` and `wf get runs` keep none, and the api's tests read every answer from them afresh as well (`WF_VERIFY_REST`).
-The informer is a cache of a pure function, in memory only, which a restart rebuilds; a stats record is a derived record of the keyspace, rewritten
-when the run's facts move, and migrated when its shape does.
+The informer is a cache of a pure function, in memory only, which a restart rebuilds; the rows of a run's tries are derived rows of the keyspace, written by the pass as each try settles.
 
 ## The rules
 

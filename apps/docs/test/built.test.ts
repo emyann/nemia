@@ -11,8 +11,8 @@ import { faultsOf, PAGES } from '../built.ts';
 import { scratch } from 'test-kit/scratch';
 
 /** A built page holding `figures`, each the words of one SVG. */
-const page = (figures: string[]) =>
-  `<html><body>${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
+const page = (figures: string[], text = '') =>
+  `<html><body>${text}${figures.map((words) => `<svg viewBox="0 0 10 10"><title>${words}</title></svg>`).join('')}</body></html>`;
 
 /**
  * A fixture `dist/` as the build writes it: every page, the lifecycle on the runtime's, Nemia's machine on hers, a proposal's on its,
@@ -30,7 +30,7 @@ const built = (figuresOf: Record<string, string[]> = {}) => {
   };
   for (const name of PAGES) {
     fs.mkdirSync(path.join(dist, name), { recursive: true });
-    fs.writeFileSync(path.join(dist, name, 'index.html'), page(drawn[name] ?? []));
+    fs.writeFileSync(path.join(dist, name, 'index.html'), page(drawn[name] ?? [], name === 'database' ? 'effect_sql_migrations' : ''));
   }
   return dist;
 };
@@ -53,6 +53,9 @@ test('REFUSED: a page not built, a figure printing its style, a machine or a mod
   assert.deepEqual(faultsOf(built({ model: ['a task counts its AttemptNumber'] })), [
     "the orchestrator's model is drawn on no page, not on model alone",
   ]);
+  const bare = built();
+  fs.writeFileSync(path.join(bare, 'database', 'index.html'), page([]));
+  assert.equal(faultsOf(bare).length, 1, 'a database page with no tables is named');
   const styled = built();
   fs.writeFileSync(path.join(styled, 'map', 'index.html'), '<html><body><figure set:html="<svg/>"></figure></body></html>');
   assert.deepEqual(faultsOf(styled), ["a figure of map prints its style as an attribute: draw it through the site's stylesheet"]);

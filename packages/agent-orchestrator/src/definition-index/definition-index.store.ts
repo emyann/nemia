@@ -1,8 +1,9 @@
 /**
  * The definition index: a file a definition lives in stays a file, and the keyspace holds one record for each, so a definition has a
- * revision to be watched from. `/registry/definitions/<scope>/<kind>/<name>` holds `{ digest, path }` — where the definition is and a
- * digest of what it holds — of an agent, a skill or a workflow of a factory's tree (its scope the factory's name), of the person's library
- * (`_library`) or of Nemia's builtin (`_builtin`, where a builtin template and a builtin skill are). The daemon's sweep (`indexSweep`)
+ * revision to be watched from. The row `<scope>/<kind>/<name>` of the `definitions` table (`/registry/definitions/<scope>/<kind>/<name>`)
+ * holds `{ digest, path }` — where the definition is and a digest of what it holds — of an agent, a skill or a workflow of a factory's tree
+ * (its scope the factory's name), of the person's library (`_library`) or of Nemia's builtin (`_builtin`, where a builtin template and
+ * a builtin skill are). The daemon's sweep (`indexSweep`)
  * reads each file and writes a record only where it differs from what the index holds (`recordDue`), a record whose file is gone
  * deleted, so a revision moves exactly when a definition's files do. The name is escaped by `encodeURIComponent`.
  */
@@ -21,8 +22,8 @@ import type { DefinitionThere } from '../agents/agents.ts';
 import { stepFiles } from '../folder/folder.ts';
 import { workflowsIn } from '../folder/folder.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
-import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable, WATCHED_KINDS } from '../list-watch/index.ts';
+import { keyspaceAt, keyspaceFile, tableKeyOf } from '../keyspace/keyspace.store.ts';
+import { REPO_SCOPE, revisionTable, sourceId, WATCHED_KINDS } from '../list-watch/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
@@ -47,13 +48,18 @@ const LIBRARY_SCOPE = '_library';
 const BUILTIN_SCOPE = '_builtin';
 
 /**
- * The key of the index's record of a definition.
+ * The name of the index's row of a definition.
  * @param scope The factory's name, or `_library` or `_builtin`.
  * @param kind What the definition is.
  * @param name The definition's name.
  */
-export const definitionKey = (scope: string, kind: DefinitionKind, name: string) =>
-  `${DEFINITIONS_PREFIX}${scope}/${kind}/${encodeURIComponent(name)}`;
+export const definitionKey = (scope: string, kind: DefinitionKind, name: string) => `${scope}/${kind}/${encodeURIComponent(name)}`;
+
+/** The name of a row of the index as the revisions of its table are held (`Keyspace.tableRevisions`): its empty namespace and its name. */
+const heldAs = (row: string) => `/${row}`;
+
+/** The name of the row a key of the index names. */
+const rowOfKey = (key: string) => key.slice(tableKeyOf('definitions', '', '').length);
 
 /** A digest of every file under `dir`, each by its path and its bytes, in the order of the paths; one of what cannot be read as it says. */
 const treeDigest = (dir: string) => {
@@ -293,13 +299,13 @@ const definitionsWanted = Effect.fn('definitionsWanted')(function* (withFactoryW
 export const definitionsNumbered = Effect.fn('definitionsNumbered')(function* (withFactoryWords = true) {
   const wanted = yield* definitionsWanted(withFactoryWords);
   const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
-  const { records, revision: head } = yield* keyspace.list(DEFINITIONS_PREFIX);
-  const held = new Map(records.map((r) => [r.key, r] as const));
+  const { records, revision: head } = yield* keyspace.docList('definitions');
+  const held = new Map(records.map((r) => [rowOfKey(r.key), r] as const));
   const numbered = new Map<string, number>();
-  for (const [key, text] of wanted) {
-    const record = held.get(key);
+  for (const [row, text] of wanted) {
+    const record = held.get(row);
     const at = indexedRevision(record === undefined ? null : { value: record.value, revision: record.revision }, text, head);
-    if (at !== null) numbered.set(key, at);
+    if (at !== null) numbered.set(heldAs(row), at);
   }
   return { head, held: numbered };
 });
@@ -316,13 +322,17 @@ export const indexSweep = Effect.fn('indexSweep')(function* () {
   return yield* keyspace
     .within((tx) =>
       Effect.gen(function* () {
-        const held = new Map((yield* tx.list(DEFINITIONS_PREFIX)).map((r) => [r.key, r] as const));
+        const held = new Map((yield* tx.docList('definitions')).map((r) => [rowOfKey(r.key), r] as const));
         let written = 0;
-        for (const key of new Set([...held.keys(), ...wanted.keys()])) {
-          const record = held.get(key);
-          const due = recordDue(record?.value ?? null, wanted.get(key) ?? null);
+        for (const row of new Set([...held.keys(), ...wanted.keys()])) {
+          const record = held.get(row);
+          const due = recordDue(record?.value ?? null, wanted.get(row) ?? null);
           if ('keep' in due) continue;
-          yield* tx.write(key, { verb: due.write, expected: record?.revision ?? null, value: wanted.get(key) ?? '' });
+          yield* tx.docWrite(tableKeyOf('definitions', '', row), {
+            verb: due.write,
+            expected: record?.revision ?? null,
+            value: wanted.get(row) ?? '',
+          });
           written += 1;
         }
         return written;
@@ -342,9 +352,10 @@ export const indexSweep = Effect.fn('indexSweep')(function* () {
  */
 export const definitionRevisionsNow = Effect.fn('definitionRevisionsNow')(function* (withFactoryWords = false) {
   const { head, held } = yield* definitionsNumbered(withFactoryWords);
-  const tables = new Map<string, ReadonlyMap<string, number>>([[DEFINITIONS_PREFIX, held]]);
+  const tables = new Map<string, ReadonlyMap<string, number>>([['table:definitions', held]]);
   const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
-  for (const { prefix } of WATCHED_KINDS.Skill) if (prefix !== DEFINITIONS_PREFIX) tables.set(prefix, yield* keyspace.touched(prefix));
+  for (const source of WATCHED_KINDS.Skill)
+    if (source.table !== 'definitions') tables.set(sourceId(source), yield* keyspace.tableRevisions(source.table));
   const kinds = {
     Agent: revisionTable('Agent', tables),
     Skill: revisionTable('Skill', tables),
@@ -356,7 +367,7 @@ export const definitionRevisionsNow = Effect.fn('definitionRevisionsNow')(functi
     words: (factory: string) => {
       if (!withFactoryWords)
         throw new Error('definitionRevisionsNow reads no factory words unless it is called with `true`: ask for them.');
-      return held.get(definitionKey(factory, 'factory', factory)) ?? head + 1;
+      return held.get(heldAs(definitionKey(factory, 'factory', factory))) ?? head + 1;
     },
   };
 });

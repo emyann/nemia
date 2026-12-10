@@ -7,7 +7,7 @@
  */
 import { Clock, Duration, Effect } from 'effect';
 import { paced } from '../forget/prune/free.verb.ts';
-import { FORGETTING_PREFIX } from '../runs/run-keys.ts';
+import { RUN_FORGETTING_PREFIX } from '../runs/run-keys.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { untrustFrozenHomes } from '../trust/home.verb.ts';
 import { FrozenDoor } from './frozen.store.ts';
@@ -32,6 +32,6 @@ export const frozenSweepOnce = Effect.fn('frozenSweepOnce')(function* () {
 export const frozenSweep = () =>
   paced(() => frozenSweepOnce(), {
     every: FROZEN_SWEEP_EVERY,
-    wakes: { under: [FORGETTING_PREFIX] },
+    wakes: { under: [RUN_FORGETTING_PREFIX] },
     words: 'The frozen content no run names could not be removed this sweep',
   });

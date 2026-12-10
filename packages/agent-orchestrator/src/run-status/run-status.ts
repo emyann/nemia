@@ -1,5 +1,5 @@
 /**
- * A run's observed status as a record of the keyspace (`/registry/runstatus/<id>`): what the daemon's pass writes of each run it judges,
+ * A run's observed status in the run's row of the `runs` table: what the daemon's pass writes of each run it judges,
  * and what the runs' lists serve it from. The record holds the run's `spec` and its `status` as the pass judged them, the frame's parts of
  * the status (`framePartsOf`) laid at the pass's instant, and, for a run still going, an `anchor`: the instant they were measured at and
  * the one part of the clock that grows while nothing else moves (`growing`). The times measured to the read are left out of what the
@@ -7,6 +7,7 @@
  * leaves the frame off the status (`servedStatus`), the list asked by state lays it. Pure; the pieces of the record's life are
  * `run-status.store.ts` (kept) and `run-status.verb.ts` (observed).
  */
+import { createHash } from 'node:crypto';
 import { isObject } from 'effect/Predicate';
 import { RUN_STATES, type Run as RunObject, type RunClock, type RunState, type RunUnjudged } from 'objects';
 import type { MeasuredToNow } from '../../contracts/measured-to-now.contract.ts';
@@ -51,7 +52,7 @@ export type UnjudgedRecord = {
   readonly unjudged: { readonly error: string; readonly steps: NonNullable<RunUnjudged['steps']>; readonly state: RunState };
 };
 
-/** What a record of `/registry/runstatus/` holds: a status, or a run left unjudged. */
+/** What the status columns of a run's row hold: a status, or a run left unjudged. */
 export type StatusDoc = StatusRecord | UnjudgedRecord;
 
 /**
@@ -132,6 +133,12 @@ export const comparedText = (record: unknown) => {
 };
 
 /**
+ * The sha-256 of `compared`, the text two records are compared by.
+ * @param compared The record's compared text (`comparedText`).
+ */
+export const fingerprintOf = (compared: string) => createHash('sha256').update(compared).digest('hex');
+
+/**
  * The status a record serves. A plain list leaves the frame's seven parts off (`asOf` undefined); a list asked by state lays them, a
  * going run's wall time and clock laid to `asOf` (`clockNow`), every other as the pass measured it.
  * @param record The run's observed status.
@@ -164,7 +171,7 @@ export const servedStatus = (record: StatusRecord, asOf: number | undefined) => 
 export const stateOfRecord = (record: StatusRecord) => runStateOf(record.status.state);
 
 /**
- * The state a document of `/registry/runstatus/` puts its run in: its status's, or the one an unjudged run is counted in. A status that
+ * The state a document of the status columns puts its run in: its status's, or the one an unjudged run is counted in. A status that
  * says none puts the run in `waiting`, as a run not begun is.
  * @param doc The record's document.
  */

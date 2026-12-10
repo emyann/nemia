@@ -1,0 +1,646 @@
+# The store's database
+
+<!-- Generated from the migrations by `node packages/agent-orchestrator/test/database-schema.ts`. Do not edit by hand: change a migration, then run the command. -->
+
+The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.
+
+## Migrations
+
+| Id | Name |
+| --- | --- |
+| 1 | `kine` |
+| 2 | `pointers` |
+| 3 | `sweeps` |
+| 4 | `tables` |
+| 5 | `files` |
+| 6 | `proposals` |
+| 7 | `factories` |
+| 8 | `runs` |
+| 9 | `tries` |
+| 10 | `cards` |
+
+## access
+
+The factories’ access modes, one row for each, which only a person writes.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## applied
+
+What the factory controller last observed of each factory, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## audit_events
+
+The writes the api took, one row for each, by the day it took them and who made them, kept 30 days.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `day` | TEXT | no |  |  |
+| `received_at` | TEXT | no |  | primary key (1) |
+| `audit_id` | TEXT | no |  | primary key (2) |
+| `username` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `audit_events_day_index` | `day` | no |  |
+| `audit_events_username_index` | `username`, `day` | no |  |
+
+## card_claims
+
+The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `run` | TEXT | no |  |  |
+| `released` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## card_files
+
+The files each inbox card carries, one row for each file of each card.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `card_namespace` | TEXT | no | '' | primary key (1) |
+| `card` | TEXT | no |  | primary key (2) |
+| `namespace` | TEXT | no |  | primary key (3) |
+| `file` | TEXT | no |  | primary key (4) |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `file` | `files` (`namespace`, `name`) | no action |
+| `card_namespace`, `card` | `cards` (`namespace`, `name`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `card_files_file_index` | `namespace`, `file` | no |  |
+
+## card_tries
+
+The tick’s last try to start each inbox card, one row for each card it tried.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## cards
+
+The inbox cards, one row for each, with when it was filed and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `filed_at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## catalogs
+
+The skill catalogs a factory reads, one row for each, with when each was last read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## changes
+
+A log of every write to the store, one row each, which clients that follow changes read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `revision` | INTEGER | no |  | primary key |
+| `kind` | TEXT | no |  |  |
+| `namespace` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `deleted` | INTEGER | no |  |  |
+| `was` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `changes_kind_revision_index` | `kind`, `revision` | no |  |
+
+## checks
+
+The checks of each try, one row for each, with the task that ran it, how long it ran and its verdict.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `step` | TEXT | no |  | primary key (2) |
+| `try` | INTEGER | no |  | primary key (3) |
+| `name` | TEXT | no |  | primary key (4) |
+| `task` | TEXT | yes |  |  |
+| `ms` | INTEGER | yes |  |  |
+| `verdict` | TEXT | yes |  |  |
+
+## conversions
+
+Marks that say a one-time conversion of the store is done, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## definitions
+
+The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## deliveries
+
+Where each subscription has delivered the feed up to, one row for each subscription.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## effect_sql_migrations
+
+The migrations this file has applied. Each release applies the ones it is missing.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `migration_id` | INTEGER | no |  | primary key |
+| `created_at` | datetime | no | current_timestamp |  |
+| `name` | VARCHAR(255) | no |  |  |
+
+## factories
+
+The factories, one row for each, with the document that says their volumes, workflows and hires.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## files
+
+The files the store keeps, one row for each, with their digest, size and document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `digest` | TEXT | no |  |  |
+| `size` | INTEGER | no |  |  |
+| `created_at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## frozen
+
+What runs froze, kept once under the digest of its content, which each run that names it points to.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## kind_moves
+
+For each kind of record stored in its own table, the revision at which it moved there.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | yes |  | primary key |
+| `revision` | INTEGER | no |  |  |
+
+## kine
+
+The first table of the store: a row for each version of a record, found by its key.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `name` | TEXT | yes |  |  |
+| `created` | INTEGER | yes |  |  |
+| `deleted` | INTEGER | yes |  |  |
+| `create_revision` | INTEGER | yes |  |  |
+| `prev_revision` | INTEGER | yes |  |  |
+| `lease` | INTEGER | yes |  |  |
+| `value` | BLOB | yes |  |  |
+| `old_value` | BLOB | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `kine_id_compact_rev_key_with_prev_revision_index` | `id`, `name`, `prev_revision` | no | `name != 'compact_rev_key' AND prev_revision != 0` |
+| `kine_id_deleted_index` | `id`, `deleted` | no |  |
+| `kine_name_id_index` | `name`, `id` | no |  |
+| `kine_name_index` | `name` | no |  |
+| `kine_name_prev_revision_uindex` | `name`, `prev_revision` | yes |  |
+| `kine_prev_revision_index` | `prev_revision` | no |  |
+
+## kine_pointers
+
+The records that point at other records, so that a record still in use is never deleted.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `name` | TEXT | no |  | primary key (1) |
+| `target` | TEXT | no |  | primary key (2) |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `kine_pointers_target_index` | `target` | no |  |
+
+## labels
+
+The labels of the rows of the tables that select by label, one row for each label of each row.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | no |  | primary key (1) |
+| `namespace` | TEXT | no |  | primary key (2) |
+| `name` | TEXT | no |  | primary key (3) |
+| `key` | TEXT | no |  | primary key (4) |
+| `value` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `labels_selector_index` | `kind`, `key`, `value` | no |  |
+
+## proposal_objects
+
+The objects a proposal adds, changes or removes, in order, on each side of it.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `proposal` | TEXT | no |  | primary key (2) |
+| `side` | TEXT | no |  | primary key (3) |
+| `ord` | INTEGER | no |  | primary key (4) |
+| `kind` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `verb` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+| `added` | INTEGER | yes |  |  |
+| `removed` | INTEGER | yes |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `proposal` | `proposals` (`namespace`, `name`) | cascade |
+
+## proposals
+
+The proposals, one row for each, with their phase, title and the files they use.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `phase` | TEXT | no |  |  |
+| `title` | TEXT | no |  |  |
+| `proposed_by` | TEXT | no |  |  |
+| `created_at` | TEXT | no |  |  |
+| `objects_file` | TEXT | no |  |  |
+| `result_file` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `result_file` | `files` (`namespace`, `name`) | no action |
+| `namespace`, `objects_file` | `files` (`namespace`, `name`) | no action |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `proposals_phase_index` | `namespace`, `phase` | no |  |
+
+## run_asks
+
+The asks of each run, waiting and spent, one row for each, with the step they are about.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (3) |
+| `spent` | INTEGER | no |  | primary key (2) |
+| `of` | TEXT | yes |  |  |
+| `step` | TEXT | yes |  |  |
+| `n` | INTEGER | yes |  |  |
+| `at` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+## run_children
+
+The runs a run started from a node of its own, one row for each, with the node and the run it started.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `parent` | TEXT | no |  | primary key (1) |
+| `node` | TEXT | no |  | primary key (2) |
+| `part` | TEXT | no |  | primary key (3) |
+| `child` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_children_child_index` | `child` | no |  |
+
+## run_facts
+
+The figures of each run that is over, one row for each: what it froze, its cost, its wall time and whether it merged, which the stats and the costs read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key |
+| `factory` | TEXT | yes |  |  |
+| `workflow` | TEXT | no |  |  |
+| `repo` | TEXT | yes |  |  |
+| `created_at` | TEXT | no |  |  |
+| `day` | TEXT | no |  |  |
+| `unreadable` | INTEGER | no |  |  |
+| `cost_usd` | REAL | yes |  |  |
+| `wall_ms` | INTEGER | yes |  |  |
+| `merged` | INTEGER | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `run_facts_workflow_index` | `factory`, `workflow`, `created_at` | no |  |
+
+## run_forgetting
+
+The runs that are being forgotten, one row for each, so that a forget cut short is finished at the next open.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## run_said
+
+The words said to each run, in order, one row for each.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `n` | INTEGER | no |  | primary key (2) |
+| `text` | TEXT | no |  |  |
+
+## runs
+
+The runs, one row for each: its record, the columns a list reads, its markers, its status and the revisions that tell a pass the run moved.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+| `factory` | TEXT | yes |  |  |
+| `run_namespace` | TEXT | no |  |  |
+| `card` | TEXT | yes |  |  |
+| `parent` | TEXT | yes |  |  |
+| `created_at` | TEXT | yes |  |  |
+| `cancelled` | TEXT | yes |  |  |
+| `pruned` | TEXT | yes |  |  |
+| `hold` | TEXT | yes |  |  |
+| `unheld` | TEXT | yes |  |  |
+| `assignee` | TEXT | yes |  |  |
+| `unassigned` | TEXT | yes |  |  |
+| `refresh` | TEXT | yes |  |  |
+| `released` | TEXT | yes |  |  |
+| `labels` | TEXT | yes |  |  |
+| `stamp_revision` | INTEGER | no |  |  |
+| `open` | INTEGER | no |  |  |
+| `status` | TEXT | yes |  |  |
+| `fingerprint` | TEXT | yes |  |  |
+| `state` | TEXT | yes |  |  |
+| `outcome` | TEXT | yes |  |  |
+| `finished_ms` | INTEGER | yes |  |  |
+| `phase` | TEXT | yes |  |  |
+| `unjudged` | INTEGER | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `runs_card_index` | `card` | no |  |
+| `runs_namespace_index` | `run_namespace`, `name` | no |  |
+| `runs_open` | `name` | no | `open = 1` |
+| `runs_state_index` | `state`, `name` | no |  |
+
+## servers
+
+The MCP servers of each factory, one row for each factory.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## store_revision
+
+The store’s revision counter: its latest revision and the last revision whose old records were cleaned up.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `head` | INTEGER | no |  |  |
+| `compacted` | INTEGER | no |  |  |
+
+## subscriptions
+
+The subscriptions to the feed, one row for each, with what wakes them and the task they file.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## sweeps
+
+When the store last swept its old records, and the revision it swept up to.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `head` | INTEGER | no |  |  |
+| `at` | INTEGER | no |  |  |
+
+## tries
+
+The tries of each run, one row for each try of a step, with the task it filed and, once it ended, its figures: cost, time, the verdict of its checks, the wait at its gate and the calls refused.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `run` | TEXT | no |  | primary key (1) |
+| `step` | TEXT | no |  | primary key (2) |
+| `try` | INTEGER | no |  | primary key (3) |
+| `task` | TEXT | yes |  |  |
+| `filed_at` | TEXT | no |  |  |
+| `ended` | INTEGER | no |  |  |
+| `agent` | TEXT | yes |  |  |
+| `day` | TEXT | yes |  |  |
+| `ran_ms` | INTEGER | yes |  |  |
+| `check_ms` | INTEGER | yes |  |  |
+| `cost_usd` | REAL | yes |  |  |
+| `input_tokens` | INTEGER | yes |  |  |
+| `output_tokens` | INTEGER | yes |  |  |
+| `cache_read_tokens` | INTEGER | yes |  |  |
+| `cache_write_tokens` | INTEGER | yes |  |  |
+| `uncached_tokens` | INTEGER | yes |  |  |
+| `tool_calls` | INTEGER | yes |  |  |
+| `verdict` | TEXT | yes |  |  |
+| `gate_wait_ms` | INTEGER | yes |  |  |
+| `denials` | INTEGER | yes |  |  |
+| `doc` | TEXT | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `tries_task_index` | `task` | no |  |

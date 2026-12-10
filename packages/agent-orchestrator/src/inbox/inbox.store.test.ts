@@ -11,8 +11,10 @@
 import {
   cardNames,
   cardText,
+  dropCard,
   dropRecord,
   keysUnder,
+  rowNames,
   plantRecord,
   recordText,
   runFolderNames,
@@ -191,7 +193,7 @@ const inInbox = () => cardNames(ROOT).map((name) => `${name}.md`);
 /** Every card of the store dropped, and every file left in its inbox folder. */
 const emptyInbox = () => {
   fs.rmSync(INBOX, { recursive: true, force: true });
-  for (const key of keysUnder(ROOT, '/registry/cards/')) dropRecord(ROOT, key);
+  for (const name of rowNames(ROOT, 'cards')) dropCard(ROOT, name);
 };
 
 /** A repository with one commit, so a start has a base to record — and a workflow of one step under its workflows/ for each name. */

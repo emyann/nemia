@@ -4,7 +4,7 @@
  * Pure.
  */
 import { REQUEST_ATTRIBUTES, ruleResourceOf } from 'objects';
-import type { ClusterRole, ClusterRoleBinding, ResourceVerb, Role, RoleBinding, RoleSubject, Stats } from 'objects';
+import type { ClusterRole, ClusterRoleBinding, ResourceVerb, Role, RoleBinding, RoleSubject, UngrantedRow } from 'objects';
 import type {
   BoundGrant,
   BoundSubject,
@@ -16,9 +16,6 @@ import type {
 } from '../../contracts/grant-offer.contract.ts';
 
 export type { GrantOffer, Place, RoleAt, UngrantedCall } from '../../contracts/grant-offer.contract.ts';
-
-/** One row of `Stats.ungranted`. */
-type UngrantedRow = Stats['ungranted'][number];
 
 /** Whether `subject`, a subject of a binding in `namespace`, is the caller of `call`: as the api's `isCaller` judges it. */
 const holdsCaller = (subject: BoundSubject, namespace: string | null, call: UngrantedCall) => {
@@ -195,8 +192,8 @@ export const placesOf = (roles: readonly HeldRole[], bindings: readonly HeldBind
   [...roles, ...bindings].map((held) => ({ kind: held.kind, name: held.name, namespace: held.namespace }) satisfies Place);
 
 /**
- * A stats row as the call the contract reads.
- * @param row The row of `Stats.ungranted`.
+ * An ungranted row as the call the contract reads.
+ * @param row The row of an ungranted call.
  */
 export const ungrantedCallOf = (row: UngrantedRow) =>
   ({
@@ -208,6 +205,17 @@ export const ungrantedCallOf = (row: UngrantedRow) =>
     resource: ruleResourceOf(row.request),
     scope: row.request.factory,
   }) satisfies UngrantedCall;
+
+/** A row's call in words, `get runs` or `create runs/retry`. */
+const wordsOfRow = (row: UngrantedRow) =>
+  `${row.request.verb} ${row.request.resource}${row.request.subresource === null ? '' : `/${row.request.subresource}`}`;
+
+/**
+ * The order the list of calls no role granted is drawn in: the most made first, then by the words of the call.
+ * @param a A row of the list.
+ * @param b Another row.
+ */
+export const ungrantedOrder = (a: UngrantedRow, b: UngrantedRow) => b.count - a.count || wordsOfRow(a).localeCompare(wordsOfRow(b));
 
 /**
  * The command words that serve a rule's resource and verb, as the api's table gives them: each distinct, none for an endpoint with no

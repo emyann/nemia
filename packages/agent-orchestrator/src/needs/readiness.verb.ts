@@ -595,7 +595,7 @@ const VERSION_WORDS = {
  * its agents found along the places a run of it looks (`lookupRoots`: its tree, which a template's overlays render into, the factory's
  * repository, then the store's own), its steps filled by the factory's hires (`factoryFills`) — and each run's frozen steps while its needs
  * may hold it, a run of a folder that is no factory's among them. A folder that does not load names none: a start of it is refused, and
- * says why. The runs are read from their open marks (`opened`), one by one: a run its needs may hold has not started, so its mark is
+ * says why. The runs are read from the open rows (`opened`), one by one: a run its needs may hold has not started, so it is
  * open, and a finished run is never read.
  */
 const harnessesNamed = Effect.fnUntraced(function* (home: string, factories: readonly FactoryListing[]) {

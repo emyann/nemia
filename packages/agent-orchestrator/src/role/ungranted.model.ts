@@ -1,4 +1,7 @@
-/** The record of a call no role granted: what the Ungranted door keeps (`ungranted.store.ts`), and what the feed and the stats read. */
+/**
+ * The record of a call no role granted: what the Ungranted door keeps (`ungranted.store.ts`), and what the access switch and the
+ * UngrantedCall list read.
+ */
 import { Schema } from 'effect';
 import { RESOURCE_VERBS } from 'objects';
 

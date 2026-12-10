@@ -102,7 +102,7 @@ rules.
 ## Calls no role grants are recorded
 
 Nemia judges every call an agent makes against the roles bound to it, and it records each call no role grants: once per distinct call, on
-the feed as an `Ungranted` event and in the counts of `nemia stats --json` and `GET /api/stats`. A factory answers such a call as it always did
+the feed as an `Ungranted` event, and counted in the list that `nemia get ungrantedcalls` prints and `GET /api/ungrantedcalls` serves. A factory answers such a call as it always did
 unless you switch its access mode (below). Every caller is granted `get` on health and discovery by the built-in binding `system:discovery`, which
 Kubernetes binds the same way.
 A call made in a run is kept with the run, and any other for 30 days. Your own calls are never judged.

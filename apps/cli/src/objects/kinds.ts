@@ -12,7 +12,7 @@
  * (`nemia inbox add`); a Role, a ClusterRole, a RoleBinding and a ClusterRoleBinding are written by a PUT that makes one
  * where none is, as a McpServer; a Proposal is read here and made
  * by `nemia propose` alone, which reads the objects as they are served and asks the api to judge them. The Run,
- * the Template and the Event take no write.
+ * the Template, the Event, the UngrantedCall and the User take no write, and the last two no watch.
  */
 import { Effect, Schema } from 'effect';
 import {
@@ -540,6 +540,22 @@ export const KIND_CALLS: { readonly [K in Kind]: KindCalls } = {
     watch: { all: (s) => (u) => u.catalogs.listAll({ query: watching(s) }) },
     get: { all: (name) => (c) => c.catalogs.get({ params: { name } }) },
     delete: { all: (name) => (c) => c.catalogs.delete({ params: { name } }) },
+  },
+  UngrantedCall: {
+    watch: {},
+    list: {
+      in: (namespace, s) => (c) => everyPage((page) => c.ungrantedcalls.list({ params: { namespace }, query: query(s, page) })),
+      all: (s) => (c) => everyPage((page) => c.ungrantedcalls.listAll({ query: query(s, page) })),
+    },
+    get: {
+      in: (namespace, name) => (c) => c.ungrantedcalls.get({ params: { namespace, name } }),
+      all: (name) => (c) => c.ungrantedcalls.getAll({ params: { name } }),
+    },
+  },
+  User: {
+    watch: {},
+    list: { all: (s) => (c) => everyPage((page) => c.users.listAll({ query: query(s, page) })) },
+    get: { all: (name) => (c) => c.users.get({ params: { name } }) },
   },
   Event: {
     list: {

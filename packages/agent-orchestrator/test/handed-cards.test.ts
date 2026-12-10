@@ -7,7 +7,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { cardKey, dropRecord, keysUnder, plantCard, runFolderNames, runRecord } from '../testing.ts';
+import { keysUnder, plantCard, runFolderNames, runRecord, dropCard } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -137,7 +137,7 @@ describe('nemia start --card hands the run inbox cards: copied at start, mounted
     handed('implement');
   });
   s.test('a card removed from the inbox still reads in the run, and the next step is handed it too', async () => {
-    dropRecord(ROOT, cardKey('lists-lbpq'));
+    dropCard(ROOT, 'lists-lbpq');
     assert.equal(fs.readFileSync(path.join(cardsDir(ROOT, runRecord(ROOT, id)), 'lists-lbpq.md'), 'utf8'), LQ);
     stage.board().settle(`${id}-implement`, 'succeeded', { outcome: 'done', summary: 'built', artifacts: [], needs: null });
     assert.deepEqual((await pass(id)).filed, ['review']);

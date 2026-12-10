@@ -52,7 +52,7 @@ describe('FrozenDoor: content kept once under the digest of its files, its recor
       ['a/b.txt'],
     );
     const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(store)));
-    const record = await Effect.runPromise(keyspace.get(frozenKey(hex)));
+    const record = await Effect.runPromise(keyspace.docGet(frozenKey(hex)));
     assert.ok(record !== undefined, 'its record is there');
     assert.deepEqual(fs.readdirSync(frozenDir(store)), [hex], 'no sibling folder is left');
   });

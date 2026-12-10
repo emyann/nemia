@@ -374,7 +374,7 @@ export function storeCard(name: string, text: string, filedAt?: string) {
  * @param name The card's name.
  */
 export function dropStoredCard(name: string) {
-  inApi('t.dropRecord(root, t.cardKey(input));', name);
+  inApi('t.dropCard(root, input);', name);
 }
 
 /**

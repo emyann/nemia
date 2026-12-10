@@ -16,12 +16,11 @@
  *   read of git, a write outside the copy and a signal (`installFence`). What the pass files lands in the copy's journals and goes no
  *   further.
  * - `runList`, `stats`: `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
- *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the daemon's recording of every
- *   run's stats on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads the
- *   records it wrote (`/registry/runstats/`) and opens no journal; the header gives their number and size. `runListHundred`:
- *   `GET /api/runs?limit=100`, the same
- *   way, the page the list answered by default before it answered 20, so a `--compare` against a baseline before tells the page's cut
- *   from the item's.
+ *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the writing of every
+ *   run's stats rows on the copy (`statsRecorded`), the one journal walk the stats now cost, timed cold and then warm; `stats` only reads
+ *   the rows it wrote (`run_facts`, `tries`, `checks`) and opens no journal; the header gives their number and size. `runListHundred`:
+ *   `GET /api/runs?limit=100`, the same way, the page the list answered by default before it answered 20, so a `--compare` against a
+ *   baseline before tells the page's cut from the item's.
  * - `runSummaries`: the board's frame read, the RunList asked by state (`GET /api/runs?fieldSelector=status.state!=finished`), which
  *   judges every run to count it, over apps as `runList` is, kept under the key the baselines timed `GET /api/runs-summaries` by, the
  *   read it replaced, so a `--compare` reads the frame's time against the old summaries' on one store.
@@ -70,6 +69,10 @@
  *   `ceilings`: `GET /api/daemon?include=ceilings`, the same way, and `ceilingsAfterPass` the same asked after a pass has filled the
  *   app's informer, as `runListAfterPass` is.
  *   `tokenList`: `GET /api/tokens`, the person's standing tokens, over apps as `runList` is: each call's own token read besides.
+ *   `ungrantedList`, `userList`: `GET /api/ungrantedcalls` and `GET /api/users`, the Roles page's two reads, over apps as `runList` is; and
+ *   `rolesBesideStats`, the two asked together while `GET /api/stats` is asked beside them, as the page asks them
+ *   beside a stats tab, timed to the later of the two Roles reads (the stats read is waited for after the time is taken).
+ *   The bar: each answers within 1 s, alone or beside a stats read.
  *
  * Each read over apps carries the run records (`runs/<id>.json`) one call read, cold and warm (`records`), counted on a call of its own,
  * and the length of that call's answer as JSON (`bytes`). The runs the reads pick, the cards and the factories are listed at the most a
@@ -87,6 +90,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { Duration, Effect, Layer, Logger, Option, Stream } from 'effect';
 import type { ChatFollow, ChatFollowed, ChatReads, Pass } from 'agent-orchestrator';
 import { AE_LEFT_OUT, copyStore, destinationRefusal, installFence, placeRefused, readOnlyPlace, type Fence } from './fence.ts';
@@ -277,21 +281,33 @@ export async function getJson(app: App, url: string, token: string) {
  * `read` over a fresh app for each of `repeat` cold calls, then over one app kept, after a first call that is not counted; with the run
  * records each call read (`recordsReadBy`), counted on a call apart from the timed ones so the count costs the time nothing.
  */
-async function overApps(fresh: () => Promise<Built>, read: (app: App) => Promise<unknown>, repeat: number) {
+async function overApps(
+  fresh: () => Promise<Built>,
+  read: (app: App) => Promise<unknown>,
+  repeat: number,
+  settle: () => Promise<unknown> = () => Promise.resolve(),
+) {
   const cold: Timed[] = [];
   for (let i = 0; i < repeat; i++) {
     const { app, runtime } = await fresh();
     cold.push(await timed(() => read(app)));
+    await settle();
     await runtime.dispose();
   }
   const counted = await fresh();
   const { value: answered, records: coldRecords } = await recordsReadBy(() => read(counted.app));
+  await settle();
   await counted.runtime.dispose();
   const { app, runtime } = await fresh();
   await read(app);
+  await settle();
   const warm: Timed[] = [];
-  for (let i = 0; i < repeat; i++) warm.push(await timed(() => read(app)));
+  for (let i = 0; i < repeat; i++) {
+    warm.push(await timed(() => read(app)));
+    await settle();
+  }
   const warmRecords = (await recordsReadBy(() => read(app))).records;
+  await settle();
   await runtime.dispose();
   const bytes = answered === undefined ? {} : { bytes: Buffer.byteLength(JSON.stringify(answered)) };
   return { cold: medianOf(cold), warm: medianOf(warm), records: { cold: coldRecords, warm: warmRecords }, ...bytes };
@@ -670,7 +686,7 @@ async function measure(asked: Asked, root: string, fence: Fence) {
     librarySkills: await overApps(fresh, (app) => get(app, '/api/skills?limit=500'), repeat),
     ceilings: await overApps(fresh, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
     ceilingsAfterPass: await overApps(passed, (app) => get(app, '/api/daemon?include=ceilings'), repeat),
-    tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
+    ...(await rolesReads(fresh, get, repeat)),
   };
   const chat = await chatMeasured(orch, place, fence, env, repeat);
   Object.assign(measures, chat.measures);
@@ -697,8 +713,8 @@ async function measure(asked: Asked, root: string, fence: Fence) {
 }
 
 /**
- * The daemon's recording of every run's stats on the copy (`statsRecorded`), over an engine that reads the journals as a pass does: the
- * cold call is the one journal walk the stats now cost, which writes each finished run's record; the warm call, with each record standing,
+ * The writing of every run's stats rows on the copy (`statsRecorded`), over an engine that reads the journals as a pass does: the
+ * cold call is the one journal walk the stats now cost, which writes the rows of each finished run; the warm call, with the rows standing,
  * walks none.
  * @param orch The orchestrator's entry.
  * @param place The place the copy is read through.
@@ -713,7 +729,31 @@ async function statsRecordingMeasured(orch: Orchestrator, place: Place, fence: F
   return { cold, warm } satisfies Measured;
 }
 
-/** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
+/**
+ * The Roles page's reads, and the standing tokens: the calls no role granted and the users, each alone, and both asked together with
+ * `GET /api/stats`, as the page asks them beside a stats tab.
+ * @param fresh Makes a fresh app over the copy.
+ * @param get Reads one URL over an app, as JSON.
+ * @param repeat How many cold and warm calls to time.
+ */
+const rolesReads = async (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => ({
+  tokenList: await overApps(fresh, (app) => get(app, '/api/tokens'), repeat),
+  ungrantedList: await overApps(fresh, (app) => get(app, '/api/ungrantedcalls?limit=500'), repeat),
+  userList: await overApps(fresh, (app) => get(app, '/api/users?limit=500'), repeat),
+  rolesBesideStats: await rolesBesideStats(fresh, get, repeat),
+});
+
+/** The two Roles reads timed together while a stats read runs beside them; each stats read is waited for after the time is taken. */
+const rolesBesideStats = (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => {
+  let stats: Promise<unknown> = Promise.resolve();
+  const read = async (app: App) => {
+    stats = get(app, '/api/stats');
+    return Promise.all([get(app, '/api/ungrantedcalls?limit=500'), get(app, '/api/users?limit=500')]);
+  };
+  return overApps(fresh, read, repeat, () => stats);
+};
+
+/** `GET /api/stats`, which only reads the rows the pass wrote, asked as the other reads are. */
 const statsReads = async (
   fresh: () => Promise<Built>,
   get: (app: App, url: string) => Promise<unknown>,
@@ -724,18 +764,27 @@ const statsReads = async (
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
 });
 
-/** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the stats records. */
+/** What the copy at `wf` holds that the counts name beside the runs: the records the Run model refuses, and the rows of the stats. */
 const storeCounts = async (wf: string) => ({ invariantRefusals: await invariantRefusals(wf), statsRecords: await statsRecordsOf(wf) });
 
 /**
- * The stats records the copy at `wf` holds: their number, their bytes and the largest's.
+ * The rows the copy at `wf` holds of its finished runs' stats (`run_facts`, with the rows of their tries): the runs, their bytes in all
+ * and the largest run's.
  * @param wf The store's root.
  */
 export async function statsRecordsOf(wf: string) {
-  const { runStatsHeld, StoreRoot } = await import('agent-orchestrator');
-  const held = await Effect.runPromise(Effect.provideService(runStatsHeld(), StoreRoot, wf));
-  const sizes = [...held.values()].map((one) => Buffer.byteLength(one.text));
-  return { count: sizes.length, bytes: sizes.reduce((n, size) => n + size, 0), largestBytes: Math.max(0, ...sizes) };
+  const db = new DatabaseSync(path.join(wf, 'db', 'state.db'), { readOnly: true });
+  try {
+    const sizes = db
+      .prepare(
+        'SELECT length(f.doc) + COALESCE((SELECT SUM(COALESCE(length(t.doc), 0) + 64) FROM tries t WHERE t.run = f.run), 0) AS bytes FROM run_facts f',
+      )
+      .all()
+      .map((row) => Number(row['bytes']));
+    return { count: sizes.length, bytes: sizes.reduce((n, size) => n + size, 0), largestBytes: Math.max(0, ...sizes) };
+  } finally {
+    db.close();
+  }
 }
 
 /** The commit the checkout of this file is at, or `unknown`. */

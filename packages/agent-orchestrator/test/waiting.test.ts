@@ -12,7 +12,7 @@
  * repository is in `after-elsewhere.boundary.test.ts`, on real git.
  *
  * Every story starts its own runs and counts only its own: they share this file's store at `ROOT`, given as `ENV`.
- * `WF_VERIFY_REST=1` verifies the informer's answers and the open marks against the records.
+ * `WF_VERIFY_REST=1` verifies the informer's answers and the open flags against the records.
  */
 import { keysUnder, listRuns, plantRecord, runKey, runRecord, markCancelled } from '../testing.ts';
 import { beforeAll, describe, test, vi, type TestContext } from 'vitest';

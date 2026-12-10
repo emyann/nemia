@@ -4,10 +4,10 @@
  * names. An object's `resourceVersion` is the highest revision among the records that name it; a watch asked to start after revision `R` is
  * handed the rows written since under each of its kind's prefixes, and an object whose records moved is sent. Pure.
  */
+import type { ChangeWasOf } from '../../contracts/change-was.contract.ts';
 import type { ObjectChangeOf, OwnRow } from '../../contracts/kind-watch.contract.ts';
 import type { KindWatchStartOf } from '../../contracts/kind-watch-start.contract.ts';
 import type { TableName } from '../keyspace/index.ts';
-import { RUNSTATUS_PREFIX } from '../runs/run-keys.ts';
 
 export type { OwnRow } from '../../contracts/kind-watch.contract.ts';
 
@@ -54,8 +54,16 @@ type PrefixSource = {
   readonly target: (rest: string) => Target | null;
 };
 
-/** A table of the keyspace a kind's objects are the rows of: each row is its object's own record, named by its namespace and name. */
-type TableSource = { readonly table: TableName; readonly own: true; readonly status?: undefined };
+/**
+ * A table of the keyspace a kind's objects are the rows of, whether its rows are the objects' own, whether they are what the object's
+ * status reads (`status`), and the object a row names, given its namespace (empty where the table is cluster-scoped) and its name.
+ */
+type TableSource = {
+  readonly table: TableName;
+  readonly own: boolean;
+  readonly status?: true;
+  readonly target: (namespace: string, name: string) => Target | null;
+};
 
 /** What a kind's objects read: records under a prefix of Kine's table, or the rows of a table of their own. */
 type Source = PrefixSource | TableSource;
@@ -66,7 +74,11 @@ type Source = PrefixSource | TableSource;
  */
 export const sourceId = (source: Source) => ('table' in source ? `table:${source.table}` : source.prefix);
 
-/** The object a row of a table names: its namespace (none where it is cluster-scoped, the empty one) and its name. */
+/**
+ * The object a row of a table names: its namespace (none where it is cluster-scoped, the empty one) and its name.
+ * @param namespace The row's namespace, empty where the kind is cluster-scoped.
+ * @param name The row's name.
+ */
 const tableTarget = (namespace: string, name: string) => ({ namespace: namespace === '' ? null : namespace, name }) satisfies Target;
 
 /** The kinds a list serves that are watched from a revision. */
@@ -97,11 +109,11 @@ export const WATCHED_KIND_NAMES = [
 /** A kind a list serves that is watched from a revision. */
 export type WatchedKind = (typeof WATCHED_KIND_NAMES)[number];
 
-/** The prefix of the definition index's records (`src/definition-index`). */
-export const DEFINITIONS_PREFIX = '/registry/definitions/';
-
 /** What an index scope begins with where it holds a repository's definitions, the factory's name after it: served in every namespace. */
 export const REPO_SCOPE = '_repo.';
+
+/** A row of a cluster-scoped table named by what a prefix's key was named by: its name alone, its namespace empty. */
+const ofRow = (target: (rest: string) => Target | null) => (_namespace: string, name: string) => target(name);
 
 const byName = (rest: string) => ({ namespace: null, name: rest }) satisfies Target;
 const inNamespace = (rest: string) => {
@@ -127,7 +139,7 @@ const definitionOf = (kind: string) => (rest: string) => {
  * (`installedOf`), and which skills are pinned from it is read from the lock, which a key does not name, so a change of any catalog moves
  * every skill's revision and a watch sends them again.
  */
-const everySkill = () => ({ namespace: null, name: null }) satisfies Target;
+const everySkill = (_namespace: string, _name: string) => ({ namespace: null, name: null }) satisfies Target;
 
 /** The index's record of what a factory's rules and instruction hold, which the Factory is made of: named by the factory's own name. */
 const wordsOfFactory = (rest: string) => {
@@ -146,53 +158,53 @@ const workflowsOfFactory = (rest: string) => {
 /** The records each watched kind's objects are made of, by the prefixes of the keyspace. */
 export const WATCHED_KINDS = {
   Card: [
-    { prefix: '/registry/cards/', own: true, target: byName },
-    { prefix: '/registry/cardtries/', own: false, target: byName },
-    { prefix: '/registry/claims/', own: false, target: byName },
+    { table: 'cards', own: true, target: tableTarget },
+    { table: 'card_tries', own: false, target: tableTarget },
+    { table: 'card_claims', own: false, target: tableTarget },
   ],
   Role: [{ prefix: '/registry/roles/', own: true, target: inNamespace }],
   ClusterRole: [{ prefix: '/registry/clusterroles/', own: true, target: byName }],
   RoleBinding: [{ prefix: '/registry/rolebindings/', own: true, target: inNamespace }],
   ClusterRoleBinding: [{ prefix: '/registry/clusterrolebindings/', own: true, target: byName }],
-  Catalog: [{ prefix: '/registry/catalogs/', own: true, target: byName }],
-  Proposal: [{ table: 'proposals', own: true }],
+  Catalog: [{ table: 'catalogs', own: true, target: tableTarget }],
+  Proposal: [{ table: 'proposals', own: true, target: tableTarget }],
   Subscription: [
-    { prefix: '/registry/subscriptions/', own: true, target: byName },
-    { prefix: '/registry/deliveries/', own: false, target: byName },
+    { table: 'subscriptions', own: true, target: tableTarget },
+    { table: 'deliveries', own: false, target: tableTarget },
   ],
   Factory: [
-    { prefix: '/registry/factories/', own: true, target: ofFactoryNamed },
-    { prefix: '/registry/applied/', own: false, status: true, target: ofFactoryNamed },
-    { prefix: '/registry/servers/', own: false, status: true, target: ofFactoryNamed },
-    { prefix: DEFINITIONS_PREFIX, own: false, target: wordsOfFactory },
+    { table: 'factories', own: true, target: ofRow(ofFactoryNamed) },
+    { table: 'applied', own: false, status: true, target: ofRow(ofFactoryNamed) },
+    { table: 'servers', own: false, status: true, target: ofRow(ofFactoryNamed) },
+    { table: 'definitions', own: false, target: ofRow(wordsOfFactory) },
   ],
   Hire: [
-    { prefix: '/registry/factories/', own: false, target: ofFactory },
-    { prefix: DEFINITIONS_PREFIX, own: false, target: workflowsOfFactory },
+    { table: 'factories', own: false, target: ofRow(ofFactory) },
+    { table: 'definitions', own: false, target: ofRow(workflowsOfFactory) },
   ],
   Schedule: [
-    { prefix: '/registry/factories/', own: false, target: ofFactory },
-    { prefix: '/registry/applied/', own: false, status: true, target: ofFactory },
+    { table: 'factories', own: false, target: ofRow(ofFactory) },
+    { table: 'applied', own: false, status: true, target: ofRow(ofFactory) },
   ],
   Trigger: [
-    { prefix: '/registry/factories/', own: false, target: ofFactory },
-    { prefix: '/registry/applied/', own: false, status: true, target: ofFactory },
+    { table: 'factories', own: false, target: ofRow(ofFactory) },
+    { table: 'applied', own: false, status: true, target: ofRow(ofFactory) },
   ],
-  Volume: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
+  Volume: [{ table: 'factories', own: false, target: ofRow(ofFactory) }],
   McpServer: [
-    { prefix: '/registry/factories/', own: false, target: ofFactory },
-    { prefix: '/registry/servers/', own: false, status: true, target: ofFactory },
+    { table: 'factories', own: false, target: ofRow(ofFactory) },
+    { table: 'servers', own: false, status: true, target: ofRow(ofFactory) },
   ],
-  LibraryAdd: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
-  SkillUse: [{ prefix: '/registry/factories/', own: false, target: ofFactory }],
-  Agent: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('agent') }],
+  LibraryAdd: [{ table: 'factories', own: false, target: ofRow(ofFactory) }],
+  SkillUse: [{ table: 'factories', own: false, target: ofRow(ofFactory) }],
+  Agent: [{ table: 'definitions', own: true, target: ofRow(definitionOf('agent')) }],
   Skill: [
-    { prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('skill') },
-    { prefix: '/registry/catalogs/', own: false, target: everySkill },
+    { table: 'definitions', own: true, target: ofRow(definitionOf('skill')) },
+    { table: 'catalogs', own: false, target: everySkill },
   ],
-  Workflow: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('workflow') }],
-  Template: [{ prefix: DEFINITIONS_PREFIX, own: true, target: definitionOf('template') }],
-  Run: [{ prefix: RUNSTATUS_PREFIX, own: true, target: byName }],
+  Workflow: [{ table: 'definitions', own: true, target: ofRow(definitionOf('workflow')) }],
+  Template: [{ table: 'definitions', own: true, target: ofRow(definitionOf('template')) }],
+  Run: [{ table: 'runs', own: true, target: tableTarget }],
 } as const satisfies Record<WatchedKind, readonly Source[]>;
 
 /**
@@ -214,6 +226,7 @@ export type RowFrom =
       readonly revision: number;
       readonly createRevision: number;
       readonly deleted: boolean;
+      readonly was: string | null;
     };
 
 /**
@@ -235,23 +248,33 @@ export type KindChange = {
 const rowNamed = (sources: readonly Source[], row: RowFrom) => {
   if ('table' in row) {
     const source = sources.find((s) => 'table' in s && s.table === row.table);
-    return source === undefined ? undefined : { source, target: tableTarget(row.namespace, row.name) };
+    const target = source !== undefined && 'table' in source ? source.target(row.namespace, row.name) : null;
+    return source === undefined || target === null ? undefined : { source, target };
   }
   const source = sources.find((s) => 'prefix' in s && s.prefix === row.prefix);
   const target = source !== undefined && 'prefix' in source ? source.target(row.key.slice(row.prefix.length)) : null;
   return source === undefined || target === null ? undefined : { source, target };
 };
 
-/** The value an own row's object held as of `after`: a table's change says `''` where the object stood then, none where it came after. */
-const wasOf = (row: RowFrom, after: number, before: ReadonlyMap<string, string>) => {
-  if ('table' in row) return row.createRevision <= after ? '' : null;
-  return before.get(row.key) ?? null;
+/**
+ * The value an own table change's object held as of `after`, from the first change of its own row after it: none where it did not stand
+ * then, the `doc` the write found there (the empty text where the log kept none).
+ * @param after The revision the watch starts after.
+ * @param first The first change of the object's own row after `after`, or null where none moved.
+ */
+export const changeWas: ChangeWasOf = (after, first) => {
+  if (first === null || first.createRevision > after) return null;
+  return first.was ?? '';
 };
+
+/** The value an own row's object held as of `after`: a prefix's from `before`, a table's from the first change of its own row after it. */
+const wasOf = (row: RowFrom, after: number, before: ReadonlyMap<string, string>) =>
+  'table' in row ? changeWas(after, { createRevision: row.createRevision, was: row.was }) : (before.get(row.key) ?? null);
 
 /** The object a key of a source's records names: a table's by its `<namespace>/<name>`, a prefix's by what follows the prefix. */
 const keyTarget = (source: Source, key: string) =>
   'table' in source
-    ? tableTarget(key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1))
+    ? source.target(key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1))
     : source.target(key.slice(source.prefix.length));
 
 /**
@@ -277,7 +300,11 @@ export const changesOf = (kind: WatchedKind, after: number, rows: readonly RowFr
     const own: OwnRow | null = source.own
       ? { createRevision: row.createRevision, revision: row.revision, deleted: row.deleted }
       : (held?.own ?? null);
-    const was = source.own ? wasOf(row, after, before) : (held?.was ?? null);
+    const was = !source.own
+      ? (held?.was ?? null)
+      : 'table' in row && held !== undefined && held.own !== null
+        ? held.was
+        : wasOf(row, after, before);
     seen.set(id, { target, own, revision: Math.max(row.revision, held?.revision ?? 0), was });
   }
   return [...seen.values()]

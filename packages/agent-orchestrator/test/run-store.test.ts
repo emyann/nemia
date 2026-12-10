@@ -22,6 +22,7 @@ import type { PersonRequest } from '../src/record/record.ts';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runsImported } from '../src/runs/records.store.ts';
+import { runsMoved } from '../src/runs/moved.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../src/keyspace/keyspace.store.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { act, doorFrom, walksOn } from './door-walks.ts';
@@ -32,6 +33,7 @@ import { resumePause, putPause } from '../src/pause/pause.store.ts';
 import { acceptanceIn, approvalIn, askIn, roundAskIn, runsDir } from '../src/record/record.store.ts';
 import {
   askKey,
+  forgettingKey,
   asksPrefix,
   claimKey,
   dropMarker,
@@ -74,7 +76,7 @@ const atRoot = <A, E>(program: Effect.Effect<A, E, StoreRoot>) => Effect.runSync
 
 for (const [name, body] of walksOn(RUN_WALKS, () => ({ door, root: ROOT, layer: 'keyspace' }))) test(name, body);
 
-test('a store written before the open marks has each run marked once, the first time the marks are read, and no run is lost', () => {
+test('a store written before the open flags has each run marked once, the first time the marks are read, and no run is lost', () => {
   const fresh = scratch('wf-open-marks-');
   const unmarked = doorFrom(RunDoor, runDoorKeyspace(fresh));
   const ids = ['r-unmarked-a', 'r-unmarked-b'];
@@ -406,7 +408,8 @@ const planted = () => {
 };
 
 /** The import of the store `root` run at once: how many records it made, or `{ refused }`. */
-const imported = (root: string) => act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => runsImported(root, keyspace)));
+const imported = (root: string) =>
+  act(Effect.flatMap(keyspaceAt(keyspaceFile(root)), (keyspace) => Effect.tap(runsImported(root, keyspace), () => runsMoved(keyspace))));
 
 /** Every file under `dir`, relative to it, sorted. */
 const filesUnder = (dir: string) =>
@@ -419,7 +422,7 @@ const filesUnder = (dir: string) =>
     : [];
 
 describe("a store's run files imported into its keyspace once, moved aside under imported/ and never deleted", () => {
-  test("a run's record, its asks and its claim become records at their keys, and each file is moved aside; a person's marker stays", () => {
+  test("a run's record, its asks, its claim and its marker become rows of its tables, and each file is moved aside", () => {
     const root = planted();
     assert.equal(imported(root), 4);
     assert.equal(JSON.parse(recordText(root, runKey('i-run')) ?? '{}').id, 'i-run');
@@ -431,11 +434,12 @@ describe("a store's run files imported into its keyspace once, moved aside under
     assert.deepEqual(filesUnder(path.join(root, 'imported')), [
       'runs/i-run.asks/approve-implement-1',
       'runs/i-run.asks/done/retry-implement-1',
+      'runs/i-run.cancelled',
       'runs/i-run.json',
       'started/i-card.json',
     ]);
-    assert.deepEqual(filesUnder(path.join(root, 'runs')), ['i-run.cancelled']);
-    assert.ok(runsNow(root).runs.read('i-run').cancelledAt, 'the marker still composes onto the record');
+    assert.deepEqual(filesUnder(path.join(root, 'runs')), []);
+    assert.ok(runsNow(root).runs.read('i-run').cancelledAt, 'the marker composes onto the record');
   });
   test('imported again, nothing is left to import, and nothing moves', () => {
     const root = planted();
@@ -516,13 +520,11 @@ describe("a store's run files imported into its keyspace once, moved aside under
 });
 
 describe("what `nemia delete runs` and `nemia prune --artifacts` read of the store: each run's id, read or not, and its files directory found and dropped", () => {
-  test("every run id with a record is listed, read or not, and none from a person's file alone", () => {
+  test('every run id with a record is listed, read or not, and none from a forgetting marker alone', () => {
     const listed = () => store.runs.ids().filter((id) => id.startsWith('r-ids-')) satisfies string[];
     made('r-ids-read');
     plantRecord(ROOT, runKey('r-ids-torn'), '{ "id": ');
-    markCancelled(ROOT, 'r-ids-cancelled');
-    store.holds.put('r-ids-held', ['x'], {});
-    plantRecord(ROOT, askKey('r-ids-asked', { of: 'gate', step: 'implement', n: 1 }), '{}');
+    plantRecord(ROOT, forgettingKey('r-ids-forgotten'), JSON.stringify({ run: 'r-ids-forgotten', taskIds: [] }));
     assert.deepEqual(listed(), ['r-ids-read', 'r-ids-torn']);
     assert.ok(!store.runs.list(() => {}).some((run) => run.id === 'r-ids-torn'), 'where list leaves the torn record out');
   });
@@ -677,8 +679,11 @@ test("no file of src but the store's own imports a run's functions from record.s
  */
 const PAST_THE_DOOR = /\bfilesStore(?:At)?\b|\brunRecords\s*\(|\brunStore\s*\.\s*(?:runs|asks|holds|refresh|forgetting|labels)\b/g;
 
-/** The files the rule leaves out: the records layer, which defines it, and the Run door, its one reader. */
-const DOOR_AND_FILES = ['src/runs/records.store.ts', 'src/runs/runs.store.ts'];
+/**
+ * The files the rule leaves out: the records layer, which defines it, the Run door, its one reader, and the door's stand-in over a
+ * keyspace in memory.
+ */
+const DOOR_AND_FILES = ['src/runs/records.store.ts', 'src/runs/runs.store.ts', 'src/runs/memory.store.ts'];
 
 /** What a read past the door says: the file, how many uses, and the fix. */
 const pastTheDoor = (sources: Record<string, string>) =>

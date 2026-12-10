@@ -17,7 +17,7 @@ import { runWith as runEngine } from '../runtime-client.ts';
 import { runStatusesPassed } from '../run-status/run-status.verb.ts';
 import { engineOf } from '../runtime-client.ts';
 import type { Env } from '../config/config.store.ts';
-import { cardKey, dropRecord, plantCard, plantRecord, recordText, runKey, keepSteps } from '../../testing.ts';
+import { dropCard, dropRecord, plantCard, plantRecord, recordText, runKey, keepSteps } from '../../testing.ts';
 import { runStatusKey } from '../runs/run-keys.ts';
 
 const ROOT = scratch('wf-inbox-card-');
@@ -85,7 +85,7 @@ test("the cards in play by default — a card whose run ended left out and count
       ['ended-c3d4', 'failed'],
     ]);
   } finally {
-    for (const name of ['at-work-a1b2', 'ended-c3d4']) dropRecord(ROOT, cardKey(name));
+    for (const name of ['at-work-a1b2', 'ended-c3d4']) dropCard(ROOT, name);
     for (const id of ['r-at-work', 'r-ended']) dropRecord(ROOT, runKey(id));
   }
 });
@@ -132,7 +132,7 @@ test("a card's run the controller left unjudged keeps its card and reads running
       'an old record of a run left unjudged finds its card at the fill and its phase judged now',
     );
   } finally {
-    for (const name of ['bad-e5f6', 'old-g7h8']) dropRecord(ROOT, cardKey(name));
+    for (const name of ['bad-e5f6', 'old-g7h8']) dropCard(ROOT, name);
     for (const id of ['r-bad', 'r-old']) {
       dropRecord(ROOT, runKey(id));
       dropRecord(ROOT, runStatusKey(id));

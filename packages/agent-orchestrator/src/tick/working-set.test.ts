@@ -4,7 +4,7 @@
  * a cancelled or pruned marker, a hold, an ask for a retry, an approval at a gate, an acceptance, an ask moved, an unread file in the asks,
  * a result branch moved — is read by the reconcile of that run, with its stamp moved; a run forgotten leaves the set and the feed says
  * nothing while nothing moves; a feed that cannot be read names every open run. And the refusals of `WF_VERIFY_REST`: a judgement the
- * informer made off the pass's read that a fresh one does not repeat, a stamp index holding a stamp the keyspace does not, and an open
+ * informer made off the pass's read that a fresh one does not repeat, a held stamp the keyspace does not, and an open
  * mark missing for a run not finished. Each row on a small store of its own, made for it and emptied by the next.
  *
  * Walked through the runtime itself, `plainEngine` over its own journal on disk, and a harness the test signs by hand, which takes what
@@ -31,7 +31,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, SynchronizedRef, Tracer } from 'effect';
+import { Effect, Tracer } from 'effect';
 import { Engine, Journal, type Sighting } from 'agent-runtime';
 import { asyncOps, plainEngine, type AsyncRunner } from '../../test/promised.ts';
 import type { Run } from '../run.ts';
@@ -51,11 +51,7 @@ import { RunDoor } from '../runs/runs.store.ts';
 import { RunId } from '../record/record.model.ts';
 import { informedJudgements, Informer, informerMemo, informerReadNow, type InformerMemo } from '../rest/informer.verb.ts';
 import { judgementsOf, sameJudgement } from '../summary/judgement.verb.ts';
-import { StampIndex } from '../runs/stamps.store.ts';
 import { NOTHING_READ, standingReader } from '../standing/standing.verb.ts';
-import { markedKeyspace } from '../runs/records.store.ts';
-import { remove } from '../runs/marks.store.ts';
-import { openKey } from '../runs/run-keys.ts';
 
 const ROOT = scratch('wf-rest-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -171,10 +167,10 @@ const TWO = folder('plan', 'work');
 
 /**
  * A store of runs and the steps over it: a fresh engine and working set, the store's runs emptied first, so a store is the one its test
- * made. `pass` is the step the daemon makes over every open run, every open mark verified (`WF_VERIFY_REST`); `step` is a step over the
+ * made. `pass` is the step the daemon makes over every open run, every open flag verified (`WF_VERIFY_REST`); `step` is a step over the
  * runs it names alone, which a write would have named; `finish` passes until every run but those in flight has finished and the
  * working set holds it at rest. The working set has the hub of the sweeps a daemon runs beside the step (`sweeping`), so a finished run is
- * owed its stats and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
+ * owed its worktree and stays, judged and at rest, for the tests that read what the set holds of it; with `sweeping` false nothing is owed
  * of a finished run and it leaves at once.
  * @param sweeping Whether the working set is a daemon's, whose sweeps a finished run waits on before it leaves.
  */
@@ -194,7 +190,7 @@ const storeOf = (sweeping = true) => {
       await pass();
       await h.signAll(inFlight, (name) => (blocking.some((id) => name.startsWith(`ae/${id}-`)) ? BLOCKED : undefined));
       await pass();
-      if (resting().every((r) => ws.advanced.get(r.id)?.feed.atRest === true)) return;
+      if (resting().every((r) => !ws.runs.has(r.id) || ws.advanced.get(r.id)?.feed.atRest === true)) return;
     }
     assert.fail('the store did not come to rest in twelve passes');
   };
@@ -207,11 +203,14 @@ const storeOf = (sweeping = true) => {
   return { h, ws, inFlight, pass, step, finish, started, answered, resting };
 };
 
-/** A small store: `inFlight` runs at work, `inPlace` finished runs worked in place, `isolated` in worktrees of one repository. */
+/**
+ * A small store: `inFlight` runs at work, `inPlace` finished runs, each in a worktree of its own repository that nothing frees here, so
+ * the set holds it at rest, `isolated` in worktrees of one repository.
+ */
 const small = async (given: { inFlight?: number; inPlace?: number; isolated?: number } = {}) => {
   const s = storeOf();
   s.inFlight.push(...(await s.started(given.inFlight ?? 0)));
-  await s.started(given.inPlace ?? 2);
+  await s.started(given.inPlace ?? 2, ONE, aRepo(), true);
   if (given.isolated) await s.started(given.isolated, TWO, aRepo(), true);
   await s.finish();
   return s;
@@ -371,7 +370,7 @@ describe('a step over some runs reads and judges those runs, and no other', () =
 });
 
 describe('a finished run leaves the working set once nothing more is owed, and a write that names it brings it back', () => {
-  test('its stats tried, it leaves with its open mark closed; a write of its marker opens the mark again', async () => {
+  test('its worktree freed, it leaves with its open flag closed; a write of its marker opens the mark again', async () => {
     const s = await small({ inPlace: 1 });
     const [id] = restingIds(s);
     assert.ok(id);
@@ -380,9 +379,9 @@ describe('a finished run leaves the working set once nothing more is owed, and a
         s.h.e,
         Effect.flatMap(RunDoor, (d) => d.runs.opened()),
       );
-    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its stats are untried');
+    assert.ok((await opened()).includes(id), 'a run at rest still holds its mark while its worktree is not freed');
     assert.ok(s.ws.runs.has(id));
-    s.ws.statsTried.set(id, s.ws.stamps.get(id) ?? '');
+    fs.rmSync(path.join(ROOT, 'worktrees', id), { recursive: true, force: true });
     await s.pass();
     assert.equal(s.ws.runs.has(id), false, 'nothing more is owed, so it leaves the set');
     assert.equal((await opened()).includes(id), false, 'and its mark is closed');
@@ -391,8 +390,8 @@ describe('a finished run leaves the working set once nothing more is owed, and a
   });
 });
 
-describe('where nothing sweeps, a finished run is owed no stats and no worktree', () => {
-  test('it leaves the working set at the pass that finds it finished, with its open mark closed', async () => {
+describe('where nothing sweeps, a finished run is owed no worktree', () => {
+  test('it leaves the working set at the pass that finds it finished, with its open flag closed', async () => {
     const s = storeOf(false);
     const [run] = await s.started(1);
     assert.ok(run);
@@ -446,7 +445,7 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
     assert.notEqual(s.ws.cursor, undefined, 'the next step reads the feed from its end');
   });
 
-  test("a run's stamp moves with any record of its markers, said words included, and not with its own directory", async () => {
+  test("a run's stamp moves with any write to its row, a marker among them, and not with its own directory", async () => {
     const s = await small();
     const [id] = restingIds(s);
     assert.ok(id);
@@ -456,13 +455,13 @@ describe('a run forgotten leaves the working set, and a quiet store says nothing
         Effect.flatMap(RunDoor, (d) => d.runs.stamp(RunId.read(id))),
       );
     const was = await stamp();
-    assert.ok(was?.includes('record='), 'the record is stamped');
+    assert.ok(was !== undefined && Number(was) > 0, 'the row is stamped with the revision it was last written at');
     fs.mkdirSync(path.join(runsDir(ROOT), id, 'inputs'), { recursive: true });
     fs.writeFileSync(path.join(runsDir(ROOT), id, 'inputs', 'brief.md'), 'what the run was given\n');
     assert.equal(await stamp(), was, 'its directory — its files and inputs — is no input of a step');
     plantMarker(ROOT, id, 'refresh', '{}');
     const marked = await stamp();
-    assert.notEqual(marked, was, 'a marker of the run is stamped');
+    assert.ok(Number(marked) > Number(was), 'a marker of the run moves the stamp');
   });
 });
 
@@ -555,7 +554,7 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
     for (const id of taskOf(flying)) assert.equal(held.views.get(id)?.state.stopRequested, true, 'the task shows the stop asked');
   });
 
-  const readAndJudge = (s: Awaited<ReturnType<typeof small>>, made: 'planted' | 'same', index?: SynchronizedRef.SynchronizedRef<any>) => {
+  const readAndJudge = (s: Awaited<ReturnType<typeof small>>, made: 'planted' | 'same') => {
     const run = listRuns(ROOT)[0];
     assert.ok(run);
     const e = s.h.e;
@@ -569,7 +568,7 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
         });
       return yield* informedJudgements(e, ROOT, [run], read, git, undefined, own);
     });
-    return { run, done: runWith(e, index ? program.pipe(Effect.provideService(StampIndex, index)) : program) };
+    return { run, done: runWith(e, program) };
   };
 
   test('REFUSED: a judgement made off the step read that a fresh one does not repeat throws under verify, naming the run', async () => {
@@ -579,33 +578,9 @@ describe("a run's judgement made off the step's own read is the one a fresh judg
     const planted = readAndJudge(s, 'planted');
     await assert.rejects(planted.done, (err: Error) => err.message.includes(planted.run.id));
   });
-
-  test('REFUSED: a stamp index that holds a stamp the keyspace does not throws under verify, naming the run', async () => {
-    const s = await small({ inPlace: 1 });
-    const index = await Effect.runPromise(SynchronizedRef.make<any>(undefined));
-    await readAndJudge(s, 'same', index).done;
-    await Effect.runPromise(
-      SynchronizedRef.update(index, (state) => ({
-        ...state,
-        stamps: new Map([...state.stamps].map(([id, stamp]) => [id, `${stamp};x=0`])),
-      })),
-    );
-    const run = listRuns(ROOT)[0];
-    assert.ok(run);
-    await assert.rejects(readAndJudge(s, 'same', index).done, (err: Error) => err.message.includes(run.id));
-  });
 });
 
-describe('the open marks and the records agree, or the step is refused under verify', () => {
-  test('REFUSED: an unfinished run whose open mark is gone throws under verify, naming the run', async () => {
-    const s = await small({ inFlight: 1, inPlace: 1 });
-    const [flying] = s.inFlight;
-    assert.ok(flying);
-    const ks = await Effect.runPromise(markedKeyspace(ROOT));
-    await Effect.runPromise(ks.write(openKey(flying.id), remove));
-    await assert.rejects(s.pass(), (err: Error) => err.message.includes(flying.id) && /open marks/.test(err.message));
-  });
-
+describe('a run at work', () => {
   test('what a step holds of a run at work carries the clauses that hold it out of rest, and a run at rest carries none', async () => {
     const s = await small({ inFlight: 1, inPlace: 1 });
     const flying = s.inFlight[0];

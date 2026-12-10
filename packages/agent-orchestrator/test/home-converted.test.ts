@@ -12,7 +12,7 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { staged } from './story.ts';
-import { rewriteRun, runRecord } from '../testing.ts';
+import { plantRecord, rewriteRun, runRecord } from '../testing.ts';
 import { startRun, runWith as runEngine } from '../src/runner.ts';
 import { engineOf, trustedFolder } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
@@ -45,10 +45,10 @@ async function oldRun(storeConverted = true) {
   planted += 1;
   for (const earlier of fs.existsSync(path.join(ROOT, 'runs')) ? fs.readdirSync(path.join(ROOT, 'runs')) : [])
     fs.rmSync(path.join(ROOT, 'runs', earlier, 'home'), { recursive: true, force: true });
-  const marked = await Effect.runPromise((await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)))).get(HOME_CONVERTED_KEY));
+  const marked = await Effect.runPromise((await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)))).docGet(HOME_CONVERTED_KEY));
   if (marked !== undefined)
     await Effect.runPromise(
-      (await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)))).write(HOME_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }),
+      (await Effect.runPromise(keyspaceAt(keyspaceFile(ROOT)))).docWrite(HOME_CONVERTED_KEY, { verb: 'delete', expected: null, value: '' }),
     );
   process.env.CLAUDE_CONFIG_DIR = scratch('wf-home-converted-engine-');
   const dir = path.join(ROOT, 'workflows', `old-${planted}`);
@@ -74,8 +74,14 @@ async function oldRun(storeConverted = true) {
   const pass = (views: readonly { id: string; phase: string }[] = []) =>
     Effect.runPromise(converting(views as never).pipe(Effect.provide(StoreRoot.layer(ROOT))));
   const observed = async (status: string) =>
-    Effect.runPromise(
-      keyspace.write(runStatusKey(run.id), { verb: 'create', expected: null, value: JSON.stringify({ spec: {}, status: { status } }) }),
+    plantRecord(
+      ROOT,
+      runStatusKey(run.id),
+      JSON.stringify({
+        metadata: { name: run.id, namespace: 'default', creationTimestamp: '2026-10-14T09:30:00.000Z', labels: {} },
+        spec: {},
+        status: { status },
+      }),
     );
   return { id: run.id, hex, own, keyspace, pass, observed, record };
 }
@@ -88,7 +94,7 @@ describe("the conversion of a run holding its own copy of its factory's home", (
     assert.deepEqual(await old.pass(), { converted: 0, aside: 0, waiting: 1 }, 'failed is not over');
     assert.equal(runRecord(ROOT, old.id).homeFiles, old.hex, 'its record is as it was');
     assert.equal(runHomeAt(ROOT, runRecord(ROOT, old.id)), old.own, 'its sessions still start in its own copy');
-    assert.equal(await Effect.runPromise(old.keyspace.get(HOME_CONVERTED_KEY)), undefined, 'not marked while a run waits');
+    assert.equal(await Effect.runPromise(old.keyspace.docGet(HOME_CONVERTED_KEY)), undefined, 'not marked while a run waits');
   });
   test('a run over and idle whose record is not converted to the store yet waits: the home it would name is pointed to by no record', async () => {
     const old = await oldRun(false);
@@ -117,12 +123,12 @@ describe("the conversion of a run holding its own copy of its factory's home", (
     assert.equal(record.homeFiles, undefined);
     assert.equal(fs.readFileSync(path.join(runHomeAt(ROOT, record) ?? '', 'CLAUDE.md'), 'utf8').startsWith('# home'), true);
     const held = await Effect.runPromise(
-      Effect.result(old.keyspace.write(frozenKey(old.hex), { verb: 'delete', expected: null, value: '' })),
+      Effect.result(old.keyspace.docWrite(frozenKey(old.hex), { verb: 'delete', expected: null, value: '' })),
     );
     assert.ok(held._tag === 'Failure' && held.failure.refusal === 'referenced', 'the record points to the home in the store');
     assert.equal(fs.existsSync(path.join(ROOT, 'runs', old.id, 'home')), false, 'no copy is left under the run');
     assert.ok(fs.existsSync(path.join(ROOT, 'imported', 'frozen', old.id, 'home', old.hex, 'CLAUDE.md')));
-    assert.ok((await Effect.runPromise(old.keyspace.get(HOME_CONVERTED_KEY))) !== undefined, 'the store says it is converted');
+    assert.ok((await Effect.runPromise(old.keyspace.docGet(HOME_CONVERTED_KEY))) !== undefined, 'the store says it is converted');
   });
   test('once the store is marked a later process reads that one key and lists no run folder', async () => {
     const old = await oldRun();

@@ -9,11 +9,12 @@
  * place. One engine serves the file, since a pass reads every run of the store, but for `lacking`, the runtime's engine over the same
  * store without a harness a task ran on.
  *
- * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open marks against
+ * The test's store is its own, at `ROOT`, given as `ENV`. `WF_VERIFY_REST` verifies the informer's answers and the open flags against
  * the records, and throws on a difference; `WF_MAX_CONCURRENT` admits sessions enough, and no cap is set on runs.
  */
 import { secretsStandIn } from './promised.ts';
-import { forgettingKey, recordText, runRecord, runsNow } from '../testing.ts';
+import { recordText, runRecord, runsNow } from '../testing.ts';
+import { runForgettingKey } from '../src/runs/run-keys.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -171,7 +172,7 @@ const finished = async () => {
   return { run, tasks };
 };
 
-const markerOf = (id: string) => forgettingKey(id);
+const markerOf = (id: string) => runForgettingKey(id);
 
 /** Whether the `nemia delete runs` marker at `key` stands. */
 const stands = (key: string) => recordText(ROOT, key) !== undefined;

@@ -12,7 +12,7 @@
  *
  * A file of its own, since `tick` reads every run under `WF_ROOT` and writes the store's one feed: each story empties the store first, and
  * counts only its own runs' lines. The store is the file's own, at `ROOT`, given as `ENV`; `WF_VERIFY_REST=1` verifies the informer's
- * answers and the open marks against the records.
+ * answers and the open flags against the records.
  */
 import { dropRecord, emptyRuns, rewriteRun, runKey, runRecord, runsNow, dropMarker, plantMarker } from '../testing.ts';
 import { beforeAll, beforeEach, describe, test, type TestContext } from 'vitest';
@@ -889,7 +889,7 @@ describe("a step's denials, each a one-shot of the runtime counted by its step a
   });
   s.test('REFUSED: finished runs write no state line for a denial read late — the one-shot alone, once, judged at rest', async () => {
     emptyStore();
-    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED)));
+    const runs = await Promise.all(['one', 'two', 'three'].map((brief) => started(brief, UNGATED, true)));
     await tick();
     for (const r of runs) settle(task(r, 'plan'), 'succeeded', SIGNED);
     await ticks(3);

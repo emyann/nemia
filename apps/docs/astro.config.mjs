@@ -3,6 +3,7 @@ import { defineConfig } from 'astro/config';
 import { unified } from '@astrojs/markdown-remark';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
+import { remarkGenerated } from './src/generated.ts';
 import { remarkGlossary } from './src/glossary.ts';
 import { remarkMermaid } from './src/mermaid.ts';
 
@@ -27,6 +28,7 @@ export default defineConfig({
     processor: unified({
       remarkPlugins: [
         [remarkGlossary, { root }],
+        [remarkGenerated, { root }],
         [remarkMermaid, { root }],
       ],
     }),
@@ -40,6 +42,7 @@ export default defineConfig({
         { label: 'What Nemia is', link: '/' },
         { label: 'The map', link: '/map/' },
         { label: 'The model', link: '/model/' },
+        { label: 'The database', link: '/database/' },
         { label: 'The runtime', link: '/runtime/' },
         { label: 'A2A', link: '/a2a/' },
         { label: 'Workflows', link: '/workflows/' },

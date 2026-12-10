@@ -19,6 +19,7 @@ import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
 import type { CheckEnding } from '../check/index.ts';
+import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { conditionOf, nodeFate } from '../route/index.ts';
@@ -42,7 +43,6 @@ import {
   type SkillRow,
 } from './discipline.ts';
 import type { SkillRule } from '../skills/index.ts';
-import type { UngrantedRecord } from '../role/ungranted.model.ts';
 import { tallyValuesIn, tallyRowsOf, type TallyFact, type TallyRow } from '../tally/tally.ts';
 
 /** What a try's session peaked at in memory and what admission counted it at, in bytes, each null where not said (`TryFact.memory`). */
@@ -57,7 +57,7 @@ export type ByKey = (typeof BY_KEYS)[number];
 /**
  * What a person asks of the stats: the UTC days `from` and `to` (`YYYY-MM-DD`, both included; the first fact's day and today's by
  * default), the key the rows go by, a value per key the facts must have, and `selectors` (`-l`, parsed), which keep the facts of the
- * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a stats record) one of them
+ * runs whose whole map of labels (`metadataLabels`, the labels read where they live, never from a run's rows) one of them
  * takes, every run's where none is given.
  */
 export type StatsQuery = { from?: string; to?: string; by?: ByKey; selectors?: Selectors } & Partial<Record<ByKey, string>>;
@@ -85,10 +85,19 @@ export type RunKeys = { run: string; factory: string; workflow: string; repo: st
 export type TryFact = RunKeys & {
   day: string;
   step: string;
+  /** Its number among the step's tries, from 1: the key of its row. */
+  try: number;
   agent: string | null;
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
+  /** What its session consumed (`Consumed`), each null where nobody measured it. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cacheReadTokens: number | null;
+  cacheWriteTokens: number | null;
+  uncachedTokens: number | null;
+  toolCalls: number | null;
   check: CheckEnding | null;
   gateWaitMs: number | null;
   denied: string[] | null;
@@ -324,6 +333,20 @@ function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: stri
   } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
 }
 
+/**
+ * The tokens and tool calls a try's session consumed, each null where nobody measured it.
+ * @param used What its session consumed (`taskUsage`), absent on a try with no session of its own.
+ */
+const consumedFacts = (used: Consumed | undefined) =>
+  ({
+    inputTokens: used?.inputTokens ?? null,
+    outputTokens: used?.outputTokens ?? null,
+    cacheReadTokens: used?.cacheReadTokens ?? null,
+    cacheWriteTokens: used?.cacheWriteTokens ?? null,
+    uncachedTokens: used?.uncachedTokens ?? null,
+    toolCalls: used?.toolCalls ?? null,
+  }) satisfies Pick<TryFact, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'uncachedTokens' | 'toolCalls'>;
+
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
@@ -337,10 +360,12 @@ function tryFactsOf(r: RunRead) {
           ...keys,
           day: dayOf(end),
           step: step.name,
+          try: t.try,
           agent: step.agent?.name ?? null,
           ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
           checkMs: t.check?.ranMs ?? null,
           costUsd: t.used?.costUsd ?? null,
+          ...consumedFacts(t.used),
           check: t.check ? r.verdictOf(t.check.taskId) : null,
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,
@@ -532,84 +557,6 @@ type Group = {
 };
 
 /**
- * One kind of call no role granted, counted (`Stats.ungranted`): who made it (what its token was minted for and its name), where (its
- * factory, and the workflow and step of its run, null outside a run), the request in a rule's words, and how many distinct calls of it were
- * recorded.
- */
-export type UngrantedRow = {
-  subject: { kind: 'Agent' | 'Step' | 'Program'; name: string };
-  factory: string | null;
-  workflow: string | null;
-  step: string | null;
-  request: {
-    verb: UngrantedRecord['request']['verb'];
-    resource: string;
-    subresource: string | null;
-    factory: string | null;
-    command: string | null;
-  };
-  count: number;
-};
-
-const SUBJECT_KINDS = { agent: 'Agent', step: 'Step', program: 'Program' } as const;
-
-/**
- * Whether a record is one the query's filters keep: its agent (the subject, where it is an agent), step, workflow or factory is the one
- * asked for; a record names no repository, so one asked for keeps none.
- * @param r The record of the call.
- * @param filters The query's filters, each a key and its value.
- */
-const filtered = (r: UngrantedRecord, filters: Partial<Record<ByKey, string>>) =>
-  Object.entries(filters).every(([key, value]) => {
-    if (key === 'agent') return r.subject.holds === 'agent' && r.subject.name === value;
-    if (key === 'step') return r.step === value;
-    if (key === 'workflow') return r.workflow === value;
-    if (key === 'factory') return r.factory === value;
-    return false;
-  });
-
-/** A row's verb and resource in words, `get runs` or `create runs/retry`: what rows of one count are sorted by. */
-const wordsOf = (row: UngrantedRow) =>
-  `${row.request.verb} ${row.request.resource}${row.request.subresource === null ? '' : `/${row.request.subresource}`}`;
-
-/**
- * The calls no role granted that were recorded on the days `from` to `to`, of the runs `taken` keeps, counted by subject, place and call,
- * most first, then by their words. Pure.
- * @param records The records kept of calls no role granted.
- * @param from The first day kept; none where null.
- * @param to The last day kept.
- * @param taken Whether the run of that id is kept.
- * @param filters The query's filters (`agent`, `step`, `workflow`, `factory`, `repo`), each keeping the records it names.
- */
-export function ungrantedRowsOf(
-  records: readonly UngrantedRecord[],
-  from: string | null,
-  to: string,
-  taken: (run: string) => boolean,
-  filters: Partial<Record<ByKey, string>> = {},
-) {
-  const rows = new Map<string, UngrantedRow>();
-  for (const r of records) {
-    const day = r.at.slice(0, 10);
-    if ((from !== null && day < from) || day > to || (r.run !== null && !taken(r.run)) || !filtered(r, filters)) continue;
-    const q = r.request;
-    const row: UngrantedRow = {
-      subject: { kind: SUBJECT_KINDS[r.subject.holds], name: r.subject.name },
-      factory: r.factory,
-      workflow: r.workflow,
-      step: r.step,
-      request: { verb: q.verb, resource: q.resource, subresource: q.subresource, factory: q.factory, command: q.command },
-      count: 0,
-    };
-    const key = JSON.stringify([row.subject, row.factory, row.workflow, row.step, row.request]);
-    const kept = rows.get(key) ?? row;
-    kept.count += 1;
-    rows.set(key, kept);
-  }
-  return [...rows.values()].sort((a, b) => b.count - a.count || wordsOf(a).localeCompare(wordsOf(b)));
-}
-
-/**
  * What `nemia stats` and `GET /api/stats` answer: the days asked for, the filters and the key, the numbers of every fact kept (`all`), and,
  * with a key, one group per value of it (`key`, null for a step with no agent or a run with no repository). `unreadable` names each run
  * left out because a journal of it does not read. `health` is the system's over the same days, off the series' hour lines (`Health`).
@@ -623,7 +570,6 @@ export type Stats = {
   groups: Array<Group & { key: string | null }>;
   unreadable: string[];
   health: Health;
-  ungranted: UngrantedRow[];
 };
 
 const mean = (values: ReadonlyArray<number | null>) => {
@@ -796,7 +742,6 @@ const byKey = (a: string | null, b: string | null) => (a === b ? 0 : a === null 
  * @param healthOver The system's health over the days answered, from the first, null where there is none, to the last; none kept where not
  *   given.
  * @param taken Whether the run of that id is kept, of the query's selectors; every run where not given.
- * @param ungranted The records kept of calls no role granted; none where not given.
  */
 export function statsOf(
   facts: Facts,
@@ -805,7 +750,6 @@ export function statsOf(
   unreadable: readonly string[] = [],
   healthOver: (from: string | null, to: string) => Health = () => healthOf([]),
   taken: (run: string) => boolean = () => true,
-  ungranted: readonly UngrantedRecord[] = [],
 ) {
   const filters = Object.fromEntries(BY_KEYS.flatMap((k) => (query[k] === undefined ? [] : [[k, query[k]]]))) as Partial<
     Record<ByKey, string>
@@ -828,7 +772,6 @@ export function statsOf(
     groups: by ? keys.map((key) => ({ key, ...groupOf(having(kept, by, key), from, to, today) })) : [],
     unreadable: [...unreadable],
     health: healthOver(from, to),
-    ungranted: ungrantedRowsOf(ungranted, from, to, taken, filters),
   };
 }
 

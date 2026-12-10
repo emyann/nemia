@@ -455,6 +455,8 @@ export {
   proposalTable,
   roleBindingTable,
   roleTable,
+  ungrantedCallTable,
+  userTable,
   catalogTable,
   scheduleTable,
   skillTable,
@@ -575,8 +577,7 @@ export { forgetRun, runsForgetting } from './forget/forget.verb.ts';
 export { freeingMany, judgingMany, prune, type Listed, type Turned } from './forget/prune/prune.verb.ts';
 export { decideRun, type Answered, type Decided } from './decide/decide.verb.ts';
 export { statsRun } from './stats/stats.verb.ts';
-export { runStatsHeld } from './stats/run-stats.store.ts';
-export { statsRecorded } from './stats/recording.verb.ts';
+export { statsRecorded } from './stats/try-rows.verb.ts';
 export { seriesMemo, type Health, type SeriesMemo, type SeriesRead } from './series/series.ts';
 export { statsQueryOf, type QueryKey, type Stats, type StatsQuery } from './stats/index.ts';
 export { list, listReading, pausedRead, unjudgedOf, type ListReading } from './list/list.verb.ts';
@@ -600,10 +601,9 @@ export {
   informerRead,
 } from './rest/informer.verb.ts';
 export type { InformerMemo } from './rest/informer.verb.ts';
-export { statusCacheFilling, statusCacheLayer, statusHead, statusRevisionOf } from './run-status/status-cache.verb.ts';
+export { runRevisionOf } from './run-status/run-status.store.ts';
 export { frozenConverted } from './frozen/converted.verb.ts';
 export { runStatusesPassed } from './run-status/run-status.verb.ts';
-export { stampIndexLayer } from './runs/stamps.store.ts';
 export { proposalLinesLayer } from './approval/lines.verb.ts';
 export type { Judgement } from './summary/judgement.verb.ts';
 export type { ScheduleRuns } from './factory/schedule/listed.store.ts';
@@ -698,7 +698,8 @@ export {
 } from './role/index.ts';
 export { boundGrantsEverywhere, boundGrantsFor, grantAnswered } from './role/grant.verb.ts';
 export { mintJudged, retireJudged } from './role/role.verb.ts';
-export { ungrantedRecorded } from './role/ungranted.verb.ts';
+export { ungrantedCallGet, ungrantedCallsList, ungrantedRecorded } from './role/ungranted.verb.ts';
+export { userGet, usersList } from './token/user-list.verb.ts';
 export { auditRead, auditRecorded, type AuditRecordedInput } from './audit/audit.verb.ts';
 export type { TokenSubject } from './token/index.ts';
 export { decisionRead, diffFiles, DIFF_LINES, runDecision, type DecisionRead } from './decide/decision.verb.ts';

@@ -21,7 +21,7 @@ import { Effect } from 'effect';
 import { JournalError } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { advanceRun, approveRun, retryRun, startRun, runWith } from '../src/runner.ts';
+import { advanceRun, approveRun, retryRun, startRun, statsRecorded, runWith } from '../src/runner.ts';
 import { RECENT_RUNS } from '../src/costs/index.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { typed } from './typed.ts';
@@ -146,6 +146,7 @@ describe('Costs told to the step that reads them: after the approval and before 
       spoiled.add('z-spoiled-design');
       await aRun('z-intake', 42, 1000, { workflowDir: '/elsewhere/intake' });
       await aRun('z-other', 43, 1000, { factory: 'other' });
+      await stage.runWith(tapped(), statsRecorded());
     },
   );
   s.test('a step without the line is told none, and its pass reads no other run', async () => {
@@ -163,8 +164,7 @@ describe('Costs told to the step that reads them: after the approval and before 
       await stage.runWith(tapped(), approveRun(id, 'design', 'go'));
       viewed.length = 0;
       assert.deepEqual((await tick(id)).filed, ['implement']);
-      assert.ok(viewed.includes('c01-design'), 'the oldest run in the window is read');
-      assert.equal(viewed.includes('c00-design'), false, 'the reader stops at the window: no run older than it is read');
+      assert.deepEqual(othersViewed(id), [], 'the costs are read off the rows: no journal of another run is opened');
       const brief = briefOf(taskOf(id, 'implement'));
       const asked = brief.indexOf('## What was asked for');
       const approved = brief.indexOf('## Approved');
@@ -187,7 +187,7 @@ describe('Costs told to the step that reads them: after the approval and before 
     await tick(id);
     const fresh = taskOf(id, 'implement');
     assert.notEqual(fresh, `${id}-implement`);
-    assert.ok(viewed.includes('c20-design'), 'the pass that files a fresh try reads the newest run');
+    assert.deepEqual(othersViewed(id), [], 'the pass that files a fresh try reads the newest runs off the rows');
     assert.ok(briefOf(fresh).includes(SECTION), briefOf(fresh));
   });
   s.test("a try that continues the last session neither reads nor is told them: it was, on that session's first brief", async () => {
@@ -214,7 +214,7 @@ describe('Costs told to the step that reads them: after the approval and before 
     await tick(id);
     const cold = taskOf(id, 'implement');
     assert.notEqual(cold, first, 'the round is filed');
-    assert.ok(viewed.includes('c20-design'), 'the pass that files a round on a new session reads the newest run');
+    assert.deepEqual(othersViewed(id), [], 'the pass that files a round on a new session reads the newest runs off the rows');
     assert.ok(briefOf(cold).includes(SECTION), briefOf(cold));
   });
   s.test('a round that continues the last session neither reads nor is told them', async () => {

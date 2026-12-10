@@ -49,7 +49,7 @@ import {
 } from './api-params.ts';
 import { Forbidden, listQuery, objectErrors } from './api-errors.ts';
 import { DRY_RUN_ALL } from './commands-flags.ts';
-import { UngrantedRow } from './server-api.ts';
+import { UngrantedRow } from './ungranted.ts';
 import { ACCESS_MODES } from './words.ts';
 
 /** `?dryRun=All`: the request previews itself, every stage run but the write (Kubernetes' `dryRun`). */

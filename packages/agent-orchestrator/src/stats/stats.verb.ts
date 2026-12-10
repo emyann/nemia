@@ -55,7 +55,7 @@ import {
   type RunStatsRecord,
 } from './run-stats.ts';
 import { runStatusesHeld } from '../run-status/run-status.store.ts';
-import { runStatsHeldOf, runStatsWritten, type StatsHeld } from './run-stats.store.ts';
+import { runStatsHeldOf, runStatsWritten, type StatsHeld, type StatsRecordHeld } from './run-stats.store.ts';
 
 /**
  * What `frozenRun` reads of a run, as a key: its steps' digest, folder and what it pinned and copied of its files, so a run whose revisions
@@ -303,7 +303,7 @@ const runRead = Effect.fnUntraced(function* (
  * @param e The engine, each task viewed once.
  * @param id The run's id.
  * @param stamp The stamp of its files now.
- * @param mine What the keyspace holds of its record.
+ * @param mine What the keyspace holds at its record's key, whatever its text reads as: a rewrite expects its revision.
  * @param git What reads where the run's branches stand, off the tick's last reading.
  * @param verify Whether to read a run a record answers afresh too.
  * @param said Where a record of the run that does not read is said.
@@ -320,8 +320,12 @@ export const runStatsOf = Effect.fnUntraced(function* (
   said: (line: string) => void,
   overFor: Effect.Effect<boolean, never, StoreRoot>,
 ) {
-  const source = statsSourceOf(mine === undefined ? null : heldOf(mine.record), stamp, RUN_STATS_VERSION);
-  const answered = mine === undefined || source === 'read' ? null : yield* answeredFrom(e, id, stamp, mine, source, git, verify, overFor);
+  const held = mine?.record ?? null;
+  const source = statsSourceOf(held === null ? null : heldOf(held), stamp, RUN_STATS_VERSION);
+  const answered =
+    mine === undefined || held === null || source === 'read'
+      ? null
+      : yield* answeredFrom(e, id, stamp, { ...mine, record: held }, source, git, verify, overFor);
   if (answered !== null)
     return {
       id,
@@ -332,9 +336,7 @@ export const runStatsOf = Effect.fnUntraced(function* (
       freezes: true,
     } satisfies RunRead;
   const frozenBefore =
-    mine !== undefined && isPartial(mine.record)
-      ? { frozen: factsOfRecord(id, mine.record).frozen, key: partialKeyOf(mine.record) ?? '' }
-      : undefined;
+    held !== null && isPartial(held) ? { frozen: factsOfRecord(id, held).frozen, key: partialKeyOf(held) ?? '' } : undefined;
   const read = yield* runRead(e, id, said, yield* overFor, frozenBefore);
   const record =
     read === null
@@ -357,7 +359,7 @@ const answeredFrom = Effect.fnUntraced(function* (
   e: Engine,
   id: string,
   stamp: string,
-  mine: StatsHeld,
+  mine: StatsRecordHeld,
   source: 'record' | 'recordMergedNow',
   git: BranchReader,
   verify: boolean,

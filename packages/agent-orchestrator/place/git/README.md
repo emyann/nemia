@@ -1,68 +1,11 @@
----
-name: git
-description: The git place — a run's steps work in a git repository, each in a worktree on a branch of its own. How to keep your work in it, read what changed, merge its base when a person asks, and the scripts Nemia runs to read and act on the repository for you. For a step whose workflow says it works in a git repository.
----
+# The git place
 
-# Git
-
-Your workspace is a git worktree on a branch the run made for your step. What you commit there is your step's result: the steps after
-you start from it, and a person decides what is merged.
-
-## Commit as you go
-
-This section is a step's that writes the repository; a read-only step works from *Read what changed* instead.
-
-- Commit your work on your branch in small commits with plain messages, as you make it: a short imperative subject, and a body saying
-  why when it is not plain.
-- What you leave uncommitted is committed for you when your step ends, in one commit under your step's name. That is a net, not a way to
-  work: a reviewer reads your commits.
-
-## Read what changed
-
-Your brief names the commit the run started from, its base. When it does not give you the commands, read the work this way:
-
-- **In your workspace**, what the steps before you did: `git diff <base>` for the change against the base, committed or not, and
-  `git status` for what is not committed yet.
-- **On a result branch**, from the base's checkout: `git log --oneline <base>..<branch>` for its commits and `git diff <base>...<branch>`
-  for its change, as the branch made it, whatever the base did since.
-- **A commit, a file in it and who wrote a line**: `git show <commit>` for a commit whole and `git show <commit>:<path>` for a file as
-  that commit has it, `git blame -L <from>,<to> <path>` for the commit each line came from.
-- **A search of a commit**: `git grep <pattern> <commit>`, which searches a revision rather than the working tree, where your harness's
-  own search reads the files as they are now. `git ls-files <path>` lists what git tracks.
-- **Whether one commit is within another**: `git merge-base --is-ancestor <commit> <commit>`, answered by its exit code alone, so ask it
-  with nothing after it; `git branch --contains <commit>` answers in words. `git worktree list` says which workspaces the repository has.
-
-Each of these reads and writes nothing, so a read-only step may ask any of them.
-
-**A path with a `$` in its name** (`posts.$id.tsx`) reads to the shell as a variable. A step that runs in `dontAsk` mode, where only
-its allow rules let a command through, has `git diff` and `git grep` refused for any spelling of a `$`: bare, single-quoted,
-escaped (`\$`) or double-quoted. Single-quoted, the path passes for git's other reads: `log`, `show`, `diff-tree`, `blame` and `ls-files`.
-For `git diff` and `git grep`, name the file by a pathspec with no `$` in it, since git matches a pathspec as a glob itself: put `?`
-where the `$` is, single-quoted (`git diff <base>...HEAD -- 'src/posts.?id.tsx'`), or give its folder. `git show <commit>:'<path>'`
-reads the file whole.
-
-The run reads the same without you, from git's object store, through this place's `report` verb (`verbs/report.ts`): what each result
-branch changed against the base, file by file.
-
-## Merge the base when a person asks
-
-This section is a step's that writes the repository; a read-only step works from *Read what changed* instead.
-
-A person can send a loop's work back to merge its base branch (`nemia refresh <run> [<step>] --base`), when the base moved and the work no longer lands.
-Your brief names the commit the person's trial merge read: merge that commit, never the base as it stands now, which may have moved again.
-
-- **A textual merge**: the work does not merge onto the base as text. `git merge <commit>`, resolve each conflict, keeping both meanings
-  (what this change does, and what the base changed), and commit the merge.
-- **A semantic merge**: it merges as text, but a check refused the merged tree. `git merge --no-ff --no-commit <commit>`, fix
-  what broke inside the merge before you commit it, so `git show --remerge-diff` of the merge commit shows the fix.
-
-Where both meanings cannot hold, change nothing more, and sign off blocked naming the choice. The step that reads the merge after you
-finds it with `git log --merges -1`.
+The place a run in a git repository works through (`place.ts`, `verbs/`, and `declared.ts`, what it declares of itself). A step is told what its workspace is by `declared.contract`, in its brief under `## Your workspace`, and the commands it reads its work with by `declared.say`; there is no skill for it.
 
 ## What the run asks of this place
 
 The run asks this place itself, in code beside this file (`place.ts`, `verbs/`): each question is a call that runs git, with no script
-and no process between, and you need not ask any of them. What each takes and answers:
+and no process between. What each takes and answers:
 
 - `open` — the repository a run starts in: `{ "root", "isolate" }` answers `{ "repo", "baseRef", "branch" }`. With `isolate`, it refuses a
   `.worktreeinclude` that is no file or has a line outside the repository, the repository itself or `.git`.

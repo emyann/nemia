@@ -827,7 +827,7 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
     stage.place().world.repository(repo, {});
     const dir = fs.mkdtempSync(path.join(ROOT, 'wf-'));
     fs.writeFileSync(path.join(dir, 'WORKFLOW.md'), '---\ndescription: A test workflow.\n---\n');
-    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: impl\nskills: look, tsverify, git\n---\nimplement it\n');
+    fs.writeFileSync(path.join(dir, 'implement.md'), '---\nplace: git\nagent: impl\nskills: look, tsverify\n---\nimplement it\n');
     fs.writeFileSync(path.join(dir, 'review.md'), '---\nafter: implement\nplace: git\n---\nreview it\n');
     const run = await started({ brief: 'use tsverify for the proof', repo, workflowDir: dir });
     id = run.id;
@@ -836,7 +836,7 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
     settle(`${id}-implement`, 'succeeded', {
       closeout: SIGNED,
       usage: USAGE,
-      skills: ['look', 'git'],
+      skills: ['look'],
       files: [path.join(repo, '.claude/skills/grill-me/SKILL.md'), 'src/x.ts'],
     });
     await tick(id);
@@ -850,13 +850,12 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
         d.skills.map((r) => [r.step, r.try, r.skill, r.by]),
         [
           ['implement', 1, 'look', 'tool'],
-          ['implement', 1, 'git', 'tool'],
           ['implement', 1, 'grill-me', 'path'],
         ],
       );
       assert.deepEqual(
         d.skills.map((r) => r.origin),
-        ['repository', 'builtin', 'repository'],
+        ['repository', 'repository'],
       );
       assert.deepEqual(d.unloaded?.skills, ['tsverify']);
       assert.ok(d.unloaded?.said.includes('tsverify'));
@@ -869,7 +868,6 @@ describe('the skills a run loaded: a load by the Skill tool and a read of a SKIL
     const step = object.steps.find((x) => x.name === 'implement');
     assert.deepEqual(step?.tries[0]?.skills, [
       { skill: 'look', by: 'tool', file: null, origin: 'repository' },
-      { skill: 'git', by: 'tool', file: null, origin: 'builtin' },
       { skill: 'grill-me', by: 'path', file: path.join(repo, '.claude/skills/grill-me/SKILL.md'), origin: 'repository' },
     ]);
   });

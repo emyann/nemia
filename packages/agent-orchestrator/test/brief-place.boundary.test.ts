@@ -13,9 +13,10 @@ import { composeBrief, PRECEDENCE, type RepositoryRun, type Run } from '../src/r
 import type { StepSpec } from '../src/workflow.ts';
 import type { Closeout } from '../src/closeout/closeout.ts';
 import type { BriefPlace } from '../src/brief/brief.ts';
-import { SKILL_SECTIONS, type PlaceSay } from '../src/place/place.ts';
+import type { PlaceSay } from '../src/place/place.ts';
 import type { Place } from '../src/place/place.store.ts';
 import { builtinGitPlace } from '../src/place/builtin.store.ts';
+import { FOLDER_CONTRACT } from '../src/record/places.store.ts';
 import { briefNow, placeTold } from '../src/tick/told.verb.ts';
 import { TEAM_DEV } from './team.ts';
 
@@ -117,6 +118,10 @@ const PROSE = /unless git ignores it|sandboxes keep git read-only/;
 /** The lines of `brief` that name git, but the contracts' prose (`PROSE`). */
 const gitLines = (brief: string) => brief.split('\n').filter((line) => /\bgit\b/.test(line) && !PROSE.test(line)) satisfies string[];
 
+/** What a place of another tool says its workspace is. */
+const HG_CONTRACT =
+  "Your workspace is an hg working copy, on the branch the run gave your step. What you commit there is your step's result.";
+
 /** The package's place, its words Mercurial's: what a place of another tool would say. */
 function hgPlace() {
   const declared = builtinGitPlace.declared;
@@ -130,6 +135,7 @@ function hgPlace() {
   return {
     ...builtinGitPlace,
     declared: {
+      contract: HG_CONTRACT,
       say: {
         ...say,
         look: ['hg diff -r {baseRef}', 'hg status'],
@@ -150,31 +156,36 @@ test("a repository run's briefs say what they said before the place gave their g
 test('a run is told the words of the place it is given, whatever place its record once named', () => {
   const run = runOf();
   const named: RepositoryRun = { ...run, placeSkill: { skill: 'git', version: 'a'.repeat(64) } };
-  for (const each of [run, named]) assert.deepEqual(toldBy()(each, stepNamed('review')), { say: builtinGitPlace.declared.say });
+  for (const each of [run, named])
+    assert.deepEqual(toldBy()(each, stepNamed('review')), {
+      say: builtinGitPlace.declared.say,
+      contract: builtinGitPlace.declared.contract,
+    });
 });
 
 test("a planted place's words replace every git command of a repository run's briefs", () => {
   const composed = briefs(toldBy(hgPlace()));
   for (const [name, brief] of Object.entries(composed)) assert.deepEqual(gitLines(brief), [], name);
+  assert.ok(composed['first.txt'].includes(`## Your workspace\n\n${HG_CONTRACT}`), composed['first.txt']);
   assert.match(composed['later.txt'], /```\nhg diff -r abc123\nhg status\n```/);
   assert.match(composed['merge-textual.txt'], /\n {4}hg merge -r def4567890\n/);
   assert.match(composed['merge-review.txt'], /`hg diff -c \.` of the merge commit \(`hg log -r 'last\(merge\(\)\)'`\)/);
 });
 
-test("a repository run's briefs told no place's words send the step to its place's skill, and print no command", () => {
+test("a repository run's briefs told no place's words print no command and no section", () => {
   const composed = briefs(() => ({}));
   for (const [name, brief] of Object.entries(composed)) {
     assert.deepEqual(gitLines(brief), [], name);
     assert.doesNotMatch(brief, /```\n```/, `${name}: no empty block where the commands were`);
+    assert.doesNotMatch(brief, /skill/, `${name}: no skill to send the step to`);
+    assert.doesNotMatch(brief, /## Your workspace/, name);
   }
-  const read = `as your place's skill says under *${SKILL_SECTIONS.read}*`;
-  const merge = `as your place's skill says under *${SKILL_SECTIONS.merge}*`;
-  assert.ok(composed['later.txt'].includes(`against \`abc123\` you can see exactly what changed, ${read}.`), composed['later.txt']);
-  assert.ok(composed['merge-textual.txt'].includes(`at the commit their trial merge read, \`def4567890\`, ${merge}.`));
-  assert.ok(composed['merge-review.txt'].includes(`- What the merge resolved, ${merge}, and what \`main\` changed`));
+  assert.ok(composed['later.txt'].includes('against `abc123` you can see exactly what changed.'), composed['later.txt']);
+  assert.ok(composed['merge-textual.txt'].includes('at the commit their trial merge read, `def4567890`.'));
+  assert.ok(composed['merge-review.txt'].includes('- What the merge resolved, and what `main` changed'));
 });
 
-test('a folder run is told nothing by a place, and its briefs say no git', () => {
+test("a folder run is told its folder's contract and no commands, and its briefs say no git", () => {
   const folderRun: Run = {
     id: 'f-1',
     place: { kind: 'folder' },
@@ -190,12 +201,14 @@ test('a folder run is told nothing by a place, and its briefs say no git', () =>
   };
   const review = stepNamed('review');
   const told = toldBy()(folderRun, review);
-  assert.deepEqual(told, { say: undefined });
+  assert.deepEqual(told, { say: undefined, contract: FOLDER_CONTRACT });
   const brief = composeBrief(review, folderRun, STEPS, () => undefined, '/art/review', ...NONE, undefined, told);
   assert.deepEqual(
     brief.split('\n').filter((line) => /\bgit\b/.test(line)),
     [],
   );
+  assert.ok(brief.includes(`## Your workspace\n\n${FOLDER_CONTRACT}`), brief);
+  assert.doesNotMatch(brief, /## Where to look\n\n## /, 'no heading with nothing under it');
 });
 
 test('a step on a remote agent not yet filed is previewed with its remote brief: the precedence, and no path of this machine', () => {
@@ -204,4 +217,6 @@ test('a step on a remote agent not yet filed is previewed with its remote brief:
   const shown = briefNow(remote, run, [remote], builtinGitPlace);
   assert.ok(shown.startsWith(`${PRECEDENCE}\n\nReview it.\n\n`));
   for (const here of [run.repo, run.workspace, '/art/']) assert.equal(shown.includes(here), false, here);
+  assert.doesNotMatch(shown, /## Your workspace/);
+  assert.equal(shown.includes(builtinGitPlace.declared.contract), false);
 });

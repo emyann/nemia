@@ -222,7 +222,7 @@ of its kind, never from an older file that looks alike:
   (`walkedOn`, `acted` and `settled` in `test/door-walks.ts`; `reconciled` in `test/templated.ts`), given a root or
   `proposalDoorMemory(root)`, a keyspace in memory, its Files' bytes under the root. A write back's `resourceVersion` is the revision it read, refused `Conflict` where the
   proposal moved since; an empty one overwrites. A change of the keyspace's table is a migration appended to `KEYSPACE_MIGRATIONS`, never
-  an edit of one there. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
+  an edit of one there; then write `docs/database.md` again (`node packages/agent-orchestrator/test/database-schema.ts`, from the repository's root) and give a new table its sentence in `TABLE_ABOUT`, or CI refuses the stale document. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
   never races two clients of one process on a file: `node:sqlite` waits for a lock on the event loop.
 - **The factories' records, the frozen store's records, the conversion marks and the definition index are rows of doc tables** (`factories`,
   `access`, `servers`, `applied`, `frozen`, `conversions`, `definitions`: `namespace`, `name`, the two revisions and a `doc` text, migration

@@ -23,7 +23,7 @@ import { readKeys } from '../former/former.ts';
 import { MAP_KEYS } from '../frontmatter/frontmatter.ts';
 import { givenSkillOf } from '../keys/index.ts';
 import { Invalid, Missing } from '../refusal/refusal.ts';
-import { entriesOf, isBuiltinPlace, isBuiltinSkill, lookupRoots, packageSkillFolders, skillFiles } from '../skills/read.store.ts';
+import { entriesOf, isBuiltinSkill, lookupRoots, packageSkillFolders, skillFiles } from '../skills/read.store.ts';
 import { splitFrontmatter, WorkflowError } from '../step/step.ts';
 import { firstPiece } from '../piece/piece.ts';
 import { contentDigest, pathRefusals, type TreeFile } from '../archive/archive.ts';
@@ -362,7 +362,7 @@ function lookups({ agents, skills }: ExportFound) {
       if (dir === undefined) return undefined;
       if (dir instanceof Error) return { refused: dir.message };
       if (givenSkillOf(name)?.folder !== undefined || givenSkillOf(name)?.volume !== undefined) return { named: dir };
-      return isBuiltinPlace(dir) ? 'place' : isBuiltinSkill(dir) ? 'builtin' : { dir };
+      return isBuiltinSkill(dir) ? 'builtin' : { dir };
     },
   } satisfies Pick<Source, 'agent' | 'skill'>;
 }

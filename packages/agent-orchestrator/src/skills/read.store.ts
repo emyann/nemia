@@ -116,20 +116,11 @@ export function entriesOf(dir: string) {
   }
 }
 
-/** The folder of the package's builtin place skills (`place/<name>`), each a skill an agent may give where no root holds its name. */
-export const PLACE_SKILLS = path.join(import.meta.dirname, '..', '..', 'place');
-
 /**
  * The folder of Nemia's builtin skills, built into the package (`skills/`): each found by name, last, by a step whose agent gives it
- * and no root nor the place has its name (`skillsFor`), and offered on the board to copy into a person's library to change it.
+ * and no root has its name (`skillsFor`), and offered on the board to copy into a person's library to change it.
  */
 export const BUILTIN_SKILLS = path.join(import.meta.dirname, '..', '..', SKILLS_FOLDER);
-
-/**
- * Whether the skill folder `dir` is a builtin place skill of the package (`PLACE_SKILLS`).
- * @param dir A skill's folder.
- */
-export const isBuiltinPlace = (dir: string) => path.dirname(path.resolve(dir)) === path.resolve(PLACE_SKILLS);
 
 /**
  * Whether the skill folder `dir` is one of Nemia's builtin skills (`BUILTIN_SKILLS`).
@@ -447,16 +438,11 @@ function skillFoldersOf(dir: string) {
 }
 
 /**
- * The skills Nemia holds itself, found last where no root has the name: the place's (`PLACE_SKILLS`), then its builtin skills
- * (`BUILTIN_SKILLS`) whose name the place has not, each its folder or the refusal of a link in it: on the files and in the Skill door's
- * memory stand-in alike. The two share no name (`read.store.test.ts` holds them apart), so which comes first never decides.
+ * The skills Nemia holds itself, found last where no root has the name: its builtin skills (`BUILTIN_SKILLS`), each its folder or the
+ * refusal of a link in it: on the files and in the Skill door's memory stand-in alike.
  */
 export function packageSkillFolders() {
-  const place = skillFoldersOf(PLACE_SKILLS);
-  const named = new Set(place.map(([name]) => name));
-  return [...place, ...skillFoldersOf(BUILTIN_SKILLS).filter(([name]) => !named.has(name))] satisfies Array<
-    [string, string | WorkflowError]
-  >;
+  return skillFoldersOf(BUILTIN_SKILLS) satisfies Array<[string, string | WorkflowError]>;
 }
 
 /** The real path of `at`, or nothing where it cannot be reached. */
@@ -505,16 +491,16 @@ function folderSkill(written: string, given: { name: string; folder: string }, r
  * `<root>/skills/<name>`, holding a `SKILL.md` — or its refusal: a link in it that is not followed (`skillLinkRefusal`), rules that do
  * not read, or a name one repository has in both `workflows/skills/` and `.claude/skills/` as two folders. One folder under both, the
  * one a link to the other, is one skill, given from the first. The first root that has a name wins, and Nemia's own skills are found
- * last, where no root has the name: the place's (`PLACE_SKILLS`), then the builtin skills (`BUILTIN_SKILLS`). `at` answers a bare
+ * last, where no root has the name: the builtin skills (`BUILTIN_SKILLS`). `at` answers a bare
  * name from `all`, and a skill named with its folder (`givenSkillOf`) from that folder of the repository `places.repo` alone
  * (`folderSkill`), read when it is first asked and never by a walk: a bare name is never a nested folder's. The roots and the package's
- * two folders are named for the refusal of a name none has (`skillAt`).
+ * folder are named for the refusal of a name none has (`skillAt`).
  * @param workflowDir The workflow's folder, whose root is looked in first.
  * @param places The repository and the store's root, each looked in where given; a skill named with its folder is read from the repository.
  */
 export function skillsFor(workflowDir: string, places: Places = {}) {
   const roots = skillRootsOf(workflowDir, places);
-  const looked = [...roots.map(rootNamed), PLACE_SKILLS, BUILTIN_SKILLS];
+  const looked = [...roots.map(rootNamed), BUILTIN_SKILLS];
   const held = roots.map(heldBy);
   const all = rootSkills(roots, held, places);
   const nested = new Map<string, string | WorkflowError>();

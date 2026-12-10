@@ -93,6 +93,8 @@ const run = (root: string, args: string[], env: Record<string, string>) => {
       GITHUB_EVENT_NAME: '',
       BASE: '',
       HEAD_SHA: '',
+      GROUP_BASE: '',
+      GROUP_HEAD: '',
       BEFORE: '',
       GITHUB_SHA: '',
       LEG: '',
@@ -124,6 +126,15 @@ test('a push touching a dependency of the guards is due', () => {
   const { root, first } = planted();
   const after = commit(root, 'packages/lib/src/x.ts');
   assert.equal(guards(root, { GITHUB_EVENT_NAME: 'push', BEFORE: first, GITHUB_SHA: after }).output, 'due=true\n');
+});
+
+test('a merge group touching only a web source is not due the guards, and one touching a workflow is', () => {
+  const { root, first } = planted();
+  const web = commit(root, 'apps/web/src/x.tsx');
+  assert.equal(guards(root, { GITHUB_EVENT_NAME: 'merge_group', GROUP_BASE: first, GROUP_HEAD: web }).output, 'due=false\n');
+  const flow = commit(root, 'workflows/y.md');
+  assert.equal(guards(root, { GITHUB_EVENT_NAME: 'merge_group', GROUP_BASE: first, GROUP_HEAD: flow }).output, 'due=true\n');
+  assert.equal(guards(root, { GITHUB_EVENT_NAME: 'merge_group', GROUP_BASE: first }).output, 'due=true\n');
 });
 
 test('a pull request touching only a web source is not due the guards, and one touching a workflow is', () => {

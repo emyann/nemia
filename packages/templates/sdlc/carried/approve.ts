@@ -6,10 +6,11 @@
  * file it answers in (`WF_ANSWER`).
  *
  * A candidate is a file an implement step drew beside a file the repository's own checks compare against (a picture, a
- * snapshot), which the step may not write over. Review's closeout names each it approves, `approved[].candidate`, a path from the
- * workspace's root, at the closeout's top, as a command node reads it flat. The command is the factory's `approveCommand`, run through
- * the shell with each of those paths single-quoted after it, and run even where review named none, so a candidate left unnamed is refused by it. Where it exits
- * non-zero this exits 1: the node fails and the run waits on a person. Where it changes nothing, nothing is committed.
+ * snapshot), which the step may not write over. Review's closeout names each it approves, `approved[].candidate`, a path
+ * from the workspace's root, at the closeout's top, as a command node reads it flat. The command is the factory's
+ * `approveCommand`, run through the shell with each of those paths single-quoted after it, and run even where review named
+ * none, so a candidate left unnamed is refused by it. Where it exits non-zero this exits 1: the node fails and the run waits
+ * on a person. Where it changes nothing, nothing is committed.
  *
  * Where the command changed the tree, one commit holds the change, under the subject "Approve the candidates review named", the
  * paths in its body. With `--github true` the branch is then pushed by `pull-request.ts branch`, which sits beside this file,

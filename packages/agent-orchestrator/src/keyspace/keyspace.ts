@@ -9,7 +9,7 @@ import type { CompactTo, KeyspaceWrite, PointersHold, SchemaDueOf, WatchStartOf 
 export type { Held, PointerRefusal, WriteRefusal, WriteVerb } from '../../contracts/keyspace.contract.ts';
 
 /** The tables the keyspace holds besides Kine's, each a kind's rows written by one shared write (`tables.store.ts`). */
-export type TableName = 'files' | 'proposals';
+export type TableName = 'files' | 'proposals' | 'cards' | 'card_tries' | 'subscriptions' | 'deliveries' | 'catalogs';
 
 /**
  * A write of a key decided against the latest row it holds and the store's head.

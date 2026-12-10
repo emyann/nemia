@@ -17,7 +17,7 @@ import { story } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
 import { Effect, Layer } from 'effect';
 import { DEFAULT_SELECTORS, engine } from 'agent-orchestrator';
-import { recordText, subscriptionKey } from 'agent-orchestrator/testing';
+import { rowDoc } from 'agent-orchestrator/testing';
 import { appOf, liveOf } from '../src/app.ts';
 import { Engine } from '../src/store.ts';
 
@@ -51,7 +51,7 @@ async function asked(method: string, name: string, body?: unknown, headers: Reco
 
 /** The subscription `name`'s record as the store holds it, but when it was made; undefined where none is. */
 const held = (name: string) => {
-  const text = recordText(root, subscriptionKey(name));
+  const text = rowDoc(root, 'subscriptions', name);
   if (text === undefined) return undefined;
   const { createdAt: _made, ...rest } = JSON.parse(text) as Record<string, unknown>;
   return rest;

@@ -13,7 +13,8 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
- * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, each row
+ * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `cards`,
+ * `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and `card_files` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
  * which every write of both layouts moves, and the revision compacted up to). A write of a table adds a row to the change log
  * (`changes`), which a watch of the kind replays beside Kine's rows; the revision a kind moved at is in `kind_moves`, and a watch from
@@ -52,6 +53,51 @@ import {
 
 /** The largest record the keyspace holds, in bytes: 1.5 MiB, etcd's limit. */
 export const RECORD_CEILING = 1_572_864;
+
+/**
+ * The part of migration `0007_cards` that copies the latest live Kine row of each key under the prefixes of cards, tries, subscriptions,
+ * deliveries, catalogs and audit entries into their tables, then deletes those rows and the cards' pointers: values are copied as they are,
+ * and only JSON fields are extracted.
+ */
+const kindsMoved = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const moved = [
+    ['cards', '/registry/cards/', ', filed_at', ", COALESCE(json_extract(kv.value, '$.filedAt'), '')"],
+    ['card_tries', '/registry/cardtries/', '', ''],
+    ['subscriptions', '/registry/subscriptions/', '', ''],
+    ['deliveries', '/registry/deliveries/', '', ''],
+    ['catalogs', '/registry/catalogs/', '', ''],
+  ] as const;
+  for (const [table, prefix, columns, values] of moved) {
+    const past = `${prefix.slice(0, -1)}0`;
+    yield* sql.unsafe(
+      `INSERT INTO ${table} (namespace, name, revision, created_revision${columns}, doc)
+    SELECT '', substr(kv.name, ${prefix.length + 1}), kv.id, kv.create_revision${values}, CAST(kv.value AS TEXT)
+    FROM kine AS kv
+    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= ? AND mkv.name < ? GROUP BY mkv.name) AS maxkv
+    ON maxkv.id = kv.id
+    WHERE kv.deleted = 0`,
+      [prefix, past],
+    );
+  }
+  yield* sql`INSERT INTO card_files (card_namespace, card, namespace, file)
+    SELECT '', substr(kp.name, 17), substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1), substr(kp.target, 17 + instr(substr(kp.target, 17), '/'))
+    FROM kine_pointers AS kp
+    WHERE kp.name >= '/registry/cards/' AND kp.name < '/registry/cards0' AND kp.target >= '/registry/files/' AND kp.target < '/registry/files0'
+      AND EXISTS (SELECT 1 FROM cards AS c WHERE c.namespace = '' AND c.name = substr(kp.name, 17))
+      AND EXISTS (SELECT 1 FROM files AS f WHERE f.namespace = substr(kp.target, 17, instr(substr(kp.target, 17), '/') - 1)
+        AND f.name = substr(kp.target, 17 + instr(substr(kp.target, 17), '/')))`;
+  yield* sql`INSERT INTO audit_events (day, received_at, audit_id, username, doc)
+    SELECT substr(json_extract(kv.value, '$.requestReceivedTimestamp'), 1, 10), json_extract(kv.value, '$.requestReceivedTimestamp'),
+      json_extract(kv.value, '$.auditID'), COALESCE(json_extract(kv.value, '$.user.username'), ''), CAST(kv.value AS TEXT)
+    FROM kine AS kv
+    JOIN (SELECT MAX(mkv.id) AS id FROM kine AS mkv WHERE mkv.name >= '/registry/auditevents/' AND mkv.name < '/registry/auditevents0' GROUP BY mkv.name) AS maxkv
+    ON maxkv.id = kv.id
+    WHERE kv.deleted = 0 AND json_extract(kv.value, '$.requestReceivedTimestamp') IS NOT NULL AND json_extract(kv.value, '$.auditID') IS NOT NULL`;
+  yield* sql`DELETE FROM kine_pointers WHERE name >= '/registry/cards/' AND name < '/registry/cards0'`;
+  for (const prefix of ['cards', 'cardtries', 'subscriptions', 'deliveries', 'catalogs', 'auditevents'])
+    yield* sql.unsafe('DELETE FROM kine WHERE name >= ? AND name < ?', [`/registry/${prefix}/`, `/registry/${prefix}0`]);
+});
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
 export const KEYSPACE_MIGRATIONS = {
@@ -176,6 +222,65 @@ export const KEYSPACE_MIGRATIONS = {
 )`;
     yield* sql`INSERT INTO kind_moves (kind, revision) VALUES ('proposals', (SELECT head FROM store_revision))`;
   }),
+  '0007_cards': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`ALTER TABLE changes ADD COLUMN was TEXT`;
+    yield* sql.unsafe(`CREATE TABLE cards
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	filed_at TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`);
+    for (const table of ['card_tries', 'subscriptions', 'deliveries', 'catalogs'])
+      yield* sql.unsafe(`CREATE TABLE ${table}
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (namespace, name)
+)`);
+    yield* sql`CREATE TABLE card_files
+(
+	card_namespace TEXT NOT NULL DEFAULT '',
+	card TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	file TEXT NOT NULL,
+	PRIMARY KEY (card_namespace, card, namespace, file),
+	FOREIGN KEY (card_namespace, card) REFERENCES cards (namespace, name) ON DELETE CASCADE,
+	FOREIGN KEY (namespace, file) REFERENCES files (namespace, name)
+)`;
+    yield* sql`CREATE INDEX card_files_file_index ON card_files (namespace, file)`;
+    yield* sql`CREATE TABLE labels
+(
+	kind TEXT NOT NULL,
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	key TEXT NOT NULL,
+	value TEXT NOT NULL,
+	PRIMARY KEY (kind, namespace, name, key)
+)`;
+    yield* sql`CREATE INDEX labels_kind_key_value_index ON labels (kind, key, value)`;
+    yield* sql`CREATE TABLE audit_events
+(
+	day TEXT NOT NULL,
+	received_at TEXT NOT NULL,
+	audit_id TEXT NOT NULL,
+	username TEXT NOT NULL,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (received_at, audit_id)
+)`;
+    yield* sql`CREATE INDEX audit_events_day_index ON audit_events (day)`;
+    yield* sql`CREATE INDEX audit_events_username_index ON audit_events (username, day)`;
+    yield* kindsMoved;
+    for (const table of ['cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs'])
+      yield* sql`INSERT INTO kind_moves (kind, revision) VALUES (${table}, (SELECT head FROM store_revision))`;
+  }),
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */
@@ -243,6 +348,7 @@ type TableChange = {
   readonly revision: number;
   readonly createRevision: number;
   readonly deleted: boolean;
+  readonly was: string | null;
 };
 
 /** A kind's watch answer: the rows of its prefixes (each tagged by it) and the change log's rows after the revision, or why not. */
@@ -283,6 +389,8 @@ export type Keyspace = {
   ) => Effect.Effect<SinceKind>;
   /** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
   readonly tableRevisions: (table: TableName) => Effect.Effect<ReadonlyMap<string, number>>;
+  /** The highest revision of one row of `table`, live or in the change log (0 where neither holds it). */
+  readonly tableRevision: (table: TableName, namespace: string, name: string) => Effect.Effect<number>;
   /** Reads of the rows of the tables, outside a transaction. */
   readonly rows: Pick<KeyRows, 'all'>;
   readonly before: (revision: number, prefix: string) => Effect.Effect<ReadonlyMap<string, string>>;
@@ -569,8 +677,9 @@ const kindSince = (
         revision: number;
         created_revision: number;
         deleted: number;
+        was: string | null;
       }>(
-        `SELECT kind, namespace, name, revision, created_revision, deleted FROM changes
+        `SELECT kind, namespace, name, revision, created_revision, deleted, was FROM changes
                   WHERE revision > ? AND kind IN (${sources.tables.map(() => '?').join(', ')}) ORDER BY revision`,
         [start.replayAfter, ...sources.tables],
       );
@@ -582,9 +691,23 @@ const kindSince = (
           revision: row.revision,
           createRevision: row.created_revision,
           deleted: row.deleted !== 0,
+          was: row.was,
         });
     }
     return { changes, tableChanges, head } satisfies SinceKind;
+  });
+
+/** The highest revision of the row of `table` at (`namespace`, `name`), live or in the change log, 0 where neither holds it. */
+const revisionOfRow = (table: TableName, namespace: string, name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const live = yield* sql.unsafe<{ revision: number }>(`SELECT revision FROM ${table} WHERE namespace = ? AND name = ?`, [
+      namespace,
+      name,
+    ]);
+    const logged = yield* sql<{ revision: number | null }>`SELECT MAX(revision) AS revision FROM changes
+            WHERE kind = ${table} AND namespace = ${namespace} AND name = ${name}`;
+    return Math.max(live[0]?.revision ?? 0, logged[0]?.revision ?? 0);
   });
 
 /** The revision of each row of `table`, by `<namespace>/<name>`: the live rows, and the deleted ones the change log still holds. */
@@ -751,6 +874,7 @@ function keyspaceOver(client: Context.Context<SqlClient.SqlClient>) {
       ),
     sinceKind: (revision, sources, startOf) => Effect.orDie(inTxn(kindSince(revision, sources, startOf))),
     tableRevisions: (table) => read(revisionsOfTable(table)),
+    tableRevision: (table, namespace, name) => read(revisionOfRow(table, namespace, name)),
     rows: { all: (text, params) => Effect.withTracerEnabled(rowsOver(client).all(text, params), false) },
     before: (revision, prefix) => read(valuesBefore(revision, prefix)),
     compact: (windowMs, now) =>

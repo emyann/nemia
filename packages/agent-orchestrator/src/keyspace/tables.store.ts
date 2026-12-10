@@ -3,8 +3,9 @@
  * write, `tableWrite`, inside the transaction of the keyspace (`keyspace.store.ts`) on the same client, so one revision counter
  * (`store_revision`) serves both layouts. A write is decided by `keyspaceWrite` against the row's revision (a table keeps no tombstone: a
  * deleted row reads as none), its pointers by `pointersHold` (SQL foreign keys to `files` stand behind it), and it adds one row to the
- * change log (`changes`) that a watch of the kind replays. Rows are keyed by (`namespace`, `name`); a cluster-scoped row has the empty
- * namespace. The keyspace imports nothing of a kind: the doors own what a row's columns say.
+ * change log (`changes`) that a watch of the kind replays, with the row's `doc` as the write found it (`was`). Rows are keyed by
+ * (`namespace`, `name`); a cluster-scoped row has the empty namespace. The keyspace imports nothing of a kind: the doors own what a
+ * row's columns say.
  */
 import { Data, Effect } from 'effect';
 import { SqlClient } from 'effect/sql';
@@ -65,7 +66,10 @@ const filesAbsent = (namespace: string, names: readonly string[]) =>
     return absent;
   });
 
-/** The rows that name the File `name` of `namespace`: `proposals` rows by their columns, and Kine's records pointing to its key. */
+/**
+ * The rows that name the File `name` of `namespace`: `proposals` rows by their columns, the cards by `card_files`, and Kine's records
+ * pointing to its key.
+ */
 const filesReferrers = (namespace: string, name: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -73,7 +77,13 @@ const filesReferrers = (namespace: string, name: string) =>
       WHERE namespace = ${namespace} AND (objects_file = ${name} OR result_file = ${name}) ORDER BY name`;
     const pointers = yield* sql<{ readonly name: string }>`SELECT name FROM kine_pointers
       WHERE target = ${`/registry/files/${namespace}/${name}`} ORDER BY name`;
-    return [...proposals.map((row) => tableKeyOf('proposals', namespace, row.name)), ...pointers.map((row) => row.name)];
+    const cards = yield* sql<{ readonly card: string }>`SELECT card FROM card_files
+      WHERE namespace = ${namespace} AND file = ${name} ORDER BY card`;
+    return [
+      ...proposals.map((row) => tableKeyOf('proposals', namespace, row.name)),
+      ...cards.map((row) => tableKeyOf('cards', '', row.card)),
+      ...pointers.map((row) => row.name),
+    ];
   });
 
 /**
@@ -87,8 +97,8 @@ const filesReferrers = (namespace: string, name: string) =>
 export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: number) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql.unsafe<{ revision: number; created_revision: number }>(
-      `SELECT revision, created_revision FROM ${table} WHERE namespace = ? AND name = ?`,
+    const rows = yield* sql.unsafe<{ revision: number; created_revision: number; doc: string }>(
+      `SELECT revision, created_revision, doc FROM ${table} WHERE namespace = ? AND name = ?`,
       [write.namespace, write.name],
     );
     const row = rows[0];
@@ -127,8 +137,8 @@ export const tableWrite = (table: TableName, write: TableWriteOf, ceiling: numbe
         write.name,
       ]);
     else yield* sql.unsafe(`DELETE FROM ${table} WHERE namespace = ? AND name = ?`, [write.namespace, write.name]);
-    yield* sql`INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted)
-      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0})`;
+    yield* sql`INSERT INTO changes (revision, kind, namespace, name, created_revision, deleted, was)
+      VALUES (${w.revision}, ${table}, ${write.namespace}, ${write.name}, ${w.createRevision}, ${w.deleted ? 1 : 0}, ${write.verb === 'create' ? null : (row?.doc ?? null)})`;
     yield* sql`UPDATE store_revision SET head = ${w.revision}`;
     return { namespace: write.namespace, name: write.name, revision: w.revision, createRevision: w.createRevision } satisfies TableRowAt;
   });

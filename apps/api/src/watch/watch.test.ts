@@ -25,15 +25,17 @@ import { Beats } from '../layer.ts';
 import { WatchPage } from './watch.ts';
 import { until, type Waiter } from '../../test/waits.ts';
 import {
-  cardKey,
   compactedAt,
   definitionsIndexed,
   dropRecord,
   plantCard,
   plantRecord,
+  plantRow,
   runKey,
   runStatusKey,
   keepSteps,
+  dropCard,
+  dropRow,
 } from 'agent-orchestrator/testing';
 
 /** Waits for `ok`, read every 20 ms, said as `what` if it never comes. */
@@ -113,7 +115,7 @@ test('a watch of cards sends each as ADDED, then a BOOKMARK; then a card filed A
     await waitFor(t, () => changes(w.events, 'w-3').includes('ADDED'), "changes(w.events, 'w-3').includes('ADDED')");
     card('w-3', { team: 'docs' });
     await waitFor(t, () => changes(w.events, 'w-3').includes('MODIFIED'), "changes(w.events, 'w-3').includes('MODIFIED')");
-    dropRecord(root, cardKey('w-3'));
+    dropCard(root, 'w-3');
     await waitFor(t, () => changes(w.events, 'w-3').includes('DELETED'), "changes(w.events, 'w-3').includes('DELETED')");
     const deleted = w.events.find((e) => e.type === 'DELETED' && named(e) === 'w-3');
     assert.match(
@@ -135,7 +137,7 @@ test('a watch reads its list through every page: over more cards than a page hol
   const names = ['wp-1', 'wp-2', 'wp-3', 'wp-4', 'wp-5'];
   for (const name of names) card(name, { pages: 'yes' });
   t.onTestFinished(() => {
-    for (const name of names) dropRecord(root, cardKey(name));
+    for (const name of names) dropCard(root, name);
   });
   const w = await watch(t, '/api/namespaces/default/cards?watch=true&labelSelector=pages%3Dyes', paged.app);
   try {
@@ -157,9 +159,10 @@ test('a card tried arrives as MODIFIED at a higher resourceVersion, its record b
     const initial = await w.initial();
     const sent = initial.find((e) => named(e) === 'st-1');
     assert.ok(sent && sent.type !== 'BOOKMARK');
-    plantRecord(
+    plantRow(
       root,
-      '/registry/cardtries/st-1',
+      'card_tries',
+      'st-1',
       JSON.stringify({ at: '2026-11-05T10:00:00.000Z', text: '# st-1\n', repo: '/code/app', why: 'not offered', refused: true }),
     );
     await waitFor(t, () => changes(w.events, 'st-1').includes('MODIFIED'), 'st-1 MODIFIED once the tick has tried it');
@@ -171,7 +174,7 @@ test('a card tried arrives as MODIFIED at a higher resourceVersion, its record b
     );
   } finally {
     await w.stop();
-    dropRecord(root, '/registry/cardtries/st-1');
+    dropRow(root, 'card_tries', 'st-1');
   }
 });
 
@@ -201,8 +204,8 @@ test('a watch from the resourceVersion of a list sends the cards changed since a
     assert.match(bookmarks[0]?.object.metadata.resourceVersion ?? '', /^[0-9]+$/, 'a BOOKMARK says the head');
   } finally {
     await w.stop();
-    dropRecord(root, cardKey('rv-1'));
-    dropRecord(root, cardKey('rv-2'));
+    dropCard(root, 'rv-1');
+    dropCard(root, 'rv-2');
   }
 });
 
@@ -238,7 +241,7 @@ test('a resourceVersion of a watch past the head is refused 400, one that is no 
   const expired = await app.request(url('0'));
   assert.equal(expired.status, 410, 'a revision older than what compaction kept');
   assert.equal(typeof ((await expired.json()) as { error: unknown }).error, 'string');
-  dropRecord(root, cardKey('gone-1'));
+  dropCard(root, 'gone-1');
 });
 
 test('a labelSelector keeps its cards on every read, and a card relabelled out of it arrives as DELETED', async (t) => {
@@ -264,9 +267,9 @@ test('a watch resumed from a revision sends DELETED for a card its selector held
   card('rd-1', { team: 'core' });
   card('rd-2', { team: 'infra' });
   const at = await headOfCards();
-  dropRecord(root, cardKey('rd-1'));
-  dropRecord(root, cardKey('rd-2'));
-  t.onTestFinished(() => dropRecord(root, cardKey('rd-1')));
+  dropCard(root, 'rd-1');
+  dropCard(root, 'rd-2');
+  t.onTestFinished(() => dropCard(root, 'rd-1'));
   const w = await watch(t, `/api/namespaces/default/cards?watch=true&resourceVersion=${at}&labelSelector=team%3Dcore`);
   try {
     const initial = await w.initial();
@@ -284,7 +287,7 @@ test('a watch resumed from a revision sends DELETED for a card relabelled out of
   card('rl-1', { team: 'core' });
   const at = await headOfCards();
   card('rl-1', { team: 'infra' });
-  t.onTestFinished(() => dropRecord(root, cardKey('rl-1')));
+  t.onTestFinished(() => dropCard(root, 'rl-1'));
   const w = await watch(t, `/api/namespaces/default/cards?watch=true&resourceVersion=${at}&labelSelector=team%3Dcore`);
   try {
     const initial = await w.initial();

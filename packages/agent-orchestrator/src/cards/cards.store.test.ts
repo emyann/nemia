@@ -14,6 +14,8 @@ import { aCard, CARD_WALKS } from '../../test/card-walks.ts';
 import { CardDoor, cardDoorAt, cardNameAt } from './cards.store.ts';
 import { CardName } from '../inbox/inbox.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
+import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
+import { FILE_ID_PREFIX } from 'objects';
 
 for (const [name, body] of walksOn(CARD_WALKS, () => {
   const root = scratch('wf-card-door-');
@@ -123,4 +125,47 @@ test('the default door reads the keyspace at the store root the program is given
     ['an-idea.md'],
   );
   assert.deepEqual(act(list), { refused: 'Invalid' });
+});
+
+test('a card file that names a File is imported with its `card_files` row, and the File is refused its delete while the card stands', async () => {
+  const { root, door, inbox } = store();
+  const id = `${FILE_ID_PREFIX}${'a'.repeat(32)}`;
+  const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+  const file = (verb: 'create' | 'delete') =>
+    keyspace.within((tx) =>
+      tx.put('files', {
+        verb,
+        namespace: 'acme',
+        name: id,
+        expected: null,
+        columns: { digest: 'd', size: 1, created_at: '', doc: '{}' },
+        files: [],
+      }),
+    );
+  await Effect.runPromise(file('create'));
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, 'with-file.md'), `look at ${id}\n`);
+  assert.deepEqual(
+    done(door.cards.entries()).map((e) => e.file),
+    ['with-file.md'],
+  );
+  const rows = await Effect.runPromise(
+    keyspace.rows.all<{ readonly card: string; readonly file: string }>('SELECT card, file FROM card_files', []),
+  );
+  assert.deepEqual(
+    rows.map((r) => [r.card, r.file]),
+    [['with-file', id]],
+  );
+  const refused = await Effect.runPromise(Effect.flip(file('delete')));
+  assert.equal(refused.refusal, 'referenced');
+  assert.equal(done(door.cards.drop(nameOf('with-file'))), true);
+  await Effect.runPromise(file('delete'));
+});
+
+test('a card the store of before indexed no labels of is indexed from its text when a list asks, and selected after', async () => {
+  const { root, door } = store();
+  done(door.cards.add(nameOf('a-1'), '---\nlabels: { team: core }\n---\nDo a-1.\n'));
+  const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
+  await Effect.runPromise(keyspace.within((tx) => tx.rows.run('DELETE FROM labels')));
+  assert.deepEqual([...done(door.cards.selected([[{ key: 'team', op: '=', value: 'core' }]], undefined))], ['a-1']);
 });

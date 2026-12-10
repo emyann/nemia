@@ -272,9 +272,9 @@ line of the feed. `--json` prints each line whole with its cursor; `-l` keeps th
 person.
 
 **Subscriptions** are the feed said to a long-lived task: `nemia apply -f subscription.yaml` (`src/subscription/subscription.verb.ts`,
-also `POST /api/subscriptions/:name`) puts a record at `/registry/subscriptions/<name>` of the keyspace, the person's, and the daemon's deliverer (`subscriptionController`
+also `POST /api/subscriptions/:name`) puts a row in the keyspace's `subscriptions` table, the person's, and the daemon's deliverer (`subscriptionController`
 in `src/controller/subscription.verb.ts`, forked by `up`; its read is `subscriptionsOnce` in `src/subscription/deliver.verb.ts`) follows the feed for each, writing where it is beside it
-(`/registry/deliveries/<name>`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
+(a row of `deliveries`, its one writer, stamped with the subscription it is for). A subscription's filter is a list of selectors in the same grammar `nemia
 watch -l` reads (`-l`, its `selectors`; the default `waits=person`), and the lines one of them takes in one read of the feed are said
 to the task at once, in one message through the runtime's `say`, the routine lines riding them as a digest; with no wake, the digest is
 said after `digestEvery` minutes. A record written before the selectors, which held a list of wake words, is converted to selectors on
@@ -483,8 +483,8 @@ kept saying a harness's word for good (`HARNESS_KEPT`, rule 4) are no debt and d
 Nothing here moves until its own card; a change elsewhere does not move it on the side.
 
 **The record of writes.** The api records every write it takes, once, at its door past the caller gate (`apps/api/src/audit`), and hands it
-to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the `auditevents` records, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
-append-only record in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
+to the orchestrator's audit door (`packages/agent-orchestrator/src/audit`), the one writer of the rows of the `audit_events` table, kept in a keyspace file of their own (`db/audit.db`) so that no write moves the revision the store's objects are served at: a day-keyed,
+append-only record, plain rows with no revision and no change log (nothing compacts that file and nothing watches it) in the shape of Kubernetes' audit Event, swept after 30 days by the tick. `GET /api/auditevents` filters it by user and
 time; `nemia audit` and the board's Audit log read it. Each entry carries the command that takes the write back where one exists
 (`writeTakeBack`); no new take-back is built for it.
 
@@ -507,8 +507,8 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
 | program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
-| nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
-| subscription | Subscriptions | each one's delivery cursor and the words said to its task | `/registry/subscriptions/` | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
+| nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, the `subscriptions` table | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
+| subscription | Subscriptions | each one's delivery cursor and the words said to its task | the `subscriptions` table | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 
 Beside them, in other layers: the runtime's own loop over tasks (`reconcile` and `settleTask`, `packages/agent-runtime/src/core/engine/engine.ts`), and sdlc's two Programs (`packages/templates/sdlc/programs/ci-watch` and `programs/land`), which the program controller runs and which write the conditions `ci`, `base-ci`, `turn` and `landed`.
 
@@ -617,8 +617,8 @@ once by the kind's import (`FACTORY_FILES`) and moved under `<root>/imported/`. 
 
 **The Card door.** A card of the inbox, and the tick's tries of a queued one, are read and written through `CardDoor`
 (`packages/agent-orchestrator/src/cards/cards.store.ts`), rooted as the Factory door is: two layers built the one way (`cardDoorOver`),
-records of the keyspace (`cardRecords`, `/registry/cards/<name>`, the card's text whole, so a card keeps a person's bytes, and
-`/registry/cardtries/<name>`, a card pointing to each File it names, which the File prune reads) and a memory
+rows of the keyspace's tables (`cardRecords`: `cards`, the card's text whole, so a card keeps a person's bytes, with a `card_files` row for each File it names,
+which the File prune and the File's delete read, and `card_tries`) and a memory
 stand-in (`cardDoorMemory`, `src/cards/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/card-walks.ts`). A card's
 name is checked as `CardName.OnCreate` checks it, its text read as a card by `parseInboxCard` — the reader the model's `Card` says holds
 its invariants — a name taken is `Conflict` (a create refused `exists`, so `nemia inbox add` draws another), a card written back that is not there
@@ -685,8 +685,8 @@ the testing entry (`agent-orchestrator/testing`, `packages/agent-orchestrator/te
 
 **The Subscription door.** A subscription, and its deliverer's file beside it, are read and written through `SubscriptionDoor`
 (`packages/agent-orchestrator/src/subscription/subscription.store.ts`), by `SubscriptionName`, rooted as the Factory door is: two layers
-built the one way (`subscriptionDoorOver`), records of the keyspace (`subscriptionRecords`, `/registry/subscriptions/<name>` and
-`/registry/deliveries/<name>`, the former `wake` key still read; the files of before, `subscriptions/<name>.json` and
+built the one way (`subscriptionDoorOver`), rows of the keyspace's tables (`subscriptionRecords`: `subscriptions` and
+`deliveries`, the former `wake` key still read; the files of before, `subscriptions/<name>.json` and
 `<name>.state.json`, imported once by `SUBSCRIPTION_FILES` and moved under `<root>/imported/`) and a memory stand-in (`subscriptionDoorMemory`,
 `src/subscription/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/subscription-walks.ts`). A subscription is put
 once, checked by `SubscriptionName.OnCreate` and the model's `Subscription` — a name taken is `Conflict` (a create refused `exists`), one dropped

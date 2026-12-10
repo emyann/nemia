@@ -118,19 +118,40 @@ test('REFUSED dangling: a proposal that names a File the store does not hold is 
   await close();
 });
 
-test('REFUSED referenced: the delete of a File a proposal names, and of one a record of Kine points to', async () => {
+test("REFUSED referenced: the delete of a File a proposal names, and of one a card's `card_files` row names", async () => {
   const { keyspace, close } = await opened();
   await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_a'))));
   await Effect.runPromise(keyspace.within((tx) => tx.put('files', aFile('file_b'))));
   await Effect.runPromise(keyspace.within((tx) => tx.put('proposals', aProposal('p-aaaaa', ['file_a']))));
   await Effect.runPromise(
-    keyspace.write('/registry/cards/c', { verb: 'create', expected: null, value: 'c', points: ['/registry/files/acme/file_b'] }),
+    keyspace.within((tx) =>
+      Effect.gen(function* () {
+        yield* tx.put('cards', {
+          verb: 'create',
+          namespace: '',
+          name: 'c',
+          expected: null,
+          columns: { filed_at: '', doc: '{}' },
+          files: [],
+        });
+        yield* tx.rows.run("INSERT INTO card_files (card_namespace, card, namespace, file) VALUES ('', 'c', 'acme', 'file_b')");
+      }),
+    ),
   );
   const del = (name: string) => keyspace.within((tx) => tx.put('files', aFile(name, 'delete')));
   assert.deepEqual(await answered(del('file_a')), { refused: 'referenced', pointer: '/registry/proposals/acme/p-aaaaa' });
   assert.deepEqual(await answered(del('file_b')), { refused: 'referenced', pointer: '/registry/cards/c' });
   await Effect.runPromise(keyspace.within((tx) => tx.put('proposals', aProposal('p-aaaaa', [], 'delete'))));
   await Effect.runPromise(del('file_a'));
+  await Effect.runPromise(
+    keyspace.within((tx) => tx.put('cards', { verb: 'delete', namespace: '', name: 'c', expected: null, columns: {}, files: [] })),
+  );
+  await Effect.runPromise(del('file_b'));
+  assert.deepEqual(
+    await Effect.runPromise(keyspace.rows.all('SELECT card FROM card_files', [])),
+    [],
+    'a card removed takes its rows with it',
+  );
   await close();
 });
 
@@ -158,7 +179,15 @@ test('a watch of a kind from before its move is gone, from the move on it replay
   assert.deepEqual(since, {
     changes: [],
     tableChanges: [
-      { table: 'files', namespace: 'acme', name: 'file_a', revision: made.revision, createRevision: made.revision, deleted: false },
+      {
+        table: 'files',
+        namespace: 'acme',
+        name: 'file_a',
+        revision: made.revision,
+        createRevision: made.revision,
+        deleted: false,
+        was: null,
+      },
     ],
     head: 2,
   });

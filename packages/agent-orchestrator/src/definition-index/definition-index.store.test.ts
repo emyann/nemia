@@ -92,16 +92,20 @@ test('a writer that names the revision it read is refused Conflict where a hand 
   assert.equal(refused._tag, 'Conflict');
 });
 
-test("a catalog's record moves the revision of every skill, a catalog removed by its tombstone's, and no agent's", async () => {
+test("a catalog's record moves the revision of every skill, a catalog removed by the revision of its removal,, and no agent's", async () => {
   const s = await swept();
   const skill = () => s.run(definitionRevisionNow('Skill', undefined, 'tidy'));
   const agent = () => s.run(definitionRevisionNow('Agent', undefined, 'coder'));
   const [skillBefore, agentBefore] = [await skill(), await agent()];
   const keyspace = await s.keyspace();
-  const made = await Effect.runPromise(keyspace.write('/registry/catalogs/c', { verb: 'create', expected: null, value: '{}' }));
+  const catalog = (verb: 'create' | 'delete', expected: number | null) =>
+    Effect.runPromise(
+      keyspace.within((tx) => tx.put('catalogs', { verb, namespace: '', name: 'c', expected, columns: { doc: '{}' }, files: [] })),
+    );
+  const made = await catalog('create', null);
   assert.equal(await skill(), made.revision, 'a catalog written is the revision the skill stands at');
   assert.ok(made.revision > skillBefore);
   assert.equal(await agent(), agentBefore, 'an agent reads no catalog');
-  const gone = await Effect.runPromise(keyspace.write('/registry/catalogs/c', { verb: 'delete', expected: made.revision, value: '' }));
-  assert.equal(await skill(), gone.revision, 'a catalog removed moves the skill again, by its tombstone, so its revision never falls');
+  const gone = await catalog('delete', made.revision);
+  assert.equal(await skill(), gone.revision, 'a catalog removed moves the skill again, by its logged removal, so its revision never falls');
 });

@@ -375,7 +375,12 @@ function unmigrated(file: string, first: number) {
     4: ['store_revision', 'changes', 'kind_moves'],
     5: ['files'],
     6: ['proposal_objects', 'proposals'],
+    7: ['labels', 'card_files', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs', 'audit_events'],
   };
+  if (first >= 4 && first < 7) {
+    raw(file, 'ALTER TABLE changes DROP COLUMN was');
+    raw(file, "DELETE FROM kind_moves WHERE kind IN ('cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs')");
+  }
   for (const [id, tables] of Object.entries(made).reverse())
     if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);
   if (first < 3) raw(file, 'DROP TABLE IF EXISTS sweeps');
@@ -470,9 +475,95 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     );
     assert.deepEqual(
       raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
-      ['files', 'proposals'],
+      ['card_tries', 'cards', 'catalogs', 'deliveries', 'files', 'proposals', 'subscriptions'],
     );
     await Effect.runPromise(Scope.close(again, Exit.void));
+  });
+
+  test('a file at the Files and proposals migration is given cards, tries, subscriptions, deliveries, catalogs and audit entries as rows, every revision kept', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    unmigrated(file, 6);
+    raw(file, 'UPDATE store_revision SET head = 20');
+    raw(
+      file,
+      "INSERT INTO files (namespace, name, revision, created_revision, digest, size, created_at, doc) VALUES ('acme', 'file_a', 2, 2, 'd', 1, '', '{}')",
+    );
+    const entry = JSON.stringify({ auditID: 'a1', requestReceivedTimestamp: '2026-12-01T10:00:00.000Z', user: { username: 'alice' } });
+    const kine = (id: number, name: string, value: string, createRevision: number, prev = 0, deleted = 0) =>
+      raw(
+        file,
+        `INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (${id}, '${name}', ${prev === 0 ? 1 : 0}, ${deleted}, ${createRevision}, ${prev}, 0, '${value}', '')`,
+      );
+    kine(3, '/registry/cards/one', '{"text":"a","filedAt":"2026-12-01T00:00:00.000Z"}', 3);
+    kine(5, '/registry/cards/one', '{"text":"b","filedAt":"2026-12-01T00:00:00.000Z"}', 3, 3);
+    kine(6, '/registry/cards/gone', '{"text":"c","filedAt":"x"}', 6);
+    kine(8, '/registry/cards/gone', '', 6, 6, 1);
+    kine(9, '/registry/cardtries/one', '{"at":"t"}', 9);
+    kine(10, '/registry/subscriptions/mill', '{"task":"t"}', 10);
+    kine(11, '/registry/deliveries/mill', '{"cursor":1}', 11);
+    kine(12, '/registry/catalogs/box', '{"since":"s"}', 12);
+    kine(13, '/registry/auditevents/2026-12-01/2026-12-01T10:00:00.000Z-a1', entry, 13);
+    kine(14, '/registry/t/kept', 'k', 14);
+    raw(file, "INSERT INTO kine_pointers (name, target) VALUES ('/registry/cards/one', '/registry/files/acme/file_a')");
+    const again = Scope.makeUnsafe();
+    const reopened = await Effect.runPromise(keyspaceIn(file, again));
+    const at = (table: string) =>
+      raw(file, `SELECT namespace, name, revision, created_revision FROM ${table} ORDER BY name`).map((r) => ({ ...r }));
+    assert.deepEqual(at('cards'), [{ namespace: '', name: 'one', revision: 5, created_revision: 3 }]);
+    assert.deepEqual(
+      raw(file, 'SELECT filed_at FROM cards').map((r) => r.filed_at),
+      ['2026-12-01T00:00:00.000Z'],
+    );
+    assert.deepEqual(at('card_tries'), [{ namespace: '', name: 'one', revision: 9, created_revision: 9 }]);
+    assert.deepEqual(at('subscriptions'), [{ namespace: '', name: 'mill', revision: 10, created_revision: 10 }]);
+    assert.deepEqual(at('deliveries'), [{ namespace: '', name: 'mill', revision: 11, created_revision: 11 }]);
+    assert.deepEqual(at('catalogs'), [{ namespace: '', name: 'box', revision: 12, created_revision: 12 }]);
+    assert.deepEqual(
+      raw(file, 'SELECT card, namespace, file FROM card_files').map((r) => ({ ...r })),
+      [{ card: 'one', namespace: 'acme', file: 'file_a' }],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT day, received_at, audit_id, username FROM audit_events').map((r) => ({ ...r })),
+      [{ day: '2026-12-01', received_at: '2026-12-01T10:00:00.000Z', audit_id: 'a1', username: 'alice' }],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT name FROM kine ORDER BY id').map((r) => r.name),
+      ['/registry/t/kept'],
+      'nothing of the six prefixes is left in Kine, and the other keys are untouched',
+    );
+    assert.deepEqual(raw(file, 'SELECT name FROM kine_pointers'), []);
+    assert.deepEqual(
+      raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
+      ['card_tries', 'cards', 'catalogs', 'deliveries', 'files', 'proposals', 'subscriptions'],
+    );
+    assert.equal(await Effect.runPromise(reopened.head), 20);
+    await Effect.runPromise(Scope.close(again, Exit.void));
+  });
+
+  test('a change of a table logs the doc the write found: none for a create, the replaced doc for an update, the removed doc for a delete', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    const ks = await Effect.runPromise(keyspaceIn(file, scope));
+    const put = (verb: 'create' | 'update' | 'delete', doc: string) =>
+      Effect.runPromise(
+        ks.within((tx) => tx.put('catalogs', { verb, namespace: '', name: 'c', expected: null, columns: { doc }, files: [] })),
+      );
+    await put('create', 'one');
+    await put('update', 'two');
+    await put('delete', '');
+    assert.deepEqual(
+      raw(file, 'SELECT deleted, was FROM changes ORDER BY revision').map((r) => ({ ...r })),
+      [
+        { deleted: 0, was: null },
+        { deleted: 0, was: 'one' },
+        { deleted: 1, was: 'two' },
+      ],
+    );
+    assert.equal(await Effect.runPromise(ks.tableRevision('catalogs', '', 'c')), 3, 'a row removed is at the revision that removed it');
+    await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 
   test('REFUSED: a file a newer release wrote is Invalid, and its records and migrations are left as they were', async () => {

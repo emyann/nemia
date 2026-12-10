@@ -20,9 +20,6 @@ export const ASKS_PREFIX = '/registry/asks/';
 /** Where every run's observed status is: a status's key is its run's id beneath it, written by the daemon's pass alone. */
 export const RUNSTATUS_PREFIX = '/registry/runstatus/';
 
-/** Where the writes the api took are recorded, a day's under its date (`audit.store.ts`): no loop is woken by one. */
-export const AUDITEVENTS_PREFIX = '/registry/auditevents/';
-
 /** Where every finished run's stats record is: a record's key is its run's id beneath it (`run-stats.store.ts`). */
 export const RUNSTATS_PREFIX = '/registry/runstats/';
 

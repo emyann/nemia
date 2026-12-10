@@ -22,7 +22,7 @@ import { stepFiles } from '../folder/folder.ts';
 import { workflowsIn } from '../folder/folder.store.ts';
 import { workflowVersion } from '../folder/version.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
-import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable, WATCHED_KINDS } from '../list-watch/index.ts';
+import { DEFINITIONS_PREFIX, REPO_SCOPE, revisionTable, sourceId, WATCHED_KINDS } from '../list-watch/index.ts';
 import { Conflict } from '../refusal/refusal.ts';
 import { recordDue } from '../observed/observed.ts';
 import { indexedRevision } from './definition-index.ts';
@@ -344,7 +344,10 @@ export const definitionRevisionsNow = Effect.fn('definitionRevisionsNow')(functi
   const { head, held } = yield* definitionsNumbered(withFactoryWords);
   const tables = new Map<string, ReadonlyMap<string, number>>([[DEFINITIONS_PREFIX, held]]);
   const keyspace = yield* keyspaceAt(keyspaceFile(yield* StoreRoot)).pipe(Effect.orDie);
-  for (const { prefix } of WATCHED_KINDS.Skill) if (prefix !== DEFINITIONS_PREFIX) tables.set(prefix, yield* keyspace.touched(prefix));
+  for (const source of WATCHED_KINDS.Skill) {
+    if (!('prefix' in source)) tables.set(sourceId(source), yield* keyspace.tableRevisions(source.table));
+    else if (source.prefix !== DEFINITIONS_PREFIX) tables.set(source.prefix, yield* keyspace.touched(source.prefix));
+  }
   const kinds = {
     Agent: revisionTable('Agent', tables),
     Skill: revisionTable('Skill', tables),

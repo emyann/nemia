@@ -31,17 +31,18 @@ const UNPRINTED: readonly RegExp[] = [/^engine\/quiet\//, /^feed\.jsonl$/, /^db\
 /** The orchestrator's keyspace, by its path in the store: printed by its live records, not its bytes. */
 const KEYSPACE = 'db/state.db';
 
-/** The rows of the keyspace's tables of the kinds that moved out of Kine's (`files`, `proposals`), none where a file is of before them. */
+/** The tables of the keyspace of the kinds that moved out of Kine's, each a name the printer reads the rows of (all have a `doc`). */
+const TABLES = ['files', 'proposals', 'cards', 'card_tries', 'subscriptions', 'deliveries', 'catalogs'] as const;
+
+/** The rows of the keyspace's tables of the kinds that moved out of Kine's, by table; a table a file of before them lacks has none. */
 function tablesHeld(db: DatabaseSync) {
-  try {
-    return db
-      .prepare(
-        "SELECT 'files' AS kind, namespace, name, doc FROM files UNION ALL SELECT 'proposals', namespace, name, doc FROM proposals ORDER BY 1, 2, 3",
-      )
-      .all();
-  } catch {
-    return [];
-  }
+  return TABLES.flatMap((table) => {
+    try {
+      return db.prepare(`SELECT '${table}' AS kind, namespace, name, doc FROM ${table} ORDER BY 2, 3`).all();
+    } catch {
+      return [];
+    }
+  });
 }
 
 /**

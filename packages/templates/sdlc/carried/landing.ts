@@ -152,14 +152,14 @@ export function pushedPast(pr: Pr, named: readonly Branch[]) {
 
 /**
  * The CI context `check` at `pr`'s head, read as it is now by the latest run of each check: green where every check of it passed or none
- * is declared there, pending where none is reported or over yet, red where one is over and did not pass; and the words that say what was
- * read.
+ * is declared there, pending where none is reported or over yet, red where one is over and did not pass; the words that say what was
+ * read; and whether a red is only cancelled, which CI runs again rather than the change answers.
  * @param pr The pull request.
  * @param check The CI context's name (`ciCheck`).
  */
 export function ciAt(pr: Pr, check: string) {
   const at = pr.headRefOid.slice(0, 12);
-  const said = (ci: HeadCi, words: string) => ({ ci, words });
+  const said = (ci: HeadCi, words: string, cancelled = false) => ({ ci, words, cancelled });
   if (!ciAtCommit(pr.headRefOid, pr.baseRefName))
     return said('green', `${at} declares no CI workflow, nor does its base: no context was waited on`);
   const text = gh('pr', 'view', String(pr.number), '--json', 'statusCheckRollup');
@@ -172,6 +172,7 @@ export function ciAt(pr: Pr, check: string) {
     return said(
       'red',
       `\`${check}\` for #${pr.number} is ${red.map((entry) => verdict(entry).toLowerCase() || 'without a verdict').join(', ')} at ${at}`,
+      red.every((entry) => verdict(entry) === 'CANCELLED'),
     );
   if (unpassed.length)
     return said(

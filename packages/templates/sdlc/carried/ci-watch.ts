@@ -32,6 +32,12 @@
  * address, never the log lines, which the engineer reads through the GitHub server. A repository whose head and base declare no CI
  * workflow is written `True` within one pass, saying the local check judged it.
  *
+ * Each `False` says who unblocks it (`nemia condition --unblock`): `retry` where it is the change's own — a red its log calls the
+ * change's or a re-run did not clear, a conflict the step's session merges its base over — on a step with a workspace; `person` where no
+ * try mends it — the same on a step with none (the land step, a wait node), a merge left unfinished in the worktree, a refresh refused
+ * for anything but a path left unmerged, a red merge already on the base; `recheck` where CI is due again — a re-run due that GitHub
+ * refused, a merge commit cancelled whose base's tip is red.
+ *
  * It imports `ci-log.ts`, `ci-write.ts`, `follow.ts`, `pace.ts`, `refresh.ts`, `rerun.ts` and `exec.ts`, beside it: the run freezes the
  * carried folder whole.
  */
@@ -61,7 +67,7 @@ import { type Act, type Ci, type HeadRead, type MergeRead, type Red, conditionDu
 import { Refusal, run, seconds } from './exec.ts';
 import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
-import { lacksBase, refresh } from './refresh.ts';
+import { Unmerged, lacksBase, refresh } from './refresh.ts';
 import { attemptOfRun, jobIdOf, judgedRed, redJobsOf, rerunOnce, runIdOf, toldSaid } from './rerun.ts';
 
 /** A check run or a status context as `gh pr list --json statusCheckRollup` gives one, and as REST's are mapped to (`entriesAt`). */
@@ -110,8 +116,20 @@ type Given = { refresh: string; derives: string; install: string };
 /** The folder the program started in, which a pass returns to after a refresh moved into a step's workspace. */
 const HOME = process.cwd();
 
-/** What the watcher writes of a condition: its status and the words with it. */
-type Written = { status: 'True' | 'False' | 'Unknown'; message: string };
+/**
+ * Who unblocks a False, written with it (`nemia condition --unblock`): `recheck`, CI is due again, so the check is run again; `retry`, the
+ * change failed it, so the step is tried again; `person`, no step can mend it.
+ */
+type Unblock = 'recheck' | 'retry' | 'person';
+
+/** What the watcher writes of a condition: its status and the words with it, and with a False who unblocks it. */
+type Written = { status: 'True' | 'Unknown'; message: string } | { status: 'False'; message: string; unblock: Unblock };
+
+/**
+ * Who unblocks a False that is the change's own on `step`: its session, tried again, where it has a workspace; a person where it has none
+ * (the land step, a wait node no try mends).
+ */
+const ownsOf = (step: ServedStep) => (step.workspace === null ? ('person' as const) : ('retry' as const)) satisfies Unblock;
 
 /** How many seconds a run GitHub queued at a head waits, never started, before it is dispatched; `WF_CI_STUCK_SECONDS` sets it. */
 const STUCK_SECONDS = 900;
@@ -543,7 +561,7 @@ function refreshed(a: Asked, pr: Pr, given: Given) {
       };
     } catch (err) {
       if (!(err instanceof Refusal)) throw err;
-      return { status: 'False' as const, message: err.message };
+      return { status: 'False' as const, message: err.message, unblock: err instanceof Unmerged ? ownsOf(a.step) : ('person' as const) };
     }
   } finally {
     process.chdir(HOME);
@@ -581,7 +599,7 @@ function judgeHead(a: Asked, served: ServedStepCheck, check: string, due: boolea
   if (pull === 'merged') return first === 'pass' ? { status: 'True' as const, message: `#${pr.number} is merged: ${pr.url}` } : undefined;
   if (first === 'nothing') return undefined;
   if (first === 'refresh') return refreshed(a, pr, given);
-  if (first === 'refuse') return { status: 'False' as const, message: conflictSaid(pr, check) };
+  if (first === 'refuse') return { status: 'False' as const, message: conflictSaid(pr, check), unblock: ownsOf(a.step) };
   const read = readCi(a, pr, check, served);
   const act = headWrite({ ...base, ci: read.ci, red: read.red.red, stuck: read.stuck });
   const head = `\`${check}\` at ${short(pr.headRefOid)} of #${pr.number}`;
@@ -627,18 +645,21 @@ function headSaid(a: Asked, act: Act, r: HeadReading) {
   }
   if (act === 'rerun') {
     const again = rerunOnce(r.ourEntries, a.cwd);
-    if (!again?.runs.length) return falsely(a, r, again?.lines ?? []);
+    if (!again?.runs.length) return falsely(a, r, again?.lines ?? [], 'recheck');
     const done = `${r.head} was red, and the failed jobs of run ${again.runs.join(', ')} were re-run once:`;
     return { status: 'Unknown' as const, message: [done, r.red.line, ...again.lines].join('\n') };
   }
-  if (act === 'refuse') return falsely(a, r, []);
+  if (act === 'refuse') return falsely(a, r, [], ownsOf(a.step));
   if (act === 'wait' && !((r.served.condition?.message ?? '').includes(REFUSED_DISPATCH) && r.ci === 'absent'))
     return { status: 'Unknown' as const, message: headWaitSaid(r) };
   return undefined;
 }
 
-/** A red head written `False`: what it says, where the base is red too, the failing jobs and the Actions address. */
-function falsely(a: Asked, r: HeadReading, rerun: string[]) {
+/**
+ * A red head written `False`: what it says, where the base is red too, the failing jobs and the Actions address, and `unblock`: a
+ * recheck where the re-run due could not be made, else the change's own.
+ */
+function falsely(a: Asked, r: HeadReading, rerun: string[], unblock: Unblock) {
   const { pr, ourEntries, entries, red, check } = r;
   const failed = entries.filter((entry) => !pending(entry) && verdict(entry) !== PASSED).flatMap((entry) => jobsFailing(a.cwd, entry));
   return {
@@ -652,6 +673,7 @@ function falsely(a: Asked, r: HeadReading, rerun: string[]) {
       '  The jobs that did not pass (read why through the GitHub server: `actions_list`, `get_job_logs`):',
       ...listing(failed),
     ].join('\n'),
+    unblock,
   };
 }
 
@@ -786,14 +808,22 @@ function mergeSaid(a: Asked, act: Act, r: MergeReading) {
     const again = rerunOnce(ours, a.cwd);
     if (again?.runs.length)
       return { status: 'Unknown' as const, message: `${at} was red, and the failed jobs of run ${again.runs.join(', ')} were re-run once` };
-    return { status: 'False' as const, message: [...reddened(l, oid, entries, undefined, again?.lines ?? [], false), retry].join('\n') };
+    return {
+      status: 'False' as const,
+      message: [...reddened(l, oid, entries, undefined, again?.lines ?? [], false), retry].join('\n'),
+      unblock: 'recheck' as const,
+    };
   }
   if (act === 'refuse') {
     const refused =
       r.ci === 'superseded'
         ? reddened(l, tip.sha ?? oid, tip.entries ?? [], noVerdict(ours))
         : reddened(l, oid, entries, undefined, [], true);
-    return { status: 'False' as const, message: [...refused, retry].join('\n') };
+    return {
+      status: 'False' as const,
+      message: [...refused, retry].join('\n'),
+      unblock: r.ci === 'superseded' ? ('recheck' as const) : ('person' as const),
+    };
   }
   return act === 'wait' ? { status: 'Unknown' as const, message: mergeWaitSaid(r) } : undefined;
 }
@@ -829,6 +859,7 @@ function write(a: Asked, served: ServedStepCheck, name: string, written: Written
     written.message,
     '--try',
     String(a.tried),
+    ...(written.status === 'False' ? ['--unblock', written.unblock] : []),
   ]);
   if (ran.status !== 0) throw new Unread(`\`nemia condition ${a.id} ${a.step.name} ${name}\` failed: ${ran.err}`);
   process.stdout.write(`nemia ci-watch: ${a.id} ${a.step.name} ${name}: ${written.status} for try ${a.tried}\n`);

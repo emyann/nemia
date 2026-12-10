@@ -7,10 +7,11 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
-import { Effect, Exit, Scope } from 'effect';
+import { Effect, Exit, PubSub, Scope } from 'effect';
+import { StoreWrites, storeWritesLayer } from '../pace/pace.store.ts';
 import { scratch } from 'test-kit/scratch';
 import { keyspaceIn, type Keyspace } from './keyspace.store.ts';
-import type { TableWriteOf } from './tables.store.ts';
+import { tableKeyOf, type TableWriteOf } from './tables.store.ts';
 
 /** A fresh keyspace file of its own, opened. */
 async function opened() {
@@ -167,4 +168,42 @@ test('a watch of a kind from before its move is gone, from the move on it replay
   assert.deepEqual(raw(file, 'SELECT revision FROM changes'), []);
   assert.deepEqual(raw(file, 'SELECT compacted FROM store_revision'), [{ compacted: 2 }]);
   await close();
+});
+
+test("a column named by revisionColumns holds the write's own revision after a create and after an update, and the others hold what was given", async () => {
+  const { file, keyspace, close } = await opened();
+  const moved = (verb: TableWriteOf['verb'], expected: number | null) => ({
+    ...aFile('file_a', verb, expected),
+    revisionColumns: ['size'],
+  });
+  const made = await Effect.runPromise(keyspace.within((tx) => tx.put('files', moved('create', null))));
+  assert.deepEqual(raw(file, "SELECT revision, size, digest FROM files WHERE name = 'file_a'"), [
+    { revision: made.revision, size: made.revision, digest: 'sha256:00' },
+  ]);
+  await Effect.runPromise(keyspace.write('/registry/t/a', { verb: 'create', expected: null, value: 'a' }));
+  const updated = await Effect.runPromise(keyspace.within((tx) => tx.put('files', moved('update', made.revision))));
+  assert.ok(updated.revision > made.revision);
+  assert.deepEqual(raw(file, "SELECT revision, size FROM files WHERE name = 'file_a'"), [
+    { revision: updated.revision, size: updated.revision },
+  ]);
+  await close();
+});
+
+test("a table write announces its row's key, and the key `published' names instead where it has one, and not the row's", async () => {
+  const announced = (write: TableWriteOf) =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const hub = yield* StoreWrites;
+          assert.ok(hub, 'a hub is provided');
+          const sub = yield* PubSub.subscribe(hub);
+          const { keyspace, close } = yield* Effect.promise(() => opened());
+          yield* keyspace.within((tx) => tx.put('files', write));
+          yield* Effect.promise(close);
+          return yield* PubSub.takeBetween(sub, 0, 100);
+        }).pipe(Effect.provide(storeWritesLayer())),
+      ),
+    );
+  assert.deepEqual(await announced(aFile('file_a')), [tableKeyOf('files', 'acme', 'file_a')]);
+  assert.deepEqual(await announced({ ...aFile('file_a'), published: '/registry/runstatus/a' }), ['/registry/runstatus/a']);
 });

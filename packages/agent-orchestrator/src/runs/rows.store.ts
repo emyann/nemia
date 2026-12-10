@@ -86,8 +86,8 @@ export const runPutIfThere = (tx: KeyTxn, id: string, part: RunPart, columns: Re
 
 /**
  * The run's row and every row that hangs from it removed, in `tx`: its asks, its words, the claims it holds as a parent and the one its
- * parent holds on it, its labels and the pointers of its record. The rows that hang from an id with no row of its own go too (the asks and words a run left
- * behind); false where there was no row of the run itself.
+ * parent holds on it, its labels and the pointers of its record. The rows that hang from an id with no row of its own go too (the asks
+ * and words a run left behind); false where there was no row of the run itself.
  * @param tx The transaction.
  * @param id The run's id.
  */

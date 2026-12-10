@@ -2,6 +2,11 @@
  * The pure decisions of a run's row in the `runs` table (contracts/run-write.contract.ts): what a write of one part of a run moves of
  * the row besides its revision (`runWriteMoves`), and the columns a run's record and the observed status the run controller wrote
  * become (`runRowColumns`, `statusColumns`). Pure.
+ *
+ * It sits in `run-status/` rather than beside the Run door's stores in `runs/` (where design placed it) because `layout.test.ts` asks a
+ * folder's pure decisions to sit with the folder that decides them: the columns are the observed status's (`statusColumns`) as much as the
+ * record's, and `run-status.store.ts` reaches `runs/rows.store.ts` for the write, so the pure file in `runs/` would make the stores of
+ * the two folders import each other's decisions as well as each other's writes. The door takes it through `run-status/index.ts`.
  */
 import type { RunWriteMoves } from '../../contracts/run-write.contract.ts';
 import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc } from '../run-status/run-status.ts';

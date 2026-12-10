@@ -6,10 +6,11 @@
 import { test, vi } from 'vitest';
 import { scratch } from 'test-kit/scratch';
 import assert from 'node:assert/strict';
-import { Effect } from 'effect';
+import { Effect, PubSub } from 'effect';
+import { StoreWrites } from '../pace/pace.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
-import { runKey } from '../runs/run-keys.ts';
+import { runKey, runStatusKey } from '../runs/run-keys.ts';
 import { plantRecord } from '../../testing.ts';
 import type { StatusDoc, StatusRecord } from './run-status.ts';
 import { recordIn, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
@@ -185,4 +186,21 @@ test('statuses read for some runs are read for those alone', async () => {
   await s.run(runStatusesWritten(manyRecords(50)));
   const held = await s.run(runStatusesHeld(['run1', 'run2']));
   assert.deepEqual([...held.keys()].sort(), ['run1', 'run2']);
+});
+
+test("a status write is announced under the run's status key and never under its record's, so the run controller does not wake on its own write", async () => {
+  const s = stored();
+  s.planted(['aaaa']);
+  const hub = Effect.runSync(PubSub.sliding<string>(64));
+  const names = await s.run(
+    Effect.scoped(
+      Effect.gen(function* () {
+        const sub = yield* PubSub.subscribe(hub);
+        yield* runStatusesWritten(new Map([['aaaa', recordOf('running')]]));
+        return yield* PubSub.takeBetween(sub, 0, 100);
+      }),
+    ).pipe(Effect.provideService(StoreWrites, hub)),
+  );
+  assert.deepEqual(names, [runStatusKey('aaaa')]);
+  assert.notEqual(runStatusKey('aaaa'), runKey('aaaa'));
 });

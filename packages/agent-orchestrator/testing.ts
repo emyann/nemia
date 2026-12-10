@@ -887,16 +887,13 @@ const planted = (root: string, key: string, text: string, points: readonly strin
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
         Effect.gen(function* () {
-          const there = yield* tx.get(key);
+          const there = yield* (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
           const held: string[] = [];
           for (const point of points ?? [])
             if ((yield* docTableOf(point) === undefined ? tx.get(point) : tx.docGet(point)) !== undefined) held.push(point);
-          yield* tx.write(key, {
-            verb: there === undefined ? 'create' : 'update',
-            expected: null,
-            value: text,
-            ...(held.length === 0 ? {} : { points: held }),
-          });
+          const verb = there === undefined ? 'create' : 'update';
+          if (docTableOf(key) !== undefined) yield* tx.docWrite(key, { verb, expected: null, value: text });
+          else yield* tx.write(key, { verb, expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
           yield* openedByHand(tx, key);
         }),
       ),

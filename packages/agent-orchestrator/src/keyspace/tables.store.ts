@@ -178,7 +178,7 @@ export const docRecordAt = (key: string) =>
       [at.name],
     );
     const row = rows[0];
-    return row === undefined ? undefined : docRecordOf(at.table as DocTable, row);
+    return row === undefined ? undefined : docRecordOf(at.table, row);
   });
 
 /**

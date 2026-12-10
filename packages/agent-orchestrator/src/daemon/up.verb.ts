@@ -43,6 +43,7 @@ import { factoryController } from '../controller/factory.verb.ts';
 import { free } from '../forget/prune/free.verb.ts';
 import { clones } from '../factory/clones/clones.verb.ts';
 import { compaction, definitionSweep } from '../keyspace/compact.verb.ts';
+import { journalsMoved } from '../task-events/task-events.store.ts';
 import { proposalKeyspace } from '../proposal/proposal.store.ts';
 import { disk } from '../disk/disk.verb.ts';
 import type { DiskReading } from '../disk/disk.ts';
@@ -378,14 +379,17 @@ const limitRefusal = (config: Settings, scope: (parent?: string) => string | und
  * answered and every `DISK_EVERY` after, it measures what the store takes on the disk (`disk`), asking the engine what it keeps by
  * task, and hands each pass the latest reading as it does the quota: no pass walks the store, and a sweep that failed leaves the passes
  * none. On another, once the first pass has answered and every `RETAIN_EVERY` after, it removes the installed releases no one needs
- * (`retain`), pinning the one this process runs: by then each session it adopted has recorded what it runs on. On another, once the
+ * and the copy of the runtime's journals once the import is fourteen days old (`retain`), pinning the one this process runs: by then
+ * each session it adopted has recorded what it runs on. On another, once the
  * first pass has answered and every `FROZEN_SWEEP_EVERY` after, or when a run is deleted, it removes the frozen content no run names
  * (`frozenSweep`). On another, once the first pass has answered, when a run finishes and every `TOKEN_SWEEP_EVERY` after,
  * it deletes the records of the session tokens whose sessions ended (`tokenSweep`). On another, once the first pass has answered,
  * an archive install asks for the newest release every six hours
  * (`releaseCheck`), unless `NEMIA_RELEASE_CHECK=off`. As it takes the store it raises the store's floor to the oldest release
  * that reads what this one writes, never lowering it (`raiseStoreFloor`), each factory's file an earlier release wrote moved
- * first into one list of volumes (`volumesMoved`), so `nemia upgrade` refuses to go back past it, and puts the person's
+ * first into one list of volumes (`volumesMoved`), and the runtime's journal files, imported into the store's tasks once
+ * (`journalsMoved`, before the engine holds anything, its beat already running so a long import is not taken for a dead daemon), so
+ * `nemia upgrade` refuses to go back past it, and puts the person's
  * credential in place (`credentialKept`), so the person's `nemia` on this machine presents a token with nothing typed. Before the
  * engine holds anything it puts the store's tools folder first on its own PATH, its place's tools after it and their variables
  * set (`toolsOnPath`), and adopts each harness a release carries that the tools folder lacks (`adoptedAtStart`); once the engine
@@ -456,8 +460,10 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
       }),
       ({ held }) => Effect.sync(() => releaseStore(home, held)),
     );
+    yield* Effect.forkScoped(Effect.forever(Effect.sleep(every).pipe(Effect.andThen(Effect.sync(() => beat(home, taken.held))))));
     yield* skillListsKept;
     yield* volumesMoved;
+    yield* journalsMoved(home);
     yield* skillListsKept;
     yield* Effect.try({ try: () => raiseStoreFloor(home), catch: (err) => err });
     yield* credentialKept(home).pipe(Effect.andThen(proposalKeyspace(home)));
@@ -470,7 +476,6 @@ const daemon = (e: Engine, { every, repo, holder, series = [], onTaken, quota, m
     if (served) yield* Effect.sync(() => heldServes(home, served.cards));
     yield* over(e)(carriedFiled(home, runningRelease()));
     yield* seriesBorn([...DAEMON_SERIES, ...series]);
-    yield* Effect.forkScoped(Effect.forever(Effect.sleep(every).pipe(Effect.andThen(Effect.sync(() => beat(home, taken.held))))));
     let reading: Reading = {};
     yield* Effect.forkScoped(
       Effect.forever(

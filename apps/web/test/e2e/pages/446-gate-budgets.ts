@@ -6,7 +6,7 @@ import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../
 import { budgetWord, dollars } from '../../../src/lib/money.ts';
 import { BUDGETING, writeBudgeting } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredRun, OUT, store, storedAsks } from '../world.ts';
+import { dropStoredRun, OUT, store, storedAsks, taskJournalDropped } from '../world.ts';
 
 /** Whether `r` is the POST of the approval of the gated step. */
 const approving = (r: { request: () => { method: () => string }; url: () => string }) =>
@@ -60,10 +60,9 @@ export default {
   name: 'gate-budgets',
   route: '/runs',
   expect: async (page) => {
-    const written = [
-      ...writeBudgeting(store!, { costLine: BUDGETING.line.past }),
-      ...writeBudgeting(store!, { id: BUDGETING.underId, costLine: BUDGETING.line.under }),
-    ];
+    const pastRun = writeBudgeting(store!, { costLine: BUDGETING.line.past });
+    const underRun = writeBudgeting(store!, { id: BUDGETING.underId, costLine: BUDGETING.line.under });
+    const written = { files: [...pastRun.files, ...underRun.files], tasks: [...pastRun.tasks, ...underRun.tasks] };
     const { id, gated, above, under, underId, line } = BUDGETING;
     try {
       await expectUnderTheLine(page);
@@ -122,7 +121,8 @@ export default {
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(BUDGETING.id);
       dropStoredRun(BUDGETING.underId);
       fed(id, 'removed');

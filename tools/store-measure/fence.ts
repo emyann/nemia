@@ -519,12 +519,36 @@ function fenceContent(state: FenceState) {
   );
 }
 
-/** Each row the keyspace answers (`node:sqlite`'s `all`, `get` and `iterate`) counted by its `name` column while armed. */
+/** Whether a statement's text reads the runtime's tasks (`tasks`, `task_events`), whose rows have no `name` column. */
+const readsTasks = (sql: unknown) => typeof sql === 'string' && /\b(?:tasks|task_events)\b/.test(sql);
+
+/**
+ * The class of a row of the tasks: by its `task` or `id` column where it has one, else by the first argument the statement was given
+ * that names a seeded run. A task of a run the seed did not write is no read the measure counts.
+ * @param row The row answered.
+ * @param args What the statement was called with.
+ */
+const taskRowClass = (row: unknown, args: readonly unknown[]) => {
+  const own = row as { task?: unknown; id?: unknown } | undefined;
+  const keys = [own?.task, own?.id, ...args.flat()].filter((k): k is string => typeof k === 'string');
+  const found = keys.map((key) => readClassOf(key)).find((read) => read !== 'store');
+  return found === undefined ? undefined : found === 'finished' || found === 'status' ? ('journal' satisfies ReadClass) : found;
+};
+
+/**
+ * Each row the keyspace answers (`node:sqlite`'s `all`, `get` and `iterate`) counted by its `name` column while armed, and each row of
+ * the runtime's tasks by the seeded run its task belongs to, as a journal's read.
+ */
 function fenceRows(state: FenceState) {
   const statement = Object.getPrototypeOf(new DatabaseSync(':memory:').prepare('SELECT 1')) as object;
-  const counted = (row: unknown) => {
+  const counted = (row: unknown, statementOf: unknown, args: readonly unknown[]) => {
     const name = state.mode === undefined ? undefined : (row as { name?: unknown } | undefined)?.name;
-    if (typeof name !== 'string') return;
+    if (typeof name !== 'string') {
+      const sql = (statementOf as { sourceSQL?: unknown } | undefined)?.sourceSQL;
+      const read = state.mode !== undefined && readsTasks(sql) ? taskRowClass(row, args) : undefined;
+      if (read !== undefined) state.totals[read].rows += 1;
+      return;
+    }
     state.rows.set(name, (state.rows.get(name) ?? 0) + 1);
     const read = readClassOf(name);
     const keyOnly = typeof row === 'object' && row !== null && !('value' in row);
@@ -538,7 +562,7 @@ function fenceRows(state: FenceState) {
       (original) =>
         function (this: unknown, ...args: unknown[]) {
           const answer = original.apply(this, args);
-          for (const row of Array.isArray(answer) ? answer : [answer]) counted(row);
+          for (const row of Array.isArray(answer) ? answer : [answer]) counted(row, this, args);
           return answer;
         },
     );
@@ -549,12 +573,13 @@ function fenceRows(state: FenceState) {
     (original) =>
       function (this: unknown, ...args: unknown[]) {
         const inner = original.apply(this, args) as Iterable<unknown>;
-        return (function* () {
-          for (const row of inner) {
-            counted(row);
-            yield row;
-          }
-        })();
+        return ((statementOf: unknown) =>
+          (function* () {
+            for (const row of inner) {
+              counted(row, statementOf, args);
+              yield row;
+            }
+          })())(this);
       },
   );
 }

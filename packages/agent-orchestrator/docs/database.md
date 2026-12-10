@@ -20,6 +20,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 10 | `cards` |
 | 11 | `feed` |
 | 12 | `access` |
+| 13 | `task_events` |
 
 ## access
 
@@ -768,6 +769,57 @@ When the store last swept its old records, and the revision it swept up to.
 | --- | --- | --- | --- | --- |
 | `head` | INTEGER | no |  |  |
 | `at` | INTEGER | no |  |  |
+
+## task_events
+
+The runtime's tasks' events, one row each in order, whose id is the cursor the engine's feed is read by.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `cursor` | INTEGER | no |  | primary key, autoincrement |
+| `task` | TEXT | no |  |  |
+| `seq` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `task` | `tasks` (`id`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `sqlite_autoindex_task_events_1` | `task`, `seq` | yes |  |
+
+## task_imports
+
+The imports of the runtime's journal files into the task rows, each with its counts: the latest starts the hold of the copy.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `at` | TEXT | no |  |  |
+| `tasks` | INTEGER | no |  |  |
+| `events` | INTEGER | no |  |  |
+| `skipped` | INTEGER | no |  |  |
+
+## tasks
+
+The runtime's tasks, one row each, with how many events it holds and the settled mark the engine kept of it.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | yes |  | primary key |
+| `events` | INTEGER | no |  |  |
+| `marked_attempts` | INTEGER | yes |  |  |
+| `marked_events` | INTEGER | yes |  |  |
 
 ## tries
 

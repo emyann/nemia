@@ -338,6 +338,11 @@ it is asked to keep one (the task's id and its attempt count), and a fresh engin
 journals. A store answers a mark only while nothing was appended to the task since it was written (the files store compares the journal's size), and drops a forgotten
 task's mark in `forget`; a store that omits both has every task folded on a first pass.
 
+Nemia's orchestrator brings its own store: the daemon's tasks are rows of the store's database (`tasks` and `task_events`, its
+`<store>/db/state.db`), handed to the engine as a `BodiedJournalOps` through the `journal` option, and each body stays a file, kept by
+the runtime's own `filesBodies`. No SQL enters this package. `ae` run alone keeps the files store over its own `AE_ROOT`, and it does not
+read the daemon's tasks: those are read through `nemia` (for a step's closeout, `nemia step <run> <step>`).
+
 ```ts
 import { JournalError } from 'agent-runtime'
 

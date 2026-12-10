@@ -15,7 +15,7 @@ import { prunedKept, prunedWords } from 'agent-orchestrator';
 import type { Decidable, DecideCommand, RunDecision } from 'objects';
 import { app } from '../app.ts';
 import { objectOf } from '../../test/run-reads.ts';
-import { keepSteps, plantAsk, plantFactory, plantMarker, plantRun } from 'agent-orchestrator/testing';
+import { keepSteps, plantAsk, plantFactory, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const git = (repo: string, ...args: string[]) =>
   execFileSync(
@@ -54,8 +54,7 @@ const at = '2026-09-13T00:10:00.000Z';
 
 /** A task's journal, as the engine writes it. */
 const journal = (taskId: string, events: object[]) => {
-  fs.mkdirSync(path.join(root, 'engine', 'tasks'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 };
 const filed = (taskId: string) => ({
   kind: 'filed',

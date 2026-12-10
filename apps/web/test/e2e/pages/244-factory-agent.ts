@@ -4,7 +4,16 @@ import type { Page } from 'playwright';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { attachedFiles, attachedRun, lines, worked, write } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredFactory, dropStoredRun, store, storeFactory, storeRecord, keptSteps } from '../world.ts';
+import {
+  dropStoredFactory,
+  dropStoredRun,
+  store,
+  storeFactory,
+  storeRecord,
+  keptSteps,
+  taskJournalDropped,
+  taskJournalWritten,
+} from '../world.ts';
 
 /** The factory the page files, with its agent and its workflow in its own tree, on a repository that is not the checkout. */
 const FACTORY = 'sentinel-works';
@@ -64,9 +73,9 @@ function written() {
       2,
     ),
   );
-  const journal = path.join(store!, 'engine', 'tasks', `${task}.jsonl`);
-  write(
-    journal,
+  taskJournalWritten(
+    store!,
+    task,
     lines([
       {
         kind: 'filed',
@@ -85,7 +94,7 @@ function written() {
   write(attachedFiles(store!, session).run, attachedRun(session, RUN.sessionId, 'working', ago(2.9)));
   return (() => {
     fs.rmSync(attachedFiles(store!, session).run, { force: true });
-    fs.rmSync(journal, { force: true });
+    taskJournalDropped(store!, task);
     dropStoredRun(RUN.id);
     fs.rmSync(path.join(store!, 'runs', RUN.id), { recursive: true, force: true });
     dropStoredFactory(FACTORY);

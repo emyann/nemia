@@ -23,7 +23,17 @@ import { runWith } from '../../test/builtin-place.ts';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding, prune, prunedKept, prunedWords } from 'agent-orchestrator';
-import { keepSteps, keysUnder, markerText, plantRun, runFolderNames, runRows, runsNow, runText } from 'agent-orchestrator/testing';
+import {
+  keepSteps,
+  keysUnder,
+  markerText,
+  plantRun,
+  runFolderNames,
+  runRows,
+  runsNow,
+  runText,
+  taskJournalWritten,
+} from 'agent-orchestrator/testing';
 
 const git = (...args: string[]) =>
   execFileSync(
@@ -49,7 +59,7 @@ const write = (file: string, text: string) => {
   fs.writeFileSync(file, text);
 };
 const journal = (taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((event) => `${JSON.stringify(event)}\n`).join(''));
 const filed = { kind: 'filed', at: at(0), brief: 'Do it.', cwd: repo, maxAttempts: 1, harness: 'codex' };
 const DONE = { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] };
 const signedOff = (taskId: string) =>

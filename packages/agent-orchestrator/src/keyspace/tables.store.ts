@@ -485,3 +485,34 @@ export const CARDS_MIGRATION = Effect.gen(function* () {
   yield* kindsMoved;
   for (const table of ROW_TABLES) yield* sql`INSERT INTO kind_moves (kind, revision) VALUES (${table}, (SELECT head FROM store_revision))`;
 });
+
+/**
+ * The runtime's tasks: `tasks` (one row each, with the events it holds and the settled mark kept of it), `task_events` (one row an
+ * event, in order, its `cursor` the place the engine's feed is read by) and `task_imports` (each import of the journal files of before,
+ * with its counts).
+ */
+export const TASK_EVENTS_MIGRATION = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE tasks
+(
+	id TEXT PRIMARY KEY,
+	events INTEGER NOT NULL,
+	marked_attempts INTEGER,
+	marked_events INTEGER
+)`;
+  yield* sql`CREATE TABLE task_events
+(
+	cursor INTEGER PRIMARY KEY AUTOINCREMENT,
+	task TEXT NOT NULL REFERENCES tasks (id) ON DELETE CASCADE,
+	seq INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	UNIQUE (task, seq)
+)`;
+  yield* sql`CREATE TABLE task_imports
+(
+	at TEXT NOT NULL,
+	tasks INTEGER NOT NULL,
+	events INTEGER NOT NULL,
+	skipped INTEGER NOT NULL
+)`;
+});

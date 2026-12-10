@@ -15,7 +15,7 @@
  * `--no-tick`, so the test writes the one the client reads, its `url` alone: a lease that names no holder. Every child is waited on for
  * its end, or for the line it says, never for a length of time.
  */
-import { credentialKeptNow, freezeFolder, keepSteps, plantMarker, plantRun } from 'agent-orchestrator/testing';
+import { credentialKeptNow, freezeFolder, keepSteps, plantMarker, plantRun, taskJournalWritten } from 'agent-orchestrator/testing';
 import { statusPassOver } from './served.ts';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -62,7 +62,7 @@ const at = (s: number) => new Date(T0 + s * 1000).toISOString();
 
 /** A task's journal, as the engine writes it. */
 const journal = (taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((e) => `${JSON.stringify(e)}\n`).join(''));
 
 /** A task the engine ran once and settled, which signed off with `closeout`. */
 const settled = (taskId: string, closeout: object, s: number) =>
@@ -167,7 +167,7 @@ write(path.join(root, 'standing.json'), JSON.stringify({ v: 1, at: at(0), places
 oneStepRun('r-merged', 't-merged', {}, { branch: 'wf/r-merged/build' });
 settled('t-merged', { outcome: 'done', summary: 'Built it.', needs: null, artifacts: [] }, 210);
 oneStepRun('r-unread', 't-unread', {}, { branch: 'wf/r-unread/build' });
-write(path.join(root, 'engine', 'tasks', 't-unread.jsonl'), '{ this is no journal\n');
+taskJournalWritten(root, 't-unread', '{ this is no journal\n');
 const asker = path.join(root, 'asker');
 write(path.join(asker, 'plan.md'), '---\nworkspace: folder\nharness: codex\noutput: plan.schema.json\n---\nPlan it.\n');
 write(

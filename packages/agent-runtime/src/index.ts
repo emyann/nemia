@@ -114,7 +114,15 @@ export type { RefusedMove, TaskList, TaskView, UnreadableTask } from './core/eng
 export type { AdmissionWait, PoolCeiling } from './core/admission.ts';
 export { refusedText, retiredKeyRefusal } from './core/engine/index.ts';
 
-export { Journal, JournalError, BodyRefused, FEED_LOCK_WAIT_MS, APPEND_REFUSALS, type AppendRefusalReason } from './core/engine/index.ts';
+export {
+  Journal,
+  JournalError,
+  BodyRefused,
+  filesBodies,
+  FEED_LOCK_WAIT_MS,
+  APPEND_REFUSALS,
+  type AppendRefusalReason,
+} from './core/engine/index.ts';
 export { TaskId } from './core/model.ts';
 export type {
   FeedEntry,

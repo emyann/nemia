@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { PATH_POLL_MS } from '../../../src/lib/lifecyclePath.ts';
 import { LEDGER, openDebug, partOf, photograph, themeOf } from '../board.ts';
 import { expectCount, expectInView, expectVisible, idle, Refused, settled } from '../checks.ts';
 import { SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store } from '../world.ts';
+import { OUT, store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
 
 /** How long a move of the task may take to show: a few of the sheet's polls. */
 const POLLED_MS = 4 * PATH_POLL_MS;
@@ -26,8 +25,7 @@ export default {
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
-    const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
-    const seeded = fs.readFileSync(journal, 'utf8');
+    const seeded = taskJournalOf(store!, taskId);
     const { panel, lifecycle } = await openDebug(partOf(page.locator(LEDGER), SAYING.step), taskId);
     await expectVisible(lifecycle.locator('[data-state="working"][data-lit]'), 'draft’s session is at work: working lit');
     const was = page.viewportSize();
@@ -60,7 +58,7 @@ export default {
       await expectInView(working, body, 'the lit state lies in the sheet’s view, across as well as down');
       await photograph(sheet, path.join(OUT, `debug-wide-polled-narrow-${await themeOf(page)}.png`));
 
-      fs.appendFileSync(journal, `${JSON.stringify({ kind: 'stop-requested', at: new Date().toISOString() })}\n`);
+      taskJournalAppended(store!, taskId, `${JSON.stringify({ kind: 'stop-requested', at: new Date().toISOString() })}\n`);
       const stopping = wide.locator('[data-state="stopping"][data-lit]');
       await expectVisible(
         stopping,
@@ -75,7 +73,7 @@ export default {
       await settled(page);
       await photograph(sheet, path.join(OUT, `debug-wide-polled-stopping-${await themeOf(page)}.png`));
     } finally {
-      fs.writeFileSync(journal, seeded);
+      taskJournalWritten(store!, taskId, seeded);
       if (was) await page.setViewportSize(was);
     }
     await expectVisible(

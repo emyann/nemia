@@ -1,10 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { fed, photograph, themeOf } from '../board.ts';
 import { expectCount, expectVisible, idle, Refused } from '../checks.ts';
 import { DIAMOND } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { OUT, store } from '../world.ts';
+import { OUT, store, taskJournalWritten, taskJournalAppended, taskJournalOf } from '../world.ts';
 
 /** A text as a regular expression matches it, character for character. */
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -26,19 +25,18 @@ export default {
   expect: async (page) => {
     const { running } = DIAMOND;
     const task = `${running.id}-implement`;
-    const journal = path.join(store!, 'engine', 'tasks', `${task}.jsonl`);
-    const was = fs.readFileSync(journal, 'utf8');
+    const was = taskJournalOf(store!, task);
     const row = (id: string) => page.locator(`tr[data-run="${id}"]`);
     const runs = page.locator('[data-runs-page] [data-run]');
     await expectVisible(row(running.id), 'the running run is listed before its journal is touched');
     const listed = await runs.count();
     try {
-      fs.appendFileSync(journal, `${JSON.stringify(MISWRITTEN)}\n`);
+      taskJournalAppended(store!, task, `${JSON.stringify(MISWRITTEN)}\n`);
       fed(running.id, 'implement', 'running');
       await expectVisible(
         row(running.id).locator('[data-now-unreadable]', {
           hasText: new RegExp(
-            `^${escaped(`${running.id}'s record reads, but the journal of its task ${task} does not: ${task}'s journal (`)}.*\\), entry 5 is a \`measured\` event`,
+            `^${escaped(`${running.id}'s record reads, but the journal of its task ${task} does not: ${task}'s journal, entry 5 is a`)} \`measured\` event`,
           ),
         }),
         "the running run's row says its record reads and its task does not, in the runtime's words",
@@ -55,7 +53,7 @@ export default {
       await idle(page);
       await photograph(row(running.id), path.join(OUT, `unreadable-row-${await themeOf(page)}.png`));
     } finally {
-      fs.writeFileSync(journal, was);
+      taskJournalWritten(store!, task, was);
       fed(running.id, 'implement', 'running');
     }
     await expectVisible(row(running.id).locator('[data-state="working"]'), 'put back: its step is at work again');

@@ -4,7 +4,7 @@ import { photograph, themeOf, ungrantedTakenBack } from '../board.ts';
 import { expectCount, expectNone, expectVisible, Refused, settled } from '../checks.ts';
 import { attachedFiles, DRAFT_TRANSCRIPT, SAYING } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { heard, OUT, store } from '../world.ts';
+import { heard, OUT, store, taskJournalWritten, taskJournalOf } from '../world.ts';
 
 /** What the operator, a user the owner minted a token for, tells draft's running session. */
 const WORDS = 'Keep the outline to five sections.';
@@ -29,10 +29,7 @@ export default {
   follows: true,
   expect: async (page) => {
     const taskId = `${SAYING.run}-${SAYING.step}`;
-    const journal = path.join(store!, 'engine', 'tasks', `${taskId}.jsonl`);
-    const engineFeed = path.join(store!, 'engine', 'feed.jsonl');
-    const feedBefore = fs.readFileSync(engineFeed, 'utf8');
-    const seeded = fs.readFileSync(journal, 'utf8');
+    const seeded = taskJournalOf(store!, taskId);
     const conversation = path.join(store!, DRAFT_TRANSCRIPT);
     const seededConversation = fs.readFileSync(conversation, 'utf8');
     const tokens = new URL('/api/tokens', page.url()).href;
@@ -83,8 +80,7 @@ export default {
     } finally {
       await page.request.delete(`${tokens}/${OPS_TOKEN}`, { data: {} });
       await page.request.delete(bindings, { data: {} });
-      fs.writeFileSync(journal, seeded);
-      fs.writeFileSync(engineFeed, feedBefore);
+      taskJournalWritten(store!, taskId, seeded);
       fs.writeFileSync(conversation, seededConversation);
       fs.rmSync(attachedFiles(store!, `ae/${taskId}/1`).say, { force: true });
       ungrantedTakenBack();

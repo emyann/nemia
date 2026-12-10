@@ -12,21 +12,15 @@
 import { root, userToken } from '../../test/harness.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { RoleDoor, StoreRoot, TokenDoor, tokenDoorAt } from 'agent-orchestrator';
 import { app } from '../app.ts';
-import { approvalAsk, askText, keepSteps, markerText, plantRun, runText } from 'agent-orchestrator/testing';
+import { approvalAsk, askText, keepSteps, markerText, plantRun, runText, taskJournalWritten } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-10-02T09:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
-const write = (file: string, text: string) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
-
 /** A token the person minted for the user `user`, holding the ClusterRole `role`, named `name`. */
 const agentToken = (name: string, role = 'edit', user = name) => userToken(name, user, role);
 
@@ -39,8 +33,9 @@ const VIEWER = agentToken('roles-viewer', 'view');
  * token reads live.
  */
 const sessionToken = (task: string, factory = 'default') => {
-  write(
-    path.join(root, 'engine', 'tasks', `${task}.jsonl`),
+  taskJournalWritten(
+    root,
+    task,
     [
       { kind: 'filed', at: at(0), brief: 'Do it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at: at(1), attempt: 1 },
@@ -103,8 +98,9 @@ const gatedRun = (id: string) => {
     }),
   );
   const closeout = { outcome: 'done', summary: 'Done.', needs: null, artifacts: [] };
-  write(
-    path.join(root, 'engine', 'tasks', `${id}-plan.jsonl`),
+  taskJournalWritten(
+    root,
+    `${id}-plan`,
     [
       { kind: 'filed', at: at(0), brief: 'Do it.', cwd: '/code/app', maxAttempts: 1, harness: 'codex' },
       { kind: 'starting', at: at(1), attempt: 1 },

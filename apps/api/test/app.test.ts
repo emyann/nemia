@@ -39,7 +39,17 @@ import { Effect } from 'effect';
 import { DEFAULT_ROUNDS } from 'agent-orchestrator/workflow';
 import { PRECEDENCE } from 'agent-orchestrator/run';
 import type { RunList } from 'objects';
-import { dropMarker, freezeFolder, keepSteps, plantAsk, plantMarker, plantRun, runsNow, runText } from 'agent-orchestrator/testing';
+import {
+  dropMarker,
+  freezeFolder,
+  keepSteps,
+  plantAsk,
+  plantMarker,
+  plantRun,
+  runsNow,
+  runText,
+  taskJournalWritten,
+} from 'agent-orchestrator/testing';
 /** A folder nothing is made in: a path under it names a workflow folder that is not there. */
 const NOWHERE = scratch('nemia-api-nowhere-');
 
@@ -80,10 +90,7 @@ const filedBrief = (taskId: string) => `The brief ${taskId} was filed with.`;
 
 /** A task's journal, as the engine writes it, and written again whole by a rename over it: the engine reads one only past what it kept. */
 const journal = (taskId: string, events: object[]) => {
-  const file = path.join(root, 'engine', 'tasks', `${taskId}.jsonl`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.new`, events.map((e) => JSON.stringify(e) + '\n').join(''));
-  fs.renameSync(`${file}.new`, file);
+  taskJournalWritten(root, taskId, events.map((e) => JSON.stringify(e) + '\n').join(''));
 };
 const filed = (taskId: string) => ({ kind: 'filed', at, brief: filedBrief(taskId), cwd: '/code/app', maxAttempts: 1, harness: 'codex' });
 
@@ -2791,7 +2798,7 @@ describe("where a run's time and tokens went, on its list line and its page, and
           { name: 'implement', after: [], body: 'Implement it.', check: 'npm test', retries: 1 },
           { name: 'review', after: ['implement'], body: 'Review it.' },
         ]),
-        /** implement's check refused try 1, and try 2's check is still running. Each task's journal has its filing; the feed has none. */
+        /** implement's check refused try 1, and try 2's check is still running. Each task's rows have its filing. */
         steps: {
           implement: {
             taskId: 'r-60-implement-try2',
@@ -2862,10 +2869,6 @@ describe("where a run's time and tokens went, on its list line and its page, and
 
       const e = engine(process.env);
       const views = new Map((await Effect.runPromise(e.list())).views.map((view) => [view.id, view]));
-      const fedFilings = (await Effect.runPromise(e.feed(0))).entries.filter(
-        ({ taskId, event }) => event.kind === 'filed' && taskId.startsWith('r-60-'),
-      );
-      assert.deepEqual(fedFilings, [], "the feed holds no filing of the run: each one read is its view's");
       const theirs = timeline(runsNow(root).runs.read('r-60'), views, []);
       const lessCost = ({ cost, ...total }: { cost: unknown }) => (assert.equal(cost, null, 'nobody priced these sessions'), total);
       assert.deepEqual(

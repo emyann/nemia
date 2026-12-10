@@ -194,6 +194,7 @@ test('the repository’s page lists every table in the map’s order, and every 
     'agents',
     'nemia',
     'feed',
+    'task-events',
     'operations',
     'templates',
   ]);

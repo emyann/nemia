@@ -20,6 +20,7 @@ import path from 'node:path';
 import { Context, Effect, Exit, Layer, Scope } from 'effect';
 import { Engine } from 'agent-runtime';
 import { heldServes, takeStore, releaseStore } from 'agent-orchestrator';
+import { taskStoreOps } from 'agent-orchestrator/testing';
 
 type Told = { root: string; cwd: string; plan: object };
 
@@ -42,7 +43,7 @@ fs.mkdirSync(told.cwd, { recursive: true });
 /** The scope the engine, its hold and the lease live in: closed in that order as the process is told to go. */
 const scope = Scope.makeUnsafe();
 
-const layer = Engine.layer({ secrets: (name, task) => `stand-in-${name}-${task}`, root: path.join(told.root, 'engine'), harnesses: { claude: 'claude' }, claudeExecutable: standIn });
+const layer = Engine.layer({ secrets: (name, task) => `stand-in-${name}-${task}`, root: path.join(told.root, 'engine'), journal: taskStoreOps(told.root), harnesses: { claude: 'claude' }, claudeExecutable: standIn });
 const engine = await Effect.runPromise(
   Layer.build(layer).pipe(
     Effect.map((context) => Context.get(context, Engine)),

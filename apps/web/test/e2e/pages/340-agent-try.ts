@@ -6,7 +6,17 @@ import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../
 import { AGENTS, checkoutIn, FACTORIES, WORKFLOWS } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
 import { serveSeat } from '../served.ts';
-import { apiEnv, dropStoredRun, OUT, store, storedRecord, storedRuns, storeRecord } from '../world.ts';
+import {
+  apiEnv,
+  dropStoredRun,
+  OUT,
+  store,
+  storedRecord,
+  storedRuns,
+  storeRecord,
+  taskJournalDropped,
+  taskJournalWritten,
+} from '../world.ts';
 
 /** A path as a regular expression matches it, character for character. */
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -72,8 +82,9 @@ function ranTo(id: string) {
     outputTokens: 900,
     costUsd: TRY.cost,
   };
-  fs.writeFileSync(
-    path.join(store!, 'engine', 'tasks', `${task}.jsonl`),
+  taskJournalWritten(
+    store!,
+    task,
     [
       {
         kind: 'filed',
@@ -248,8 +259,8 @@ export default {
     } finally {
       if (id) {
         dropStoredRun(id);
-        for (const at of [path.join(store!, 'runs', id), path.join(store!, 'engine', 'tasks', `${id}-try.jsonl`)])
-          fs.rmSync(at, { recursive: true, force: true });
+        fs.rmSync(path.join(store!, 'runs', id), { recursive: true, force: true });
+        taskJournalDropped(store!, `${id}-try`);
       }
       fs.rmSync(tries, { recursive: true, force: true });
       if (seat) {

@@ -45,7 +45,7 @@ export type { BodiedJournalOps, Cursor, FeedEntry, FeedRefusal, JournalOps, Plai
 export { FEED_LOCK_WAIT_MS } from './feed.ts';
 export { diskBytesOf, journalsKept } from './kept.ts';
 export type { JournalKept } from './kept.ts';
-export { BodyRefused } from './bodies.ts';
+export { BodyRefused, filesBodies } from './bodies.ts';
 export type { BodyEntry, BodyOps, BodyRef } from './bodies.ts';
 export { tickMemoLayer } from './memo.ts';
 export { look } from './look.ts';

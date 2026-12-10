@@ -15,22 +15,17 @@ import { root } from './harness.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { Effect } from 'effect';
-import fs from 'node:fs';
 import path from 'node:path';
 import { listedOf, objectOf, triesOf } from './run-reads.ts';
 import { app } from '../src/app.ts';
 import { approveRun, engine, list } from 'agent-orchestrator';
 import { runWith } from './builtin-place.ts';
-import { keepSteps, plantRun, runsNow, runText } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, runsNow, runText, taskJournalWritten, taskJournalAppended } from 'agent-orchestrator/testing';
 
 const T0 = Date.parse('2026-09-24T01:00:00.000Z');
 const at = (s: number) => new Date(T0 + s * 1000).toISOString();
-const write = (file: string, text: string) => {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, text);
-};
 const journal = (taskId: string, events: object[]) =>
-  write(path.join(root, 'engine', 'tasks', `${taskId}.jsonl`), events.map((event) => `${JSON.stringify(event)}\n`).join(''));
+  taskJournalWritten(root, taskId, events.map((event) => `${JSON.stringify(event)}\n`).join(''));
 
 /** A step's task filed held open that signed off with `closeout` and was neither answered nor closed: no `settled` on its journal. */
 const waiting = (taskId: string, closeout: object) =>
@@ -70,12 +65,13 @@ function writeRun(id: string, gates?: string[]) {
 }
 writeRun('h-closed', ['plan']);
 waiting('h-closed-plan', DONE);
-fs.appendFileSync(path.join(root, 'engine', 'tasks', 'h-closed-plan.jsonl'), `${JSON.stringify({ kind: 'closed', at: at(30) })}\n`);
+taskJournalAppended(root, 'h-closed-plan', `${JSON.stringify({ kind: 'closed', at: at(30) })}\n`);
 
 writeRun('h-answered');
 waiting('h-answered-plan', BLOCKED);
-fs.appendFileSync(
-  path.join(root, 'engine', 'tasks', 'h-answered-plan.jsonl'),
+taskJournalAppended(
+  root,
+  'h-answered-plan',
   [
     { kind: 'input', at: at(20), text: 'Warm ones.' },
     { kind: 'starting', at: at(21), attempt: 2 },

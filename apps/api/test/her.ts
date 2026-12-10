@@ -9,6 +9,7 @@ import { config, root } from './harness.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { taskJournalWritten } from 'agent-orchestrator/testing';
 
 /** The moment every planted line is written from. */
 const T0 = Date.parse('2026-10-15T12:00:00.000Z');
@@ -45,10 +46,8 @@ export const said = (sessionId: string, words: string[], from = 0) => {
 export function withHer(words: string[]) {
   const task = `nemia-${randomUUID().slice(0, 8)}`;
   const sessionId = randomUUID();
-  const journal = path.join(root, 'engine', 'tasks', `${task}.jsonl`);
-  fs.mkdirSync(path.dirname(journal), { recursive: true });
   const filed = { kind: 'filed', at: at(0), brief: 'Be there.', cwd: '/code/app', maxAttempts: 1, harness: 'claude' };
-  fs.writeFileSync(journal, jsonl([filed, { kind: 'starting', at: at(0), attempt: 1 }, { kind: 'spawned', at: at(0), attempt: 1 }]));
+  taskJournalWritten(root, task, jsonl([filed, { kind: 'starting', at: at(0), attempt: 1 }, { kind: 'spawned', at: at(0), attempt: 1 }]));
   const run = path.join(root, 'engine', 'runs', 'attached', `ae_${task}_1.json`);
   fs.mkdirSync(path.dirname(run), { recursive: true });
   fs.writeFileSync(

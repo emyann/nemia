@@ -5,8 +5,8 @@
  * `<dir>/seed.json` (the counts, the commit, the seconds it took, the bytes of each folder and of a finished run).
  *
  * It writes through the product's own doors, never by hand: the factory through the Factory door, each run's record through the Run door
- * (so the model's `Run` decodes every record), each task's journal through the runtime's own writer (`Journal.filesOps`, so the feed is
- * the runtime's), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
+ * (so the model's `Run` decodes every record), each task's journal as rows of the store (`taskEntriesWritten`, so the feed is
+ * the rows' own), and after each batch the daemon's pass runs once over the store (`passOf`), which writes the statuses as a
  * daemon that has run on the store leaves them, a finished run's open flag is closed where its stamp is still the one read, as
  * the daemon closes it (a finished run holds none, so a start reads none of them), and `statsRecorded` writes the rows of the batch's
  * finished runs as the daemon's passes do (`run_facts`, `tries`, `checks`; `seed.json`'s `statsRecords` counts the runs and their bytes),
@@ -278,20 +278,18 @@ async function closed(orch: typeof import('agent-orchestrator'), rootLayer: Retu
 }
 
 /**
- * Appends the journal of each step's tasks of the run `id`, the make step's first try failed.
- * @param journal The runtime's journal.
+ * Writes the journal of each step's tasks of the run `id` as rows, the make step's first try failed.
+ * @param written Writes a task's events as rows of the store.
  * @param wf The store's root.
  * @param id The run.
  * @param at When the run began, in ms.
  */
-async function tasksJournaled(journal: { append: (task: string, event: never) => unknown }, wf: string, id: string, at: number) {
+function tasksJournaled(written: (task: string, events: readonly unknown[]) => void, wf: string, id: string, at: number) {
   for (const [i, step] of STEPS.entries()) {
     const cwd = path.join(wf, 'runs', id, 'work', step);
     const tries =
       step === 'make' ? [[`${id}-make`, true] as const, [`${id}-make-try2`, false] as const] : [[`${id}-${step}`, false] as const];
-    for (const [j, [task, failed]] of tries.entries())
-      for (const event of taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd))
-        await Effect.runPromise(journal.append(task, event as never) as Effect.Effect<unknown>);
+    for (const [j, [task, failed]] of tries.entries()) written(task, taskEvents(id, task, step, at + (i * 2 + j) * 2000, failed, cwd));
   }
 }
 
@@ -314,13 +312,12 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
     const served = await serving(root, fence);
     try {
       const rootLayer = orch.storeRootLayer(env);
-      const { keepSteps } = await import('./test/store.ts');
+      const { keepSteps, taskEntriesWritten, taskStoreOps } = await import('./test/store.ts');
       const finishedFiles = keepSteps(wf, FINISHED_STEPS);
       const openFiles = keepSteps(wf, OPEN_STEPS);
       const ae = path.join(wf, 'engine');
       fs.mkdirSync(path.join(root, 'ae'), { recursive: true });
       await factoryMade(orch, wf, volume);
-      const journal = runtime.Journal.filesOps(ae);
       const now = Date.now();
       const pass = passOf(served, fence);
       const recordedStats = recordingOf(served, fence);
@@ -330,14 +327,14 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
             Effect.provide(rootLayer),
           ) as Effect.Effect<unknown>,
         );
-      const tasks = (id: string, at: number) => tasksJournaled(journal, wf, id, at);
+      const tasks = (id: string, at: number) => tasksJournaled((task, events) => taskEntriesWritten(wf, task, events), wf, id, at);
       for (let from = 1; from <= asked.finished; from += asked.batch) {
         const to = Math.min(asked.finished, from + asked.batch - 1);
         for (let n = from; n <= to; n++) {
           const id = finishedId(n);
           const at = now - (asked.finished - n + 1) * 600_000;
           await create(finishedRecord(id, at, wf, volume, finishedFiles));
-          await tasks(id, at);
+          tasks(id, at);
         }
         try {
           await pass();
@@ -348,7 +345,7 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
         await recordedStats();
         progress(`finished ${to} of ${asked.finished}`);
       }
-      if (asked.finished > 0) await marked(runtime, ae, progress);
+      if (asked.finished > 0) await marked(runtime, wf, taskStoreOps, progress);
       const open: string[] = [];
       for (let n = 1; n <= asked.open; n++) {
         open.push(openId(n));
@@ -385,11 +382,22 @@ export async function seeded(asked: SeedAsked, progress: (line: string) => void)
  * then skipped and marked (`SettledMark`). The orchestrator's pass of a measure answers the runtime's with nothing (`passEngine`), so
  * these are made by an engine of the runtime's own, on a harness that lists no session.
  * @param runtime The runtime's package.
- * @param root The engine's store.
+ * @param root The store's root, whose rows hold the tasks and whose `engine` folder holds the bodies.
+ * @param taskStoreOps The runtime's journal over the store's rows.
  * @param progress Where a line of progress goes.
  */
-async function marked(runtime: typeof import('agent-runtime'), root: string, progress: (line: string) => void) {
-  const layer = runtime.Engine.layer({ root, harnesses: { claude: runtime.testOps() }, defaultHarness: 'claude' });
+async function marked(
+  runtime: typeof import('agent-runtime'),
+  root: string,
+  taskStoreOps: (root: string) => import('agent-runtime').StoreOps,
+  progress: (line: string) => void,
+) {
+  const layer = runtime.Engine.layer({
+    root: path.join(root, 'engine'),
+    journal: taskStoreOps(root),
+    harnesses: { claude: runtime.testOps() },
+    defaultHarness: 'claude',
+  });
   await Effect.runPromise(
     Effect.scoped(
       Effect.gen(function* () {

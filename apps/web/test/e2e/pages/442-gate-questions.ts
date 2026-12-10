@@ -6,7 +6,7 @@ import { fed, openFold, partOf, photograph, stepBar, themeOf, isRunAction } from
 import { expectCount, expectVisible, idle, Refused, settled, WAIT_MS } from '../checks.ts';
 import { ASKING, writeAsking } from '../seed.ts';
 import type { PageSpec } from '../visit.ts';
-import { dropStoredAsks, dropStoredRun, OUT, store, storedAsks } from '../world.ts';
+import { dropStoredAsks, dropStoredRun, OUT, store, storedAsks, taskJournalDropped } from '../world.ts';
 
 /** The labels chosen on the question titled `title`, in `where`: the options' tiles selected, by the label each names. */
 const chosenOn = (where: Locator, title: string) =>
@@ -140,7 +140,8 @@ export default {
     } finally {
       await page.goto(new URL('/runs', page.url()).href, { waitUntil: 'load' });
       await idle(page);
-      for (const file of written) fs.rmSync(file, { recursive: true, force: true });
+      for (const file of written.files) fs.rmSync(file, { recursive: true, force: true });
+      for (const task of written.tasks) taskJournalDropped(store!, task);
       dropStoredRun(ASKING.id);
       fed(id, 'removed');
     }

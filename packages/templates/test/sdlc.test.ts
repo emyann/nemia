@@ -42,6 +42,7 @@ const TREES = await rendered([
       'landingRefresh=node x.ts cut',
       'landingDerives=a.json',
       'landingInstall=x install',
+      'approveCommand=node x/approve.ts',
       'lightMemoryRequest=768Mi',
     ],
   },
@@ -323,6 +324,22 @@ test('the land steps are wait nodes, with no session, no agent and no workspace,
       assert.deepEqual(land?.waitsFor, waitsFor, `${name}: ${workflow}/land`);
       assert.equal(land?.agent, undefined, `${name}: ${workflow}/land has no agent`);
       assert.equal(stepIn(treeOf(name), workflow, 'land').body.trim(), '', `${name}: ${workflow}/land has no instruction`);
+    }
+});
+
+test("the approve step of build and quick is a command node of grace's, after review, that runs approve.ts with the factory's command, and land follows it", () => {
+  for (const workflow of ['build', 'quick'])
+    for (const [name, github, command] of [
+      ['set', 'true', 'node x/approve.ts'],
+      ['plain', 'false', 'true'],
+    ] as const) {
+      const steps = loaded(name, workflow);
+      const approve = steps.find((step) => step.name === 'approve');
+      assert.deepEqual(approve?.after, ['review'], `${name}: ${workflow}/approve follows review`);
+      assert.equal(approve?.agent, 'grace', `${name}: ${workflow}/approve acts as grace`);
+      assert.ok(approve?.run?.includes('approve.ts'), `${name}: ${workflow}/approve runs approve.ts`);
+      assert.ok(approve?.run?.includes(`--github ${github}`) && approve.run.includes(`--command "${command}"`), approve?.run);
+      assert.deepEqual(steps.find((step) => step.name === 'land')?.after, ['approve'], `${name}: ${workflow}/land follows approve`);
     }
 });
 

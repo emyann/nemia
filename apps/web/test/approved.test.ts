@@ -8,7 +8,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { APPROVED, LIGHT, LIGHT_CANARIES, unapprovedOf } from '../.storybook/approved.ts';
+import { APPROVED, CANDIDATES, LIGHT, LIGHT_CANARIES, unapprovedOf } from '../.storybook/approved.ts';
 import { knownIds } from './e2e/stories/changed.ts';
 
 /** The board's folder. */
@@ -31,14 +31,27 @@ test('every story has its approved picture, each canary its light one, and no pi
   const owed = unapprovedOf(stories, namedIn(folder), namedIn(path.join(folder, LIGHT)), LIGHT_CANARIES);
   const said = [
     owed.unpictured.length
-      ? `no approved picture: ${owed.unpictured.join(', ')} (draw them: npm run stories -- --update, from apps/web)`
+      ? `no approved picture: ${owed.unpictured.join(', ')} (draw them: npm run stories -- --candidates, from apps/web, then node test/e2e/stories/approve.ts)`
       : '',
     owed.stray.length ? `no story's: ${owed.stray.map((id) => `${APPROVED}/${id}.png`).join(', ')} (git rm them)` : '',
     owed.lightUnpictured.length
-      ? `no light picture: ${owed.lightUnpictured.join(', ')} (draw them: npm run stories -- --update, from apps/web)`
+      ? `no light picture: ${owed.lightUnpictured.join(', ')} (draw them: npm run stories -- --candidates, from apps/web, then node test/e2e/stories/approve.ts)`
       : '',
     owed.lightStray.length ? `no canary's: ${owed.lightStray.map((id) => `${APPROVED}/${LIGHT}/${id}.png`).join(', ')} (git rm them)` : '',
     owed.notAStory.length ? `canaries naming no story: ${owed.notAStory.join(', ')} (LIGHT_CANARIES, .storybook/approved.ts)` : '',
+  ].filter(Boolean);
+  assert.deepEqual(said, [], said.join('\n'));
+});
+
+test('no candidate is astray: each is of a story, a light one of a canary', () => {
+  const stories = knownIds(path.resolve(WEB, '..', '..'));
+  const folder = path.join(WEB, CANDIDATES);
+  const owed = unapprovedOf(stories, namedIn(folder), namedIn(path.join(folder, LIGHT)), LIGHT_CANARIES);
+  const said = [
+    owed.stray.length ? `no story's: ${owed.stray.map((id) => `${CANDIDATES}/${id}.png`).join(', ')} (git rm them)` : '',
+    owed.lightStray.length
+      ? `no canary's: ${owed.lightStray.map((id) => `${CANDIDATES}/${LIGHT}/${id}.png`).join(', ')} (git rm them)`
+      : '',
   ].filter(Boolean);
   assert.deepEqual(said, [], said.join('\n'));
 });

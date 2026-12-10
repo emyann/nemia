@@ -14,10 +14,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { LIGHT_CANARIES } from '../.storybook/approved.ts';
-import { approvedName, handChanged, picturesOf } from './e2e/stories/changed.ts';
+import { approvedName, candidatesOf, handCandidates, handChanged, picturesOf } from './e2e/stories/changed.ts';
 import { matchesOf, targetsOf, type Match } from './e2e/stories/targets.ts';
 
 const CHANGED = path.join(import.meta.dirname, 'e2e', 'stories', 'changed.ts');
+const PINNED = path.join(import.meta.dirname, 'e2e', 'stories', 'pinned.ts');
 
 /** Writes `files` under `root`, each by its path from it. */
 const write = (root: string, files: Record<string, string>) => {
@@ -93,7 +94,7 @@ function planted() {
 }
 
 /** What `--list` prints. */
-type Listed = { stories: string[]; bare: string[]; added: string[]; changed: string[]; removed: string[] };
+type Listed = { stories: string[]; bare: string[]; added: string[]; changed: string[]; removed: string[]; candidates: string[] };
 
 /** `changed.ts --list` with `args`, from the planted board, with no browser it could launch: its exit and what it printed. */
 const listed = (root: string, ...args: string[]) => {
@@ -115,7 +116,7 @@ test("what a change touches of the stories, along the work's first parent, by St
   commit(root, 'a lib file a part reads');
   assert.deepEqual(
     listed(root, '--base', base),
-    { status: 0, said: { stories: CARD_STORIES, bare: [], added: [], changed: [], removed: [] } },
+    { status: 0, said: { stories: CARD_STORIES, bare: [], added: [], changed: [], removed: [], candidates: [] } },
     'the story of the part reading it',
   );
 
@@ -132,7 +133,10 @@ test('REFUSED: a changed part no story reaches, named, exit 1; a deleted part ow
   assert.deepEqual(listed(root, '--changed', BARE, CARD).status, 1);
   assert.deepEqual(listed(root, '--changed', BARE, CARD).said?.bare, [BARE]);
   fs.unlinkSync(path.join(root, BARE));
-  assert.deepEqual(listed(root, '--changed', BARE), { status: 0, said: { stories: [], bare: [], added: [], changed: [], removed: [] } });
+  assert.deepEqual(listed(root, '--changed', BARE), {
+    status: 0,
+    said: { stories: [], bare: [], added: [], changed: [], removed: [], candidates: [] },
+  });
 });
 
 test('the touched stories in the order of their files, every story of a file in its order', () => {
@@ -379,4 +383,36 @@ test("a changed picture is handed as its base's bytes, the head's and their diff
     ['wide', 'wider', 'wide | wider'],
   );
   assert.deepEqual([read('before-look-tag--plain-light.png'), read('after-look-tag--plain-light.png')], ['plain light', 'plain, lighter']);
+});
+
+test('a candidate the tree holds is listed by name and handed beside the approved picture it replaces', async () => {
+  const { root } = planted();
+  const CANDIDATE = 'apps/web/test/candidates/run-card--wide.png';
+  const LIGHT_CANDIDATE = 'apps/web/test/candidates/light/look-tag--plain.png';
+  write(root, { [CANDIDATE]: 'wider', [LIGHT_CANDIDATE]: 'plain, lighter', 'apps/web/test/candidates/run-card--narrow-one.png': 'narrow' });
+  assert.deepEqual(listed(root, '--changed', CANDIDATE).said?.candidates, [
+    'look-tag--plain-light',
+    'run-card--narrow-one',
+    'run-card--wide',
+  ]);
+  const out = path.join(root, 'files');
+  fs.mkdirSync(out);
+  await handCandidates(root, out, candidatesOf(root), async (before, after) =>
+    Buffer.from(`${fs.readFileSync(before, 'utf8')} | ${fs.readFileSync(after, 'utf8')}`),
+  );
+  const read = (file: string) => fs.readFileSync(path.join(out, file), 'utf8');
+  assert.deepEqual(
+    [read('before-run-card--wide.png'), read('after-run-card--wide.png'), read('diff-run-card--wide.png')],
+    ['wide', 'wider', 'wide | wider'],
+  );
+  assert.deepEqual(
+    fs.readdirSync(out).filter((file) => file.includes('narrow')),
+    ['after-run-card--narrow-one.png'],
+    'no approved picture, no before or diff',
+  );
+});
+
+test('REFUSED: --update, which no run takes any more, exit 2, before any story runs', () => {
+  const ran = spawnSync(process.execPath, [PINNED, '--update'], { encoding: 'utf8' });
+  assert.equal(ran.status, 2);
 });

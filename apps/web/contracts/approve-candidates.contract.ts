@@ -58,9 +58,9 @@ const approvalSpec = spec<(named: readonly string[], held: readonly string[]) =>
       description: 'No candidate is moved that the review did not name',
       condition: ({ input: [named], output }) => output.move.every((one) => named.includes(one)),
     },
-    moveOnce: {
-      description: 'Each candidate is moved once where the candidates are named once',
-      condition: ({ input: [, held], output }) => !once(held) || once(output.move),
+    moveEachOnce: {
+      description: 'An approval moves as many candidates as the tree holds, so each is moved once where the candidates are named once',
+      condition: ({ input: [, held], output }) => output.kind === 'refused' || output.move.length === held.length,
     },
     unknownOnce: {
       description: 'The unknown names are said once each where the names are',

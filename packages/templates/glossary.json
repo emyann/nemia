@@ -17,6 +17,10 @@
       ]
     },
     {
+      "term": "Candidate",
+      "meaning": "a file an implement step draws beside a file the repository's own checks compare against (a picture, a snapshot), never over it, and names in its artifacts. Review names each candidate it approves with the file it replaces (`approved` in its sign-off, `packages/templates/sdlc/agents/agora/output.schema.json`), and the approve step of build and quick moves exactly those, by the factory's `approveCommand`, as a commit of the run's branch before the landing (`packages/templates/sdlc/carried/approve.ts`)."
+    },
+    {
       "term": "sdlc labels",
       "meaning": "the labels sdlc gives its own machinery, prefixed sdlc/ so a person tells them from their own: sdlc/stage (`backlog` or `sprint`, where the card sits in the person's planning) and sdlc/state (`refine` or `ready-to-work`, how ready it is), both read by the `front-door` trigger, and sdlc/sprint (a week, such as `w48`), a planning mark nothing reads. A card with no sdlc/stage is in the backlog, and is never queued (`packages/templates/sdlc/nemia.yaml`, `apps/docs/src/content/docs/sdlc.mdx`)."
     },

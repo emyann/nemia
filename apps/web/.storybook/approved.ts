@@ -1,7 +1,10 @@
 /**
- * The board's approved pictures: each story's picture in the dark theme, Nemia's default, `test/approved/<story id>.png`, and each light
- * canary's in the light theme besides, `test/approved/light/<story id>.png`, committed in git and drawn by `npm run stories -- --update`
- * in the pinned place (`test/e2e/stories/pinned.ts`). The stories project compares every story against its picture (`compare.ts`), and
+ * The board's approved pictures: each story's picture in the dark theme, Nemia's default, `test/approved/<story id>.png`, and each
+ * light canary's in the light theme besides, `test/approved/light/<story id>.png`, committed in git. A change that moves a story's
+ * look draws its new picture as a candidate beside the approved one, `test/candidates/<picture>.png`, by
+ * `npm run stories -- --candidates` in the pinned place (`test/e2e/stories/pinned.ts`); an approval,
+ * `test/e2e/stories/approve.ts`, moves the candidates a review named over the approved pictures (`approvalOf`, proved by
+ * `contracts/approve-candidates.contract.ts`). The stories project compares every story against its picture (`compare.ts`), and
  * `test/approved.test.ts` refuses the folder while it owes a picture or holds a stray one (`unapprovedOf`, proved by
  * `contracts/approved-pictures.contract.ts`).
  *
@@ -11,11 +14,15 @@
  * (`look/run.recipe.ts`), the grain's own media rule, the sticker's breakdown and the agent's plate (`agent/AgentParts.tsx`), and one
  * dense page.
  */
+import type { ApprovalOf } from '../contracts/approve-candidates.contract.ts';
 import type { UnapprovedOf } from '../contracts/approved-pictures.contract.ts';
 import type { Scheme } from './scheme.ts';
 
 /** The approved pictures' folder, from the board's folder. */
 export const APPROVED = 'test/approved';
+
+/** The candidate pictures' folder, from the board's folder: the same names as under `APPROVED`. */
+export const CANDIDATES = 'test/candidates';
 
 /** The folder of the light canaries' pictures, under `APPROVED`. */
 export const LIGHT = 'light';
@@ -69,3 +76,15 @@ export const unapprovedOf: UnapprovedOf = (stories, dark, light, canaries) => ({
   lightStray: light.filter((id) => !canaries.includes(id)),
   notAStory: canaries.filter((id) => !stories.includes(id)),
 });
+
+/**
+ * What an approval of the candidates does.
+ * @param named The pictures the review named, each from its closeout's candidate path.
+ * @param held The pictures the tree holds a candidate of.
+ */
+export const approvalOf: ApprovalOf = (named, held) => {
+  const unknown = named.filter((one) => !held.includes(one));
+  const unnamed = held.filter((one) => !named.includes(one));
+  const approved = unknown.length === 0 && unnamed.length === 0;
+  return { kind: approved ? 'approve' : 'refused', move: approved ? held : [], unknown, unnamed };
+};

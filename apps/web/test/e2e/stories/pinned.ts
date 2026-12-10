@@ -1,12 +1,16 @@
 /**
- * Runs every story in the pinned place, compared against its approved picture: `npm run stories [-- [--update] [<file>…]]`, from
+ * Runs every story in the pinned place, compared against its approved picture: `npm run stories [-- [--candidates] [<file>…]]`, from
  * `apps/web`, which runs `node test/e2e/stories/pinned.ts`.
  *
  * The pinned place is where CI's `e2e-stories` job and a step's server both draw: Ubuntu 24.04 on x64, Chromium the build the lockfile's
  * `playwright` installs (`npx playwright install chromium`), the board's faces from npm (`@fontsource`), and the stories project's own
  * window, zone, locale, clock and motion (`vitest.config.ts`, `.storybook/compare.ts`). There the stories project compares each story
- * against its approved picture (`STORIES_PINNED=1`, `.storybook/approved.ts`), and `--update` writes the pictures that differ, to commit
- * with the change. Anywhere else a picture would be the machine's and not the change's: on a person's machine or a step's the stories
+ * against its approved picture (`STORIES_PINNED=1`, `.storybook/approved.ts`), or its candidate where the branch holds one. No run writes
+ * an approved picture (`UPDATE_SNAPSHOT=none`). `--candidates` draws the pictures that differ as candidates, `test/candidates`, beside the
+ * approved ones, to commit with the change: it runs only in the pinned place, exit 2 elsewhere, and clears the attachments of the last run
+ * first. A review approves candidates, `test/e2e/stories/approve.ts` moves them.
+ *
+ * Anywhere else a picture would be the machine's and not the change's: on a person's machine or a step's the stories
  * run with no comparison, and this says why first; under CI (`CI` set) it refuses, exit 2, naming the runner to pin, since a CI job
  * that compared nothing would pass green while checking nothing (`placeVerdict`). CI's `e2e-stories` job runs on `ubuntu-24.04`, the
  * runner this place names, held by `test/e2e-look.test.ts`. Before it starts them it says how many story files run at once, the storybook
@@ -20,10 +24,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { CANDIDATES } from '../../../.storybook/approved.ts';
 import { STORIES_WORKERS, storiesWorkersOf } from '../../../.storybook/workers.ts';
 
 /** The variable that turns the comparison on (`vitest.config.ts`). */
 const PINNED = 'STORIES_PINNED';
+
+/** The variable that has a run draw candidates (`vitest.config.ts`). */
+const CANDIDATES_RUN = 'STORIES_CANDIDATES';
 
 /** The system the pictures are drawn on, as `/etc/os-release` names it. */
 export const SYSTEM = { id: 'ubuntu', version: '24.04' } as const;
@@ -46,6 +54,17 @@ const unpinnedBecause = (osRelease: string | undefined, platform: { os: string; 
   return undefined;
 };
 
+/** The candidate pictures the board's folder holds, each by its path from it, in path order. */
+const candidatesHeld = () => {
+  const folder = path.join(WEB, CANDIDATES);
+  if (!fs.existsSync(folder)) return [];
+  return fs
+    .readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.png'))
+    .map((file) => path.join(CANDIDATES, file))
+    .sort();
+};
+
 /** What a run of the stories does where it stands: compares, runs with no comparison, or refuses. */
 type PlaceVerdict = 'compare' | 'uncompared' | 'refused';
 
@@ -65,12 +84,16 @@ if (import.meta.main) run();
 /** Runs the stories as `process.argv` asks, where this machine stands. */
 function run() {
   const argv = process.argv.slice(2);
-  const update = argv.includes('--update') || argv.includes('-u');
-  const files = argv.filter((arg) => arg !== '--update' && arg !== '-u');
+  const candidates = argv.includes('--candidates');
+  const files = argv.filter((arg) => arg !== '--candidates');
   const unknown = files.filter((arg) => arg.startsWith('-'));
   if (unknown.length) {
     console.error(
-      `npm run stories takes --update and story files, not ${unknown.join(' ')}: npm run stories -- --update <file>.stories.tsx`,
+      `npm run stories takes --candidates and story files, not ${unknown.join(' ')}: ${
+        unknown.some((arg) => arg === '--update' || arg === '-u')
+          ? 'no run writes an approved picture; draw candidates with npm run stories -- --candidates <file>.stories.tsx'
+          : 'npm run stories -- --candidates <file>.stories.tsx'
+      }`,
     );
     process.exit(2);
   }
@@ -86,9 +109,19 @@ function run() {
     );
     process.exit(2);
   }
+  if (candidates && why) {
+    console.error(
+      `stories: no candidate is drawn here, since ${why}: draw them on the pinned place, Ubuntu ${SYSTEM.version} with the lockfile's Chromium`,
+    );
+    process.exit(2);
+  }
   if (why) console.warn(`stories: compared against no approved picture, since ${why}; CI's e2e-stories job compares them`);
-  else if (update)
-    console.log('stories: in the pinned place, writing the approved pictures that differ (test/approved): commit them with the change');
+  else if (candidates) {
+    fs.rmSync(path.join(WEB, '.vitest', 'attachments', 'approved'), { recursive: true, force: true });
+    console.log(
+      'stories: in the pinned place, drawing the pictures that differ as candidates (test/candidates): commit them with the change',
+    );
+  }
   const cores = os.availableParallelism();
   const bound = storiesWorkersOf({ ci: Boolean(process.env.CI), asked: process.env[STORIES_WORKERS], cores });
   if (bound.kind === 'refused') {
@@ -96,10 +129,18 @@ function run() {
     process.exit(2);
   }
   console.log(`stories: ${bound.workers} story file${bound.workers === 1 ? '' : 's'} at a time, on a machine of ${cores} cores`);
-  const ran = spawnSync('npx', ['vitest', 'run', '--project=storybook', ...files, ...(update && !why ? ['--update'] : [])], {
+  const ran = spawnSync('npx', ['vitest', 'run', '--project=storybook', ...files], {
     cwd: WEB,
     stdio: 'inherit',
-    env: { ...process.env, [PINNED]: why ? '0' : '1' },
+    env: { ...process.env, [PINNED]: why ? '0' : '1', UPDATE_SNAPSHOT: 'none', ...(candidates ? { [CANDIDATES_RUN]: '1' } : {}) },
   });
+  if (candidates) {
+    const held = candidatesHeld();
+    console.log(
+      held.length
+        ? `stories: ${held.length} candidate${held.length === 1 ? '' : 's'} held in test/candidates: hand them with node test/e2e/stories/changed.ts --base <ref> --out <dir>`
+        : 'stories: no candidate held: every picture matches',
+    );
+  }
   process.exit(ran.status ?? 1);
 }

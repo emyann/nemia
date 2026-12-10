@@ -260,15 +260,15 @@ collector: the orchestrator hands the runtime the endpoint (`engine(env)`), with
 throwaway collector by name (`tools/observe/README.md`, *Point the daemon at it*).
 
 **The feed** is the orchestrator's, written once, by the daemon alone: `emitFeed` (`src/feed/feed.verb.ts`) appends a run's line to
-`feed.jsonl` — and the store's, its pause put or lifted (`{at, store: 'store', word: 'store paused' | 'store resumed', note}`, a put with `by` and `why` where the pause's file says them, offered
+the `feed` table of the keyspace — and the store's, its pause put or lifted (`{at, store: 'store', word: 'store paused' | 'store resumed', note}`, a put with `by` and `why` where the pause's file says them, offered
 by the pass off the pause it reads) — and `up`, once it holds the store, a daemon's (`emitDaemonStarted`: `{at, daemon, word: 'daemon
 started', note}`, the note saying how the one before it ended); each line is about a `Run`, `Step`, `Store`, `Factory` (its upgrade's conflicts pending or settled, `{at, factory, word, note}`, read
 off the status its controller wrote) or `Daemon`, and each is the record,
 logs it at Info with its labels, its reason, its type and its word, and publishes it to the process's hub (`FeedHub`, a sliding `PubSub` its layer builds,
-`feedHubLayer`). A live reader in that process, `followFeed`, takes the hub's items and reads from the file what none brought — a line
-the hub dropped, or one another process wrote — on a beat that stats the file: the api's `GET /api/feed/stream`, on the hub its daemon
+`feedHubLayer`). A live reader in that process, `followFeed`, takes the hub's items and reads from the table what none brought — a line
+the hub dropped, or one another process wrote — on a beat that reads the table's end: the api's `GET /api/feed/stream`, on the hub its daemon
 publishes to, which takes a repeated `?selector=` in the same grammar as `nemia watch`'s `-l` and selects at the source, and says where
-it has read to as a `bookmark` event carrying that cursor as its id. A reader in another process, `nemia watch`, watches the file (`watchFeed`), and reads the lease at a pace beside it,
+it has read to as a `bookmark` event carrying that cursor as its id. A cursor is opaque text over the id of a row (`f<id>`, `feedCursorText`, `src/feed/cursor.ts`, proved by `contracts/feed-cursor.contract.ts`): one of the byte-offset feed of before the table, or past the end, is answered `expired` — the stream says so once and follows from the feed's end — and a reader starts again from the end it is given. A reader in another process, `nemia watch`, follows that stream over the api, and reads the lease at a pace beside it,
 printing `daemon down` and `daemon up` as the store's liveness changes (`livenessLines`, `src/cli/main.ts`): its own output, never a
 line of the feed. `--json` prints each line whole with its cursor; `-l` keeps the lines a selector takes — `-l waits=person` the lines that wait on a
 person.
@@ -690,18 +690,14 @@ built the one way (`subscriptionDoorOver`), rows of the keyspace's tables (`subs
 `src/subscription/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/subscription-walks.ts`). A subscription is put
 once, checked by `SubscriptionName.OnCreate` and the model's `Subscription` — a name taken is `Conflict` (a create refused `exists`), one dropped
 that is not there `Missing` — and a delivery written is decoded through the model's `Delivery`. Its list answers the unreadable ones
-apart (`left`), and the deliverer says each once: the store writes no stderr. A delivery's cursor may fall below where its subscription
-began, since a cut feed sets it to 0. What once called its module spellings is paid, and its store test refuses any use.
+apart (`left`), and the deliverer says each once: the store writes no stderr. A delivery's cursor is the text of a feed cursor; one of the feed of before the table, a number, is read as text and answered expired once, and the deliverer starts again from the feed's end. What once called its module spellings is paid, and its store test refuses any use.
 
 **The Feed door.** The feed is read and appended to through `FeedDoor` (`packages/agent-orchestrator/src/feed/feed.store.ts`), one
-group of lines, append-only, rooted as the Factory door is: the files (`feedFiles(home)`, `<root>/feed.jsonl`, its end the file's size
-and inode, a line appended after a torn one on a line of its own) and a memory stand-in that keeps the lines as their bytes, so a cursor
-is a byte offset on both (`feedDoorMemory`, `src/feed/memory.store.ts`, in `STAND_INS`), held to one table of walks
-(`test/feed-walks.ts`). A read is refused `Invalid` from a cursor at no line's boundary, and an append whose line the model's `FeedLine`
-refuses writes none of it. The layer carries nothing between passes: the fold's memo is the caller's (`emitFeed`, `feedPass`), started
-afresh when the end's generation changes or its cursor no longer falls on a line. `src/feed/feed.verb.ts` reaches the store through the
-door alone and the runtime not at all, so it is the one verb that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); the
-CLI's follow and the tick's message still call the module spellings, counted in `test/feed-door.baseline.ts`.
+group of lines, append-only, rooted as the Factory door is: the `feed` table of the keyspace (`feedRowsAt(root)`, `<root>/db/state.db`, a row's id the position, its end `sqlite_sequence`) and a memory stand-in over a keyspace in `:memory:`, so a row id is the cursor on both
+(`feedDoorMemory`, `src/feed/memory.store.ts`, in `STAND_INS`), held to one table of walks (`test/feed-walks.ts`). A read is refused `Invalid` from a cursor that is no row id, and an append whose line the model's `FeedLine`
+refuses writes none of it. A feed file of before the table (`<root>/feed.jsonl`) is imported once, level-triggered (`feedImported`): its complete lines that read are inserted, in file order, and its sha256 digest recorded in `feed_imports`, in one transaction, and the file is deleted after the commit, so a restart between the two finishes it; a line that does not read is counted skipped. The layer carries nothing between passes: the fold's memo is the caller's (`emitFeed`, `feedPass`), started
+afresh when the feed's end falls below its cursor. `src/feed/feed.verb.ts` reaches the store through the
+door alone and the runtime not at all, so it is the one verb that needs no client (`DOORED_ONLY`, `test/boundary.test.ts`); no module spelling of the feed is left.
 
 **The keyspace, and the Proposal door on it.** The orchestrator's store of records is one SQLite file, `<root>/db/state.db`, opened
 through Effect's SQL client (`@effect/sql-sqlite-node`, over `node:sqlite`, no native addon) and laid out as Kine lays it out: one

@@ -210,7 +210,7 @@ function modulesLoaded(entry: string, more: readonly string[] = []) {
  * release are read: pure, importing nothing but types and `record/record.ts`, and touching no disk.
  */
 const PINNED_MODULES: Record<string, { all: number; effect: number }> = {
-  'agent-orchestrator/run': { all: 234, effect: 15 },
+  'agent-orchestrator/run': { all: 236, effect: 15 },
   'agent-orchestrator/workflow': { all: 172, effect: 15 },
 };
 

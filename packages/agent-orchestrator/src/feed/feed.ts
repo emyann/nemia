@@ -2,7 +2,7 @@
  * The workflow layer's feed: one line for each change in what the tick judged of a run or of a step, one from each daemon once it has
  * taken the store (`startedLine`), one for each pause of the store put and lifted (`storeOnce`), and one for each change of a factory's
  * of its conflicts pending or settled (`conflictLines`) and of the store's readiness (`readinessLines`),
- * appended to `$WF_ROOT/feed.jsonl`, and read by `nemia watch`.
+ * appended to the `feed` table of the keyspace, and read by `nemia watch`.
  *
  * The engine keeps a feed of what happened to its tasks (`engine/feed.jsonl`: filed, started, ended, settled). What the workflow layer
  * decides on top of it — a step at its gate, one that signed off blocked, a loop out of rounds, a run waiting on another, a person's
@@ -14,17 +14,17 @@
  *
  * **What a pass compares against is the feed itself**, folded (`foldFeed`): not a copy of the last words kept in memory, which a
  * restarted daemon would not have, and not the run's record, which `nemia record` prints and the tick would then rewrite on every change. A
- * process keeps the fold it has read so far with the byte it read to (`FeedMemo`), so a pass reads only the lines written since —
+ * process keeps the fold it has read so far with the id of the last row it read (`FeedMemo`), so a pass reads only the lines written
+ * since —
  * its own and any other writer's — and a process with no fold reads the whole feed once. So a restart writes nothing for what did not
  * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words
  * stand writes nothing when only its notes are worded anew, so a new wording does not say again every run long finished.
  *
- * **The cursor is the engine's**: a byte offset of complete lines, 0 or one a read handed out, which the engine's feed may report
- * `expired` once the store has dropped the lines before it. A read stops at the last newline, so it never passes a line half written.
- * Unlike the engine's, a cursor that is not at the start
- * of a line, or is past the end, is refused by name (`feedCursorRefusal`): read on from there and every line after it would be misread.
+ * **The cursor is the row's**: the id of the last row a read has read, 0 before the first, handed to a reader as opaque text
+ * (`feedCursorText`, `cursor.ts`). A row is whole or not there, so a read never passes a line half written. A cursor of the feed of
+ * before the table, a byte offset, or one past the end, is `expired` (`feedCursorRead`): the reader starts again from the end it is given.
  *
- * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The file — read, appended to
+ * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The table — read, appended to
  * and followed — is `feed.store.ts`'s, and the verbs hand the rest of the package what it needs.
  */
 import { onYouWords, shownStatus, type ListedPhase, type Listing } from '../list/list.ts';
@@ -340,14 +340,13 @@ export type FeedFold = { said: Map<string, FeedSaid>; shots: Map<string, number>
 export const freshFold = () => ({ said: new Map(), shots: new Map() }) satisfies FeedFold;
 
 /**
- * A process's fold of the feed, as far as it has read it: the byte it read to (`cursor`), and the generation of the feed it read
- * (`generation`, the Feed door's end: the file's inode), so a feed replaced or truncated under it is read again from the start instead of
- * compared against a fold of another file.
+ * A process's fold of the feed, as far as it has read it: the id of the row it read to (`cursor`). A memo whose cursor is past the feed's
+ * end is of another feed, and is read again from the start (`feedPass`).
  */
-export type FeedMemo = { cursor: number; generation?: number; fold: FeedFold };
+export type FeedMemo = { cursor: number; fold: FeedFold };
 
 /** A fold of nothing: what a process that has read no feed starts from. */
-export const freshMemo = () => ({ cursor: 0, fold: freshFold() }) satisfies FeedMemo as FeedMemo;
+export const freshMemo = () => ({ cursor: 0, fold: freshFold() }) satisfies FeedMemo;
 
 /** Where the fold keeps what a line is about, derived the same from a v0 line and a v1 one. */
 const foldKey = (involved: Involved) => `${involved.kind}/${involved.name}`;
@@ -1267,7 +1266,7 @@ export type FeedWords = {
  * A closeout a step's current turn gave, as the pass read it off the task's view: the step, the try it is of (from 1), what came back
  * (`said`) and what the run read of it (`read`: the closeout, or why it could not — `parseCloseout`'s error). A `closed out` one-shot is
  * written of it once (`closeoutOnce`); the closeout rides beside that line only as far as its log record (`emitFeed`), and the feed's file
- * keeps the line alone, so a review's findings or a spec's body costs `feed.jsonl` nothing.
+ * keeps the line alone, so a review's findings or a spec's body costs the feed table nothing.
  */
 export type FeedCloseout = { step: string; try: number; said: unknown; read: Closeout | { error: string } };
 
@@ -1287,7 +1286,7 @@ export type FeedDenial = { step: string; try: number; call: string };
  * feed that wrote each would write a line every few passes for every step at work, and a watcher waiting for a gate would read through
  * them. `ae watch` is where a session's own life is followed. `pending` (filed, waiting for a session slot), `needs-human`,
  * `input-required`, `idle`, `restarting` and the settled words are kept: each is something the run decides on, or a word the feed has
- * always kept as itself, so no line already in `feed.jsonl` changes meaning.
+ * always kept as itself, so no line already in the feed table changes meaning.
  */
 const FEED_WORD: Record<EnginePhase | 'unknown', ListedPhase> = {
   pending: 'pending',

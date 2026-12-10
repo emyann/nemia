@@ -8,9 +8,9 @@
 import { storeGiven } from '../../test/config-given.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { Effect, Schema } from 'effect';
+import { feedCursorText } from '../feed/index.ts';
+import { appendFeed, feedEnd } from '../../test/feed-sync.ts';
 import type { TaskView } from 'agent-runtime';
 import { scratch } from 'test-kit/scratch';
 import { testEngine } from 'agent-runtime/testing';
@@ -74,7 +74,7 @@ const refusal = async (f: () => Promise<unknown>) => {
   assert.fail('no refusal');
 };
 
-const feed = path.join(ROOT, 'feed.jsonl');
+const fromEnd = () => feedCursorText(feedEnd(ROOT));
 
 /** `args` as the api hands them over, a body read, handed to the handler over `e`. */
 const handed = async <D extends object>(args: Record<string, unknown>) =>
@@ -82,18 +82,18 @@ const handed = async <D extends object>(args: Record<string, unknown>) =>
 
 describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task subscribed from the feed's end, by the default or its own selectors, an agent, and taken away", () => {
   test("a long-lived task is subscribed from the feed's end, told by the default selector every 60 minutes unless told otherwise", async () => {
-    fs.writeFileSync(feed, '{"at":"2026-10-05T10:00:00.000Z","run":"r-1","word":"running"}\n');
+    appendFeed(ROOT, [{ at: '2026-10-05T10:00:00.000Z', run: 'r-1', word: 'running' }]);
     const asked = await typed<{ name: string; subscription: object }>(SUBSCRIBE, ['watch', 'nemia']);
     assert.deepEqual(asked, {
       name: 'watch',
-      subscription: { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fs.statSync(feed).size },
+      subscription: { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from: fromEnd() },
     });
     await typed(SUBSCRIBE, ['own', 'nemia', '-l', 'reason=CheckPassed', '-l', 'agent=ada,type=Warning', '--digest-every', '15']);
     assert.deepEqual(listSubscriptions(ROOT).find((s) => s.name === 'own')?.subscription, {
       task: 'nemia',
       selectors: ['reason=CheckPassed', 'agent=ada,type=Warning'],
       digestEvery: 15,
-      from: fs.statSync(feed).size,
+      from: fromEnd(),
     });
     const former = await typed<{ hints?: string[] }>(SUBSCRIBE, ['former', 'nemia', '-l', 'reason=NeedsHuman']);
     assert.ok(
@@ -127,9 +127,9 @@ describe("nemia apply -f subscription.yaml and unsubscribe: a long-lived task su
   });
   test("an unsubscribe removes the subscription, not its deliverer's file; a name with none is refused, naming nemia apply -f subscription.yaml", async () => {
     await typed(SUBSCRIBE, ['gone', 'nemia']);
-    writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 0 }, cursor: 0, digest: [] });
+    writeDelivery(ROOT, 'gone', { of: { task: 'nemia', from: 'f0' }, cursor: 'f0', digest: [] });
     assert.deepEqual(await typed(UNSUBSCRIBE, ['gone']), { name: 'gone' });
-    assert.equal(readDelivery(ROOT, 'gone')?.cursor, 0, "the deliverer's file is its own to drop");
+    assert.equal(readDelivery(ROOT, 'gone')?.cursor, 'f0', "the deliverer's file is its own to drop");
     assert.deepEqual(listSubscriptions(ROOT), []);
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['gone'])), /subscription\.yaml/);
   });
@@ -160,7 +160,7 @@ describe('REFUSED: nemia apply -f subscription.yaml and unsubscribe refuse what 
     assert.match(given, /nemia apply -f binding\.yaml/);
 
     assert.deepEqual(listSubscriptions(ROOT), [], 'nothing put');
-    putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 0 });
+    putSubscription(ROOT, 'nemia', { task: 'nemia', selectors: [...DEFAULT_SELECTORS], digestEvery: 1440, from: 'f0' });
     assert.match(await refusal(() => typed(UNSUBSCRIBE, ['nemia'])), /^the subscription nemia is Nemia's own.*RoleBinding/);
     assert.deepEqual(
       listSubscriptions(ROOT).map((s) => s.name),

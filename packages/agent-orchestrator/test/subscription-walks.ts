@@ -3,8 +3,9 @@
  * method's rows, run on the keyspace by `src/subscription/subscription.store.test.ts` and on the memory stand-in by
  * `src/subscription/memory.store.test.ts`. A subscription put is listed, dropped and gone, its deliverer's record apart from it; a delivery
  * written is listed, read back whole, written over and removed. And the write check: a subscription under a name that is none, at a
- * name taken, with minutes not above zero, no selector, a selector the feed does not take or a cursor below 0, a drop of none, and a
- * delivery under a bad name or with a cursor below 0, are refused and nothing is written.
+ * name taken, with minutes not above zero, no selector, a selector the feed does not take or a cursor that is no feed cursor, a
+ * drop of none, and a
+ * delivery under a bad name or with a cursor that is no feed cursor, are refused and nothing is written.
  *
  * Each walk is on a side of its own: a fresh store, or a fresh stand-in.
  */
@@ -26,16 +27,16 @@ export const aSubscription = (task = 'nemia-1', more: Partial<Subscription> = {}
     task,
     selectors: ['reason=Blocked'],
     digestEvery: 60,
-    from: 120,
+    from: 'f12',
     ...more,
   }) satisfies Subscription;
 
 const AT = '2026-10-05T12:00:00.000Z';
 
 /** A delivery as the deliverer keeps one: a run's line and a step's folded, from the time the first was. */
-export const aDelivery = (cursor = 300, task = 'nemia-1') =>
+export const aDelivery = (cursor = 'f30', task = 'nemia-1') =>
   ({
-    of: { task, from: 120 },
+    of: { task, from: 'f12' },
     cursor,
     digest: [
       upgraded({ at: AT, run: 'r-1', word: 'running' }),
@@ -95,13 +96,13 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       says: { made: [{ refused: 'Invalid' }, { refused: 'Invalid' }, { refused: 'Invalid' }, { refused: 'Invalid' }], listed: [] },
     },
     {
-      name: 'REFUSED: minutes not above zero, no selector, a selector the feed does not take, a cursor below 0 or no task are Invalid, nothing put',
+      name: 'REFUSED: minutes not above zero, no selector, a selector the feed does not take, a cursor that is no feed cursor or no task are Invalid, nothing put',
       walk: ({ door }) => ({
         made: [
           aSubscription('nemia-1', { digestEvery: 0 }),
           aSubscription('nemia-1', { selectors: [] }),
           aSubscription('nemia-1', { selectors: ['message=boom'] }),
-          aSubscription('nemia-1', { from: -1 }),
+          aSubscription('nemia-1', { from: '120' }),
           aSubscription(''),
         ].map((subscription) => act(door.subscriptions.put(nameOf('watch'), subscription))),
         listed: listed(door),
@@ -114,11 +115,11 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
     {
       name: "a subscription put again under a name leaves the deliverer's file left from the last",
       walk: ({ door }) => {
-        done(door.deliveries.write(nameOf('again'), aDelivery(900, 'another')));
+        done(door.deliveries.write(nameOf('again'), aDelivery('f90', 'another')));
         put(door, 'again');
         return done(door.deliveries.read(nameOf('again')));
       },
-      says: { kept: aDelivery(900, 'another') },
+      says: { kept: aDelivery('f90', 'another') },
     },
   ],
   'subscriptions.drop': [
@@ -167,16 +168,19 @@ export const SUBSCRIPTION_WALKS: Readonly<Record<string, readonly Walk[]>> = {
       name: 'the latest of two is kept, an empty digest with no time',
       walk: ({ door }) => {
         done(door.deliveries.write(nameOf('round'), aDelivery()));
-        done(door.deliveries.write(nameOf('round'), { of: { task: 'nemia-1', from: 120 }, cursor: 0, digest: [] }));
+        done(door.deliveries.write(nameOf('round'), { of: { task: 'nemia-1', from: 'f12' }, cursor: 'f0', digest: [] }));
         return done(door.deliveries.read(nameOf('round')));
       },
-      says: { kept: { of: { task: 'nemia-1', from: 120 }, cursor: 0, digest: [] } },
+      says: { kept: { of: { task: 'nemia-1', from: 'f12' }, cursor: 'f0', digest: [] } },
     },
     {
-      name: 'REFUSED: a cursor below 0 is Invalid, the last kept',
+      name: 'REFUSED: a cursor that is no feed cursor is Invalid, the last kept',
       walk: ({ door }) => {
         done(door.deliveries.write(nameOf('round'), aDelivery()));
-        return { written: act(door.deliveries.write(nameOf('round'), aDelivery(-1))), read: done(door.deliveries.read(nameOf('round'))) };
+        return {
+          written: act(door.deliveries.write(nameOf('round'), aDelivery('120'))),
+          read: done(door.deliveries.read(nameOf('round'))),
+        };
       },
       says: { written: { refused: 'Invalid' }, read: { kept: aDelivery() } },
     },

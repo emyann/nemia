@@ -1,6 +1,6 @@
 /**
  * The face of the feed's pure code: the line and what signs it, the fold, what a pass owes (`feed.ts`), and the closed table of reasons
- * the line names (`reason.ts`). A file outside this folder imports it here (`test/layout.test.ts`); the file itself, read and appended to,
+ * the line names (`reason.ts`). A file outside this folder imports it here (`test/layout.test.ts`); the table itself, read and appended to,
  * is `feed.store.ts`'s, and the verbs are `feed.verb.ts`'s.
  */
 export {
@@ -39,6 +39,8 @@ export type {
   Reason,
   RunLine,
 } from './feed.ts';
+export { feedCursorRead, feedCursorText } from './cursor.ts';
+export type { FeedCursorRead } from './cursor.ts';
 export { codesOf, DENIED, LINE_SOURCES, messageOf, reasonOf, REASON_CODES, sourceOf, typeOf, waitsOf } from './reason.ts';
 export type { Codes } from './reason.ts';
 export {

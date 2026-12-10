@@ -60,7 +60,7 @@ test("a delivery written today reads back whole: every field of a signed line, a
   });
   const delivery: KeptDelivery = {
     of: { task: SUB.task, from: SUB.from },
-    cursor: 300,
+    cursor: 'f30',
     digest: [signed, shot],
     since: { at: 1_000, mono: { boot: 'b', ms: 5 } },
   };
@@ -120,7 +120,7 @@ test('a record that holds the former wake key is converted on read, the record l
   plant('former', JSON.stringify(stored));
   assert.deepEqual(done(door.subscriptions.list()), {
     listed: [
-      { name: 'former', subscription: { task: 'nemia-1', selectors: ['waits=person', 'reason=ToolDenied'], digestEvery: 1440, from: 0 } },
+      { name: 'former', subscription: { task: 'nemia-1', selectors: ['waits=person', 'reason=ToolDenied'], digestEvery: 1440, from: '0' } },
     ],
     left: [],
   });
@@ -169,7 +169,7 @@ test('a store’s subscription files of before the keyspace are imported as they
     [['s', ['waits=person', 'reason=ToolDenied'], 'string']],
   );
   const read = done(door.deliveries.read(nameOf('s')));
-  assert.equal(read !== null && 'kept' in read ? read.kept.cursor : read, 12);
+  assert.equal(read !== null && 'kept' in read ? read.kept.cursor : read, '12');
   assert.deepEqual(fs.readdirSync(dir), []);
   assert.deepEqual(fs.readdirSync(path.join(root, 'imported', 'subscriptions')).sort(), ['s.json', 's.state.json']);
 });

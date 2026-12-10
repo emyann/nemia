@@ -21,13 +21,12 @@ import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { teamCopy } from './team.ts';
 import { templated as programsAt } from './templated.ts';
-import { tickRun, readFeed } from '../src/runner.ts';
+import { tickRun } from '../src/runner.ts';
 import { readFactoryAt } from '../testing.ts';
 import { readResolutions, treeDir } from '../src/factory/applied/applied.store.ts';
 import { approveProgram } from '../src/approval/approve.verb.ts';
 import { OWNER } from '../src/caller/caller.ts';
 import { conflictsNow } from '../src/factory/applied/applied.verb.ts';
-import { recordFeed, freshFeedMemo } from '../src/feed/feed.store.ts';
 import { parseSelectors, selects } from '../src/watch/selector.ts';
 import { NEMIA_SELECTORS } from '../src/nemia/nemia.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
@@ -35,6 +34,8 @@ import { told } from './typed.ts';
 import { factoryTyped } from './factory-typed.ts';
 import { typed } from './typed.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed, recordFeed } from './feed-sync.ts';
+import { freshMemo } from '../src/feed/feed.ts';
 
 const ROOT = scratch('wf-conflicts-feed-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });
@@ -138,7 +139,7 @@ describe("a factory's upgrade conflicts said on the feed: one line when they tur
     await pass();
     await pass();
     const conflicts = await stage.runPlaced(conflictsNow());
-    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshFeedMemo(), conflicts }).lines, []);
+    assert.deepEqual(recordFeed(ROOT, new Map(), { memo: freshMemo(), conflicts }).lines, []);
     assert.equal(factorySaid().length, 1);
   });
   s.test(

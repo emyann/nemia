@@ -1212,7 +1212,9 @@ session holds a slot while it works, starts, or is admitted and not yet started;
 answer or between attempts holds none. A free slot goes to the waiting task of the highest `priority` (a whole number in
 int32, 0 when not given, as a Pod's), then to the earliest filed, then to the lower id. Nothing running is stopped for a
 waiting task. A harness counts in a pool named as it is; one given as an object may name a `pool` (`Pooled`), so two
-harnesses under one rate limit share one ceiling. With no `maxConcurrent` the pass admits nothing: a queued task waits for
+harnesses under one rate limit share one ceiling. `poolCeilings: { <pool>: <n> | null }` gives a pool its own ceiling in place
+of `maxConcurrent`, or `null` for none: a pool with none never waits for a slot, and only the machine's memory and `unschedulable`
+hold its tasks back. With no `maxConcurrent` the pass admits nothing: a queued task waits for
 `admit`, as under `ae`, which builds its engine with no ceiling and refuses `AE_MAX_CONCURRENT` (exit 2, naming the option).
 agent-orchestrator files every task `queued` with its run's momentum as `priority`, and hands the engine its ceiling.
 
@@ -1259,7 +1261,8 @@ A task filed with no `queued` starts on the next pass, whatever else is at work:
 A ceiling handed anywhere but `Engine.layer` is refused by name rather than dropped, since a ceiling taken and ignored would
 start every task at once and say nothing:
 
-- `maxConcurrent` that is not a whole number from 1, and a `pool` that is not a name (exit 2, naming the harness);
+- `maxConcurrent` that is not a whole number from 1, a `poolCeilings` that is no record of whole numbers from 1 or null, or given
+  with no `maxConcurrent`, and a `pool` that is not a name (exit 2, naming the harness);
 - a `priority` that is not a whole number in int32 (exit 2);
 - any argument to `tick()` (`TickRefused`);
 - a third argument to `reconcile`, and a `maxSteps` to `settleTask` that is not a whole number above nought:
@@ -2426,7 +2429,7 @@ of pure code sits beside it.
 | `test/detached-left.boundary.test.ts` | a slow worker read working and a gone one failed, and what an ended run left in its harness group stopped by `stop`, `release` and the engine's pass — `sh` as the harness |
 | `test/mcp.test.ts` | what each harness is given for MCP, at shipped defaults — fake `claude` and `codex` on `PATH` |
 | `test/io.test.ts` | what a pass costs as the runtime reports it: a tick's `ms` and each harness's observes, and `io()`'s bytes read and processes started |
-| `test/engine-verbs.test.ts` | the engine's verbs as a caller of `agent-runtime` drives them, over a store and a harness of its own (`test/promise-runner.ts`), and every refusal at `file()` at shipped defaults; the engine refusing `maxConcurrent` and a harness's `pool`, and `tick()` refusing an argument |
+| `test/engine-verbs.test.ts` | the engine's verbs as a caller of `agent-runtime` drives them, over a store and a harness of its own (`test/promise-runner.ts`), and every refusal at `file()` at shipped defaults; the engine refusing `maxConcurrent`, `poolCeilings` and a harness's `pool`, and `tick()` refusing an argument |
 | `test/verb-refusals.test.ts` | the `Engine` service's verbs, pinned (`VERBS`): each verb's answer, the same from an engine built once and one provided per call, and each refusal a tagged error that `refusalWords` words as `verb: …` with exit code 2 |
 | `test/forget.test.ts` | forgetting settled tasks on the files store: the count and the removal, each guard made to refuse with nothing removed, a forget cut short finished, an append to a forgotten task refused, another engine's pass, `sweep` after it, a detached run's files, and `ae forget` and `ae feed` |
 | `test/kept.boundary.test.ts` | `kept` on the files store and a real harness folder: a task's harness, and its journal, bodies, output, files and records in bytes on disk, a detached session's streams apart, a person's own transcript in the same folder never counted, a body counted once, no body read, the parts no more than a walk of the root, a harness with no `kept`, one that fails, and what a forgotten task leaves |

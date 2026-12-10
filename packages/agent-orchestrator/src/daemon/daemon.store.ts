@@ -41,7 +41,8 @@ const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 /**
  * The daemon's two ceilings, read from the settings it is given (`StoreConfig`), and the memory limit beside them. `sessions`
  * (`WF_MAX_CONCURRENT`, `maxConcurrent`) is handed to the runtime, which admits under it (`engine()` in `runtime-client.ts`): sessions per
- * pool at once, counted apart for each — a check on the `check` harness is in a pool of its own, and a `dev` run's review competes with
+ * pool at once, counted apart for each (a program's pool, `program`, has none: `PROGRAM_HARNESS`) — a check on the `check` harness
+ * is in a pool of its own, and a `dev` run's review competes with
  * another run's implement, both in the `claude` pool. `runs` (`WF_MAX_RUNS`, `maxRuns`) is the tick's: runs in flight at once, 0 — or unset
  * — for no cap. `memory` (`WF_MEMORY_LIMIT`, `memoryLimit`) and `cgroupParent` (`WF_CGROUP_PARENT`) are handed to the runtime too, the
  * limit a task with none of its own is filed under and the slice its scope is made in (`storeLimits`), each absent when unset. `request`

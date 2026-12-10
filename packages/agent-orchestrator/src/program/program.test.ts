@@ -5,7 +5,8 @@
  */
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
-import { programStatus, programTaskId, writerOfIn } from './program.ts';
+import { createHash } from 'node:crypto';
+import { PROGRAM_HARNESS, PROGRAM_RESOURCES, programStatus, programTaskId, writerOfIn } from './program.ts';
 import { declaredPrograms } from './program.verb.ts';
 import type { FactoryListing } from '../factory/factory.ts';
 
@@ -24,6 +25,15 @@ describe('programTaskId', () => {
       programTaskId('mill', 'other', program, 1, '/trees/mill'),
     ])
       assert.notEqual(other, base);
+  });
+
+  test('the harness is part of the id: a program filed on another harness is a new task', () => {
+    assert.equal(PROGRAM_HARNESS, 'program');
+    const digestOf = (inputs: unknown[]) => createHash('sha256').update(JSON.stringify(inputs)).digest('hex').slice(0, 8);
+    const inputs = [program.run, program.writes, 1, '/trees/mill', PROGRAM_RESOURCES];
+    const id = programTaskId('mill', 'ci-writer', program, 1, '/trees/mill');
+    assert.equal(id, `program-mill-ci-writer-${digestOf([...inputs, PROGRAM_HARNESS])}`);
+    assert.notEqual(id, `program-mill-ci-writer-${digestOf(inputs)}`, 'an id without the harness is the old task’s');
   });
 
   test('a factory with no generation is at its first', () => {
@@ -55,6 +65,27 @@ describe('programStatus', () => {
   test('is Pending where the engine holds no task, or one not filed', () => {
     assert.deepEqual(programStatus(undefined, 'p'), { phase: 'Pending', restarts: 0 });
     assert.deepEqual(programStatus({ settled: null, attempts: [] }, 'p'), { phase: 'Pending', restarts: 0 });
+  });
+
+  test('is Waiting while the runtime has not admitted and started its turn, since it was filed, with why', () => {
+    const waiting = programStatus(
+      {
+        filedAt: '2026-12-09T13:47:00.000Z',
+        settled: null,
+        attempts: [],
+        admission: 'queued',
+        words: 'waits for a session slot: command has 3 at work (WF_MAX_CONCURRENT)',
+      },
+      'p',
+    );
+    assert.equal(waiting.phase, 'Waiting');
+    assert.equal(waiting.since, '2026-12-09T13:47:00.000Z');
+    assert.match(waiting.message ?? '', /command/);
+    assert.equal(
+      programStatus({ filedAt: '2026-12-09T13:47:00.000Z', settled: null, attempts: [], admission: 'admitted' }, 'p').phase,
+      'Waiting',
+    );
+    assert.equal(programStatus({ filedAt: '2026-12-09T13:47:00.000Z', settled: null, attempts: [] }, 'p').phase, 'Running');
   });
 
   test('is Running while the task is not settled, its restarts the attempts after the first and since the latest start', () => {

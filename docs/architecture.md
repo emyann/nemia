@@ -68,7 +68,7 @@ serves them and lets three routes through with no token, each named by its metho
 **A condition a step waits on, and the programs that write it, are the orchestrator's** (`src/condition/`, `src/program/`): what a
 written condition means for a check is decided from the run's record alone (`conditionStanding`), and kept as a file of the run's asks
 laid on the record as a person's route is; a decided one is filed as a check's task. A template's programs are kept running by a
-program controller (`src/controller/program.verb.ts`), each as a `command` task the runtime restarts (`restartPolicy: 'Always'`: how often and
+program controller (`src/controller/program.verb.ts`), each as a task on the `program` harness (the command harness in a pool with no ceiling) the runtime restarts (`restartPolicy: 'Always'`: how often and
 how soon are the runtime's, which task runs is the controller's).
 
 **Each run's judgement is the orchestrator's, held in memory by the daemon that serves it — the informer** (`Informer`,
@@ -505,7 +505,7 @@ Any other loop is a **sweep**: it keeps the machine or the store in order and ow
 | --- | --- | --- | --- | --- | --- | --- |
 | run | Runs and approved Proposals | each run's record and status record (`/registry/runstatus/<id>`), a proposal's phase | each write that names a run (its record, an ask, a marker), one run's key; any other write, the step across runs; the runtime's feed, the runs of the tasks that moved; and again after a second when a step moved something | every run not finished, every 30 s (`RUN_BACKSTOP`); the runs a hold, an assignee or a wait keeps from rest, at the daemon's interval (`nemia up [ms]`) | `src/controller/run.verb.ts` | `tickStep` (`src/tick/tick.verb.ts`: `reconciled` for the runs, `storeStep` for what crosses them), `withProposalsPass` (`src/apply/pass.verb.ts`) |
 | factory | Factories made from a template | base, tree and status: `observedGeneration`, conditions `Applied` and `ConflictsPending` | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/factory.verb.ts` | `reconcileOnce` (`src/factory/applied/applied.verb.ts`) |
-| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
+| program | Programs a factory's template declares | the task filed for each, and its record `programs.json`, which a Program's phase (`Pending`, `Waiting`, `Running`, `Down`) is read off | `/registry/factories/`, `/registry/applied/` | 5 s | `src/controller/program.verb.ts` | `programsOnce` (`src/program/program.verb.ts`) |
 | nemia | Nemia's session against the bindings that name her and her chat | her task, her subscription and her record `session.json` | the person's chat words, `/registry/rolebindings/`, `/registry/clusterrolebindings/`, `/registry/subscriptions/` | 5 s | `src/controller/nemia.verb.ts` | `keepOnce` (`src/nemia/keep.verb.ts`) |
 | subscription | Subscriptions | each one's delivery cursor and the words said to its task | `/registry/subscriptions/` | 5 s | `src/controller/subscription.verb.ts` | `subscriptionsOnce` (`src/subscription/deliver.verb.ts`) |
 

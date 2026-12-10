@@ -16,7 +16,7 @@
     },
     {
       "term": "Admission",
-      "meaning": "a queued task's word to start, given by `admit` or by the engine under its ceiling and, while it keeps a `reserved` floor, the machine's memory: the requests of what holds a slot within its total, and the newcomers within what is available now.",
+      "meaning": "a queued task's word to start, given by `admit` or by the engine under its ceiling (a pool's own, or none) and, while it keeps a `reserved` floor, the machine's memory: the requests of what holds a slot within its total, and the newcomers within what is available now.",
       "see": {
         "label": "Admission",
         "href": "/runtime/#admission"
@@ -26,6 +26,11 @@
       "term": "Admission wait",
       "meaning": "why a pass left a queued task waiting, journalled as a `waits` entry when it changes and said on its view while it is queued: its pool at the ceiling (`slot`, with the pool and the ceiling), the machine's memory (`memory`, with its need, the room there was and the kept memory withheld from it), or the engine `unschedulable`, said of every queued task while it admits nothing, as a Pod's PodScheduled condition says Unschedulable. A status: no rule reads it (`packages/agent-runtime/src/core/admission.ts`, `packages/agent-runtime/src/core/engine/engine.ts`).",
       "type": "AdmissionWait"
+    },
+    {
+      "term": "Pool ceiling",
+      "meaning": "the sessions at work at once in one pool, a whole number from 1, or none (null): the engine's `poolCeilings` gives a pool its own in place of `maxConcurrent`, and a pool with none never waits for a slot, only for memory or while the engine is `unschedulable` (`packages/agent-runtime/contracts/admission.contract.ts`, `packages/agent-runtime/src/service/options.ts`).",
+      "type": "PoolCeiling"
     },
     {
       "term": "Kept room",

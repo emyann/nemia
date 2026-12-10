@@ -72,7 +72,12 @@ const fake = (sessions: Map<string, Sighting>) =>
   }) satisfies AsyncRunner;
 
 /** A board of harnesses `a` and `b`, each pooled as `pools` says, under `maxConcurrent`. */
-const board = (maxConcurrent: number | undefined, pools: { a?: string; b?: string } = {}, journal = memoryJournal()) => {
+const board = (
+  maxConcurrent: number | undefined,
+  pools: { a?: string; b?: string } = {},
+  journal = memoryJournal(),
+  poolCeilings?: Record<string, number | null>,
+) => {
   const sessions = new Map<string, Sighting>();
   const harnesses: Record<string, HarnessConfig> = {
     a: { ...asyncOps(fake(sessions)), ...(pools.a ? { pool: pools.a } : {}) },
@@ -85,6 +90,7 @@ const board = (maxConcurrent: number | undefined, pools: { a?: string; b?: strin
       harnesses,
       defaultHarness: 'a',
       ...(maxConcurrent ? { maxConcurrent } : {}),
+      ...(poolCeilings ? { poolCeilings } : {}),
     }),
   );
   return { engine, sessions, journal };
@@ -162,6 +168,29 @@ describe('the engine admits by its ceiling and pools alone: a pool its own admit
     await fileAt(apart.journal, 'on-a', '2026-10-04T09:00:01.000Z', 'a');
     const admitted = await Effect.runPromise(apart.engine.tick());
     assert.equal(admitted.views.find((v) => v.id === 'on-a')?.admission, 'admitted', "with `b`'s pool its own, `on-a` is admitted");
+  });
+  test("a pool with no ceiling of its own admits four tasks under a ceiling of 3, none waiting for a slot, while the other pool's fourth waits for one", async () => {
+    const b = board(3, {}, memoryJournal(), { b: null });
+    for (const [i, id] of ['b1', 'b2', 'b3', 'b4'].entries()) await fileAt(b.journal, id, `2026-10-04T09:00:0${i}.000Z`, 'b');
+    for (const [i, id] of ['a1', 'a2', 'a3', 'a4'].entries()) await fileAt(b.journal, id, `2026-10-04T09:00:1${i}.000Z`, 'a');
+    const pass = await Effect.runPromise(b.engine.tick());
+    assert.deepEqual(Object.fromEntries(pass.views.map((v) => [v.id, v.admission])), {
+      b1: 'admitted',
+      b2: 'admitted',
+      b3: 'admitted',
+      b4: 'admitted',
+      a1: 'admitted',
+      a2: 'admitted',
+      a3: 'admitted',
+      a4: 'queued',
+    });
+    assert.deepEqual((await Effect.runPromise(b.engine.view('a4'))).waits, { for: 'slot', pool: 'a', ceiling: 3 });
+    assert.equal((await Effect.runPromise(b.engine.view('b4'))).waits, undefined);
+    await Effect.runPromise(b.engine.tick());
+    assert.deepEqual(
+      started(b.sessions),
+      ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'b4'].map((id) => nameFor(id, 1)),
+    );
   });
   test('with no ceiling the pass admits nothing: a queued task waits for `admit`, as ever', async () => {
     const b = board(undefined);
@@ -740,6 +769,10 @@ const roomAfter = (pass: AdmissionPass, m: MachineMemory, out: Admitted) =>
   Math.min(m.totalBytes - m.reservedBytes - promised(pass), m.availableBytes - m.reservedBytes - unseen(pass)) - admittedNeed(pass, out);
 const waitOf = (out: Admitted, id: string) => out.waits.find((x) => x.id === id)?.wait satisfies AdmissionWait | undefined;
 
+/** The ceiling of a pool in a pass: its own where the pass names one (null for none), else the pass's. */
+const ceilingOf = (pass: AdmissionPass, pool: string) =>
+  Object.hasOwn(pass.ceilings, pool) ? (pass.ceilings[pool] ?? null) : pass.ceiling;
+
 /** Each law of a whole pass, by design's name: true where the pass keeps it. */
 const PASS_LAWS: Record<string, (pass: AdmissionPass, out: Admitted) => boolean> = {
   eachWaiterAnsweredOnce: (pass, out) =>
@@ -752,12 +785,16 @@ const PASS_LAWS: Record<string, (pass: AdmissionPass, out: Admitted) => boolean>
       .map((w) => w.id)
       .join(','),
   ceilingKept: (pass, out) =>
-    pass.waiting.every(
-      (w) =>
-        underCeilingAfter(pass, out, w.pool) <= Math.max(pass.ceiling, underCeilingBefore(pass, w.pool)) &&
-        admittedIn(pass, out, w.pool, false) <= Math.max(0, pass.ceiling - underCeilingBefore(pass, w.pool)) &&
-        inPoolAfter(pass, out, w.pool) <= Math.max(underCeilingBefore(pass, w.pool), pass.ceiling) + pass.kept.slots,
-    ),
+    pass.waiting.every((w) => {
+      const ceiling = ceilingOf(pass, w.pool);
+      return (
+        ceiling === null ||
+        (underCeilingAfter(pass, out, w.pool) <= Math.max(ceiling, underCeilingBefore(pass, w.pool)) &&
+          admittedIn(pass, out, w.pool, false) <= Math.max(0, ceiling - underCeilingBefore(pass, w.pool)) &&
+          inPoolAfter(pass, out, w.pool) <= Math.max(underCeilingBefore(pass, w.pool), ceiling) + pass.kept.slots)
+      );
+    }),
+  noCeilingNoSlotWait: (pass, out) => pass.waiting.every((w) => ceilingOf(pass, w.pool) !== null || waitOf(out, w.id)?.for !== 'slot'),
   workLeavesTheKeptMemory: (pass, out) =>
     pass.machine === null ||
     pass.waiting.some((w) => w.kept) ||
@@ -773,8 +810,8 @@ const PASS_LAWS: Record<string, (pass: AdmissionPass, out: Admitted) => boolean>
       return (
         wait?.for !== 'slot' ||
         (wait.pool === w.pool &&
-          wait.ceiling === pass.ceiling &&
-          underCeilingAfter(pass, out, w.pool) >= pass.ceiling &&
+          wait.ceiling === ceilingOf(pass, w.pool) &&
+          underCeilingAfter(pass, out, w.pool) >= wait.ceiling &&
           (!w.kept || keptTakenAfter(pass, out, w.pool) >= pass.kept.slots))
       );
     }),
@@ -848,13 +885,15 @@ const passes = (seed: number, count: number) => {
       kept: n(3) === 0,
     }));
     const kept = n(3) === 0 ? NO_KEPT : { slots: n(3), bytes: n(5) };
-    out.push({ ceiling: 1 + n(3), kept, machine: n(4) === 0 ? null : machine(), holders, waiting });
+    const ceilings = n(3) === 0 ? { [pick(POOLS)]: n(2) === 0 ? null : 1 + n(3) } : {};
+    out.push({ ceiling: 1 + n(3), ceilings, kept, machine: n(4) === 0 ? null : machine(), holders, waiting });
     const need = 1 + n(4);
     const pool = pick(POOLS);
     const alike: Waiter[] = Array.from({ length: n(6) }, (_, k) => ({ id: `w${k}`, pool, needBytes: need, kept: false }));
     const m = machine();
     out.push({
       ceiling: alike.length + n(2) + 1,
+      ceilings: {},
       kept: NO_KEPT,
       machine: { ...m, availableBytes: Math.min(m.availableBytes, m.totalBytes) },
       holders: [],
@@ -879,7 +918,17 @@ describe("admitting, the whole pass: each law design wrote of it, and the order 
     const answers = all.map(admitting);
     assert.ok(answers.some((o) => o.admit.length > 0));
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'slot')));
+    assert.ok(
+      all.some((p, i) => p.waiting.some((w) => ceilingOf(p, w.pool) === null && answers[i]?.admit.includes(w.id))),
+      'a pool with no ceiling admits',
+    );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory')));
+    assert.ok(
+      all.some((p, i) =>
+        p.waiting.some((w) => ceilingOf(p, w.pool) === null && waitOf(answers[i] ?? { admit: [], waits: [] }, w.id)?.for === 'memory'),
+      ),
+      'a pool with no ceiling reaches a memory wait',
+    );
     assert.ok(answers.some((o) => o.waits.some((x) => x.wait.for === 'memory' && x.wait.keptBytes !== undefined)));
     assert.ok(all.some((p, i) => p.kept.slots > 0 && p.waiting.some((w) => w.kept && answers[i]?.admit.includes(w.id))));
     assert.ok(all.some((p, i) => p.machine === null && (answers[i]?.admit.length ?? 0) > 0));
@@ -922,6 +971,7 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
   test('a waiter that does not fit is passed by a smaller one behind it, and a need of nothing always fits', () => {
     const out = admitting({
       ceiling: 5,
+      ceilings: {},
       kept: NO_KEPT,
       machine: machine(16, 4, 1),
       holders: [],
@@ -941,6 +991,7 @@ describe('admitting and roomOf: the rows a person reads the whole pass by', () =
   test('a full pool says slot before memory, and the room told is never below nothing', () => {
     const out = admitting({
       ceiling: 1,
+      ceilings: {},
       kept: NO_KEPT,
       machine: machine(4, 4, 1),
       holders: [{ pool: 'a', needBytes: 6, running: true, kept: false }],

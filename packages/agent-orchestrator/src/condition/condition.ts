@@ -168,6 +168,8 @@ export const conditionWaitWords = (
         return `waits on condition ${name}, ${said}: no program of its factory writes it, so write it: ${byHand}`;
       if (writer.phase === 'Running')
         return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, is running; or write it: ${byHand}`;
+      if (writer.phase === 'Waiting')
+        return `waits on condition ${name}, ${said}: its writer, the program ${writer.program}, waits to start${writer.message === undefined ? '' : `: ${writer.message}`}; or write it: ${byHand}`;
       const fix =
         writer.phase === 'Pending'
           ? 'is not started yet: the daemon starts it within seconds (nemia up keeps it)'

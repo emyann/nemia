@@ -1,12 +1,14 @@
 /**
- * The programs a factory's template declares (`programs/<name>/program.yaml`), as the daemon keeps them: a task of the runtime's command
- * harness, long-lived (`restartPolicy: 'Always'`), one for each factory and program, which the runtime restarts when its process ends.
+ * The programs a factory's template declares (`programs/<name>/program.yaml`), as the daemon keeps them: a task of the program harness
+ * (the runtime's command harness under a name of its own, in a pool no session ceiling bounds), long-lived (`restartPolicy:
+ * 'Always'`), one for each factory and program, which the runtime restarts when its process ends.
  * What is pure of that: the task's id, which says what it runs, and what a beat files and stops, proved by
  * `contracts/programs-due.contract.ts`.
  */
 import { createHash } from 'node:crypto';
 import type { ProgramsDueOf } from '../../contracts/programs-due.contract.ts';
 import type { Program as ProgramObject } from 'objects';
+import type { ProgramHeld, ProgramStatusOf } from '../../contracts/program-status.contract.ts';
 import type { Program } from '../factory/factory.ts';
 
 /**
@@ -18,14 +20,21 @@ import type { Program } from '../factory/factory.ts';
  */
 export const PROGRAM_RESOURCES = { requests: { memory: '256Mi' } } as const;
 
+/**
+ * The harness every program's task is filed on: the runtime's command harness under a name of its own, whose pool the engine gives no
+ * ceiling (`ceilingOf`, runtime-client.ts), so a program, which never ends, never waits behind another for a slot nor takes one a
+ * script condition or a fix waits for. Its memory is still counted.
+ */
+export const PROGRAM_HARNESS = 'program';
+
 /** The id every program's task begins with, which the record of the controller and a person's `nemia get runs` tell it by. */
 const PROGRAM_PREFIX = 'program-';
 
 /**
  * The id of the task that runs `program` of `factory`: the factory's name, the program's, and a digest of the line it runs, the
- * conditions it writes, the factory's generation, its tree and the memory its task asks (`PROGRAM_RESOURCES`), so a program whose
- * declaration, factory or ask changed is a new task and the old one is stopped: a daemon upgraded to a new ask refiles every program
- * already running under it.
+ * conditions it writes, the factory's generation, its tree, the memory its task asks (`PROGRAM_RESOURCES`) and its harness
+ * (`PROGRAM_HARNESS`), so a program whose declaration, factory, ask or harness changed is a new task and the old one is stopped: a
+ * daemon upgraded to a new ask or harness refiles every program already running under it.
  * @param factory The factory's name.
  * @param name The program's name.
  * @param program The program as the template declares it.
@@ -34,7 +43,7 @@ const PROGRAM_PREFIX = 'program-';
  */
 export const programTaskId = (factory: string, name: string, program: Program, generation: number | undefined, tree: string) => {
   const digest = createHash('sha256')
-    .update(JSON.stringify([program.run, program.writes, generation ?? 1, tree, PROGRAM_RESOURCES]))
+    .update(JSON.stringify([program.run, program.writes, generation ?? 1, tree, PROGRAM_RESOURCES, PROGRAM_HARNESS]))
     .digest('hex')
     .slice(0, 8);
   return `${PROGRAM_PREFIX}${factory}-${name}-${digest}`;
@@ -51,12 +60,7 @@ export const programsDue: ProgramsDueOf = (declared, filed) => ({
   stop: filed.filter((f) => !f.settled && !f.stopRequested && !declared.some((id) => id === f.id)).map((f) => f.id),
 });
 
-/** What a program's task is, as far as its status reads it: when it was filed, whether the runtime settled it, and its attempts. */
-export type ProgramHeld = {
-  readonly filedAt?: string | undefined;
-  readonly settled: string | null;
-  readonly attempts: readonly { readonly startedAt: string; readonly endedAt: string | null }[];
-};
+export type { ProgramHeld } from '../../contracts/program-status.contract.ts';
 
 /** The status of a factory's program, as its object carries it. */
 type ProgramStatus = NonNullable<ProgramObject['status']>;
@@ -70,14 +74,25 @@ export const programDownMessage = (id: string) =>
 
 /**
  * Where a factory's program runs, read off its task: Pending where the engine holds none filed, Down where the runtime settled it (its
- * `message` says what to type), and Running otherwise, its restarts the attempts after the first and `since` the start of the latest.
+ * `message` says what to type), Waiting where its turn is not admitted and started yet (its `message` says why, `since` the filing), and
+ * Running otherwise, its restarts the attempts after the first and `since` the start of the latest. Proved by
+ * `contracts/program-status.contract.ts`.
  * @param held The program's task as the engine holds it, or undefined where it holds none.
  * @param id The task's id, which the message of a Down program names.
  */
-export const programStatus = (held: ProgramHeld | undefined, id: string) => {
+export const programStatus: ProgramStatusOf = (held: ProgramHeld | undefined, id: string) => {
   if (held?.filedAt === undefined) return { phase: 'Pending', restarts: 0 } satisfies ProgramStatus;
   const last = held.attempts.at(-1);
   const restarts = Math.max(0, held.attempts.length - 1);
+  if (held.settled === null && held.admission !== undefined) {
+    const message =
+      held.words !== undefined
+        ? held.words
+        : held.admission === 'admitted'
+          ? 'admitted: it starts on the next pass'
+          : 'queued: no pass has judged it yet';
+    return { phase: 'Waiting', restarts, since: held.filedAt, message } satisfies ProgramStatus;
+  }
   if (held.settled === null) return { phase: 'Running', restarts, since: last?.startedAt ?? held.filedAt } satisfies ProgramStatus;
   return {
     phase: 'Down',
@@ -92,10 +107,15 @@ export type ProgramStanding = {
   readonly name: string;
   readonly writes: readonly string[];
   readonly phase: NonNullable<ProgramObject['status']>['phase'];
+  readonly message?: string | undefined;
 };
 
 /** The program that writes a condition and where its task stands, or null where no program of the run's factory writes it. */
-export type ConditionWriter = { readonly program: string; readonly phase: ProgramStanding['phase'] } | null;
+export type ConditionWriter = {
+  readonly program: string;
+  readonly phase: ProgramStanding['phase'];
+  readonly message?: string | undefined;
+} | null;
 
 /**
  * Who writes each condition of a factory, off its programs' standing: the first program that names it.
@@ -103,5 +123,9 @@ export type ConditionWriter = { readonly program: string; readonly phase: Progra
  */
 export const writerOfIn = (programs: readonly ProgramStanding[]) => (condition: string) => {
   const found = programs.find((p) => p.writes.includes(condition));
-  return (found === undefined ? null : { program: found.name, phase: found.phase }) satisfies ConditionWriter;
+  return (
+    found === undefined
+      ? null
+      : { program: found.name, phase: found.phase, ...(found.message === undefined ? {} : { message: found.message }) }
+  ) satisfies ConditionWriter;
 };

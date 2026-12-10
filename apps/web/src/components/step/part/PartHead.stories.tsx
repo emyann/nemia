@@ -79,8 +79,9 @@ const saysWhy = async (canvasElement: HTMLElement) => {
   await expect(line).toContain('(merge conflict)');
   await expect(line).toContain('(queued)');
   const messages = [...head.querySelectorAll('[data-condition-message]')];
-  await expect(messages.map((m) => m.getAttribute('data-condition-message'))).toEqual(['ci', 'merged']);
+  await expect(messages.map((m) => m.getAttribute('data-condition-message'))).toEqual(['turn', 'ci', 'merged']);
   await expect(messages.map((m) => m.textContent)).toEqual([
+    'turn written True',
     'Pull request 142 was removed from the merge queue: the merge commit conflicts with main in packages/api/src/server/renewal.ts, so rebase the branch and push again.',
     'position 3 of 5',
   ]);

@@ -68,7 +68,7 @@ export function WaitsOn({ waits }: { waits: readonly WaitLine[] }) {
         >
           <span className="font-mono font-medium">{wait.name}</span>
           {wait.word && <span className="text-on-surface-variant"> {wait.word}</span>}
-          {wait.reason && <span className="text-on-surface-variant"> ({reasonWords(wait.reason)})</span>}
+          {wait.reason && <span className="text-on-surface-variant">{` (${reasonWords(wait.reason)})`}</span>}
           {i < waits.length - 1 && (
             <span aria-hidden="true" className="text-on-surface-variant">
               {' '}

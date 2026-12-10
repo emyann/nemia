@@ -1,6 +1,6 @@
 /**
- * A kind's watch from a revision and the head a list of it stands at, read off the keyspace (`keyspaceReplay`, `keyspaceHead`): a Run's from
- * the change log of the `runs` table, as a Proposal's from its own.
+ * A kind's watch from a revision and the head a list of it stands at, read off the keyspace (`keyspaceReplay`, `keyspaceHead`): a
+ * Run's from the change log of the `runs` table, as a Proposal's from its own.
  */
 import { Effect } from 'effect';
 import type { WatchedKind } from './kind-watch.ts';
@@ -19,9 +19,8 @@ export const kindReplay = Effect.fn('kindReplay')(function* (kind: WatchedKind, 
 });
 
 /**
- * The head a watch of `kind` holds to and a list of it stands at: the keyspace's of the store `StoreRoot` names.
- * @param kind The kind watched.
+ * The head a watch holds to and a list stands at: the keyspace's of the store `StoreRoot` names.
  */
-export const kindHead = Effect.fn('kindHead')(function* (kind: WatchedKind) {
+export const kindHead = Effect.fn('kindHead')(function* () {
   return yield* keyspaceHead();
 });

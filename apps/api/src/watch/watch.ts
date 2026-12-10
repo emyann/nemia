@@ -397,7 +397,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
       at: replay.head,
     };
   } else {
-    const at = await c.var.runtime.runPromise(kindHead(kind));
+    const at = await c.var.runtime.runPromise(kindHead());
     const read = await readNow();
     if (read instanceof Response) return read;
     for (const object of read.objects.values()) known.add(keyOf(object));
@@ -415,7 +415,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     const watched = Effect.gen(function* () {
       const beats = yield* Beats;
       const again = Effect.gen(function* () {
-        const head = yield* Effect.promise(() => c.var.runtime.runPromise(kindHead(kind)));
+        const head = yield* Effect.promise(() => c.var.runtime.runPromise(kindHead()));
         if (head <= state.at) return;
         const replay = yield* Effect.promise(() => c.var.runtime.runPromise(kindReplay(kind, state.at)));
         if (!('changes' in replay)) return yield* new ListRefused({ status: replay.refused === 'gone' ? 410 : 400 });

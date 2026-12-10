@@ -25,14 +25,7 @@ const RUN_COURSE_MARKS = ['cancelled', 'hold', 'unheld', 'refresh', 'released'] 
  * The part of a run one write changes: its record, one of its asks, a word said before a step was filed, the claim a node holds on a run it
  * started (`child`), one of its markers, or the observed status the run controller writes (`status`).
  */
-export type RunPart =
-  | 'record'
-  | 'ask'
-  | 'said'
-  | 'child'
-  | 'status'
-  | (typeof PERSON_MARKS)[number]
-  | (typeof RUN_COURSE_MARKS)[number];
+export type RunPart = 'record' | 'ask' | 'said' | 'child' | 'status' | (typeof PERSON_MARKS)[number] | (typeof RUN_COURSE_MARKS)[number];
 
 /** What a write moves of the run's row besides its revision: its stamp, the stamp of its facts, and whether it opens the run again. */
 export type RunWriteMovesOf = { readonly stamp: boolean; readonly facts: boolean; readonly opens: boolean };
@@ -46,11 +39,13 @@ const isPersonsMark = (part: RunPart) => part === 'labels' || part === 'pruned' 
 const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
   ensures: {
     statusMovesNoStamp: {
-      description: "The observed status the run controller writes moves neither of the run's stamps, so its own write never sends the run round again",
+      description:
+        "The observed status the run controller writes moves neither of the run's stamps, so its own write never sends the run round again",
       condition: ({ input: [part], output }) => !isStatus(part) || (!output.stamp && !output.facts),
     },
     everyInputMovesTheStamp: {
-      description: "Every write of an input a pass reads of the run — its record, an ask, a word said, a child's claim, any marker — moves its stamp",
+      description:
+        "Every write of an input a pass reads of the run — its record, an ask, a word said, a child's claim, any marker — moves its stamp",
       condition: ({ input: [part], output }) => isStatus(part) || output.stamp,
     },
     personsMarksLeaveTheFacts: {
@@ -58,7 +53,8 @@ const runWriteMovesSpec = spec<(part: RunPart) => RunWriteMovesOf>({
       condition: ({ input: [part], output }) => !isPersonsMark(part) || !output.facts,
     },
     everyOtherInputMovesTheFacts: {
-      description: "Every input of the run but a person's marks moves the stamp of its facts: its record, an ask, a word said, a child's claim, a cancellation, a hold, a refresh, a release",
+      description:
+        "Every input of the run but a person's marks moves the stamp of its facts: its record, an ask, a word said, a child's claim, a cancellation, a hold, a refresh, a release",
       condition: ({ input: [part], output }) => isStatus(part) || isPersonsMark(part) || output.facts,
     },
     opensExactlyWithTheStamp: {

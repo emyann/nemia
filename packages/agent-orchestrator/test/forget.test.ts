@@ -28,11 +28,9 @@ import {
   markerText,
   recordText,
   runKey,
-  runMarkKey,
   runRecord,
   runsNow,
   markCancelled,
-  plantMarker,
 } from '../testing.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';

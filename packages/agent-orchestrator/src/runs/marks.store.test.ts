@@ -15,7 +15,7 @@ import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
 import { aRun } from '../../test/run-walks.ts';
-import { forgettingKey, keysUnder, markerKeys, markerText, plantMarker, plantRecord, runKey, runMarksPrefix } from '../../testing.ts';
+import { forgettingKey, keysUnder, markerKeys, plantRecord, runKey, runMarksPrefix } from '../../testing.ts';
 
 const at = '2026-11-26T09:00:00.000Z';
 const idOf = (id: string) => RunId.read(id) satisfies RunId;

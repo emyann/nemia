@@ -4,7 +4,7 @@
  * (`run_children`). Every write that names a run puts the run's row in the same transaction (`runPut`), through the shared table write,
  * and what it moves of the row besides its revision is `runWriteMoves`' (`run-row.ts`). The Run door's layers are built on these.
  */
-import { Effect } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { KeyRefused, type Cell, type KeyTxn } from '../keyspace/keyspace.store.ts';
 import { runKey, runStatusKey } from './run-keys.ts';
 import { runWriteMoves, type RunPart } from './run-row.ts';
@@ -21,16 +21,21 @@ export type RowReads = { readonly rows: { readonly all: KeyTxn['rows']['all'] } 
  * @param id The run's id.
  */
 export const runRow = (tx: RowReads, id: string) =>
-  Effect.map(tx.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [NAMESPACE, id]), (rows) =>
-    rows[0],
+  Effect.map(
+    tx.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [NAMESPACE, id]),
+    (rows) => rows[0],
   );
 
-/** The keys the frozen records a run's record names are at, which a live run keeps (`kine_pointers`): each must be live, and is pointed to. */
+/**
+ * The keys the frozen records a run's record names are at, which a live run keeps (`kine_pointers`): each must be live, and is
+ * pointed to.
+ */
 const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
   Effect.gen(function* () {
     const targets = [...new Set(points)];
     for (const target of targets)
-      if ((yield* tx.get(target)) === undefined) return yield* new KeyRefused({ refusal: 'dangling', key: runKey(id), at: null, pointer: target });
+      if ((yield* tx.get(target)) === undefined)
+        return yield* new KeyRefused({ refusal: 'dangling', key: runKey(id), at: null, pointer: target });
     yield* tx.rows.run('DELETE FROM kine_pointers WHERE name = ?', [runKey(id)]);
     for (const target of targets) yield* tx.rows.run('INSERT INTO kine_pointers (name, target) VALUES (?, ?)', [runKey(id), target]);
   });
@@ -43,7 +48,8 @@ const pointedTo = (tx: KeyTxn, id: string, points: readonly string[]) =>
  * @param id The run's id.
  * @param part The part of the run the write changes.
  * @param columns The columns the write sets; a row made needs its `doc` and `run_namespace`.
- * @param points The keys of the frozen records the run's record names, where the write is of the record: kept pointed to, which it fails `KeyRefused` for where one is not live.
+ * @param points The keys of the frozen records the run's record names, where the write is of the record: kept pointed to, which it
+ * fails `KeyRefused` for where one is not live.
  */
 export const runPut = (tx: KeyTxn, id: string, part: RunPart, columns: Readonly<Record<string, Cell>>, points?: readonly string[]) =>
   Effect.gen(function* () {
@@ -112,15 +118,10 @@ const askPlace = (name: string) => {
   return { of: of ?? null, step: step ?? null, n: n === undefined ? null : Number(n) } satisfies Record<string, Cell>;
 };
 
+const askAtIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Struct({ at: Schema.String })));
+
 /** The time an ask's text says it was written, or null where it says none. */
-const askAt = (doc: string) => {
-  try {
-    const at: unknown = (JSON.parse(doc) as { at?: unknown } | null)?.at;
-    return typeof at === 'string' ? at : null;
-  } catch {
-    return null;
-  }
-};
+export const askAt = (doc: string) => Option.match(askAtIn(doc), { onNone: () => null, onSome: (held) => held.at });
 
 /**
  * A waiting ask of the run written, over the one there where `over`, in `tx`: false, nothing written, where one is there and `over` is not
@@ -133,10 +134,14 @@ const askAt = (doc: string) => {
  */
 export const askWritten = (tx: KeyTxn, id: string, name: string, doc: string, over: boolean) =>
   Effect.gen(function* () {
-    const there = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM run_asks WHERE run = ? AND spent = 0 AND name = ?', [id, name]);
+    const there = yield* tx.rows.all<{ readonly one: number }>('SELECT 1 AS one FROM run_asks WHERE run = ? AND spent = 0 AND name = ?', [
+      id,
+      name,
+    ]);
     if (there.length > 0 && !over) return false;
     const place = askPlace(name);
-    if (there.length > 0) yield* tx.rows.run('UPDATE run_asks SET doc = ?, at = ? WHERE run = ? AND spent = 0 AND name = ?', [doc, askAt(doc), id, name]);
+    if (there.length > 0)
+      yield* tx.rows.run('UPDATE run_asks SET doc = ?, at = ? WHERE run = ? AND spent = 0 AND name = ?', [doc, askAt(doc), id, name]);
     else
       yield* tx.rows.run('INSERT INTO run_asks (run, name, spent, of, step, n, at, doc) VALUES (?, ?, 0, ?, ?, ?, ?, ?)', [
         id,
@@ -165,7 +170,8 @@ const doneNameFree = (held: ReadonlySet<string>, name: string) => {
 };
 
 /**
- * Each named waiting ask of the run moved to its spent asks, in `tx`, its text made by `value` where given: one already gone is passed over.
+ * Each named waiting ask of the run moved to its spent asks, in `tx`, its text made by `value` where given: one already gone is
+ * passed over.
  * Answers the names the asks were spent under.
  * @param tx The transaction.
  * @param id The run's id.

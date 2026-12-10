@@ -56,16 +56,22 @@ import { EngineService, type Engine } from './src/runtime-client.ts';
 import { tokenDoorAt } from './src/token/token.store.ts';
 import { programsOnce } from './src/program/program.verb.ts';
 import { indexSweep } from './src/definition-index/definition-index.store.ts';
-import { keyspaceAt, keyspaceFile, type Cell, type Keyspace, type KeyTxn } from './src/keyspace/keyspace.store.ts';
-import { labelsWritten } from './src/keyspace/labels.store.ts';
+import { keyspaceAt, keyspaceFile, type Keyspace } from './src/keyspace/keyspace.store.ts';
 import { markedKeyspace, markedKeyspaceHeld } from './src/runs/records.store.ts';
-import { askWritten, runPut, runPutIfThere, runRemoved, runRow, type RowReads } from './src/runs/rows.store.ts';
-import { claimedBy, claimOf, claimPut, claimRowOf } from './src/runs/claims.store.ts';
-import { runRowColumns, statusColumns } from './src/runs/run-row.ts';
-import { recordIn as statusIn } from './src/run-status/run-status.store.ts';
-import { runNamespace } from './src/run-list/run-list.ts';
+import { droppedAt, heldAtPlace, placeOfKey, plantedAt, tableKeys } from './src/runs/old-keys.testing.ts';
+import { runPut, runRemoved, runRow } from './src/runs/rows.store.ts';
+import { runRowColumns } from './src/runs/run-row.ts';
 import { runFilesOf } from './src/runs/run-files.store.ts';
-import { ASKS_PREFIX, askKey, askKeyOf, asksPrefix, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX, RUN_MARKERS, runKey, RUNS_PREFIX, RUNSTATUS_PREFIX, runStatsKey } from './src/runs/run-keys.ts';
+import {
+  askKey,
+  askKeyOf,
+  asksPrefix,
+  CLAIMS_PREFIX,
+  RUN_FORGETTING_PREFIX,
+  runKey,
+  RUNS_PREFIX,
+  runStatsKey,
+} from './src/runs/run-keys.ts';
 import { cancelledIn, recordValue } from './src/record/record.store.ts';
 import { keptIn } from './src/frozen/frozen.store.ts';
 import { frozenStepsAt, STEPS_FILE, stepsFilesOf } from './src/frozen/steps.store.ts';
@@ -76,14 +82,7 @@ import { frozenDir } from './src/record/places.store.ts';
 import type { Run } from './src/record/record.ts';
 import { RunDoor, type RunDoorShape, type RunsLayer } from './src/runs/runs.store.ts';
 import type { Actor } from 'objects';
-import {
-  FORGETTING_PREFIX,
-  RUNMARKS_PREFIX,
-  RUNSTATS_PREFIX,
-  runMarkKey,
-  runMarksPrefix,
-  type RunMarker,
-} from './src/runs/run-keys.ts';
+import { RUNSTATS_PREFIX, runMarkKey, runMarksPrefix, type RunMarker } from './src/runs/run-keys.ts';
 import { CARD_FILES, CardDoor, cardDoorAt, cardKey, cardTryKey } from './src/cards/cards.store.ts';
 import { kindKeyspaceHeld } from './src/keyspace/import.store.ts';
 import { SUBSCRIPTION_FILES } from './src/subscription/subscription.store.ts';
@@ -623,7 +622,8 @@ const compactedThrough = (keyspace: Keyspace) =>
 
 /**
  * The store `root`, a store of this release, written back as a store of the release before it: each run is a record at its key of the
- * layout before the run's tables (its asks and markers left behind), holding its steps inline (`workflow`) and naming no digest of them, the frozen folders of the steps and the key that says the store was converted are gone,
+ * layout before the run's tables (its asks and markers left behind), holding its steps inline (`workflow`) and naming no digest of
+ * them, the frozen folders of the steps and the key that says the store was converted are gone,
  * and the file is compacted and rebuilt so it is the size such a store was. What a measure of the conversion at open starts from.
  * @param root The store's root folder.
  */
@@ -633,7 +633,9 @@ export const formerStore = (root: string) =>
       const keyspace = keyspaceNow(root);
       const hexes = new Set<string>();
       let written = 0;
-      for (const row of yield* keyspace.rows.all<{ readonly name: string; readonly doc: string }>("SELECT name, doc FROM runs WHERE namespace = ''")) {
+      for (const row of yield* keyspace.rows.all<{ readonly name: string; readonly doc: string }>(
+        "SELECT name, doc FROM runs WHERE namespace = ''",
+      )) {
         const raw: Record<string, unknown> = JSON.parse(row.doc);
         const { stepsFiles, ...rest } = raw;
         if (typeof stepsFiles !== 'string') continue;
@@ -757,87 +759,6 @@ export const rewriteRun = (root: string, run: Run) =>
  */
 export const recordText = (root: string, key: string) => heldAtKey(root, key)?.value;
 
-/** What a place of a run's tables holds: its text and the revision of the row it hangs from. */
-type HeldText = { readonly value: string; readonly revision: number };
-
-/** A key of the old layout (a run's record, ask, marker, word, claim on a child, card claim, forgetting marker or status), read as the table row it is now. */
-type Place =
-  | { readonly of: 'run'; readonly id: string }
-  | { readonly of: 'ask'; readonly id: string; readonly name: string; readonly spent: boolean }
-  | { readonly of: 'marker'; readonly id: string; readonly marker: RunMarker }
-  | { readonly of: 'said'; readonly id: string; readonly n: number }
-  | { readonly of: 'child'; readonly id: string; readonly node: string; readonly part: string }
-  | { readonly of: 'claim'; readonly card: string }
-  | { readonly of: 'forgetting'; readonly id: string }
-  | { readonly of: 'status'; readonly id: string };
-
-/**
- * The place a key of the old layout names, or undefined for a key the keyspace still holds as it is.
- * @param key The key.
- */
-const placeOfKey = (key: string): Place | undefined => {
-  if (key.startsWith(RUNS_PREFIX)) return { of: 'run', id: key.slice(RUNS_PREFIX.length) };
-  if (key.startsWith(CLAIMS_PREFIX)) return { of: 'claim', card: key.slice(CLAIMS_PREFIX.length) };
-  if (key.startsWith(FORGETTING_PREFIX)) return { of: 'forgetting', id: key.slice(FORGETTING_PREFIX.length) };
-  if (key.startsWith(RUN_FORGETTING_PREFIX)) return { of: 'forgetting', id: key.slice(RUN_FORGETTING_PREFIX.length) };
-  if (key.startsWith(RUNSTATUS_PREFIX)) return { of: 'status', id: key.slice(RUNSTATUS_PREFIX.length) };
-  if (key.startsWith(ASKS_PREFIX)) {
-    const rest = key.slice(ASKS_PREFIX.length);
-    const slash = rest.indexOf('/');
-    const name = rest.slice(slash + 1);
-    const spent = name.startsWith('done/');
-    return { of: 'ask', id: rest.slice(0, slash), name: spent ? name.slice('done/'.length) : name, spent };
-  }
-  if (key.startsWith(RUNMARKS_PREFIX)) {
-    const rest = key.slice(RUNMARKS_PREFIX.length);
-    const slash = rest.indexOf('/');
-    const id = rest.slice(0, slash);
-    const name = rest.slice(slash + 1);
-    const said = /^said\/(\d+)$/.exec(name);
-    if (said?.[1] !== undefined) return { of: 'said', id, n: Number(said[1]) };
-    if (name.startsWith('started/')) {
-      const [node = '', ...part] = name.slice('started/'.length).split('/');
-      return { of: 'child', id, node, part: part.join('/') };
-    }
-    const marker = RUN_MARKERS.find((m) => m === name);
-    if (marker !== undefined) return { of: 'marker', id, marker };
-  }
-  return undefined;
-};
-
-/** The run's table row that `place` hangs from, and the revision it is at. */
-const heldAtPlace = (keyspace: RowReads, place: Place) => {
-  const rows = (text: string, params: readonly Cell[]) =>
-    Effect.map(keyspace.rows.all<HeldText>(text, params), (found) => found[0]);
-  switch (place.of) {
-    case 'run':
-      return rows("SELECT doc AS value, revision FROM runs WHERE namespace = '' AND name = ?", [place.id]);
-    case 'status':
-      return rows("SELECT status AS value, revision FROM runs WHERE namespace = '' AND name = ? AND status IS NOT NULL", [place.id]);
-    case 'marker':
-      return rows(`SELECT ${place.marker} AS value, revision FROM runs WHERE namespace = '' AND name = ? AND ${place.marker} IS NOT NULL`, [place.id]);
-    case 'ask':
-      return rows(
-        "SELECT a.doc AS value, r.revision AS revision FROM run_asks a JOIN runs r ON r.namespace = '' AND r.name = a.run WHERE a.run = ? AND a.spent = ? AND a.name = ?",
-        [place.id, place.spent ? 1 : 0, place.name],
-      );
-    case 'said':
-      return rows("SELECT s.text AS value, r.revision AS revision FROM run_said s JOIN runs r ON r.namespace = '' AND r.name = s.run WHERE s.run = ? AND s.n = ?", [place.id, place.n]);
-    case 'child':
-      return Effect.map(
-        keyspace.rows.all<{ readonly child: string; readonly revision: number }>(
-          "SELECT c.child AS child, r.revision AS revision FROM run_children c JOIN runs r ON r.namespace = '' AND r.name = c.parent WHERE c.parent = ? AND c.node = ? AND c.part = ?",
-          [place.id, place.node, place.part],
-        ),
-        (found) => (found[0] === undefined ? undefined : { value: JSON.stringify({ run: found[0].child }), revision: found[0].revision }),
-      );
-    case 'claim':
-      return rows("SELECT doc AS value, revision FROM card_claims WHERE namespace = '' AND name = ?", [place.card]);
-    case 'forgetting':
-      return rows("SELECT doc AS value, revision FROM run_forgetting WHERE namespace = '' AND name = ?", [place.id]);
-  }
-};
-
 /** What the store `root` holds at `key`, in the old layout's words: a run's tables' row, or a record of the keyspace. */
 const heldAtKey = (root: string, key: string) => {
   const keyspace = keyspaceRead(root);
@@ -845,29 +766,6 @@ const heldAtKey = (root: string, key: string) => {
   const place = placeOfKey(key);
   return place === undefined ? Effect.runSync(keyspace.get(key)) : Effect.runSync(heldAtPlace(keyspace, place));
 };
-
-/** Every key of the old layout the run's tables hold, as the keys they were held at. */
-const tableKeys = (keyspace: Keyspace) =>
-  Effect.gen(function* () {
-    const keys: string[] = [];
-    const markers = RUN_MARKERS.map((m) => `(${m} IS NOT NULL) AS ${m}`).join(', ');
-    for (const row of yield* keyspace.rows.all<Record<string, number | string>>(
-      `SELECT name, (status IS NOT NULL) AS status, ${markers} FROM runs WHERE namespace = ''`,
-    )) {
-      const id = String(row.name);
-      keys.push(`${RUNS_PREFIX}${id}`);
-      if (row.status === 1) keys.push(`${RUNSTATUS_PREFIX}${id}`);
-      for (const marker of RUN_MARKERS) if (row[marker] === 1) keys.push(runMarkKey(id, marker));
-    }
-    for (const row of yield* keyspace.rows.all<{ readonly run: string; readonly name: string; readonly spent: number }>('SELECT run, name, spent FROM run_asks'))
-      keys.push(`${asksPrefix(row.run)}${row.spent === 1 ? 'done/' : ''}${row.name}`);
-    for (const row of yield* keyspace.rows.all<{ readonly run: string; readonly n: number }>('SELECT run, n FROM run_said')) keys.push(`${runMarksPrefix(row.run)}said/${row.n}`);
-    for (const row of yield* keyspace.rows.all<{ readonly parent: string; readonly node: string; readonly part: string }>('SELECT parent, node, part FROM run_children'))
-      keys.push(`${runMarksPrefix(row.parent)}started/${row.node}${row.part === '' ? '' : `/${row.part}`}`);
-    for (const row of yield* keyspace.rows.all<{ readonly name: string }>("SELECT name FROM card_claims WHERE namespace = ''")) keys.push(`${CLAIMS_PREFIX}${row.name}`);
-    for (const row of yield* keyspace.rows.all<{ readonly name: string }>("SELECT name FROM run_forgetting WHERE namespace = ''")) keys.push(`${RUN_FORGETTING_PREFIX}${row.name}`);
-    return keys;
-  });
 
 /**
  * The names under the store `home`'s `runs/` folder, none where the folder is not there: a run's own folders, which a store with no run
@@ -1005,149 +903,18 @@ const planted = (root: string, key: string, text: string, points: readonly strin
         const place = placeOfKey(key);
         if (place === undefined) {
           const there = yield* tx.get(key);
-          yield* tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value: text, ...(held.length === 0 ? {} : { points: held }) });
+          yield* tx.write(key, {
+            verb: there === undefined ? 'create' : 'update',
+            expected: null,
+            value: text,
+            ...(held.length === 0 ? {} : { points: held }),
+          });
           return;
         }
         yield* plantedAt(tx, key, place, text, held);
       }),
     ),
   );
-
-/** The text `text` as the field `name` of a record's JSON, a string, or null where it is none. */
-const fieldOf = (read: unknown, name: string) => {
-  const value: unknown = typeof read === 'object' && read !== null ? (read as Record<string, unknown>)[name] : undefined;
-  return typeof value === 'string' ? value : null;
-};
-
-/** The record `text` reads as, or null where it reads as no object. */
-const readJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
-/**
- * The run's row that a marker, ask, word or claim hangs from, made with an empty record where the run has none: a store of this test's
- * plants the part before the run's record (`plantRecord` at `runKey` writes over it), as a person's file once stood before it, and the
- * door reads such a row as a record that does not read.
- */
-const rowOf = (tx: KeyTxn, _key: string, id: string) =>
-  Effect.gen(function* () {
-    if ((yield* runRow(tx, id)) === undefined)
-      yield* runPut(tx, id, 'record', { doc: '{}', factory: null, run_namespace: runNamespace(undefined), card: null, parent: null, created_at: null });
-  });
-
-/** `text` planted as the row `place` names, in `tx`: what the Run door writes of that part of a run, its row moved as it moves it. */
-const plantedAt = (tx: KeyTxn, key: string, place: Place, text: string, points: readonly string[]) =>
-  Effect.gen(function* () {
-    switch (place.of) {
-      case 'run': {
-        const read = readJson(text);
-        const factory = fieldOf(read, 'factory');
-        const from: unknown = typeof read === 'object' && read !== null ? (read as Record<string, unknown>).from : undefined;
-        const by: unknown = typeof read === 'object' && read !== null ? (read as Record<string, unknown>).startedBy : undefined;
-        yield* runPut(
-          tx,
-          place.id,
-          'record',
-          {
-            doc: text,
-            factory,
-            run_namespace: runNamespace(factory ?? undefined),
-            card: fieldOf(from, 'inbox'),
-            parent: fieldOf(by, 'run'),
-            created_at: fieldOf(read, 'createdAt'),
-          },
-          points,
-        );
-        return;
-      }
-      case 'ask':
-        yield* rowOf(tx, key, place.id);
-        if (place.spent) {
-          yield* tx.rows.run('DELETE FROM run_asks WHERE run = ? AND spent = 1 AND name = ?', [place.id, place.name]);
-          yield* tx.rows.run('INSERT INTO run_asks (run, name, spent, of, step, n, at, doc) VALUES (?, ?, 1, NULL, NULL, NULL, NULL, ?)', [place.id, place.name, text]);
-          yield* runPutIfThere(tx, place.id, 'ask');
-        } else yield* askWritten(tx, place.id, place.name, text, true);
-        return;
-      case 'marker':
-        yield* rowOf(tx, key, place.id);
-        yield* runPutIfThere(tx, place.id, place.marker, { [place.marker]: text });
-        return;
-      case 'said':
-        yield* rowOf(tx, key, place.id);
-        yield* tx.rows.run('INSERT OR REPLACE INTO run_said (run, n, text) VALUES (?, ?, ?)', [place.id, place.n, text]);
-        yield* runPutIfThere(tx, place.id, 'said');
-        return;
-      case 'child': {
-        yield* rowOf(tx, key, place.id);
-        const child = claimedBy(text);
-        if (child === undefined) throw new Error(`plantRecord: ${key} holds no claim on a run: plant {"run": "<id>"}`);
-        yield* tx.rows.run('INSERT OR REPLACE INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [place.id, place.node, place.part, child]);
-        yield* runPutIfThere(tx, place.id, 'child');
-        return;
-      }
-      case 'claim': {
-        const claim = claimOf(text);
-        if (claim === undefined) throw new Error(`plantRecord: ${key} holds no claim: plant {"run": "<id>"}`);
-        yield* claimPut(tx, place.card, claim, (yield* claimRowOf(tx, place.card)) !== undefined);
-        return;
-      }
-      case 'forgetting': {
-        const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [place.id]);
-        yield* tx.put('run_forgetting', { verb: there.length === 0 ? 'create' : 'update', namespace: '', name: place.id, expected: null, columns: { doc: text }, files: [] });
-        return;
-      }
-      case 'status': {
-        yield* rowOf(tx, key, place.id);
-        const doc = statusIn(text);
-        if (doc === null) throw new Error(`plantRecord: ${key} holds no observed status`);
-        yield* runPut(tx, place.id, 'status', statusColumns(doc));
-        yield* labelsWritten(tx, 'runs', '', place.id, doc.metadata.labels);
-        return;
-      }
-    }
-  });
-
-/** The row `place` names taken away in `tx`, there or not. */
-const droppedAt = (tx: KeyTxn, place: Place) =>
-  Effect.gen(function* () {
-    switch (place.of) {
-      case 'run':
-        yield* runRemoved(tx, place.id);
-        return;
-      case 'ask':
-        yield* tx.rows.run('DELETE FROM run_asks WHERE run = ? AND spent = ? AND name = ?', [place.id, place.spent ? 1 : 0, place.name]);
-        yield* runPutIfThere(tx, place.id, 'ask');
-        return;
-      case 'marker':
-        yield* runPutIfThere(tx, place.id, place.marker, { [place.marker]: null });
-        return;
-      case 'said':
-        yield* tx.rows.run('DELETE FROM run_said WHERE run = ? AND n = ?', [place.id, place.n]);
-        yield* runPutIfThere(tx, place.id, 'said');
-        return;
-      case 'child':
-        yield* tx.rows.run('DELETE FROM run_children WHERE parent = ? AND node = ? AND part = ?', [place.id, place.node, place.part]);
-        yield* runPutIfThere(tx, place.id, 'child');
-        return;
-      case 'claim':
-        if ((yield* claimRowOf(tx, place.card)) !== undefined)
-          yield* tx.put('card_claims', { verb: 'delete', namespace: '', name: place.card, expected: null, columns: {}, files: [] });
-        return;
-      case 'forgetting': {
-        const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [place.id]);
-        if (there.length > 0) yield* tx.put('run_forgetting', { verb: 'delete', namespace: '', name: place.id, expected: null, columns: {}, files: [] });
-        return;
-      }
-      case 'status':
-        yield* runPutIfThere(tx, place.id, 'status', { status: null, fingerprint: null, state: null, outcome: null, finished_ms: null, phase: null, unjudged: null });
-        yield* tx.rows.run("DELETE FROM labels WHERE kind = 'runs' AND namespace = '' AND name = ?", [place.id]);
-        return;
-    }
-  });
 
 /**
  * The definition index of the store `root` swept once, as the daemon's sweep does: each definition file held numbered, so a test that
@@ -1163,7 +930,8 @@ export const definitionsIndexed = (root: string) => Effect.runPromise(Effect.pro
  * @param root The store's root folder.
  */
 export const emptyRuns = (root: string) => {
-  for (const prefix of [RUNSTATS_PREFIX, RUNS_PREFIX, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX]) for (const key of keysUnder(root, prefix)) dropRecord(root, key);
+  for (const prefix of [RUNSTATS_PREFIX, RUNS_PREFIX, CLAIMS_PREFIX, RUN_FORGETTING_PREFIX])
+    for (const key of keysUnder(root, prefix)) dropRecord(root, key);
 };
 
 /**
@@ -1185,7 +953,11 @@ export const dropRecord = (root: string, key: string) => {
   if (place === undefined) return dropKey(root, key);
   if (place.of === 'run') dropKey(root, runStatsKey(place.id));
   if (keyspaceRead(root) === undefined) return;
-  void Effect.runSync(keyspaceNow(root).within((tx) => droppedAt(tx, place)).pipe(Effect.catchTag('KeyRefused', () => Effect.void)));
+  void Effect.runSync(
+    keyspaceNow(root)
+      .within((tx) => droppedAt(tx, place))
+      .pipe(Effect.catchTag('KeyRefused', () => Effect.void)),
+  );
 };
 
 /** A key of the store `root` deleted where it is there and nothing refuses it. */

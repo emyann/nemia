@@ -695,7 +695,8 @@ export const startQueued = Effect.fn('startQueued')(function* (
 });
 
 /**
- * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
+ * Each run of a card's work (`cardWorkRuns`) with its phase, read from the `runs` table's columns alone: no run is listed or read
+ * whole. A run whose row says no phase (a record of a run left unjudged, written before records kept one) is judged now, by id.
  * Answers the rows too, which the waits walk.
  * @param e The engine, which a phase judged now is read through.
  * @param how The store's root, which a phase judged now is read at.

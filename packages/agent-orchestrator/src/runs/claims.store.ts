@@ -49,9 +49,8 @@ type ClaimRow = { readonly run: string; readonly released: number };
  * @param card The card's name.
  */
 export const claimRowOf = (tx: RowReads, card: string) =>
-  Effect.map(
-    tx.rows.all<ClaimRow>("SELECT run, released FROM card_claims WHERE namespace = '' AND name = ?", [card]),
-    (rows) => (rows[0] === undefined ? undefined : ({ run: rows[0].run, released: rows[0].released === 1 } satisfies CardClaim)),
+  Effect.map(tx.rows.all<ClaimRow>("SELECT run, released FROM card_claims WHERE namespace = '' AND name = ?", [card]), (rows) =>
+    rows[0] === undefined ? undefined : ({ run: rows[0].run, released: rows[0].released === 1 } satisfies CardClaim),
   );
 
 /**
@@ -67,7 +66,11 @@ export const claimPut = (tx: KeyTxn, card: string, claim: CardClaim, there: bool
     namespace: '',
     name: card,
     expected: null,
-    columns: { run: claim.run, released: claim.released ? 1 : 0, doc: JSON.stringify(claim.released ? { run: claim.run, released: true } : { run: claim.run }) },
+    columns: {
+      run: claim.run,
+      released: claim.released ? 1 : 0,
+      doc: JSON.stringify(claim.released ? { run: claim.run, released: true } : { run: claim.run }),
+    },
     files: [],
   });
 
@@ -83,7 +86,9 @@ export function releasedClaim(open: Opened) {
       racedOn(
         ks.within((tx) =>
           Effect.gen(function* () {
-            const [row] = yield* tx.rows.all<{ readonly card: string | null }>("SELECT card FROM runs WHERE namespace = '' AND name = ?", [id]);
+            const [row] = yield* tx.rows.all<{ readonly card: string | null }>("SELECT card FROM runs WHERE namespace = '' AND name = ?", [
+              id,
+            ]);
             const card = row?.card ?? undefined;
             if (card === undefined) return false;
             const claim = yield* claimRowOf(tx, card);
@@ -107,7 +112,9 @@ export const claimsHeld = (held: Held) => {
       const ks = yield* held;
       const claims = new Map<string, CardClaim>();
       if (ks === undefined) return claims;
-      for (const row of yield* ks.rows.all<ClaimRow & { readonly name: string }>("SELECT name, run, released FROM card_claims WHERE namespace = '' ORDER BY name"))
+      for (const row of yield* ks.rows.all<ClaimRow & { readonly name: string }>(
+        "SELECT name, run, released FROM card_claims WHERE namespace = '' ORDER BY name",
+      ))
         claims.set(row.name, { run: row.run, released: row.released === 1 });
       return claims;
     });

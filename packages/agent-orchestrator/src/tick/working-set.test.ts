@@ -31,7 +31,7 @@ import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { Effect, SynchronizedRef, Tracer } from 'effect';
+import { Effect, Tracer } from 'effect';
 import { Engine, Journal, type Sighting } from 'agent-runtime';
 import { asyncOps, plainEngine, type AsyncRunner } from '../../test/promised.ts';
 import type { Run } from '../run.ts';

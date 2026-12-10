@@ -1,7 +1,8 @@
 /**
  * The labels of the rows of a kind's table, in the `labels` table (`kind`, `namespace`, `name`, `key`, `value`), shared by every kind that
  * selects by label: a row's whole map written in the transaction that writes the row (`labelsWritten`), and a label selector
- * (`parseSelectors`, `src/watch/selector.ts`) rendered to SQL over it (`labelsWhere`), which keeps what `selectsLabels` keeps of the same maps.
+ * (`parseSelectors`, `src/watch/selector.ts`) rendered to SQL over it (`labelsWhere`), which keeps what `selectsLabels` keeps of the
+ * same maps.
  * Names no kind: the caller says which.
  */
 import { Effect } from 'effect';
@@ -20,10 +21,19 @@ export const labelsWritten = (tx: KeyTxn, kind: string, namespace: string, name:
   Effect.gen(function* () {
     yield* tx.rows.run('DELETE FROM labels WHERE kind = ? AND namespace = ? AND name = ?', [kind, namespace, name]);
     for (const [key, value] of Object.entries(labels))
-      yield* tx.rows.run('INSERT INTO labels (kind, namespace, name, key, value) VALUES (?, ?, ?, ?, ?)', [kind, namespace, name, key, value]);
+      yield* tx.rows.run('INSERT INTO labels (kind, namespace, name, key, value) VALUES (?, ?, ?, ?, ?)', [
+        kind,
+        namespace,
+        name,
+        key,
+        value,
+      ]);
   });
 
-/** A SQL condition on `labels` for one clause of a selector, and the parameters its `?` take, for the row at `row` (`namespace`, `name` columns). */
+/**
+ * A SQL condition on `labels` for one clause of a selector, and the parameters its `?` take, for the row at `row` (`namespace`,
+ * `name` columns).
+ */
 const clauseSql = (kind: string, row: string, clause: Clause) => {
   const here = `FROM labels AS l WHERE l.kind = ? AND l.namespace = ${row}.namespace AND l.name = ${row}.name AND l.key = ?`;
   const base: Cell[] = [kind, clause.key];

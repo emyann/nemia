@@ -65,14 +65,11 @@ import {
   askKey,
   askKeyOf,
   askName,
-  asksPrefix,
   ASKS_PREFIX,
   claimKey,
   runKey,
   runStatsKey,
-  runMarksPrefix,
   childClaimKey,
-  runForgettingKey,
   saidKey,
   runMarkKey,
   RUN_MARKERS,
@@ -81,6 +78,7 @@ import { runsMoved } from './moved.store.ts';
 import { askWritten, asksOf, asksSetAside, runPut, runPutIfThere, runRemoved, runRow, type AskRow } from './rows.store.ts';
 import { runRowColumns } from './run-row.ts';
 import { claimPut, claimRowOf } from './claims.store.ts';
+import { runListsOf } from './run-lists.store.ts';
 import { pointing } from '../frozen/frozen-keys.ts';
 import { frozenStepsAt } from '../frozen/steps.store.ts';
 import { stepsConverted } from '../frozen/steps-converted.store.ts';
@@ -118,13 +116,6 @@ export const childStartedTwice = (parent: string, node: string, run: string, par
   new Conflict({
     message: `the node ${node}${part === undefined ? '' : ` of its part ${part}`} of run ${parent} started run ${run} already: read it with nemia get runs/${run}, or forget it with nemia delete runs/${run}`,
   }) satisfies Conflict;
-
-const startedByIn = Schema.decodeUnknownOption(
-  Schema.fromJsonString(
-    Schema.Struct({ startedBy: Schema.Struct({ run: Schema.String, node: Schema.String, part: Schema.optional(Schema.String) }) }),
-  ),
-);
-
 
 /** The waiting asks among a run's rows, each named as it is and found where a person finds it. */
 const waitingOf = (id: string, rows: readonly AskRow[]) =>
@@ -266,7 +257,6 @@ const keptSteps = (home: string, run: Run) => {
   }
 };
 
-
 /** A run's row as a read selects it: its record's text and its markers' columns. */
 type RunRead = {
   readonly name: string;
@@ -308,7 +298,9 @@ const chunked = (ids: readonly string[]) => {
 const composedBare = (row: RunRead, asks: readonly AskRow[], words: readonly string[], said: (line: string) => void) =>
   Effect.gen(function* () {
     const run = yield* Effect.result(
-      fromThrow(() => composedRun(recordIn(row.name, row.doc, runKey(row.name), sharedRecordTexts), waitingOf(row.name, asks), marksOfRow(row, words))),
+      fromThrow(() =>
+        composedRun(recordIn(row.name, row.doc, runKey(row.name), sharedRecordTexts), waitingOf(row.name, asks), marksOfRow(row, words)),
+      ),
     );
     if (run._tag === 'Success') return run.success;
     if (!(run.failure instanceof UnreadableRecord)) return yield* Effect.fail(run.failure);
@@ -339,8 +331,16 @@ const rowsOfRuns = (ks: Keyspace, ids: readonly string[] | undefined) =>
     for (const part of ids === undefined ? [undefined] : chunked(ids)) {
       const marks = part === undefined ? '' : `(${part.map(() => '?').join(', ')})`;
       const params = part ?? [];
-      runs.push(...(yield* ks.rows.all<RunRead>(`SELECT ${RUN_COLUMNS} FROM runs${part === undefined ? '' : ` WHERE name IN ${marks}`} ORDER BY name`, params)));
-      for (const r of yield* ks.rows.all<AskRow>(`SELECT run, name, spent, doc FROM run_asks${part === undefined ? '' : ` WHERE run IN ${marks}`}`, params))
+      runs.push(
+        ...(yield* ks.rows.all<RunRead>(
+          `SELECT ${RUN_COLUMNS} FROM runs${part === undefined ? '' : ` WHERE name IN ${marks}`} ORDER BY name`,
+          params,
+        )),
+      );
+      for (const r of yield* ks.rows.all<AskRow>(
+        `SELECT run, name, spent, doc FROM run_asks${part === undefined ? '' : ` WHERE run IN ${marks}`}`,
+        params,
+      ))
         asks.set(r.run, [...(asks.get(r.run) ?? []), r]);
       for (const r of yield* ks.rows.all<{ readonly run: string; readonly text: string }>(
         `SELECT run, text FROM run_said${part === undefined ? '' : ` WHERE run IN ${marks}`} ORDER BY run, n`,
@@ -393,36 +393,7 @@ function runReads(home: string, held: Held) {
       const one = yield* oneOf(id);
       return one === undefined ? undefined : yield* composedOf(home, one.row, one.asks, one.said, said, pause);
     });
-  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'ids' | 'stamp' | 'stamps' | 'opened' | 'fromCards' | 'claims'> = {
-    stamp: (id, options) =>
-      Effect.flatMap(held, (ks) =>
-        ks === undefined
-          ? Effect.succeed(undefined)
-          : Effect.map(
-              ks.rows.all<{ readonly stamp: number }>(
-                `SELECT ${options?.facts === true ? 'facts_revision' : 'stamp_revision'} AS stamp FROM runs WHERE namespace = '' AND name = ?`,
-                [id],
-              ),
-              (rows) => (rows[0] === undefined ? undefined : String(rows[0].stamp)),
-            ),
-      ),
-    stamps: () =>
-      Effect.flatMap(held, (ks) =>
-        ks === undefined
-          ? Effect.succeed(new Map<string, string>())
-          : Effect.map(
-              ks.rows.all<{ readonly name: string; readonly stamp: number }>('SELECT name, stamp_revision AS stamp FROM runs'),
-              (rows) => new Map(rows.map((row) => [row.name, String(row.stamp)])),
-            ),
-      ),
-    opened: () =>
-      Effect.flatMap(held, (ks) =>
-        ks === undefined
-          ? Effect.succeed([] as string[])
-          : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs WHERE open = 1 ORDER BY name'), (rows) =>
-              rows.map((row) => row.name),
-            ),
-      ),
+  const reads: Pick<Shape['runs'], 'read' | 'find' | 'list' | 'exists' | 'taken' | 'fromCards' | 'claims'> = {
     read: (id) =>
       Effect.gen(function* () {
         const one = yield* oneOf(id);
@@ -452,7 +423,9 @@ function runReads(home: string, held: Held) {
     list: listedRuns(home, held),
     claims: claimsHeld(held),
     exists: (id) =>
-      Effect.flatMap(held, (ks) => (ks === undefined || !ownKey(id) ? Effect.succeed(false) : Effect.map(runRow(ks, id), (row) => row !== undefined))),
+      Effect.flatMap(held, (ks) =>
+        ks === undefined || !ownKey(id) ? Effect.succeed(false) : Effect.map(runRow(ks, id), (row) => row !== undefined),
+      ),
     taken: (id) =>
       Effect.gen(function* () {
         const ks = yield* held;
@@ -468,14 +441,8 @@ function runReads(home: string, held: Held) {
         }
         return yield* fromThrow(() => ownKey(id) && fs.existsSync(path.join(runsDir(home), id)));
       }),
-    ids: () =>
-      Effect.flatMap(held, (ks) =>
-        ks === undefined
-          ? Effect.succeed([] as string[])
-          : Effect.map(ks.rows.all<{ readonly name: string }>('SELECT name FROM runs ORDER BY name'), (rows) => rows.map((row) => row.name)),
-      ),
   };
-  return reads;
+  return { ...reads, ...runListsOf(held) };
 }
 
 /**
@@ -489,39 +456,42 @@ function createdRun(open: Opened) {
       const ks = yield* open;
       const card = run.from?.inbox;
       const by = run.startedBy;
-      yield* ks.within((tx) =>
-        Effect.gen(function* () {
-          if ((yield* runRow(tx, run.id)) !== undefined) return yield* Effect.fail(runTaken(run.id));
-          const place = by === undefined ? undefined : { parent: by.run, node: by.node, part: by.part ?? '' };
-          if (place !== undefined) {
-            const [held] = yield* tx.rows.all<{ readonly child: string }>('SELECT child FROM run_children WHERE parent = ? AND node = ? AND part = ?', [
-              place.parent,
-              place.node,
-              place.part,
-            ]);
-            if (held !== undefined) return yield* Effect.fail(childStartedTwice(place.parent, place.node, held.child, by?.part));
-          }
-          const there = card === undefined ? undefined : yield* claimRowOf(tx, card);
-          if (card !== undefined) {
-            const step = claimOnStart(there ?? null);
-            if (step === 'refused') return yield* Effect.fail(cardStartedTwice(card, there?.run ?? 'another run'));
-          }
-          const made = pointing(
-            { doc: recordValue(run) },
-            run,
-          );
-          yield* runPut(tx, run.id, 'record', { ...runRowColumns(run, made.doc) }, made.points);
-          if (card !== undefined) yield* claimPut(tx, card, { run: run.id, released: false }, there !== undefined);
-          if (place !== undefined) {
-            yield* tx.rows.run('INSERT INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [place.parent, place.node, place.part, run.id]);
-            yield* runPutIfThere(tx, place.parent, 'child');
-          }
-        }),
-      ).pipe(
-        Effect.catchTag('KeyRefused', (err) =>
-          err.refusal === 'exists' && err.key === runKey(run.id) ? Effect.fail(runTaken(run.id)) : Effect.fail(raced(err)),
-        ),
-      );
+      yield* ks
+        .within((tx) =>
+          Effect.gen(function* () {
+            if ((yield* runRow(tx, run.id)) !== undefined) return yield* Effect.fail(runTaken(run.id));
+            const place = by === undefined ? undefined : { parent: by.run, node: by.node, part: by.part ?? '' };
+            if (place !== undefined) {
+              const [held] = yield* tx.rows.all<{ readonly child: string }>(
+                'SELECT child FROM run_children WHERE parent = ? AND node = ? AND part = ?',
+                [place.parent, place.node, place.part],
+              );
+              if (held !== undefined) return yield* Effect.fail(childStartedTwice(place.parent, place.node, held.child, by?.part));
+            }
+            const there = card === undefined ? undefined : yield* claimRowOf(tx, card);
+            if (card !== undefined) {
+              const step = claimOnStart(there ?? null);
+              if (step === 'refused') return yield* Effect.fail(cardStartedTwice(card, there?.run ?? 'another run'));
+            }
+            const made = pointing({ doc: recordValue(run) }, run);
+            yield* runPut(tx, run.id, 'record', { ...runRowColumns(run, made.doc) }, made.points);
+            if (card !== undefined) yield* claimPut(tx, card, { run: run.id, released: false }, there !== undefined);
+            if (place !== undefined) {
+              yield* tx.rows.run('INSERT INTO run_children (parent, node, part, child) VALUES (?, ?, ?, ?)', [
+                place.parent,
+                place.node,
+                place.part,
+                run.id,
+              ]);
+              yield* runPutIfThere(tx, place.parent, 'child');
+            }
+          }),
+        )
+        .pipe(
+          Effect.catchTag('KeyRefused', (err) =>
+            err.refusal === 'exists' && err.key === runKey(run.id) ? Effect.fail(runTaken(run.id)) : Effect.fail(raced(err)),
+          ),
+        );
     });
   return method;
 }
@@ -529,7 +499,11 @@ function createdRun(open: Opened) {
 /** The places a person finds the parts of a run by, the run's own: what `forget` answers for the parts it removed. */
 const namesOfParts = (id: string, asks: readonly AskRow[], marks: readonly string[], words: number, started: readonly string[]) => [
   ...asks.map((a) => (a.spent === 0 ? askKeyOf(id, a.name) : askDoneKey(id, a.name))).sort(),
-  ...[...marks.map((m) => runMarkKey(id, m as (typeof RUN_MARKERS)[number])), ...Array.from({ length: words }, (_, k) => saidKey(id, k + 1)), ...started].sort(),
+  ...[
+    ...marks.map((m) => runMarkKey(id, m as (typeof RUN_MARKERS)[number])),
+    ...Array.from({ length: words }, (_, k) => saidKey(id, k + 1)),
+    ...started,
+  ].sort(),
 ];
 
 /** The run's row removed with its claim, its asks and its markers in one transaction of `ks`, answering the key each part is named by. */
@@ -551,7 +525,10 @@ const forgottenRows = (ks: Keyspace, id: string) =>
         const stats = yield* tx.get(runStatsKey(id));
         const asks = yield* asksOf(tx, id);
         const [words] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM run_said WHERE run = ?', [id]);
-        const children = yield* tx.rows.all<{ readonly node: string; readonly part: string }>('SELECT node, part FROM run_children WHERE parent = ? ORDER BY node, part', [id]);
+        const children = yield* tx.rows.all<{ readonly node: string; readonly part: string }>(
+          'SELECT node, part FROM run_children WHERE parent = ? ORDER BY node, part',
+          [id],
+        );
         const marks = row === undefined ? [] : RUN_MARKERS.filter((m) => row[m] !== null && row[m] !== undefined);
         if (stats !== undefined) {
           yield* tx.write(runStatsKey(id), { verb: 'delete', expected: null, value: '' });
@@ -597,7 +574,6 @@ const removeRunFiles = (home: string, id: string) => {
   return removed;
 };
 
-
 /** The Run door's writes of a run's record in `open`, and its removal from `held` with its markers, and its own directory in `home`. */
 function runWrites(home: string, open: Opened, held: Held) {
   const writes: Pick<Shape['runs'], 'create' | 'release' | 'rewrite' | 'settle' | 'forget' | 'close'> = {
@@ -620,7 +596,10 @@ function runWrites(home: string, open: Opened, held: Held) {
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>("SELECT cancelled FROM runs WHERE namespace = '' AND name = ?", [id(run)]);
+              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>(
+                "SELECT cancelled FROM runs WHERE namespace = '' AND name = ?",
+                [id(run)],
+              );
               if (row === undefined) return false;
               const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
               yield* runPut(tx, run.id, 'record', runRowColumns(run, made.doc), made.points);
@@ -634,7 +613,10 @@ function runWrites(home: string, open: Opened, held: Held) {
         racedOn(
           ks.within((tx) =>
             Effect.gen(function* () {
-              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>("SELECT cancelled FROM runs WHERE namespace = '' AND name = ?", [run.id]);
+              const [row] = yield* tx.rows.all<{ readonly cancelled: string | null }>(
+                "SELECT cancelled FROM runs WHERE namespace = '' AND name = ?",
+                [run.id],
+              );
               if (row === undefined) return false;
               if (spent.write) {
                 const made = pointing({ doc: bareValue(run, row.cancelled !== null) }, run);
@@ -673,8 +655,12 @@ function askWrittenBy(open: Opened) {
       return yield* racedOn(
         ks.within((tx) =>
           Effect.gen(function* () {
-            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false)) return { written: true, where: key } satisfies AskWritten as AskWritten;
-            const [there] = yield* tx.rows.all<{ readonly doc: string }>('SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?', [id, name]);
+            if (yield* askWritten(tx, id, name, JSON.stringify(askHeld(person)), false))
+              return { written: true, where: key } satisfies AskWritten as AskWritten;
+            const [there] = yield* tx.rows.all<{ readonly doc: string }>(
+              'SELECT doc FROM run_asks WHERE run = ? AND spent = 0 AND name = ?',
+              [id, name],
+            );
             const stray = there === undefined ? null : strayOf(person, there.doc, step, n);
             return { written: false, where: key, stray } satisfies AskWritten as AskWritten;
           }),
@@ -739,14 +725,17 @@ function askMethods(open: Opened, held: Held) {
       }),
     route: (id, step, n, route) =>
       Effect.flatMap(open, (ks) =>
-        racedOn(ks.within((tx) => askWritten(tx, id, routeAsk(step, n), JSON.stringify(route), true))).pipe(Effect.as(askKeyOf(id, routeAsk(step, n)))),
+        racedOn(ks.within((tx) => askWritten(tx, id, routeAsk(step, n), JSON.stringify(route), true))).pipe(
+          Effect.as(askKeyOf(id, routeAsk(step, n))),
+        ),
       ),
   };
   return asks;
 }
 
 /**
- * The run store over the keyspace `open` opens at the store's root `home`: the Run door's layer, each method an Effect. `held` is the keyspace
+ * The run store over the keyspace `open` opens at the store's root `home`: the Run door's layer, each method an Effect. `held` is the
+ * keyspace
  * a read reads, undefined where the store has none and nothing to import, so a read makes no file.
  * @param home The store's root folder, where the pause and a run's files directory are.
  * @param open The keyspace a write writes, opened and its files imported and moved.

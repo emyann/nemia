@@ -13,7 +13,6 @@ import type { EarlierTry, RetryAsk } from '../retry/index.ts';
 import type { MergeOf, RoundAsk } from '../status/status.ts';
 import type { Pin } from '../revisions/revisions.ts';
 import type { Labels } from '../labels/labels.ts';
-import type { RunMarker } from '../runs/run-keys.ts';
 import type { Actor, CardAct, PlaceKind, StepStatusWord } from 'objects';
 import type { EndedForGood, HonoursAsks } from '../../contracts/honours-asks.contract.ts';
 import type { AskHeld } from '../../contracts/ask-take-back.contract.ts';
@@ -691,7 +690,8 @@ export type RunStore = {
      */
     readonly close: (id: string, stamp: string) => boolean;
     /**
-     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `facts`, the stamp of the run's facts: the
+     * One run's stamp, as `stamps` holds it; undefined for a run the store holds nothing of. With `facts`, the stamp of the run's
+     * facts: the
      * same inputs less a person's marks (a label, a prune, an assignee put or ended), which a stats record is written under.
      */
     readonly stamp: (id: string, options?: { readonly facts?: true }) => string | undefined;

@@ -55,6 +55,76 @@ import {
 export const RECORD_CEILING = 1_572_864;
 
 /** The keyspace's migrations, by `<id>_<name>`, each run once in id order by Effect's Migrator: a table change is one appended here. */
+/** The tables of a run's row and what hangs from it, made by the migration `0007_runs`. */
+const RUN_TABLES = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`CREATE TABLE runs
+(
+	namespace TEXT NOT NULL,
+	name TEXT NOT NULL,
+	revision INTEGER NOT NULL,
+	created_revision INTEGER NOT NULL,
+	doc TEXT NOT NULL,
+	factory TEXT,
+	run_namespace TEXT NOT NULL,
+	card TEXT,
+	parent TEXT,
+	created_at TEXT,
+	cancelled TEXT,
+	pruned TEXT,
+	hold TEXT,
+	unheld TEXT,
+	assignee TEXT,
+	unassigned TEXT,
+	refresh TEXT,
+	released TEXT,
+	labels TEXT,
+	stamp_revision INTEGER NOT NULL,
+	facts_revision INTEGER NOT NULL,
+	open INTEGER NOT NULL,
+	status TEXT,
+	fingerprint TEXT,
+	state TEXT,
+	outcome TEXT,
+	finished_ms INTEGER,
+	phase TEXT,
+	unjudged INTEGER,
+	PRIMARY KEY (namespace, name)
+)`;
+  yield* sql`CREATE INDEX runs_state_index ON runs (state, name)`;
+  yield* sql`CREATE INDEX runs_card_index ON runs (card)`;
+  yield* sql`CREATE INDEX runs_namespace_index ON runs (run_namespace, name)`;
+  yield* sql`CREATE INDEX runs_open ON runs (name) WHERE open = 1`;
+  yield* sql`CREATE TABLE run_asks
+(
+	run TEXT NOT NULL,
+	name TEXT NOT NULL,
+	spent INTEGER NOT NULL,
+	of TEXT,
+	step TEXT,
+	n INTEGER,
+	at TEXT,
+	doc TEXT NOT NULL,
+	PRIMARY KEY (run, spent, name)
+)`;
+  yield* sql`CREATE TABLE run_said
+(
+	run TEXT NOT NULL,
+	n INTEGER NOT NULL,
+	text TEXT NOT NULL,
+	PRIMARY KEY (run, n)
+)`;
+  yield* sql`CREATE TABLE run_children
+(
+	parent TEXT NOT NULL,
+	node TEXT NOT NULL,
+	part TEXT NOT NULL,
+	child TEXT NOT NULL,
+	PRIMARY KEY (parent, node, part)
+)`;
+  yield* sql`CREATE INDEX run_children_child_index ON run_children (child)`;
+});
+
 export const KEYSPACE_MIGRATIONS = {
   '0001_kine': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
@@ -179,71 +249,7 @@ export const KEYSPACE_MIGRATIONS = {
   }),
   '0007_runs': Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`CREATE TABLE runs
-(
-	namespace TEXT NOT NULL,
-	name TEXT NOT NULL,
-	revision INTEGER NOT NULL,
-	created_revision INTEGER NOT NULL,
-	doc TEXT NOT NULL,
-	factory TEXT,
-	run_namespace TEXT NOT NULL,
-	card TEXT,
-	parent TEXT,
-	created_at TEXT,
-	cancelled TEXT,
-	pruned TEXT,
-	hold TEXT,
-	unheld TEXT,
-	assignee TEXT,
-	unassigned TEXT,
-	refresh TEXT,
-	released TEXT,
-	labels TEXT,
-	stamp_revision INTEGER NOT NULL,
-	facts_revision INTEGER NOT NULL,
-	open INTEGER NOT NULL,
-	status TEXT,
-	fingerprint TEXT,
-	state TEXT,
-	outcome TEXT,
-	finished_ms INTEGER,
-	phase TEXT,
-	unjudged INTEGER,
-	PRIMARY KEY (namespace, name)
-)`;
-    yield* sql`CREATE INDEX runs_state_index ON runs (state, name)`;
-    yield* sql`CREATE INDEX runs_card_index ON runs (card)`;
-    yield* sql`CREATE INDEX runs_namespace_index ON runs (run_namespace, name)`;
-    yield* sql`CREATE INDEX runs_open ON runs (name) WHERE open = 1`;
-    yield* sql`CREATE TABLE run_asks
-(
-	run TEXT NOT NULL,
-	name TEXT NOT NULL,
-	spent INTEGER NOT NULL,
-	of TEXT,
-	step TEXT,
-	n INTEGER,
-	at TEXT,
-	doc TEXT NOT NULL,
-	PRIMARY KEY (run, spent, name)
-)`;
-    yield* sql`CREATE TABLE run_said
-(
-	run TEXT NOT NULL,
-	n INTEGER NOT NULL,
-	text TEXT NOT NULL,
-	PRIMARY KEY (run, n)
-)`;
-    yield* sql`CREATE TABLE run_children
-(
-	parent TEXT NOT NULL,
-	node TEXT NOT NULL,
-	part TEXT NOT NULL,
-	child TEXT NOT NULL,
-	PRIMARY KEY (parent, node, part)
-)`;
-    yield* sql`CREATE INDEX run_children_child_index ON run_children (child)`;
+    yield* RUN_TABLES;
     yield* sql`CREATE TABLE card_claims
 (
 	namespace TEXT NOT NULL,

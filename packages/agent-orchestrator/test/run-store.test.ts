@@ -520,7 +520,7 @@ describe("a store's run files imported into its keyspace once, moved aside under
 });
 
 describe("what `nemia delete runs` and `nemia prune --artifacts` read of the store: each run's id, read or not, and its files directory found and dropped", () => {
-  test("every run id with a record is listed, read or not, and none from a forgetting marker alone", () => {
+  test('every run id with a record is listed, read or not, and none from a forgetting marker alone', () => {
     const listed = () => store.runs.ids().filter((id) => id.startsWith('r-ids-')) satisfies string[];
     made('r-ids-read');
     plantRecord(ROOT, runKey('r-ids-torn'), '{ "id": ');
@@ -679,7 +679,10 @@ test("no file of src but the store's own imports a run's functions from record.s
  */
 const PAST_THE_DOOR = /\bfilesStore(?:At)?\b|\brunRecords\s*\(|\brunStore\s*\.\s*(?:runs|asks|holds|refresh|forgetting|labels)\b/g;
 
-/** The files the rule leaves out: the records layer, which defines it, the Run door, its one reader, and the door's stand-in over a keyspace in memory. */
+/**
+ * The files the rule leaves out: the records layer, which defines it, the Run door, its one reader, and the door's stand-in over a
+ * keyspace in memory.
+ */
 const DOOR_AND_FILES = ['src/runs/records.store.ts', 'src/runs/runs.store.ts', 'src/runs/memory.store.ts'];
 
 /** What a read past the door says: the file, how many uses, and the fix. */

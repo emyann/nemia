@@ -390,7 +390,11 @@ test('a watch of the runs by state sends no MODIFIED for the clock alone: a run 
     await passed(runtime);
     await waitFor(t, () => changes(w.events, id).includes('DELETED'), `${id} DELETED once it waits no more`);
     const after = changes(w.events, id);
-    assert.deepEqual([after[0], after.at(-1)], ['ADDED', 'DELETED'], 'the approval is written to the run, and it leaves the waiting once judged');
+    assert.deepEqual(
+      [after[0], after.at(-1)],
+      ['ADDED', 'DELETED'],
+      'the approval is written to the run, and it leaves the waiting once judged',
+    );
     assert.deepEqual(changes(w.events, other), ['ADDED'], 'the run still waiting has no change');
   } finally {
     await w.stop();
@@ -408,7 +412,8 @@ test('a step finishing moves the run: a watch of the runs from before it is sent
     };
   const item = (await read()).items.find((o) => o.metadata.name === id);
   assert.ok(item, 'the run is listed, judged on demand where no record is');
-  const recorded = (anchor: object) => JSON.stringify({ metadata: item.metadata, spec: item.spec, status: { ...item.status, state: 'waiting' }, ...anchor });
+  const recorded = (anchor: object) =>
+    JSON.stringify({ metadata: item.metadata, spec: item.spec, status: { ...item.status, state: 'waiting' }, ...anchor });
   plantRecord(root, runStatusKey(id), recorded({}));
   const before = await read();
   plantRecord(root, runStatusKey(id), recorded({ anchor: { at: 1, growing: 'sessionsMs' } }));

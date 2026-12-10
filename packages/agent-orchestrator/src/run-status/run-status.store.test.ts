@@ -21,7 +21,11 @@ const stored = () => {
   const keyspace = () => run(keyspaceAt(keyspaceFile(home)));
   const head = () => run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.head));
   const text = (id: string) =>
-    run(Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) => k.rows.all<{ readonly status: string | null }>("SELECT status FROM runs WHERE name = ?", [id]))).then((r) => r[0]?.status ?? undefined);
+    run(
+      Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
+        k.rows.all<{ readonly status: string | null }>('SELECT status FROM runs WHERE name = ?', [id]),
+      ),
+    ).then((r) => r[0]?.status ?? undefined);
   const planted = (ids: Iterable<string>) => {
     for (const id of ids) plantRecord(home, runKey(id), '{}');
   };
@@ -37,7 +41,10 @@ const stored = () => {
   const labels = (id: string) =>
     run(
       Effect.flatMap(keyspaceAt(keyspaceFile(home)), (k) =>
-        k.rows.all<{ readonly key: string; readonly value: string }>("SELECT key, value FROM labels WHERE kind = 'runs' AND name = ? ORDER BY key", [id]),
+        k.rows.all<{ readonly key: string; readonly value: string }>(
+          "SELECT key, value FROM labels WHERE kind = 'runs' AND name = ? ORDER BY key",
+          [id],
+        ),
       ),
     ).then((rows) => rows.map((row) => ({ key: row.key, value: row.value })));
   return { run, head, keyspace, text, planted, columns, labels };
@@ -86,11 +93,15 @@ test('a first observation writes the row, the same again keeps it, a moved statu
   await s.run(runStatusesWritten(new Map([['aaaa', recordOf('finished')]])));
   const updated = (await s.run(runStatusesHeld())).get('aaaa');
   assert.ok(updated !== undefined && updated.revision > created.revision, 'a moved status is one write');
-  assert.equal(await s.run(runStatusesWritten(new Map([['gone', recordOf('running')]]))), 0, 'a run the store has no row of is passed over');
+  assert.equal(
+    await s.run(runStatusesWritten(new Map([['gone', recordOf('running')]]))),
+    0,
+    'a run the store has no row of is passed over',
+  );
   assert.equal((await s.run(runStatusesHeld())).has('gone'), false);
 });
 
-test('a status is written beside the row without moving the run\'s stamps or opening it, and its labels with it', async () => {
+test("a status is written beside the row without moving the run's stamps or opening it, and its labels with it", async () => {
   const s = stored();
   s.planted(['aaaa']);
   const before = await s.columns('aaaa');

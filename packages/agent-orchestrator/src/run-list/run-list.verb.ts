@@ -11,7 +11,8 @@
  * `unjudged` with why, never dropped with no word.
  *
  * A list asked by a field (`?fieldSelector=status.state…`, `runStateSelector`, or `status.outcome…`, `runOutcomeSelector`) is the board's:
- * it counts the runs its namespace and labels keep by state (`metadata.counts`, `GROUP BY state`) before it selects (`selectorTakes`'s rule)
+ * it counts the runs its namespace and labels keep by state (`metadata.counts`, `GROUP BY state`) before it selects
+ * (`selectorTakes`'s rule)
  * and pages, orders by name — or, for a selector that takes finished runs alone (`status.state=finished`, `status.outcome=<outcome>`),
  * newest first by when their work stopped (`finished_ms`, its own token) — and lays the frame's parts on each run's status, measured to
  * `metadata.asOf` (`servedStatus`). A plain list carries none of it.
@@ -68,7 +69,10 @@ type PageRow = {
   readonly finished_ms: number | null;
 };
 
-/** The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, or `Invalid` for a selector that is not one. */
+/**
+ * The condition and parameters that keep the runs of `query.namespace` its label selectors take and that have a status, or `Invalid`
+ * for a selector that is not one.
+ */
 const keptOf = (query: RunQuery) => {
   const selectors = query.labelSelector ?? [];
   const refused = selectorsRefused(selectors, 'run');
@@ -144,6 +148,17 @@ const takenBy = (field: RunSelector) => {
   };
 };
 
+/** The condition and parameters of the runs past the place a page starts after: none where it starts at the first. */
+const pastOf = (after: string | { readonly name: string; readonly finishedAt: string } | undefined) => {
+  if (after === undefined) return { text: [] as string[], params: [] as Cell[] };
+  if (typeof after === 'string') return { text: ['r.name > ?'], params: [after] as Cell[] };
+  const at = Date.parse(after.finishedAt);
+  return { text: ['(r.finished_ms < ? OR (r.finished_ms = ? AND r.name > ?))'], params: [at, at, after.name] as Cell[] };
+};
+
+/** The place a page continues after, as its token says it, or why the token is refused. */
+const continuedPast = (token: string, finishedOrder: boolean) => (finishedOrder ? finishedAfter(token) : continuedAfter(token));
+
 /** One page of the runs kept and taken, read as queries: the names of the page, its rows, what is after it and the token of the next. */
 const pagedOf = Effect.fnUntraced(function* (
   keyspace: { readonly rows: { readonly all: <A extends object>(text: string, params?: readonly Cell[]) => Effect.Effect<readonly A[]> } },
@@ -153,24 +168,11 @@ const pagedOf = Effect.fnUntraced(function* (
 ) {
   const size = pageSizeOf(asked.limit, LIST_PAGE);
   if (size === undefined) return badLimit(asked.limit);
-  let after: string | { readonly name: string; readonly finishedAt: string } | undefined;
-  if (asked.continue !== undefined) {
-    const read = finishedOrder ? finishedAfter(asked.continue) : continuedAfter(asked.continue);
-    if (read instanceof Invalid) return read;
-    after = read;
-  }
-  const cond: string[] = [where.text];
-  const params: Cell[] = [...where.params];
-  if (after !== undefined) {
-    if (typeof after === 'string') {
-      cond.push('r.name > ?');
-      params.push(after);
-    } else {
-      const at = Date.parse(after.finishedAt);
-      cond.push('(r.finished_ms < ? OR (r.finished_ms = ? AND r.name > ?))');
-      params.push(at, at, after.name);
-    }
-  }
+  const after = asked.continue === undefined ? undefined : continuedPast(asked.continue, finishedOrder);
+  if (after instanceof Invalid) return after;
+  const past = pastOf(after);
+  const cond: string[] = [where.text, ...past.text];
+  const params: Cell[] = [...where.params, ...past.params];
   const order = finishedOrder ? 'r.finished_ms DESC, r.name' : 'r.name';
   const listed = yield* keyspace.rows.all<{ readonly name: string; readonly finished_ms: number | null }>(
     `SELECT r.name, r.finished_ms FROM runs AS r WHERE ${cond.join(' AND ')} ORDER BY ${order} LIMIT ?`,
@@ -181,11 +183,9 @@ const pagedOf = Effect.fnUntraced(function* (
   const last = page.at(-1);
   let remaining = 0;
   if (more && last !== undefined) {
-    const tail = finishedOrder
-      ? { text: '(r.finished_ms < ? OR (r.finished_ms = ? AND r.name > ?))', params: [last.finished_ms ?? 0, last.finished_ms ?? 0, last.name] as Cell[] }
-      : { text: 'r.name > ?', params: [last.name] as Cell[] };
+    const tail = pastOf(finishedOrder ? { name: last.name, finishedAt: new Date(last.finished_ms ?? 0).toISOString() } : last.name);
     const [count] = yield* keyspace.rows.all<{ readonly n: number }>(
-      `SELECT COUNT(*) AS n FROM runs AS r WHERE ${where.text} AND ${tail.text}`,
+      `SELECT COUNT(*) AS n FROM runs AS r WHERE ${[where.text, ...tail.text].join(' AND ')}`,
       [...where.params, ...tail.params],
     );
     remaining = count?.n ?? 0;
@@ -239,7 +239,12 @@ export const runList = Effect.fn('runList')(function* (query: RunQuery) {
     counts[row.state] = row.n;
   const taken = takenBy(field);
   const finishedOrder = field.equal && ('outcome' in field || field.state === 'finished');
-  const page = yield* pagedOf(keyspace, { text: `${kept.text} AND ${taken.text}`, params: [...kept.params, ...taken.params] }, asked, finishedOrder);
+  const page = yield* pagedOf(
+    keyspace,
+    { text: `${kept.text} AND ${taken.text}`, params: [...kept.params, ...taken.params] },
+    asked,
+    finishedOrder,
+  );
   if (page instanceof Invalid) return yield* Effect.fail(page);
   const { items, unjudged } = pageAnswered(page.names, page.rows, now);
   const list = listOf('Run', page, items, String(head));

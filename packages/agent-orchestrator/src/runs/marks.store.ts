@@ -79,7 +79,17 @@ export const racedOn = <A, E, R>(effect: Effect.Effect<A, E | KeyRefused, R>) =>
 export const ownKey = (id: string) => id !== '' && !id.includes('/');
 
 /** The columns that hold a marker's text, by the marker: a run's markers but its said words, which are rows of their own. */
-const COLUMNS = { cancelled: 'cancelled', pruned: 'pruned', hold: 'hold', unheld: 'unheld', assignee: 'assignee', unassigned: 'unassigned', labels: 'labels', refresh: 'refresh', released: 'released' } as const satisfies Record<Exclude<RunMarker, never>, string>;
+const COLUMNS = {
+  cancelled: 'cancelled',
+  pruned: 'pruned',
+  hold: 'hold',
+  unheld: 'unheld',
+  assignee: 'assignee',
+  unassigned: 'unassigned',
+  labels: 'labels',
+  refresh: 'refresh',
+  released: 'released',
+} as const satisfies Record<Exclude<RunMarker, never>, string>;
 
 /** The marks a run carries now, by which of its three columns hold one, in a transaction `tx`. */
 const marksIn = (tx: KeyTxn, id: string) =>
@@ -99,8 +109,14 @@ const markerIn = (tx: KeyTxn, id: string, marker: RunMarker) =>
   );
 
 /** A marker of the run written (`text`) or taken away (null) in `tx`, the run's row put for `part`, with `more` set beside it. */
-const marked = (tx: KeyTxn, id: string, part: RunPart, marker: RunMarker, text: string | null, more: Readonly<Record<string, string | null>> = {}) =>
-  runPutIfThere(tx, id, part, { [COLUMNS[marker]]: text, ...more });
+const marked = (
+  tx: KeyTxn,
+  id: string,
+  part: RunPart,
+  marker: RunMarker,
+  text: string | null,
+  more: Readonly<Record<string, string | null>> = {},
+) => runPutIfThere(tx, id, part, { [COLUMNS[marker]]: text, ...more });
 
 /** What a marker method needs: where to write inside one transaction, and where to read. */
 type Marking = {
@@ -114,7 +130,10 @@ const holds = (held: Held, id: string, marker: RunMarker) =>
     ks === undefined || !ownKey(id)
       ? Effect.succeed(false)
       : Effect.map(
-          ks.rows.all<{ readonly one: number }>(`SELECT 1 AS one FROM runs WHERE namespace = '' AND name = ? AND ${COLUMNS[marker]} IS NOT NULL`, [id]),
+          ks.rows.all<{ readonly one: number }>(
+            `SELECT 1 AS one FROM runs WHERE namespace = '' AND name = ? AND ${COLUMNS[marker]} IS NOT NULL`,
+            [id],
+          ),
           (rows) => rows.length > 0,
         ),
   );
@@ -125,7 +144,9 @@ const markerHeld = (held: Held, id: string, marker: RunMarker) =>
     ks === undefined || !ownKey(id)
       ? Effect.succeed(undefined as string | undefined)
       : Effect.map(
-          ks.rows.all<{ readonly text: string | null }>(`SELECT ${COLUMNS[marker]} AS text FROM runs WHERE namespace = '' AND name = ?`, [id]),
+          ks.rows.all<{ readonly text: string | null }>(`SELECT ${COLUMNS[marker]} AS text FROM runs WHERE namespace = '' AND name = ?`, [
+            id,
+          ]),
           (rows) => rows[0]?.text ?? undefined,
         ),
   );
@@ -220,7 +241,10 @@ const forgettingMethods = ({ inside, held }: Marking) =>
     write: (id, taskIds) =>
       inside((tx) =>
         Effect.gen(function* () {
-          const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [id]);
+          const there = yield* tx.rows.all<{ readonly one: number }>(
+            "SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?",
+            [id],
+          );
           yield* tx.put('run_forgetting', {
             verb: there.length === 0 ? 'create' : 'update',
             namespace: '',
@@ -247,8 +271,9 @@ const forgettingMethods = ({ inside, held }: Marking) =>
       Effect.flatMap(held, (ks) =>
         ks === undefined
           ? Effect.succeed([] as string[])
-          : Effect.map(ks.rows.all<{ readonly name: string }>("SELECT name FROM run_forgetting WHERE namespace = '' ORDER BY name"), (rows) =>
-              rows.map((row) => row.name),
+          : Effect.map(
+              ks.rows.all<{ readonly name: string }>("SELECT name FROM run_forgetting WHERE namespace = '' ORDER BY name"),
+              (rows) => rows.map((row) => row.name),
             ),
       ),
     lift: (id) =>
@@ -259,7 +284,10 @@ const forgettingMethods = ({ inside, held }: Marking) =>
               racedOn(
                 ks.within((tx) =>
                   Effect.gen(function* () {
-                    const there = yield* tx.rows.all<{ readonly one: number }>("SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?", [id]);
+                    const there = yield* tx.rows.all<{ readonly one: number }>(
+                      "SELECT 1 AS one FROM run_forgetting WHERE namespace = '' AND name = ?",
+                      [id],
+                    );
                     if (there.length > 0)
                       yield* tx.put('run_forgetting', { verb: 'delete', namespace: '', name: id, expected: null, columns: {}, files: [] });
                   }),
@@ -290,8 +318,7 @@ const smallMethods = ({ inside, held }: Marking) =>
         ),
     },
     labels: {
-      of: (id) =>
-        Effect.map(markerHeld(held, id, 'labels'), (there) => (there === undefined ? {} : (labelsIn(there) ?? {}))),
+      of: (id) => Effect.map(markerHeld(held, id, 'labels'), (there) => (there === undefined ? {} : (labelsIn(there) ?? {}))),
       put: (id, labels: Labels) =>
         inside((tx) =>
           Effect.asVoid(marked(tx, id, 'labels', 'labels', Object.keys(labels).length === 0 ? null : JSON.stringify(labels, null, 2))),

@@ -2,8 +2,10 @@
  * What the run controller records of the runs it reconciled: each run's listed object built as the list builds it (`objectOf`, off the
  * judgement the controller made of the run from its own reads, with its disk parts read now), the frame's parts laid on its status at the
  * pass's instant (`framedPartsOf`), made the run's observed status record (`observedRecordOf`) with its metadata, and handed to the
- * writer of the run's row (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not build, is
- * recorded as left unjudged, its words and its state, so the lists serve it from the row too. The controller is the record's only writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
+ * writer of the run's row (`runStatusesWritten`), which writes only what moved. A run it could not judge, or whose object does not
+ * build, is
+ * recorded as left unjudged, its words and its state, so the lists serve it from the row too. The controller is the record's only
+ * writer, `runStatusesPassed` being its pass for a harness: the runs' lists are
  * answered by queries of the `runs` table that holds what it writes. A program over the engine and the store's root.
  */
 import { Effect } from 'effect';
@@ -103,8 +105,9 @@ export const runStatusesPassed = Effect.fn('runStatusesPassed')(function* (e: En
   const door = (yield* RunDoor).runs;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
   const statuses = () =>
-    Effect.map(keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs'), (rows) =>
-      new Map(rows.map((row) => [row.name, row.fingerprint])),
+    Effect.map(
+      keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs'),
+      (rows) => new Map(rows.map((row) => [row.name, row.fingerprint])),
     );
   const ids = yield* door.ids();
   const runs = (yield* Effect.forEach(ids, (id) => door.find(RunId.read(id)))).filter((run) => run !== undefined);

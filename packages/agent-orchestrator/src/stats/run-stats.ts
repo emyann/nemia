@@ -6,7 +6,6 @@
  * as `contracts/run-stats.contract.ts` proves. Pure.
  */
 import type { HeldShape, MigrationsDue, RecordingDue, StatsSourceOf } from '../../contracts/run-stats.contract.ts';
-import type { RunMarker } from '../runs/run-keys.ts';
 import type { RunFrozen } from './marks.ts';
 import type { RunFact, RunKeys, TryFact } from './stats.ts';
 

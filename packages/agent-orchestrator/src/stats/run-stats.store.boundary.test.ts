@@ -265,10 +265,7 @@ describe('A store of before: the recording writes each run once, and the stats r
     const stamps = await runWith(e, rooted(Effect.flatMap(RunDoor, (door) => door.runs.stamps())));
     assert.equal(tried.get('s-a'), stamps.get('s-a'));
     assert.equal(tried.get('s-b'), stamps.get('s-b'));
-    const left = await runWith(
-      e,
-      rooted(Effect.flatMap(RunDoor, (door) => door.runs.stamp(RunId.read('s-a'), { facts: true }))),
-    );
+    const left = await runWith(e, rooted(Effect.flatMap(RunDoor, (door) => door.runs.stamp(RunId.read('s-a'), { facts: true }))));
     assert.equal(JSON.parse(textOf('s-a')).stamp, left);
   });
   s.test(

@@ -64,7 +64,11 @@ const fitted = (id: string, doc: StatusDoc) =>
 export const runStatusesWritten = Effect.fn('runStatusesWritten')(function* (observed: ReadonlyMap<string, StatusDoc>) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home));
-  const held = new Map((yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs')).map((r) => [r.name, r.fingerprint]));
+  const held = new Map(
+    (yield* keyspace.rows.all<{ readonly name: string; readonly fingerprint: string | null }>('SELECT name, fingerprint FROM runs')).map(
+      (r) => [r.name, r.fingerprint],
+    ),
+  );
   const docs: [string, StatusDoc][] = [];
   for (const [id, asked] of observed) {
     if (!held.has(id)) continue;
@@ -126,6 +130,9 @@ export const runStatusesHeld = Effect.fn('runStatusesHeld')(function* (ids?: Ite
 export const runRevisionOf = Effect.fn('runRevisionOf')(function* (id: string) {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
-  const [row] = yield* keyspace.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', ['', id]);
+  const [row] = yield* keyspace.rows.all<{ readonly revision: number }>('SELECT revision FROM runs WHERE namespace = ? AND name = ?', [
+    '',
+    id,
+  ]);
   return row?.revision;
 });

@@ -9,13 +9,13 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { Effect, Layer, ManagedRuntime } from 'effect';
+import { Layer, ManagedRuntime } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../src/keyspace/keyspace.store.ts';
 import { kindHead, kindReplay } from '../src/list-watch/kind-watch.verb.ts';
 import { runList } from '../src/run-list/run-list.verb.ts';
-import { recordIn, runStatusesHeld, runStatusesWritten } from '../src/run-status/run-status.store.ts';
+import { recordIn, runStatusesWritten } from '../src/run-status/run-status.store.ts';
 import type { StatusDoc } from '../src/run-status/run-status.ts';
 import { plantRecord, runKey } from '../testing.ts';
 import { steeredClock } from './steered.ts';
@@ -45,13 +45,20 @@ const doc = (name: string, state: string, factory: string) => {
 const stored = () => runtime.runPromise(keyspaceAt(keyspaceFile(home)));
 
 /** The names a list answered. */
-const namesOf = (list: { readonly items: readonly { readonly metadata: { readonly name: string } }[] }) => list.items.map((item) => item.metadata.name);
+const namesOf = (list: { readonly items: readonly { readonly metadata: { readonly name: string } }[] }) =>
+  list.items.map((item) => item.metadata.name);
 
 /** The run `name` of the factory `factory` planted with its row. */
 const planted = (name: string, factory: string) => plantRecord(home, runKey(name), JSON.stringify({ id: name, factory }));
 
 test('a runs list is answered by queries of the runs table, and the page alone is decoded', async () => {
-  for (const [name, factory] of [['aaaa', 'default'], ['bbbb', 'acme'], ['cccc', 'default'], ['dddd', 'default']] as const) planted(name, factory);
+  for (const [name, factory] of [
+    ['aaaa', 'default'],
+    ['bbbb', 'acme'],
+    ['cccc', 'default'],
+    ['dddd', 'default'],
+  ] as const)
+    planted(name, factory);
   await runtime.runPromise(
     runStatusesWritten(
       new Map([
@@ -67,15 +74,24 @@ test('a runs list is answered by queries of the runs table, and the page alone i
 
   const plain = await runtime.runPromise(runList({}));
   assert.deepEqual(namesOf(plain), ['aaaa', 'bbbb', 'cccc'], 'the run whose status does not read is no item');
-  assert.deepEqual(plain.unjudged?.map((one) => one.name), ['dddd'], 'and is named, with why');
+  assert.deepEqual(
+    plain.unjudged?.map((one) => one.name),
+    ['dddd'],
+    'and is named, with why',
+  );
 
   const paged = await runtime.runPromise(runList({ limit: 2 }));
   assert.deepEqual(namesOf(paged), ['aaaa', 'bbbb']);
   assert.equal(paged.unjudged, undefined, 'a status off the page is not decoded');
   assert.equal(paged.metadata.remainingItemCount, 2);
-  const next = await runtime.runPromise(runList({ limit: 2, ...(paged.metadata.continue === undefined ? {} : { continue: paged.metadata.continue }) }));
+  const next = await runtime.runPromise(
+    runList({ limit: 2, ...(paged.metadata.continue === undefined ? {} : { continue: paged.metadata.continue }) }),
+  );
   assert.deepEqual(namesOf(next), ['cccc']);
-  assert.deepEqual(next.unjudged?.map((one) => one.name), ['dddd']);
+  assert.deepEqual(
+    next.unjudged?.map((one) => one.name),
+    ['dddd'],
+  );
 
   const labelled = await runtime.runPromise(runList({ labelSelector: ['factory=acme'] }));
   assert.deepEqual(namesOf(labelled), ['bbbb']);
@@ -88,13 +104,13 @@ test('a runs list is answered by queries of the runs table, and the page alone i
   assert.equal(unfinished.metadata.counts?.inFlight, 1);
   const finished = await runtime.runPromise(runList({ fieldSelector: 'status.state=finished' }));
   assert.deepEqual(namesOf(finished), ['aaaa']);
-  assert.equal(plain.metadata.resourceVersion, String(await runtime.runPromise(keyspace.head)), 'a list stands at the store\'s head');
+  assert.equal(plain.metadata.resourceVersion, String(await runtime.runPromise(keyspace.head)), "a list stands at the store's head");
 });
 
-test('the watch of the runs is the runs table\'s: a status written is a change of the Run kind', async () => {
+test("the watch of the runs is the runs table's: a status written is a change of the Run kind", async () => {
   const keyspace = await stored();
   const head = await runtime.runPromise(keyspace.head);
-  assert.equal(await runtime.runPromise(kindHead('Run')), head);
+  assert.equal(await runtime.runPromise(kindHead()), head);
   const replay = await runtime.runPromise(kindReplay('Run', head));
   assert.ok('changes' in replay && replay.changes.length === 0, 'nothing has changed since the head');
   await runtime.runPromise(runStatusesWritten(new Map([['aaaa', doc('aaaa', 'inFlight', 'default')]])));

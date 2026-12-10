@@ -17,8 +17,9 @@ import type { RunStatsRecord } from './run-stats.ts';
 const unknownIn = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 /**
- * The record `value` is, or null where it is no record: not JSON, not an object, or without the fields every version carries. A record
- * of another version reads, and is answered as none by `statsSourceOf`.
+ * The record `value` is, or null where it is no record of this code's shape: not JSON, not an object, or without a field this version
+ * carries (a record of the former version has no `labels`). A record of another version with every field reads, and is answered as none
+ * by `statsSourceOf`.
  * @param value The text of a record of `/registry/runstats/`.
  */
 export const recordIn = (value: string) => {
@@ -37,11 +38,17 @@ export const recordIn = (value: string) => {
   return read as unknown as RunStatsRecord;
 };
 
-/** A run's stats record as the keyspace holds it: the record, the text it was written as, and the revision it is at. */
-export type StatsHeld = { readonly record: RunStatsRecord; readonly text: string; readonly revision: number };
+/**
+ * What the keyspace holds at a run's stats key: the record its text reads as, null where it reads as none (a record of an older shape),
+ * the text, and the revision it is at, which a rewrite expects whatever the text reads as.
+ */
+export type StatsHeld = { readonly record: RunStatsRecord | null; readonly text: string; readonly revision: number };
+
+/** A run's stats record as the keyspace holds it, its text read as a record. */
+export type StatsRecordHeld = StatsHeld & { readonly record: RunStatsRecord };
 
 /**
- * One run's stats record as the keyspace holds it, by its key: undefined where none is held or the value reads as no record.
+ * What the keyspace holds at one run's stats key (`StatsHeld`): undefined where nothing is held.
  * @param id The run's id.
  */
 export const runStatsHeldOf = Effect.fn('runStatsHeldOf')(function* (id: string) {
@@ -49,8 +56,7 @@ export const runStatsHeldOf = Effect.fn('runStatsHeldOf')(function* (id: string)
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const got = yield* keyspace.get(runStatsKey(id));
   if (got === undefined) return undefined;
-  const record = recordIn(got.value);
-  return record === null ? undefined : ({ record, text: got.value, revision: got.revision } satisfies StatsHeld);
+  return { record: recordIn(got.value), text: got.value, revision: got.revision } satisfies StatsHeld;
 });
 
 /** Every run's stats record the keyspace holds, by the run's id: a value that reads as no record is left out. */
@@ -58,7 +64,7 @@ export const runStatsHeld = Effect.fn('runStatsHeld')(function* () {
   const home = yield* StoreRoot;
   const keyspace = yield* keyspaceAt(keyspaceFile(home)).pipe(Effect.orDie);
   const { records } = yield* keyspace.list(RUNSTATS_PREFIX);
-  const held = new Map<string, StatsHeld>();
+  const held = new Map<string, StatsRecordHeld>();
   for (const { key, value, revision } of records) {
     const record = recordIn(value);
     if (record !== null) held.set(key.slice(RUNSTATS_PREFIX.length), { record, text: value, revision });
@@ -69,7 +75,8 @@ export const runStatsHeld = Effect.fn('runStatsHeld')(function* () {
 /**
  * A run's stats record written where it differs from what the keyspace holds (`recordDue`), or deleted where `record` is null, in a
  * transaction of its own. A record over what a record holds (`RECORD_CEILING`) is left unwritten and named in the log, its run read from
- * its journals; a write another hand raced, or a run forgotten meanwhile, is left as it is. Answers whether it wrote.
+ * its journals; a write the keyspace refuses (another hand raced it, the run was forgotten meanwhile) is left as it is and named in the
+ * log with its run and the refusal. A held text that reads as no record is rewritten at its revision. Answers whether it wrote.
  * @param id The run's id.
  * @param record What the run's stats are now, null where it is not final.
  * @param held What the keyspace holds of it, undefined where none.
@@ -96,6 +103,10 @@ export const runStatsWritten = Effect.fn('runStatsWritten')(function* (
     )
     .pipe(
       Effect.as(true),
-      Effect.catchTag('KeyRefused', () => Effect.succeed(false)),
+      Effect.catchTag('KeyRefused', (refused) =>
+        Effect.logWarning(
+          `the stats record of run ${id} was not written: the keyspace refused the ${due.write} (${refused.refusal}): the next stats read reads the run from its journals again`,
+        ).pipe(Effect.annotateLogs({ run: id, refusal: refused.refusal }), Effect.as(false)),
+      ),
     );
 });

@@ -771,7 +771,7 @@ describe(
 
         const fresh = emptyFeed();
         const first = await untilBookmark(0, parseSelectors(['run=r-a']), '200 millis');
-        assert.equal(first.at(-1)!.id, '0', 'a bookmark before any line carries the cursor the stream started from');
+        assert.equal(first.at(-1)!.id, 'f0', 'a bookmark before any line carries the cursor the stream started from');
         const empty = await open('', { 'Last-Event-ID': first.at(-1)!.id! });
         await empty.reader.cancel();
         await fresh({ 'r-a': planAt('running') });

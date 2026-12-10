@@ -2,7 +2,7 @@
  * The workflow layer's feed: one line for each change in what the tick judged of a run or of a step, one from each daemon once it has
  * taken the store (`startedLine`), one for each pause of the store put and lifted (`storeOnce`), and one for each change of a factory's
  * of its conflicts pending or settled (`conflictLines`) and of the store's readiness (`readinessLines`),
- * appended to `$WF_ROOT/feed.jsonl`, and read by `nemia watch`.
+ * appended to the `feed` table of the keyspace, and read by `nemia watch`.
  *
  * The engine keeps a feed of what happened to its tasks (`engine/feed.jsonl`: filed, started, ended, settled). What the workflow layer
  * decides on top of it — a step at its gate, one that signed off blocked, a loop out of rounds, a run waiting on another, a person's
@@ -19,12 +19,11 @@
  * change, and a `nemia tick` typed beside `nemia up` is read by the daemon's next pass rather than said again. A run at rest whose words
  * stand writes nothing when only its notes are worded anew, so a new wording does not say again every run long finished.
  *
- * **The cursor is the engine's**: a byte offset of complete lines, 0 or one a read handed out, which the engine's feed may report
- * `expired` once the store has dropped the lines before it. A read stops at the last newline, so it never passes a line half written.
- * Unlike the engine's, a cursor that is not at the start
- * of a line, or is past the end, is refused by name (`feedCursorRefusal`): read on from there and every line after it would be misread.
+ * **The cursor is the row's**: the id of the last row a read has read, 0 before the first, handed to a reader as opaque text
+ * (`feedCursorText`, `cursor.ts`). A row is whole or not there, so a read never passes a line half written. A cursor of the feed of
+ * before the table, a byte offset, or one past the end, is `expired` (`feedCursorRead`): the reader starts again from the end it is given.
  *
- * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The file — read, appended to
+ * Pure: the line, the fold, what a pass owes and what it judged of a run in the feed's words (`feedWords`). The table — read, appended to
  * and followed — is `feed.store.ts`'s, and the verbs hand the rest of the package what it needs.
  */
 import { onYouWords, shownStatus, type ListedPhase, type Listing } from '../list/list.ts';

@@ -198,9 +198,9 @@ of its kind, never from an older file that looks alike:
 - **A subscription and its delivery are read and written through the Subscription door (`SubscriptionDoor`,
   `src/subscription/subscription.store.ts`), and the feed through the Feed door (`FeedDoor`, `src/feed/feed.store.ts`), each rooted as the Factory door is**: a program that yields
   one is given `StoreRoot`, or a test gives it `subscriptionDoorMemory()` or `feedDoorMemory()` (each a
-  `memory.store.ts` beside its store). A synchronous caller still on the synchronous spellings (`listSubscriptions`, `readFeed`, …)
-  reads the keyspace or the feed at the root it hands them whatever door was given, the feed's counted in `test/feed-door.baseline.ts`;
-  none is left on the subscriptions' (`src/subscription/subscription.store.test.ts` refuses one). The feed's fold memo is `emitFeed`'s, never the layer's.
+  `memory.store.ts` beside its store). A synchronous caller still on the subscriptions' spellings (`listSubscriptions`, …)
+  reads the keyspace at the root it hands them whatever door was given (`src/subscription/subscription.store.test.ts` refuses one);
+  none is left on the feed's: its tests play it through `test/feed-sync.ts`, the door's Effects run where they are called. The feed's fold memo is `emitFeed`'s, never the layer's.
 - **Subscriptions and deliveries, tokens, and cards and their tries are records of the keyspace**, each kind's
   door one engine over it (`<kind>Records`) and its stand-in the same code over a keyspace in memory. A kind's files of before are
   imported by its `ImportKind` (`src/keyspace/import.store.ts`) the first time a process opens the keyspace, and moved under

@@ -217,6 +217,7 @@ const isFeedLine = Schema.is(FeedLineSchema);
  *
  * The decoded line goes through the one door between the loose shape the JSON held and the typed line (`lineAsRead`), which fills in from
  * the word and the note every key that is missing, and passes on a line a newer `nemia` signed as its writer judged it.
+ * @param text The JSON a row of the feed holds.
  */
 export function parseLine(text: string) {
   if (!text) return [];

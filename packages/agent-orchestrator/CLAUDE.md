@@ -224,6 +224,14 @@ of its kind, never from an older file that looks alike:
   proposal moved since; an empty one overwrites. A change of the keyspace's table is a migration appended to `KEYSPACE_MIGRATIONS`, never
   an edit of one there. A test that opens a second client of one file, or closes one, uses `keyspaceIn` with a scope of its own, and
   never races two clients of one process on a file: `node:sqlite` waits for a lock on the event loop.
+- **The factories' records, the frozen store's records, the conversion marks and the definition index are rows of doc tables** (`factories`,
+  `access`, `servers`, `applied`, `frozen`, `conversions`, `definitions`: `namespace`, `name`, the two revisions and a `doc` text, migration
+  `0007_factories`), each named after the segment of the key it was under, so every key a hub, a controller or a pointer says is as it was
+  (`tableKeyOf`, and `tableRowOf` its inverse, in `keyspace.ts`). A door reads one by `docGet`, `docList` (a prefix of the name is a range of the
+  primary key) and writes it by `docWrite`, or in a transaction by `KeyTxn.put`; Kine's own reads and writes die on a key under one of these tables,
+  so no code reads or writes a row nobody else sees. The index is only rebuilt by the sweep from the files; a definition stays a file in git.
+  The ledger `/registry/revisions/` of an earlier release is deleted by the migration. The tests reach a row through `testing.ts`, which routes such
+  a key (`plantKey`, `recordText`, `keysUnder`, `dropRecord`).
 - **A File is read and written through the File door (`FileDoor`, `src/start/files.store.ts`), over the keyspace**, rooted as the
   Proposal door is: a test gives a program `fileDoorMemory(root, keyspace?)` (`src/start/memory.store.ts`), its bytes under the root it
   is given, and walks it with `test/file-walks.ts`. A File is a row of `files`. A card that names a File says its key in its write's `points` (`fileKey`), judged

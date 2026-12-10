@@ -887,7 +887,7 @@ const planted = (root: string, key: string, text: string, points: readonly strin
     Effect.flatMap(Effect.succeed(keyspaceNow(root)), (keyspace) =>
       keyspace.within((tx) =>
         Effect.gen(function* () {
-          const there = yield* (docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key));
+          const there = yield* docTableOf(key) === undefined ? tx.get(key) : tx.docGet(key);
           const held: string[] = [];
           for (const point of points ?? [])
             if ((yield* docTableOf(point) === undefined ? tx.get(point) : tx.docGet(point)) !== undefined) held.push(point);

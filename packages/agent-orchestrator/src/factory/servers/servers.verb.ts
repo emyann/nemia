@@ -112,6 +112,13 @@ export const serversRecorded = Effect.fn('serversRecorded')(function* (factory: 
 const addedNotRecorded = (home: string, factory: string, record: FactoryServers) =>
   addedServersReadable(home, factory).filter((a) => !Object.hasOwn(record, a.name));
 
+/** The record a factory's sessions are handed: the library servers it added, under its own record, which wins a name they share. */
+const withAdded = (record: FactoryServers, added: ReturnType<typeof addedNotRecorded>) =>
+  ({
+    ...Object.fromEntries(added.map((a) => [a.name, a.server])),
+    ...record,
+  }) satisfies FactoryServers;
+
 /**
  * What a factory's sessions are handed, with every server's state, read now: its record and the library servers it added that the record
  * does not name (each marked `origin`), in one ask of the engine (`serversRecorded`'s refusals).
@@ -119,7 +126,7 @@ const addedNotRecorded = (home: string, factory: string, record: FactoryServers)
 const serversListed = Effect.fn('serversListed')(function* (factory: string, home: string) {
   const record = yield* serversRecorded(factory, home);
   const added = addedNotRecorded(home, factory, record);
-  const all: FactoryServers = { ...Object.fromEntries(added.map((a) => [a.name, a.server])), ...record };
+  const all = withAdded(record, added);
   const { by, unread } = yield* statesOf(all, mcpFolderOf(home, factory));
   return {
     factory,
@@ -306,14 +313,15 @@ export type ServersBefore = {
   readonly refuses: (harness: string | undefined, named: readonly string[] | undefined) => string | null;
 };
 
-/** A pass that read nothing, because the factory records no server: no step is refused, and nothing is noted. */
+/** A pass that read nothing, because the factory has no server, its own or added: no step is refused, and nothing is noted. */
 const NOTHING: ServersBefore = { refusal: null, notes: [], refuses: () => null };
 
 /**
- * What the run's factory records, read once for the pass, with the state of every server of it read in one ask of the engine: the
+ * What the run's factory is handed (its own record and the library servers it added, its own winning a shared name), read once for
+ * the pass, with the state of every server of it read in one ask of the engine: the
  * judgement a pass makes before it files a step whose agent names one.
  *
- * - A factory that records no server reads nothing and asks nothing: no engine ask, no spawn, no cost.
+ * - A factory with no server, its own or added, reads nothing and asks nothing: no engine ask, no spawn, no cost.
  * - A record that does not read refuses every step that names a server, naming the file and the command that writes it again — the
  *   filing itself was handed no server for it (`recordedServers`), so the step would otherwise be refused for a name the checkout
  *   does not declare, which names the wrong fix.
@@ -338,7 +346,7 @@ export const serversBefore = Effect.fn('serversBefore')(function* (factory: stri
     const refusal = `the servers ${factory} records cannot be read: ${read.refused}`;
     return { refusal, notes: [], refuses: (_h, named) => (named?.length ? refusal : null) } satisfies ServersBefore;
   }
-  const record = read.record;
+  const record = withAdded(read.record, addedNotRecorded(home, factory, read.record));
   if (!Object.keys(record).length) return NOTHING;
   const { by, unread } = yield* statesOf(record, mcpFolderOf(home, factory));
   const notes = unread === null ? [] : [`the state of ${factory}'s MCP servers is unread: ${unread}`];
@@ -352,7 +360,7 @@ export const serversBefore = Effect.fn('serversBefore')(function* (factory: stri
         return status !== undefined && awaitsSignIn(status, record[name]?.oauth !== undefined) ? [{ name, status }] : [];
       });
       if (!waiting.length) return null;
-      return `its \`mcp: ${named.join(', ')}\` names ${waiting.map((w) => `\`${w.name}\` (${w.status})`).join(', ')}, which ${factory} records and which ${waiting.length > 1 ? 'are' : 'is'} not signed in: a session of it would reach no tool of ${waiting.length > 1 ? 'those servers' : 'that server'}. Sign ${waiting.length > 1 ? 'them' : 'it'} in on the factory's MCP page, then the next pass files the step`;
+      return `its \`mcp: ${named.join(', ')}\` names ${waiting.map((w) => `\`${w.name}\` (${w.status})`).join(', ')}, which ${waiting.length > 1 ? 'are' : 'is'} not signed in for ${factory}: a session of it would reach no tool of ${waiting.length > 1 ? 'those servers' : 'that server'}. Sign ${waiting.length > 1 ? 'them' : 'it'} in on the factory's MCP page, then the next pass files the step`;
     },
   } satisfies ServersBefore;
 });

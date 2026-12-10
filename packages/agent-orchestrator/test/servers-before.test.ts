@@ -2,6 +2,8 @@
  * What a pass reads of a factory's MCP servers before it files a step (`serversBefore`), over the stand-in engine, whose
  * `mcpState` answers the states a test plants and counts the reads asked.
  *
+ * The factory's servers are its own record and the library servers it added, its own winning a shared name.
+ *
  * The rule: a step whose factory server reports `needs-auth` is not filed, on a harness that files a sign-in. Each half is proven by
  * the fixture that would pass without it — the same server `connected`, which files; the same step on a harness that signs in to
  * nothing, which files; and a look that failed, which refuses nothing at all. And the read is one ask of the engine for a factory's
@@ -18,6 +20,7 @@ import { eachTest } from './placed.ts';
 import { engineOf, runWith } from '../src/runtime-client.ts';
 import { serversBefore } from '../src/factory/servers/servers.verb.ts';
 import { plantKey, writeFactoryServers } from '../testing.ts';
+import { writeLibraryAdds } from '../src/library/library.store.ts';
 import { serversKey } from '../src/factory/door/index.ts';
 import { harnessFolderOf } from '../src/factory/harness-folder/harness-folder.ts';
 import { DEFAULT_NAMESPACE } from '../src/factory/factory.ts';
@@ -44,7 +47,7 @@ test('a step whose factory server reports needs-auth is refused, and the same st
   const read = await before();
   assert.equal(read.refusal, null, 'the record reads: nothing refuses every step');
   const refused = read.refuses('claude', ['github', 'docs']);
-  assert.match(refused!, new RegExp(`\`mcp: github, docs\` names \`github\` \\(needs-auth\\), which ${factory()} records`));
+  assert.match(refused!, new RegExp(`\`mcp: github, docs\` names \`github\` \\(needs-auth\\), which is not signed in for ${factory()}`));
   assert.match(refused!, /a session of it would reach no tool of that server/, 'why it is not started');
   assert.ok(refused!.includes("the factory's MCP page"), refused!);
   assert.ok(refused!.includes('the next pass files the step'), refused!);
@@ -124,4 +127,28 @@ test("a named factory's servers are read under its own harness folder, and the d
   await before();
   await runWith(engineOf(engine().layer), serversBefore(DEFAULT_NAMESPACE, ROOT));
   assert.deepEqual(engine().mcpFolders, [harnessFolderOf(ROOT, factory(), 'claude'), undefined]);
+});
+
+test('a step naming a server the factory added from the library waits for its sign-in as for one of its own', async () => {
+  writeLibraryAdds(ROOT, factory(), [{ kind: 'McpServer', name: 'github' }]);
+  engine().plantMcpState('github', { status: 'needs-auth' });
+  const refused = (await before()).refuses('claude', ['github']);
+  assert.match(refused!, /`github` \(needs-auth\)/);
+  assert.deepEqual(engine().mcpReads, [['github']], 'one ask, the added server in it');
+  engine().plantMcpState('github', { status: 'connected', tools: 46 });
+  assert.equal((await before()).refuses('claude', ['github']), null, 'signed in: the step starts');
+});
+
+test('an added server that signs in through Nemia is held at pending too', async () => {
+  writeLibraryAdds(ROOT, factory(), [{ kind: 'McpServer', name: 'github' }]);
+  engine().plantMcpState('github', { status: 'pending' });
+  assert.ok((await before()).refuses('claude', ['github']));
+});
+
+test("the factory's own server wins a name it shares with an added one", async () => {
+  writeFactoryServers(ROOT, factory(), { github: { type: 'http', url: 'https://github.own.example/mcp' } });
+  writeLibraryAdds(ROOT, factory(), [{ kind: 'McpServer', name: 'github' }]);
+  engine().plantMcpState('github', { status: 'pending' });
+  assert.equal((await before()).refuses('claude', ['github']), null, 'its own entry has no oauth: pending files');
+  assert.deepEqual(engine().mcpReads, [['github']], 'one name, not two');
 });

@@ -20,7 +20,7 @@
  *   back and False written. The message: the subject is the first line of the run's brief, the body one line per commit of the result.
  * - **`ci`** and `base-ci` are `ci-watch.ts`'s.
  *
- * The passes follow the factory's runs (`follow.ts`): one on each line of `nemia get runs --watch`, and one every 30 s at the latest
+ * The passes follow the factory's unfinished runs (`follow.ts`): one on each line of their watch, and one every 30 s at the latest
  * (`WF_LAND_SECONDS`). A woken pass reads GitHub and git only for what the store moved (`pace.ts`): a condition nothing is written for
  * yet, or a `turn` the store freed; a full pass reads every due condition.
  *
@@ -52,7 +52,7 @@ import {
 } from './landing.ts';
 import { conditionDue } from './ci-write.ts';
 import { Refusal, base, git, run, seconds } from './exec.ts';
-import { followRuns, runsScope } from './follow.ts';
+import { followRuns, runsScope, UNFINISHED } from './follow.ts';
 import { type PassKind, readsNow } from './pace.ts';
 import { type Checkout, type Pull, landWrite, localWrite, turnWrite } from './land-write.ts';
 import { lacksBase, refresh } from './refresh.ts';
@@ -573,7 +573,7 @@ function passOver(served: ServedRun, given: Given, holders: Set<string>, kind: P
 
 /** The runs of the factory that are not finished, as the api serves them, the oldest first. */
 function unfinished() {
-  const args = ['get', 'runs', ...runsScope(), '--field-selector', 'status.state!=finished', '-o', 'json'];
+  const args = ['get', 'runs', ...runsScope(), ...UNFINISHED, '-o', 'json'];
   const ran = run('nemia', args);
   if (ran.status !== 0) throw new Unread(`\`nemia ${args.join(' ')}\` failed: ${ran.err}`);
   const items = parsed<{ items?: ServedRun[] }>("the factory's runs", ran.out).items ?? [];

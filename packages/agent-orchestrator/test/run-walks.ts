@@ -326,7 +326,7 @@ const RUNS: Record<string, Walk[]> = {
         const read = act(door.runs.read(idOf(run.id))) as Run;
         act(door.runs.settle(read, { write: true, asks: [], rounds: [] }));
         const after = act(door.runs.read(idOf(run.id))) as Run;
-        return [where.startsWith('/registry/asks/w-route/'), read.steps.implement?.route?.route, after.steps.implement?.route?.route];
+        return [where.startsWith('runs/w-route/asks/'), read.steps.implement?.route?.route, after.steps.implement?.route?.route];
       },
       says: [true, 'second', 'second'],
     },
@@ -554,14 +554,14 @@ const RUNS: Record<string, Walk[]> = {
       },
       says: {
         removed: [
-          '/registry/runs/w-forget',
-          '/registry/asks/w-forget/approve-implement-1',
-          '/registry/runmarks/w-forget/cancelled',
-          '/registry/runmarks/w-forget/hold',
-          '/registry/runmarks/w-forget/labels',
-          '/registry/runmarks/w-forget/pruned',
-          '/registry/runmarks/w-forget/refresh',
-          '/registry/runmarks/w-forget/said/1',
+          'runs/w-forget',
+          'runs/w-forget/asks/approve-implement-1',
+          'runs/w-forget/cancelled',
+          'runs/w-forget/hold',
+          'runs/w-forget/labels',
+          'runs/w-forget/pruned',
+          'runs/w-forget/refresh',
+          'runs/w-forget/said/1',
         ],
         taken: false,
         kept: true,
@@ -574,7 +574,7 @@ const RUNS: Record<string, Walk[]> = {
         act(door.runs.create(fromCard('w-forget-card', 'w-claimed')));
         return act(door.runs.forget(idOf('w-forget-card')));
       },
-      says: ['/registry/runs/w-forget-card', '/registry/claims/w-claimed'],
+      says: ['runs/w-forget-card', 'cards/w-claimed/claim'],
     },
   ],
   'runs.ids': [
@@ -650,7 +650,7 @@ const ASK_WALKS: Record<string, Walk[]> = {
       name: "an ask is found in its run's asks, by which of its verb it is, its step and its number",
       walk: ({ door }) => {
         const where = done(door.asks.where(idOf('w-where'), { of: 'try', step: 'implement', n: 2 }));
-        return [where.startsWith('/registry/asks/w-where/'), where.endsWith('-implement-2')];
+        return [where.startsWith('runs/w-where/asks/'), where.endsWith('-implement-2')];
       },
       says: [true, true],
     },
@@ -682,7 +682,7 @@ const ASK_WALKS: Record<string, Walk[]> = {
         const again = done(door.asks.takeBack(idOf('w-take'), key, { at }));
         const run = act(door.runs.read(idOf('w-take'))) as Run;
         const given = done(door.asks.write(idOf('w-take'), { kind: 'approve', of: 'gate', ask }));
-        return [taken?.where.startsWith('/registry/asks/w-take/done/'), taken?.stray, again, run.approvals, given.written];
+        return [taken?.where.startsWith('runs/w-take/asks/done/'), taken?.stray, again, run.approvals, given.written];
       },
       says: [true, false, null, undefined, true],
     },
@@ -713,7 +713,7 @@ const ASK_WALKS: Record<string, Walk[]> = {
             return [
               before,
               held,
-              taken?.where.startsWith(`/registry/asks/${id}/done/`),
+              taken?.where.startsWith(`runs/${id}/asks/done/`),
               taken?.stray,
               after,
               asked.of === 'try' ? read.asks.length : asked.of === 'round' || asked.of === 'base' ? read.rounds.length : 0,
@@ -1076,9 +1076,9 @@ const FORGETTING: Record<string, Walk[]> = {
   ],
   'forgetting.where': [
     {
-      name: "a run's marker is found at its key under /registry/run_forgetting/",
+      name: "a run's marker is named runs/<id>/forgetting",
       walk: ({ door }) => act(door.forgetting.where(idOf('w-fg-where'))),
-      says: '/registry/run_forgetting/w-fg-where',
+      says: 'runs/w-fg-where/forgetting',
     },
   ],
 };

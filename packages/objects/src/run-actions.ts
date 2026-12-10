@@ -335,7 +335,7 @@ const TakenBack = Schema.Struct({
  */
 export const RunAsked = Schema.Struct({
   try: Schema.optionalKey(Schema.Finite.annotate({ description: 'The try asked for; absent for a round.' })),
-  file: Schema.String.annotate({ description: "The ask's file, which the next pass acts on." }),
+  file: Schema.String.annotate({ description: "The ask's name in its run, runs/<id>/asks/<name>; the next pass acts on it." }),
   stopFirst: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether the tick stops a blocked session first.' })),
   step: Schema.optionalKey(Schema.String.annotate({ description: 'The looping step, for a round.' })),
   round: Schema.optionalKey(Schema.Finite.annotate({ description: 'The round asked for, for a round.' })),
@@ -394,7 +394,10 @@ export const RunApproved = Schema.Struct({
   try: Schema.Finite.annotate({ description: 'The try approved.' }),
   at: Schema.String.annotate({ description: 'When it was approved.' }),
   message: Schema.NullOr(Schema.String).annotate({ description: 'The words given with it; null for none.' }),
-  file: Schema.String.annotate({ description: "The approval's file; of one taken back, where it was set aside in the run's done/." }),
+  file: Schema.String.annotate({
+    description:
+      "The approval's name in its run, runs/<id>/asks/<name>; of one taken back, its name among the run's spent asks, runs/<id>/asks/done/<name>.",
+  }),
   actor: Schema.optionalKey(Actor),
   loop: Schema.optionalKey(Schema.Boolean.annotate({ description: 'Whether it ended a loop out of rounds.' })),
   next: Schema.optionalKey(
@@ -507,7 +510,9 @@ export const RunRefreshed = Schema.Struct({
   onto: Schema.optionalKey(Schema.String.annotate({ description: 'The base branch merged, of a merge of the base.' })),
   sha: Schema.optionalKey(Schema.String.annotate({ description: "The base branch's commit merged, of a merge of the base." })),
   round: Schema.optionalKey(Schema.Finite.annotate({ description: 'The round the merge is asked in, of a merge of the base.' })),
-  file: Schema.optionalKey(Schema.String.annotate({ description: "The ask's file, of a merge of the base." })),
+  file: Schema.optionalKey(
+    Schema.String.annotate({ description: "The ask's name in its run, runs/<id>/asks/<name>, of a merge of the base." }),
+  ),
   said: Schema.optionalKey(Schema.String.annotate({ description: 'What the refresh did, in words.' })),
   takenBack: Schema.optionalKey(
     TakenBack.annotate({
@@ -658,7 +663,7 @@ export const RunRouted = Schema.Struct({
   try: Schema.Finite.annotate({ description: 'The try of it the route is for.' }),
   route: Schema.String.annotate({ description: 'The route; the next pass files the steps whose when: names it.' }),
   at: Schema.String.annotate({ description: 'When it was written.' }),
-  file: Schema.String.annotate({ description: 'The file it is in.' }),
+  file: Schema.String.annotate({ description: "The route's name in its run, runs/<id>/asks/<name>." }),
 }).annotate({ identifier: 'RunRouted' });
 export type RunRouted = typeof RunRouted.Type;
 
@@ -704,7 +709,10 @@ const EngineForgetting = Schema.Struct({
   journalBytes: Schema.Finite.annotate({ description: "The bytes of the forgotten tasks' journals." }),
   feedLines: Schema.Finite.annotate({ description: 'The feed lines of the forgotten tasks.' }),
   marker: Schema.optionalKey(
-    Schema.String.annotate({ description: "Where the run's marker keeps their ids, while something is left; absent otherwise." }),
+    Schema.String.annotate({
+      description:
+        "The name of the run's forgetting marker, runs/<id>/forgetting, which keeps their ids while something is left; absent otherwise.",
+    }),
   ),
 });
 
@@ -747,7 +755,12 @@ export const RunRemoved = Schema.Struct({
     }),
   ),
   gone: Schema.optionalKey(Strings.annotate({ description: 'The worktrees already gone.' })),
-  files: Schema.optionalKey(Strings.annotate({ description: 'The files removed, the record first.' })),
+  files: Schema.optionalKey(
+    Strings.annotate({
+      description:
+        "What was removed, the run first: each of its rows by name (runs/<id>, runs/<id>/asks/<name>, cards/<card>/claim, …), then each path from the store's root, a folder's with a trailing /.",
+    }),
+  ),
   branches: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

@@ -16,6 +16,7 @@ import { CardName } from '../inbox/inbox.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile } from '../keyspace/keyspace.store.ts';
 import { FILE_ID_PREFIX } from 'objects';
+import { dropClaim, plantClaim } from '../../testing.ts';
 
 for (const [name, body] of walksOn(CARD_WALKS, () => {
   const root = scratch('wf-card-door-');
@@ -168,4 +169,17 @@ test('a card the store of before indexed no labels of is indexed from its text w
   const keyspace = await Effect.runPromise(keyspaceAt(keyspaceFile(root)));
   await Effect.runPromise(keyspace.within((tx) => tx.rows.run('DELETE FROM labels')));
   assert.deepEqual([...done(door.cards.selected([[{ key: 'team', op: '=', value: 'core' }]], undefined))], ['a-1']);
+});
+
+test("a card's revision moves when a claim on it is written, and again when the claim is removed", () => {
+  const { root, door } = store();
+  done(door.cards.add(nameOf('a-claimed-idea'), aCard('An idea')));
+  const filed = done(door.cards.revision(nameOf('a-claimed-idea')));
+  plantClaim(root, 'a-claimed-idea', JSON.stringify({ run: 'r-1' }));
+  const claimed = done(door.cards.revision(nameOf('a-claimed-idea')));
+  dropClaim(root, 'a-claimed-idea');
+  const released = done(door.cards.revision(nameOf('a-claimed-idea')));
+  assert.ok(typeof filed === 'number' && typeof claimed === 'number' && typeof released === 'number');
+  assert.ok(claimed > filed, 'the claim moves it');
+  assert.ok(released > claimed, 'the removal moves it again');
 });

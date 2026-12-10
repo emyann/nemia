@@ -44,11 +44,10 @@ import {
   plantRun,
   runFilesImported,
   runFolderNames,
-  runKey,
   runsNow,
   runText,
 } from '../testing.ts';
-import { askKey, askName, claimKey, runMarkKey } from '../src/runs/run-keys.ts';
+import { askName, askNamed, cardClaimNamed, runNamed, runPartNamed } from '../src/runs/run-names.ts';
 
 const ROOT = scratch('wf-run-store-');
 const store = runsNow(ROOT);
@@ -319,12 +318,12 @@ test("a run forgotten loses its record, its claim and its asks, key by key, then
     fs.writeFileSync(path.join(runsDir(ROOT), id, 'artifacts', 'x'), 'x');
   }
   assert.deepEqual(store.runs.forget(run.id), [
-    runKey(run.id),
-    claimKey('c-forget'),
-    askKey(run.id, { of: 'gate', step: 'implement', n: 1 }),
-    runMarkKey(run.id, 'cancelled'),
-    runMarkKey(run.id, 'hold'),
-    runMarkKey(run.id, 'pruned'),
+    runNamed(run.id),
+    cardClaimNamed('c-forget'),
+    askNamed(run.id, askName({ of: 'gate', step: 'implement', n: 1 })),
+    runPartNamed(run.id, 'cancelled'),
+    runPartNamed(run.id, 'hold'),
+    runPartNamed(run.id, 'pruned'),
     `runs/${run.id}/`,
   ]);
   assert.deepEqual(askNames(ROOT, run.id), []);
@@ -372,7 +371,7 @@ describe("a run's stamp: what a pass compares to know a run moved", () => {
 /** A run under `id` started out of the inbox's card `card`. */
 const fromCard = (id: string, card: string) => ({ ...aRun(id), from: { inbox: card } }) satisfies Run;
 
-describe("a card's claim: a record at /registry/claims/<card>, written with its run in one transaction", () => {
+describe("a card's claim: a row of card_claims, written with its run in one transaction", () => {
   test('a run from a card writes its claim naming it, and no listing of runs, taken id or stamp reads it', () => {
     act(door.runs.create(fromCard('c-unread-run', 'c-unread')));
     assert.deepEqual(JSON.parse(claimText(ROOT, 'c-unread') ?? ''), { run: 'c-unread-run' });

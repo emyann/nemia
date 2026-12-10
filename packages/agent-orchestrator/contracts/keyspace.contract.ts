@@ -258,7 +258,7 @@ const compactToSpec = spec<(head: number, compacted: number, seen: number) => nu
 /**
  * `compactTo`'s type, which `src/keyspace/keyspace.ts` takes: the revision a compaction removes superseded rows up to, given the head
  * the latest sweep of at least the window ago saw (`seen`, 0 where none did), as Kubernetes compacts every 5 minutes to the revision of
- * the sweep before. The sweeps' heads and times are kept in the keyspace's file (`kine_sweeps`), so a restart carries nothing.
+ * the sweep before. The sweeps' heads and times are kept in the keyspace's file (`sweeps`), so a restart carries nothing.
  */
 export type CompactTo = Implementation<typeof compactToSpec>;
 

@@ -284,7 +284,7 @@ const WINDOW = 300_000;
 const T0 = 1_000_000;
 
 describe('a pointer never dangles', () => {
-  const FILE = '/registry/files/acme/file_a';
+  const FILE = '/registry/blobs/acme/file_a';
   const CARD = '/registry/cards/acme/one';
 
   test('REFUSED dangling: a record that points to a key never written, the head unchanged and nothing listed', async () => {
@@ -307,7 +307,7 @@ describe('a pointer never dangles', () => {
     await Effect.runPromise(ks.write(FILE, create('f')));
     await Effect.runPromise(ks.write(CARD, pointing('c', [FILE])));
     assert.deepEqual(await answered(ks.write(FILE, remove)), { refused: 'referenced', pointer: CARD });
-    assert.deepEqual(await Effect.runPromise(ks.keys('/registry/files/')), [FILE]);
+    assert.deepEqual(await Effect.runPromise(ks.keys('/registry/blobs/')), [FILE]);
   });
 
   test('a transaction that makes the key, then the record that points to it, is written', async () => {
@@ -326,16 +326,16 @@ describe('a pointer never dangles', () => {
     const txn = await answered(
       ks.txn([
         [FILE, create('f')],
-        [CARD, pointing('c', [FILE, '/registry/files/acme/file_b'])],
+        [CARD, pointing('c', [FILE, '/registry/blobs/acme/file_b'])],
       ]),
     );
-    assert.deepEqual(txn, { refused: 'dangling', pointer: '/registry/files/acme/file_b' });
+    assert.deepEqual(txn, { refused: 'dangling', pointer: '/registry/blobs/acme/file_b' });
     assert.equal(await Effect.runPromise(ks.get(FILE)), undefined);
   });
 
   test('an update that points elsewhere frees the key it pointed to; a delete of the record frees its own', async () => {
     const ks = await Effect.runPromise(keyspaceAt(fileOf()));
-    const other = '/registry/files/acme/file_b';
+    const other = '/registry/blobs/acme/file_b';
     await Effect.runPromise(ks.write(FILE, create('f')));
     await Effect.runPromise(ks.write(other, create('g')));
     const card = await Effect.runPromise(ks.write(CARD, pointing('c', [FILE])));
@@ -366,6 +366,22 @@ describe('a pointer never dangles', () => {
   });
 });
 
+/** What the migrations after `first` made, dropped from `file` with their records, as a file of an older release holds it. */
+function unmigrated(file: string, first: number) {
+  raw(file, `DELETE FROM effect_sql_migrations WHERE migration_id > ${first}`);
+  const made: Record<number, readonly string[]> = {
+    2: ['kine_pointers'],
+    3: ['kine_sweeps'],
+    4: ['store_revision', 'changes', 'kind_moves'],
+    5: ['files'],
+    6: ['proposal_objects', 'proposals'],
+  };
+  for (const [id, tables] of Object.entries(made).reverse())
+    if (Number(id) > first) for (const table of tables) raw(file, `DROP TABLE IF EXISTS ${table}`);
+  if (first < 3) raw(file, 'DROP TABLE IF EXISTS sweeps');
+  else if (first < 4) raw(file, 'ALTER TABLE sweeps RENAME TO kine_sweeps');
+}
+
 describe("the keyspace's table, migrated by Effect's Migrator", () => {
   test('a new file records every migration of the code, once, however many clients open it', async () => {
     const file = fileOf();
@@ -385,9 +401,8 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     const scope = Scope.makeUnsafe();
     await Effect.runPromise(keyspaceIn(file, scope));
     await Effect.runPromise(Scope.close(scope, Exit.void));
-    raw(file, 'DELETE FROM effect_sql_migrations');
+    unmigrated(file, 0);
     raw(file, 'DROP TABLE kine');
-    raw(file, 'DROP TABLE kine_pointers');
     const again = Scope.makeUnsafe();
     const ks = await Effect.runPromise(keyspaceIn(file, again));
     await Effect.runPromise(ks.write('/registry/t/a', create('a')));
@@ -401,8 +416,7 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     const ks = await Effect.runPromise(keyspaceIn(file, scope));
     await Effect.runPromise(ks.write('/registry/t/a', create('a')));
     await Effect.runPromise(Scope.close(scope, Exit.void));
-    raw(file, 'DELETE FROM effect_sql_migrations WHERE migration_id > 1');
-    raw(file, 'DROP TABLE kine_pointers');
+    unmigrated(file, 1);
     const again = Scope.makeUnsafe();
     const reopened = await Effect.runPromise(keyspaceIn(file, again));
     assert.equal((await Effect.runPromise(reopened.get('/registry/t/a')))?.value, 'a');
@@ -410,6 +424,53 @@ describe("the keyspace's table, migrated by Effect's Migrator", () => {
     assert.deepEqual(
       raw(file, 'SELECT name, target FROM kine_pointers').map((row) => ({ ...row })),
       [{ name: '/registry/t/b', target: '/registry/t/a' }],
+    );
+    await Effect.runPromise(Scope.close(again, Exit.void));
+  });
+
+  test('a file of an older release is given the counter seeded from Kine, its compacted revision taken from the compact row, and its Files made rows', async () => {
+    const file = fileOf();
+    const scope = Scope.makeUnsafe();
+    const ks = await Effect.runPromise(keyspaceIn(file, scope));
+    await Effect.runPromise(ks.write('/registry/t/a', create('a')));
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+    unmigrated(file, 3);
+    raw(
+      file,
+      "INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (0, 'compact_rev_key', 0, 0, 0, 3, 0, '', '')",
+    );
+    const doc = JSON.stringify({
+      id: 'file_a',
+      name: 'a.txt',
+      mediaType: 'text/plain',
+      size: 3,
+      digest: 'sha256:00',
+      createdAt: '2026-11-01T00:00:00.000Z',
+    });
+    for (const [id, prev, createRevision] of [
+      [5, 0, 5],
+      [7, 5, 5],
+    ] as const)
+      raw(
+        file,
+        `INSERT INTO kine (id, name, created, deleted, create_revision, prev_revision, lease, value, old_value) VALUES (${id}, '/registry/files/acme/file_a', ${prev === 0 ? 1 : 0}, 0, ${createRevision}, ${prev}, 0, '${doc}', '')`,
+      );
+    const again = Scope.makeUnsafe();
+    const reopened = await Effect.runPromise(keyspaceIn(file, again));
+    assert.deepEqual(
+      raw(file, 'SELECT head, compacted FROM store_revision').map((r) => ({ ...r })),
+      [{ head: 7, compacted: 3 }],
+    );
+    assert.equal(await Effect.runPromise(reopened.head), 7);
+    assert.equal(await Effect.runPromise(reopened.compacted), 3);
+    assert.deepEqual(raw(file, "SELECT name FROM kine WHERE name LIKE '/registry/files/%' OR name = 'compact_rev_key'"), []);
+    assert.deepEqual(
+      raw(file, 'SELECT namespace, name, revision, created_revision, digest, size FROM files').map((r) => ({ ...r })),
+      [{ namespace: 'acme', name: 'file_a', revision: 7, created_revision: 5, digest: 'sha256:00', size: 3 }],
+    );
+    assert.deepEqual(
+      raw(file, 'SELECT kind FROM kind_moves ORDER BY kind').map((r) => r.kind),
+      ['files', 'proposals'],
     );
     await Effect.runPromise(Scope.close(again, Exit.void));
   });

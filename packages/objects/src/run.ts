@@ -824,12 +824,13 @@ export const RunUnjudged = Schema.Struct({
 export type RunUnjudged = typeof RunUnjudged.Type;
 
 /**
- * A page of the runs (`RunList`): `listOf('Run', Run)`, and beside it `unjudged`, each run of the page a task of which does not read, left
- * out of `items` since it cannot be judged into a `Run`. A departure from Kubernetes, whose list holds objects alone: a run dropped with no
- * word would read as gone, and a page refused for one journal would blank every other run of it. A run of a list is judged without the
- * reads a poll should not pay for: no harness is asked for a blocked session's last line and no drift is read, so each step's `lastLine` is
- * null and `kinds` empty there; the run read alone (`GET …/runs/<name>`) says them. Its metadata is `RunListMeta`, and a list asked by a
- * field (`?fieldSelector=status.state…` or `status.outcome…`) still judges its whole namespace to count it, whatever its `limit`.
+ * A page of the runs (`RunList`): `listOf('Run', Run)`, and beside it `unjudged`, each run of the page a task of which does not read, or
+ * whose recorded status does not read as a `Run` even with each nullable key it lacks read as null, left out of `items`. A departure from
+ * Kubernetes, whose list holds objects alone: a run dropped with no word would read as gone, and a page refused for one journal would
+ * blank every other run of it. A run of a list is judged without the reads a poll should not pay for: no harness is asked for a blocked
+ * session's last line and no drift is read, so each step's `lastLine` is null and `kinds` empty there; the run read alone
+ * (`GET …/runs/<name>`) says them. Its metadata is `RunListMeta`, and a list asked by a field (`?fieldSelector=status.state…` or
+ * `status.outcome…`) still judges its whole namespace to count it, whatever its `limit`.
  */
 export const RunList = Schema.Struct({
   ...listOf('Run', Run).fields,
@@ -837,7 +838,7 @@ export const RunList = Schema.Struct({
   unjudged: Schema.optionalKey(
     Schema.Array(RunUnjudged).annotate({
       description:
-        'Each run of the page a task of which does not read, left out of items since it cannot be judged; absent where there is none.',
+        'Each run of the page a task of which does not read, or whose recorded status does not read as this version serves a run, left out of items; absent where there is none.',
     }),
   ),
 }).annotate({ identifier: 'RunList' });

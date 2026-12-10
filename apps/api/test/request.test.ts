@@ -74,13 +74,19 @@ describe(
         'http.response.status_code': 404,
       });
     });
-    test('a failure is one line at Error with 500 in it', async () => {
+    test('a failure is a line at Error with 500 in it, and beside it, at Error, the cause it was answered for', async () => {
       fs.mkdirSync(path.join(root, 'daemon.json'), { recursive: true });
-      const line = await oneLine('/api/daemon');
+      const { app, said } = appSaying();
+      await app.request('/api/daemon');
       fs.rmSync(path.join(root, 'daemon.json'), { recursive: true });
+      assert.equal(said.length, 2, `the request's line and its cause: ${JSON.stringify(said)}`);
+      const line = said.find((one) => one.annotations['http.response.status_code'] === 500);
+      assert.ok(line, `the request's line: ${JSON.stringify(said)}`);
       assert.equal(line.level, 'Error');
       assert.match(line.text, /^GET \/api\/daemon 500 \d+ms$/);
-      assert.equal(line.annotations['http.response.status_code'], 500);
+      const cause = said.find((one) => one !== line);
+      assert.equal(cause?.level, 'Error');
+      assert.ok(cause?.annotations['exception.stacktrace'], 'the cause carries its stack');
     });
     test('a stream says two lines: one when it opens, and one when it is closed, with how long it was open', async (t) => {
       const { app, said } = appSaying();

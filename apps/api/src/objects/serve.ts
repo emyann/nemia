@@ -19,8 +19,12 @@
  * (`answerRefused`); a body over `OBJECT_BODY_LIMIT` a 413 naming the limit, one of a content-type its endpoint does not take a 415;
  * and a path
  * no endpoint serves the api's own 404 (`noRoute`), whatever router missed it.
+ *
+ * A 500 says what it was answered for: the handler's own logger is off (`disableLogger`), `saidRequest` saying each request, so Effect's
+ * reporter keeps what each request failed or died of (`causesKept`), and the mount logs it beside the request's line, its stack whole
+ * (`causesSaid`), where the answer is a 500 and only there.
  */
-import { ByteSize, Context, Effect, Layer } from 'effect';
+import { ByteSize, Context, Effect, ErrorReporter, Layer, Option } from 'effect';
 import { HttpIncomingMessage, HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from 'effect/http';
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api';
 import type { Context as RequestContext } from 'hono';
@@ -153,6 +157,39 @@ const answerRefused = HttpRouter.middleware(
   { global: true },
 );
 
+/**
+ * What a request's handling failed or died of, each once and in the order reported, as Effect's reporters are handed it (each an `Error`
+ * with its stack, `ErrorReporter.make`'s pretty one): what the request's 500 is logged with (`causesSaid`). One per request, given
+ * beside `ServedNow`.
+ */
+class RequestCauses extends Context.Service<RequestCauses, Error[]>()('api/objects/RequestCauses') {}
+
+/**
+ * The reporter the `Api`'s handler is built with (`ErrorReporter.make`, which skips interruptions and what is marked ignored, and hands
+ * each error once): each failure and defect a request's fiber reports, kept in the request's `RequestCauses`. Effect reports every
+ * failure, a refusal the `Api` answers in its own words among them, and the defect of an answer its schema did not encode, which HttpApi
+ * answers with an empty 500: which of them is said is the request's status's to say.
+ */
+const causesKept = ErrorReporter.make(({ error, fiber }) => {
+  const kept = Context.getOption(fiber.context, RequestCauses);
+  if (Option.isSome(kept)) kept.value.push(error);
+});
+
+/**
+ * The line a 500 the `Api` answered says beside its request's (`saidRequest`), at Error: what it failed or died of, its stack whole,
+ * annotated as OpenTelemetry names an exception. Nothing where nothing was reported: a handler that answered the 500 itself, in the
+ * failure's words, has said it (`answerError`, app.ts, on stderr).
+ * @param request The request answered.
+ * @param causes What its handling reported.
+ */
+const causesSaid = (request: Request, causes: readonly Error[]) => {
+  if (causes.length === 0) return Effect.void;
+  const pretty = causes.map((error) => error.stack ?? `${error.name}: ${error.message}`).join('\n');
+  return Effect.logError(`${request.method} ${new URL(request.url).pathname} answered 500, of: ${pretty}`).pipe(
+    Effect.annotateLogs({ 'exception.type': causes.map((error) => error.name).join(', '), 'exception.stacktrace': pretty }),
+  );
+};
+
 /** Whether `response` already says a refusal of the api's: a JSON object whose `error` is a sentence. */
 const saysError = async (response: Response) => {
   try {
@@ -240,6 +277,7 @@ const objectsHandler = (runtime: ApiRuntime) =>
       Layer.provide(decodeRefused),
       Layer.provide(answerRefused),
       Layer.provide(HttpServer.layerServices),
+      Layer.provide(ErrorReporter.layer([causesKept])),
       Layer.provideMerge(Layer.succeed(HttpIncomingMessage.MaxBodySize, OBJECT_BODY_LIMIT)),
     ),
     { memoMap: runtime.memoMap, disableLogger: true },
@@ -254,7 +292,12 @@ const objectsHandler = (runtime: ApiRuntime) =>
 export function mount(runtime: ApiRuntime) {
   const { handler } = objectsHandler(runtime);
   const handed: Listed = (c, request = c.req.raw) =>
-    served(c, async (s) => inApiWords(c, await handler(request, Context.make(ServedNow, s))));
+    served(c, async (s) => {
+      const causes: Error[] = [];
+      const response = await handler(request, Context.make(ServedNow, s).pipe(Context.add(RequestCauses, causes)));
+      if (response.status === 500) await s.inRequest(causesSaid(request, causes));
+      return inApiWords(c, response);
+    });
   const stamped = revisioned(handed, (method, path) => endpointOf(method, path)?.kinds ?? []);
   const answered = minimalAnswered(stamped);
   const watched = {

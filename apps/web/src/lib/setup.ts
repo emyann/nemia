@@ -125,11 +125,11 @@ export const startOf = (piece: ReadinessPiece, fix: ReadinessFix, i: number, ans
 
 /**
  * The fixes a piece offers as the list draws them: a piece in place only what takes it away (`removes`, a harness deactivated), any
- * other every fix but that, each with its index among the piece's fixes.
+ * other every fix but that, and a fix of kind `signs-in` always, each with its index among the piece's fixes.
  * @param piece The read's piece whose fixes are drawn.
  */
 export const shownFixes = (piece: ReadinessPiece) =>
-  piece.fixes.flatMap((fix, i) => ((fix.kind === 'removes') === (piece.state === 'met') ? [{ fix, i }] : []));
+  piece.fixes.flatMap((fix, i) => (fix.kind === 'signs-in' || (fix.kind === 'removes') === (piece.state === 'met') ? [{ fix, i }] : []));
 
 /** The browsers a pairing's name says, by the mark each puts in its user agent, the more particular first. */
 const BROWSERS: ReadonlyArray<readonly [RegExp, string]> = [

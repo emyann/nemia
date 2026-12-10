@@ -793,6 +793,38 @@ const MCP_SIGN_OUT: readonly Walk[] = [
   },
 ];
 
+const HARNESS_SIGN_IN: readonly Walk[] = [
+  {
+    name: 'an account sign-in is refused a harness the engine does not have',
+    walk: async ({ engine }) => [await asked(engine.harnessSignIn('nope'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
+  },
+];
+
+const HARNESS_SIGN_IN_STATE: readonly Walk[] = [
+  {
+    name: 'an account sign-in state is refused a harness the engine does not have, and asking spawns nothing',
+    walk: async ({ engine }) => [await asked(engine.harnessSignInState('nope'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
+  },
+];
+
+const HARNESS_SIGN_IN_CODE: readonly Walk[] = [
+  {
+    name: 'a pasted code is refused where no sign-in waits, and nothing is handed on',
+    walk: async ({ engine }) => [await asked(engine.harnessSignInCode('claude', 'CODE#STATE'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
+  },
+];
+
+const HARNESS_SIGN_IN_CANCEL: readonly Walk[] = [
+  {
+    name: 'a cancel is refused a harness the engine does not have',
+    walk: async ({ engine }) => [await asked(engine.harnessSignInCancel('nope'))],
+    says: [{ refused: 'HarnessSignInRefused' }],
+  },
+];
+
 /** The contract: every kept verb's walks. */
 export const WALKS = {
   file: FILE,
@@ -817,6 +849,10 @@ export const WALKS = {
   mcpSignInState: MCP_SIGN_IN_STATE,
   mcpSignInCallback: MCP_SIGN_IN_CALLBACK,
   mcpSignOut: MCP_SIGN_OUT,
+  harnessSignIn: HARNESS_SIGN_IN,
+  harnessSignInState: HARNESS_SIGN_IN_STATE,
+  harnessSignInCode: HARNESS_SIGN_IN_CODE,
+  harnessSignInCancel: HARNESS_SIGN_IN_CANCEL,
   io: IO,
 } as const;
 
@@ -914,6 +950,24 @@ export const APART: readonly Apart[] = [
       authUrl: 'https://github.com/login/oauth/authorize?client_id=Iv23liQBfm9prqhvXkuY&state=stand-in',
       until: '<time>',
     },
+  },
+  {
+    name: 'an account sign-in of a harness that has one',
+    why: 'an account sign-in holds a Claude Code session open and waits for a person at claude.ai, and the stand-in does neither: it answers an address and waits until a code is sent, which settles it connected with a fixed account. A test of the real one gives `harnessSignInVerbsOf` its seam (`src/service/harness-sign-in.test.ts`).',
+    walk: ({ engine }) => asked(engine.harnessSignIn('claude')),
+    standIn: { state: 'waiting', url: 'https://claude.ai/oauth/authorize?state=stand-in', until: '<time>' },
+  },
+  {
+    name: 'an account sign-in never asked',
+    why: 'a state is refused a harness with no account sign-in, and the real engine here has one harness, `test`, which has none; the stand-in has the harness `claude` that does, and reads none.',
+    walk: ({ engine }) => asked(engine.harnessSignInState('claude')),
+    standIn: { state: 'none' },
+  },
+  {
+    name: 'an account sign-in cancelled where none waits',
+    why: 'a cancel is refused a harness with no account sign-in, and the real engine here has one harness, `test`, which has none; the stand-in has the harness `claude` that does, and answers none.',
+    walk: ({ engine }) => asked(engine.harnessSignInCancel('claude')),
+    standIn: { state: 'none' },
   },
   {
     name: 'a sign-out of a server with an OAuth client',

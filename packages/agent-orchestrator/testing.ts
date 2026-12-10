@@ -950,7 +950,10 @@ export const compactedAt = (root: string, windowMs: number, now: number) => Effe
  */
 export const dropRecord = (root: string, key: string) => {
   const place = placeOfKey(key);
-  if (place === undefined) return dropKey(root, key);
+  if (place === undefined) {
+    dropKey(root, key);
+    return;
+  }
   if (place.of === 'run') dropKey(root, runStatsKey(place.id));
   if (keyspaceRead(root) === undefined) return;
   Effect.runSync(

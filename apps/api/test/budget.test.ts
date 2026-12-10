@@ -21,19 +21,19 @@ import { decideRun, list, prunedKept, prunedWords, retryRun, roundRun, usedLines
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import {
-  asksPrefix,
-  dropRecord,
-  keysUnder,
-  plantRecord,
-  recordText,
-  retryAskKey,
-  roundAskKey,
-  runKey,
-  runsNow,
-  testPlace,
-  plantMarker,
+  askNames,
+  askText,
+  askWhere,
+  dropAsk,
   dropMarker,
   keepSteps,
+  plantMarker,
+  plantRun,
+  retryAsk,
+  roundAsk,
+  runsNow,
+  runText,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from './placed.ts';
 import { story } from 'test-kit/checkpoints';
@@ -99,10 +99,9 @@ const USAGE = {
  */
 const R = 'r-cost';
 const again = { type: 'object', properties: { again: { type: 'boolean' } }, required: ['again'], additionalProperties: false };
-const recordFile = runKey(R);
-plantRecord(
+plantRun(
   root,
-  recordFile,
+  R,
   JSON.stringify({
     id: R,
     repo: '/code/app',
@@ -162,9 +161,9 @@ beforeEachTest(() => {
 
 /** A run nobody priced: one Codex step, done. */
 const FREE = 'r-free';
-plantRecord(
+plantRun(
   root,
-  runKey(FREE),
+  FREE,
   JSON.stringify({
     id: FREE,
     repo: '/code/app',
@@ -189,9 +188,9 @@ beforeEachTest(() => {
  */
 const R2 = 'r-cost-own';
 const PALETTE_NEEDS = 'Warm colours, or cool ones?';
-plantRecord(
+plantRun(
   root,
-  runKey(R2),
+  R2,
   JSON.stringify({
     id: R2,
     repo: '/code/app',
@@ -221,7 +220,7 @@ beforeEachTest(() => {
   refusedCheck('t-lint-check', 70);
 });
 
-const record = recordText(root, recordFile) ?? '';
+const record = runText(root, R) ?? '';
 
 /** The run object `GET /api/runs/:id` answers. */
 const detail = async (id = R) => objectOf(app(), id);
@@ -247,8 +246,8 @@ const askRound = ({ step = 'review', ...how }: { step?: string; budget?: unknown
 
 /** Nothing was written: no ask, and the run's record as it was. */
 const nothingWritten = (why: string) => {
-  assert.equal(keysUnder(root, asksPrefix(R)).length, 0, `no ask: ${why}`);
-  assert.equal(recordText(root, recordFile) ?? '', record, `the run's record untouched: ${why}`);
+  assert.equal(askNames(root, R).length, 0, `no ask: ${why}`);
+  assert.equal(runText(root, R) ?? '', record, `the run's record untouched: ${why}`);
 };
 
 /** What the package's `retryRun` refuses `how` for, word for word, given the harness's word as `nemia retry` gives it. */
@@ -582,18 +581,23 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
     async () => {
       const res = await askTry('tokens', { mode: 'continue', budget: 5 });
       assert.equal(res.status, 202, await res.clone().text());
-      assert.deepEqual(await res.json(), { try: 3, file: retryAskKey(R, 'tokens', 3), stopFirst: false });
-      const { at: when, ...written } = JSON.parse(recordText(root, retryAskKey(R, 'tokens', 3)) ?? '');
+      assert.deepEqual(await res.json(), { try: 3, file: askWhere(root, R, { of: 'try', step: 'tokens', n: 3 }), stopFirst: false });
+      const { at: when, ...written } = JSON.parse(askText(root, R, retryAsk('tokens', 3)) ?? '');
       assert.deepEqual(written, { step: 'tokens', try: 3, mode: 'continue', budget: 5, actor: SEATED }, 'the ask, and who asked it');
       assert.ok(!Number.isNaN(Date.parse(when)), when);
 
       const rounded = await askRound({ step: 'review', budget: 3 });
       assert.equal(rounded.status, 202, await rounded.clone().text());
-      assert.deepEqual(await rounded.json(), { step: 'review', round: 3, budget: 3, file: roundAskKey(R, 'review', 3) });
-      const { at: roundWhen, ...roundWritten } = JSON.parse(recordText(root, roundAskKey(R, 'review', 3)) ?? '');
+      assert.deepEqual(await rounded.json(), {
+        step: 'review',
+        round: 3,
+        budget: 3,
+        file: askWhere(root, R, { of: 'round', step: 'review', n: 3 }),
+      });
+      const { at: roundWhen, ...roundWritten } = JSON.parse(askText(root, R, roundAsk('review', 3)) ?? '');
       assert.deepEqual(roundWritten, { step: 'review', round: 3, budget: 3, actor: SEATED });
       assert.ok(!Number.isNaN(Date.parse(roundWhen)), roundWhen);
-      assert.equal(recordText(root, recordFile) ?? '', record, "the api wrote nothing of the run's record");
+      assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
 
       const words = await runWith(engine(), list(engine(), runsNow(root).runs.read(R)));
       const run = await detail();
@@ -609,7 +613,7 @@ describe('a run whose steps went over their budgets: what each try cost, the ste
         !run.status.waitingOnYou.includes('tokens') && !run.status.waitingOnYou.includes('review'),
         run.status.waitingOnYou.join(', '),
       );
-      for (const key of keysUnder(root, asksPrefix(R))) dropRecord(root, key);
+      for (const name of askNames(root, R)) dropAsk(root, R, name);
     },
   );
 });
@@ -666,14 +670,14 @@ describe('steps past their budget on their own work: one that signed off blocked
         assert.ok(error.startsWith(start), error);
         for (const fact of facts) assert.ok(error.includes(fact), `${fact} in ${error}`);
       }
-      assert.equal(keysUnder(root, asksPrefix(R2)).length, 0, 'nothing is written on a refusal');
+      assert.equal(askNames(root, R2).length, 0, 'nothing is written on a refusal');
     },
   );
   s.test('the answer and the raise, as the board sends them, are one ask, 202; the refused check is rechecked with no budget', async () => {
     const answered = await askTry('palette', { mode: 'continue', budget: 2, message: answer }, BOARD, R2);
     assert.equal(answered.status, 202, await answered.clone().text());
-    assert.deepEqual(await answered.json(), { try: 2, file: retryAskKey(R2, 'palette', 2), stopFirst: false });
-    const { at: when, ...written } = JSON.parse(recordText(root, retryAskKey(R2, 'palette', 2)) ?? '');
+    assert.deepEqual(await answered.json(), { try: 2, file: askWhere(root, R2, { of: 'try', step: 'palette', n: 2 }), stopFirst: false });
+    const { at: when, ...written } = JSON.parse(askText(root, R2, retryAsk('palette', 2)) ?? '');
     assert.deepEqual(
       written,
       { step: 'palette', try: 2, mode: 'continue', message: answer, budget: 2, actor: SEATED },
@@ -683,8 +687,8 @@ describe('steps past their budget on their own work: one that signed off blocked
 
     const rechecked = await askTry('lint', { mode: 'recheck' }, BOARD, R2);
     assert.equal(rechecked.status, 202, await rechecked.clone().text());
-    assert.deepEqual(await rechecked.json(), { try: 2, file: retryAskKey(R2, 'lint', 2), stopFirst: false });
-    const { at: _, ...recheck } = JSON.parse(recordText(root, retryAskKey(R2, 'lint', 2)) ?? '');
+    assert.deepEqual(await rechecked.json(), { try: 2, file: askWhere(root, R2, { of: 'try', step: 'lint', n: 2 }), stopFirst: false });
+    const { at: _, ...recheck } = JSON.parse(askText(root, R2, retryAsk('lint', 2)) ?? '');
     assert.deepEqual(
       recheck,
       { step: 'lint', try: 2, mode: 'recheck', actor: SEATED },
@@ -701,6 +705,6 @@ describe('steps past their budget on their own work: one that signed off blocked
     );
     assert.deepEqual(after.status.waitingOnYou, [], 'and neither waited on');
     assert.deepEqual(after.status.waitingOnYou, words.waitingOnYou);
-    for (const key of keysUnder(root, asksPrefix(R2))) dropRecord(root, key);
+    for (const name of askNames(root, R2)) dropAsk(root, R2, name);
   });
 });

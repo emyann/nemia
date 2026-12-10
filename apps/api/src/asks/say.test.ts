@@ -20,15 +20,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { testEngine } from 'agent-runtime/testing';
 import {
+  keepSteps,
   keysUnder,
   plantMarker,
-  plantRecord,
+  plantRun,
   recordText,
   runFolderNames,
-  runKey,
+  runIds,
+  runRows,
   runsNow,
+  runText,
   testPlace,
-  keepSteps,
 } from 'agent-orchestrator/testing';
 import type { Said } from 'agent-orchestrator';
 import type { RunSaid } from 'objects';
@@ -60,9 +62,9 @@ beforeEachTest(() => {
 });
 
 const record = (id: string, steps: Record<string, { taskId: string | null }>) =>
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -107,6 +109,7 @@ const written = () => ({
       .map((f) => [f, fs.readFileSync(path.join(root, 'runs', f), 'utf8')]),
   ),
   records: Object.fromEntries(keysUnder(root, '/registry/').map((key) => [key, recordText(root, key)])),
+  runs: Object.fromEntries(runIds(root).map((id) => [id, runRows(root, id)])),
   said: [...standIn().said],
 });
 
@@ -309,8 +312,8 @@ test("words to a step not filed yet are kept for its first try, not delivered: t
   const answer = (await res.json()) as { kept?: true; text: string; attempt: number; after: unknown };
   assert.deepEqual([answer.kept, answer.text, answer.attempt, answer.after], [true, 'Look at the parser first.', 1, null]);
   assert.deepEqual([...standIn().said], before.said, 'no session was told anything');
-  assert.ok(before.records[runKey(R)] !== undefined, 'the run has a record to keep');
-  assert.equal(recordText(root, runKey(R)), before.records[runKey(R)], "the run's record untouched: the words are kept beside it");
+  assert.ok(before.runs[R]?.record !== undefined, 'the run has a record to keep');
+  assert.equal(runText(root, R), before.runs[R]?.record, "the run's record untouched: the words are kept beside it");
   assert.deepEqual(
     runsNow(root)
       .runs.read(R)

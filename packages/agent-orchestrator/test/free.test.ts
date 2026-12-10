@@ -14,7 +14,7 @@
  *
  * And the daemon's other sweep, of the store's disk (`disk`): that `up` forks it once its first pass answered and hands its reading on.
  */
-import { plantRecord, plantMarker, recordText, runKey, runRecord, runsNow, markerText } from '../testing.ts';
+import { markerText, plantMarker, plantRun, runRecord, runsNow, runText } from '../testing.ts';
 import { configGiven } from './config-given.ts';
 import { describe, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
@@ -247,7 +247,7 @@ describe(
         const branch = runRecord(ROOT, id).steps.work.branch!;
         const tip = world().tip(repo, branch);
         assert.ok(tip, 'the run has its branch');
-        const record = recordText(ROOT, runKey(id)) ?? '';
+        const record = runText(ROOT, id) ?? '';
         assert.ok(fs.existsSync(wt), 'landed, its worktree is still there: no pass removes it');
 
         const pass = await tick();
@@ -279,7 +279,7 @@ describe(
           'one inventory, one standing and one remove, every one off the loop',
         );
 
-        assert.equal(recordText(ROOT, runKey(id)) ?? '', record, 'the sweep wrote nothing on the run record');
+        assert.equal(runText(ROOT, id) ?? '', record, 'the sweep wrote nothing on the run record');
         assert.equal(world().tip(repo, branch), tip, 'its branch is kept');
         assert.ok(fs.existsSync(path.join(ROOT, 'runs', id)), 'and its files under runs/<id>/');
         assert.equal((await stage.runWith(engine(), decideRun(id))).decision.kind, 'merged');
@@ -429,7 +429,7 @@ describe(
         mergedIn(repo, runRecord(ROOT, id).steps.work.branch!, 'by hand');
         const record = runRecord(ROOT, id);
         delete record.stepsFiles;
-        plantRecord(ROOT, runKey(id), JSON.stringify(record, null, 2));
+        plantRun(ROOT, id, JSON.stringify(record, null, 2));
         const logged: string[] = [];
         const said: string[] = [];
         for (let k = 0; k < 3; k++) {

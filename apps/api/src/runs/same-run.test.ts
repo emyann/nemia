@@ -13,7 +13,7 @@ import path from 'node:path';
 import type { Run, RunList } from 'objects';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
-import { plantRecord, runKey, testPlace, keepSteps } from 'agent-orchestrator/testing';
+import { keepSteps, plantRun, testPlace } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor } from '../../test/placed.ts';
 
 const stand = eachTest(testPlace);
@@ -35,9 +35,9 @@ beforeEachTest(() => {
   });
   fs.mkdirSync(path.join(root, 'runs', R, 'artifacts', 'write'), { recursive: true });
   fs.writeFileSync(path.join(root, 'runs', R, 'artifacts', 'write', 'shot.png'), 'png');
-  plantRecord(
+  plantRun(
     root,
-    runKey(R),
+    R,
     JSON.stringify({
       id: R,
       place: { kind: 'folder' },

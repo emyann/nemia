@@ -10,7 +10,7 @@ import path from 'node:path';
 import { scratch } from 'test-kit/scratch';
 import { Missing } from '../refusal/refusal.ts';
 import { mergesOf } from './merges.verb.ts';
-import { atStore, plantRecord, runKey, keepSteps } from '../../testing.ts';
+import { atStore, keepSteps, plantRun } from '../../testing.ts';
 import { builtinGitPlace } from '../place/builtin.store.ts';
 
 const ROOT = scratch('wf-merge-root-');
@@ -40,10 +40,9 @@ function repoOf() {
 
 /** A repository run `id` on `repo`, branched from `main`, its record written as `nemia start` would. */
 function runOn(id: string, repo: string) {
-  const file = runKey(id);
-  plantRecord(
+  plantRun(
     ROOT,
-    file,
+    id,
     JSON.stringify({
       id,
       repo,

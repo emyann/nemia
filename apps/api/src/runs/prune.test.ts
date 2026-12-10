@@ -23,17 +23,7 @@ import { runWith } from '../../test/builtin-place.ts';
 import { listedRuns, objectOf } from '../../test/run-reads.ts';
 import { app } from '../app.ts';
 import { engine, passStanding, prune, prunedKept, prunedWords } from 'agent-orchestrator';
-import {
-  asksPrefix,
-  keysUnder,
-  markerText,
-  plantRecord,
-  recordText,
-  runFolderNames,
-  runKey,
-  runsNow,
-  keepSteps,
-} from 'agent-orchestrator/testing';
+import { keepSteps, keysUnder, markerText, plantRun, runFolderNames, runRows, runsNow, runText } from 'agent-orchestrator/testing';
 
 const git = (...args: string[]) =>
   execFileSync(
@@ -96,9 +86,9 @@ function repositoryRun(id: string, { merge, working: busy = false }: { merge: bo
   const taskId = `${id}-implement`;
   if (busy) working(taskId);
   else signedOff(taskId);
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo,
@@ -130,9 +120,9 @@ journal('p-failed-merged-implement', [
 
 signedOff('p-direct-implement');
 write(path.join(filesDir('p-direct'), 'implement', 'shot.png'), 'a picture');
-plantRecord(
+plantRun(
   root,
-  runKey('p-direct'),
+  'p-direct',
   JSON.stringify({
     id: 'p-direct',
     repo,
@@ -151,9 +141,9 @@ plantRecord(
 const work = path.join(root, 'folders', 'p-folder');
 fs.mkdirSync(path.join(work, 'write'), { recursive: true });
 signedOff('p-folder-write');
-plantRecord(
+plantRun(
   root,
-  runKey('p-folder'),
+  'p-folder',
   JSON.stringify({
     id: 'p-folder',
     place: { kind: 'folder' },
@@ -203,7 +193,7 @@ const stateOf = (id: string) => ({
       .filter((name) => name.startsWith(`${id}.`) && fs.statSync(path.join(root, 'runs', name)).isFile())
       .map((name) => [name, fs.readFileSync(path.join(root, 'runs', name), 'utf8')]),
   ),
-  records: Object.fromEntries([runKey(id), ...keysUnder(root, asksPrefix(id))].map((key) => [key, recordText(root, key)])),
+  records: runRows(root, id),
   files: fs.existsSync(filesDir(id)),
   worktree: fs.existsSync(worktreeOf(id)),
   branches: git('branch', '--list', '--format=%(refname:short) %(objectname)').split('\n').filter(Boolean).sort(),
@@ -264,7 +254,7 @@ describe('a finished run pruned on the board as `nemia prune` prunes it: what it
       assert.equal(fs.existsSync(filesDir('p-merged')), false, 'its files are gone');
       assert.ok(markerText(root, 'p-merged', 'pruned') !== undefined, 'it is marked pruned');
       assert.ok(hasBranch(branchOf('p-merged')), 'its branch is kept');
-      assert.ok(recordText(root, runKey('p-merged')) !== undefined, 'its record is kept');
+      assert.ok(runText(root, 'p-merged') !== undefined, 'its record is kept');
 
       const pruned = runsNow(root).runs.read('p-merged').pruned!;
       assert.ok(pruned.artifacts, 'the marker says the files went');

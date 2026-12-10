@@ -18,16 +18,17 @@ import type { Acceptance } from 'agent-orchestrator';
 import { Effect } from 'effect';
 import { testEngine } from 'agent-runtime/testing';
 import {
-  acceptKey,
+  acceptAsk,
   askNames,
+  askText,
+  askWhere,
   dropAsk,
-  plantRecord,
-  recordText,
-  runKey,
-  runsNow,
-  testPlace,
-  plantMarker,
   keepSteps,
+  plantMarker,
+  plantRun,
+  runsNow,
+  runText,
+  testPlace,
 } from 'agent-orchestrator/testing';
 import { appOver, beforeEachTest, eachTest, engineFor, runOver } from '../../test/placed.ts';
 import type { RunDecision } from 'objects';
@@ -68,9 +69,9 @@ const loopingRun = (id: string, on: number, again: boolean) => {
     branch: `wf/${id}/implement`,
     ...(on > 1 ? { tries: tries(name) } : {}),
   });
-  plantRecord(
+  plantRun(
     root,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/code/app',
@@ -99,7 +100,7 @@ const loopingRun = (id: string, on: number, again: boolean) => {
   const replies = [{ finding: 'src/flag.ts — the flag is not stored', answer: 'fixed', why: 'It is stored now.' }];
   signedOff(`${id}-implement-${on}`, on > 1 ? { ...DONE, replies } : DONE);
   signedOff(`${id}-review-${on}`, { ...DONE, again });
-  return recordText(root, runKey(id)) ?? '';
+  return runText(root, id) ?? '';
 };
 
 /** Out of rounds: round 2 of 2, and review asked for a third. */
@@ -153,7 +154,7 @@ const asked = (run = R) => {
 /** Nothing was written: no acceptance nor ask, and the run's record as it was. */
 const nothingWritten = (why: string, run = R) => {
   assert.deepEqual(asked(run), [], `no file beside the run: ${why}`);
-  if (run === R) assert.equal(recordText(root, runKey(R)) ?? '', record, `the run's record untouched: ${why}`);
+  if (run === R) assert.equal(runText(root, R) ?? '', record, `the run's record untouched: ${why}`);
 };
 
 const WHY = 'The findings are follow-up work.';
@@ -246,7 +247,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
           try: 2,
           at: undefined,
           message: WHY,
-          file: acceptKey(R, 'review', 2),
+          file: askWhere(root, R, { of: 'loop', step: 'review', n: 2 }),
           actor: SEATED,
           loop: true,
           next: 'nothing',
@@ -254,7 +255,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
         },
       );
       assert.ok(!Number.isNaN(Date.parse(took.at)), took.at);
-      assert.deepEqual(JSON.parse(recordText(root, took.file) ?? ''), {
+      assert.deepEqual(JSON.parse(askText(root, R, acceptAsk('review', 2)) ?? ''), {
         step: 'review',
         try: 2,
         at: took.at,
@@ -262,7 +263,7 @@ describe('a person accepts a loop out of rounds on the board: the acceptance wri
         actor: SEATED,
       });
       assert.deepEqual(asked(), ['accept-review-2']);
-      assert.equal(recordText(root, runKey(R)) ?? '', record, "the api wrote nothing of the run's record");
+      assert.equal(runText(root, R) ?? '', record, "the api wrote nothing of the run's record");
       assert.deepEqual(standIn().stopped, [], 'and stopped nothing');
     },
   );

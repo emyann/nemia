@@ -9,7 +9,7 @@
  * is walked on git in `prune-git.boundary.test.ts`. A file of its own, over its own store at `ROOT`, given as `ENV`; each story
  * reads its own runs, though a prune of every run reads the store's.
  */
-import { askText, listRuns, plantAsk, recordText, runKey, runRecord, runsNow, markerText } from '../testing.ts';
+import { askText, listRuns, markerText, plantAsk, runRecord, runsNow, runText } from '../testing.ts';
 import { takeBackAsk } from '../src/take-back/take-back.verb.ts';
 import { beforeAll, describe, test, vi } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
@@ -292,7 +292,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       assert.ok(!worktreesOf(repo).includes(wt), 'its place lists it no more');
       assert.ok(hasBranch(repo, branch), 'the branch is kept');
       assert.ok(
-        recordText(ROOT, runKey(run.id)) !== undefined &&
+        runText(ROOT, run.id) !== undefined &&
           under('runs', run.id, 'artifacts', 'implement', 'report.md') &&
           askText(ROOT, run.id, 'done/retry-implement-1') !== undefined,
       );
@@ -301,7 +301,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
         pruned.worktrees.map((w) => w.path),
         [wt],
       );
-      assert.ok(!('pruned' in JSON.parse(recordText(ROOT, runKey(run.id)) ?? '')), 'the record itself never holds it');
+      assert.ok(!('pruned' in JSON.parse(runText(ROOT, run.id) ?? '')), 'the record itself never holds it');
 
       const { row } = await listedOf(b.e, run.id);
       assert.deepEqual([row.run.brief, row.run.pruned?.at], ['add a flag', pruned.at], 'still on the board, with the word beside it');
@@ -364,7 +364,7 @@ describe('`nemia prune` of a run that landed: listed with its size until --yes, 
       assert.equal(fs.readFileSync(path.join(outside, 'precious.png'), 'utf8'), 'keep me\n', 'a link among the files is not followed');
       for (const kept of ['inputs', 'agents']) assert.ok(under('runs', id, kept, 'kept.md'), `${kept} is kept`);
       assert.ok(
-        recordText(ROOT, runKey(id)) !== undefined && askText(ROOT, id, 'done/retry-implement-1') !== undefined,
+        runText(ROOT, id) !== undefined && askText(ROOT, id, 'done/retry-implement-1') !== undefined,
         'the record and the asks are kept',
       );
       assert.ok(hasBranch(run0.repo, run0.branch), 'and the branch');

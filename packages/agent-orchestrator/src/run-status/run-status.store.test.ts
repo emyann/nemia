@@ -11,7 +11,7 @@ import { StoreWrites } from '../pace/pace.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { keyspaceAt, keyspaceFile, RECORD_CEILING } from '../keyspace/keyspace.store.ts';
 import { runKey, runStatusKey } from '../runs/run-keys.ts';
-import { plantRecord } from '../../testing.ts';
+import { plantRun } from '../../testing.ts';
 import type { StatusDoc, StatusRecord } from './run-status.ts';
 import { recordIn, runStatusesHeld, runStatusesWritten } from './run-status.store.ts';
 
@@ -28,7 +28,7 @@ const stored = () => {
       ),
     ).then((r) => r[0]?.status ?? undefined);
   const planted = (ids: Iterable<string>) => {
-    for (const id of ids) plantRecord(home, runKey(id), '{}');
+    for (const id of ids) plantRun(home, id, '{}');
   };
   const columns = (id: string) =>
     run(

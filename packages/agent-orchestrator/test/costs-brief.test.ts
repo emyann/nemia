@@ -12,7 +12,7 @@
  * is read through `tapped`, which notes each task viewed and fails the view of a spoiled task as a journal that does not read fails it.
  * The test's store is its own, at `ROOT`, given as `ENV`.
  */
-import { plantRecord, runKey, runRecord, keepSteps } from '../testing.ts';
+import { keepSteps, plantRun, runRecord } from '../testing.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -114,9 +114,9 @@ async function aRun(id: string, i: number, costUsd: number, more: { settled?: bo
       closeout: { outcome: 'done', summary: 'Did it.', needs: null, artifacts: [] },
       usage: { costUsd },
     });
-  plantRecord(
+  plantRun(
     ROOT,
-    runKey(id),
+    id,
     JSON.stringify({
       id,
       repo: '/repos/home',

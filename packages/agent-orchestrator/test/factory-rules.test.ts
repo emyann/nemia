@@ -14,10 +14,10 @@
 
  */
 import type { Effect } from 'effect';
-import { clearFactories, runFolderNames } from '../testing.ts';
+import { clearFactories, runFolderNames, runIds } from '../testing.ts';
 import { factoriesNow, recordText } from '../testing.ts';
 import { factoryKey } from '../src/factory/door/index.ts';
-import { agentDirOf, keysUnder, stepsOfRecord } from '../testing.ts';
+import { agentDirOf, stepsOfRecord } from '../testing.ts';
 import { beforeAll, describe, test } from 'vitest';
 import { teardowns } from 'test-kit/checkpoints';
 import assert from 'node:assert/strict';
@@ -82,7 +82,7 @@ const frozen = (id: string) => stepsOfRecord(ROOT, id) satisfies readonly StepSp
 const promptOf = (run: { id: string }, step: string) => fs.readFileSync(path.join(agentDirOf(ROOT, run.id, step), 'prompt.md'), 'utf8');
 
 /** The runs written under the store. */
-const runsWritten = () => [...runFolderNames(ROOT), ...keysUnder(ROOT, '/registry/runs/')] satisfies string[];
+const runsWritten = () => [...runFolderNames(ROOT), ...runIds(ROOT)] satisfies string[];
 
 /** The rules `nemia factory words` answers run with `args`, as the CLI and the api run it. */
 const rulesOf = async (args: Parameters<typeof FACTORY_WORDS.handler>[0]) =>

@@ -9,7 +9,7 @@
  *
  * The store is the file's own, at `ROOT`, given as `ENV`.
  */
-import { listRuns, plantRecord, runKey, runRecord } from '../testing.ts';
+import { listRuns, plantRun, runRecord } from '../testing.ts';
 import { inRadiusFactory, RADIUS } from './radius.fixture.ts';
 import { describe, test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -681,7 +681,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
         isolate: true,
         steps: Object.fromEntries(Object.entries(read.steps).map(([name, step]) => [name, { ...step, branch }])),
       };
-      plantRecord(ROOT, runKey(run.id), JSON.stringify(record, null, 2));
+      plantRun(ROOT, run.id, JSON.stringify(record, null, 2));
       a = { run, repo, branch, b };
       await runWith(b.e, passStanding(listRuns(ROOT)));
 
@@ -780,7 +780,7 @@ describe("a run waiting on you, on git: its whole decisions, what its branches t
       branchOff(a.repo, `wf/${more.id}`, () => write(a.repo, `more-${k}.txt`, 'x\n'));
       const record = runRecord(ROOT, more.id);
       record.steps.implement = { ...record.steps.implement, branch: `wf/${more.id}` };
-      plantRecord(ROOT, runKey(more.id), JSON.stringify(record, null, 2));
+      plantRun(ROOT, more.id, JSON.stringify(record, null, 2));
     }
     const after = await ls();
     assert.ok(viewed.has(`${first}-work`), 'the run of one step, finished in a worktree and waited on by the next, was read');

@@ -6,7 +6,7 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { recordText, runKey, runRecord, markCancelled, markerText } from '../testing.ts';
+import { markCancelled, markerText, runRecord, runText } from '../testing.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -273,7 +273,7 @@ test("REFUSED at shipped defaults: a locked worktree — git will not remove it,
     `${stray.run.id}  not forgotten: ${odd} is not a worktree git knows, and nemia delete runs removes worktrees only through git — look in it, and remove it yourself if nothing there is wanted; removed 1 worktree. Its record, files and branches are kept until every worktree is gone: nemia delete runs/${stray.run.id} again then.`,
   ]);
   assert.ok(
-    fs.existsSync(path.join(odd, 'mine.txt')) && recordText(ROOT, runKey(stray.run.id)) !== undefined,
+    fs.existsSync(path.join(odd, 'mine.txt')) && runText(ROOT, stray.run.id) !== undefined,
     "something in the run's directory that git does not list is never deleted behind git's back",
   );
   fs.rmSync(odd, { recursive: true });
@@ -302,7 +302,7 @@ test("REFUSED at shipped defaults: a hand-off git will not commit — a pre-comm
   assert.equal(kind, 'Conflict');
   assert.ok(said?.startsWith(`${p.run.id}  not forgotten: ${p.wt}`) && said.includes(`nemia delete runs/${p.run.id} again`), said);
   assert.equal(gitIn(p.wt, 'status', '--porcelain'), 'A  flag.ts', 'the work is where it was, staged');
-  assert.ok(worktreesOf(repo).includes(p.wt) && recordText(ROOT, runKey(p.run.id)) !== undefined);
+  assert.ok(worktreesOf(repo).includes(p.wt) && runText(ROOT, p.run.id) !== undefined);
 
   fs.writeFileSync(hook, '#!/bin/sh\necho "secret scan: a token in flag.ts"\nexit 1\n', { mode: 0o755 });
   assert.equal(

@@ -191,8 +191,8 @@ export async function condition(args: Args) {
   const given = textArg(args, 'try');
   const tried = given === undefined ? (run.status.steps.find((s) => s.name === step)?.current?.try ?? 1) : Number(given);
   const status = textArg(args, 'status') === 'True' ? 'True' : textArg(args, 'status') === 'False' ? 'False' : 'Unknown';
-  const said_reason = textArg(args, 'reason');
-  const reason = said_reason !== undefined && isConditionReason(said_reason) ? said_reason : undefined;
+  const saidReason = textArg(args, 'reason');
+  const reason = saidReason !== undefined && isConditionReason(saidReason) ? saidReason : undefined;
   const unblock = CHECK_UNBLOCKS.find((u) => u === textArg(args, 'unblock'));
   const written = await asked('condition', (c) =>
     c.runs.condition({

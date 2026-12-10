@@ -572,7 +572,7 @@ Its arguments:
     session token it is given.
     --message: the words that go with the status; a False one is handed to the next try as the
     check's output
-    --reason: a short CamelCase code of the writer's own (Queued, Merged), served beside the message on the check's condition; any status takes one. Its form is checked, never its words, and a write without one clears the one before.
+    --reason: a short CamelCase code of the writer's own (Queued), served beside the message on the check's condition; any status takes one. Its form is checked, never its words, and a write without one clears the one before.
     --unblock: with --status False, who unblocks it: recheck (the check is run again, as after the
     machine's memory kill, while retries: has tries left), retry (the step is tried again, told the
     message) or person (the step waits on you at once, no retry spent). Left out, the check is

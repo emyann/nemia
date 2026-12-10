@@ -675,7 +675,7 @@ export const RunConditionWrite = Schema.Struct({
   message: Schema.String.annotate({ description: "The writer's words with the status: what it saw, and what to do where it is False." }),
   reason: Schema.optionalKey(ConditionReason).annotate({
     description:
-      "A CamelCase code of the writer's own (Queued, Merged) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before.",
+      "A CamelCase code of the writer's own (Queued) for where the condition stands, with any status. Left out, it has none, and a write without one clears the one before.",
   }),
   unblock: Schema.optionalKey(Schema.Literals(CHECK_UNBLOCKS)).annotate({
     description:

@@ -17,7 +17,6 @@ export const MEASURES = [
   'runList',
   'runListHundred',
   'runSummaries',
-  'statsRecording',
   'stats',
   'finishedRun',
   'openRun',

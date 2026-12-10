@@ -13,7 +13,7 @@ import { Effect } from 'effect';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { statsRun as flowNumbers } from 'agent-orchestrator';
+import { statsRecorded, statsRun as flowNumbers } from 'agent-orchestrator';
 import { runWith } from '../../test/builtin-place.ts';
 import type { Stats } from './stats.ts';
 import { app, runtime } from '../app.ts';
@@ -191,6 +191,8 @@ function tallied(id: string, issues?: object[]) {
 tallied('t-signed', [{ open: true }, { open: false }, { open: true }]);
 tallied('t-unsigned');
 
+await runWith(e, statsRecorded());
+
 const asked = async (query: string) => {
   const res = await app.request(`/api/stats${query}`);
   return { status: res.status, body: (await res.json()) as Stats & { error?: string } };
@@ -295,16 +297,6 @@ describe('GET /api/stats: what it counts over a store of several factories, null
   });
 });
 
-/** With the memo's check off: what the memo alone answers, and reads. */
-async function unverified<T>(f: () => Promise<T>) {
-  process.env.WF_VERIFY_REST = '0';
-  try {
-    return await f();
-  } finally {
-    process.env.WF_VERIFY_REST = '1';
-  }
-}
-
 test('GET /api/stats?selector= keeps the facts of the runs one of its selectors takes by their labels, and a malformed one is a 422', async () => {
   const day = '?from=2026-09-28&to=2026-09-28';
   const tries = async (query: string) => {
@@ -337,28 +329,16 @@ test('GET /api/stats?labelSelector= keeps the facts as the former key does, give
   names(refused.body.error, 'No/pe');
 });
 
-test("GET /api/stats reads no run's journal again while the store is as it was, and reads again only the run whose record changed", async () => {
+test('GET /api/stats opens no journal: a label put on a run changes no record and sends no read to a journal', async () => {
   const first = await asked('');
-  assert.ok(recordText(root, runStatsKey('r-home')), "the first call recorded r-home's stats");
-  const again = await journalsAsked(() => unverified(() => asked('')));
+  assert.ok(recordText(root, runStatsKey('r-home')), "the recording wrote r-home's stats");
+  const again = await journalsAsked(() => asked(''));
   assert.equal(again.asked, 0, 'the stats records answered every run');
   assert.deepEqual(again.value, first);
-  const record = runKey('r-home');
-  plantRecord(root, record, JSON.stringify({ ...JSON.parse(recordText(root, record) ?? ''), brief: 'The brief of r-home, said again' }));
-  const after = await journalsAsked(() => unverified(() => asked('')));
-  assert.equal(after.asked, 1, "r-home's one journal, and no other run's");
-  assert.deepEqual(after.value.body, await runWith(e, flowNumbers({})));
-});
-
-test('REFUSED at shipped defaults: under WF_VERIFY_REST=1, GET /api/stats refuses an answer of a stats record unlike a read afresh', async () => {
-  await asked('');
-  const key = runStatsKey('r-home');
-  const kept = JSON.parse(recordText(root, key) ?? '');
-  plantRecord(root, key, JSON.stringify({ ...kept, tries: [], runs: [] }));
-  assert.equal((await unverified(() => asked(''))).status, 200, 'unverified, the record answers as it stands');
-  const { status } = await asked('');
-  assert.equal(status, 500);
-  plantRecord(root, key, JSON.stringify({ ...kept, version: 0 }));
-  assert.equal((await asked('')).status, 200, 'a record of another shape is read again and rewritten');
-  assert.equal(JSON.parse(recordText(root, key) ?? '').version, kept.version);
+  const record = recordText(root, runStatsKey('r-home'));
+  plantMarker(root, 'r-home', 'labels', JSON.stringify({ team: 'infra' }));
+  const labelled = await journalsAsked(() => asked('?from=2026-09-28&to=2026-09-28&selector=team%3Dinfra'));
+  assert.equal(labelled.asked, 0, 'a label is read where it lives');
+  assert.equal(recordText(root, runStatsKey('r-home')), record, 'and no record is written');
+  assert.equal(labelled.value.body.all.total.tries, 1, 'the run is taken by the label it was given after it was recorded');
 });

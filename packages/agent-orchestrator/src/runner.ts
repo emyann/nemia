@@ -574,6 +574,7 @@ export { freeingMany, judgingMany, prune, type Listed, type Turned } from './for
 export { decideRun, type Answered, type Decided } from './decide/decide.verb.ts';
 export { statsRun } from './stats/stats.verb.ts';
 export { runStatsHeld } from './stats/run-stats.store.ts';
+export { statsRecorded } from './stats/recording.verb.ts';
 export { seriesMemo, type Health, type SeriesMemo, type SeriesRead } from './series/series.ts';
 export { statsQueryOf, type QueryKey, type Stats, type StatsQuery } from './stats/index.ts';
 export { list, listReading, pausedRead, unjudgedOf, type ListReading } from './list/list.verb.ts';

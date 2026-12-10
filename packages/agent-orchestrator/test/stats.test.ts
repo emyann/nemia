@@ -19,7 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Effect } from 'effect';
 import type { TestEnd } from 'agent-runtime/testing';
-import type { Stats } from '../src/runner.ts';
+import { statsRecorded, type Stats } from '../src/runner.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
 import { typed } from './typed.ts';
@@ -156,8 +156,11 @@ function rendered(
   if (more.rules !== undefined) fs.writeFileSync(path.join(dir, 'rules.json'), more.rules);
 }
 
-/** What `nemia stats argv` answered, over the stage's engine. */
-const answered = async (argv: string[]) => JSON.parse(JSON.stringify(await stage.main(['stats', ...argv]))) as Stats;
+/** What `nemia stats argv` answered, over the stage's engine, once the daemon's recording has written the records of the runs planted. */
+const answered = async (argv: string[]) => {
+  await stage.runWith(stage.board().e, statsRecorded());
+  return JSON.parse(JSON.stringify(await stage.main(['stats', ...argv]))) as Stats;
+};
 
 /** A run of two steps, its implement checked, its review accepting the first round. */
 function aLanding() {

@@ -10,6 +10,8 @@ import path from 'node:path';
 import { Effect } from 'effect';
 import { scratch } from 'test-kit/scratch';
 import { RunDoor, runDoorKeyspace } from './runs.store.ts';
+import { runDoorMemory } from './memory.store.ts';
+import type { RunMarker } from './run-keys.ts';
 import { RunId } from '../record/record.model.ts';
 import type { Run } from '../record/record.ts';
 import { act, doorFrom } from '../../test/door-walks.ts';
@@ -167,4 +169,29 @@ describe("a run's stamp and the ids it takes", () => {
     assert.equal(markerText(root, 't-marker', 'refresh'), '{}');
     assert.equal(runKey('t-free').endsWith('t-free'), true);
   });
+});
+
+describe("a stamp that leaves out a reader's markers, and a run's labels read alone", () => {
+  const doors = [
+    ['keyspace', () => doorFrom(RunDoor, runDoorKeyspace(scratch('wf-marks-leave-')))],
+    ['memory', () => doorFrom(RunDoor, runDoorMemory())],
+  ] as const;
+  for (const [name, open] of doors)
+    test(`on the ${name} door, a labels write moves the full stamp and not the one that leaves labels out; a cancel moves both`, () => {
+      const door = open();
+      act(door.runs.create(aRun('m-left')));
+      const id = idOf('m-left');
+      const leaving: ReadonlySet<RunMarker> = new Set(['labels']);
+      const stamp = (left?: ReadonlySet<RunMarker>) => act(door.runs.stamp(id, left === undefined ? undefined : { leaving: left }));
+      const [full, kept] = [stamp(), stamp(leaving)];
+      act(door.labels.put(id, { team: 'core' }));
+      assert.notEqual(stamp(), full);
+      assert.equal(stamp(leaving), kept);
+      assert.deepEqual(act(door.labels.of(id)), { team: 'core' });
+      act(door.labels.put(id, {}));
+      assert.equal(stamp(leaving), kept);
+      assert.deepEqual(act(door.labels.of(id)), {});
+      act(door.runs.cancel(id));
+      assert.notEqual(stamp(leaving), kept);
+    });
 });

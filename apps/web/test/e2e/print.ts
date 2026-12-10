@@ -20,7 +20,7 @@ const unprinted = (rel: string) =>
 /**
  * What the api writes into its store as it serves the board, whatever a page does: the runner's sightings of a session's transcript
  * (`quiet/` under the engine's root), the feed its passes write of the runs they judged (`feed.jsonl` beside `runs/`), and the index
- * of the definition files a pass keeps (`/registry/definitions/`) and the stats records of finished runs it writes as it reads or sweeps
+ * of the definition files a pass keeps (`/registry/definitions/`) and the stats records of finished runs it writes as it sweeps
  * (`/registry/runstats/`), and the status the run controller records of each run (`/registry/runstatus/`, which the e2e's api takes a pass
  * of before it answers a list: a page's action rewrites a record with the time its pass measured, so a take-back leaves the same status
  * at another instant), which `liveRecords` leaves out, and the record of the writes (`db/audit.db`): every write a page makes adds an

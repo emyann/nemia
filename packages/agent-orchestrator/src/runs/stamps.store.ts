@@ -8,7 +8,7 @@
 import { Context, Effect, Layer, SynchronizedRef } from 'effect';
 import type { Keyspace, KeyTxn } from '../keyspace/keyspace.store.ts';
 import type { Held } from './marks.store.ts';
-import { ASKS_PREFIX, asksPrefix, RUNMARKS_PREFIX, runKey, runMarksPrefix, RUNS_PREFIX } from './run-keys.ts';
+import { ASKS_PREFIX, asksPrefix, RUNMARKS_PREFIX, runKey, runMarksPrefix, RUNS_PREFIX, type RunMarker } from './run-keys.ts';
 
 /** One revision of a run's stamp: which part it is of (record, ask, mark) and its name, as the stamp words it. */
 type StampPart = { readonly group: 0 | 1 | 2; readonly label: string; readonly revision: number };
@@ -55,6 +55,10 @@ const stampPartOf = (key: string) => {
   const slash = rest.indexOf('/');
   return { id: rest.slice(0, slash), group, label: `${group === 2 ? 'mark:' : ''}${rest.slice(slash + 1)}` } as const;
 };
+
+/** Whether a part labelled `label` is the record of a marker in `leaving`. */
+const leftOut = (label: string, leaving: ReadonlySet<RunMarker>) =>
+  label.startsWith('mark:') && (leaving as ReadonlySet<string>).has(label.slice('mark:'.length));
 
 /** The stamp a run's parts make: its record, then its asks and then its markers, each in the order of its key. */
 const stampJoined = (parts: StampParts) =>
@@ -152,8 +156,9 @@ export const stampsOf = (held: Held) =>
  * same text, so a stamp read here and one read there compare. Undefined for a run the store holds nothing of.
  * @param tx What reads the keyspace: a transaction, or a keyspace's reads.
  * @param id The run's id.
+ * @param leaving The markers whose records are left out of the stamp: a reader's stamp that a write of one does not move.
  */
-export const runStampIn = (tx: Pick<KeyTxn, 'get' | 'list'>, id: string) =>
+export const runStampIn = (tx: Pick<KeyTxn, 'get' | 'list'>, id: string, leaving: ReadonlySet<RunMarker> = new Set()) =>
   Effect.gen(function* () {
     const own = new Map<string, StampPart>();
     const record = yield* tx.get(runKey(id));
@@ -161,7 +166,7 @@ export const runStampIn = (tx: Pick<KeyTxn, 'get' | 'list'>, id: string) =>
     const related = [...(yield* tx.list(asksPrefix(id))), ...(yield* tx.list(runMarksPrefix(id)))];
     for (const { key, revision } of related) {
       const part = stampPartOf(key);
-      if (part !== undefined) own.set(key, { group: part.group, label: part.label, revision });
+      if (part !== undefined && !leftOut(part.label, leaving)) own.set(key, { group: part.group, label: part.label, revision });
     }
     return own.size === 0 ? undefined : stampJoined(own);
   });

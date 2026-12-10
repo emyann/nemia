@@ -63,7 +63,7 @@ const recordingDueSpec = spec<(held: HeldStamp, stamp: string, version: number) 
       condition: ({ input: [held, , version], output }) => held === null || held.version === version || output,
     },
     anotherStampIsDue: {
-      description: "A run whose facts changed since its record was written (a retry, an answer, a cancel) is read from its journals",
+      description: 'A run whose facts changed since its record was written (a retry, an answer, a cancel) is read from its journals',
       condition: ({ input: [held, stamp], output }) => held === null || held.stamp === stamp || output,
     },
     aStandingRecordIsNotDue: {
@@ -78,22 +78,22 @@ const recordingDueSpec = spec<(held: HeldStamp, stamp: string, version: number) 
 export type RecordingDue = Implementation<typeof recordingDueSpec>;
 
 /** Whether every version of `known` is lower than the one after it. */
-const ascending = (known: readonly number[]) => known.every((v, i) => i === 0 || (known.at(i - 1) ?? v) < v);
+const ascending = (known: readonly number[]) => known.every((v, i) => known.slice(0, i).every((u) => u < v));
 
 const migrationsDueSpec = spec<(version: number, known: readonly number[]) => readonly number[]>({
-  requires: ({ input: [, known] }) => ascending(known),
+  requires: ({ input: [version, known] }) => version === version && known.every((v) => v === v) && ascending(known),
   ensures: {
     eachDueIsNewer: {
-      description: "Every migration due brings the record past its shape: none is run again on a record it already brought",
+      description: 'Every migration due brings the record past its shape: none is run again on a record it already brought',
       condition: ({ input: [version], output }) => output.every((v) => v > version),
     },
     noneSkipped: {
       description: 'Every known shape newer than the record is due: none is skipped on the way to the current one',
-      condition: ({ input: [version, known], output }) => known.every((v) => v <= version || output.includes(v)),
+      condition: ({ input: [version, known], output }) => known.every((v) => v <= version || output.some((x) => x === v)),
     },
     onlyKnown: {
       description: 'Only a known migration is due',
-      condition: ({ input: [, known], output }) => output.every((v) => known.includes(v)),
+      condition: ({ input: [, known], output }) => output.every((v) => known.some((x) => x === v)),
     },
     inOrder: {
       description: 'The migrations due run in the order of the shapes they bring the record to',

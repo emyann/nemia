@@ -4,8 +4,8 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { factsOfRecord, recordOf, RUN_STATS_VERSION, unmergedOf, type RunStatsFacts } from './run-stats.ts';
-import { recordIn } from './run-stats.store.ts';
+import { factsOfRecord, formerFactsStamp, recordOf, RUN_STATS_VERSION, unmergedOf, unreadableOf, type RunStatsFacts } from './run-stats.ts';
+import { formerIn, recordIn } from './run-stats.store.ts';
 import type { RunFact, TryFact } from './stats.ts';
 import type { RunFrozen } from './marks.ts';
 
@@ -60,18 +60,17 @@ const frozen: RunFrozen = {
 const facts: RunStatsFacts = { frozen, tries: [tryFact], runs: [runFact] };
 
 test('the facts of a run come back from its record as they went in, the run keys put back on each', () => {
-  const record = recordOf('record=3', facts, { team: 'core' });
+  const record = recordOf('record=3', facts);
   assert.deepStrictEqual(factsOfRecord('r-1', JSON.parse(JSON.stringify(record))), facts);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(record)).labels, { team: 'core' });
   assert.equal(record.stamp, 'record=3');
   assert.equal(unmergedOf(record), true);
-  assert.equal(unmergedOf(recordOf('record=3', { ...facts, runs: [{ ...runFact, merged: null }] }, {})), false);
+  assert.equal(unmergedOf(recordOf('record=3', { ...facts, runs: [{ ...runFact, merged: null }] })), false);
 });
 
 test('the keys of a record, of its facts and of its frozen items are pinned beside RUN_STATS_VERSION: a field added or dropped is a new version', () => {
-  const record = recordOf('s', facts, {});
-  assert.equal(RUN_STATS_VERSION, 2);
-  assert.deepEqual(Object.keys(record).sort(), ['frozen', 'keys', 'labels', 'runs', 'stamp', 'tries', 'version']);
+  const record = recordOf('s', facts);
+  assert.equal(RUN_STATS_VERSION, 3);
+  assert.deepEqual(Object.keys(record).sort(), ['frozen', 'keys', 'runs', 'stamp', 'tries', 'unreadable', 'version']);
   assert.deepEqual(Object.keys(record.keys).sort(), ['factory', 'repo', 'workflow']);
   assert.deepEqual(Object.keys(record.frozen).sort(), ['at', 'day', 'items', 'workflowDir']);
   assert.deepEqual(Object.keys(record.frozen.items[0] ?? {}).sort(), ['agents', 'digest', 'kind', 'name', 'steps']);
@@ -99,12 +98,28 @@ test('the keys of a record, of its facts and of its frozen items are pinned besi
   ]);
 });
 
-test('a text that is no record, or has not its fields, reads as none; a record of another version reads, to be answered as none', () => {
-  const text = JSON.stringify(recordOf('s', facts, {}));
+test('a text that is no record, or has not its fields, reads as none; a record of another version reads as a former one, for a migration', () => {
+  const text = JSON.stringify(recordOf('s', facts));
   assert.notEqual(recordIn(text), null);
   assert.equal(recordIn('{"version":'), null);
   assert.equal(recordIn('[]'), null);
   assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), tries: 'none' })), null);
-  assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), labels: undefined })), null);
-  assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), version: 0 }))?.version, 0);
+  assert.equal(recordIn(JSON.stringify({ ...JSON.parse(text), unreadable: undefined })), null);
+  const former = JSON.stringify({ ...JSON.parse(text), version: 2, labels: {}, unreadable: undefined });
+  assert.equal(recordIn(former), null);
+  assert.equal(formerIn(former)?.version, 2);
+  assert.equal(formerIn('[]'), null);
+});
+
+test('a record that could not read its journals keeps what the run froze alone, marked unreadable', () => {
+  const record = unreadableOf('s', frozen);
+  assert.equal(record.unreadable, true);
+  assert.deepEqual([record.tries, record.runs], [[], []]);
+  assert.deepStrictEqual(Object.keys(record).sort(), Object.keys(recordOf('s', facts)).sort());
+});
+
+test("a former stamp loses the parts of a person's marks and keeps the rest", () => {
+  const stamp = 'record=74;approve-design-1=75;mark:cancelled=80;mark:labels=6433;mark:pruned=6145;mark:assignee=3';
+  assert.equal(formerFactsStamp(stamp), 'record=74;approve-design-1=75;mark:cancelled=80');
+  assert.equal(formerFactsStamp('record=3'), 'record=3');
 });

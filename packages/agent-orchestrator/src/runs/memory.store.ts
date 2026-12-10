@@ -33,7 +33,18 @@ import type {
 } from '../record/record.ts';
 import { routeAsk, unrouted, withRoutes, type PersonRoute } from '../route/index.ts';
 import { conditionAsk, unconditioned, withConditions } from '../condition/condition.ts';
-import { childClaimKey, askDoneKey, askKeyOf, askName, claimKey, forgettingKey, runKey, runMarksPrefix, saidKey } from './run-keys.ts';
+import {
+  childClaimKey,
+  askDoneKey,
+  askKeyOf,
+  askName,
+  claimKey,
+  forgettingKey,
+  runKey,
+  runMarksPrefix,
+  saidKey,
+  type RunMarker,
+} from './run-keys.ts';
 import type { Labels } from '../labels/labels.ts';
 import type { Actor } from 'objects';
 import { runMarkMove, runMarkOf } from '../run-marks/run-marks.ts';
@@ -95,6 +106,7 @@ type State = {
   routes: Map<string, Map<string, PersonRoute>>;
   conditions: Map<string, Map<string, ConditionWritten>>;
   versions: Map<string, number>;
+  marked: Map<string, Map<RunMarker, number>>;
   open: Set<string>;
   claims: Map<string, CardClaim>;
 };
@@ -118,6 +130,7 @@ const stateOf = () =>
     routes: new Map(),
     conditions: new Map(),
     versions: new Map(),
+    marked: new Map(),
     open: new Set(),
     claims: new Map(),
   }) satisfies State;
@@ -127,8 +140,13 @@ const marksIn = (st: State, id: string) =>
   runMarkOf({ cancelled: st.cancelled.has(id), pruned: st.pruned.has(id), held: st.holds.has(id) });
 
 /** A change to what the stand-in holds of `id`: its stamp moves. */
-const touch = (st: State, id: string) => {
+const touch = (st: State, id: string, marker?: RunMarker) => {
   st.versions.set(id, (st.versions.get(id) ?? 0) + 1);
+  if (marker !== undefined) {
+    const own = st.marked.get(id) ?? new Map<RunMarker, number>();
+    own.set(marker, (own.get(marker) ?? 0) + 1);
+    st.marked.set(id, own);
+  }
   st.open.add(id);
 };
 const asksOf = (st: State, id: string) => (st.asks.get(id) ?? new Map()) satisfies Map<string, Held> as Map<string, Held>;
@@ -220,6 +238,7 @@ function forgetOf(st: State, id: string) {
   removed.push(...marks.sort());
   st.cancellers.delete(id);
   st.versions.delete(id);
+  st.marked.delete(id);
   st.open.delete(id);
   return removed;
 }
@@ -238,6 +257,12 @@ function claimsOf(st: State) {
     claims: () => new Map(st.claims),
   } satisfies Pick<RunsLayer['runs'], 'release' | 'claims'>;
 }
+
+/** The stamp of the run `id`: its count of changes, less each change of a marker in `leaving`. */
+const stampOf = (st: State, id: string, leaving: ReadonlySet<RunMarker> | undefined) => {
+  const left = [...(st.marked.get(id) ?? [])].filter(([marker]) => leaving?.has(marker) === true).reduce((n, [, c]) => n + c, 0);
+  return String((st.versions.get(id) ?? 0) - left);
+};
 
 function runsOf(st: State) {
   const read = (id: string) => readOf(st, id);
@@ -287,7 +312,7 @@ function runsOf(st: State) {
       st.open.delete(id);
       return true;
     },
-    stamp: (id) => (st.records.has(id) ? String(st.versions.get(id)) : undefined),
+    stamp: (id, options) => (st.records.has(id) ? stampOf(st, id, options?.leaving) : undefined),
     exists: (id) => st.records.has(id),
     taken: (id) =>
       [st.records, st.cancelled, st.pruned, st.holds, st.labels, st.refresh, st.asks, st.said, st.routes, st.conditions].some((m) =>
@@ -311,7 +336,7 @@ function runsOf(st: State) {
       if (runMarkMove(marksIn(st, id), marker ? 'prune' : 'unprune').kind === 'refused') return;
       if (marker) st.pruned.set(id, structuredClone(marker));
       else st.pruned.delete(id);
-      touch(st, id);
+      touch(st, id, 'pruned');
     },
     pruned: (id) => {
       const marker = st.pruned.get(id);
@@ -487,14 +512,14 @@ function assigneesOf(st: State) {
         ...(actor ? { actor: structuredClone(actor) } : {}),
       };
       st.assignees.set(id, assignee);
-      touch(st, id);
+      touch(st, id, 'assignee');
       return structuredClone(assignee);
     },
     end: (id, at, how, actor) => {
       if (st.assignees.get(id)?.at !== at) return false;
       st.unassigned.set(id, { since: at, how, ...(actor ? { actor: structuredClone(actor) } : {}) });
       st.assignees.delete(id);
-      touch(st, id);
+      touch(st, id, 'unassigned');
       return true;
     },
     stands: (id) => st.assignees.has(id),
@@ -524,8 +549,9 @@ function labelsOf(st: State) {
     put: (id, labels) => {
       if (Object.keys(labels).length) st.labels.set(id, { ...labels });
       else if (!st.labels.delete(id)) return;
-      touch(st, id);
+      touch(st, id, 'labels');
     },
+    of: (id) => ({ ...st.labels.get(id) }),
   } satisfies RunsLayer['labels'];
 }
 

@@ -16,9 +16,9 @@
  *   read of git, a write outside the copy and a signal (`installFence`). What the pass files lands in the copy's journals and goes no
  *   further.
  * - `runList`, `stats`: `GET /api/runs` and `GET /api/stats`, asked of the api in this process (`app.request`), over an app built
- *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `statsRecording` is the first `GET /api/stats` on the copy,
- *   the one that writes each finished run's stats record (`/registry/runstats/`), asked once before `stats`, whose cold calls then find
- *   the records there; the header gives their number and size. `runListHundred`: `GET /api/runs?limit=100`, the same
+ *   afresh for each cold call (its `ReadMemo` new) and kept for the warm ones. `stats` only reads the records the daemon's recording wrote
+ *   (`/registry/runstats/`), and opens no journal; the header gives their number and size. `runListHundred`:
+ *   `GET /api/runs?limit=100`, the same
  *   way, the page the list answered by default before it answered 20, so a `--compare` against a baseline before tells the page's cut
  *   from the item's.
  * - `runSummaries`: the board's frame read, the RunList asked by state (`GET /api/runs?fieldSelector=status.state!=finished`), which
@@ -695,9 +695,8 @@ async function measure(asked: Asked, root: string, fence: Fence) {
   };
 }
 
-/** `GET /api/stats` asked first once, which records each finished run, then as the other reads are. */
+/** `GET /api/stats`, which only reads the records the daemon's recording wrote, asked as the other reads are. */
 const statsReads = async (fresh: () => Promise<Built>, get: (app: App, url: string) => Promise<unknown>, repeat: number) => ({
-  statsRecording: await overApps(fresh, (app) => get(app, '/api/stats'), 1),
   stats: await overApps(fresh, (app) => get(app, '/api/stats'), repeat),
 });
 

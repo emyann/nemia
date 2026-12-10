@@ -110,6 +110,22 @@ export function passOf(s: Served, fence: Fence, tracer?: Tracer.Tracer) {
 }
 
 /**
+ * The recording of every run of the store's stats (`statsRecorded`), once, on the app's own engine as `passOf` gives it: what the seed
+ * calls where the daemon's sweep would have recorded the runs it wrote, so a read measured after finds the records a daemon leaves.
+ * @param s The served app whose engine and context the recording runs on.
+ * @param fence The fence whose refusals a verb the recording may not call is kept in.
+ */
+export function recordingOf(s: Served, fence: Fence) {
+  const program = s.orch
+    .statsRecorded()
+    .pipe(
+      Effect.provide(Layer.merge(s.orch.PlaceService.layer(s.place), s.orch.storeConfigLayer(s.env))),
+      Effect.provideContext(s.context),
+    );
+  return () => s.orch.runWith(passEngine(s.engine, fence) as never, program);
+}
+
+/**
  * `run` with Claude Code's config folder at `dir`, then as it was.
  * @param dir The folder Claude Code's `.claude.json` is read and written in meanwhile.
  * @param run What is measured.

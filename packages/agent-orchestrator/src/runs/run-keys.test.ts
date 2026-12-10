@@ -5,6 +5,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
+import { tableKeyOf } from '../keyspace/index.ts';
 import { firstSegment, RUN_FORGETTING_PREFIX, runOfKey, RUNS_PREFIX } from './run-keys.ts';
 
 const PREFIXES = [RUNS_PREFIX, RUN_FORGETTING_PREFIX];
@@ -41,4 +42,9 @@ test('a run a key names holds no slash, and an implementation that hands the who
     return prefix === undefined ? null : key.slice(prefix.length);
   };
   assert.ok(slashedIds(whole).length > 0);
+});
+
+test("the prefixes a write is announced under are the keys of the run tables' rows", () => {
+  assert.equal(RUNS_PREFIX, tableKeyOf('runs', '', ''));
+  assert.equal(RUN_FORGETTING_PREFIX, tableKeyOf('run_forgetting', '', ''));
 });

@@ -6,7 +6,8 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import { dropRun, plantRun, runKey, runRecord, runText } from '../testing.ts';
+import { dropRun, plantRun, runRecord, runText } from '../testing.ts';
+import { runNamed } from '../src/runs/run-names.ts';
 import { test, type TestContext } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -261,7 +262,7 @@ test("`nemia delete runs` forgets a run that is over, at shipped defaults: its w
         [wt],
         [{ step: 'implement', branch, commit }],
         [],
-        [runKey(run.id), `runs/${run.id}/`, `checks/${run.id}-implement-check.stderr`, `worktrees/${run.id}/`],
+        [runNamed(run.id), `runs/${run.id}/`, `checks/${run.id}-implement-check.stderr`, `worktrees/${run.id}/`],
         [{ branch, deleted: false, why: 'default' }],
         run.branch,
       ],

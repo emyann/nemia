@@ -5,11 +5,10 @@
  * the run controller, and its forgetting marker at `/registry/run_forgetting/<id>`; its status write is announced at
  * `/registry/runstatus/<id>`, which names no run. The names a person reads are `run-names.ts`'s. Pure.
  */
-import { tableKeyOf } from '../keyspace/index.ts';
 import type { FirstSegment, RunOfKey } from '../../contracts/run-of-key.contract.ts';
 
 /** Where every run's record is: a run's key is its id beneath it. */
-export const RUNS_PREFIX = tableKeyOf('runs', '', '');
+export const RUNS_PREFIX = '/registry/runs/';
 
 /** Where every card's claim was, and is named: a claim's key is its card's name beneath it. */
 export const CLAIMS_PREFIX = '/registry/claims/';
@@ -78,7 +77,7 @@ export const RUNMARKS_PREFIX = '/registry/runmarks/';
 export const FORGETTING_PREFIX = '/registry/forgetting/';
 
 /** Where every marker `nemia delete runs` keeps of a run it forgets is announced: its key is the run's id beneath it. */
-export const RUN_FORGETTING_PREFIX = tableKeyOf('run_forgetting', '', '');
+export const RUN_FORGETTING_PREFIX = '/registry/run_forgetting/';
 
 /**
  * The markers a run carries by a key of their own, each the text its file held: called off, pruned, held, who lifted a hold, assigned,

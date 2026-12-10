@@ -7,7 +7,7 @@
  */
 import { Clock, Duration, Effect } from 'effect';
 import { paced } from '../forget/prune/free.verb.ts';
-import { RUN_FORGETTING_PREFIX } from '../runs/run-keys.ts';
+import { RUN_FORGETTING_PREFIX } from '../runs/index.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { untrustFrozenHomes } from '../trust/home.verb.ts';
 import { FrozenDoor } from './frozen.store.ts';

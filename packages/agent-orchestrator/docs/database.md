@@ -1,0 +1,203 @@
+# The store's database
+
+<!-- Generated from the migrations by `node packages/agent-orchestrator/test/database-schema.ts`. Do not edit by hand: change a migration, then run the command. -->
+
+The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.
+
+## Migrations
+
+| Id | Name |
+| --- | --- |
+| 1 | `kine` |
+| 2 | `pointers` |
+| 3 | `sweeps` |
+| 4 | `tables` |
+| 5 | `files` |
+| 6 | `proposals` |
+
+## changes
+
+The log of changes to the tables below, one row for each write, which a watch of a kind replays.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `revision` | INTEGER | yes |  | primary key |
+| `kind` | TEXT | no |  |  |
+| `namespace` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `deleted` | INTEGER | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `changes_kind_revision_index` | `kind`, `revision` | no |  |
+
+## effect_sql_migrations
+
+The migrations this file has applied. Each release applies the ones it is missing.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `migration_id` | INTEGER | no |  | primary key |
+| `created_at` | datetime | no | current_timestamp |  |
+| `name` | VARCHAR(255) | no |  |  |
+
+## files
+
+The files the store keeps, one row for each, with their digest, size and document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `digest` | TEXT | no |  |  |
+| `size` | INTEGER | no |  |  |
+| `created_at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## kind_moves
+
+For each kind of record that has its own table, the revision at which it moved there.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `kind` | TEXT | yes |  | primary key |
+| `revision` | INTEGER | no |  |  |
+
+## kine
+
+The first table of the store: a row for each version of a record, found by its key.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | yes |  | primary key |
+| `name` | TEXT | yes |  |  |
+| `created` | INTEGER | yes |  |  |
+| `deleted` | INTEGER | yes |  |  |
+| `create_revision` | INTEGER | yes |  |  |
+| `prev_revision` | INTEGER | yes |  |  |
+| `lease` | INTEGER | yes |  |  |
+| `value` | BLOB | yes |  |  |
+| `old_value` | BLOB | yes |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `kine_id_compact_rev_key_with_prev_revision_index` | `id`, `name`, `prev_revision` | no | `name != 'compact_rev_key' AND prev_revision != 0` |
+| `kine_id_deleted_index` | `id`, `deleted` | no |  |
+| `kine_name_id_index` | `name`, `id` | no |  |
+| `kine_name_index` | `name` | no |  |
+| `kine_name_prev_revision_uindex` | `name`, `prev_revision` | yes |  |
+| `kine_prev_revision_index` | `prev_revision` | no |  |
+
+## kine_pointers
+
+The records that point at other records, so that a record still in use is never deleted.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `name` | TEXT | no |  | primary key (1) |
+| `target` | TEXT | no |  | primary key (2) |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `kine_pointers_target_index` | `target` | no |  |
+
+## proposal_objects
+
+The objects a proposal adds, changes or removes, in order, on each side of it.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `proposal` | TEXT | no |  | primary key (2) |
+| `side` | TEXT | no |  | primary key (3) |
+| `ord` | INTEGER | no |  | primary key (4) |
+| `kind` | TEXT | no |  |  |
+| `name` | TEXT | no |  |  |
+| `verb` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+| `added` | INTEGER | yes |  |  |
+| `removed` | INTEGER | yes |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `proposal` | `proposals` (`namespace`, `name`) | cascade |
+
+## proposals
+
+The proposals, one row for each, with their phase, title and the files they use.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `phase` | TEXT | no |  |  |
+| `title` | TEXT | no |  |  |
+| `proposed_by` | TEXT | no |  |  |
+| `created_at` | TEXT | no |  |  |
+| `objects_file` | TEXT | no |  |  |
+| `result_file` | TEXT | yes |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `result_file` | `files` (`namespace`, `name`) | no action |
+| `namespace`, `objects_file` | `files` (`namespace`, `name`) | no action |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `proposals_phase_index` | `namespace`, `phase` | no |  |
+
+## store_revision
+
+The store’s one revision counter: its latest revision and the one it has compacted up to.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `head` | INTEGER | no |  |  |
+| `compacted` | INTEGER | no |  |  |
+
+## sweeps
+
+When the store last swept its old records, and the revision it swept up to.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `head` | INTEGER | no |  |  |
+| `at` | INTEGER | no |  |  |

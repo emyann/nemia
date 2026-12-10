@@ -1,0 +1,222 @@
+/**
+ * The store's database, described: a fresh in-memory database is migrated by `KEYSPACE_MIGRATIONS` and read, and the result is written
+ * as `docs/database.md`. Run from the repository's root, `node packages/agent-orchestrator/test/database-schema.ts` writes it;
+ * `test/database-schema.test.ts` refuses a committed copy that differs. Tooling, not product code: nothing in `src` reads it.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { SqliteClient, SqliteMigrator } from '@effect/sql-sqlite-node';
+import { Effect } from 'effect';
+import { SqlClient } from 'effect/sql';
+import { KEYSPACE_MIGRATIONS } from '../src/keyspace/keyspace.store.ts';
+
+/** The migrations as the keyspace holds them: each an Effect over the SQL client. */
+type Migrations = Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
+
+/** A column of a table, as SQLite reports it. */
+export type Column = { name: string; type: string; notNull: boolean; default: string | null; key: number };
+
+/** A foreign key of a table: its columns, the table and columns they point at, and what a delete of the target does. */
+export type ForeignKey = { columns: string[]; table: string; target: string[]; onDelete: string };
+
+/** An index of a table: its name and columns, whether it is unique, and the condition of a partial one. */
+export type TableIndex = { name: string; columns: string[]; unique: boolean; condition: string | null };
+
+/** A table of the database. */
+export type Table = { name: string; columns: Column[]; foreignKeys: ForeignKey[]; indexes: TableIndex[] };
+
+/** The database as the migrations leave it: its tables in name order and the migrations applied, in order. */
+export type Schema = { tables: Table[]; migrations: { id: number; name: string }[] };
+
+/** The file the document is written to, by absolute path. */
+export const SCHEMA_DOC = path.join(import.meta.dirname, '..', 'docs', 'database.md');
+
+/** The command that writes the document, typed from the repository's root. */
+export const SCHEMA_COMMAND = 'node packages/agent-orchestrator/test/database-schema.ts';
+
+/** The document's path from the repository's root, as a refusal names it. */
+const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
+
+/** What each table holds, in one plain sentence: a table the migrations leave has one here, and a table they no longer leave has none. */
+export const TABLE_ABOUT: Record<string, string> = {
+  changes: 'The log of changes to the tables below, one row for each write, which a watch of a kind replays.',
+  effect_sql_migrations: 'The migrations this file has applied. Each release applies the ones it is missing.',
+  files: 'The files the store keeps, one row for each, with their digest, size and document.',
+  kind_moves: 'For each kind of record that has its own table, the revision at which it moved there.',
+  kine: 'The first table of the store: a row for each version of a record, found by its key.',
+  kine_pointers: 'The records that point at other records, so that a record still in use is never deleted.',
+  proposal_objects: 'The objects a proposal adds, changes or removes, in order, on each side of it.',
+  proposals: 'The proposals, one row for each, with their phase, title and the files they use.',
+  store_revision: 'The store’s one revision counter: its latest revision and the one it has compacted up to.',
+  sweeps: 'When the store last swept its old records, and the revision it swept up to.',
+};
+
+/** A column's declared type, kept as SQLite spells it, with a dash for an untyped one. */
+const typeOf = (type: string) => (type === '' ? '-' : type);
+
+/**
+ * The tables of a database migrated by `migrations`, with their columns, foreign keys and indexes, and the migrations applied. The
+ * database is a fresh one in memory, so the answer is the code's alone.
+ * @param migrations The migrations to run, by `<id>_<name>`: the keyspace's by default.
+ */
+export const databaseSchema = (migrations: Migrations = KEYSPACE_MIGRATIONS) =>
+  Effect.gen(function* () {
+    yield* SqliteMigrator.run({ loader: SqliteMigrator.fromRecord(migrations) });
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql<{
+      name: string;
+      sql: string;
+    }>`SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`;
+    const tables: Table[] = [];
+    for (const { name } of rows) {
+      const columns = yield* sql<{
+        name: string;
+        type: string;
+        notnull: number;
+        dflt_value: string | null;
+        pk: number;
+      }>`SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info(${name}) ORDER BY cid`;
+      const keys = yield* sql<{
+        id: number;
+        table: string;
+        from: string;
+        to: string | null;
+        on_delete: string;
+      }>`SELECT id, "table", "from", "to", on_delete FROM pragma_foreign_key_list(${name}) ORDER BY id, seq`;
+      const listed = yield* sql<{
+        name: string;
+        unique: number;
+        origin: string;
+      }>`SELECT name, "unique", origin FROM pragma_index_list(${name}) WHERE origin IN ('c', 'u') ORDER BY name`;
+      const foreignKeys: ForeignKey[] = [];
+      for (const id of new Set(keys.map((key) => key.id))) {
+        const parts = keys.filter((key) => key.id === id);
+        foreignKeys.push({
+          columns: parts.map((p) => p.from),
+          table: parts[0].table,
+          target: parts.map((p) => p.to ?? ''),
+          onDelete: parts[0].on_delete,
+        });
+      }
+      const indexes: TableIndex[] = [];
+      for (const index of listed) {
+        const parts = yield* sql<{ name: string }>`SELECT name FROM pragma_index_info(${index.name}) ORDER BY seqno`;
+        const created = yield* sql<{ sql: string | null }>`SELECT sql FROM sqlite_schema WHERE type = 'index' AND name = ${index.name}`;
+        const where = /\bWHERE\b([\s\S]*)$/i.exec(created[0]?.sql ?? '');
+        indexes.push({
+          name: index.name,
+          columns: parts.map((p) => p.name),
+          unique: index.unique === 1,
+          condition: where ? where[1].trim() : null,
+        });
+      }
+      tables.push({
+        name,
+        columns: columns.map((c) => ({ name: c.name, type: c.type, notNull: c.notnull === 1, default: c.dflt_value, key: c.pk })),
+        foreignKeys,
+        indexes,
+      });
+    }
+    return {
+      tables,
+      migrations: Object.keys(migrations)
+        .sort()
+        .map((key) => ({ id: Number.parseInt(key, 10), name: key.slice(key.indexOf('_') + 1) })),
+    } satisfies Schema;
+  }).pipe(Effect.provide(SqliteClient.layer({ filename: ':memory:' })));
+
+/** A markdown table: its header and rows, unpadded. */
+const grid = (head: string[], rows: string[][]) =>
+  [head, head.map(() => '---'), ...rows].map((row) => `| ${row.map((cell) => cell.replaceAll('|', '\\|')).join(' | ')} |`).join('\n');
+
+/** A list of names as code, or a dash for none. */
+const codes = (names: string[]) => names.map((n) => `\`${n}\``).join(', ');
+
+/**
+ * The document for a schema, in markdown. Throws, naming `TABLE_ABOUT`, for a table with no sentence there and for a sentence whose
+ * table the migrations no longer leave.
+ * @param schema The database as `databaseSchema` read it.
+ * @param about What each table holds, by table name: `TABLE_ABOUT` by default.
+ */
+export const schemaDocument = (schema: Schema, about: Record<string, string> = TABLE_ABOUT) => {
+  const names = schema.tables.map((t) => t.name);
+  const missing = names.filter((n) => about[n] === undefined);
+  if (missing.length > 0)
+    throw new Error(
+      `no sentence in TABLE_ABOUT (packages/agent-orchestrator/test/database-schema.ts) for ${missing.join(', ')}: add one for each`,
+    );
+  const gone = Object.keys(about).filter((n) => !names.includes(n));
+  if (gone.length > 0)
+    throw new Error(
+      `TABLE_ABOUT (packages/agent-orchestrator/test/database-schema.ts) has a sentence for ${gone.join(', ')}, a table the migrations no longer leave: remove it`,
+    );
+  const sections = schema.tables.map((table) => {
+    const keyOf = (column: Column) =>
+      column.key === 0 ? '' : table.columns.filter((c) => c.key > 0).length > 1 ? `primary key (${column.key})` : 'primary key';
+    return [
+      `## ${table.name}`,
+      about[table.name],
+      '### Columns',
+      grid(
+        ['Column', 'Type', 'Null', 'Default', 'Key'],
+        table.columns.map((c) => [`\`${c.name}\``, typeOf(c.type), c.notNull ? 'no' : 'yes', c.default ?? '', keyOf(c)]),
+      ),
+      ...(table.foreignKeys.length === 0
+        ? []
+        : [
+            '### Foreign keys',
+            grid(
+              ['Columns', 'References', 'On delete'],
+              table.foreignKeys.map((k) => [codes(k.columns), `\`${k.table}\` (${codes(k.target)})`, k.onDelete.toLowerCase()]),
+            ),
+          ]),
+      ...(table.indexes.length === 0
+        ? []
+        : [
+            '### Indexes',
+            grid(
+              ['Name', 'Columns', 'Unique', 'Condition'],
+              table.indexes.map((i) => [
+                `\`${i.name}\``,
+                codes(i.columns),
+                i.unique ? 'yes' : 'no',
+                i.condition === null ? '' : `\`${i.condition}\``,
+              ]),
+            ),
+          ]),
+    ].join('\n\n');
+  });
+  return (
+    [
+      "# The store's database",
+      `<!-- Generated from the migrations by \`${SCHEMA_COMMAND}\`. Do not edit by hand: change a migration, then run the command. -->`,
+      'The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db` and `<store>/db/audit.db`, and the same migrations lay out both. This page lists each table the migrations leave, with its columns, foreign keys and indexes.',
+      '## Migrations',
+      grid(
+        ['Id', 'Name'],
+        schema.migrations.map((m) => [String(m.id), `\`${m.name}\``]),
+      ),
+      ...sections,
+    ].join('\n\n') + '\n'
+  );
+};
+
+/**
+ * The faults of a committed document against the one the migrations give: none when they are equal, otherwise one naming the document
+ * and the command that writes it.
+ * @param committed The text of the committed document.
+ * @param generated The text the migrations give.
+ */
+export const staleness = (committed: string, generated: string) =>
+  committed === generated
+    ? []
+    : [
+        `${DOC_FROM_ROOT} is not what the migrations give: write it again with \`${SCHEMA_COMMAND}\` from the repository's root, and commit it`,
+      ];
+
+if (import.meta.main) {
+  const document = schemaDocument(await Effect.runPromise(databaseSchema()));
+  fs.mkdirSync(path.dirname(SCHEMA_DOC), { recursive: true });
+  fs.writeFileSync(SCHEMA_DOC, document);
+  console.log(`wrote ${DOC_FROM_ROOT}`);
+}

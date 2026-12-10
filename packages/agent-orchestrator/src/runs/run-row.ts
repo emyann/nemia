@@ -3,7 +3,7 @@
  * the row besides its revision (`runWriteMoves`), and the columns a run's record and the observed status the run controller wrote
  * become (`runRowColumns`, `statusColumns`). Pure.
  */
-import type { RunPart, RunWriteMoves } from '../../contracts/run-write.contract.ts';
+import type { RunWriteMoves } from '../../contracts/run-write.contract.ts';
 import { comparedText, fingerprintOf, stateOfDoc, type StatusDoc } from '../run-status/run-status.ts';
 import type { Run } from '../record/record.ts';
 import { runNamespace } from '../run-list/run-list.ts';

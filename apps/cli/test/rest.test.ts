@@ -8,7 +8,7 @@
  *
  * Each refusal asserts its exit code and the command or the name it names, never its sentence.
  */
-import { bindNemia, plantRecord, recordText, runKey, subscriptionKey, keepSteps } from 'agent-orchestrator/testing';
+import { bindNemia, plantRecord, runKey, keepSteps, rowDoc } from 'agent-orchestrator/testing';
 import { afterAll, test } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -140,7 +140,7 @@ test('`nemia apply` gives a long-lived task a subscription and `delete` takes it
     return store.nemia(['apply', '-f', file]);
   };
   assert.match((await filed('watcher', 't-long')).out, /^subscriptions\/watcher created$/m);
-  const held = () => recordText(store.root, subscriptionKey('watcher'));
+  const held = () => rowDoc(store.root, 'subscriptions', 'watcher');
   assert.deepEqual((JSON.parse(held() ?? 'null') as { selectors: string[] }).selectors, ['reason=NeedsHuman']);
   assert.match((await filed('watcher', 't-long')).out, /^subscriptions\/watcher unchanged$/m);
   assert.match((await filed('ghostly', 't-nobody')).err, /t-nobody/);

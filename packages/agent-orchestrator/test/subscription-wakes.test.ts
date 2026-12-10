@@ -45,12 +45,7 @@ import { staged, story } from './story.ts';
 import { names } from './assessed.ts';
 import { SUBSCRIPTION_DIGEST_CHECKS } from '../src/subscription/deliver.verb.ts';
 import { subscriptionController } from '../src/controller/subscription.verb.ts';
-import {
-  SubscriptionDoor,
-  deliveryKey,
-  subscriptionDoorAt,
-  readDelivery as deliveryAtRoot,
-} from '../src/subscription/subscription.store.ts';
+import { SubscriptionDoor, subscriptionDoorAt, readDelivery as deliveryAtRoot } from '../src/subscription/subscription.store.ts';
 import { subscriptionDoorMemory } from '../src/subscription/memory.store.ts';
 import { SUBSCRIBE, UNSUBSCRIBE } from '../src/subscription/subscription.verb.ts';
 import { SubscriptionName } from '../src/feed/feed.model.ts';
@@ -61,7 +56,7 @@ import { feedCursorText } from '../src/feed/index.ts';
 import { FeedDoor, feedDoorAt } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
-import { addFactoryAt, bindNemia, keepSteps, plantRecord } from '../testing.ts';
+import { addFactoryAt, bindNemia, keepSteps, plantRow } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runWith } from '../src/runner.ts';
@@ -492,7 +487,7 @@ describe(
       await d.stop();
       const sub = done(w.subs.subscriptions.list()).listed.find((s) => s.name === 'cut');
       assert.ok(sub !== undefined);
-      plantRecord(ROOT, deliveryKey('cut'), `${JSON.stringify({ of: { task, from: sub.subscription.from }, cursor: 4096, digest: [] })}\n`);
+      plantRow(ROOT, 'deliveries', 'cut', JSON.stringify({ of: { task, from: sub.subscription.from }, cursor: 4096, digest: [] }));
       appended(w, line('r-10', 'blocked'));
       d.start();
       await d.quiet(3);

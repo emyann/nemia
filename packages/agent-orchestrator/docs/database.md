@@ -17,7 +17,8 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 7 | `factories` |
 | 8 | `runs` |
 | 9 | `tries` |
-| 10 | `feed` |
+| 10 | `cards` |
+| 11 | `feed` |
 
 ## access
 
@@ -47,6 +48,27 @@ What the factory controller last observed of each factory, one row for each.
 | `created_revision` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+## audit_events
+
+The writes the api took, one row for each, by the day it took them and who made them, kept 30 days.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `day` | TEXT | no |  |  |
+| `received_at` | TEXT | no |  | primary key (1) |
+| `audit_id` | TEXT | no |  | primary key (2) |
+| `username` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `audit_events_day_index` | `day` | no |  |
+| `audit_events_username_index` | `username`, `day` | no |  |
+
 ## card_claims
 
 The inbox cards a run has claimed, one row for each card, with the run that holds the claim and whether it was released.
@@ -63,6 +85,75 @@ The inbox cards a run has claimed, one row for each card, with the run that hold
 | `released` | INTEGER | no |  |  |
 | `doc` | TEXT | no |  |  |
 
+## card_files
+
+The files each inbox card carries, one row for each file of each card.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `card_namespace` | TEXT | no | '' | primary key (1) |
+| `card` | TEXT | no |  | primary key (2) |
+| `namespace` | TEXT | no |  | primary key (3) |
+| `file` | TEXT | no |  | primary key (4) |
+
+### Foreign keys
+
+| Columns | References | On delete |
+| --- | --- | --- |
+| `namespace`, `file` | `files` (`namespace`, `name`) | no action |
+| `card_namespace`, `card` | `cards` (`namespace`, `name`) | cascade |
+
+### Indexes
+
+| Name | Columns | Unique | Condition |
+| --- | --- | --- | --- |
+| `card_files_file_index` | `namespace`, `file` | no |  |
+
+## card_tries
+
+The tick’s last try to start each inbox card, one row for each card it tried.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## cards
+
+The inbox cards, one row for each, with when it was filed and its document.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `filed_at` | TEXT | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## catalogs
+
+The skill catalogs a factory reads, one row for each, with when each was last read.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
 ## changes
 
 A log of every write to the store, one row each, which clients that follow changes read.
@@ -77,6 +168,7 @@ A log of every write to the store, one row each, which clients that follow chang
 | `name` | TEXT | no |  |  |
 | `created_revision` | INTEGER | no |  |  |
 | `deleted` | INTEGER | no |  |  |
+| `was` | TEXT | yes |  |  |
 
 ### Indexes
 
@@ -117,6 +209,20 @@ Marks that say a one-time conversion of the store is done, one row for each.
 ## definitions
 
 The index of the workflow and agent definitions found in the files, rebuilt by the store’s sweep.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
+
+## deliveries
+
+Where each subscription has delivered the feed up to, one row for each subscription.
 
 ### Columns
 
@@ -502,6 +608,20 @@ The store’s revision counter: its latest revision and the last revision whose 
 | --- | --- | --- | --- | --- |
 | `head` | INTEGER | no |  |  |
 | `compacted` | INTEGER | no |  |  |
+
+## subscriptions
+
+The subscriptions to the feed, one row for each, with what wakes them and the task they file.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `namespace` | TEXT | no |  | primary key (1) |
+| `name` | TEXT | no |  | primary key (2) |
+| `revision` | INTEGER | no |  |  |
+| `created_revision` | INTEGER | no |  |  |
+| `doc` | TEXT | no |  |  |
 
 ## sweeps
 

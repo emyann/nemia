@@ -14,13 +14,13 @@ import { Effect } from 'effect';
 import { names } from '../../test/assessed.ts';
 import { scratch } from 'test-kit/scratch';
 import { act, done, rootedOn, walksOn } from '../../test/door-walks.ts';
-import { plantRecord, recordText } from '../../testing.ts';
+import { plantRow, rowDoc } from '../../testing.ts';
 import { aSubscription, SUBSCRIPTION_WALKS } from '../../test/subscription-walks.ts';
 import { upgraded } from '../feed/index.ts';
 import { SubscriptionName } from '../feed/feed.model.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { FORMER_NEMIA_WAKE } from './former-wake.ts';
-import { deliveryKey, SubscriptionDoor, subscriptionKey } from './subscription.store.ts';
+import { SubscriptionDoor } from './subscription.store.ts';
 import type { KeptDelivery } from './subscription.ts';
 
 for (const [name, body] of walksOn(SUBSCRIPTION_WALKS, () => {
@@ -35,8 +35,8 @@ const store = () => {
   return {
     root,
     door: rootedOn(Effect.runSync(SubscriptionDoor), root),
-    plant: (name: string, text: string) => plantRecord(root, subscriptionKey(name), text),
-    plantState: (name: string, text: string) => plantRecord(root, deliveryKey(name), text),
+    plant: (name: string, text: string) => plantRow(root, 'subscriptions', name, text),
+    plantState: (name: string, text: string) => plantRow(root, 'deliveries', name, text),
   };
 };
 const nameOf = (name: string) => SubscriptionName.read(name);
@@ -79,7 +79,7 @@ test("a deliverer's record that does not read is read with its words, so the sub
   plantState('odd', JSON.stringify({ of: { task: 'nemia', from: 0 }, cursor: -1, digest: [] }));
   const read = done(door.deliveries.read(nameOf('odd')));
   assert.ok(read !== null && 'unread' in read, JSON.stringify(read));
-  names(read.unread, deliveryKey('odd'), 'its cursor is -1');
+  names(read.unread, 'the delivery of odd', 'its cursor is -1');
 });
 
 /** The names `door` lists, and the words of each it left. */
@@ -88,7 +88,7 @@ const listing = (door: ReturnType<typeof store>['door']) => {
   return { listed: listed.map((s) => s.name), left };
 };
 
-test('a subscription that does not read is left out with its words, naming its key and its first wrong field; the others are listed', () => {
+test('a subscription that does not read is left out with its words, naming its name and its first wrong field; the others are listed', () => {
   const { door, plant } = store();
   done(door.subscriptions.put(nameOf('good'), SUB));
   plant('bad', JSON.stringify({ ...SUB, digestEvery: 0 }));
@@ -99,8 +99,8 @@ test('a subscription that does not read is left out with its words, naming its k
     left.map((l) => l.name),
     ['bad', 'torn'],
   );
-  names(left[0]?.words, subscriptionKey('bad'), 'its digestEvery is 0', 'nemia delete subscriptions/bad');
-  names(left[1]?.words, subscriptionKey('torn'), 'is not JSON');
+  names(left[0]?.words, 'the subscription bad', 'its digestEvery is 0', 'nemia delete subscriptions/bad');
+  names(left[1]?.words, 'the subscription torn', 'is not JSON');
 });
 
 test('a scope that names an agent round-trips', () => {
@@ -124,7 +124,7 @@ test('a record that holds the former wake key is converted on read, the record l
     ],
     left: [],
   });
-  assert.deepEqual(JSON.parse(recordText(root, subscriptionKey('former')) ?? ''), stored, 'the record is never rewritten');
+  assert.deepEqual(JSON.parse(rowDoc(root, 'subscriptions', 'former') ?? ''), stored, 'the record is never rewritten');
 });
 
 test('a wake word the table does not know is told beside the subscription, and the rest of its list still delivers', () => {
@@ -152,7 +152,7 @@ test('REFUSED: a record with no selector at all is left out with its words, neve
   assert.deepEqual(listed, [], 'not one of them is delivered');
   for (const [name, , why] of fixtures) {
     const words = left.find((l) => l.name === name)?.words;
-    names(words, subscriptionKey(name), why, `nemia delete subscriptions/${name} removes it`);
+    names(words, `the subscription ${name}`, why, `nemia delete subscriptions/${name} removes it`);
   }
 });
 

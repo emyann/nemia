@@ -8,18 +8,7 @@
  *
  * The store is the test's own, at `ROOT`, given as `ENV`.
  */
-import {
-  cardText,
-  cardTryKey,
-  emptyCards,
-  emptyRuns,
-  keysUnder,
-  listRuns,
-  plantRecord,
-  recordText,
-  runKey,
-  runRecord,
-} from '../testing.ts';
+import { cardText, emptyCards, emptyRuns, listRuns, plantRecord, recordText, runKey, runRecord, cardTryDoc, rowNames } from '../testing.ts';
 import { test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -246,7 +235,7 @@ test('a queued card whose start fails without a refusal — its `.worktreeinclud
     /^the place's open was not heard: open threw before it answered: ELOOP: too many symbolic links encountered, stat '.*\.worktreeinclude'\. Nothing was started: start it again$/,
     "a repository whose `.worktreeinclude` is a link to itself: the place's open cannot read it, and an open not heard is no refusal",
   );
-  const written = JSON.parse(recordText(ROOT, cardTryKey('odd-include-a1b2')) ?? '');
+  const written = JSON.parse(cardTryDoc(ROOT, 'odd-include-a1b2') ?? '');
   assert.deepEqual([written.refused, written.repo, written.why], [false, broken, first.queue.failed]);
   const listed = (await listedLines(b.e)).find((l) => l.startsWith('odd-include-a1b2'))!;
   assert.match(
@@ -286,7 +275,7 @@ test('a queued card whose start fails without a refusal — its `.worktreeinclud
     [true, []],
     'tried again, and nothing started behind it',
   );
-  assert.equal(JSON.parse(recordText(ROOT, cardTryKey('odd-include-a1b2')) ?? '').at, written.at, 'not written again');
+  assert.equal(JSON.parse(cardTryDoc(ROOT, 'odd-include-a1b2') ?? '').at, written.at, 'not written again');
 
   fs.rmSync(path.join(broken, '.worktreeinclude'));
   const cleared = await runWith(b.e, tickRun());
@@ -301,7 +290,7 @@ test('a queued card whose start fails without a refusal — its `.worktreeinclud
   );
   const behind = await runWith(b.e, tickRun());
   assert.deepEqual(
-    [behind.queue && 'run' in behind.queue && behind.queue.card, keysUnder(ROOT, '/registry/cardtries/')],
+    [behind.queue && 'run' in behind.queue && behind.queue.card, rowNames(ROOT, 'card_tries')],
     ['behind-c3d4', []],
     'and the pass after removes its try, then starts the card behind it',
   );

@@ -1,14 +1,15 @@
 /**
  * The Audit door: the one way a program records and reads the writes the api took. One entry for each request that wrote
- * (`AuditEventRecord`), kept by day at `/registry/auditevents/<YYYY-MM-DD>/<requestReceivedTimestamp>-<auditID>`, written by `create`
- * and never changed, and its old days swept by the tick (`auditSwept`, `audit.verb.ts`). An Effect service, `AuditDoor`, its default
+ * (`AuditEventRecord`), a row of the `audit_events` table (its day, when it arrived, its id and its user as columns, the entry itself as
+ * its `doc`), inserted once and never changed, and its old days deleted by the tick (`auditSwept`, `audit.verb.ts`). Its rows are plain: no
+ * revision, no change log, and so no `tableWrite` (`src/keyspace/tables.store.ts`), which would add a row to the log of `db/audit.db` for
+ * every request, a file nothing compacts and nothing watches. An Effect service, `AuditDoor`, its default
  * rooted (`rootedDoor`); a test gives it `auditDoorMemory()` (`memory.store.ts`), the same code over a keyspace in memory. No record
  * predates the door, so there is nothing to import. The programs over it are `audit.verb.ts`'s.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Context, Effect, Result, Schema } from 'effect';
-import { AUDITEVENTS_PREFIX } from '../runs/run-keys.ts';
 import { rootedDoor } from '../door/door.store.ts';
 import { keyspaceAt, type Keyspace } from '../keyspace/keyspace.store.ts';
 import type { Refusal } from '../refusal/refusal.ts';
@@ -20,11 +21,9 @@ export type AuditDoorShape = { readonly events: AuditEvents };
 /** The door's one group: the entries recorded. */
 type AuditEvents = {
   readonly record: (event: AuditEventRecord) => Effect.Effect<void, Refusal>;
-  readonly since: (day: string | null) => Effect.Effect<readonly AuditEventRecord[], Refusal>;
+  readonly since: (day: string | null, user: string | null) => Effect.Effect<readonly AuditEventRecord[], Refusal>;
   readonly removeDaysBefore: (day: string) => Effect.Effect<number, Refusal>;
 };
-
-const ROOT = AUDITEVENTS_PREFIX;
 
 /**
  * The file the entries are kept in, a keyspace of its own beside the store's (`db/audit.db`): a record of every write is itself written
@@ -32,9 +31,6 @@ const ROOT = AUDITEVENTS_PREFIX;
  * @param home The store's root folder.
  */
 const auditFile = (home: string) => path.join(home, 'db', 'audit.db');
-
-/** The day a key is kept under, `YYYY-MM-DD`. */
-const dayOf = (key: string) => key.slice(ROOT.length, ROOT.length + 10);
 
 /** The entry a text holds, or null where it does not read as one. */
 const readAs = (text: string) => {
@@ -52,29 +48,41 @@ export function auditRecords(open: Effect.Effect<Keyspace, Refusal>, held: Effec
     record: (event) =>
       Effect.gen(function* () {
         const keyspace = yield* open;
-        const key = `${ROOT}${event.requestReceivedTimestamp.slice(0, 10)}/${event.requestReceivedTimestamp}-${event.auditID}`;
         yield* keyspace
-          .within((tx) => tx.write(key, { verb: 'create', expected: null, value: JSON.stringify(event) }))
+          .within((tx) =>
+            tx.rows.run('INSERT OR IGNORE INTO audit_events (day, received_at, audit_id, username, doc) VALUES (?, ?, ?, ?, ?)', [
+              event.requestReceivedTimestamp.slice(0, 10),
+              event.requestReceivedTimestamp,
+              event.auditID,
+              event.user.username,
+              JSON.stringify(event),
+            ]),
+          )
           .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
       }),
-    since: (day) =>
+    since: (day, user) =>
       Effect.gen(function* () {
         const keyspace = yield* held;
         if (keyspace === undefined) return [];
-        const days = [...new Set((yield* keyspace.keys(ROOT)).map(dayOf))].filter((d) => day === null || d >= day);
-        const found = yield* Effect.forEach(days, (d) => keyspace.list(`${ROOT}${d}/`));
-        return found.flatMap(({ records }) => records.flatMap((r) => readAs(r.value) ?? []));
+        const rows = yield* keyspace.rows.all<{ readonly doc: string }>(
+          'SELECT doc FROM audit_events WHERE (? IS NULL OR day >= ?) AND (? IS NULL OR username = ?) ORDER BY received_at, audit_id',
+          [day, day, user, user],
+        );
+        return rows.flatMap((row) => readAs(row.doc) ?? []);
       }),
     removeDaysBefore: (day) =>
       Effect.gen(function* () {
         const keyspace = yield* held;
         if (keyspace === undefined) return 0;
-        const keys = (yield* keyspace.keys(ROOT)).filter((key) => dayOf(key) < day);
-        if (keys.length === 0) return 0;
-        yield* keyspace
-          .within((tx) => Effect.forEach(keys, (key) => tx.write(key, { verb: 'delete', expected: null, value: '' }), { discard: true }))
-          .pipe(Effect.catchTag('KeyRefused', () => Effect.void));
-        return keys.length;
+        return yield* keyspace
+          .within((tx) =>
+            Effect.gen(function* () {
+              const [counted] = yield* tx.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM audit_events WHERE day < ?', [day]);
+              yield* tx.rows.run('DELETE FROM audit_events WHERE day < ?', [day]);
+              return counted?.n ?? 0;
+            }),
+          )
+          .pipe(Effect.catchTag('KeyRefused', () => Effect.succeed(0)));
       }),
   } satisfies AuditEvents;
   return { events } satisfies AuditDoorShape;

@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { Effect } from 'effect';
 import type { AuditEventRecord } from './audit.model.ts';
 import { auditDoorMemory } from './memory.store.ts';
-import { AuditDoor } from './audit.store.ts';
+import { auditRecords, AuditDoor } from './audit.store.ts';
+import { keyspaceAt } from '../keyspace/keyspace.store.ts';
 import { auditRead, auditSwept } from './audit.verb.ts';
 
 const entry = (auditID: string, at: string, username = 'alice') =>
@@ -97,5 +98,25 @@ test('the sweep removes the days before the kept ones and keeps the boundary day
   assert.deepEqual(
     later.left.items.map((e) => e.auditID),
     ['d', 'c', 'b'],
+  );
+});
+
+test('an entry recorded twice is one row, and its table keeps no revision and no change log', async () => {
+  const ks = await Effect.runPromise(keyspaceAt(':memory:'));
+  const door = auditRecords(Effect.succeed(ks));
+  const head = await Effect.runPromise(ks.head);
+  await Effect.runPromise(door.events.record(THREE[0] ?? entry('x', '2026-12-01T10:00:00.000Z')));
+  await Effect.runPromise(door.events.record(THREE[0] ?? entry('x', '2026-12-01T10:00:00.000Z')));
+  const [counted] = await Effect.runPromise(ks.rows.all<{ readonly n: number }>('SELECT COUNT(*) AS n FROM audit_events', []));
+  assert.equal(counted?.n, 1);
+  assert.equal((await Effect.runPromise(ks.rows.all('SELECT revision FROM changes', []))).length, 0);
+  assert.equal(await Effect.runPromise(ks.head), head, 'the store moved no revision');
+});
+
+test('the read of a day and a user is answered by the rows, the entries of another user left out', async () => {
+  const mine = await on(Effect.flatMap(AuditDoor, (door) => door.events.since('2026-12-02', 'bob')));
+  assert.deepEqual(
+    mine.map((e) => e.auditID),
+    ['b'],
   );
 });

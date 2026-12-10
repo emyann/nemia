@@ -3,10 +3,10 @@
  * Effect service, `SubscriptionDoor`, whose methods take a subscription's name as `SubscriptionName` and answer an Effect failing with a
  * refusal.
  *
- * Each is a record of the keyspace (`src/keyspace/keyspace.store.ts`): a person's subscription at `/registry/subscriptions/<name>`, put
+ * Each is a row of a table of the keyspace (`src/keyspace/keyspace.store.ts`): a person's subscription in `subscriptions`, put
  * by `nemia apply -f subscription.yaml` and deleted by `nemia delete subscriptions/<name>`, stamped with when it was made
  * (`createdAt`), and the
- * deliverer's at `/registry/deliveries/<name>`, written and removed by the daemon alone, stamped with the subscription it is for. Its
+ * deliverer's in `deliveries`, written and removed by the daemon alone, stamped with the subscription it is for. Its
  * cursor is still a byte of the feed, until the feed's own records. The rooted door and the memory stand-in (`subscriptionDoorMemory`,
  * `memory.store.ts`, over a keyspace in memory) are both `subscriptionRecords` under `subscriptionDoorOver`, so each write is checked the
  * one way on both: a name as `SubscriptionName.OnCreate` checks it, a subscription as the model's `Subscription` with its task named, a
@@ -34,7 +34,8 @@ import { lineAsRead } from '../feed/index.ts';
 import { checked, fromThrow, rootedDoor } from '../door/door.store.ts';
 import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts';
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
-import type { KeyRefused, Keyspace } from '../keyspace/keyspace.store.ts';
+import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
+import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
 import { Delivery, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
 import { feedCursorRead } from '../feed/index.ts';
 import type { KeptDelivery, Subscription } from './subscription.ts';
@@ -154,21 +155,11 @@ export function subscriptionDoorOver(door: SubscriptionDoorShape) {
 /** What the deliverer's file ended on, beside the person's, before the keyspace. */
 const STATE = '.state.json';
 
-/** The keyspace's prefix of every subscription, and of every delivery. */
-export const SUBSCRIPTIONS_PREFIX = '/registry/subscriptions/';
-const DELIVERIES = '/registry/deliveries/';
-
 /**
- * The key of the subscription `name`'s record.
- * @param name The subscription's name.
+ * The prefix of the keys the daemon's loops wake on when a subscription or a delivery is written: where the rows of `subscriptions` and
+ * `deliveries` are published (`tableKeyOf`, `src/keyspace/keyspace.ts`).
  */
-export const subscriptionKey = (name: string) => `${SUBSCRIPTIONS_PREFIX}${name}`;
-
-/**
- * The key of the deliverer's record of the subscription `name`.
- * @param name The subscription's name.
- */
-export const deliveryKey = (name: string) => `${DELIVERIES}${name}`;
+export const SUBSCRIPTIONS_PREFIX = tableKeyOf('subscriptions', '', '');
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
 /**
@@ -283,7 +274,7 @@ const raced = (err: KeyRefused) =>
  * @param left Told the words of a record left out, or read by less than it asked for.
  */
 function listedOf(name: string, value: string, left: (words: string) => void) {
-  const where = `${SUBSCRIPTIONS_PREFIX}${name}`;
+  const where = name;
   const read = decoded(SubscriptionSchema, value);
   if ('error' in read) {
     left(`nemia: the subscription ${where} ${read.error}: it is not delivered (nemia delete subscriptions/${name} removes it).`);
@@ -310,7 +301,7 @@ function deliveryOf(name: string, value: string) {
   const read = decoded(DeliverySchema, value);
   if ('error' in read)
     return {
-      unread: `nemia: the delivery ${DELIVERIES}${name} ${read.error}: the subscription starts again from where it was asked for.`,
+      unread: `nemia: the delivery of ${name} ${read.error}: the subscription starts again from where it was asked for.`,
     } satisfies DeliveryRead;
   const { of, cursor, digest, since } = read.value;
   return {
@@ -335,7 +326,6 @@ export function subscriptionRecords(
   held: Effect.Effect<Keyspace | undefined, Refusal> = open,
   now: () => string = () => new Date().toISOString(),
 ) {
-  const nameOf = (key: string, prefix: string) => key.slice(prefix.length);
   return {
     subscriptions: {
       list: () =>
@@ -343,28 +333,25 @@ export function subscriptionRecords(
           const keyspace = yield* held;
           const left: Left[] = [];
           if (keyspace === undefined) return { listed: [], left };
-          const { records } = yield* keyspace.list(SUBSCRIPTIONS_PREFIX);
-          const listed = records.flatMap((record) => {
-            const name = nameOf(record.key, SUBSCRIPTIONS_PREFIX);
-            return listedOf(name, counted(record.value), (words) => left.push({ name, words }));
-          });
+          const listed = (yield* docRows(keyspace, 'subscriptions')).flatMap((row) =>
+            listedOf(row.name, counted(row.doc), (words) => left.push({ name: row.name, words })),
+          );
           return { listed, left };
         }),
       put: (name, subscription) =>
         Effect.gen(function* () {
           const keyspace = yield* open;
-          const value = JSON.stringify({ ...subscription, createdAt: now() });
+          const doc = JSON.stringify({ ...subscription, createdAt: now() });
           yield* keyspace
-            .write(`${SUBSCRIPTIONS_PREFIX}${name}`, { verb: 'create', expected: null, value })
+            .within((tx) => tx.put('subscriptions', { verb: 'create', namespace: '', name, expected: null, columns: { doc }, files: [] }))
             .pipe(Effect.mapError((err) => (err.refusal === 'exists' ? subscriptionTaken(name) : raced(err))));
         }),
       drop: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return yield* noSubscription(name);
-          yield* keyspace
-            .write(`${SUBSCRIPTIONS_PREFIX}${name}`, { verb: 'delete', expected: null, value: '' })
-            .pipe(Effect.mapError((err) => (err.refusal === 'missing' ? noSubscription(name) : raced(err))));
+          const dropped = yield* keyspace.within((tx) => dropDocRow(tx, 'subscriptions', name)).pipe(Effect.mapError(raced));
+          if (!dropped) return yield* noSubscription(name);
         }),
     },
     deliveries: {
@@ -372,39 +359,24 @@ export function subscriptionRecords(
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return [];
-          return (yield* keyspace.keys(DELIVERIES)).map((key) => nameOf(key, DELIVERIES));
+          return (yield* docRows(keyspace, 'deliveries')).map((row) => row.name);
         }),
       read: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
-          const record = keyspace === undefined ? undefined : yield* keyspace.get(`${DELIVERIES}${name}`);
-          return record === undefined ? null : deliveryOf(name, counted(record.value));
+          const row = keyspace === undefined ? undefined : yield* docRow(keyspace, 'deliveries', name);
+          return row === undefined ? null : deliveryOf(name, counted(row.doc));
         }),
       write: (name, delivery) =>
         Effect.gen(function* () {
           const keyspace = yield* open;
-          const key = `${DELIVERIES}${name}`;
-          const value = JSON.stringify(delivery);
-          yield* keyspace
-            .within((tx) =>
-              Effect.flatMap(tx.get(key), (there) =>
-                tx.write(key, { verb: there === undefined ? 'create' : 'update', expected: null, value }),
-              ),
-            )
-            .pipe(Effect.mapError(raced));
+          yield* keyspace.within((tx) => putDocRow(tx, 'deliveries', name, { doc: JSON.stringify(delivery) })).pipe(Effect.mapError(raced));
         }),
       drop: (name) =>
         Effect.gen(function* () {
           const keyspace = yield* held;
           if (keyspace === undefined) return;
-          const key = `${DELIVERIES}${name}`;
-          yield* keyspace
-            .within((tx) =>
-              Effect.flatMap(tx.get(key), (there) =>
-                there === undefined ? Effect.void : Effect.asVoid(tx.write(key, { verb: 'delete', expected: null, value: '' })),
-              ),
-            )
-            .pipe(Effect.mapError(raced));
+          yield* keyspace.within((tx) => dropDocRow(tx, 'deliveries', name)).pipe(Effect.mapError(raced));
         }),
     },
   } satisfies SubscriptionDoorShape;
@@ -442,15 +414,15 @@ export const SUBSCRIPTION_FILES: ImportKind = {
         return [
           {
             file,
-            key: `${delivery ? DELIVERIES : SUBSCRIPTIONS_PREFIX}${name}`,
+            row: { table: delivery ? ('deliveries' as const) : ('subscriptions' as const), namespace: '', name },
             aside: asideOf(home, file),
             read: (text: string) => {
               const json = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(text);
               if (Option.isNone(json)) return { unreadable: 'it is no JSON object' };
-              if (delivery) return { value: JSON.stringify(json.value) };
+              if (delivery) return { columns: { doc: JSON.stringify(json.value) } };
               const born = bornOf(file);
               const raw = json.value;
-              return { value: JSON.stringify(born === undefined || 'createdAt' in raw ? raw : { ...raw, createdAt: born }) };
+              return { columns: { doc: JSON.stringify(born === undefined || 'createdAt' in raw ? raw : { ...raw, createdAt: born }) } };
             },
           },
         ];

@@ -7,7 +7,11 @@
  */
 import { Effect } from 'effect';
 import type { Clause, Selectors } from '../watch/selector.ts';
+import type { TableName } from './keyspace.ts';
 import type { Cell, KeyTxn } from './keyspace.store.ts';
+
+/** The selectors of a list, as `labelled` takes them: the clauses of one all hold, and one selector of them does. */
+export type LabelSelectors = Selectors;
 
 /**
  * A row's labels replaced by `labels`, whole, in the transaction `tx`.
@@ -67,4 +71,37 @@ export const labelsWhere = (kind: string, row: string, selectors: Selectors) => 
     return `(${ands.join(' AND ')})`;
   });
   return { text: `(${ors.join(' OR ')})`, params };
+};
+
+/**
+ * A row's labels deleted, in the transaction `tx`.
+ * @param tx The transaction the row is deleted in.
+ * @param kind The kind of the row, as its labels are kept under.
+ * @param namespace The row's namespace.
+ * @param name The row's name.
+ */
+export const labelsDrop = (tx: KeyTxn, kind: string, namespace: string, name: string) =>
+  tx.rows.run('DELETE FROM labels WHERE kind = ? AND namespace = ? AND name = ?', [kind, namespace, name]);
+
+/**
+ * The names of the rows of `table` in the empty namespace whose labels `selectors` select (`labelsWhere`): every row where none is given.
+ * @param from The keyspace or the transaction read through.
+ * @param table The table of the kind.
+ * @param kind The kind of the rows, as its labels are kept under.
+ * @param selectors The selectors: the clauses of one all hold, and one selector of them does.
+ */
+export const labelled = (
+  from: { readonly rows: Pick<KeyTxn['rows'], 'all'> },
+  table: TableName,
+  kind: string,
+  selectors: LabelSelectors,
+) => {
+  const where = labelsWhere(kind, 't', selectors);
+  return Effect.map(
+    from.rows.all<{ readonly name: string }>(
+      `SELECT t.name FROM ${table} AS t WHERE t.namespace = '' AND ${where.text} ORDER BY t.name`,
+      where.params,
+    ),
+    (rows) => new Set(rows.map((row) => row.name)) as ReadonlySet<string>,
+  );
 };

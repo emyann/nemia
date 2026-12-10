@@ -51,6 +51,8 @@ import {
   Invalid as Refused,
   Missing,
   RECORD_PARTS,
+  Run,
+  type RunList,
   type RunApprove,
   type RunConditionWrite,
   type RunPrune,
@@ -58,6 +60,7 @@ import {
   type RunRetry,
   type RunSay,
   Unjudged,
+  type RunUnjudged,
   WriteFailed,
 } from 'objects';
 import type { Served } from '../layer.ts';
@@ -71,6 +74,7 @@ import { wantsTable } from './table.ts';
 import { decisionHandler } from '../decide/decide.ts';
 import { readsBounded } from './answer-bound.ts';
 import { partsOf } from './included.ts';
+import { fittedTo } from './fitted.ts';
 
 /**
  * `program` over the app's informer of each run's judgement (`Informer`, the package's), which the store's daemon's pass fills: what the
@@ -93,14 +97,41 @@ type ListQuery = {
 };
 
 /**
+ * Each run of `list` as the `Api` serves a `Run` (`fittedTo`): a run whose recorded status was written before a key the `Run` gained since
+ * is served with it null, and one that does not fit even so is left out of `items` and named in `unjudged` with where it does not fit,
+ * so one run's record never fails the page.
+ * @param list The page as the orchestrator read it off the runs' records.
+ */
+const fittedList = (list: RunList) => {
+  const items: RunList['items'][number][] = [];
+  const unfitted: RunUnjudged[] = [];
+  for (const item of list.items) {
+    const fitted = fittedTo(Run, item);
+    if ('fitted' in fitted) {
+      items.push(fitted.fitted);
+      continue;
+    }
+    const where = fitted.refused.map((place) => `${place.path.map(String).join('.')} (${place.expected})`).join(', ');
+    unfitted.push({
+      name: item.metadata.name,
+      ...(item.metadata.namespace === undefined ? {} : { namespace: item.metadata.namespace }),
+      error: `its recorded status does not read as this version serves a run, at ${where}: read the run alone, GET /api/namespaces/${item.metadata.namespace ?? 'default'}/runs/${item.metadata.name}, which judges it now`,
+      ...(list.metadata.counts === undefined || item.status.state === undefined ? {} : { state: item.status.state }),
+    });
+  }
+  const unjudged = [...(list.unjudged ?? []), ...unfitted];
+  return { ...list, items, ...(unjudged.length > 0 ? { unjudged } : {}) } satisfies RunList;
+};
+
+/**
  * A page of the runs of `namespace` (every run for none) the query asks for, `?selector=` read as `?labelSelector=`: a limit, a token or a
  * selector the package refuses is its `Invalid`, a 422. `?fieldSelector=status.state…` or `status.outcome…` asks the board's list by a
- * field (`runList`). Asked for a `Table` (`wantsTable`), the page's table (`runTable`), the orchestrator's columns and cells; never on a
- * watch, whose events carry the runs themselves.
+ * field (`runList`). Each run is served fitted to the `Run` (`fittedList`). Asked for a `Table` (`wantsTable`), the page's table
+ * (`runTable`), the orchestrator's columns and cells; never on a watch, whose events carry the runs themselves.
  */
 const page = (namespace: string | undefined, query: ListQuery) =>
   Effect.gen(function* () {
-    const listed = yield* answered((s) =>
+    const read = yield* answered((s) =>
       s.inRequest(
         runList({
           namespace,
@@ -111,6 +142,7 @@ const page = (namespace: string | undefined, query: ListQuery) =>
         }),
       ),
     );
+    const listed = fittedList(read);
     return query.watch !== 'true' && (yield* wantsTable) ? runTable(listed) : listed;
   });
 

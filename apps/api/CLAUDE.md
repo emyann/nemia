@@ -148,6 +148,14 @@ from the orchestrator; what it holds today below its layer is in `docs/architect
   (`jsonLengthPast`) before HttpApi encodes it, inside the endpoint's effect where no middleware reaches, and past the bound a 422 naming
   the read's narrowing keys (`objects`' `READS`). `test/bounded.test.ts` reads every GET of the `Api` at a bound of 1 and names one that
   answers; `test/paged.test.ts` holds every `page` read to `LIST_PAGE`.
+- **A 500 says its cause beside its request line** (`causesKept` and `causesSaid`, `src/objects/serve.ts`): the `Api`'s handler is
+  built with an Effect `ErrorReporter` that keeps what each request failed or died of, and the mount logs it at Error, its stack whole,
+  where the answer is a 500. Effect reports a refusal too, so a 4xx says nothing more. The handler's own logger stays off
+  (`disableLogger`): `saidRequest` says the request.
+- **A run of a list is served fitted to `Run`** (`fittedTo`, `src/objects/fitted.ts`): a finished run's recorded status is never written
+  again, so a key `Run` gained since is missing from it. A missing key the `Run` takes null for is served null; a record that does not
+  fit even so is named under `unjudged`, never a 500 of the page. A key added to `Run` that is not nullable leaves every run recorded
+  before it under `unjudged`.
 - **A request body is decoded by its endpoint's Schema** and refused 400 with the `field` it stopped at (`decodeRefused` in
   `src/objects/serve.ts`): no schema message reaches a response. A new key goes into the Schema in `objects`, with a test that makes it refuse.
 - **A server-side `Table`** (Kubernetes' `Accept: application/json;as=Table;g=meta.k8s.io;v=v1`, `TABLE_ACCEPT`) is answered where an

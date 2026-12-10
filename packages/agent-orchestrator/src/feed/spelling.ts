@@ -3,19 +3,15 @@
  * Written in what tsverify reads (no regular expression, no recursion), so that its purity is checked from this source. Pure.
  */
 
-/** The character code of `0`, and of `9`: the decimal digits lie between them. */
-const ZERO = 48;
-const NINE = 57;
+/** The decimal digits, in order: a digit's value is its place here. */
+const DIGITS = '0123456789';
 
 /**
  * Whether every character of `text` is a decimal digit.
  * @param text The word to look through.
  */
 export const digitsOnly = (text: string) => {
-  for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    if (code < ZERO || code > NINE) return false;
-  }
+  for (let i = 0; i < text.length; i++) if (!DIGITS.includes(text.charAt(i))) return false;
   return true;
 };
 
@@ -25,7 +21,7 @@ export const digitsOnly = (text: string) => {
  */
 export const valueOf = (digits: string) => {
   let value = 0;
-  for (let i = 0; i < digits.length; i++) value = value * 10 + (digits.charCodeAt(i) - ZERO);
+  for (let i = 0; i < digits.length; i++) value = value * 10 + DIGITS.indexOf(digits.charAt(i));
   return value;
 };
 

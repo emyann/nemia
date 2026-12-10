@@ -4,7 +4,16 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { grantOfferFor, grantOfferOf, grantsOf, placesOf, type HeldBinding, type HeldRole, type UngrantedCall } from '../src/lib/roles.ts';
+import {
+  grantOfferFor,
+  grantOfferOf,
+  grantsOf,
+  placesOf,
+  ungrantedOrder,
+  type HeldBinding,
+  type HeldRole,
+  type UngrantedCall,
+} from '../src/lib/roles.ts';
 
 const role = (name: string, namespace: string | null) =>
   ({
@@ -73,4 +82,22 @@ test('a call a binding to the group of every caller covers is read as granted, w
   assert.deepEqual(grantOfferFor(health, grants, places), { kind: 'granted', role: grants[0]?.role });
   assert.equal(grantOfferOf(health, grants, places).kind, 'create');
   assert.equal(grantOfferFor(call, grants, places).kind, 'create');
+});
+
+const row = (verb: 'get' | 'list' | 'create', resource: string, count: number) =>
+  ({
+    subject: { kind: 'Agent', name: 'critic' },
+    factory: null,
+    workflow: null,
+    step: null,
+    request: { verb, resource, subresource: null, factory: null, command: null },
+    count,
+  }) satisfies Parameters<typeof ungrantedOrder>[0];
+
+test('the calls no role granted are drawn most made first, then by the words of the call', () => {
+  const rows = [row('list', 'runs', 1), row('get', 'runs', 3), row('create', 'cards', 1)];
+  assert.deepEqual(
+    rows.sort(ungrantedOrder).map((r) => `${r.request.verb} ${r.request.resource}`),
+    ['get runs', 'create cards', 'list runs'],
+  );
 });

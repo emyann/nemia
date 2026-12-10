@@ -802,6 +802,8 @@ export const KINDS = [
   'Skill',
   'Template',
   'Program',
+  'UngrantedCall',
+  'User',
   'Subscription',
   'Event',
   'Proposal',

@@ -35,7 +35,6 @@ import { DEFAULT_HARNESS, declarationOf } from '../harness/harness.ts';
 import { bareSkillOf } from '../keys/index.ts';
 import type { SeriesMemo } from '../series/series.ts';
 import { seriesHealth } from '../series/series.store.ts';
-import { ungrantedOf } from '../role/ungranted.verb.ts';
 import { dayOf, factsOf, keysOf, statsOf, type RunFact, type StatsQuery, type TryFact } from './stats.ts';
 import { frozenOf, type RunFrozen } from './marks.ts';
 import { deniedCallsOf, filesTouchedOf, skillsLoadedOf, skillsOfferedOf } from './discipline.ts';
@@ -254,11 +253,7 @@ const statsOver = Effect.fnUntraced(function* (query: StatsQuery, now: Date, { s
     );
   }
   const taken = selectors.length ? (((run: string) => ids.has(run)) satisfies (run: string) => boolean) : undefined;
-  const ungranted = yield* ungrantedOf.pipe(
-    Effect.map((kept) => kept.map((one) => one.record)),
-    Effect.orElseSucceed(() => []),
-  );
-  return statsOf(facts, query, now, unreadable, (from, to) => seriesHealth(home, from, to, series), taken, ungranted);
+  return statsOf(facts, query, now, unreadable, (from, to) => seriesHealth(home, from, to, series), taken);
 });
 
 /**

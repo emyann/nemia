@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Stats } from 'objects';
+import type { UngrantedRow } from 'objects';
 import { Body, Button, Cell, Column, Label, Row, Table, TableBody, TableHeader } from '@/components/ui/ds';
 import { cn } from '@/components/ui/ds/utils';
 import { CutFrame, FRAMED_ROW, FRAMED_TABLE, TableAtCut, TextLink } from '@/components/look';
@@ -25,7 +25,7 @@ import { subjectWords } from './RoleBindings';
 const HEAD = 'uppercase';
 
 /** One row of the calls no role granted. */
-type CallRow = Stats['ungranted'][number];
+type CallRow = UngrantedRow;
 
 /** The offer of a new role and its binding. */
 type Create = Extract<GrantOffer, { kind: 'create' }>;

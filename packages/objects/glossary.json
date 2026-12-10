@@ -429,6 +429,16 @@
       }
     },
     {
+      "term": "UngrantedCall",
+      "meaning": "one kind of call no role granted, counted by its caller, place and call, listed at `GET /api/ungrantedcalls` and read by `nemia get ungrantedcalls`; only where the roles are read (`UngrantedCall`, `packages/objects/src/ungranted.ts`).",
+      "type": "UngrantedCall"
+    },
+    {
+      "term": "User",
+      "meaning": "a name a standing token signs in or a binding names, listed with its tokens and its roles at `GET /api/users`; no record of a user is kept (`User`, `packages/objects/src/user.ts`).",
+      "type": "User"
+    },
+    {
       "term": "Event request",
       "meaning": "the call an Ungranted Event is of: who made it, its verb, resource, sub-resource, name, factory and command word (`EventRequest`, `packages/objects/src/event.ts`).",
       "type": "EventRequest"

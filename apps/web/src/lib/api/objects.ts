@@ -66,6 +66,7 @@ import {
   RoleBinding,
   RoleBindingList,
   RoleList,
+  UngrantedCallList,
   type RoleBindingSpec,
   type ClusterRoleBindingSpec,
   type RoleSpec,
@@ -937,6 +938,18 @@ export const proposals = {
 const CATALOG_WRITTEN = 'The catalog may be changed: read the catalogs again before writing one again.';
 /** What a write of a role or a binding may have done, and what to look at before writing again. */
 const ROLE_WRITTEN = 'Roles and bindings may be changed: read them again before writing one again.';
+
+/** The calls no role granted, counted by caller, place and call: the backlog the Roles page offers a grant from. */
+export const ungrantedCalls = {
+  /** Every call no role granted, every page. */
+  listAll: () =>
+    everyPage((asked) => call((c) => c.ungrantedcalls.listAll({ query: asked }).pipe(Effect.flatMap(listed)), read(UngrantedCallList))),
+  /** The calls no role granted whose request reached the factory `namespace`, every page. */
+  list: (namespace: string) =>
+    everyPage((asked) =>
+      call((c) => c.ungrantedcalls.list({ params: { namespace }, query: asked }).pipe(Effect.flatMap(listed)), read(UngrantedCallList)),
+    ),
+};
 
 /** A factory's Roles, each written whole by a caller that holds every rule in it. */
 export const roles = {

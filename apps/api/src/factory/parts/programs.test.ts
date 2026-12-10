@@ -49,7 +49,7 @@ test('a program whose task is held back by a ceiling reads Waiting with why, nev
     listed.items.map((p) => [p.metadata.name, p.status?.phase]),
     [['ci-writer', 'Waiting']],
   );
-  standIn().plantWait(spec.id, undefined);
+  standIn().settle(spec.id, 'working');
   const running = await served();
   assert.equal(running.status?.phase, 'Running');
   assert.equal(running.status?.message, undefined);

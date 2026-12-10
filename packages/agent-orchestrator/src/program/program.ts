@@ -123,5 +123,9 @@ export type ConditionWriter = {
  */
 export const writerOfIn = (programs: readonly ProgramStanding[]) => (condition: string) => {
   const found = programs.find((p) => p.writes.includes(condition));
-  return (found === undefined ? null : { program: found.name, phase: found.phase, message: found.message }) satisfies ConditionWriter;
+  return (
+    found === undefined
+      ? null
+      : { program: found.name, phase: found.phase, ...(found.message === undefined ? {} : { message: found.message }) }
+  ) satisfies ConditionWriter;
 };

@@ -9,7 +9,7 @@
  *
  * Each pass, woken by a line of the factory's runs' watch (`follow.ts`) or every 30 s at the latest (`WF_CI_WATCH_SECONDS`), it lists
  * the factory's runs not finished (`nemia get runs --field-selector
- * status.state!=finished`), and for each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`):
+ * status.state!=finished`, the same set the watch follows), and for each step that is checking and waits on one of the conditions it asks `conditionDue` (`ci-write.ts`):
  * the condition is read only once every check before it has passed on this try, so a write never speaks of a head the step's checks have
  * not proved (`push` proves the pull request's head is the step's commit), and never while its session runs. Only then does it read GitHub
  * (`gh`, in the step's workspace) and act on what `headWrite` or `mergeWrite` decide: write `True`; write `False`; write `Unknown` with

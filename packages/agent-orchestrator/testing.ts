@@ -1131,7 +1131,7 @@ export const cardNames = (root: string) =>
  * @param filedAt When it was filed, as an ISO time.
  */
 export const plantCard = (root: string, name: string, text: string, filedAt = new Date().toISOString()) =>
-  void Effect.runSync(
+  Effect.runSync(
     keyspaceNow(root).within((tx) =>
       Effect.andThen(
         putDocRow(tx, 'cards', name, { filed_at: filedAt, doc: JSON.stringify({ text, filedAt }) }),
@@ -1192,7 +1192,7 @@ export const rowNames = (root: string, table: TableName) => {
  * @param name The card's name.
  */
 export const dropCard = (root: string, name: string) =>
-  void Effect.runSync(keyspaceNow(root).within((tx) => Effect.andThen(dropDocRow(tx, 'cards', name), cardUnindexed(tx, name))));
+  Effect.runSync(keyspaceNow(root).within((tx) => Effect.andThen(dropDocRow(tx, 'cards', name), cardUnindexed(tx, name))));
 
 /**
  * The tick's try of the card `name` of the store `root`, as the Card door holds it: raw, or undefined where there is none.

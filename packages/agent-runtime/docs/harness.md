@@ -789,6 +789,20 @@ The CLI reference documents it (<https://code.claude.com/docs/en/cli-reference>,
 `third_party`. The SDK's own reads do not answer it: `Query.accountInfo()` needs a query, so a session started, and has no
 `loggedIn`. Whether a claude.ai login whose refresh fails reads `loggedIn: false` is unmeasured.
 
+## An account sign-in through the SDK
+
+How the board signs Claude Code in to a person's subscription (`harness/claude/login.ts`). Read off `sdk.mjs` 0.3.337 and the bundled Claude Code
+2.1.337, **not measured with a real account**: the first real sign-in on a server is the measurement.
+
+- `query()`'s object has three methods `sdk.d.ts` does not declare: `claudeAuthenticate(loginWithClaudeAi)`, answering `{ manualUrl, automaticUrl }`;
+  `claudeOAuthCallback(authorizationCode, state)`; and `claudeOAuthWaitForCompletion()`, answering once the sign-in is stored. They are typed in
+  one place (`ClaudeLoginSdk`) and `test/claude-login-sdk.test.ts` fails, naming the method, where the installed SDK has dropped one.
+- The board shows `manualUrl`, which ends on claude.ai showing a code; `automaticUrl` sends the browser to a localhost port only the server
+  reaches. The bundled CLI splits a pasted code at its first `#` into code and state.
+- Claude Code reads `CLAUDE_CODE_OAUTH_TOKEN` before a stored sign-in (code.claude.com/docs/en/authentication, *Authentication precedence*), so
+  the session runs without it and the orchestrator takes a kept token away once the sign-in connects.
+- A claude.ai sign-in ends on a date `claude auth status` shows; using Claude Code does not extend it.
+
 ## A memory limit, held by a scope
 
 Not Claude Code's own, but the host every harness runs on: what a scope of systemd's user manager does to a limited task's process

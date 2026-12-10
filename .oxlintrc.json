@@ -105,7 +105,6 @@
       "error",
       {
         "allow": {
-          "apps/api/src/gauges/feed.test.ts": 1,
           "apps/api/test/harness.test.ts": 1,
           "apps/api/test/main.test.ts": 1,
           "apps/web/test/api.test.ts": 1,

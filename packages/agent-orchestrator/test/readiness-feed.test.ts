@@ -13,10 +13,11 @@ import { Effect } from 'effect';
 import type { ReadinessPiece } from 'objects';
 import { scratch } from 'test-kit/scratch';
 import { staged, story } from './story.ts';
-import { tickRun, runWith, readFeed } from '../src/runner.ts';
+import { tickRun, runWith } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { main } from '../src/cli/main.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = scratch('wf-readiness-feed-');
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

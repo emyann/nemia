@@ -34,7 +34,7 @@ test('a subscription in the store is listed and read as an object; DELETE still 
   assert.equal(one.status, 200);
   const news = Schema.decodeUnknownSync(Subscription)(await one.json());
   assert.deepEqual(news.spec, { task: 'watcher', selectors: ['reason=Failed'], digestEvery: 15 });
-  assert.deepEqual(news.status, { from: 0, cursor: 0, pending: 0 }, 'nothing delivered yet: the deliverer is at its start');
+  assert.deepEqual(news.status, { from: '0', cursor: '0', pending: 0 }, 'nothing delivered yet: the deliverer is at its start');
   assert.equal(news.metadata.namespace, undefined, 'a subscription is in no namespace');
   const gone = await app.request('/api/subscriptions/news', { method: 'DELETE', headers: BOARD });
   assert.deepEqual(await gone.json(), { name: 'news' });

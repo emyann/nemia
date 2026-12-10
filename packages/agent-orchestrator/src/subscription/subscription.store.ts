@@ -36,7 +36,8 @@ import { Conflict, Invalid, Missing, type Refusal } from '../refusal/refusal.ts'
 import { asideOf, kindKeyspace, kindKeyspaceHeld, type ImportKind } from '../keyspace/import.store.ts';
 import { tableKeyOf, type KeyRefused, type Keyspace } from '../keyspace/keyspace.store.ts';
 import { docRow, docRows, dropDocRow, putDocRow } from '../keyspace/rows.store.ts';
-import { Delivery, FeedCursor, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
+import { Delivery, Subscription as SubscriptionModel, SubscriptionName } from '../feed/feed.model.ts';
+import { feedCursorRead } from '../feed/index.ts';
 import type { KeptDelivery, Subscription } from './subscription.ts';
 import { selectorsOfWake } from './former-wake.ts';
 import { SELECTOR_FORM, selectorsRefusal } from '../watch/selector.ts';
@@ -94,18 +95,25 @@ export const noSubscription = (name: string) =>
 /** A name a subscription or a delivery is written under, as `SubscriptionName.OnCreate` checks it. */
 const nameChecked = checked(SubscriptionName.OnCreate, (name: string) => `a subscription under ${JSON.stringify(name)}`);
 
-/** A subscription put: the model's, its task named and its news from a byte of the feed from 0. */
+/** A cursor text a write carries: one the feed's codec reads as a row (`feedCursorRead`), as the writers hand out. */
+const CursorText = Schema.String.check(
+  Schema.makeFilter(
+    (text: string) => feedCursorRead(text, Number.MAX_SAFE_INTEGER).kind === 'at' || 'is no cursor a read of the feed printed',
+  ),
+);
+
+/** A subscription put: the model's, its task named and its news from a row of the feed. */
 const SubscriptionPut = Schema.Struct({
   ...SubscriptionModel.fields,
   task: Schema.String.check(Schema.isNonEmpty()),
-  from: FeedCursor.OnCreate,
+  from: CursorText,
 });
 
-/** A delivery written: the model's, its cursors from 0. */
+/** A delivery written: the model's, its cursors texts of the feed's rows. */
 const DeliveryWrite = Schema.Struct({
   ...Delivery.fields,
-  of: Schema.Struct({ task: Schema.String, from: FeedCursor.OnCreate }),
-  cursor: FeedCursor.OnCreate,
+  of: Schema.Struct({ task: Schema.String, from: CursorText }),
+  cursor: CursorText,
 });
 
 /** The selectors of a subscription put, as the feed's grammar takes them: a record holding one it refuses is never delivered. */
@@ -154,7 +162,11 @@ const STATE = '.state.json';
 export const SUBSCRIPTIONS_PREFIX = tableKeyOf('subscriptions', '', '');
 
 const Rest = [Schema.Record(Schema.String, Schema.Unknown)] as const;
-const Bytes = Schema.Natural;
+/**
+ * A cursor as a record holds it: the text of `feedCursorText`, or the whole number of bytes a store of before the table wrote
+ * (read as its decimal text, which the codec answers expired).
+ */
+const Cursor = Schema.Union([Schema.String.check(Schema.isNonEmpty()), Schema.Natural]);
 
 /** A word of a subscription's file that is text and not empty: a selector as a person typed it, or a wake word a former nemia wrote. */
 const Word = Schema.String.check(Schema.isNonEmpty());
@@ -171,7 +183,7 @@ const SubscriptionSchema = Schema.StructWithRest(
     selectors: Schema.optionalKey(Schema.Array(Word).check(Schema.isNonEmpty())),
     wake: Schema.optionalKey(Schema.Array(Word)),
     digestEvery: Schema.Finite.check(Schema.isGreaterThan(0)),
-    from: Bytes,
+    from: Cursor,
     scope: Schema.optionalKey(Schema.Struct({ agent: Schema.String })),
     createdAt: Schema.optionalKey(Schema.String),
   }),
@@ -187,8 +199,8 @@ const InstantSchema = Schema.Struct({
 /** The deliverer's file as it writes it. */
 const DeliverySchema = Schema.StructWithRest(
   Schema.Struct({
-    of: Schema.Struct({ task: Schema.String, from: Bytes }),
-    cursor: Bytes,
+    of: Schema.Struct({ task: Schema.String, from: Cursor }),
+    cursor: Cursor,
     digest: Schema.Array(FeedLineSchema),
     since: Schema.optionalKey(InstantSchema),
   }),
@@ -274,7 +286,7 @@ function listedOf(name: string, value: string, left: (words: string) => void) {
   return [
     {
       name,
-      subscription: { task, selectors, digestEvery, from, ...(scope ? { scope: { agent: scope.agent } } : {}) },
+      subscription: { task, selectors, digestEvery, from: String(from), ...(scope ? { scope: { agent: scope.agent } } : {}) },
       ...(createdAt !== undefined ? { born: createdAt } : {}),
     } satisfies Listed,
   ];
@@ -293,7 +305,12 @@ function deliveryOf(name: string, value: string) {
     } satisfies DeliveryRead;
   const { of, cursor, digest, since } = read.value;
   return {
-    kept: { of: { task: of.task, from: of.from }, cursor, digest: digest.map(lineAsRead), ...(since ? { since } : {}) },
+    kept: {
+      of: { task: of.task, from: String(of.from) },
+      cursor: String(cursor),
+      digest: digest.map(lineAsRead),
+      ...(since ? { since } : {}),
+    },
   } satisfies DeliveryRead;
 }
 

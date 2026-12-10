@@ -18,8 +18,8 @@
  * package's `watchChanges`. A BOOKMARK is sent every `BOOKMARK_EVERY`.
  *
  * Level-triggered: a watch keeps nothing between connections. A revision compacted away under a watch, a read again that is no 2xx or a
- * feed truncated under the reader ends the stream, and the reader opens it again. A watch of the Event lists asked a `resourceVersion`
- * (`watchStartOf`) is sent no state and follows the feed from that byte. The feed's reader is held in the stream's scope, which the
+ * stream ends, and the reader opens it again. A watch of the Event lists asked a `resourceVersion`
+ * (`watchStartOf`) is sent no state and follows the feed from that cursor. The feed's reader is held in the stream's scope, which the
  * request's abort interrupts, and let go with it.
  */
 import { type Context as RequestContext } from 'hono';
@@ -29,8 +29,9 @@ import {
   BOOKMARK_EVERY,
   cardHeld,
   runHeld,
-  feedCursorRefusal,
-  feedSize,
+  FeedDoor,
+  feedCursorRead,
+  feedCursorText,
   followFeed,
   kindHead,
   kindReplay,
@@ -44,7 +45,6 @@ import {
 import { API_VERSION, AnyObjectList, LIST_PAGE, TABLE_ACCEPT, type WatchedObject, watchEventOf } from 'objects';
 import { acceptsTable } from '../objects/table.ts';
 import { type ApiEnv, Beats } from '../layer.ts';
-import { StoreRoot } from '../store.ts';
 import type { WatchStartOf } from '../../contracts/watch-start.contract.ts';
 
 /** The least time between two reads again of a watched list, however many feed lines arrive. */
@@ -91,7 +91,8 @@ const refusalOf = (c: RequestContext<ApiEnv>) => {
 
 /**
  * Where a watch starts, from the `resourceVersion` its query asks (`asked`), whether its list follows the feed (`follows`) and the number
- * the asked word reads as (`version`, `versionAsked`): the list's state whole where none is asked, the feed from that byte for a list that
+ * the asked word reads as (`version`, `versionAsked`): the list's state whole where none is asked, the feed from that cursor, as
+ * asked, for a list that
  * follows it, the keyspace after that revision for any other, or refused before anything is read (`watch-start.contract.ts`).
  * @param asked The resourceVersion the query asks, or undefined where it asks none.
  * @param follows Whether the list follows the feed.
@@ -100,12 +101,13 @@ const refusalOf = (c: RequestContext<ApiEnv>) => {
  */
 export const watchStartOf: WatchStartOf = (asked, follows, version) => {
   if (asked === undefined || asked === '') return { kind: 'state' };
+  if (follows) return { kind: 'from', cursor: asked };
   if (version === undefined) return { kind: 'refused', reason: 'not-a-version' };
-  return follows ? { kind: 'from', cursor: version } : { kind: 'since', revision: version };
+  return { kind: 'since', revision: version };
 };
 
 /**
- * A version as an event's `resourceVersion` writes it, a byte of the feed or a revision of the keyspace: a decimal with no sign and no
+ * A version as a revision of the keyspace writes it: a decimal with no sign and no
  * leading zero, else none.
  * @param text The resourceVersion as asked, or undefined where none is.
  */
@@ -165,9 +167,15 @@ async function readAll(list: Listed, c: RequestContext<ApiEnv>, url: URL, page: 
  */
 export const frameOf = (event: typeof WatchEvent.Type) => ({ data: JSON.stringify(Schema.encodeSync(WatchEvent)(event)) });
 
-/** The BOOKMARK of a list of `kind` read at feed byte `at`. */
-const bookmarkOf = (kind: string, at: number) =>
-  frameOf({ type: 'BOOKMARK', object: { apiVersion: API_VERSION, kind, metadata: { resourceVersion: String(at) } } });
+/** The BOOKMARK of a list of `kind` read at `version`: a revision of the keyspace, or the cursor of a row of the feed. */
+const bookmarkOf = (kind: string, version: string) =>
+  frameOf({ type: 'BOOKMARK', object: { apiVersion: API_VERSION, kind, metadata: { resourceVersion: version } } });
+
+/** The BOOKMARK of a list of `kind` read at the feed's row `id`. */
+const feedBookmarkOf = (kind: string, id: number) => bookmarkOf(kind, feedCursorText(id));
+
+/** The id of the feed's last row, read on the app's runtime. */
+const feedEnd = (c: RequestContext<ApiEnv>) => c.var.runtime.runPromise(Effect.flatMap(FeedDoor, (door) => door.lines.end()));
 
 /** A read again that the list refused, which ends the stream. */
 class ListRefused extends Data.TaggedError('ListRefused')<{ readonly status: number }> {}
@@ -180,8 +188,8 @@ const changedFrames = (sent: Read, now: Read) =>
   });
 
 /**
- * What a list that follows the feed rather than reading itself again hands its watch (`follow`): for each line from byte `from`, the
- * object it makes of the list's, if any, and the byte after it, read on the feed's `beat`. The Event lists' (feed-objects/events-watch.ts).
+ * What a list that follows the feed rather than reading itself again hands its watch (`follow`): for each line from the row `from`, the
+ * object it makes of the list's, if any, and the id of its row, read on the feed's `beat`. The Event lists' (feed-objects/events-watch.ts).
  */
 export type Follow = (
   c: RequestContext<ApiEnv>,
@@ -197,7 +205,7 @@ const startRefusal = (asked: string) =>
 const notResumable = (asked: string) =>
   `this list is read again on each change and keeps no old versions yet, so its watch takes no resourceVersion (${JSON.stringify(asked)}): send it again without resourceVersion, and the state is sent whole`;
 
-/** The kind and the empty state of a list a watch follows from a byte, read off a first page of one (its refusal answered as it is). */
+/** The kind and the empty state of a list a watch follows from a row, read off a first page of one (its refusal answered as it is). */
 async function firstPage(list: Listed, c: RequestContext<ApiEnv>, url: URL, at: number) {
   const asked = new URL(url);
   asked.searchParams.delete('resourceVersion');
@@ -210,7 +218,7 @@ async function firstPage(list: Listed, c: RequestContext<ApiEnv>, url: URL, at: 
 
 /**
  * Where a watch of `list` starts and what it holds there (`watchStartOf`): the state read whole, or a list that follows the feed's first
- * page from the byte asked; or the answer that refuses it before any stream (400, 410, or the list's own).
+ * page from the cursor asked; or the answer that refuses it before any stream (400, 410, or the list's own).
  */
 async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolean) {
   const resourceVersion = c.req.query('resourceVersion');
@@ -219,19 +227,30 @@ async function openedAt(c: RequestContext<ApiEnv>, list: Listed, follows: boolea
   if (start.kind === 'since') return c.json({ error: notResumable(resourceVersion ?? '') }, 400);
   const url = new URL(c.req.url);
   url.searchParams.delete('watch');
-  const home = await c.var.runtime.runPromise(StoreRoot);
+  const end = await feedEnd(c);
+  let from: number | undefined;
   if (start.kind === 'from') {
-    const expired = feedCursorRefusal(home, start.cursor);
-    if (expired !== undefined)
+    const read = feedCursorRead(start.cursor, end);
+    if (read.kind === 'refused')
       return c.json(
-        { error: `resourceVersion ${start.cursor} cannot be read on: ${expired}. Watch again without resourceVersion for the state whole` },
+        {
+          error: `resourceVersion ${JSON.stringify(start.cursor)} is no cursor of the feed: send the resourceVersion of the last event or BOOKMARK a watch sent, or of a list, as it is`,
+        },
+        400,
+      );
+    if (read.kind === 'expired')
+      return c.json(
+        {
+          error: `resourceVersion ${JSON.stringify(start.cursor)} is of a feed that is gone (the feed moved, or the store was rebuilt): watch again without resourceVersion for the state whole`,
+        },
         410,
       );
+    from = read.id;
   }
   const page = await c.var.runtime.runPromise(WatchPage);
-  const initial = start.kind === 'from' ? await firstPage(list, c, url, start.cursor) : await readAll(list, c, url, page, feedSize(home));
+  const initial = from !== undefined ? await firstPage(list, c, url, from) : await readAll(list, c, url, page, end);
   if (initial instanceof Response) return initial;
-  return { start, initial, home, url, page, end: feedSize(home) };
+  return { start, initial, url, page, end };
 }
 
 /** How often a watch from a revision reads the keyspace's head for a change, where the app's `Beats.feed` gives none. */
@@ -411,7 +430,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
     const write = (frame: { data: string }) => Effect.promise(() => stream.writeSSE(frame));
     const state = { at: opened.at };
     for (const data of opened.frames) await stream.writeSSE({ data });
-    await stream.writeSSE(bookmarkOf(kind, opened.at));
+    await stream.writeSSE(bookmarkOf(kind, String(opened.at)));
     const watched = Effect.gen(function* () {
       const beats = yield* Beats;
       const again = Effect.gen(function* () {
@@ -431,7 +450,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
       );
       const bookmarks = Stream.tick(BOOKMARK_EVERY).pipe(
         Stream.drop(1),
-        Stream.map(() => bookmarkOf(kind, state.at)),
+        Stream.map(() => bookmarkOf(kind, String(state.at))),
       );
       return yield* Stream.merge(changes, bookmarks, { haltStrategy: 'left' }).pipe(
         Stream.runForEach((frame) => (frame === null ? Effect.void : write(frame))),
@@ -448,7 +467,7 @@ async function revisionWatch(c: RequestContext<ApiEnv>, list: Listed, kind: Watc
 async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: Follow | undefined) {
   const opened = await openedAt(c, list, follow !== undefined);
   if (opened instanceof Response) return opened;
-  const { start, initial, home, url, page, end } = opened;
+  const { start, initial, url, page, end } = opened;
   return streamSSE(c, async (stream: SSEStreamingApi) => {
     const gone = new AbortController();
     stream.onAbort(() => gone.abort());
@@ -457,12 +476,12 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
     const state = { sent: initial, at: initial.at };
     if (start.kind === 'state') {
       for (const object of initial.objects.values()) await stream.writeSSE(frameOf({ type: 'ADDED', object }));
-      await stream.writeSSE(bookmarkOf(initial.kind, initial.at));
+      await stream.writeSSE(feedBookmarkOf(initial.kind, initial.at));
     }
     const caughtUp = { due: start.kind === 'from' && initial.at < end };
-    if (start.kind === 'from' && !caughtUp.due) await stream.writeSSE(bookmarkOf(initial.kind, initial.at));
+    if (start.kind === 'from' && !caughtUp.due) await stream.writeSSE(feedBookmarkOf(initial.kind, initial.at));
     const again = Effect.gen(function* () {
-      const now = yield* Effect.promise(() => readAll(list, c, url, page, feedSize(home)));
+      const now = yield* Effect.promise(() => feedEnd(c).then((now) => readAll(list, c, url, page, now)));
       if (now instanceof Response) return yield* new ListRefused({ status: now.status });
       const frames = changedFrames(state.sent, now);
       state.sent = now;
@@ -498,7 +517,7 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
                   }
                   if (caughtUp.due && after >= end) {
                     caughtUp.due = false;
-                    yield* write(bookmarkOf(initial.kind, after));
+                    yield* write(feedBookmarkOf(initial.kind, after));
                   }
                   return null;
                 }),
@@ -506,7 +525,7 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
             );
       const bookmarks = Stream.tick(BOOKMARK_EVERY).pipe(
         Stream.drop(1),
-        Stream.map(() => bookmarkOf(state.sent.kind, state.at)),
+        Stream.map(() => feedBookmarkOf(state.sent.kind, state.at)),
       );
       return yield* Stream.merge(reads, bookmarks, { haltStrategy: 'left' }).pipe(
         Stream.runForEach((frame) => (frame === null ? Effect.void : write(frame))),
@@ -521,8 +540,9 @@ async function readAgainWatch(c: RequestContext<ApiEnv>, list: Listed, follow: F
  * `watch`, or `limit` or `continue` beside it, refused 400 `{ error }` before anything is read. Given `follow`, a list whose objects are
  * the feed's own lines: after the initial state each line the list keeps is sent ADDED as it is followed, once, and the list is never
  * read again. A `resourceVersion` asked is read by
- * `watchStartOf`: of a list that follows the feed, the watch starts at that byte and sends no state (a byte the feed cannot be read from,
- * inside a line or past its end, refused 410, Kubernetes' expired one; the list's own refusals answered from a first page of one); of
+ * `watchStartOf`: of a list that follows the feed, the watch starts at that cursor and sends no state (a cursor of the feed of
+ * before or past its end, refused 410, Kubernetes' expired one,
+ * and a word that is no cursor 400; the list's own refusals answered from a first page of one); of
  * a kind the keyspace watches, a revision (`revisionWatch`: 410 past the compaction window, 400 past the head); of any other list, or a
  * word that is no number, refused 400. Such a watch sends a BOOKMARK once it has sent every line written before it
  * opened (at once where none was), as the initial state's BOOKMARK ends what a reader was sent of what was there already: a reader

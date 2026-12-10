@@ -12,6 +12,7 @@ import { Effect, Schema } from 'effect';
 import { SubscriptionWrite } from 'objects';
 import type { Handled } from '../command/entry.verb.ts';
 import { FeedDoor } from '../feed/feed.store.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { Conflict, Invalid, Missing } from '../refusal/refusal.ts';
 import { EngineService, asked, type TaskView } from '../runtime-client.ts';
 import { SubscriptionDoor } from './subscription.store.ts';
@@ -111,7 +112,7 @@ const subscribe = Effect.fn('subscribe')(function* (input: SubscribeInput) {
     task,
     selectors,
     digestEvery,
-    from: (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0,
+    from: feedCursorText(yield* (yield* FeedDoor).lines.end()),
     ...(agent === undefined ? {} : { scope: { agent } }),
   };
   yield* (yield* SubscriptionDoor).subscriptions.put(SubscriptionName.read(name), subscription);

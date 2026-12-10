@@ -312,7 +312,7 @@ test('nemia pause --now without --yes shows what it would cut and writes nothing
 test('nemia wait --for 1s prints the cursor to wait again from', async () => {
   const said = await store.nemia(['wait', '--for', '1s']);
   assert.equal(said.code, 0, said.err);
-  assert.match(said.out, /^cursor: \d+$/m);
+  assert.match(said.out, /^cursor: f\d+$/m);
 });
 
 /** A laptop with no store of its own, its scratch home and config, the start off. */

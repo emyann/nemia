@@ -13,7 +13,9 @@
  * `pointersHold` once `keyspaceWrite` wrote it, in the same transaction, so a record never points to a key that is not live, and a key a
  * live record points to is never deleted (`KeyRefused`, `dangling` and `referenced`, naming the key at fault in `pointer`).
  *
- * Beside Kine's table the file holds the tables of the kinds that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
+ * Beside Kine's table the file holds the workflow feed (`feed`, one row a line, and `feed_imports`, the digests of the files
+ * imported into it: the Feed door's, `src/feed/feed.store.ts`; it is no kind and moves no revision), and the tables of the kinds
+ * that have moved out of it (`tables.store.ts`: `files`, `proposals`, `runs`,
  * `card_claims`, `run_forgetting`, `cards`, `card_tries`, `subscriptions`, `deliveries` and `catalogs`, with `proposal_objects` and
  * `card_files` hanging from them, each row
  * written by one shared write in the transaction of the keyspace), on the one revision counter of the store (`store_revision`: the head,
@@ -224,6 +226,17 @@ export const KEYSPACE_MIGRATIONS = {
   '0008_runs': RUNS_MIGRATION,
   '0009_tries': TRIES_MIGRATION,
   '0010_cards': CARDS_MIGRATION,
+  '0011_feed': Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`CREATE TABLE feed (id INTEGER PRIMARY KEY AUTOINCREMENT, line TEXT NOT NULL)`;
+    yield* sql`CREATE TABLE feed_imports
+(
+	digest TEXT PRIMARY KEY,
+	lines INTEGER NOT NULL,
+	skipped INTEGER NOT NULL,
+	at TEXT NOT NULL
+)`;
+  }),
 } satisfies Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>>;
 
 /** The highest migration the code knows: the id of the last of `KEYSPACE_MIGRATIONS`. */

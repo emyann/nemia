@@ -70,6 +70,19 @@ describe('a harness declaration gives two needs, each fix of its kind', () => {
       commands: { 'tool-sign-in': ['tool login', 'tool make-token && nemia tool-token set'] },
     },
     {
+      name: 'a harness whose login fix is an account sign-in gives it kind signs-in, beside the typed token fix',
+      declarations: {
+        tool: declared(
+          needsWith([
+            { command: 'tool login', message: 'sign in from the page', account: true },
+            { command: 'tool make-token', message: 'make a token', typed: true },
+          ]),
+        ),
+      },
+      needs: ['tool', 'tool-sign-in'],
+      kinds: { tool: [undefined, 'removes'], 'tool-sign-in': ['signs-in', 'typed'] },
+    },
+    {
       name: 'a command harness, which declares no needs, gives none',
       declarations: { command: declared() },
       needs: [],

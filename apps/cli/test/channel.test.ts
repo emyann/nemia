@@ -22,7 +22,8 @@ import path from 'node:path';
 import { Client, type JSONRPCMessage, ReadBuffer, serializeMessage, type Transport } from '@modelcontextprotocol/client';
 import { scratch } from 'test-kit/scratch';
 import { Effect, Layer, Logger } from 'effect';
-import { emitFeed, type FeedWords, freshFeedMemo, StoreRoot } from 'agent-orchestrator';
+import { emitFeed, feedCursorText, type FeedLine, type FeedWords, StoreRoot } from 'agent-orchestrator';
+import { appendFeed, emptyFeed, feedEnd, freshMemo } from 'agent-orchestrator/testing';
 import { credentialKeptNow } from 'agent-orchestrator/testing';
 import { ambient } from './ambient.ts';
 import { skippedRead } from '../src/watch/channel.ts';
@@ -43,14 +44,13 @@ let stores = 0;
 function storeOf() {
   const root = path.join(SCRATCH, `store-${++stores}`);
   fs.mkdirSync(root);
-  const memo = freshFeedMemo();
+  const memo = freshMemo();
   const pass = (runs: Record<string, FeedWords>) =>
     Effect.runPromise(
       emitFeed(new Map(Object.entries(runs)), { memo }).pipe(Effect.provide(Layer.merge(Logger.layer([]), StoreRoot.layer(root)))),
     );
-  const feed = path.join(root, 'feed.jsonl');
-  const size = () => fs.statSync(feed).size;
-  const linesAfter = (from: number) => fs.readFileSync(feed).subarray(from).toString('utf8').split('\n').filter(Boolean).length;
+  const size = () => feedCursorText(feedEnd(root));
+  const linesAfter = (from: string) => feedEnd(root) - Number(from.slice(1));
   return { root, pass, size, linesAfter };
 }
 
@@ -194,7 +194,7 @@ async function channel(t: TestContext, root: string, args: readonly string[], en
 const events = (notices: readonly Notice[]) => notices.filter((n) => n.meta.resource_version !== undefined);
 
 /** Waits until the channel says on stderr it opened its watch from `at`. */
-const followingFrom = (c: { said: ReturnType<typeof child>['said'] }, at: number) =>
+const followingFrom = (c: { said: ReturnType<typeof child>['said'] }, at: string) =>
   c.said((_out, err) => new RegExp(`from resourceVersion ${at}\\b`).test(err) || undefined);
 
 test('the channel declares claude/channel and no tools, and its instructions name the attributes', async (t) => {
@@ -221,7 +221,9 @@ test('started with no cursor file, a line written after the start arrives as one
   await store.pass({ 'r-1': stepAt('awaiting approval', 'approve it: nemia approve r-1 plan') });
   const [first] = await c.got((all) => (events(all).length > 0 ? events(all) : undefined));
   const credential = fs.readFileSync(path.join(store.root, 'credential'), 'utf8').trim();
-  const asked = await fetch(`${api.url}/api/events/${before}`, { headers: { authorization: `Bearer ${credential}` } });
+  const asked = await fetch(`${api.url}/api/events/${feedCursorText(Number(before.slice(1)) + 1)}`, {
+    headers: { authorization: `Bearer ${credential}` },
+  });
   const event = (await asked.json()) as {
     message: string;
     reason: string;
@@ -233,7 +235,7 @@ test('started with no cursor file, a line written after the start arrives as one
   assert.equal(first?.meta.involved_name, event.involved.name);
   assert.equal(first?.meta.resource_version, event.metadata.resourceVersion, 'the cursor just after the line');
   assert.ok(
-    events(c.notices).every((n) => Number(n.meta.resource_version) > before),
+    events(c.notices).every((n) => Number(n.meta.resource_version.slice(1)) > Number(before.slice(1))),
     'no line written before the start',
   );
   assert.ok(
@@ -273,8 +275,8 @@ test('with --cursor-file, a channel killed and started again delivers the lines 
   await store.pass({ 'r-1': stepAt('succeeded') });
   assert.ok(store.size() > down, 'lines written while it was down');
   const second = await channel(t, store.root, ['--cursor-file', file]);
-  await second.got((all) => events(all).some((n) => Number(n.meta.resource_version) === store.size()) || undefined);
-  const said = [...events(first.notices), ...events(second.notices)].map((n) => Number(n.meta.resource_version));
+  await second.got((all) => events(all).some((n) => n.meta.resource_version === store.size()) || undefined);
+  const said = [...events(first.notices), ...events(second.notices)].map((n) => Number(n.meta.resource_version.slice(1)));
   assert.equal(said.length, store.linesAfter(start), 'every line written since the first start');
   assert.deepEqual(
     said,
@@ -302,11 +304,11 @@ test('resumed past the cap, one notice with the count in place of the lines, the
     return n.length > 0 ? n : undefined;
   });
   assert.equal(notice?.meta.skipped, String(skipped), 'the count of the lines skipped');
-  assert.equal(notice?.meta.after, String(saved), 'the cursor they start after');
+  assert.equal(notice?.meta.after, saved, 'the cursor they start after');
   assert.ok((notice?.content ?? '').includes(skippedRead({ selectors: [] }, String(saved), 'local')), 'the command that prints them');
   assert.equal(events(c.notices).length, 0, 'none of the skipped lines');
   await store.pass({ 'r-1': stepAt('succeeded'), 'r-2': stepAt('running'), 'r-3': stepAt('running') });
-  await c.got((all) => events(all).some((n) => Number(n.meta.resource_version) === store.size()) || undefined);
+  await c.got((all) => events(all).some((n) => n.meta.resource_version === store.size()) || undefined);
   assert.equal(c.notices.filter((x) => x.meta.skipped !== undefined).length, 1, 'one notice');
 });
 
@@ -315,12 +317,12 @@ test("a cursor file past the feed's end starts from now, with one notice that li
   await store.pass({ 'r-1': stepAt('running') });
   await apiOver(t, store.root);
   const file = path.join(store.root, 'cursor');
-  fs.writeFileSync(file, `${store.size() + 1000}\n`);
+  fs.writeFileSync(file, `${feedCursorText(feedEnd(store.root) + 1000)}\n`);
   const c = await channel(t, store.root, ['--cursor-file', file]);
   await c.got((all) => all.some((n) => n.meta.notice === 'missed') || undefined);
   await followingFrom(c, store.size());
   await store.pass({ 'r-1': stepAt('succeeded') });
-  await c.got((all) => events(all).some((n) => Number(n.meta.resource_version) === store.size()) || undefined);
+  await c.got((all) => events(all).some((n) => n.meta.resource_version === store.size()) || undefined);
   assert.equal(c.notices.filter((n) => n.meta.notice === 'missed').length, 1, 'said once');
   c.proc.kill('SIGTERM');
   await c.ended;
@@ -342,7 +344,7 @@ test(
     await store.pass({ 'r-1': stepAt('succeeded') });
     api = await apiOver(t, store.root);
     await c.got((all) => all.some((n) => n.meta.notice === 'up') || undefined);
-    await c.got((all) => events(all).some((n) => Number(n.meta.resource_version) === store.size()) || undefined);
+    await c.got((all) => events(all).some((n) => n.meta.resource_version === store.size()) || undefined);
     assert.deepEqual(
       c.notices.filter((n) => n.meta.notice === 'down' || n.meta.notice === 'up').map((n) => n.meta.notice),
       ['down', 'up'],
@@ -356,7 +358,7 @@ test(
 );
 
 /** A daemon's line written at `at`, as a daemon's start appends it to the feed, in the shape the feed reads back. */
-const daemonLine = (at: string) => `${JSON.stringify({ at, daemon: 4242, word: 'daemon started' })}\n`;
+const daemonLine = (at: string) => ({ at, daemon: 4242, word: 'daemon started' }) as FeedLine;
 
 test('a DaemonStarted written while the api was down is said on the `up` with its time, though the selector takes no daemon line', async (t) => {
   const store = storeOf();
@@ -368,7 +370,7 @@ test('a DaemonStarted written while the api was down is said on the `up` with it
   await api.ended;
   await c.got((all) => all.some((n) => n.meta.notice === 'down') || undefined);
   const at = '2026-11-27T02:40:00.000Z';
-  fs.appendFileSync(path.join(store.root, 'feed.jsonl'), daemonLine(at));
+  appendFeed(store.root, [daemonLine(at)]);
   await store.pass({ 'r-1': teamCore('r-1', stepAt('succeeded')) });
   api = await apiOver(t, store.root);
   const up = await c.got((all) => all.find((n) => n.meta.notice === 'up'));
@@ -387,8 +389,9 @@ test('a cursor the replaced feed cannot be read from while the api was down ends
   api.proc.kill('SIGTERM');
   await api.ended;
   await c.got((all) => all.some((n) => n.meta.notice === 'down') || undefined);
-  fs.writeFileSync(path.join(store.root, 'feed.jsonl'), daemonLine('2026-11-27T02:40:00.000Z'));
-  assert.ok(store.size() < held, 'the replaced feed ends before the cursor the channel holds');
+  emptyFeed(store.root);
+  appendFeed(store.root, [daemonLine('2026-11-27T02:40:00.000Z')]);
+  assert.ok(feedEnd(store.root) < Number(held.slice(1)), 'the replaced feed ends before the cursor the channel holds');
   api = await apiOver(t, store.root);
   await c.got((all) => all.some((n) => n.meta.notice === 'missed') || undefined);
   const up = await c.got((all) => all.find((n) => n.meta.notice === 'up'));

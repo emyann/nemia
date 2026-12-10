@@ -27,7 +27,7 @@ import { testPlace } from '../../place/memory/index.ts';
 import { eachTest, runGiven } from '../../test/placed.ts';
 import { collector, seriesOf } from '../../test/collector.ts';
 import { story } from 'test-kit/checkpoints';
-import { beat, daemonFile, daemonStanding, lastCeilings, procStartOf, readFeed } from '../runner.ts';
+import { beat, daemonFile, daemonStanding, lastCeilings, procStartOf } from '../runner.ts';
 import {
   heldServes,
   servesOnStore,
@@ -46,7 +46,7 @@ import { main as cli } from '../cli/main.ts';
 import { askedQuota, DAEMON_SERIES, holdUrl, up } from './up.verb.ts';
 import { telemetryLayer } from '../telemetry/telemetry.store.ts';
 import { dropSubscription, putSubscription } from '../subscription/subscription.store.ts';
-import { feedFile, feedSize } from '../feed/feed.store.ts';
+import { feedCursorText } from '../feed/index.ts';
 import { Invalid } from '../refusal/refusal.ts';
 import { readStoreFloor, storeFile, writeStoreFloor } from '../release/archive.store.ts';
 import { STORE_READABLE_FROM } from '../release/floor.ts';
@@ -54,6 +54,7 @@ import type { Env } from '../config/config.store.ts';
 import { told } from '../../test/typed.ts';
 import { daemonLine } from './daemon.ts';
 import type { RunsListed } from '../list/list.ts';
+import { appendFeed, emptyFeed, feedEnd, readFeed } from '../../test/feed-sync.ts';
 
 const ROOT = scratch('wf-daemon-');
 const ENV: Env = { ...process.env, WF_ROOT: ROOT, WF_VERIFY_REST: '1', WF_MAX_RUNS: undefined, WF_MAX_CONCURRENT: undefined };
@@ -1134,7 +1135,7 @@ test('the daemon names on the lease what its hold serves, and names none when it
 
 test('`up` writes the feed a daemon started line once it holds the store, before it serves: the first, then one saying when the last stopped', async () => {
   clear();
-  fs.rmSync(path.join(ROOT, 'feed.jsonl'), { force: true });
+  emptyFeed(ROOT);
   const daemonLines = () => readFeed(ROOT, 0).lines.filter((l) => 'daemon' in l);
   const started: Array<ReturnType<typeof daemonLines>[number] | undefined> = [];
   const serving = Effect.sync(() => started.push(daemonLines().at(-1)));
@@ -1344,9 +1345,9 @@ test('the daemon delivers the subscriptions: a wake line written to the feed is 
     task: 'nemia',
     selectors: ['reason=AwaitingApproval'],
     digestEvery: 60,
-    from: feedSize(ROOT),
+    from: feedCursorText(feedEnd(ROOT)),
   });
-  fs.appendFileSync(feedFile(ROOT), `${JSON.stringify({ at: at(0), run: 'r-1', step: 'plan', word: 'awaiting approval' })}\n`);
+  appendFeed(ROOT, [{ at: at(0), run: 'r-1', step: 'plan', word: 'awaiting approval' }]);
   const told: string[] = [];
   const e = engineOf((n) => {
     if (told.length || n > 2000) throw STOP;

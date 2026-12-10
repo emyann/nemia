@@ -35,7 +35,7 @@
     },
     {
       "term": "Delivery",
-      "meaning": "where the deliverer is with a subscription: the byte of the feed it has delivered or folded every line before, the routine lines folded and not yet said, and the subscription it was written for; kept beside the subscription's file and checked by the model's `Delivery` on every write.",
+      "meaning": "where the deliverer is with a subscription: the cursor of the feed it has delivered or folded every line before (text, as a read printed it), the routine lines folded and not yet said, and the subscription it was written for; kept beside the subscription's file and checked by the model's `Delivery` on every write.",
       "type": "Delivery"
     },
     {
@@ -54,12 +54,12 @@
     },
     {
       "term": "Feed cursor",
-      "meaning": "a byte offset of complete lines of the feed, from 0: where a read, or a subscription's news, starts.",
+      "meaning": "the id of a row of the feed, from 0: where a read, or a subscription's news, starts; handed to a reader as opaque text (`f<id>`).",
       "type": "FeedCursor"
     },
     {
       "term": "Feed door",
-      "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `read`, `cursorRefusal`, `append`), append-only; the files at the store's root a program is given, or a test's memory stand-in that keeps the lines as their bytes. It refuses a cursor at no line's boundary and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
+      "meaning": "the one way the feed is read and appended to: `FeedDoor`, one group `lines` (`end`, `read`, `append`), append-only; the `feed` table of the keyspace at the store's root a program is given, or a test's memory stand-in over a keyspace in memory. It refuses a cursor that is no row id and a line the model's `FeedLine` refuses, writing nothing of that append. The fold a pass reads it by is its caller's (`emitFeed`), never the layer's.",
       "type": "FeedDoorShape"
     },
     {

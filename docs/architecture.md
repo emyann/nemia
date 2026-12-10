@@ -328,8 +328,9 @@ the two groups over those programs, reading the caller off the request, the undo
 '<json>'`, `--undo <proposal>`, which calls the undo, `--title <line>`, `--body <text>`, `--at run-end`) and `nemia proposals approve|decline` (`apps/cli/src/objects/propose.ts`). The board
 shows none of it yet: a person approves by the CLI or the api.
 
-**The caller is the session token's to say** (`src/token/`). The orchestrator mints a random token for each try it files, and one for
-Nemia's keeper session, hands it to the session as `WF_SESSION_TOKEN`, and keeps only its sha-256 as the name of its record
+**The caller is the session token's to say** (`src/token/`). The orchestrator mints a token for each try it files, and one for
+Nemia's keeper session, derived from the store's session key and the task's id, which the engine gives the session as `WF_SESSION_TOKEN`
+at each spawn (the task names the secret, and no journal or feed line holds the token), and keeps only its sha-256 as the name of its record
 (the record `/registry/tokens/<digest>`: the agent, factory, run, step and attempt, and the engine's task). The client sends it as
 `Authorization: Bearer <token>` whenever the variable is set. Who calls is pure (`callerOf`, `src/token/token.ts`,
 `contracts/session-caller.contract.ts`), judged afresh on every request by `sessionCaller` (`src/token/caller.verb.ts`): **no request

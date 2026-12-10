@@ -154,6 +154,7 @@ export { detachedOps, STALE_MS } from './harness/detached/detached.ts';
 export type { HarnessSpec } from './harness/detached/detached.ts';
 export { remoteOps } from './a2a/index.ts';
 export type { Credentials, MissingCredential, RemoteAgent } from './a2a/index.ts';
+export type { Secrets } from './harness/secret-env.ts';
 /**
  * What a holder serves on its own port, as `hold()` answers it (`Served`), and the holder a viewer's engine is given by its
  * served card (`HolderAgent`, `EngineOptions.holder`).

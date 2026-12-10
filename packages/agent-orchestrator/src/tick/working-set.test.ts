@@ -11,6 +11,7 @@
  * it is said and lets a session go. On one test place for the file. A file of its own, since a step reads the store at `ROOT`, given as
  * `ENV`.
  */
+import { secretsStandIn } from '../../test/promised.ts';
 import {
   emptyRuns,
   listRuns,
@@ -133,7 +134,7 @@ const engine = () => {
     });
   const ops = { ...asyncOps(runner), release };
   const harnesses = { claude: ops, codex: ops, check: ops };
-  const on = (at: string) => plainEngine(Engine.layer({ root: at, harnesses, defaultHarness: 'claude' }));
+  const on = (at: string) => plainEngine(Engine.layer({ secrets: secretsStandIn, root: at, harnesses, defaultHarness: 'claude' }));
   const e = on(root);
   const begun = async (name: string) => {
     const [, task, attempt] = /^ae\/(.+)\/(\d+)$/.exec(name)!;

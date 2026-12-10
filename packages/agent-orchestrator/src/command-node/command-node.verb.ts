@@ -18,7 +18,7 @@ import type { Closeout } from '../closeout/index.ts';
 import { artifactsDir } from '../record/record.store.ts';
 import { frozenDir } from '../record/places.store.ts';
 import { checkCloseout, writeCheckCloseout } from '../check/check.store.ts';
-import { SESSION_TOKEN } from '../filed/filed.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { sessionTokenFor } from '../token/token.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { COMMAND_ANSWER_FILE, isCommandNode } from './command-node.ts';
@@ -78,8 +78,8 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
       }),
       ...(parent === undefined ? {} : { WF_PARENT_ARTIFACTS: path.resolve(artifactsDir(home, run, parent)) }),
       WF_ANSWER: answer,
-      [SESSION_TOKEN]: yield* sessionTokenFor(run, step, taskId, tryOf(run, step.name)),
     };
+    yield* sessionTokenFor(run, step, taskId, tryOf(run, step.name));
     yield* asked(
       'file',
       e.file({
@@ -89,7 +89,13 @@ export const fileCommand = Effect.fn('fileCommand')(function* (f: CommandFiling,
         brief: step.run,
         cwd: workspace,
         deadlineSeconds: step.deadlineSeconds ?? CHECK_DEADLINE_SECONDS,
-        config: { command: ['sh', '-c', step.run], env, niceness: CHECK_NICENESS, terminationMessagePath: answer },
+        config: {
+          command: ['sh', '-c', step.run],
+          env,
+          secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
+          niceness: CHECK_NICENESS,
+          terminationMessagePath: answer,
+        },
       }),
     );
   }

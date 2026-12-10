@@ -21,7 +21,7 @@ import { listedAt } from '../factory/door/factories.store.ts';
 import { StoreRoot } from '../config/root.store.ts';
 import { EngineService, asked, type Engine } from '../runtime-client.ts';
 import { TokenDoor } from '../token/token.store.ts';
-import { SESSION_TOKEN } from '../filed/filed.ts';
+import { SESSION_SECRET, SESSION_TOKEN } from '../filed/filed.ts';
 import { needsEnv } from '../needs/needs.verb.ts';
 import { ownBin } from '../nemia/nemia.store.ts';
 import { CARRIED_FOLDER } from '../step/step.ts';
@@ -86,14 +86,14 @@ export const declaredPrograms = (listing: readonly FactoryListing[]) =>
 /**
  * A program's task as the engine is asked to file it: the program harness, long-lived, its line run by the shell in the factory's tree,
  * its stdout and stderr one stream, the tools folder and the daemon's own bin first on its path, the factory's name and carried files
- * and its session token in its environment, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a session's defaults.
+ * and its session token named as a secret the engine gives it, and the memory a program asks (`PROGRAM_RESOURCES`) in place of a
+ * session's defaults.
  * @param d The program, as `declaredPrograms` gives it.
- * @param token The program's session token, minted as it is filed.
  * @param home The store's root folder.
  */
-const programSpec = (d: Declared, token: string, home: string) => {
+const programSpec = (d: Declared, home: string) => {
   const bin = ownBin();
-  const base = { ...process.env, ...(bin === undefined ? {} : { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}` }) };
+  const base = { PATH: bin === undefined ? process.env.PATH : `${bin}${path.delimiter}${process.env.PATH ?? ''}` };
   return {
     id: d.id,
     harness: PROGRAM_HARNESS,
@@ -103,10 +103,8 @@ const programSpec = (d: Declared, token: string, home: string) => {
     resources: PROGRAM_RESOURCES,
     config: {
       command: ['sh', '-c', `exec 2>&1\n${d.program.run}`],
-      env: {
-        ...needsEnv(home, base, { factory: d.factory, carriedFiles: path.join(d.tree, 'workflows', CARRIED_FOLDER) }),
-        [SESSION_TOKEN]: token,
-      },
+      env: needsEnv(home, base, { factory: d.factory, carriedFiles: path.join(d.tree, 'workflows', CARRIED_FOLDER) }),
+      secretEnv: { [SESSION_TOKEN]: SESSION_SECRET },
     },
   } satisfies Parameters<Engine['file']>[0];
 };
@@ -172,7 +170,10 @@ export const programsBeat = Effect.fn('programsBeat')(function* (declared: reado
   ]);
   for (const id of due.file) {
     const d = declared.find((one) => one.id === id);
-    if (d !== undefined) yield* asked('file', e.file(programSpec(d, yield* programToken(d), home)));
+    if (d !== undefined) {
+      yield* programToken(d);
+      yield* asked('file', e.file(programSpec(d, home)));
+    }
   }
   for (const h of held.filter((one) => one.settled && declared.some((d) => d.id === one.id)))
     yield* Effect.logWarning(programDownMessage(h.id));

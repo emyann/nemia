@@ -37,7 +37,8 @@ export type { HandedRunFolders } from '../../contracts/handed-folders.contract.t
  * at `t.workflowFiles` and of its carried files at `t.carriedFiles`, each read-only (`workflowMounts`); the key left out with none, the
  * MCP servers its sessions load, its factory's record first and the checkout's `.mcp.json` for the rest (`serversOf`), the step's files
  * directory and the run's copies of its workflow folder and its carried files, the run's labels and the try's session token in its
- * session's environment (`stepFilesEnv`), over the variables the step passes through to a harness that reads them from the task's
+ * session's environment (`stepFilesEnv`) and named as the secret its token is (`secretEnv`), over the variables the step passes through
+ * to a harness that reads them from the task's
  * (`own.env`), never under them, and the harness's own arguments (`own`) last, a step's settings given its factory's harness
  * settings beneath its own (`ownWith`), and the pictures it is shown in its first message (`t.pictures`). Where the run froze a home and
  * the step's harness adds a writable folder (`startOf`), its session
@@ -90,10 +91,12 @@ export const filedConfig = <Own extends object>(
     /** What the filing found on disk of where the session starts (`StartFound`): absent for a run that froze no home. */
     start?: StartFound;
     /**
-     * The session's token, minted for this try as it is filed (`stepToken`, token.store.ts) and handed as `SESSION_TOKEN`: absent where
-     * nothing is filed — a check of the config a try or a start would file — and the variable left out.
+     * Whether a token was minted for this try as it is filed (`stepToken`, token.store.ts): the task then names it as the secret
+     * `SESSION_SECRET` for `SESSION_TOKEN`, which the engine gives at each spawn. Absent where nothing is filed — a check of the config a
+     * try
+     * or a start would file — and the variable left out.
      */
-    sessionToken?: string;
+    sessionToken?: true;
     /**
      * The pictures the step is shown in its first message (`picturesFiled`), each a file and its media type: given only to a first step
      * filed a session of its own on a harness that shows pictures, and the key left out otherwise.
@@ -117,11 +120,12 @@ export const filedConfig = <Own extends object>(
     ...serversOf(step, t.servers),
     ...placed.servedFrom,
     ...folderOf(step, t.harnessFolderFor),
-    ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, t.sessionToken, {
+    ...stepFilesEnv(step, t.runArtifacts, { workflowFiles: t.workflowFiles, carriedFiles: t.carriedFiles }, run.labels, {
       ...passedEnv,
       ...placed.env,
       ...owned.env,
     }),
+    ...(t.sessionToken ? { secretEnv: { [SESSION_TOKEN]: SESSION_SECRET } } : {}),
     ...(t.pictures?.length ? { pictures: t.pictures.map((p) => ({ ...p })) } : {}),
     ...ownRest,
   };
@@ -435,23 +439,29 @@ export const RUN_LABELS = 'WF_LABELS';
 
 /**
  * The variable a step's session finds its session token in: minted for its try as it is filed, kept by the store only as a digest
- * (`token.store.ts`), and presented to the api as `Authorization: Bearer <token>`, which knows the session's agent, factory, run and step
+ * (`token.store.ts`), given to the session by the engine at each spawn as a secret and never written into its task, and presented to the
+ * api as `Authorization: Bearer <token>`, which knows the session's agent, factory, run and step
  * by it while the try is the step's live one (`sessionCaller`, token/caller.verb.ts), as a Kubernetes bound ServiceAccount token is
  * mounted into its Pod.
  */
 export const SESSION_TOKEN = 'WF_SESSION_TOKEN';
 
 /**
+ * The name the engine knows a session's token by: what a task's `secretEnv` names for `SESSION_TOKEN`, which the store answers
+ * (`sessionSecrets`).
+ */
+export const SESSION_SECRET = 'session-token';
+
+/**
  * A step's session's own environment: its files directory under `runArtifacts` as `STEP_FILES`, the run's copy of its workflow folder
  * as `WORKFLOW_FILES` and of its carried files as `CARRIED_FILES`, each where the record names one (`copies`), the run's labels as
- * `RUN_LABELS`, and its session token as `SESSION_TOKEN` where one was minted (`sessionToken`).
+ * `RUN_LABELS`.
  */
 const stepFilesEnv = (
   step: Pick<StepSpec, 'name'>,
   runArtifacts: string,
   copies: { workflowFiles: string | undefined; carriedFiles: string | undefined },
   labels: Run['labels'],
-  sessionToken: string | undefined,
   more: Record<string, string> = {},
 ) =>
   ({
@@ -461,7 +471,6 @@ const stepFilesEnv = (
       ...(copies.workflowFiles === undefined ? {} : { [WORKFLOW_FILES]: copies.workflowFiles }),
       ...(copies.carriedFiles === undefined ? {} : { [CARRIED_FILES]: copies.carriedFiles }),
       [RUN_LABELS]: JSON.stringify(labels ?? {}),
-      ...(sessionToken === undefined ? {} : { [SESSION_TOKEN]: sessionToken }),
     },
   }) satisfies { env: Record<string, string> } as { env: Record<string, string> };
 

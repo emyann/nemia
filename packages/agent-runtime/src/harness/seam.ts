@@ -76,6 +76,12 @@ export type SpawnRequest = {
    * Absent: no server has one.
    */
   mcpTokenFiles?: Readonly<Record<string, string>>;
+  /**
+   * The values of the secrets the task names in `config.secretEnv`, by variable: set by an engine at each spawn (`secreted`,
+   * `secret-env.ts`), never on `config`, which is journalled. A harness lays them in the session's process and writes them nowhere.
+   * Absent: the task names none.
+   */
+  secretEnv?: Readonly<Record<string, string>>;
 };
 
 /**

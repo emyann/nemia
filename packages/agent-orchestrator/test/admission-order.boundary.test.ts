@@ -6,6 +6,7 @@
  * The test's store is its own, at `ROOT`, given to every program as `ENV`.
 
  */
+import { secretsStandIn } from './promised.ts';
 import { runRecord } from '../testing.ts';
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
@@ -249,6 +250,7 @@ test("REFUSED without the momentum: at a ceiling of one, the runtime admits a ru
     const sessions = new Map<string, Sighting>();
     const e = plainEngine(
       RuntimeEngine.layer({
+        secrets: secretsStandIn,
         root: scratch('wf-admission-order-engine-'),
         journal: asyncStore(memoryJournal()),
         harnesses: { claude: asyncOps(startsInOrder(sessions)) },

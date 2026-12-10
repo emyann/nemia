@@ -59,21 +59,3 @@ export const statusColumns = (doc: StatusDoc) => {
     unjudged: judged ? 0 : 1,
   } satisfies Record<string, Column>;
 };
-
-/** Every part of a run that a write names, as its closed union. */
-export const RUN_PARTS = [
-  'record',
-  'ask',
-  'said',
-  'child',
-  'status',
-  'labels',
-  'pruned',
-  'assignee',
-  'unassigned',
-  'cancelled',
-  'hold',
-  'unheld',
-  'refresh',
-  'released',
-] as const satisfies readonly RunPart[];

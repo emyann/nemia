@@ -1006,6 +1006,8 @@ const PINNED: Record<string, string[]> = {
     'factoryNames',
     'fireAgent',
     'hireAgent',
+    'programsBeat',
+    'programsBeatAt',
     'readFactories',
     'readFactory',
     'removeFactory',

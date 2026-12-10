@@ -2378,16 +2378,15 @@ spec:
   writes: [ci-green]
 ```
 
-- **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the runtime's command
-  harness, long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY` and its own session
+- **The daemon keeps each program running per factory** (`programController`, `src/controller/program.verb.ts`; its beat `programsOnce` is in `src/program/program.verb.ts`): one task of the `program` harness (the runtime's command harness under a name of its own, in a pool no session ceiling bounds, so a program never waits behind another or takes a slot a fix or script condition waits for; its memory is still counted), long-lived (`restartPolicy: 'Always'`), run in the factory's tree with `WF_CARRIED_FILES`, `WF_FACTORY` and its own session
   token, which writes through the api as any token holder does. Its task asks the memory a program holds at rest, a request of 256Mi
   and no limit of its own (`PROGRAM_RESOURCES`), so admission counts it at that and not at a session's default ask (`WF_MEMORY_REQUEST`),
   and it runs under the engine's default limit (`WF_MEMORY_LIMIT`), as a session does, or bare on a host with none: what a program
-  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the ask is part of the task's id, so a daemon whose ask changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
+  runs (a factory's install of its dependencies, say) is no size a fixed limit knows; the ask and the harness are part of the task's id, so a daemon whose ask or harness changed stops each program filed under the old one and files it again. The runtime restarts a program whose process ends, with its back-off;
   the controller files what a factory declares and stops what it no longer does (`programsDue`, proved by
   `contracts/programs-due.contract.ts`), so a factory taken away stops its programs.
 - **A program is a kind with a status**, served in its factory's namespace (`GET /api/namespaces/<factory>/programs`, `programList`,
-  `programObject`): its phase (`Pending`, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
+  `programObject`): its phase (`Pending`, `Waiting` with why the runtime has not admitted it, `Running`, `Down`), the times the runtime started it again and since when, read off the engine's
   task (`programStatus`), and, where it is `Down`, what to type. The factory's settings page draws a row of it. A step that waits on a
   condition says in its note which program writes it and where that task stands (`writerOfIn`, `conditionWaitWords`), and that no
   program does where none does; the daemon's log says a settled task too.
@@ -3990,14 +3989,14 @@ words when it starts:
 ```text
 $ WF_MAX_CONCURRENT=4 WF_MAX_RUNS=2 wf up
 up — every 4000ms, ^C to stop
-   sessions at work per pool: at most 4 at once — claude, codex, checks each a pool (WF_MAX_CONCURRENT)
+   sessions at work per pool: at most 4 at once — claude, codex, checks each a pool, programs under none (WF_MAX_CONCURRENT)
    runs in flight: at most 2 at once — a run with nothing filed waits for a slot, oldest first (WF_MAX_RUNS)
 ```
 
 - **`WF_MAX_CONCURRENT`, 2 unless set, counts sessions at work, not runs.** It is the tick's own ceiling, per pool, and the only one (thin runtime stage 4c;
   the engine's `maxConcurrent` until part 1, retired from the engine in part 2, which now refuses it): `claude` has one; `codex` has its
   own; and a step's check runs on the `check` harness, a pool of its own, so a suite never waits behind a session (`POOLS` in
-  `src/cap/cap.ts`). Both steps of `dev` are on `claude`, so one run's review competes with another run's implement for the same slots.
+  `src/cap/cap.ts`); a factory's programs, which never end, are in a pool with no ceiling (`PROGRAM_HARNESS`), counted by memory alone. Both steps of `dev` are on `claude`, so one run's review competes with another run's implement for the same slots.
   A task holds a slot while its session works, while it is starting, and once it is admitted until it starts; a session its harness lists
   `blocked` holds none, since it makes no API calls, and one held open for an answer none (`holdsSlot`).
 - **The tick admits; the engine starts.** Every task the run files is filed `queued` (`src/runtime-client.ts`), and the engine starts
@@ -4056,7 +4055,7 @@ cache-the-engine-s-views-bet-9prl  queued at 2026-09-16T10:00:00.000Z, 1 of 1  w
 the tick starts it on its own once its turn comes and a run slot is free — take it back with wf inbox queue cache-the-engine-s-views-bet-9prl --off
 $ wf up
 up — every 4000ms, ^C to stop
-   sessions at work per pool: at most 2 at once — claude, codex, checks each a pool (WF_MAX_CONCURRENT)
+   sessions at work per pool: at most 2 at once — claude, codex, checks each a pool, programs under none (WF_MAX_CONCURRENT)
    runs in flight: no cap (WF_MAX_RUNS)
 10:00:04  started cache-the-engine-s-views-bet-9prl as cache-the-engine-s-views-bet-k2q9
 10:00:09  cache-the-engine-s-views-bet-k2q9  filed implement

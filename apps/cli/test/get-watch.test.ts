@@ -81,3 +81,9 @@ test('a stream that ends exits 3, naming the command to type again', async () =>
   assert.equal(done.code, 3);
   assert.match(done.err, /nemia get cards -w -o name/);
 });
+
+test('a runs watch sends --field-selector to the api, which refuses at the watch a term it does not read', async () => {
+  const wrong = await store.nemia(['get', 'runs', '-A', '--field-selector', 'status.nope=1', '-w', '-o', 'name']);
+  assert.notEqual(wrong.code, 0, 'the api refuses a term it does not read at the watch, so it was sent');
+  assert.match(wrong.err, /fieldSelector/, "the refusal is the api's, which read the selector");
+});

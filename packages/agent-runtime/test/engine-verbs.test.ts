@@ -627,6 +627,26 @@ describe('the engine refuses what it cannot be built from — a `maxConcurrent` 
       );
     });
   }
+  const BAD_POOL_CEILINGS: Array<[string, unknown, number | undefined]> = [
+    ['a ceiling of 0', { p: 0 }, 3],
+    ['a ceiling of a fraction', { p: 1.5 }, 3],
+    ['none with no `maxConcurrent`', { p: null }, undefined],
+    ['no record', [3], 3],
+  ];
+  for (const [what, poolCeilings, maxConcurrent] of BAD_POOL_CEILINGS) {
+    test(`poolCeilings: ${what} is refused`, () => {
+      assert.throws(
+        () =>
+          builtEngine(
+            EngineService.layer({ journal: asyncStore(memoryJournal()), maxConcurrent, poolCeilings } as unknown as EngineOptions),
+          ),
+        (e: Error & { _tag?: string }) => {
+          assert.equal(e._tag, 'EngineRefused', e.message);
+          return true;
+        },
+      );
+    });
+  }
   const BAD_LIMITS: Array<[string, Partial<EngineOptions>, RegExp]> = [
     ['a default limit that is no quantity', { defaultLimits: { memory: '8 GB' } }, /^`defaultLimits\.memory`/],
     ['a default limit of a fraction', { defaultLimits: { memory: '1.5Gi' } }, /1536Mi/],

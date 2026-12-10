@@ -84,6 +84,10 @@ describe('conditionWaitWords', () => {
       /nemia factory upgrade/,
     );
     assert.match(
+      words(() => ({ program: 'ci-writer', phase: 'Waiting', message: 'waits for memory' })),
+      /waits to start: waits for memory/,
+    );
+    assert.match(
       words(() => null),
       /no program of its factory writes it/,
     );

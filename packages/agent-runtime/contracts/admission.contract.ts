@@ -1,6 +1,8 @@
 /**
  * Which queued tasks a pass admits, and why each other one waits (agent-runtime, src/core/admission.ts, `admitOne`, what
- * `admitting` decides of each waiter in turn): the per-pool ceiling (`maxConcurrent`) as today, and beside it the machine's memory, as
+ * `admitting` decides of each waiter in turn): the per-pool ceiling (`maxConcurrent`, or a pool's own, `poolCeilings`, which may be
+ * none: a pool no ceiling bounds, whose tasks never wait for a slot, as a namespace with no ResourceQuota on its pods is bounded by
+ * its node's allocatable alone), and beside it the machine's memory, as
  * Kubernetes' scheduler admits a Pod on a node only while the requests of what runs there fit the node's allocatable memory. A task's
  * need is its memory request, `resources.requests.memory`, else its limit (Kubernetes gives a container that names a limit and no
  * request a request equal to its limit), else nothing.
@@ -53,11 +55,19 @@ export type Holder = { readonly pool: string; readonly needBytes: number; readon
 export type Waiter = { readonly id: string; readonly pool: string; readonly needBytes: number; readonly kept: boolean };
 
 /**
- * What one pass is handed: the ceiling per pool, the room kept beyond it and within the machine's room, the machine (null where it
- * was not read), the holders, and the waiters in turn.
+ * The ceiling of one pool as a pass holds it: the sessions at work at once in it, a whole number from 1, or null where no ceiling
+ * bounds the pool, its tasks then admitted by the machine's memory alone.
+ */
+export type PoolCeiling = number | null;
+
+/**
+ * What one pass is handed: the ceiling of every pool (`ceiling`) and the pools that have their own (`ceilings`, by the pool's name, a
+ * pool named there taking its own in place of `ceiling`), the room kept beyond it and within the machine's room, the machine (null
+ * where it was not read), the holders, and the waiters in turn.
  */
 export type AdmissionPass = {
   readonly ceiling: number;
+  readonly ceilings: Readonly<Record<string, PoolCeiling>>;
   readonly kept: KeptRoom;
   readonly machine: MachineMemory | null;
   readonly holders: readonly Holder[];
@@ -92,7 +102,8 @@ const MOST = 2 ** 50;
 const bytes = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST;
 
 /**
- * One waiter as a pass meets it, in turn: the ceiling per pool, how many tasks of its pool hold a place under the ceiling by then
+ * One waiter as a pass meets it, in turn: its pool's ceiling (null where none bounds it), how many tasks of its pool hold a place
+ * under the ceiling by then
  * (`inPool`: the holders and those this pass admitted before it, less those in a kept place), the kept places of its pool still free
  * by then (`keptSlots`), the room the machine has left by then (`roomBytes`: the room before the pass less what it admitted before this
  * one, below nothing where the machine is already past it; null where the machine was not read), the kept memory still free by then
@@ -101,7 +112,7 @@ const bytes = (n: number) => Number.isInteger(n) && n >= 0 && n <= MOST;
  * room what the waiters before it left.
  */
 export type OneWaiter = {
-  readonly ceiling: number;
+  readonly ceiling: PoolCeiling;
   readonly inPool: number;
   readonly keptSlots: number;
   readonly roomBytes: number | null;
@@ -126,8 +137,11 @@ export type Admit = {
 /** Whether the waiter may take a kept place of its pool: its turn may take kept room, and one is still free. */
 const keptPlace = (one: OneWaiter) => one.kept && one.keptSlots > 0;
 
+/** Whether its pool has a place under its ceiling for the waiter: always where no ceiling bounds the pool, else below the ceiling. */
+const underCeiling = (one: OneWaiter) => one.ceiling === null || one.inPool < one.ceiling;
+
 /** Whether its pool has a place for the waiter: one under the ceiling, or a kept one it may take. */
-const hasPlace = (one: OneWaiter) => one.inPool < one.ceiling || keptPlace(one);
+const hasPlace = (one: OneWaiter) => underCeiling(one) || keptPlace(one);
 
 /** The kept memory withheld from the waiter: none for a turn that may take kept room, else what is still kept free. */
 const withheld = (one: OneWaiter) => (one.kept ? 0 : one.keptBytes);
@@ -152,8 +166,7 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
   requires: ({ input: [one] }) => {
     const room = one.roomBytes;
     return (
-      bytes(one.ceiling) &&
-      one.ceiling >= 1 &&
+      (one.ceiling === null || (bytes(one.ceiling) && one.ceiling >= 1)) &&
       bytes(one.inPool) &&
       bytes(one.keptSlots) &&
       bytes(one.keptBytes) &&
@@ -164,10 +177,10 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
   ensures: {
     ceilingKept: {
       description:
-        'A waiter is admitted into a place under the ceiling only while its pool holds fewer there than the ceiling, counted there at once, and into a kept place only where its turn may take kept room and one is free, that place then taken',
+        'A waiter is admitted into a place under the ceiling only while its pool holds fewer there than the ceiling, or no ceiling bounds its pool, counted there at once, and into a kept place only where its turn may take kept room and one is free, that place then taken',
       condition: ({ input: [one], output }) =>
         output.for !== 'admitted' ||
-        (one.inPool < one.ceiling && output.inPool === one.inPool + 1 && output.keptSlots === one.keptSlots) ||
+        (underCeiling(one) && output.inPool === one.inPool + 1 && output.keptSlots === one.keptSlots) ||
         (keptPlace(one) && output.inPool === one.inPool && output.keptSlots === one.keptSlots - 1),
     },
     keptPlaceFirst: {
@@ -202,6 +215,11 @@ const admitOneSpec = spec<(one: OneWaiter) => Admit | PassWait>({
       condition: ({ input: [one], output }) =>
         (output.for === 'slot') === !hasPlace(one) &&
         (output.for !== 'slot' || (output.pool === one.pool && output.ceiling === one.ceiling)),
+    },
+    noCeilingNoSlotWait: {
+      description:
+        'A waiter whose pool no ceiling bounds never waits for a slot, however many of its pool are at work: it is admitted, or waits for memory',
+      condition: ({ input: [one], output }) => one.ceiling !== null || output.for !== 'slot',
     },
     memoryWaitMeansItDidNotFit: {
       description:

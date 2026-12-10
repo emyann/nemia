@@ -39,7 +39,8 @@ import {
  *                   what we sent it; its secrets come from `credentials`
  *   a `RunnerOps`   anything else at all: a runner the consumer wrote, its sightings in A2A's names
  *
- * Each counts its sessions under the engine's ceiling (`maxConcurrent`) in a pool of its own, named as the harness is; one brought as
+ * Each counts its sessions under the engine's ceiling (`maxConcurrent`, or its pool's own, `poolCeilings`) in a pool of its own,
+ * named as the harness is; one brought as
  * an object may name a `pool` instead (`Pooled`), so two harnesses under one rate limit share one ceiling.
  */
 export type HarnessConfig = 'claude' | (HarnessSpec & Pooled) | (RemoteAgent & Pooled) | (RunnerOps & Pooled);
@@ -115,6 +116,12 @@ export type EngineOptions = {
   cgroupParent?: string;
   /** The sessions at work at once in each pool: a whole number from 1. Absent: no ceiling, and nothing is admitted but by `admit`. */
   maxConcurrent?: number;
+  /**
+   * A pool's own ceiling in place of `maxConcurrent`, by the pool's name, or `null` for none: a pool no ceiling bounds, whose tasks
+   * never wait for a slot and are admitted by the machine's memory (`reserved`) and `unschedulable` alone, as a namespace with no
+   * ResourceQuota is bounded by its node. A whole number from 1, or `null`. Refused at `Engine.layer` without `maxConcurrent`.
+   */
+  poolCeilings?: Record<string, number | null>;
   /**
    * The room kept for the turns of `priority` or higher (a task's filed priority, or its turn's, given with an answer): `sessions`
    * places in each pool beyond `maxConcurrent`, and `memory`, a Kubernetes quantity, of the machine's room while `reserved` is given,
@@ -484,6 +491,28 @@ const ceilingRefusalOf = (maxConcurrent: unknown) =>
     ? undefined
     : `\`maxConcurrent: ${typeof maxConcurrent === 'number' ? maxConcurrent : JSON.stringify(maxConcurrent)}\` is not a ceiling. Give the sessions each pool may have at work at once, a whole number from 1, or leave it out for none.`;
 
+/**
+ * Why `poolCeilings` is not a set of ceilings, or `undefined`: anything but a plain record of pool names, each a whole number from 1 or
+ * null, or one given with no `maxConcurrent`, since an engine with no ceiling admits nothing by itself.
+ */
+const poolCeilingsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
+  const given: unknown = options.poolCeilings;
+  if (given === undefined) return undefined;
+  if (typeof given !== 'object' || given === null || Array.isArray(given)) {
+    return `\`poolCeilings\` is ${JSON.stringify(given)}, which is no record. Give each pool's name and its ceiling, a whole number from 1 or null for none, or leave it out.`;
+  }
+  if (options.maxConcurrent === undefined) {
+    return '`poolCeilings` is given with no `maxConcurrent`, and an engine with no ceiling admits nothing by itself. Give `maxConcurrent`, or leave `poolCeilings` out.';
+  }
+  for (const [pool, ceiling] of Object.entries(given)) {
+    if (!pool.trim()) return '`poolCeilings` names a pool with no name. Name each pool as its harness is, or by its `pool`.';
+    if (ceiling !== null && !(Number.isInteger(ceiling) && (ceiling as number) >= 1)) {
+      return `\`poolCeilings\` gives the \`${pool}\` pool ${JSON.stringify(ceiling) ?? typeof ceiling}, which is not a ceiling. Give the sessions it may have at work at once, a whole number from 1, or null for none.`;
+    }
+  }
+  return undefined;
+};
+
 /** The name a systemd slice takes: a unit name, its parts joined by `-`, ending `.slice`. */
 const SLICE = /^[A-Za-z0-9:_.\\-]+\.slice$/;
 
@@ -567,7 +596,7 @@ export const optionsRefusalOf = (options: Omit<EngineOptions, 'root'>) => {
   if (Object.hasOwn(options, 'sayTimeoutMs')) {
     return "`sayTimeoutMs` bounded a `say` to a Claude Code `--bg` session's inbox, and this runtime runs no such session: a job and a held session take words on their own input. Leave `sayTimeoutMs` out.";
   }
-  const ceiling = ceilingRefusalOf(options.maxConcurrent) ?? keptRoomRefusalOf(options.keptRoom);
+  const ceiling = ceilingRefusalOf(options.maxConcurrent) ?? poolCeilingsRefusalOf(options) ?? keptRoomRefusalOf(options.keptRoom);
   if (ceiling) return ceiling;
   const limits = limitsRefusalOf(options);
   if (limits) return limits;
@@ -639,6 +668,7 @@ export const admissionOf = (options: EngineOptions, harnesses: Record<string, Ha
         };
   return Layer.succeed(Admission)({
     ...(options.maxConcurrent !== undefined ? { ceiling: options.maxConcurrent } : {}),
+    ...(options.poolCeilings !== undefined ? { ceilings: options.poolCeilings } : {}),
     ...(options.unschedulable !== undefined ? { unschedulable: options.unschedulable } : {}),
     ...(machine !== undefined ? { machine } : {}),
     ...(kept !== undefined ? { kept: () => kept } : {}),

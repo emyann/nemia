@@ -21,14 +21,20 @@ const ProgramSpec = Schema.Struct({
 const ProgramStatus = Schema.Struct({
   phase: Schema.Literals(PROGRAM_PHASES).annotate({
     description:
-      'Pending where its task is not filed yet, Running where its process is up or waits out its back-off, Down where the runtime settled it.',
+      'Pending where its task is not filed yet, Waiting where the runtime has not admitted and started it yet (the message says why), Running where its process is up or waits out its back-off, Down where the runtime settled it.',
   }),
   restarts: Schema.Finite.annotate({ description: 'How many times the runtime started the program again after its process ended.' }),
   since: Schema.optionalKey(
-    Schema.String.annotate({ description: 'When the program entered its phase, as an ISO timestamp; absent while it is Pending.' }),
+    Schema.String.annotate({
+      description:
+        'When the program entered its phase, as an ISO timestamp; the filing time while it is Waiting; absent while it is Pending.',
+    }),
   ),
   message: Schema.optionalKey(
-    Schema.String.annotate({ description: 'What a person types where it is Down, so it runs again; absent where it runs.' }),
+    Schema.String.annotate({
+      description:
+        'Why the program waits where it is Waiting, and what a person types where it is Down, so it runs again; absent where it runs.',
+    }),
   ),
 }).annotate({ description: 'Where a factory’s program runs now.' });
 

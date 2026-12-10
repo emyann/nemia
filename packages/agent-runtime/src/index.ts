@@ -109,7 +109,7 @@ export type { RefusedMove, TaskList, TaskView, UnreadableTask } from './core/eng
  * Why a pass left a queued task waiting, as its view says it (`TaskView.waits`): its pool's ceiling, the machine's memory (with the
  * memory kept for higher turns, `keptBytes`), or the engine `unschedulable`.
  */
-export type { AdmissionWait } from './core/admission.ts';
+export type { AdmissionWait, PoolCeiling } from './core/admission.ts';
 export { refusedText, retiredKeyRefusal } from './core/engine/index.ts';
 
 export { Journal, JournalError, BodyRefused, FEED_LOCK_WAIT_MS, APPEND_REFUSALS, type AppendRefusalReason } from './core/engine/index.ts';

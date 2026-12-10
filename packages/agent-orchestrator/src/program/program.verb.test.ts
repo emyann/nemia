@@ -49,13 +49,13 @@ const world = () => {
   return { root, stand, beat, record, tokenRecord };
 };
 
-test('files one command task for a declared program, long-lived, in the factory’s tree, under a token that is no run’s, and none again', async () => {
+test('files one program-harness task for a declared program, long-lived, in the factory’s tree, under a token that is no run’s, and none again', async () => {
   const { stand, beat, record, tokenRecord } = world();
   await beat(listed('node writer.ts'));
   assert.equal(stand.specs.length, 1);
   const spec = stand.specs[0];
   assert.ok(spec);
-  assert.deepEqual([spec.harness, spec.restartPolicy, spec.cwd], ['command', 'Always', '/trees/mill']);
+  assert.deepEqual([spec.harness, spec.restartPolicy, spec.cwd], ['program', 'Always', '/trees/mill']);
   const token = (spec.config as { env: Record<string, string> }).env[SESSION_TOKEN];
   assert.ok(token, 'the program is given its session token');
   const kept = await tokenRecord(token);

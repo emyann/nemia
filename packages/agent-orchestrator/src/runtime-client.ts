@@ -49,6 +49,7 @@ import { pauseStands } from './pause/pause.store.ts';
 import { ASKED_PRIORITY } from './status/status.ts';
 import { servesOnStore } from './daemon/daemon.store.ts';
 import { reservedFor } from './service/index.ts';
+import { PROGRAM_HARNESS } from './program/program.ts';
 import { declarationOf, HARNESSES as STEP_HARNESSES, REMOTE_PREFIX, remoteNameOf } from './harness/harness.ts';
 import { Invalid, isRefusal, type Refusal } from './refusal/refusal.ts';
 import { exportIntervalRefusalOf, sessionTelemetryOf, toolDetailsRefusalOf } from './telemetry/telemetry.ts';
@@ -202,7 +203,10 @@ export const unreadableJournal = (err: unknown) => {
  * (`DEFAULT_HARNESSES`), then the run's `check`: the runtime's command harness, under the name checks have always run under, so the
  * runtime keeps their streams in `runs/check/` and a check filed before it reads the same. It runs a step's `check:` command as the
  * task's `config` gives it (`checkArgv`, `src/check/check.ts`). Then the runtime's command harness under its own name, `command`, on
- * which a need's fix (`startFix`) and a script condition (`fileScripts`) are filed. Passing `harnesses` REPLACES the engine's default
+ * which a need's fix (`startFix`) and a script condition (`fileScripts`) are filed, and the same harness as `program`, on which a factory's
+ * programs are filed, in a pool the engine gives no ceiling (`ceilingOf`), so programs never wait behind each other or behind
+ * fixes, scripts
+ * and checks. Passing `harnesses` REPLACES the engine's default
  * map rather than adding to it, so the step harnesses and `command` are named again here — leaving a step's out would quietly send
  * every step to whichever harness came first, and leaving `command` out refuses every fix and script condition at its filing.
  *
@@ -212,6 +216,7 @@ export const unreadableJournal = (err: unknown) => {
 export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
   readonly check: typeof commandHarness & { readonly name: string };
   readonly command: typeof commandHarness;
+  readonly program: typeof commandHarness & { readonly name: string };
 } = {
   ...Object.fromEntries(
     STEP_HARNESSES.flatMap((name) => {
@@ -221,6 +226,7 @@ export const HARNESSES: Readonly<Record<string, HarnessConfig>> & {
   ),
   check: { ...commandHarness, name: 'check' },
   command: commandHarness,
+  [PROGRAM_HARNESS]: { ...commandHarness, name: PROGRAM_HARNESS },
 };
 
 /**
@@ -440,10 +446,14 @@ const floorOf = (config: Settings, totalBytes: () => number) => {
   }
 };
 
-/** The engine's ceiling, `WF_MAX_CONCURRENT`'s sessions per pool, or none when the variable is refused (`maxConcurrent`). */
+/**
+ * The engine's ceiling, `WF_MAX_CONCURRENT`'s sessions per pool, or none when the variable is refused (`maxConcurrent`), and the pools
+ * with none of their own: programs' (`PROGRAM_HARNESS`), whose tasks never end and so would hold a slot for good, and fill the pool of
+ * every script condition and fix, or wait behind one another. Their memory is still counted.
+ */
 const ceilingOf = (config: Settings) => {
   try {
-    return { maxConcurrent: config.maxConcurrent };
+    return { maxConcurrent: config.maxConcurrent, poolCeilings: { [PROGRAM_HARNESS]: null } };
   } catch (err) {
     if (isRefusal(err)) return {};
     throw err;

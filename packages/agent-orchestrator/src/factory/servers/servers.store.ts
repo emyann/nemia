@@ -1,5 +1,5 @@
 /**
- * A factory's MCP servers as a record, `/registry/servers/<name>` (`serversKey`), whose value is the text of what
+ * A factory's MCP servers as a row of the `servers` table, named for the factory (`serversKey`), whose value is the text of what
  * `$WF_ROOT/factories/<name>/servers.json` was: read as a record's text (`serversOf`) and written whole, every other key of it kept
  * (`serversTextOf`); the Factory door's records layer holds the record. The person's library of servers, `mcpservers.json`, is still a
  * file, read and written here (`readServersAt`, `writeServersAt`).

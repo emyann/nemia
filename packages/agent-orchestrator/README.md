@@ -1729,8 +1729,7 @@ nothing that waits on the step ever runs. A step with no `check:` has nothing ru
   the keyspace refuses to delete it while a run names it. A reader asks `stepsOf`, which reads by the digest and remembers what it read.
   A run that has filed names its steps, always; one that has filed nothing and names none takes its folder as it stands. A store kept
   before is converted when it is first opened by this release: a copy of the file is made first (`db/state.db.before-steps`), each
-  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the key
-  `/registry/conversions/steps` says when, and `shrunk: true` once the file is rebuilt.
+  record is rewritten with the digest, and the file is rebuilt (`VACUUM`) once the compaction has passed the conversion; the row `steps` of the `conversions` table says when, and `shrunk: true` once the file is rebuilt.
 - The run commits what a step left **before** filing its check and never after, so what a suite leaves
   behind is not committed under the step's name.
 - **The step filed after a checked step is handed what the check said**, in its brief, under
@@ -3530,7 +3529,7 @@ $ nemia edit factories/pipao
 $ nemia delete factories/pipao
 ```
 
-- **A factory is the record `/registry/factories/<name>`** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
+- **A factory is the row `<name>` of the `factories` table** (the file `$WF_ROOT/factories/<name>.json` of before is imported once), `{ "volumes": [{ "path": "/abs/path", "readOnly": false }, ...] }`, none at
   all included; its name is the record's. `wf factory
   add` creates it whole, so a reader never sees half of one and two adds of one
   name file one. A key beside `volumes` is kept when the record is read; a file
@@ -3755,7 +3754,7 @@ there while the run is not over: a harness resumes a session only from the folde
 and no task of it is at work, and its record is converted to the store (`agentFiles`: a record not yet converted points to no frozen key, so a home it named would stand unpinned), the tick's home conversion (`homeConverted`, `src/frozen/home-converted.verb.ts`, decided by
 `homeConversionOf`) keeps the copy in the store, rewrites the record to name it (`frozenHome`, no `homeFiles`), takes back the copy's
 trust and moves the copy under `imported/frozen/<id>/home`. A failed run is not over, and waits. Once every run is converted the store
-says so (`/registry/conversions/home`) and a later process reads that key alone.
+says so (the row `home` of the `conversions` table) and a later process reads that row alone.
 
 A person sees the home as a step does with `nemia factory home <factory> [<repo>]`, a verb of the client's own: the api serves the home
 whole, its files and the digest a run keeps it in the store under (`GET /api/factories/:name/home`, `factoryHomeOf`,
@@ -4596,7 +4595,7 @@ What is under `WF_ROOT` (`~/.agent-workflows` by default), and what `wf rm` does
 | `runs/<id>/inputs/` | files given with `wf start --input` | `wf start` | removed |
 | `runs/<id>/work/<step>/given/` | a folder step's copy of the run's inputs and of the folders it waits on | the tick, as it makes the folder | removed with the run |
 | `runs/<id>/artifacts/<step>/` | a step's files | the step; the tick collects into it | removed |
-| `frozen/<hex>/`, and `/registry/frozen/<hex>` | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
+| `frozen/<hex>/`, and the row `<hex>` of the `frozen` table | what runs froze (a workflow, its carried files, its dependencies' plugin, a step's rendered agent), kept once under the digest of its content and shared by every run that froze the same | `wf start`, `wf refresh` | **kept** while a run names it: the daemon's sweep removes it once no run names it and a day has passed since it was last kept |
 | `checks/<id>-<step>[-try<n>]-check.stderr`, `.stdout` | a check's streams, from before the runtime kept them | the check | removed |
 | `worktrees/<id>/run/` (`worktrees/<id>/<step>/` for a fork) | the run's line of work, or a fork's, with its own `node_modules` | the tick (`git worktree add`) | committed, then removed through git |
 | `tick-stats.json` | what the last pass cost, phase by phase, the tick's to write (`src/meter/meter.ts`): what `wf up --stats`, the api and the Factory's header read |
@@ -4984,14 +4983,14 @@ for the same reason, and so does the `wf` command.
 
 | path | |
 |---|---|
-| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia delete runs`'s at `/registry/forgetting/<id>`; the factories, their levels, servers and status are records under `/registry/` too |
+| `db/state.db` | the store's keyspace: a run's record, the tick's to write — `slotHeldAt` among it, once the cap on runs in flight held the run, and `gates` from its start; beside it the claim it holds on its card and a person's asks — retry and round asks, approvals at a gate, and acceptances of a loop out of rounds; a person's markers are records beside it, under `/registry/runmarks/<id>/` (`cancelled`, `pruned`, `hold`, `unheld`, `assignee`, `unassigned`, `labels`, `refresh`, `said/<n>`), and `nemia delete runs`'s at `/registry/forgetting/<id>`; the factories, their access, servers and status are rows of tables of their own (`factories`, `access`, `servers`, `applied`), as the frozen store's, the conversions' marks and the definition index are |
 | `imported/` | a store's files from before the keyspace — a run's (`runs/<id>.json`, `runs/<id>.asks/`, `started/<card>.json`), its markers (`runs/<id>.cancelled` and the rest, `runs/<id>.said/`, `forgetting/<id>.json`) and the factories' (`factories/<name>.json`, and `level.json`, `servers.json` and `status.json` in a factory's folder) — moved aside once imported, never deleted |
 | `runs/<id>/` | the run's own files, outside every git workspace: `inputs/` (`wf start --input`, and `inputs/cards/` for `--card`) and `artifacts/<step>/`, each mounted read-only on the steps of a run handed this one (`--from`); a folder run's (`place: folder`) steps work here too, in `work/<step>/`, each given a copy of what its brief names in `work/<step>/given/` |
-| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its record is `/registry/frozen/<hex>`, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
-| `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. `/registry/conversions/frozen` says the conversion is done |
+| `frozen/<hex>/` | what runs froze, kept once under the digest of its content and read-only (`FrozenDoor`); its row is `<hex>` of the `frozen` table, which the records of the runs that name it point to. The daemon's sweep removes it once no run names it and a day has passed since it was last kept |
+| `imported/frozen/<id>/` | the copies a run held of its own before the frozen store (`workflow/`, `carried/`, `dependencies/`, `agents/`), moved aside once the run was converted and no task of it was at work; the operator removes them. the row `frozen` of the `conversions` table says the conversion is done |
 | `inbox/` | cards before they are started, one `<name>.md` each (`wf get cards`); a card started leaves it |
 | `queue/` | a queued card's last start that did not happen, `<name>.json`, the tick's to write: the card's text, the repository tried, why, and whether it was a refusal |
-| `factories/` | a factory each, the record `/registry/factories/<name>` holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
+| `factories/` | a factory each, the row `<name>` of the `factories` table holding `{ "repos": [...], "workflows": [...], "hires": {...} }`, `wf factory add`, `attach`, `detach`, `hire` and `fire`'s to write and `nemia delete factories/<name>`'s to remove; the default factory is no file |
 | `daemon.json` | the store taken by one `wf up`, its to write alone: pid, start, cwd, interval, last completed pass, `stoppedAt` once it stopped, and what its engine holds and serves (`holder`, never a secret) (`src/daemon/daemon.ts`) |
 | `tick.json` | the ceilings the last pass ran with, the tick's to write: what `wf get runs` and `wf decide` judge the cap on runs in flight by |
 | `standing.json` | where the result branches stood on the last pass, the tick's to write (`src/standing/standing.store.ts`): for each repository, place and base branch, the place's `standing` answer or the words it was not read with, and when |

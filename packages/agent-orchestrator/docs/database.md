@@ -508,6 +508,12 @@ The tries of each run, one row for each try of a step, with the task it filed an
 | `ran_ms` | INTEGER | yes |  |  |
 | `check_ms` | INTEGER | yes |  |  |
 | `cost_usd` | REAL | yes |  |  |
+| `input_tokens` | INTEGER | yes |  |  |
+| `output_tokens` | INTEGER | yes |  |  |
+| `cache_read_tokens` | INTEGER | yes |  |  |
+| `cache_write_tokens` | INTEGER | yes |  |  |
+| `uncached_tokens` | INTEGER | yes |  |  |
+| `tool_calls` | INTEGER | yes |  |  |
 | `verdict` | TEXT | yes |  |  |
 | `gate_wait_ms` | INTEGER | yes |  |  |
 | `denials` | INTEGER | yes |  |  |

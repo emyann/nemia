@@ -48,7 +48,7 @@ export const triesFiled = (tx: KeyTxn, run: Run) =>
           yield* tx.rows.run('UPDATE tries SET task = ? WHERE run = ? AND step = ? AND try = ?', [due.task, run.id, step, n]);
         else
           yield* tx.rows.run(
-            `UPDATE tries SET task = ?, ended = 0, verdict = NULL, cost_usd = NULL, ran_ms = NULL, check_ms = NULL, gate_wait_ms = NULL,
+            `UPDATE tries SET task = ?, ended = 0, verdict = NULL, cost_usd = NULL, input_tokens = NULL, output_tokens = NULL, cache_read_tokens = NULL, cache_write_tokens = NULL, uncached_tokens = NULL, tool_calls = NULL, ran_ms = NULL, check_ms = NULL, gate_wait_ms = NULL,
                denials = NULL, day = NULL, doc = NULL WHERE run = ? AND step = ? AND try = ?`,
             [due.task, run.id, step, n],
           );
@@ -86,12 +86,34 @@ export const triesSettled = (tx: KeyTxn, id: string, rows: SpentRows) =>
   Effect.gen(function* () {
     for (const t of rows.tries)
       yield* tx.rows.run(
-        `INSERT INTO tries (run, step, try, task, filed_at, ended, agent, day, ran_ms, check_ms, cost_usd, verdict, gate_wait_ms, denials, doc)
-         VALUES (?, ?, ?, NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO tries (run, step, try, task, filed_at, ended, agent, day, ran_ms, check_ms, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, uncached_tokens, tool_calls,
+           verdict, gate_wait_ms, denials, doc)
+         VALUES (?, ?, ?, NULL, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (run, step, try) DO UPDATE SET ended = excluded.ended, agent = excluded.agent, day = excluded.day,
-           ran_ms = excluded.ran_ms, check_ms = excluded.check_ms, cost_usd = excluded.cost_usd, verdict = excluded.verdict,
+           ran_ms = excluded.ran_ms, check_ms = excluded.check_ms, cost_usd = excluded.cost_usd,
+           input_tokens = excluded.input_tokens, output_tokens = excluded.output_tokens, cache_read_tokens = excluded.cache_read_tokens, cache_write_tokens = excluded.cache_write_tokens, uncached_tokens = excluded.uncached_tokens, tool_calls = excluded.tool_calls, verdict = excluded.verdict,
            gate_wait_ms = excluded.gate_wait_ms, denials = excluded.denials, doc = excluded.doc`,
-        [id, t.step, t.try, t.ended ? 1 : 0, t.agent, t.day, t.ranMs, t.checkMs, t.costUsd, t.verdict, t.gateWaitMs, t.denials, t.doc],
+        [
+          id,
+          t.step,
+          t.try,
+          t.ended ? 1 : 0,
+          t.agent,
+          t.day,
+          t.ranMs,
+          t.checkMs,
+          t.costUsd,
+          t.inputTokens,
+          t.outputTokens,
+          t.cacheReadTokens,
+          t.cacheWriteTokens,
+          t.uncachedTokens,
+          t.toolCalls,
+          t.verdict,
+          t.gateWaitMs,
+          t.denials,
+          t.doc,
+        ],
       );
     for (const c of rows.checks)
       yield* tx.rows.run(

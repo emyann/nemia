@@ -45,6 +45,12 @@ const ROW = {
   ranMs: 5,
   checkMs: 2,
   costUsd: 1.5,
+  inputTokens: 1200,
+  outputTokens: 340,
+  cacheReadTokens: 900,
+  cacheWriteTokens: 100,
+  uncachedTokens: 200,
+  toolCalls: 7,
   verdict: 'passed',
   gateWaitMs: null,
   denials: 0,
@@ -132,6 +138,14 @@ describe('a settle writes the figures a pass read, and the forgetting of the run
     assert.deepEqual(rowsOf(root, "SELECT ended, cost_usd, ran_ms, verdict, task FROM tries WHERE run = 't-four'"), [
       { ended: 1, cost_usd: 1.5, ran_ms: 5, verdict: 'passed', task: 't-four-implement' },
     ]);
+    assert.deepEqual(
+      rowsOf(
+        root,
+        "SELECT input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, uncached_tokens, tool_calls FROM tries WHERE run = 't-four'",
+      ),
+      [{ input_tokens: 1200, output_tokens: 340, cache_read_tokens: 900, cache_write_tokens: 100, uncached_tokens: 200, tool_calls: 7 }],
+      "the try's tokens and tool calls land in its row",
+    );
     assert.deepEqual(rowsOf(root, "SELECT ms, verdict FROM checks WHERE run = 't-four' AND name = 'types'"), [
       { ms: 3, verdict: 'refused' },
     ]);

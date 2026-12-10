@@ -617,6 +617,12 @@ export type TryRow = {
   readonly ranMs: number | null;
   readonly checkMs: number | null;
   readonly costUsd: number | null;
+  readonly inputTokens: number | null;
+  readonly outputTokens: number | null;
+  readonly cacheReadTokens: number | null;
+  readonly cacheWriteTokens: number | null;
+  readonly uncachedTokens: number | null;
+  readonly toolCalls: number | null;
   readonly verdict: string | null;
   readonly gateWaitMs: number | null;
   readonly denials: number | null;

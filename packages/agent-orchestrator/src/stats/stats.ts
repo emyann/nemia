@@ -19,6 +19,7 @@ import type { TryMemory } from '../out-of-memory/index.ts';
 import type { Closeout } from '../closeout/index.ts';
 import { hasChecks, type StepSpec } from '../step/step.ts';
 import type { CheckEnding } from '../check/index.ts';
+import type { Consumed } from '../usage/usage.ts';
 import { askedAgain } from '../status/status.ts';
 import { answeredRoute } from '../route/routed/index.ts';
 import { conditionOf, nodeFate } from '../route/index.ts';
@@ -91,6 +92,13 @@ export type TryFact = RunKeys & {
   ranMs: number | null;
   checkMs: number | null;
   costUsd: number | null;
+  /** What its session consumed (`Consumed`), each null where nobody measured it. */
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cacheReadTokens: number | null;
+  cacheWriteTokens: number | null;
+  uncachedTokens: number | null;
+  toolCalls: number | null;
   check: CheckEnding | null;
   gateWaitMs: number | null;
   denied: string[] | null;
@@ -326,6 +334,20 @@ function sessionFactsOf(r: RunRead, step: StepSpec, t: TimelineTry, denied: stri
   } satisfies Pick<TryFact, 'deniedCommands' | 'offered' | 'listingBudget' | 'skills' | 'due'>;
 }
 
+/**
+ * The tokens and tool calls a try's session consumed, each null where nobody measured it.
+ * @param used What its session consumed (`taskUsage`), absent on a try with no session of its own.
+ */
+const consumedFacts = (used: Consumed | undefined) =>
+  ({
+    inputTokens: used?.inputTokens ?? null,
+    outputTokens: used?.outputTokens ?? null,
+    cacheReadTokens: used?.cacheReadTokens ?? null,
+    cacheWriteTokens: used?.cacheWriteTokens ?? null,
+    uncachedTokens: used?.uncachedTokens ?? null,
+    toolCalls: used?.toolCalls ?? null,
+  }) satisfies Pick<TryFact, 'inputTokens' | 'outputTokens' | 'cacheReadTokens' | 'cacheWriteTokens' | 'uncachedTokens' | 'toolCalls'>;
+
 /** A fact per try of `r`'s run that ended (`TryFact`). */
 function tryFactsOf(r: RunRead) {
   const keys = keysOf(r.run);
@@ -344,6 +366,7 @@ function tryFactsOf(r: RunRead) {
           ranMs: knownSum([t.session?.ranMs, t.check?.ranMs]),
           checkMs: t.check?.ranMs ?? null,
           costUsd: t.used?.costUsd ?? null,
+          ...consumedFacts(t.used),
           check: t.check ? r.verdictOf(t.check.taskId) : null,
           gateWaitMs: gateWaitOf(r.run, r.timeline, step, t),
           denied,

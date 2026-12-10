@@ -17,7 +17,7 @@ const docIn = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown));
 const RUN_COLUMNS =
   'run, factory, workflow, repo, created_at AS createdAt, day, unreadable, cost_usd AS costUsd, wall_ms AS wallMs, merged, doc';
 const TRY_COLUMNS =
-  'run, step, try, ended, agent, day, ran_ms AS ranMs, check_ms AS checkMs, cost_usd AS costUsd, verdict, gate_wait_ms AS gateWaitMs, denials, doc';
+  'run, step, try, ended, agent, day, ran_ms AS ranMs, check_ms AS checkMs, cost_usd AS costUsd, input_tokens AS inputTokens, output_tokens AS outputTokens, cache_read_tokens AS cacheReadTokens, cache_write_tokens AS cacheWriteTokens, uncached_tokens AS uncachedTokens, tool_calls AS toolCalls, verdict, gate_wait_ms AS gateWaitMs, denials, doc';
 const CHECK_COLUMNS = 'run, step, try, name, ms, verdict';
 
 type RunRowRead = Omit<RunFactsHeld, 'merged' | 'doc'> & { readonly merged: number | null; readonly doc: string };

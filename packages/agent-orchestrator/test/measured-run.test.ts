@@ -28,11 +28,12 @@ import { Effect, Metric, Option, References, Tracer } from 'effect';
 import type { Stats } from '../src/stats/stats.ts';
 import { scratch } from 'test-kit/scratch';
 import { staged, story, type Board } from './story.ts';
-import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith, RunDoor } from '../src/runner.ts';
+import { approveRun, cancelRun, retryRun, startRun, tickRun, runWith } from '../src/runner.ts';
 import { stepsNow } from './steps-now.ts';
 import { DENIED_SPAN, TIMELINE_SPAN, WAIT_SPANS } from '../src/meter/meter.verb.ts';
 import { stepAttributes } from '../src/meter/step.ts';
 import { EngineService, engineOf } from '../src/runtime-client.ts';
+import { rowsDue } from '../src/stats/try-rows.verb.ts';
 import { freshWorkingSet } from '../src/tick/working-set.verb.ts';
 import { everyTryOf, taskPhasesRead } from '../src/views/views.verb.ts';
 import { clockOf, gateWaitOf, timeline, timelineRows } from '../src/timeline/index.ts';
@@ -567,16 +568,17 @@ describe('A measured run, end to end: a gate answered, two tries with checks, a 
       "the hour's passes, its minutes' summed",
     );
   });
-  s.test('a pass over the finished run writes no row again: the run is not touched and is not owed another pass', async () => {
-    const stamp = () =>
-      stage.runWith(
-        b.e,
-        Effect.flatMap(RunDoor, (d) => d.runs.stamps()),
-      );
-    const before = (await stamp()).get(id);
-    assert.ok(before !== undefined, 'the run is in the store');
-    await tick(2);
-    assert.equal((await stamp()).get(id), before, 'the rows are written once, so a further pass writes nothing of the run');
+  s.test('a finished run whose rows all stand is owed none: the pass reads the rows against its views and writes nothing', async () => {
+    const run = runRecord(ROOT, id);
+    const due = await stage.runWith(
+      b.e,
+      Effect.gen(function* () {
+        const e = yield* EngineService;
+        const { views } = yield* taskPhasesRead(run);
+        return yield* rowsDue(e, run, { views, over: true, gatesTimedNow: false });
+      }),
+    );
+    assert.equal(due, undefined, 'every try the views settled has its row, so the pass has no row to hand its settle, and does not act');
   });
 });
 

@@ -430,7 +430,7 @@ export const followChat = Effect.fn('followChat')(function* (
   { filesMs = FILES_CHECK_MS, beatMs = RECORD_BEAT_MS }: { readonly filesMs?: number; readonly beatMs?: number } = {},
 ) {
   const e = yield* EngineService;
-  const feedEnd = (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0;
+  const feedEnd = yield* (yield* FeedDoor).lines.end();
   const place = placeOf();
   const stamp = filesStamp(place);
   const { sources, spans, files } = yield* listed(place);

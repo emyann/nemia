@@ -58,7 +58,7 @@ test('each subscription is listed with its status from its own delivery', () => 
     over(
       {
         subscriptions: { zeta: aSubscription('nemia-1'), alpha: aSubscription('nemia-2', { scope: { agent: 'nemia' } }) },
-        deliveries: { zeta: aDelivery(300, 'nemia-1') },
+        deliveries: { zeta: aDelivery('f30', 'nemia-1') },
       },
       subscriptionList({}),
     ),
@@ -71,19 +71,19 @@ test('each subscription is listed with its status from its own delivery', () => 
   const zeta = list.items[1];
   assert.equal(zeta?.metadata.namespace, undefined);
   assert.deepEqual(zeta?.spec, { task: 'nemia-1', selectors: ['reason=Blocked'], digestEvery: 60 });
-  assert.deepEqual(zeta?.status, { from: 120, cursor: 300, pending: 2, since: new Date(1_000).toISOString() });
+  assert.deepEqual(zeta?.status, { from: 'f12', cursor: 'f30', pending: 2, since: new Date(1_000).toISOString() });
   assert.deepEqual(list.items[0]?.spec.scope, { agent: 'nemia' });
-  assert.deepEqual(list.items[0]?.status, { from: 120, cursor: 120, pending: 0 });
+  assert.deepEqual(list.items[0]?.status, { from: 'f12', cursor: 'f12', pending: 0 });
 });
 
 describe('a delivery written for another task or another from reads as the subscription at its start', () => {
   for (const [name, kept] of [
-    ['another task', aDelivery(300, 'nemia-9')],
-    ['another from', { ...aDelivery(300, 'nemia-1'), of: { task: 'nemia-1', from: 7 } }],
+    ['another task', aDelivery('f30', 'nemia-9')],
+    ['another from', { ...aDelivery('f30', 'nemia-1'), of: { task: 'nemia-1', from: 'f7' } }],
   ] as const)
     test(name, () => {
       const one = ok(over({ subscriptions: { mill: aSubscription('nemia-1') }, deliveries: { mill: kept } }, subscriptionObject('mill')));
-      assert.deepEqual(one.status, { from: 120, cursor: 120, pending: 0 });
+      assert.deepEqual(one.status, { from: 'f12', cursor: 'f12', pending: 0 });
     });
 });
 
@@ -115,7 +115,7 @@ test('at a store, a delivery that does not read says why in status.error, and th
   });
   const one = ok(Effect.runSyncExit(program.pipe(Effect.provide(subscriptionDoorAt(root)), Effect.provideService(StoreRoot, root))));
   Schema.decodeUnknownSync(Subscription)(one);
-  assert.equal(one.status.cursor, 120);
+  assert.equal(one.status.cursor, 'f12');
   assert.equal(one.status.pending, 0);
   assert.equal(one.status.since, undefined);
   assert.equal(typeof one.status.error, 'string');
@@ -127,7 +127,7 @@ test('at a store, a subscription and a list of them stand at the revision of the
   const program = Effect.gen(function* () {
     yield* planting({ subscriptions: { mill: aSubscription('nemia-1') } }, Effect.void);
     const before = yield* subscriptionObject('mill');
-    yield* planting({ subscriptions: {}, deliveries: { mill: aDelivery(300, 'nemia-1') } }, Effect.void);
+    yield* planting({ subscriptions: {}, deliveries: { mill: aDelivery('f30', 'nemia-1') } }, Effect.void);
     const after = yield* subscriptionObject('mill');
     const list = yield* subscriptionList({});
     return { before, after, list };

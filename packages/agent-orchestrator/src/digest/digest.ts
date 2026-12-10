@@ -2,8 +2,8 @@
  * The one recipe of a version that is a digest (`versionDigest`): the sha256 of a text, cut to 16 hex characters — the same text, the
  * same word, across a restart too. A value's is the digest of its JSON (`valueVersion`). A digest is a content's own version, never a
  * served object's `resourceVersion` but a run's (until the run's status is a record): the definition index's records hold one, and a door's
- * compare-and-swap judges by it. A watched kind serves the keyspace revision of its last change (`atRevisions`), an event the byte after
- * its line in the feed (`feedPosition`). Pure.
+ * compare-and-swap judges by it. A watched kind serves the keyspace revision of its last change (`atRevisions`), an event the cursor of its
+ * row in the feed (`feedCursorText`). Pure.
  */
 import { createHash } from 'node:crypto';
 

@@ -254,10 +254,9 @@ const WAIT_FORM = `nemia wait ${WAIT_USAGE}`;
 /** `nemia wait`'s `-l`, given again for another. */
 const WAIT_LABELS = selectorFlag('nemia wait');
 
-/** The refusal of a `--from` given no cursor, or one that is no whole number. */
+/** The refusal of a `--from` given no cursor. */
 const FROM_TAKES =
-  'nemia wait --from takes a cursor, a whole number of bytes — 0, or the cursor a wait or nemia watch printed — or none for the ' +
-  `feed's end: ${WAIT_FORM}`;
+  'nemia wait --from takes a cursor a wait or nemia watch printed, as it printed it, or none for the ' + `feed's end: ${WAIT_FORM}`;
 
 /** The refusal of a `--for` given no bound. */
 const FOR_TAKES = `nemia wait --for takes how long the wait waits, as --for 30s or --for 4m: ${WAIT_FORM}`;
@@ -266,13 +265,13 @@ const FOR_TAKES = `nemia wait --for takes how long the wait waits, as --for 30s 
 const WAIT_TAKES: Readonly<Record<string, string>> = { '-l': WAIT_LABELS.takes ?? '', '--from': FROM_TAKES, '--for': FOR_TAKES };
 
 /**
- * Refused of `nemia wait`'s arguments before the feed is read: a cursor that is no whole number. A label query the grammar refuses, and a
+ * Refused of `nemia wait`'s arguments before the feed is read: a `--from` given empty. A label query the grammar refuses, and a
  * `--for` out of its form or past its bound, are the handler's to refuse, which holds the grammar and the bound.
  * @param args The command line's arguments, by key: the cursor under from.
  */
 export const waitRefusal = (args: Args) => {
   const from = args.from;
-  return typeof from === 'string' && !/^\d+$/.test(from) ? FROM_TAKES : null;
+  return typeof from === 'string' && from === '' ? FROM_TAKES : null;
 };
 
 /** `nemia wait`: the feed's next lines `-l` takes, from a cursor, within a bound, and the cursor to wait again from. */

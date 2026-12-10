@@ -183,7 +183,7 @@ export const followStep = (runId: string, step: string, after?: string) =>
   Stream.unwrap(
     Effect.gen(function* () {
       const e = yield* EngineService;
-      const cursor = (yield* (yield* FeedDoor).lines.end())?.cursor ?? 0;
+      const cursor = yield* (yield* FeedDoor).lines.end();
       const now = yield* stepNowOf(e, runId, step);
       const o: Onward = {
         e,

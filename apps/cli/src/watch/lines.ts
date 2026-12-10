@@ -34,21 +34,21 @@ const feedSaidWords = (l: FeedStreamLine) => {
 const feedLineWords = (l: FeedStreamLine) => `${l.at.slice(11, 19)}  ${feedSaidWords(l)}`;
 
 /**
- * A line as the watch prints it, `line` as the stream's event decoded it and `cursor` the byte just after it: in words, or the line whole
+ * A line as the watch prints it, `line` as the stream's event decoded it and `cursor` the cursor of its row: in words, or the line whole
  * with its cursor as one JSON object.
  * @param line The line, decoded by `FeedStreamLine`: every key it carries kept.
- * @param cursor The feed's offset just after the line, in bytes.
+ * @param cursor The cursor of the line's row, as the stream sent it.
  * @param how How the watch prints: as JSON where `json` is set, else in words.
  */
-export const watchedLine = (line: FeedStreamLine, cursor: number, how: Watched) =>
+export const watchedLine = (line: FeedStreamLine, cursor: string, how: Watched) =>
   how.json === true ? JSON.stringify({ ...line, cursor }) : feedLineWords(line);
 
 /**
  * The bookmark at `cursor`: under `--json` a line carrying the cursor alone; in words, nothing.
- * @param cursor The feed's offset read to, in bytes.
+ * @param cursor The cursor read to, as the stream sent it.
  * @param how How the watch prints: as JSON where `json` is set, else in words.
  */
-export const bookmarkLine = (cursor: number, how: Watched) => (how.json === true ? JSON.stringify({ cursor }) : undefined);
+export const bookmarkLine = (cursor: string, how: Watched) => (how.json === true ? JSON.stringify({ cursor }) : undefined);
 
 /** The verb that resumes a paused store. */
 const RESUME_LINE = 'nemia resume';
@@ -103,18 +103,18 @@ export type Liveness = { state: 'up' | 'down'; at: string; text: string };
  * The watch's liveness at `now`: `down` with why the stream dropped and what starts the api, `up` once it opens again at `cursor`.
  * @param state Whether the api answers, `up`, or not, `down`.
  * @param base The api's url the watch follows.
- * @param cursor The feed's offset the watch reads on from, in bytes.
+ * @param cursor The cursor the watch reads on from: none, an empty text, for the feed's start.
  * @param now The moment it was read, in ms since the epoch.
  * @param why Why the stream dropped, said beside a `down`; empty where it is left out.
  */
-export const livenessOf = (state: Liveness['state'], base: string, cursor: number, now: number, why = '') =>
+export const livenessOf = (state: Liveness['state'], base: string, cursor: string, now: number, why = '') =>
   ({
     state,
     at: new Date(now).toISOString(),
     text:
       state === 'down'
-        ? `daemon: none answers at ${base}${why ? ` (${why})` : ''} — the watch reads on from ${cursor} once one does; start it with nemia service restart, or npm start in apps/api`
-        : `daemon: answering at ${base} — reading on from ${cursor}`,
+        ? `daemon: none answers at ${base}${why ? ` (${why})` : ''} — the watch reads on from ${cursor || 'the start'} once one does; start it with nemia service restart, or npm start in apps/api`
+        : `daemon: answering at ${base} — reading on from ${cursor || 'the start'}`,
   }) satisfies Liveness;
 
 /**

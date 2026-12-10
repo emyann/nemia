@@ -2,9 +2,11 @@
 import { type Context, type Duration, Effect, Stream } from 'effect';
 import {
   BOOKMARK_EVERY,
-  feedCursorRefusal,
+  FeedDoor,
+  feedCursorRead,
+  feedCursorText,
+  feedDoorAt,
   type FeedLine,
-  feedSize,
   followFeed,
   formerHints,
   type Followed,
@@ -39,17 +41,26 @@ const feedEventOf = (line: FeedLine) =>
             : 'run';
 
 /**
- * Where a reader of the feed starts: the byte its cursor names — none, or an empty one, is 0, the whole feed, as `nemia watch` and `ae
- * watch` start — or why it cannot. The package says which numbers the feed has a line boundary at (`feedCursorRefusal`); the api keeps no
- * rule of its own about them, and says only how a reader of the stream comes by a cursor.
+ * Where a reader of the feed starts: the row its cursor names — none, or an empty one, is 0, the whole feed, as `nemia watch` and `ae
+ * watch` start — or that it expired, or why it is none. The package says what a cursor is (`feedCursorRead`); the api keeps no rule of its
+ * own about them, and says only how a reader of the stream comes by a cursor.
+ * @param raw The cursor asked for, none or empty for the feed's start.
+ * @param end The id of the feed's last row.
  */
-function feedCursorOf(home: string, raw: string | undefined) {
-  if (!raw) return 0;
-  const how =
-    'A feed cursor is the id of an event this stream sent, which an EventSource sends back as Last-Event-ID; pass none to read the feed from the start.';
-  if (!/^\d+$/.test(raw)) return { error: `\`${raw}\` is not a cursor this feed gave: a feed cursor is a whole number of bytes. ${how}` };
-  const refusal = feedCursorRefusal(home, Number(raw));
-  return refusal ? { error: `\`${raw}\` is not a cursor this feed gave: ${refusal}. ${how}` } : Number(raw);
+function feedCursorOf(raw: string | undefined, end: number) {
+  if (!raw) return { kind: 'at', id: 0 } as const;
+  const read = feedCursorRead(raw, end);
+  if (read.kind === 'at') return read;
+  if (read.kind === 'expired')
+    return {
+      kind: 'expired',
+      end,
+      message: `the cursor ${JSON.stringify(raw)} is of a feed that is gone (the feed moved, or the store was rebuilt): the stream starts again from the feed's end, and the lines written meanwhile are not sent. Read on from the cursor this event carries.`,
+    } as const;
+  return {
+    kind: 'refused',
+    error: `\`${raw}\` is not a cursor this feed gave. A feed cursor is the id of an event this stream sent, which an EventSource sends back as Last-Event-ID; pass none to read the feed from the start.`,
+  } as const;
 }
 
 /** The one value `from` takes: the feed's end, where a reader that wants no history of it starts. */
@@ -60,34 +71,34 @@ const END = 'end';
  * cursor — a Last-Event-ID or an `after` — wins over `from`, so an EventSource's reconnect resumes where it was, and a `from` of any
  * other value is refused all the same, before the stream opens.
  *
- * @param home the store's root, whose feed is read
+ * @param end the id of the feed's last row
  * @param raw the `from` asked for, none for the feed's start
- * @returns the byte of the feed to read from, or why `from` cannot be read
+ * @returns the id of the row to read from, or why `from` cannot be read
  */
-function feedStartOf(home: string, raw: string | undefined) {
+function feedStartOf(end: number, raw: string | undefined) {
   if (raw === undefined) return 0;
   if (raw !== END)
     return {
       error: `\`${raw}\` is not a start this feed takes: \`from=${END}\` starts at the feed's end, which is the one value \`from\` takes; pass none to read the feed from the start, or a cursor this stream gave as \`after\`.`,
     };
-  return feedSize(home);
+  return end;
 }
 
 /**
- * Where a reader that reads the feed once stops: the feed's end as the stream opens (`feedSize`) on `until=end`, none on no `until` — the
+ * Where a reader that reads the feed once stops: the feed's end as the stream opens on `until=end`, none on no `until` — the
  * stream follows the feed until its reader goes — or why `until` cannot be read.
  *
- * @param home the store's root, whose feed is read
+ * @param end the id of the feed's last row
  * @param raw the `until` asked for, none to follow the feed
- * @returns the byte of the feed to stop at, none to follow it, or why `until` cannot be read
+ * @returns the id of the row to stop at, none to follow it, or why `until` cannot be read
  */
-function feedEndOf(home: string, raw: string | undefined) {
+function feedEndOf(end: number, raw: string | undefined) {
   if (raw === undefined) return undefined;
   if (raw !== END)
     return {
       error: `\`${raw}\` is not an end this feed takes: \`until=${END}\` reads the feed to its end as the stream opens and closes it, which is the one value \`until\` takes; pass none to follow the feed.`,
     };
-  return feedSize(home);
+  return end;
 }
 
 /** A hint for a selector a reader typed (`formerHints`), as an event of its own: its data the sentence a person reads. */
@@ -112,12 +123,12 @@ const unreadable = (err: unknown, retrying: boolean) =>
  * Where the stream has read to, as an event of its own: its id the cursor, its data an empty field — present, so an EventSource both
  * remembers the id and dispatches a `bookmark` event, and empty, since where it has read to is the whole of what it says.
  */
-const bookmark = (cursor: number) => ({ event: 'bookmark', data: '', id: String(cursor) }) satisfies SSEMessage;
+const bookmark = (cursor: number) => ({ event: 'bookmark', data: '', id: feedCursorText(cursor) }) satisfies SSEMessage;
 
 /** What the reader handed on, as the stream's event: a line, its id the cursor after it; a failed read; and the read after it. */
 const messageOf = (f: Followed) =>
   (f.kind === 'line'
-    ? { event: feedEventOf(f.line), data: f.line, id: String(f.cursor) }
+    ? { event: feedEventOf(f.line), data: f.line, id: feedCursorText(f.cursor) }
     : f.kind === 'unreadable'
       ? unreadable(f.error, true)
       : { event: 'readable', data: {} }) satisfies SSEMessage;
@@ -133,8 +144,7 @@ export const OPENED: SSEMessage = { event: 'opened', data: '' };
 /**
  * The feed from `from` as the stream's events (`messageOf`), read by the package's live reader (`followFeed`) on the runtime it runs on:
  * a line an event, and a failed read said once as `unreadable` and cleared by `readable`. The reader is held in the stream's scope and let
- * go as it closes, however the stream ends — its reader gone, or the feed refused. It fails with the refusal (exit 2) of a feed truncated
- * or replaced under the cursor.
+ * go as it closes, however the stream ends — its reader gone, or the feed refused.
  *
  * `selectors` keeps only the lines they select (`selects`), the package's grammar whole: a line they do not take is not sent, while the
  * cursor still advances past it, so a reader that resumes from a cursor this stream gave re-reads nothing. None given takes every line.
@@ -142,11 +152,11 @@ export const OPENED: SSEMessage = { event: 'opened', data: '' };
  * so the one run of this stream stays the socket's one writer; the tick's first beat is dropped, since it comes at subscription and no
  * bookmark precedes the first line. The merge halts with the lines: a feed that ends or fails ends the stream, bookmarks and all.
  *
- * @param from the byte of the feed to read from
+ * @param from the id of the feed's row to read from
  * @param selectors the selectors a line must be taken by, none for every line
  * @param bookmarkEvery how often the stream says where it has read to, the one cadence every surface reads by default
- * @param beat how often the reader reads the file for the lines no hub brought: `Beats.feed`, none for the package's own beat
- * @param until the byte of the feed to stop at, the feed's size as the stream opened (`until=end`): the stream ends once it has read the
+ * @param beat how often the reader reads the table for the lines no hub brought: `Beats.feed`, none for the package's own beat
+ * @param until the id of the feed's row to stop at, the feed's end as the stream opened (`until=end`): the stream ends once it has read the
  * line that reaches it, whether its selectors take that line or not, with a last bookmark there; none follows the feed
  * @returns the stream's events, in the order the reader hands them on, with a bookmark between them
  */
@@ -189,9 +199,9 @@ export const feedEvents = (
 /**
  * `GET /api/feed/stream` — the workflow feed followed, as server-sent events: every line from the cursor, then each as the tick writes it,
  * handed on by the package's live reader (`followFeed`): from the lines the daemon in this process publishes as it writes them, and from
- * the file for every line none brought, on the reader's beat — another process's (`--no-tick`, `nemia tick`). It opens with an `opened`
+ * the table for every line none brought, on the reader's beat — another process's (`--no-tick`, `nemia tick`). It opens with an `opened`
  * event (`OPENED`), before any line, which every reader skips. One event a line, named by what the line is about (`feedEventOf`), its
- * data the line as written and its id the cursor just after it. It starts after the Last-Event-ID an EventSource sends when it
+ * data the line as written and its id the cursor of its row. It starts after the Last-Event-ID an EventSource sends when it
  * reconnects, else after `after`, so a reconnect resumes after the last line it was sent. The api relays and decides nothing: the tick
  * has judged it all before it is written. The engine's feed is not in it: a step's filing, its start and its settling reach this one as
  * the step's word, and the engine's is keyed by task.
@@ -203,24 +213,26 @@ export const feedEvents = (
  * as a `bookmark` event carrying that cursor as its id and an empty data field, so a reader of a silent feed knows where it is and can
  * resume there; the first beat is dropped, so no bookmark precedes the first line.
  *
- * `from=end` starts the stream at the feed's end as it opens (`feedSize`), so a reader that holds no history of the feed — the board,
+ * `from=end` starts the stream at the feed's end as it opens, so a reader that holds no history of the feed — the board,
  * whose every query is read fresh — is sent no line that was written before it asked. A cursor wins over it, so an EventSource's
  * reconnect resumes where it was, and `from` of any other value is refused before the stream opens, saying `end` is the one it takes.
  * None given reads the feed from the start, as `nemia watch` and `ae watch` do.
  *
- * `until=end` reads the feed once: the stream ends once it has read to the feed's size as it opened (`feedSize`), the lines its selectors
- * take sent and a last `bookmark` at that size, so a line written after it opened is not sent — `nemia watch --once`. With `from=end`, or a
+ * `until=end` reads the feed once: the stream ends once it has read to the feed's end as it opened, the lines its selectors
+ * take sent and a last `bookmark` there, so a line written after it opened is not sent — `nemia watch --once`. With `from=end`, or a
  * cursor at that size, it sends the bookmark alone. `until` of any other value is refused before the stream opens.
  *
  * A selector that names a former reason (`formerHints`) is sent its hint first, a `hint` event whose data carries the sentence as
  * `message`, before any line: the code is still read, and the hint says what to type instead.
  *
- * A cursor the feed never gave is refused with 400 before the stream opens (`BadRequest`, an error the endpoint declares), an answer with
- * a status, not an event. A selector the grammar refuses is an `Invalid` in the package's words with `SELECTOR_ASKED` after it, 422
+ * A cursor that is no cursor of the feed is refused with 400 before the stream opens (`BadRequest`, an error the endpoint
+ * declares), an answer
+ * with a status, not an event. A cursor that expired — of the feed of before the table, or past its end — opens the stream, which sends an
+ * `expired` event (its id the feed's end, its data why) after `opened` and the hints, and follows from the feed's end. A selector
+ * the grammar refuses is an `Invalid` in the package's words with `SELECTOR_ASKED` after it, 422
  * before the stream opens, and no reader is started for it. On the
- * stream, a refusal (exit 2) — the feed truncated or replaced under the cursor, including between the check and the reader's first
- * read — is an `unreadable` event with `retrying: false`, said once, and ends the stream rather than fail every second; a reader opens
- * it again with no cursor and reads the feed it has now. Any other failure is of that read, not the feed: it is said once as
+ * stream, a refusal of the store is an `unreadable` event with `retrying: false`, said once, and ends the stream rather than fail every
+ * second. Any other failure is of that read, not the feed: it is said once as
  * `unreadable` with
  * `retrying: true`, the reader reads again on its next beat from the same cursor, and the first read that works clears it with
  * `readable`, before the lines it found. The relay is given the app's services (`context`, read by the handler through `inRequest`),
@@ -244,21 +256,28 @@ export const feedOpened = (
   home: string,
 ) =>
   Effect.gen(function* () {
-    const start = feedStartOf(home, query.from);
+    const end = yield* Effect.flatMap(FeedDoor, (door) => door.lines.end()).pipe(Effect.provide(feedDoorAt(home)), Effect.orDie);
+    const start = feedStartOf(end, query.from);
     if (typeof start !== 'number') return yield* Effect.fail(new BadRequest({ error: start.error }));
     const cursor = lastEventId || query.after || undefined;
-    const from = cursor === undefined ? start : feedCursorOf(home, cursor);
-    if (typeof from !== 'number') return yield* Effect.fail(new BadRequest({ error: from.error }));
-    const until = feedEndOf(home, query.until);
+    const asked = cursor === undefined ? ({ kind: 'at', id: start } as const) : feedCursorOf(cursor, end);
+    if (asked.kind === 'refused') return yield* Effect.fail(new BadRequest({ error: asked.error }));
+    const expired = asked.kind === 'expired' ? asked : undefined;
+    const from = asked.kind === 'at' ? asked.id : end;
+    const until = feedEndOf(end, query.until);
     if (typeof until === 'object') return yield* Effect.fail(new BadRequest({ error: until.error }));
-    const asked = typeof query.selector === 'string' ? [query.selector] : [...(query.selector ?? [])];
-    const refused = selectorsRefusal(asked);
+    const given = typeof query.selector === 'string' ? [query.selector] : [...(query.selector ?? [])];
+    const refused = selectorsRefusal(given);
     if (refused) return yield* Effect.fail(new Invalid({ error: `${refused}. ${SELECTOR_ASKED}` }));
-    const selectors = parseSelectors(asked);
-    const hints = asked.flatMap(formerHints).map(hinted);
+    const selectors = parseSelectors(given);
+    const hints = given.flatMap(formerHints).map(hinted);
+    const said =
+      expired === undefined
+        ? []
+        : [{ event: 'expired', id: feedCursorText(expired.end), data: { message: expired.message } } satisfies SSEMessage];
     const relayed = feedEvents(from, selectors, BOOKMARK_EVERY, beats.feed, until).pipe(
       Stream.catch((err) => Stream.make(unreadable(err, false))),
       Stream.provideContext(context),
     );
-    return Stream.concat(Stream.fromIterable([OPENED, ...hints]), relayed);
+    return Stream.concat(Stream.fromIterable([OPENED, ...hints, ...said]), relayed);
   }) satisfies Effect.Effect<Stream.Stream<SSEMessage>, BadRequest | Invalid>;

@@ -8,7 +8,8 @@
  *
  * One say per read, the digest riding a wake, a gate's lines and several gates in one message, routine lines that wait for their
  * digest, a restart that neither drops nor repeats a line, one between a say and its cursor that says it again, an unsubscribe and a name
- * subscribed again; a feed cut under the cursor; a failed say said again on its backoff, its cursor held; the hub's lines, and those
+ * subscribed again; a cursor of before the table, expired; a failed say said again on its backoff, its cursor held; the hub's
+ * lines, and those
  * published while a say is in flight gathered; a digest alone once due; and an agent's scope, a daemon's line and the store's carried by
  * every one.
  * What a line means for a subscriber and the words it is told are `src/subscription/subscription.test.ts`'s, pure; the verbs' refusals
@@ -17,8 +18,8 @@
  * Each story is told on a store of its own (`World`): the Subscription door's and the Feed door's memory layers, made new for it
  * (`inMemory`), given to the deliverer, to `nemia apply -f subscription.yaml` and `nemia delete subscriptions/<name>` and to
  * the hub's writer, and read
- * and written by the story through the same doors. The feed cut under its reader alone is told on the files (`onFiles`): a cut is a file
- * written shorter under a cursor, and nothing cuts a feed in memory. That story subscribes and unsubscribes through the entries' handlers
+ * and written by the story through the same doors. The cursor of before the table alone is told on the files (`onFiles`): it is a record
+ * planted at the store's root, as a store of before wrote it. That story subscribes and unsubscribes through the entries' handlers
  * (`stage.main`, `typed.ts`), whose store is the files, and reads the deliverer's file there (`deliveryAtRoot`, handed the root). Its
  * files are at `ROOT`, which is the root `nemia` is given (`ENV`) and the `StoreRoot` every deliverer is given, so the command and the
  * program never name two stores; the factories and the bindings a scope reads are on those files too. Every subscription a story puts
@@ -51,10 +52,11 @@ import { SubscriptionName } from '../src/feed/feed.model.ts';
 import { StoreRoot } from '../src/config/root.store.ts';
 import { DEFAULT_SELECTORS } from '../src/subscription/subscription.ts';
 import { DAEMON_STARTED, upgraded } from '../src/feed/feed.ts';
-import { FeedDoor, feedAt, feedDoorFiles } from '../src/feed/feed.store.ts';
+import { feedCursorText } from '../src/feed/index.ts';
+import { FeedDoor, feedDoorAt } from '../src/feed/feed.store.ts';
 import { feedDoorMemory } from '../src/feed/memory.store.ts';
 import { emitFeed, FEED_FOLLOW_LINES, FEED_FOLLOWERS, feedHubLayer } from '../src/feed/feed.verb.ts';
-import { addFactoryAt, bindNemia, keepSteps } from '../testing.ts';
+import { addFactoryAt, bindNemia, keepSteps, plantRow } from '../testing.ts';
 import { over, engineOf } from '../src/runtime-client.ts';
 import { RunDoor, runDoorKeyspace } from '../src/runs/runs.store.ts';
 import { runWith } from '../src/runner.ts';
@@ -91,13 +93,13 @@ const inMemory = () => worldOf(Layer.mergeAll(subscriptionDoorMemory(), feedDoor
  * The store on the files at `ROOT`, the root the file's synchronous spellings are handed and every deliverer's `StoreRoot`: for what only
  * a file can hold.
  */
-const onFiles = () => worldOf(Layer.mergeAll(subscriptionDoorAt(ROOT), feedDoorFiles(ROOT))) satisfies World;
+const onFiles = () => worldOf(Layer.mergeAll(subscriptionDoorAt(ROOT), feedDoorAt(ROOT))) satisfies World;
 
 /** An act of a door, run at once: a refusal thrown as it is. */
 const done = <A>(act: Effect.Effect<A, unknown>) => Effect.runSync(act) satisfies A;
 
-/** Where `w`'s feed ends: the cursor after its last byte, 0 for a feed not written. */
-const feedSize = (w: World) => done(w.feed.lines.end())?.cursor ?? 0;
+/** Where `w`'s feed ends: the id of its last row, 0 for a feed not written. */
+const feedEnd = (w: World) => done(w.feed.lines.end());
 
 /** `lines` written at the end of `w`'s feed, as the tick writes them. */
 const appended = (w: World, ...lines: object[]) => void done(w.feed.lines.append(lines as FeedLine[]));
@@ -217,7 +219,7 @@ const kept = (t: Finishes, w: World, name: string, subscription: Subscription) =
 
 /** A subscription of `task`'s on `w` for test `t`, by the default selector, from the feed's end, which it answers (`kept`). */
 const subscribed = (t: Finishes, w: World, name: string, task: string) => {
-  const from = feedSize(w);
+  const from = feedCursorText(feedEnd(w));
   kept(t, w, name, { task, selectors: [...DEFAULT_SELECTORS], digestEvery: 60, from });
   return from;
 };
@@ -308,7 +310,7 @@ describe(
         task,
         selectors: [...DEFAULT_SELECTORS],
         digestEvery: 60,
-        from: feedSize(w),
+        from: feedCursorText(feedEnd(w)),
       });
       d = delivering(outer, e, w);
       await d.quiet(3, 'the deliverer at rest: its subscriptions, its digest and its beat');
@@ -331,14 +333,14 @@ describe(
         await beat();
         await held(outer, () => toldTo(task).length === 2, 'the next wake said');
         assert.doesNotMatch(toldTo(task)[1], /r-1|Since your last news/, 'neither the first wake nor its digest again');
-        await held(outer, () => readDelivery(w, 'once')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+        await held(outer, () => readDelivery(w, 'once')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
         assert.deepEqual(readDelivery(w, 'once')?.digest, []);
       },
     );
     s.test("REFUSED: one gate's two lines are one say, holding both in feed order", async () => {
       appended(w, ...gate('r-20'));
       await beat();
-      await held(outer, () => readDelivery(w, 'once')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+      await held(outer, () => readDelivery(w, 'once')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
       assert.equal(toldTo(task).length, 3, 'one say for one gate');
       assert.deepEqual(fieldsOf(toldTo(task)[2]), [
         'r-20 — awaiting approval · waiting on you: approve land',
@@ -348,7 +350,7 @@ describe(
     s.test('three gates in one read: one say, their lines in feed order, with the digest once', async () => {
       appended(w, line('r-21', 'running'), ...gate('r-22'), ...gate('r-23'), ...gate('r-24'));
       await beat();
-      await held(outer, () => readDelivery(w, 'once')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+      await held(outer, () => readDelivery(w, 'once')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
       assert.equal(toldTo(task).length, 4, 'one say for one read');
       const said = toldTo(task)[3];
       assert.deepEqual(fieldsOf(said, 2, 4), ['r-22 —', 'r-22 land', 'r-23 —', 'r-23 land', 'r-24 —', 'r-24 land']);
@@ -392,8 +394,8 @@ describe(
       assert.doesNotMatch(second, /failed/, 'the first wake not said again');
     });
     s.test('a restart between a say and its cursor write says the message again: at least once, never dropped', async () => {
-      await held(outer, () => readDelivery(w, 'once')?.cursor === feedSize(w), 'the cursor at the end of the feed');
-      const from = feedSize(w);
+      await held(outer, () => readDelivery(w, 'once')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
+      const from = feedCursorText(feedEnd(w));
       hanging.add(task);
       appended(w, line('r-26', 'awaiting approval'), line('r-27', 'blocked'));
       await beat();
@@ -401,7 +403,7 @@ describe(
       await d.stop();
       assert.equal(readDelivery(w, 'once')?.cursor, from, 'the cursor never moved: the say did not resolve');
       d.start();
-      await held(outer, () => readDelivery(w, 'once')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+      await held(outer, () => readDelivery(w, 'once')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
       const [first, again] = toldTo(task).slice(7);
       assert.equal(toldTo(task).length, 9, 'said again once the restarted deliverer read from its cursor');
       assert.equal(again, first, 'the same message, whole');
@@ -435,7 +437,7 @@ describe(
         await d.stop();
         appended(w, line('r-12', 'awaiting approval'));
         const from = subscribed(outer, w, 'once', task);
-        writeDelivery(w, 'once', { of: { task, from: 0 }, cursor: 0, digest: [line('r-12', 'running')] });
+        writeDelivery(w, 'once', { of: { task, from: 'f0' }, cursor: 'f0', digest: [line('r-12', 'running')] });
         d.start();
         await d.quiet(5);
         appended(w, line('r-13', 'blocked'));
@@ -479,16 +481,22 @@ describe(
       appended(w, line('r-9', 'running'), line('r-9', 'verified ✓'), line('r-9', 'awaiting approval'));
       await d.clock.adjust('1 second');
       await held(outer, () => toldTo(task).length === 1, 'the wake said on the beat');
-      await held(outer, () => readDelivery(w, 'cut')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+      await held(outer, () => readDelivery(w, 'cut')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
     });
-    s.test('a feed cut under the cursor is read again from its start', async () => {
-      fs.writeFileSync(feedAt(ROOT), `${JSON.stringify(line('r-10', 'blocked'))}\n`);
-      assert.ok(feedSize(w) < (readDelivery(w, 'cut')?.cursor ?? 0), 'the file cut shorter than the cursor');
+    s.test('a delivery of before the table, its cursor a byte offset, is expired: the feed is followed on from its end', async () => {
+      await d.stop();
+      const sub = done(w.subs.subscriptions.list()).listed.find((s) => s.name === 'cut');
+      assert.ok(sub !== undefined);
+      plantRow(ROOT, 'deliveries', 'cut', JSON.stringify({ of: { task, from: sub.subscription.from }, cursor: 4096, digest: [] }));
+      appended(w, line('r-10', 'blocked'));
+      d.start();
       await d.quiet(3);
+      assert.equal(toldTo(task).length, 1, 'the line before the restart is not told again, nor told late: the cursor expired to the end');
+      appended(w, line('r-11', 'blocked'));
       await d.clock.adjust('1 second');
-      await held(outer, () => toldTo(task).length === 2, 'the cut feed read again from its start');
-      assert.deepEqual(fieldsOf(toldTo(task)[1]), ['r-10 build blocked']);
-      await held(outer, () => deliveryAtRoot(ROOT, 'cut')?.cursor === feedSize(w), 'the cursor at the end of the new feed');
+      await held(outer, () => toldTo(task).length === 2, 'the line after the end is told');
+      assert.deepEqual(fieldsOf(toldTo(task)[1]), ['r-11 build blocked']);
+      await held(outer, () => deliveryAtRoot(ROOT, 'cut')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
     });
     s.test("unsubscribed through nemia, its file and the deliverer's gone from the files", async () => {
       await typed(w, UNSUBSCRIBE, ['cut']);
@@ -560,7 +568,7 @@ describe(
     });
     s.test('said once say takes it, the cursor kept after it, every try the message whole and the same', async () => {
       await held(outer, () => toldTo(task).length === 1, 'said once say takes it');
-      await held(outer, () => readDelivery(w, 'held')?.cursor === feedSize(w), 'the cursor kept after it');
+      await held(outer, () => readDelivery(w, 'held')?.cursor === feedCursorText(feedEnd(w)), 'the cursor kept after it');
       const [said] = toldTo(task);
       assert.deepEqual(new Set(tries().map((a) => a.text)), new Set([said]), 'every try said the message whole, and the same');
       assert.deepEqual(fieldsOf(said), ['r-6 build blocked', 'r-6b build failed ✗ check (exit 1)']);
@@ -602,7 +610,7 @@ describe(
       await held(outer, () => following() > was, 'the deliverer following the hub');
       await d.quiet(3);
       await published('r-25', { run: awaiting.run, steps: [{ name: 'land', word: 'awaiting approval' }] });
-      await held(outer, () => readDelivery(w, 'hub')?.cursor === feedSize(w), 'the cursor at the end of the feed');
+      await held(outer, () => readDelivery(w, 'hub')?.cursor === feedCursorText(feedEnd(w)), 'the cursor at the end of the feed');
       assert.equal(toldTo(task).length, 1, 'one say for the pass');
       assert.deepEqual(fieldsOf(toldTo(task)[0], 2, 4), ['r-25 —', 'r-25 land']);
     });
@@ -627,7 +635,7 @@ describe(
       await d.clock.adjust('1 second');
       await held(
         outer,
-        () => readDelivery(w, 'busy')?.cursor === feedSize(w) && toldTo(task).length === 2,
+        () => readDelivery(w, 'busy')?.cursor === feedCursorText(feedEnd(w)) && toldTo(task).length === 2,
         'the cursor at the end of the feed',
       );
       assert.deepEqual(
@@ -740,7 +748,7 @@ describe(
         bindNemia(ROOT, 'hkb');
         await plantRun(door, 'r-pipao', 'pipao');
         await plantRun(door, 'r-hkb', 'hkb');
-        const from = feedSize(w);
+        const from = feedCursorText(feedEnd(w));
         const floored = await longLived('t-floored');
         const everything = await longLived('t-everything');
         kept(outer, w, 'floored', {
@@ -761,7 +769,11 @@ describe(
             .flatMap(wakesIn)
             .filter((l) => l.includes('awaiting approval')).length;
         await held(outer, () => wakesTold() === 3, 'every wake said to the one unscoped');
-        await held(outer, () => readDelivery(w, 'floored')?.cursor === feedSize(w), "the floored one's cursor past every line");
+        await held(
+          outer,
+          () => readDelivery(w, 'floored')?.cursor === feedCursorText(feedEnd(w)),
+          "the floored one's cursor past every line",
+        );
         assert.equal(toldTo(floored).length, 1);
         assert.deepEqual(fieldsOf(toldTo(floored)[0]), ['r-hkb build awaiting approval']);
         assert.equal(toldTo(floored)[0].includes('Since your last news'), false);
@@ -775,7 +787,7 @@ describe(
         await d.stop();
         dropSubscription(w, 'floored');
         dropSubscription(w, 'everything');
-        const from = feedSize(w);
+        const from = feedCursorText(feedEnd(w));
         const scoped = await longLived('t-scoped-d');
         const woken = await longLived('t-woken-d');
         kept(outer, w, 'scoped-d', {
@@ -796,7 +808,11 @@ describe(
           wakesIn(toldTo(woken)[0]).map((l) => l.split('  ').slice(2).join(' ')),
           ['pid 5151 daemon started · first daemon on this store'],
         );
-        await held(outer, () => readDelivery(w, 'scoped-d')?.cursor === feedSize(w), "the scoped one's cursor past the line");
+        await held(
+          outer,
+          () => readDelivery(w, 'scoped-d')?.cursor === feedCursorText(feedEnd(w)),
+          "the scoped one's cursor past the line",
+        );
         assert.deepEqual(readDelivery(w, 'scoped-d')?.digest, [upgraded(started)], 'folded into its digest, and read back upgraded');
         assert.equal(toldTo(scoped).length, 0, 'routine by the default words');
       },
@@ -807,7 +823,7 @@ describe(
         await d.stop();
         dropSubscription(w, 'scoped-d');
         dropSubscription(w, 'woken-d');
-        const from = feedSize(w);
+        const from = feedCursorText(feedEnd(w));
         const scoped = await longLived('t-scoped-s');
         const woken = await longLived('t-woken-s');
         kept(outer, w, 'scoped-s', {
@@ -827,7 +843,11 @@ describe(
         await held(outer, () => toldTo(woken).length === 1, 'the subscriber that names the store woken');
         assert.equal(wakesIn(toldTo(woken)[0]).length, 1);
         assert.ok(wakesIn(toldTo(woken)[0])[0].includes(`store paused  · since ${at}`), toldTo(woken)[0]);
-        await held(outer, () => readDelivery(w, 'scoped-s')?.cursor === feedSize(w), "the scoped one's cursor past the line");
+        await held(
+          outer,
+          () => readDelivery(w, 'scoped-s')?.cursor === feedCursorText(feedEnd(w)),
+          "the scoped one's cursor past the line",
+        );
         assert.deepEqual(readDelivery(w, 'scoped-s')?.digest, [upgraded(paused)], 'a line of no factory is carried');
         assert.equal(toldTo(scoped).length, 0, 'routine by the default words');
       },
@@ -836,7 +856,7 @@ describe(
       await d.stop();
       dropSubscription(w, 'scoped-s');
       dropSubscription(w, 'woken-s');
-      const from = feedSize(w);
+      const from = feedCursorText(feedEnd(w));
       const unbound = await longLived('t-unbound');
       kept(outer, w, 'unbound', {
         task: unbound,
@@ -849,7 +869,7 @@ describe(
       await d.quiet(3);
       appended(w, line('r-hkb', 'awaiting approval'));
       await d.clock.adjust('1 second');
-      await held(outer, () => readDelivery(w, 'unbound')?.cursor === feedSize(w), 'the cursor past the line');
+      await held(outer, () => readDelivery(w, 'unbound')?.cursor === feedCursorText(feedEnd(w)), 'the cursor past the line');
       assert.equal(toldTo(unbound).length, 0, 'nothing said while no binding names her');
       bindNemia(ROOT, 'hkb', 'view', 'someone-else');
       appended(w, line('r-hkb', 'awaiting approval'));

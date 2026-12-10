@@ -27,9 +27,9 @@ import { eachTest, runOver } from './placed.ts';
 import { runWith as runEngine, gitPlaceLayer } from '../src/runner.ts';
 import { engineOf } from '../src/runtime-client.ts';
 import { freeOnce, freshFreeMemory } from '../src/forget/prune/free.verb.ts';
-import { readFeed } from '../src/feed/feed.store.ts';
 import type { Answered } from '../src/forget/prune/prune.ts';
 import type { Env } from '../src/config/config.store.ts';
+import { readFeed } from './feed-sync.ts';
 
 const ROOT = fs.realpathSync(scratch('wf-left-'));
 fs.mkdirSync(path.join(ROOT, 'runs'), { recursive: true });

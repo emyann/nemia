@@ -151,8 +151,9 @@ const TWO = folder('plan', 'work');
 const inFlight: Run[] = [];
 
 /**
- * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its retention sweep is
- * still to come, so a finished run works in a worktree it waits on, held and judged at rest, as it does between its ending and the sweep.
+ * The working set every pass here keeps, as the daemon keeps its engine's: handed in, so a test can read what it holds. Its retention
+ * sweep is still to come, so a finished run works in a worktree it waits on, held and judged at rest, as it does between its ending and
+ * the sweep.
  */
 const MEMO = sweptWorkingSet();
 /** A pass that judges every run the memo answers again in full, and throws where the two differ. */

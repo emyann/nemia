@@ -2,7 +2,8 @@
  * What recent runs of one workflow cost, for a step that designs a change (`reads: costs`): the newest finished runs of the workflow in
  * the factory, folded from the facts `nemia stats` reads (`TryFact`, `RunFact`) into, per step, the median and p90 of what it cost a run,
  * every try and round of it summed, and the median and most of its tries; and the same for the whole run, with its rounds. Pure:
- * `costsRead` (`stats/rows.store.ts`) reads the facts, `costs-words.ts` says the answer. A figure with nothing measured under it is `null`, never 0.
+ * `costsRead` (`stats/rows.store.ts`) reads the facts, `costs-words.ts` says the answer. A figure with nothing measured under it is
+ * `null`, never 0.
  */
 import type { RunFact, RunKeys, TryFact } from '../stats/index.ts';
 

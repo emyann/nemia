@@ -7,7 +7,7 @@ import type { HarnessSpec } from '../detached/detached.ts';
 import { COMMAND_DECLARATION } from './vocabulary.ts';
 
 /** The arguments of a task the command harness reads; any other is refused (`commandHarness.refuses`). */
-const OWN: readonly string[] = ['command', 'env', 'niceness', 'terminationMessagePath'];
+const OWN: readonly string[] = ['command', 'env', 'secretEnv', 'niceness', 'terminationMessagePath'];
 
 /** Whether `ionice -c3` runs under `nice`, asked once a process, by running the two as a command would. */
 let idleIoRuns: boolean | undefined;
@@ -64,7 +64,7 @@ export const commandHarness: HarnessSpec = {
       (key) => !OWN.includes(key) && task.config?.[key as keyof typeof task.config] !== undefined,
     );
     if (other !== undefined) {
-      return `\`${other}\` is an argument of an agent's harness, and the command harness runs a process, not an agent: it reads \`command\`, \`env\`, \`niceness\` and \`terminationMessagePath\` alone. Leave \`${other}\` off a command task.`;
+      return `\`${other}\` is an argument of an agent's harness, and the command harness runs a process, not an agent: it reads \`command\`, \`env\`, \`secretEnv\`, \`niceness\` and \`terminationMessagePath\` alone. Leave \`${other}\` off a command task.`;
     }
     return undefined;
   },

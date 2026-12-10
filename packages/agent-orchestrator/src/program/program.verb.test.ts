@@ -67,6 +67,22 @@ test('files one program-harness task for a declared program, long-lived, in the 
   assert.deepEqual(record(), [spec.id]);
 });
 
+test("files a program's environment as the store's own variables alone, never the daemon's", async () => {
+  process.env.NEMIA_PROBE_SECRET = 'planted';
+  try {
+    const { stand, beat } = world();
+    await beat(listed('node writer.ts'));
+    const { env } = stand.specs[0]?.config as { env: Record<string, string> };
+    assert.equal('NEMIA_PROBE_SECRET' in env, false);
+    assert.deepEqual(
+      Object.keys(env).filter((name) => !['PATH', 'NEMIA_TOOLS', 'WF_FACTORY', 'WF_CARRIED_FILES'].includes(name)),
+      [],
+    );
+  } finally {
+    delete process.env.NEMIA_PROBE_SECRET;
+  }
+});
+
 test('asks the stop of a program whose factory went, and files the new id and stops the old where what it runs changed', async () => {
   const { stand, beat } = world();
   await beat(listed('node writer.ts'));

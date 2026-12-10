@@ -6,13 +6,20 @@
 /** The digits of a decimal, in order: a digit's value is its place here. */
 const DIGITS = '0123456789';
 
-/** Whether every character of `text` is a decimal digit. */
+/**
+ * Whether every character of `text` is a decimal digit.
+ * @param text The word to look through.
+ */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-const digitsOnly = (text: string): boolean => text === '' || (DIGITS.includes(text.charAt(0)) && digitsOnly(text.slice(1)));
+export const digitsOnly = (text: string): boolean => text === '' || (DIGITS.includes(text.charAt(0)) && digitsOnly(text.slice(1)));
 
-/** The value of the digits of `digits` read after `so` far, a decimal's. */
+/**
+ * The value of the digits of `digits` read after `so` far, a decimal's.
+ * @param digits The digits still to read, most significant first.
+ * @param so The value of the digits read already.
+ */
 // oxlint-disable-next-line landmines-types/no-explicit-return-types -- a recursive function's type cannot be inferred
-const valueOf = (digits: string, so: number): number =>
+export const valueOf = (digits: string, so: number): number =>
   digits === '' ? so : valueOf(digits.slice(1), so * 10 + DIGITS.indexOf(digits.charAt(0)));
 
 /**

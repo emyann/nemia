@@ -14,6 +14,7 @@ The store keeps its records in SQLite. Two files hold them, `<store>/db/state.db
 | 4 | `tables` |
 | 5 | `files` |
 | 6 | `proposals` |
+| 7 | `feed` |
 
 ## changes
 
@@ -47,6 +48,30 @@ The migrations this file has applied. Each release applies the ones it is missin
 | `migration_id` | INTEGER | no |  | primary key |
 | `created_at` | datetime | no | current_timestamp |  |
 | `name` | VARCHAR(255) | no |  |  |
+
+## feed
+
+The workflow feed, one row for each line, whose id is what a feed cursor names.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `id` | INTEGER | no |  | primary key, autoincrement |
+| `line` | TEXT | no |  |  |
+
+## feed_imports
+
+The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.
+
+### Columns
+
+| Column | Type | Null | Default | Key |
+| --- | --- | --- | --- | --- |
+| `digest` | TEXT | yes |  | primary key |
+| `lines` | INTEGER | no |  |  |
+| `skipped` | INTEGER | no |  |  |
+| `at` | TEXT | no |  |  |
 
 ## files
 

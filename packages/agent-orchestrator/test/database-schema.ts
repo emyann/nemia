@@ -41,6 +41,8 @@ const DOC_FROM_ROOT = 'packages/agent-orchestrator/docs/database.md';
 export const TABLE_ABOUT: Record<string, string> = {
   changes: 'A log of every write to the store, one row each, which clients that follow changes read.',
   effect_sql_migrations: 'The migrations this file has applied. Each release applies the ones it is missing.',
+  feed: 'The workflow feed, one row for each line, whose id is what a feed cursor names.',
+  feed_imports: 'The old feed files this store has taken into the feed table, each by its digest, so that none is taken twice.',
   files: 'The files the store keeps, one row for each, with their digest, size and document.',
   kind_moves: 'For each kind of record stored in its own table, the revision at which it moved there.',
   kine: 'The first table of the store: a row for each version of a record, found by its key.',
